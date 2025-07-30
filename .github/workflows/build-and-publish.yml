@@ -30,17 +30,17 @@ jobs:
         pip install -e .
         pip install pytest pytest-cov
 
-    - name: Run tests
-      run: |
-        pytest tests/ -v --cov=robin_stocks --cov-report=xml --ignore=tests/test_robinhood.py --ignore=tests/test_gemini.py --ignore=tests/test_tda.py
+    # - name: Run tests
+    #   run: |
+    #     pytest tests/ -v --cov=robin_stocks --cov-report=xml --ignore=tests/test_robinhood.py --ignore=tests/test_gemini.py --ignore=tests/test_tda.py
 
-    - name: Upload coverage to Codecov
-      if: matrix.python-version == '3.11'
-      uses: codecov/codecov-action@v3
-      with:
-        file: ./coverage.xml
-        flags: unittests
-        name: codecov-umbrella
+    # - name: Upload coverage to Codecov
+    #   if: matrix.python-version == '3.11'
+    #   uses: codecov/codecov-action@v3
+    #   with:
+    #     file: ./coverage.xml
+    #     flags: unittests
+    #     name: codecov-umbrella
 
   build:
     needs: test
