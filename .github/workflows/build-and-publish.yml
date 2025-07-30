@@ -1,0 +1,208 @@
+name: Build and Publish Package
+
+on:
+  push:
+    branches: [ master, main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ master, main ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [3.9, "3.10", "3.11", "3.12"]
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python ${{ matrix.python-version }}
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install -e .
+        pip install pytest pytest-cov
+
+    - name: Run tests
+      run: |
+        pytest tests/ -v --cov=robin_stocks --cov-report=xml
+
+    - name: Upload coverage to Codecov
+      if: matrix.python-version == '3.11'
+      uses: codecov/codecov-action@v3
+      with:
+        file: ./coverage.xml
+        flags: unittests
+        name: codecov-umbrella
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.get_version.outputs.version }}
+      
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Install build dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install build twine wheel setuptools
+
+    - name: Get version from setup.py
+      id: get_version
+      run: |
+        VERSION=$(python setup.py --version)
+        echo "version=$VERSION" >> $GITHUB_OUTPUT
+        echo "Package version: $VERSION"
+
+    - name: Build package
+      run: |
+        python -m build
+
+    - name: Check built package
+      run: |
+        twine check dist/*
+
+    - name: Upload build artifacts
+      uses: actions/upload-artifact@v3
+      with:
+        name: dist-packages
+        path: dist/
+        retention-days: 30
+
+  publish:
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+    environment: production
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Download build artifacts
+      uses: actions/download-artifact@v3
+      with:
+        name: dist-packages
+        path: dist/
+
+    - name: Install publishing dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install twine
+
+    - name: Configure private repository
+      run: |
+        mkdir -p ~/.pypirc
+        cat > ~/.pypirc << EOF
+        [distutils]
+        index-servers = private
+
+        [private]
+        repository = ${{ secrets.PRIVATE_PYPI_URL }}
+        username = ${{ secrets.PRIVATE_PYPI_USERNAME }}
+        password = ${{ secrets.PRIVATE_PYPI_PASSWORD }}
+        EOF
+
+    - name: Publish to private repository
+      run: |
+        echo "Publishing greenrobin-stocks v${{ needs.build.outputs.version }} to private repository..."
+        twine upload --repository private dist/* --verbose
+
+    - name: Create GitHub Release
+      if: startsWith(github.ref, 'refs/tags/v')
+      uses: actions/create-release@v1
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      with:
+        tag_name: ${{ github.ref }}
+        release_name: Release ${{ github.ref }}
+        body: |
+          ## Changes in this Release
+          
+          ### Authentication Improvements
+          - ✅ Fixed device ID generation issue (no more new device tokens every login)
+          - ✅ Updated to 2025 API compliance with proper headers and request structure
+          - ✅ Added CAPTCHA support (gr_token/gr_key) for reliable automation
+          - ✅ Added force SMS 2FA option
+          - ✅ Implemented token refresh functionality
+          
+          ### Package Migration
+          - 📦 Package name changed to `greenrobin-stocks`
+          - 👤 New maintainer: James Meek (the_Jamz)
+          - 📧 Contact: james@jamz.dev
+          
+          ### Installation
+          ```bash
+          pip install greenrobin-stocks==${{ needs.build.outputs.version }}
+          ```
+          
+          ### Usage
+          ```python
+          import robin_stocks.robinhood as r
+          
+          # Normal login with device persistence
+          r.login(username, password, store_session=True)
+          
+          # Force SMS 2FA
+          r.login(username, password, force_sms=True)
+          
+          # With CAPTCHA support
+          r.login(username, password, gr_token="captcha_token")
+          ```
+        draft: false
+        prerelease: false
+
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.11'
+
+    - name: Install security scanning tools
+      run: |
+        python -m pip install --upgrade pip
+        pip install bandit safety
+
+    - name: Run Bandit security scan
+      run: |
+        bandit -r robin_stocks/ -f json -o bandit-report.json || true
+        bandit -r robin_stocks/ --severity-level medium
+
+    - name: Run Safety check
+      run: |
+        pip install -e .
+        safety check --json --output safety-report.json || true
+        safety check
+
+    - name: Upload security reports
+      uses: actions/upload-artifact@v3
+      if: always()
+      with:
+        name: security-reports
+        path: |
+          bandit-report.json
+          safety-report.json
+        retention-days: 30
