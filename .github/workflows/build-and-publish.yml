@@ -112,7 +112,6 @@ jobs:
 
     - name: Configure private repository
       run: |
-        mkdir -p ~/.pypirc
         cat > ~/.pypirc << EOF
         [distutils]
         index-servers = private
