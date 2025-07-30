@@ -23,6 +23,7 @@ setup(name='greenrobin-stocks',
           'requests',
           'pyotp',
           'python-dotenv',
-          'cryptography'
+          'cryptography',
+          'python-dateutil'
       ],
       zip_safe=False)
