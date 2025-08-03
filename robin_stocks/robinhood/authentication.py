@@ -227,7 +227,43 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
         password = getpass.getpass("Robinhood password: ")
         login_payload['password'] = password
 
-    data = request_post(url, login_payload, json=True)
+    # Make direct request for debugging
+    import requests
+    try:
+        print(f"DEBUG: Making direct request to {url}")
+        print(f"DEBUG: Payload keys: {list(login_payload.keys())}")
+        
+        # Use requests directly to see what happens
+        direct_response = requests.post(url, json=login_payload, timeout=16)
+        print(f"DEBUG: Direct response status code: {direct_response.status_code}")
+        print(f"DEBUG: Direct response headers: {dict(direct_response.headers)}")
+        print(f"DEBUG: Direct response text: {direct_response.text}")
+        
+        try:
+            data = direct_response.json()
+            print(f"DEBUG: Direct parsed JSON response: {data}")
+        except Exception as json_error:
+            print(f"DEBUG: Failed to parse direct response as JSON: {json_error}")
+            data = None
+            
+    except Exception as direct_error:
+        print(f"DEBUG: Direct request failed: {direct_error}")
+        data = None
+        
+    # Also try with the original helper function
+    print("DEBUG: Now trying with original helper function...")
+    try:
+        raw_response = request_post(url, login_payload, json=True, jsonify_data=False)
+        
+        # Debug: Log the raw response for troubleshooting  
+        if raw_response:
+            print(f"DEBUG: Helper response status code: {raw_response.status_code}")
+            print(f"DEBUG: Helper response headers: {dict(raw_response.headers)}")
+            print(f"DEBUG: Helper response text: {raw_response.text}")
+        else:
+            print("DEBUG: Helper returned None")
+    except Exception as helper_error:
+        print(f"DEBUG: Helper function failed: {helper_error}")
 
     if data:
         try:
@@ -237,22 +273,50 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
                 _validate_sherrif_id(device_token, workflow_id, force_sms)
 
                 # Reattempt login after verification
-                data = request_post(url, login_payload, json=True)
+                raw_response = request_post(url, login_payload, json=True, jsonify_data=False)
+                if raw_response:
+                    print(f"DEBUG: Re-login status code: {raw_response.status_code}")
+                    try:
+                        data = raw_response.json()
+                        print(f"DEBUG: Re-login response: {data}")
+                    except:
+                        print("DEBUG: Failed to parse re-login response as JSON")
+                        data = None
+                else:
+                    data = None
 
-            if 'access_token' in data:
+            # Check if login was successful and contains required fields
+            if data and 'access_token' in data and 'token_type' in data:
                 token = '{0} {1}'.format(data['token_type'], data['access_token'])
                 update_session('Authorization', token)
                 set_login_state(True)
 
-            if store_session:
-                with open(pickle_path, 'wb') as f:
-                    pickle.dump({'token_type': data['token_type'],
-                                 'access_token': data['access_token'],
-                                 'refresh_token': data['refresh_token'],
-                                 'device_token': login_payload['device_token']}, f)
+                if store_session and 'refresh_token' in data:
+                    with open(pickle_path, 'wb') as f:
+                        pickle.dump({'token_type': data['token_type'],
+                                     'access_token': data['access_token'],
+                                     'refresh_token': data['refresh_token'],
+                                     'device_token': login_payload['device_token']}, f)
+                
+                print("Login successful!")
                 return data
+            else:
+                # Handle specific error responses
+                if data:
+                    if 'detail' in data:
+                        print(f"Login failed: {data['detail']}")
+                    elif 'error' in data:
+                        print(f"Login failed: {data['error']}")
+                    elif 'non_field_errors' in data:
+                        print(f"Login failed: {data['non_field_errors']}")
+                    else:
+                        print(f"Login failed: Unexpected response format - {data}")
+                else:
+                    print("Login failed: No response from server")
+                return None
         except Exception as e:
             print(f"Error during login verification: {e}")
+            return None
 
     print("Login failed. Check credentials and try again.")
     return None
