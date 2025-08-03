@@ -28,41 +28,30 @@ def _get_sherrif_id(data):
 
 def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = False):
     """Handles Robinhood's verification workflow, including email, SMS, and app-based approvals."""
-    print("Starting verification process...")
     pathfinder_url = "https://api.robinhood.com/pathfinder/user_machine/"
     
     # Try a simpler payload first
     machine_payload = {'device_id': device_token, 'flow': 'suv', 'input': {'workflow_id': workflow_id}}
     
-    print(f"DEBUG: Making verification request to {pathfinder_url}")
-    print(f"DEBUG: Machine payload: {machine_payload}")
-    
-    # Use direct request for debugging
+    # Use direct request for verification
     import requests
     try:
         response = requests.post(pathfinder_url, json=machine_payload, timeout=16)
-        print(f"DEBUG: Verification response status: {response.status_code}")
-        print(f"DEBUG: Verification response text: {response.text}")
         
         if response.status_code == 200:
             machine_data = response.json()
-            print(f"DEBUG: Verification response JSON: {machine_data}")
         elif response.status_code == 500 and force_sms:
             # If SMS forcing fails, try without it
-            print("DEBUG: SMS forcing failed, trying without challenge_type")
             machine_payload = {'device_id': device_token, 'flow': 'suv', 'input': {'workflow_id': workflow_id}}
             response = requests.post(pathfinder_url, json=machine_payload, timeout=16)
-            print(f"DEBUG: Retry response status: {response.status_code}")
-            print(f"DEBUG: Retry response text: {response.text}")
             if response.status_code == 200:
                 machine_data = response.json()
             else:
                 machine_data = None
         else:
-            print(f"DEBUG: Non-200 response: {response.status_code}")
             machine_data = None
     except Exception as e:
-        print(f"DEBUG: Verification request failed: {e}")
+        print(f"Error during verification request: {e}")
         machine_data = None
 
     if not machine_data:
@@ -70,30 +59,24 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
     
     machine_id = _get_sherrif_id(machine_data)
     inquiries_url = f"https://api.robinhood.com/pathfinder/inquiries/{machine_id}/user_view/"
-    print(f"DEBUG: Machine ID: {machine_id}")
-    print(f"DEBUG: Inquiries URL: {inquiries_url}")
 
     start_time = time.time()
     
     while time.time() - start_time < 120:  # 2-minute timeout
         time.sleep(5)
-        print(f"DEBUG: Polling {inquiries_url}")
         
         # Use direct request for better error handling
         try:
             import requests
             poll_response = requests.get(inquiries_url, timeout=10)
-            print(f"DEBUG: Poll response status: {poll_response.status_code}")
             
             if poll_response.status_code == 200:
                 inquiries_response = poll_response.json()
-                print(f"DEBUG: Poll response JSON: {inquiries_response}")
             else:
-                print(f"DEBUG: Poll failed with status {poll_response.status_code}: {poll_response.text}")
                 continue
                 
         except Exception as e:
-            print(f"DEBUG: Poll request failed: {e}")
+            print(f"Error polling verification status: {e}")
             continue
 
         if not inquiries_response:  # Handle case where response is None
@@ -138,7 +121,6 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                             try:
                                 import requests
                                 fallback_response = requests.post(inquiries_url, json=fallback_payload, timeout=10)
-                                print(f"DEBUG: SMS fallback response status: {fallback_response.status_code}")
                                 
                                 if fallback_response.status_code == 200:
                                     fallback_data = fallback_response.json()
@@ -190,8 +172,6 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                 try:
                     import requests
                     challenge_response = requests.post(challenge_url, json=challenge_payload, timeout=10)
-                    print(f"DEBUG: SMS code submission status: {challenge_response.status_code}")
-                    print(f"DEBUG: SMS code submission response: {challenge_response.text}")
                     
                     if challenge_response.status_code == 200:
                         sms_result = challenge_response.json()
@@ -206,17 +186,14 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                                     "user_input": {"status": "continue"}
                                 }
                                 finalize_response = requests.post(inquiries_url, json=finalize_payload, timeout=10)
-                                print(f"DEBUG: Workflow finalize status: {finalize_response.status_code}")
                                 if finalize_response.status_code == 200:
                                     finalize_data = finalize_response.json()
                                     if finalize_data.get("type_context", {}).get("result") == "workflow_status_approved":
-                                        print("✅ Workflow approved!")
-                                    else:
-                                        print(f"DEBUG: Finalize response: {finalize_response.text}")
+                                        print("✅ Verification workflow approved!")
                                 else:
-                                    print(f"DEBUG: Finalize failed: {finalize_response.text}")
+                                    print(f"Warning: Workflow finalization failed with status {finalize_response.status_code}")
                             except Exception as e:
-                                print(f"DEBUG: Error finalizing workflow: {e}")
+                                print(f"Warning: Error finalizing workflow: {e}")
                             
                             return  # Exit verification function immediately after success
                         else:
@@ -482,7 +459,6 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
                                      'refresh_token': data['refresh_token'],
                                      'device_token': login_payload['device_token']}, f)
                 
-                print("Login successful!")
                 return data
             else:
                 # Handle specific error responses
@@ -522,7 +498,6 @@ def refresh_token(refresh_token):
             token = '{0} {1}'.format(data['token_type'], data['access_token'])
             update_session('Authorization', token)
             set_login_state(True)
-            print("Token refreshed successfully.")
             return data
         else:
             print("Failed to refresh token. Please login again.")
@@ -537,4 +512,3 @@ def logout():
     """Logs out from Robinhood by clearing session data."""
     set_login_state(False)
     update_session('Authorization', None)
-    print("Logged out successfully.")
