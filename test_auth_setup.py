@@ -98,7 +98,8 @@ def test_login():
         login_kwargs = {
             'username': env_vars['ROBINHOOD_USERNAME'],
             'password': env_vars['ROBINHOOD_PASSWORD'],
-            'store_session': True
+            'store_session': True,
+            'force_sms': True  # Try to switch to SMS when prompt challenge is detected
         }
         
         # Add MFA code if available
