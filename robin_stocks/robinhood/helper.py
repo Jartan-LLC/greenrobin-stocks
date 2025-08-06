@@ -354,6 +354,12 @@ def request_post(url, payload=None, timeout=16, json=False, jsonify_data=True):
         data = res.json()
     except Exception as message:
         print("Error in request_post: {0}".format(message), file=get_output())
+        # Additional debug info for login issues
+        if res:
+            print(f"DEBUG: Exception occurred but got response - Status: {res.status_code}", file=get_output())
+            print(f"DEBUG: Response text: {res.text}", file=get_output())
+        else:
+            print("DEBUG: No response object available", file=get_output())
     if jsonify_data:
         return(data)
     else:

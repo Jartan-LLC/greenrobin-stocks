@@ -28,13 +28,35 @@ def _get_sherrif_id(data):
 
 def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = False):
     """Handles Robinhood's verification workflow, including email, SMS, and app-based approvals."""
-    print("Starting verification process...")
     pathfinder_url = "https://api.robinhood.com/pathfinder/user_machine/"
+    
+    # Try a simpler payload first
     machine_payload = {'device_id': device_token, 'flow': 'suv', 'input': {'workflow_id': workflow_id}}
-    if force_sms:
-        machine_payload['input']['challenge_type'] = 'sms'
-    machine_data = request_post(url=pathfinder_url, payload=machine_payload, json=True)
+    
+    # Use direct request for verification
+    import requests
+    try:
+        response = requests.post(pathfinder_url, json=machine_payload, timeout=16)
+        
+        if response.status_code == 200:
+            machine_data = response.json()
+        elif response.status_code == 500 and force_sms:
+            # If SMS forcing fails, try without it
+            machine_payload = {'device_id': device_token, 'flow': 'suv', 'input': {'workflow_id': workflow_id}}
+            response = requests.post(pathfinder_url, json=machine_payload, timeout=16)
+            if response.status_code == 200:
+                machine_data = response.json()
+            else:
+                machine_data = None
+        else:
+            machine_data = None
+    except Exception as e:
+        print(f"Error during verification request: {e}")
+        machine_data = None
 
+    if not machine_data:
+        raise Exception("Failed to get verification machine data from Robinhood")
+    
     machine_id = _get_sherrif_id(machine_data)
     inquiries_url = f"https://api.robinhood.com/pathfinder/inquiries/{machine_id}/user_view/"
 
@@ -42,7 +64,20 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
     
     while time.time() - start_time < 120:  # 2-minute timeout
         time.sleep(5)
-        inquiries_response = request_get(inquiries_url)
+        
+        # Use direct request for better error handling
+        try:
+            import requests
+            poll_response = requests.get(inquiries_url, timeout=10)
+            
+            if poll_response.status_code == 200:
+                inquiries_response = poll_response.json()
+            else:
+                continue
+                
+        except Exception as e:
+            print(f"Error polling verification status: {e}")
+            continue
 
         if not inquiries_response:  # Handle case where response is None
             print("Error: No response from Robinhood API. Retrying...")
@@ -54,14 +89,75 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
             challenge_status = challenge["status"]
             challenge_id = challenge["id"]
             if challenge_type == "prompt":
-                print("Check robinhood app for device approvals method...")
+                print("📱 Please check your Robinhood app to approve this login...")
+                print("⏱️  Waiting 2 minutes for app approval (will offer SMS option after that)")
+                
                 prompt_url = f"https://api.robinhood.com/push/{challenge_id}/get_prompts_status/"
-                while True:
+                prompt_start_time = time.time()
+                sms_offered = False
+                
+                while time.time() - prompt_start_time < 120:  # Wait 2 minutes for app approval
                     time.sleep(5)
-                    prompt_challenge_status = request_get(url=prompt_url)
-                    if prompt_challenge_status["challenge_status"] == "validated":
-                        break
-                break
+                    try:
+                        prompt_challenge_status = request_get(url=prompt_url)
+                        if prompt_challenge_status and prompt_challenge_status.get("challenge_status") == "validated":
+                            print("✅ App approval successful!")
+                            break
+                    except:
+                        pass  # Continue waiting
+                else:
+                    # After 2 minutes, offer SMS option
+                    if force_sms and not sms_offered:
+                        print("\n⏰ 2 minutes elapsed without app approval.")
+                        user_choice = input("Would you like to switch to SMS verification? (y/N): ").strip().lower()
+                        
+                        if user_choice in ['y', 'yes']:
+                            print("Switching to SMS verification...")
+                            # Try to trigger SMS fallback
+                            fallback_payload = {
+                                "sequence": 0,
+                                "user_input": {"status": "fallback"}
+                            }
+                            try:
+                                import requests
+                                fallback_response = requests.post(inquiries_url, json=fallback_payload, timeout=10)
+                                
+                                if fallback_response.status_code == 200:
+                                    fallback_data = fallback_response.json()
+                                    if "context" in fallback_data and "sheriff_challenge" in fallback_data["context"]:
+                                        new_challenge = fallback_data["context"]["sheriff_challenge"]
+                                        if new_challenge["type"] == "sms":
+                                            print("✅ Successfully switched to SMS verification")
+                                            challenge = new_challenge
+                                            challenge_type = challenge["type"]
+                                            challenge_status = challenge["status"]
+                                            challenge_id = challenge["id"]
+                                            sms_offered = True
+                                            # Continue to SMS handling below
+                                        else:
+                                            print("⚠️ Fallback didn't switch to SMS, continuing to wait for app approval...")
+                                    else:
+                                        print("⚠️ Unexpected fallback response, continuing to wait for app approval...")
+                                else:
+                                    print("⚠️ SMS fallback failed, continuing to wait for app approval...")
+                            except Exception as e:
+                                print(f"⚠️ Error triggering SMS fallback: {e}, continuing to wait for app approval...")
+                        else:
+                            print("Continuing to wait for app approval...")
+                
+                # Continue waiting for prompt if SMS wasn't chosen or failed
+                if challenge_type == "prompt":
+                    print("Waiting for app approval...")
+                    while True:
+                        time.sleep(5)
+                        try:
+                            prompt_challenge_status = request_get(url=prompt_url)
+                            if prompt_challenge_status and prompt_challenge_status.get("challenge_status") == "validated":
+                                print("✅ App approval successful!")
+                                break
+                        except:
+                            continue
+                    break
 
             if challenge_status == "validated":
                 print("Verification successful!")
@@ -71,10 +167,47 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                 user_code = input(f"Enter the {challenge_type} verification code sent to your device: ")
                 challenge_url = f"https://api.robinhood.com/challenge/{challenge_id}/respond/"
                 challenge_payload = {"response": user_code}
+                
+                # Use direct request to submit SMS code
+                try:
+                    import requests
+                    challenge_response = requests.post(challenge_url, json=challenge_payload, timeout=10)
+                    
+                    if challenge_response.status_code == 200:
+                        sms_result = challenge_response.json()
+                        if sms_result.get("status") == "validated":
+                            print("✅ SMS verification successful!")
+                            
+                            # Finalize the workflow by posting a continue signal
+                            try:
+                                import requests
+                                finalize_payload = {
+                                    "sequence": 1,
+                                    "user_input": {"status": "continue"}
+                                }
+                                finalize_response = requests.post(inquiries_url, json=finalize_payload, timeout=10)
+                                if finalize_response.status_code == 200:
+                                    finalize_data = finalize_response.json()
+                                    if finalize_data.get("type_context", {}).get("result") == "workflow_status_approved":
+                                        print("✅ Verification workflow approved!")
+                                else:
+                                    print(f"Warning: Workflow finalization failed with status {finalize_response.status_code}")
+                            except Exception as e:
+                                print(f"Warning: Error finalizing workflow: {e}")
+                            
+                            return  # Exit verification function immediately after success
+                        else:
+                            print(f"⚠️ SMS verification failed: {sms_result}")
+                    else:
+                        print(f"❌ SMS submission failed with status {challenge_response.status_code}")
+                        
+                except Exception as e:
+                    print(f"❌ Error submitting SMS code: {e}")
+                    
+                # Fall back to original method if direct request fails
                 challenge_response = request_post(url=challenge_url, payload=challenge_payload)
-
-                if challenge_response.get("status") == "validated":
-                    break
+                if challenge_response and challenge_response.get("status") == "validated":
+                    return  # Exit verification function immediately after success
 
     # **Now poll the workflow status to confirm final approval**
     inquiries_url = f"https://api.robinhood.com/pathfinder/inquiries/{machine_id}/user_view/"
@@ -227,7 +360,31 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
         password = getpass.getpass("Robinhood password: ")
         login_payload['password'] = password
 
-    data = request_post(url, login_payload, json=True)
+    # Use direct request for reliable response handling
+    import requests
+    try:
+        direct_response = requests.post(url, json=login_payload, timeout=16)
+        print(f"Login request - Status: {direct_response.status_code}")
+        
+        if direct_response.status_code == 403:
+            try:
+                data = direct_response.json()
+                if 'verification_workflow' in data:
+                    print(f"Verification required - Workflow ID: {data['verification_workflow']['id']}")
+                else:
+                    print(f"403 Forbidden - Response: {direct_response.text}")
+            except:
+                print(f"403 Forbidden - Could not parse response: {direct_response.text}")
+        else:
+            try:
+                data = direct_response.json()
+            except Exception as json_error:
+                print(f"Failed to parse response as JSON: {json_error}")
+                data = None
+            
+    except Exception as direct_error:
+        print(f"Login request failed: {direct_error}")
+        data = None
 
     if data:
         try:
@@ -237,22 +394,89 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
                 _validate_sherrif_id(device_token, workflow_id, force_sms)
 
                 # Reattempt login after verification
-                data = request_post(url, login_payload, json=True)
+                print("Retrying login after successful verification...")
+                print("Waiting a moment for Robinhood to process verification...")
+                time.sleep(3)  # Give Robinhood time to process the verification
+                
+                # Try login retry up to 3 times with increasing delays
+                max_retries = 3
+                for attempt in range(max_retries):
+                    try:
+                        import requests
+                        retry_response = requests.post(url, json=login_payload, timeout=16)
+                        print(f"DEBUG: Re-login attempt {attempt + 1} - Status: {retry_response.status_code}")
+                        
+                        if retry_response.status_code == 200:
+                            data = retry_response.json()
+                            print(f"DEBUG: Re-login success: {data}")
+                            break
+                        elif retry_response.status_code == 403:
+                            retry_data = retry_response.json()
+                            if 'verification_workflow' in retry_data:
+                                workflow_status = retry_data['verification_workflow'].get('workflow_status')
+                                print(f"DEBUG: Workflow status: {workflow_status}")
+                                
+                                if workflow_status == "workflow_status_internal_pending":
+                                    if attempt < max_retries - 1:
+                                        wait_time = (attempt + 1) * 2  # 2, 4, 6 seconds
+                                        print(f"Verification still processing, waiting {wait_time} seconds...")
+                                        time.sleep(wait_time)
+                                        continue
+                                    else:
+                                        print("Verification processing timeout, but proceeding anyway...")
+                                        data = None
+                                        break
+                                else:
+                                    print(f"Unexpected workflow status: {workflow_status}")
+                                    data = None
+                                    break
+                            else:
+                                print(f"DEBUG: Re-login failed with status {retry_response.status_code}")
+                                print(f"DEBUG: Re-login response: {retry_response.text}")
+                                data = None
+                                break
+                        else:
+                            print(f"DEBUG: Re-login failed with status {retry_response.status_code}")
+                            print(f"DEBUG: Re-login response: {retry_response.text}")
+                            data = None
+                            break
+                            
+                    except Exception as e:
+                        print(f"DEBUG: Re-login request failed: {e}")
+                        data = None
+                        break
 
-            if 'access_token' in data:
+            # Check if login was successful and contains required fields
+            if data and 'access_token' in data and 'token_type' in data:
                 token = '{0} {1}'.format(data['token_type'], data['access_token'])
                 update_session('Authorization', token)
                 set_login_state(True)
 
-            if store_session:
-                with open(pickle_path, 'wb') as f:
-                    pickle.dump({'token_type': data['token_type'],
-                                 'access_token': data['access_token'],
-                                 'refresh_token': data['refresh_token'],
-                                 'device_token': login_payload['device_token']}, f)
+                if store_session and 'refresh_token' in data:
+                    with open(pickle_path, 'wb') as f:
+                        pickle.dump({'token_type': data['token_type'],
+                                     'access_token': data['access_token'],
+                                     'refresh_token': data['refresh_token'],
+                                     'device_token': login_payload['device_token']}, f)
+                
                 return data
+            else:
+                # Handle specific error responses
+                if data:
+                    if 'detail' in data:
+                        print(f"Login failed: {data['detail']}")
+                    elif 'error' in data:
+                        print(f"Login failed: {data['error']}")
+                    elif 'non_field_errors' in data:
+                        print(f"Login failed: {data['non_field_errors']}")
+                    else:
+                        print(f"Login failed: Unexpected response format - {data}")
+                else:
+                    print("Login failed: No response from server")
+                return None
         except Exception as e:
             print(f"Error during login verification: {e}")
+            return None
 
     print("Login failed. Check credentials and try again.")
     return None
@@ -274,7 +498,6 @@ def refresh_token(refresh_token):
             token = '{0} {1}'.format(data['token_type'], data['access_token'])
             update_session('Authorization', token)
             set_login_state(True)
-            print("Token refreshed successfully.")
             return data
         else:
             print("Failed to refresh token. Please login again.")
@@ -289,4 +512,3 @@ def logout():
     """Logs out from Robinhood by clearing session data."""
     set_login_state(False)
     update_session('Authorization', None)
-    print("Logged out successfully.")
