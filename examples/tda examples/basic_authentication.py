@@ -14,7 +14,7 @@ keep_this_key_somewhere_safe = os.environ["tda_encryption_passcode"]
 ##!!!
 
 keep_this_key_somewhere_safe = t.generate_encryption_passcode()
-print("here is a key you can use for encryption: ", keep_this_key_somewhere_safe)
+print("Generated encryption key (store safely): [REDACTED]")
 
 #!!! Only call login_first_time once! Delete this code after running the first time!
 t.login_first_time(

@@ -69,10 +69,10 @@ def test_basic_connectivity():
     # Test basic API endpoint
     try:
         response = requests.get("https://api.robinhood.com/", timeout=10)
-        print(f"✅ Basic API connectivity: {response.status_code}")
+        print(f"Basic API connectivity: {response.status_code}")
         return True
     except Exception as e:
-        print(f"❌ Failed to connect to Robinhood API: {e}")
+        print(f"Failed to connect to Robinhood API: {e}")
         return False
 
 def test_login():
@@ -118,12 +118,12 @@ def test_login():
         print("Attempting login...")
         result = rh.login(**login_kwargs)
         
-        # Debug: Show detailed response information
+        # Show login result status
         print(f"\nLogin result type: {type(result)}")
-        print(f"Login result: {result}")
+        print("Login result: [REDACTED]")
         
         if result and isinstance(result, dict) and 'access_token' in result:
-            print("✅ Login successful!")
+            print("Login successful!")
             print(f"Token type: {result.get('token_type', 'Unknown')}")
             print(f"Expires in: {result.get('expires_in', 'Unknown')} seconds")
             
@@ -131,20 +131,20 @@ def test_login():
             try:
                 profile = rh.load_account_profile()
                 if profile:
-                    print("✅ Account profile loaded successfully!")
-                    print(f"Account number: {profile.get('account_number', 'Hidden')}")
+                    print("Account profile loaded successfully!")
+                    print("Account number: [REDACTED]")
                 else:
-                    print("❌ Failed to load account profile")
+                    print("Failed to load account profile")
                     return False
             except Exception as e:
-                print(f"❌ Error loading account profile: {e}")
+                print(f"Error loading account profile: {e}")
                 return False
                 
             return True
         else:
-            print("❌ Login failed")
+            print("Login failed")
             if result:
-                print(f"Full response: {result}")
+                print("Full response: [REDACTED]")
                 # Check for specific error messages
                 if isinstance(result, dict):
                     if 'detail' in result:
@@ -160,7 +160,7 @@ def test_login():
             return False
             
     except Exception as e:
-        print(f"❌ Login error: {e}")
+        print(f"Login error: {e}")
         return False
     finally:
         # Always logout to clean up

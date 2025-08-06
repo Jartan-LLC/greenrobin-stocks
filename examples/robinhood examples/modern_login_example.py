@@ -61,11 +61,11 @@ def main():
     )
     
     if login_result:
-        print("✅ Login successful!")
+        print("Login successful!")
         print(f"Access token expires in: {login_result.get('expires_in', 'Unknown')} seconds")
         r.logout()
     else:
-        print("❌ Login failed")
+        print("Login failed")
         return
     
     # Option 2: Force SMS 2FA (useful if you prefer SMS over app notifications)
@@ -78,10 +78,10 @@ def main():
     )
     
     if login_result:
-        print("✅ SMS 2FA login successful!")
+        print("SMS 2FA login successful!")
         r.logout()
     else:
-        print("❌ SMS 2FA login failed")
+        print("SMS 2FA login failed")
     
     # Option 3: Login with CAPTCHA support (most reliable for automation)
     print("\n=== Login with CAPTCHA Support ===")
@@ -95,19 +95,19 @@ def main():
     )
     
     if login_result:
-        print("✅ CAPTCHA-supported login successful!")
+        print("CAPTCHA-supported login successful!")
         
         # Example: Get account info to verify login works
         try:
             profile = r.profiles.load_account_profile()
             if profile:
-                print(f"Account verified: {profile.get('account_number', 'Unknown')}")
+                print("Account verified: [REDACTED]")
         except Exception as e:
             print(f"Account verification failed: {e}")
         
         r.logout()
     else:
-        print("❌ CAPTCHA-supported login failed")
+        print("CAPTCHA-supported login failed")
 
 if __name__ == "__main__":
     main()

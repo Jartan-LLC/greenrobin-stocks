@@ -89,8 +89,8 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
             challenge_status = challenge["status"]
             challenge_id = challenge["id"]
             if challenge_type == "prompt":
-                print("📱 Please check your Robinhood app to approve this login...")
-                print("⏱️  Waiting 2 minutes for app approval (will offer SMS option after that)")
+                print("Please check your Robinhood app to approve this login...")
+                print("Waiting 2 minutes for app approval (will offer SMS option after that)")
                 
                 prompt_url = f"https://api.robinhood.com/push/{challenge_id}/get_prompts_status/"
                 prompt_start_time = time.time()
@@ -101,14 +101,14 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                     try:
                         prompt_challenge_status = request_get(url=prompt_url)
                         if prompt_challenge_status and prompt_challenge_status.get("challenge_status") == "validated":
-                            print("✅ App approval successful!")
+                            print("App approval successful!")
                             break
                     except:
                         pass  # Continue waiting
                 else:
                     # After 2 minutes, offer SMS option
                     if force_sms and not sms_offered:
-                        print("\n⏰ 2 minutes elapsed without app approval.")
+                        print("\n2 minutes elapsed without app approval.")
                         user_choice = input("Would you like to switch to SMS verification? (y/N): ").strip().lower()
                         
                         if user_choice in ['y', 'yes']:
@@ -127,7 +127,7 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                                     if "context" in fallback_data and "sheriff_challenge" in fallback_data["context"]:
                                         new_challenge = fallback_data["context"]["sheriff_challenge"]
                                         if new_challenge["type"] == "sms":
-                                            print("✅ Successfully switched to SMS verification")
+                                            print("Successfully switched to SMS verification")
                                             challenge = new_challenge
                                             challenge_type = challenge["type"]
                                             challenge_status = challenge["status"]
@@ -135,13 +135,13 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                                             sms_offered = True
                                             # Continue to SMS handling below
                                         else:
-                                            print("⚠️ Fallback didn't switch to SMS, continuing to wait for app approval...")
+                                            print("Warning: Fallback didn't switch to SMS, continuing to wait for app approval...")
                                     else:
-                                        print("⚠️ Unexpected fallback response, continuing to wait for app approval...")
+                                        print("Warning: Unexpected fallback response, continuing to wait for app approval...")
                                 else:
-                                    print("⚠️ SMS fallback failed, continuing to wait for app approval...")
+                                    print("Warning: SMS fallback failed, continuing to wait for app approval...")
                             except Exception as e:
-                                print(f"⚠️ Error triggering SMS fallback: {e}, continuing to wait for app approval...")
+                                print(f"Warning: Error triggering SMS fallback: {e}, continuing to wait for app approval...")
                         else:
                             print("Continuing to wait for app approval...")
                 
@@ -153,7 +153,7 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                         try:
                             prompt_challenge_status = request_get(url=prompt_url)
                             if prompt_challenge_status and prompt_challenge_status.get("challenge_status") == "validated":
-                                print("✅ App approval successful!")
+                                print("App approval successful!")
                                 break
                         except:
                             continue
@@ -176,7 +176,7 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                     if challenge_response.status_code == 200:
                         sms_result = challenge_response.json()
                         if sms_result.get("status") == "validated":
-                            print("✅ SMS verification successful!")
+                            print("SMS verification successful!")
                             
                             # Finalize the workflow by posting a continue signal
                             try:
@@ -189,7 +189,7 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                                 if finalize_response.status_code == 200:
                                     finalize_data = finalize_response.json()
                                     if finalize_data.get("type_context", {}).get("result") == "workflow_status_approved":
-                                        print("✅ Verification workflow approved!")
+                                        print("Verification workflow approved!")
                                 else:
                                     print(f"Warning: Workflow finalization failed with status {finalize_response.status_code}")
                             except Exception as e:
@@ -197,12 +197,12 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                             
                             return  # Exit verification function immediately after success
                         else:
-                            print(f"⚠️ SMS verification failed: {sms_result}")
+                            print(f"Warning: SMS verification failed: {sms_result}")
                     else:
-                        print(f"❌ SMS submission failed with status {challenge_response.status_code}")
+                        print(f"Error: SMS submission failed with status {challenge_response.status_code}")
                         
                 except Exception as e:
-                    print(f"❌ Error submitting SMS code: {e}")
+                    print(f"Error submitting SMS code: {e}")
                     
                 # Fall back to original method if direct request fails
                 challenge_response = request_post(url=challenge_url, payload=challenge_payload)
@@ -404,17 +404,17 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
                     try:
                         import requests
                         retry_response = requests.post(url, json=login_payload, timeout=16)
-                        print(f"DEBUG: Re-login attempt {attempt + 1} - Status: {retry_response.status_code}")
+                        print(f"Re-login attempt {attempt + 1} - Status: {retry_response.status_code}")
                         
                         if retry_response.status_code == 200:
                             data = retry_response.json()
-                            print(f"DEBUG: Re-login success: {data}")
+                            print("Re-login success")
                             break
                         elif retry_response.status_code == 403:
                             retry_data = retry_response.json()
                             if 'verification_workflow' in retry_data:
                                 workflow_status = retry_data['verification_workflow'].get('workflow_status')
-                                print(f"DEBUG: Workflow status: {workflow_status}")
+                                print(f"Workflow status: {workflow_status}")
                                 
                                 if workflow_status == "workflow_status_internal_pending":
                                     if attempt < max_retries - 1:
@@ -431,18 +431,16 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
                                     data = None
                                     break
                             else:
-                                print(f"DEBUG: Re-login failed with status {retry_response.status_code}")
-                                print(f"DEBUG: Re-login response: {retry_response.text}")
+                                print(f"Re-login failed with status {retry_response.status_code}")
                                 data = None
                                 break
                         else:
-                            print(f"DEBUG: Re-login failed with status {retry_response.status_code}")
-                            print(f"DEBUG: Re-login response: {retry_response.text}")
+                            print(f"Re-login failed with status {retry_response.status_code}")
                             data = None
                             break
                             
                     except Exception as e:
-                        print(f"DEBUG: Re-login request failed: {e}")
+                        print(f"Re-login request failed: {e}")
                         data = None
                         break
 
