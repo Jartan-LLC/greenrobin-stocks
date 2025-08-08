@@ -62,7 +62,7 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
 
     start_time = time.time()
     
-    while time.time() - start_time < 120:  # 2-minute timeout
+    while time.time() - start_time < 60:  # 1-minute timeout
         time.sleep(5)
         
         # Use direct request for better error handling
@@ -90,13 +90,13 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
             challenge_id = challenge["id"]
             if challenge_type == "prompt":
                 print("Please check your Robinhood app to approve this login...")
-                print("Waiting 2 minutes for app approval (will offer SMS option after that)")
+                print("Waiting 1 minute for app approval (will offer SMS option after that)")
                 
                 prompt_url = f"https://api.robinhood.com/push/{challenge_id}/get_prompts_status/"
                 prompt_start_time = time.time()
                 sms_offered = False
                 
-                while time.time() - prompt_start_time < 120:  # Wait 2 minutes for app approval
+                while time.time() - prompt_start_time < 60:  # Wait 1 minute for app approval
                     time.sleep(5)
                     try:
                         prompt_challenge_status = request_get(url=prompt_url)
@@ -106,9 +106,9 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                     except:
                         pass  # Continue waiting
                 else:
-                    # After 2 minutes, offer SMS option
+                    # After 1 minute, offer SMS option
                     if force_sms and not sms_offered:
-                        print("\n2 minutes elapsed without app approval.")
+                        print("\n1 minute elapsed without app approval.")
                         user_choice = input("Would you like to switch to SMS verification? (y/N): ").strip().lower()
                         
                         if user_choice in ['y', 'yes']:
@@ -198,8 +198,24 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                             return  # Exit verification function immediately after success
                         else:
                             print(f"Warning: SMS verification failed: {sms_result}")
+                    elif challenge_response.status_code == 400:
+                        try:
+                            error_data = challenge_response.json()
+                            error_msg = error_data.get("detail", error_data.get("error", "Unknown error"))
+                            print(f"Error: SMS submission failed (400 Bad Request): {error_msg}")
+                            if "already been used" in str(error_msg).lower():
+                                print("This code may have already been used. Please wait for a new code.")
+                            elif "invalid" in str(error_msg).lower():
+                                print("The verification code appears to be invalid. Please double-check and try again.")
+                        except:
+                            print(f"Error: SMS submission failed with status 400 - Invalid request format")
                     else:
                         print(f"Error: SMS submission failed with status {challenge_response.status_code}")
+                        try:
+                            error_data = challenge_response.json()
+                            print(f"Response details: {error_data}")
+                        except:
+                            print(f"Response text: {challenge_response.text}")
                         
                 except Exception as e:
                     print(f"Error submitting SMS code: {e}")
@@ -213,7 +229,7 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
     inquiries_url = f"https://api.robinhood.com/pathfinder/inquiries/{machine_id}/user_view/"
     
     retry_attempts = 5  # Allow up to 5 retries in case of 500 errors
-    while time.time() - start_time < 120:  # 2-minute timeout 
+    while time.time() - start_time < 60:  # 1-minute timeout
         try:
             inquiries_payload = {"sequence": 0, "user_input": {"status": "continue"}}
             inquiries_response = request_post(url=inquiries_url, payload=inquiries_payload,json=True)
@@ -227,7 +243,7 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
             print(f"API request failed: {e}")
             retry_attempts -= 1
             if retry_attempts == 0:
-                raise TimeoutError("Max retries reached. Assuming login approved and proceeding.")
+                raise TimeoutError("Max retries reached. Authentication status uncertain.")
             print("Retrying workflow status check...")
             continue
 
@@ -236,7 +252,7 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
             print("Error: No response from Robinhood API. Retrying...")
             retry_attempts -= 1
             if retry_attempts == 0:
-                raise TimeoutError("Max retries reached. Assuming login approved and proceeding.")
+                raise TimeoutError("Max retries reached. Authentication status uncertain.")
             continue
 
         workflow_status = inquiries_response.get("verification_workflow", {}).get("workflow_status")
@@ -249,9 +265,9 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
         else:
             retry_attempts -= 1
             if retry_attempts == 0:
-                raise TimeoutError("Max retries reached. Assuming login approved and proceeding.")
+                raise TimeoutError("Max retries reached. Authentication status uncertain.")
 
-    raise TimeoutError("Timeout reached. Assuming login is approved and proceeding.")
+    raise TimeoutError("Authentication timeout reached. Please try again or check your verification method.")
 
 
 
@@ -278,11 +294,20 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
         try:
             with open(pickle_path, 'rb') as f:
                 pickle_data = pickle.load(f)
-                if 'device_token' in pickle_data:
+                # Validate pickle file format - should have required fields
+                expected_fields = ['device_token', 'access_token', 'token_type', 'refresh_token']
+                if not isinstance(pickle_data, dict) or not any(field in pickle_data for field in expected_fields):
+                    print("Legacy pickle file format detected, removing and regenerating...")
+                    os.remove(pickle_path)
+                elif 'device_token' in pickle_data:
                     device_token = pickle_data['device_token']
                     print("Using existing device token...")
-        except:
-            pass
+        except (pickle.UnpicklingError, EOFError, ValueError) as e:
+            print(f"Corrupted pickle file detected, removing and regenerating: {e}")
+            try:
+                os.remove(pickle_path)
+            except OSError:
+                pass
     
     if not device_token:
         device_token = generate_device_token()
@@ -327,23 +352,39 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
             try:
                 with open(pickle_path, 'rb') as f:
                     pickle_data = pickle.load(f)
-                    access_token = pickle_data['access_token']
-                    token_type = pickle_data['token_type']
-                    refresh_token = pickle_data['refresh_token']
-                    pickle_device_token = pickle_data['device_token']
-                    login_payload['device_token'] = pickle_device_token
-                    set_login_state(True)
-                    update_session(
-                            'Authorization', '{0} {1}'.format(token_type, access_token))
-                    # Try to load account profile to check that authorization token is still valid.
-                    res = request_get(
-                        positions_url(), 'pagination', {'nonzero': 'true'}, jsonify_data=False)
-                    # Raises exception if response code is not 200.
-                    res.raise_for_status()
-                    return({'access_token': access_token, 'token_type': token_type,
-                            'expires_in': expiresIn, 'scope': scope, 
-                            'detail': 'logged in using authentication in {0}'.format(creds_file),
-                            'backup_code': None, 'refresh_token': refresh_token})
+                    # Validate pickle file format and required fields
+                    required_fields = ['access_token', 'token_type', 'refresh_token', 'device_token']
+                    if not isinstance(pickle_data, dict) or not all(field in pickle_data for field in required_fields):
+                        print("Invalid pickle file format detected, removing and logging in normally...")
+                        os.remove(pickle_path)
+                        set_login_state(False)
+                        update_session('Authorization', None)
+                    else:
+                        access_token = pickle_data['access_token']
+                        token_type = pickle_data['token_type']
+                        refresh_token = pickle_data['refresh_token']
+                        pickle_device_token = pickle_data['device_token']
+                        login_payload['device_token'] = pickle_device_token
+                        set_login_state(True)
+                        update_session(
+                                'Authorization', '{0} {1}'.format(token_type, access_token))
+                        # Try to load account profile to check that authorization token is still valid.
+                        res = request_get(
+                            positions_url(), 'pagination', {'nonzero': 'true'}, jsonify_data=False)
+                        # Raises exception if response code is not 200.
+                        res.raise_for_status()
+                        return({'access_token': access_token, 'token_type': token_type,
+                                'expires_in': expiresIn, 'scope': scope, 
+                                'detail': 'logged in using authentication in {0}'.format(creds_file),
+                                'backup_code': None, 'refresh_token': refresh_token})
+            except (pickle.UnpicklingError, EOFError, ValueError) as pickle_error:
+                    print(f"ERROR: Corrupted pickle file detected, removing: {pickle_error}", file=get_output())
+                    try:
+                        os.remove(pickle_path)
+                    except OSError:
+                        pass
+                    set_login_state(False)
+                    update_session('Authorization', None)
             except Exception:
                     print(
                         "ERROR: There was an issue loading pickle file. Authentication may be expired - logging in normally.", file=get_output())
@@ -472,6 +513,10 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
                 else:
                     print("Login failed: No response from server")
                 return None
+        except TimeoutError as timeout_e:
+            print(f"Authentication timeout: {timeout_e}")
+            print("Verification did not complete in time. Please try logging in again.")
+            return None
         except Exception as e:
             print(f"Error during login verification: {e}")
             return None
