@@ -107,7 +107,7 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                         pass  # Continue waiting
                 else:
                     # After 1 minute, offer SMS option
-                    if force_sms and not sms_offered:
+                    if not sms_offered:
                         print("\n1 minute elapsed without app approval.")
                         user_choice = input("Would you like to switch to SMS verification? (y/N): ").strip().lower()
                         
