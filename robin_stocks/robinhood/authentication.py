@@ -340,7 +340,7 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
     else:
         print("Warning: No CAPTCHA token provided. Login may fail if CAPTCHA is required.")
     
-    if force_sms:
+    if input("Would you like to switch to SMS verification? (y/N): ").strip().lower() == "y":
         login_payload['challenge_type'] = 'sms'
 
     if mfa_code:
