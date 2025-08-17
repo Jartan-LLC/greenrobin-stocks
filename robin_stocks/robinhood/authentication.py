@@ -62,9 +62,8 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, prefer_sms: bool =
 
     start_time = time.time()
     
-    polling_delay = 5  # Start with 5 seconds
     while time.time() - start_time < 60:  # 1-minute timeout
-        time.sleep(polling_delay)
+        time.sleep(5)
         
         # Use direct request for better error handling
         try:
@@ -73,23 +72,11 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, prefer_sms: bool =
             
             if poll_response.status_code == 200:
                 inquiries_response = poll_response.json()
-                polling_delay = 5  # Reset delay on success
-            elif poll_response.status_code == 429:
-                print("Rate limited during verification polling, backing off...")
-                polling_delay = min(polling_delay * 2, 30)  # Exponential backoff up to 30s
-                time.sleep(polling_delay)
-                continue
             else:
                 continue
                 
         except Exception as e:
-            if "429" in str(e) or "Too Many Requests" in str(e):
-                print("Rate limited during verification polling, backing off...")
-                polling_delay = min(polling_delay * 2, 30)  # Exponential backoff up to 30s
-                time.sleep(polling_delay)
-            else:
-                print(f"Error polling verification status: {e}")
-                time.sleep(5)
+            print(f"Error polling verification status: {e}")
             continue
 
         if not inquiries_response:  # Handle case where response is None
@@ -163,28 +150,10 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, prefer_sms: bool =
                         else:
                             print("Continuing to wait for app approval...")
                 
-                # Continue waiting for prompt if SMS wasn't chosen or failed
+                # SMS wasn't chosen, continue with main polling loop
                 if challenge_type == "prompt":
-                    print("Waiting for app approval...")
-                    retry_count = 0
-                    while True:
-                        # Exponential backoff: 10, 15, 20, 25, 30 seconds max
-                        wait_time = min(10 + (retry_count * 5), 30)
-                        time.sleep(wait_time)
-                        try:
-                            prompt_challenge_status = request_get(url=prompt_url)
-                            if prompt_challenge_status and prompt_challenge_status.get("challenge_status") == "validated":
-                                print("App approval successful!")
-                                break
-                            retry_count += 1
-                        except Exception as e:
-                            retry_count += 1
-                            if "429" in str(e) or "Too Many Requests" in str(e):
-                                print("Rate limited by Robinhood, backing off...")
-                                time.sleep(30)  # Extended wait for rate limit reset
-                            else:
-                                time.sleep(10)
-                    break
+                    print("Continuing to wait for app approval...")
+                    # Let the main polling loop handle the rest
 
             if challenge_status == "validated":
                 print("Verification successful!")
