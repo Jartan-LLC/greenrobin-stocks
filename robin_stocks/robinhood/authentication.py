@@ -26,7 +26,7 @@ def _get_sherrif_id(data):
     raise Exception("Error: No verification ID returned in user-machine response")
 
 
-def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = False):
+def _validate_sherrif_id(device_token: str, workflow_id: str, prefer_sms: bool = False):
     """Handles Robinhood's verification workflow, including email, SMS, and app-based approvals."""
     pathfinder_url = "https://api.robinhood.com/pathfinder/user_machine/"
     
@@ -40,7 +40,7 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
         
         if response.status_code == 200:
             machine_data = response.json()
-        elif response.status_code == 500 and force_sms:
+        elif response.status_code == 500 and prefer_sms:
             # If SMS forcing fails, try without it
             machine_payload = {'device_id': device_token, 'flow': 'suv', 'input': {'workflow_id': workflow_id}}
             response = requests.post(pathfinder_url, json=machine_payload, timeout=16)
@@ -62,8 +62,9 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
 
     start_time = time.time()
     
+    polling_delay = 5  # Start with 5 seconds
     while time.time() - start_time < 60:  # 1-minute timeout
-        time.sleep(5)
+        time.sleep(polling_delay)
         
         # Use direct request for better error handling
         try:
@@ -72,11 +73,23 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
             
             if poll_response.status_code == 200:
                 inquiries_response = poll_response.json()
+                polling_delay = 5  # Reset delay on success
+            elif poll_response.status_code == 429:
+                print("Rate limited during verification polling, backing off...")
+                polling_delay = min(polling_delay * 2, 30)  # Exponential backoff up to 30s
+                time.sleep(polling_delay)
+                continue
             else:
                 continue
                 
         except Exception as e:
-            print(f"Error polling verification status: {e}")
+            if "429" in str(e) or "Too Many Requests" in str(e):
+                print("Rate limited during verification polling, backing off...")
+                polling_delay = min(polling_delay * 2, 30)  # Exponential backoff up to 30s
+                time.sleep(polling_delay)
+            else:
+                print(f"Error polling verification status: {e}")
+                time.sleep(5)
             continue
 
         if not inquiries_response:  # Handle case where response is None
@@ -97,14 +110,19 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                 sms_offered = False
                 
                 while time.time() - prompt_start_time < 60:  # Wait 1 minute for app approval
-                    time.sleep(5)
+                    time.sleep(10)  # Increased delay to reduce rate limiting
                     try:
                         prompt_challenge_status = request_get(url=prompt_url)
                         if prompt_challenge_status and prompt_challenge_status.get("challenge_status") == "validated":
                             print("App approval successful!")
                             break
-                    except:
-                        pass  # Continue waiting
+                    except Exception as e:
+                        # Handle rate limiting specifically
+                        if "429" in str(e) or "Too Many Requests" in str(e):
+                            print("Rate limited by Robinhood, waiting longer...")
+                            time.sleep(20)  # Wait longer for rate limit to reset
+                        else:
+                            time.sleep(5)  # Regular retry delay
                 else:
                     # After 1 minute, offer SMS option
                     if not sms_offered:
@@ -148,15 +166,24 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, force_sms: bool = 
                 # Continue waiting for prompt if SMS wasn't chosen or failed
                 if challenge_type == "prompt":
                     print("Waiting for app approval...")
+                    retry_count = 0
                     while True:
-                        time.sleep(5)
+                        # Exponential backoff: 10, 15, 20, 25, 30 seconds max
+                        wait_time = min(10 + (retry_count * 5), 30)
+                        time.sleep(wait_time)
                         try:
                             prompt_challenge_status = request_get(url=prompt_url)
                             if prompt_challenge_status and prompt_challenge_status.get("challenge_status") == "validated":
                                 print("App approval successful!")
                                 break
-                        except:
-                            continue
+                            retry_count += 1
+                        except Exception as e:
+                            retry_count += 1
+                            if "429" in str(e) or "Too Many Requests" in str(e):
+                                print("Rate limited by Robinhood, backing off...")
+                                time.sleep(30)  # Extended wait for rate limit reset
+                            else:
+                                time.sleep(10)
                     break
 
             if challenge_status == "validated":
@@ -333,14 +360,21 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
         "request_id": request_id,
         "gr_key": "6Leq-w4qAAAAAEAT7gwYSJ21_sYIejmG73oR3fAO"
     }
-    
+
     # Add CAPTCHA token if provided
     if gr_token:
         login_payload["gr_token"] = gr_token
     else:
         print("Warning: No CAPTCHA token provided. Login may fail if CAPTCHA is required.")
-    
-    if input("Would you like to switch to SMS verification? (y/N): ").strip().lower() == "y":
+
+    # Check if user wants SMS upfront (maintaining current behavior)
+    if force_sms:
+        print("Warning: force_sms parameter is deprecated. SMS will be offered as fallback during verification.")
+
+    user_choice = input("Would you like to use SMS verification instead of app approval? (y/N): ").strip().lower()
+    prefer_sms = user_choice in ['y', 'yes']
+
+    if prefer_sms:
         login_payload['challenge_type'] = 'sms'
 
     if mfa_code:
@@ -432,7 +466,7 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
             if 'verification_workflow' in data:
                 print("Verification required, handling challenge...")
                 workflow_id = data['verification_workflow']['id']
-                _validate_sherrif_id(device_token, workflow_id, force_sms)
+                _validate_sherrif_id(device_token, workflow_id, prefer_sms)
 
                 # Reattempt login after verification
                 print("Retrying login after successful verification...")

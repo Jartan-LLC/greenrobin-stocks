@@ -8,7 +8,7 @@ Maintainer: James Meek (the_Jamz)
 Contact: james@jamz.dev
 """
 
-__version__ = "3.4.6"
+__version__ = "3.4.7"
 __author__ = "James Meek"
 __email__ = "james@jamz.dev"
 __license__ = "MIT"
