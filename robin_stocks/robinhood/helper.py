@@ -273,9 +273,23 @@ def request_get(url, dataType='regular', payload=None, jsonify_data=True):
     if jsonify_data:
         try:
             res = SESSION.get(url, params=payload)
+            
+            # Debug: Show request details for problematic endpoints
+            if "get_prompts_status" in url:
+                print(f"DEBUG: Request to {url}")
+                print(f"DEBUG: Request headers: {dict(res.request.headers)}")
+                print(f"DEBUG: Response status: {res.status_code}")
+                print(f"DEBUG: Response headers: {dict(res.headers)}")
+                if res.status_code == 429:
+                    print(f"DEBUG: 429 Response text: {res.text}")
+            
             res.raise_for_status()
             data = res.json()
         except (requests.exceptions.HTTPError, AttributeError) as message:
+            # Enhanced debug for 429 errors
+            if "get_prompts_status" in url and res and res.status_code == 429:
+                print(f"DEBUG: 429 Error caught - Full response: {res.text}")
+                print(f"DEBUG: Response headers: {dict(res.headers)}")
             print(message, file=get_output())
             return(data)
     else:

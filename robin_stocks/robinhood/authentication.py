@@ -96,8 +96,8 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, prefer_sms: bool =
                 prompt_start_time = time.time()
                 sms_offered = False
                 
-                while time.time() - prompt_start_time < 60:  # Wait 1 minute for app approval
-                    time.sleep(10)  # Increased delay to reduce rate limiting
+                while time.time() - prompt_start_time < 120:
+                    time.sleep(15)
                     try:
                         prompt_challenge_status = request_get(url=prompt_url)
                         if prompt_challenge_status and prompt_challenge_status.get("challenge_status") == "validated":
@@ -111,9 +111,9 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, prefer_sms: bool =
                         else:
                             time.sleep(5)  # Regular retry delay
                 else:
-                    # After 1 minute, offer SMS option
+                    # After 2 minutes, offer SMS option
                     if not sms_offered:
-                        print("\n1 minute elapsed without app approval.")
+                        print("\n2 minutes elapsed without app approval.")
                         user_choice = input("Would you like to switch to SMS verification? (y/N): ").strip().lower()
                         
                         if user_choice in ['y', 'yes']:
@@ -225,7 +225,7 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, prefer_sms: bool =
     inquiries_url = f"https://api.robinhood.com/pathfinder/inquiries/{machine_id}/user_view/"
     
     retry_attempts = 5  # Allow up to 5 retries in case of 500 errors
-    while time.time() - start_time < 60:  # 1-minute timeout
+    while time.time() - start_time < 120:  # 2-minute timeout
         try:
             inquiries_payload = {"sequence": 0, "user_input": {"status": "continue"}}
             inquiries_response = request_post(url=inquiries_url, payload=inquiries_payload,json=True)
