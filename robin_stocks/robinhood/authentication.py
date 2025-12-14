@@ -340,7 +340,9 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
     if force_sms:
         print("Warning: force_sms parameter is deprecated. SMS will be offered as fallback during verification.")
 
-    user_choice = input("Would you like to use SMS verification instead of app approval? (y/N): ").strip().lower()
+    user_inp = input("Would you like to use SMS verification instead of app approval? (y/N): ")
+    user_inp = user_inp if user_inp is not None else "N"
+    user_choice = user_inp.strip().lower()
     prefer_sms = user_choice in ['y', 'yes']
 
     if prefer_sms:
