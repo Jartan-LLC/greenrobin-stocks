@@ -26,28 +26,20 @@ def _get_sherrif_id(data):
     raise Exception("Error: No verification ID returned in user-machine response")
 
 
-def _validate_sherrif_id(device_token: str, workflow_id: str, prefer_sms: bool = False):
+def _validate_sherrif_id(device_token: str, workflow_id: str):
     """Handles Robinhood's verification workflow, including email, SMS, and app-based approvals."""
     pathfinder_url = "https://api.robinhood.com/pathfinder/user_machine/"
-    
+
     # Try a simpler payload first
     machine_payload = {'device_id': device_token, 'flow': 'suv', 'input': {'workflow_id': workflow_id}}
-    
+
     # Use direct request for verification
     import requests
     try:
         response = requests.post(pathfinder_url, json=machine_payload, timeout=16)
-        
+
         if response.status_code == 200:
             machine_data = response.json()
-        elif response.status_code == 500 and prefer_sms:
-            # If SMS forcing fails, try without it
-            machine_payload = {'device_id': device_token, 'flow': 'suv', 'input': {'workflow_id': workflow_id}}
-            response = requests.post(pathfinder_url, json=machine_payload, timeout=16)
-            if response.status_code == 200:
-                machine_data = response.json()
-            else:
-                machine_data = None
         else:
             machine_data = None
     except Exception as e:
@@ -90,12 +82,11 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, prefer_sms: bool =
             challenge_id = challenge["id"]
             if challenge_type == "prompt":
                 print("Please check your Robinhood app to approve this login...")
-                print("Waiting 1 minute for app approval (will offer SMS option after that)")
-                
+                print("Waiting for app approval (will fall back to SMS after timeout)")
+
                 prompt_url = f"https://api.robinhood.com/push/{challenge_id}/get_prompts_status/"
                 prompt_start_time = time.time()
-                sms_offered = False
-                
+
                 while time.time() - prompt_start_time < 120:
                     time.sleep(15)
                     try:
@@ -111,49 +102,38 @@ def _validate_sherrif_id(device_token: str, workflow_id: str, prefer_sms: bool =
                         else:
                             time.sleep(5)  # Regular retry delay
                 else:
-                    # After 2 minutes, offer SMS option
-                    if not sms_offered:
-                        print("\n2 minutes elapsed without app approval.")
-                        user_choice = input("Would you like to switch to SMS verification? (y/N): ").strip().lower()
-                        
-                        if user_choice in ['y', 'yes']:
-                            print("Switching to SMS verification...")
-                            # Try to trigger SMS fallback
-                            fallback_payload = {
-                                "sequence": 0,
-                                "user_input": {"status": "fallback"}
-                            }
-                            try:
-                                import requests
-                                fallback_response = requests.post(inquiries_url, json=fallback_payload, timeout=10)
-                                
-                                if fallback_response.status_code == 200:
-                                    fallback_data = fallback_response.json()
-                                    if "context" in fallback_data and "sheriff_challenge" in fallback_data["context"]:
-                                        new_challenge = fallback_data["context"]["sheriff_challenge"]
-                                        if new_challenge["type"] == "sms":
-                                            print("Successfully switched to SMS verification")
-                                            challenge = new_challenge
-                                            challenge_type = challenge["type"]
-                                            challenge_status = challenge["status"]
-                                            challenge_id = challenge["id"]
-                                            sms_offered = True
-                                            # Continue to SMS handling below
-                                        else:
-                                            print("Warning: Fallback didn't switch to SMS, continuing to wait for app approval...")
-                                    else:
-                                        print("Warning: Unexpected fallback response, continuing to wait for app approval...")
+                    # After timeout, automatically fall back to SMS
+                    print("\nApp approval timed out. Switching to SMS verification...")
+                    fallback_payload = {
+                        "sequence": 0,
+                        "user_input": {"status": "fallback"}
+                    }
+                    try:
+                        import requests
+                        fallback_response = requests.post(inquiries_url, json=fallback_payload, timeout=10)
+
+                        if fallback_response.status_code == 200:
+                            fallback_data = fallback_response.json()
+                            if "context" in fallback_data and "sheriff_challenge" in fallback_data["context"]:
+                                new_challenge = fallback_data["context"]["sheriff_challenge"]
+                                if new_challenge["type"] == "sms":
+                                    print("Successfully switched to SMS verification")
+                                    challenge = new_challenge
+                                    challenge_type = challenge["type"]
+                                    challenge_status = challenge["status"]
+                                    challenge_id = challenge["id"]
                                 else:
-                                    print("Warning: SMS fallback failed, continuing to wait for app approval...")
-                            except Exception as e:
-                                print(f"Warning: Error triggering SMS fallback: {e}, continuing to wait for app approval...")
+                                    print("Warning: Fallback didn't switch to SMS, continuing...")
+                            else:
+                                print("Warning: Unexpected fallback response, continuing...")
                         else:
-                            print("Continuing to wait for app approval...")
-                
-                # SMS wasn't chosen, continue with main polling loop
+                            print("Warning: SMS fallback failed, continuing...")
+                    except Exception as e:
+                        print(f"Warning: Error triggering SMS fallback: {e}, continuing...")
+
+                # If still on prompt after fallback attempt, continue polling
                 if challenge_type == "prompt":
                     print("Continuing to wait for app approval...")
-                    # Let the main polling loop handle the rest
 
             if challenge_status == "validated":
                 print("Verification successful!")
@@ -336,16 +316,7 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
     else:
         print("Warning: No CAPTCHA token provided. Login may fail if CAPTCHA is required.")
 
-    # Check if user wants SMS upfront (maintaining current behavior)
     if force_sms:
-        print("Warning: force_sms parameter is deprecated. SMS will be offered as fallback during verification.")
-
-    user_inp = input("Would you like to use SMS verification instead of app approval? (y/N): ")
-    user_inp = user_inp if user_inp is not None else "N"
-    user_choice = user_inp.strip().lower()
-    prefer_sms = user_choice in ['y', 'yes']
-
-    if prefer_sms:
         login_payload['challenge_type'] = 'sms'
 
     if mfa_code:
@@ -437,7 +408,7 @@ def login(username=None, password=None, expiresIn=86400, scope='internal', store
             if 'verification_workflow' in data:
                 print("Verification required, handling challenge...")
                 workflow_id = data['verification_workflow']['id']
-                _validate_sherrif_id(device_token, workflow_id, prefer_sms)
+                _validate_sherrif_id(device_token, workflow_id)
 
                 # Reattempt login after verification
                 print("Retrying login after successful verification...")
