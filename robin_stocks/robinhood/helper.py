@@ -337,7 +337,7 @@ def request_get(url, dataType='regular', payload=None, jsonify_data=True):
     return(data)
 
 
-def request_post(url, payload=None, timeout=16, json=False, jsonify_data=True):
+def request_post(url, payload=None, timeout=16, json=False, jsonify_data=True, raise_for_status=False):
     """For a given url and payload, makes a post request and returns the response. Allows for responses other than 200.
 
     :param url: The url to send a post request to.
@@ -350,6 +350,9 @@ def request_post(url, payload=None, timeout=16, json=False, jsonify_data=True):
     :type json: bool
     :param jsonify_data: If this is true, will return requests.post().json(), otherwise will return response from requests.post().
     :type jsonify_data: bool
+    :param raise_for_status: If true, 4xx status codes will be treated as errors and return None with the error printed.
+        Set to True for order placement endpoints so failures are not silently returned as successful.
+    :type raise_for_status: bool
     :returns: Returns the data from the post request.
 
     """
@@ -363,17 +366,24 @@ def request_post(url, payload=None, timeout=16, json=False, jsonify_data=True):
                 'Content-Type', 'application/x-www-form-urlencoded; charset=utf-8')
         else:
             res = SESSION.post(url, data=payload, timeout=timeout)
-        if res.status_code not in [200, 201, 202, 204, 301, 302, 303, 304, 307, 400, 401, 402, 403]:
-            raise Exception("Received "+ str(res.status_code))
+        if raise_for_status:
+            res.raise_for_status()
+        else:
+            if res.status_code not in [200, 201, 202, 204, 301, 302, 303, 304, 307, 400, 401, 402, 403]:
+                raise Exception("Received " + str(res.status_code))
         data = res.json()
     except Exception as message:
         print("Error in request_post: {0}".format(message), file=get_output())
-        # Additional debug info for login issues
-        if res:
-            print(f"DEBUG: Exception occurred but got response - Status: {res.status_code}", file=get_output())
-            print(f"DEBUG: Response text: {res.text}", file=get_output())
-        else:
-            print("DEBUG: No response object available", file=get_output())
+        if res is not None:
+            try:
+                error_json = res.json()
+                if isinstance(error_json, dict):
+                    if 'detail' in error_json:
+                        print("Detail: {0}".format(error_json['detail']), file=get_output())
+                    if 'non_field_errors' in error_json:
+                        print("Errors: {0}".format(error_json['non_field_errors']), file=get_output())
+            except:
+                print("Response: {0}".format(res.text), file=get_output())
     if jsonify_data:
         return(data)
     else:
