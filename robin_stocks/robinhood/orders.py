@@ -773,7 +773,7 @@ def order_trailing_stop(symbol, quantity, side, trailAmount, trailType='percenta
         payload['trailing_peg'] = {'type': 'percentage', 'percentage': str(percentage)}
 
     url = orders_url(account_number=account_number)
-    data = request_post(url, payload, json=True, jsonify_data=jsonify)
+    data = request_post(url, payload, json=True, jsonify_data=jsonify, raise_for_status=True)
 
     return (data)
 
@@ -878,7 +878,7 @@ def order(symbol, quantity, side, limitPrice=None, stopPrice=None, account_numbe
         
     url = orders_url(account_number=account_number)
     # print(payload)
-    data = request_post(url, payload, jsonify_data=jsonify)
+    data = request_post(url, payload, jsonify_data=jsonify, raise_for_status=True)
 
     return(data)
 
@@ -1009,7 +1009,7 @@ def order_option_spread(direction, price, symbol, quantity, spread, account_numb
     }
 
     url = option_orders_url(account_number=account_number)
-    data = request_post(url, payload, json=True, jsonify_data=jsonify)
+    data = request_post(url, payload, json=True, jsonify_data=jsonify, raise_for_status=True)
 
     return(data)
 
@@ -1073,7 +1073,7 @@ def order_buy_option_limit(positionEffect, creditOrDebit, price, symbol, quantit
 
     url = option_orders_url(account_number=account_number)
     # print(payload)
-    data = request_post(url, payload, json=True, jsonify_data=jsonify)
+    data = request_post(url, payload, json=True, jsonify_data=jsonify, raise_for_status=True)
 
     return(data)
 
@@ -1139,7 +1139,7 @@ def order_buy_option_stop_limit(positionEffect, creditOrDebit, limitPrice, stopP
     }
 
     url = option_orders_url(account_number=account_number)
-    data = request_post(url, payload, json=True, jsonify_data=jsonify)
+    data = request_post(url, payload, json=True, jsonify_data=jsonify, raise_for_status=True)
 
     return(data)
 
@@ -1204,7 +1204,7 @@ def order_sell_option_stop_limit(positionEffect, creditOrDebit, limitPrice, stop
     }
 
     url = option_orders_url(account_number=account_number)
-    data = request_post(url, payload, json=True, jsonify_data=jsonify)
+    data = request_post(url, payload, json=True, jsonify_data=jsonify, raise_for_status=True)
 
     return(data)
 
@@ -1267,7 +1267,7 @@ def order_sell_option_limit(positionEffect, creditOrDebit, price, symbol, quanti
     }
 
     url = option_orders_url(account_number=account_number)
-    data = request_post(url, payload, json=True, jsonify_data=jsonify)
+    data = request_post(url, payload, json=True, jsonify_data=jsonify, raise_for_status=True)
 
     return(data)
 
