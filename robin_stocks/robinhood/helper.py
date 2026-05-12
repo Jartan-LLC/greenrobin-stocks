@@ -284,7 +284,12 @@ def request_get(url, dataType='regular', payload=None, jsonify_data=True):
                     print(f"DEBUG: 429 Response text: {res.text}")
             
             res.raise_for_status()
-            data = res.json()
+            try:
+                data = res.json()
+            except Exception as json_err:
+                print("JSON decode failed for {0}: {1}".format(url, json_err), file=get_output())
+                print("Response text: {0}".format(res.text), file=get_output())
+                return(data)
         except (requests.exceptions.HTTPError, AttributeError) as message:
             # Enhanced debug for 429 errors
             if "get_prompts_status" in url and res and res.status_code == 429:
@@ -317,7 +322,12 @@ def request_get(url, dataType='regular', payload=None, jsonify_data=True):
             try:
                 res = SESSION.get(nextData['next'])
                 res.raise_for_status()
-                nextData = res.json()
+                try:
+                    nextData = res.json()
+                except Exception as json_err:
+                    print("JSON decode failed for {0}: {1}".format(nextData['next'], json_err), file=get_output())
+                    print("Response text: {0}".format(res.text), file=get_output())
+                    return(data)
             except:
                 print('Additional pages exist but could not be loaded.', file=get_output())
                 return(data)
@@ -371,7 +381,11 @@ def request_post(url, payload=None, timeout=16, json=False, jsonify_data=True, r
         else:
             if res.status_code not in [200, 201, 202, 204, 301, 302, 303, 304, 307, 400, 401, 402, 403]:
                 raise Exception("Received " + str(res.status_code))
-        data = res.json()
+        try:
+            data = res.json()
+        except Exception as json_err:
+            print("JSON decode failed for {0}: {1}".format(url, json_err), file=get_output())
+            print("Response text: {0}".format(res.text), file=get_output())
     except Exception as message:
         print("Error in request_post: {0}".format(message), file=get_output())
         if res is not None:
