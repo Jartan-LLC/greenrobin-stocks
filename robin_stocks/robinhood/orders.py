@@ -878,7 +878,7 @@ def order(symbol, quantity, side, limitPrice=None, stopPrice=None, account_numbe
         
     url = orders_url(account_number=account_number)
     # print(payload)
-    data = request_post(url, payload, jsonify_data=jsonify, raise_for_status=True)
+    data = request_post(url, payload, json=True, jsonify_data=jsonify, raise_for_status=True)
 
     return(data)
 
