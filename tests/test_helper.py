@@ -47,7 +47,9 @@ def test_get_pagination_follows_next(http: responses.RequestsMock):
     assert helper.request_get(URL, "pagination") == [1, 2]
 
 
-def test_get_pagination_returns_the_loaded_pages_when_a_later_page_fails(http: responses.RequestsMock):
+def test_get_pagination_returns_the_loaded_pages_when_a_later_page_fails(
+    http: responses.RequestsMock,
+):
     http.get(URL, json={"results": [1], "next": PAGE_2})
     http.get(PAGE_2, status=500)
 
@@ -67,7 +69,9 @@ def test_get_indexzero_returns_the_first_result(http: responses.RequestsMock):
 
 
 @pytest.mark.parametrize("reply", [{"results": []}, {"x": 1}], ids=["empty", "no-results-key"])
-def test_get_indexzero_without_a_first_result_returns_none(reply: dict[str, object], http: responses.RequestsMock):
+def test_get_indexzero_without_a_first_result_returns_none(
+    reply: dict[str, object], http: responses.RequestsMock
+):
     http.get(URL, json=reply)
 
     assert helper.request_get(URL, "indexzero") is None
@@ -119,7 +123,9 @@ def test_post_json_sends_json_and_leaves_the_form_content_type(http: responses.R
 
 
 @pytest.mark.parametrize("status", [400, 401, 402, 403])
-def test_post_returns_the_body_of_an_allowed_client_error(status: int, http: responses.RequestsMock):
+def test_post_returns_the_body_of_an_allowed_client_error(
+    status: int, http: responses.RequestsMock
+):
     http.post(URL, status=status, json={"detail": "nope"})
 
     assert helper.request_post(URL) == {"detail": "nope"}
@@ -276,7 +282,9 @@ def test_id_for_chain_of_an_unknown_symbol_is_none(http: responses.RequestsMock)
 
 
 def test_id_for_group(http: responses.RequestsMock, stock_api: None):
-    http.get(f"{API}/options/chains/{CHAIN_ID}/", json={"underlying_instruments": [{"id": "GROUP1"}]})
+    http.get(
+        f"{API}/options/chains/{CHAIN_ID}/", json={"underlying_instruments": [{"id": "GROUP1"}]}
+    )
 
     assert helper.id_for_group(SYMBOL) == "GROUP1"
 
@@ -285,7 +293,12 @@ def test_id_for_option(http: responses.RequestsMock, option_api: None):
     assert helper.id_for_option("aapl", EXPIRATION, "200", "call") == OPTION_ID
 
 
-def test_id_for_option_with_no_match_on_the_date_is_none(http: responses.RequestsMock, stock_api: None):
-    http.get(f"{API}/options/instruments/", json={"results": [{"id": OPTION_ID, "expiration_date": "2027-01-15"}], "next": None})
+def test_id_for_option_with_no_match_on_the_date_is_none(
+    http: responses.RequestsMock, stock_api: None
+):
+    http.get(
+        f"{API}/options/instruments/",
+        json={"results": [{"id": OPTION_ID, "expiration_date": "2027-01-15"}], "next": None},
+    )
 
     assert helper.id_for_option("aapl", EXPIRATION, "200", "call") is None

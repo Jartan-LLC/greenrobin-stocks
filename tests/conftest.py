@@ -84,7 +84,12 @@ def stock_api(http: responses.RequestsMock) -> None:
         match=[matchers.query_param_matcher({"symbol": SYMBOL})],
         json={
             "results": [
-                {"id": INSTRUMENT_ID, "url": INSTRUMENT_URL, "symbol": SYMBOL, "tradable_chain_id": CHAIN_ID}
+                {
+                    "id": INSTRUMENT_ID,
+                    "url": INSTRUMENT_URL,
+                    "symbol": SYMBOL,
+                    "tradable_chain_id": CHAIN_ID,
+                }
             ]
         },
     )
@@ -100,7 +105,15 @@ def crypto_api(http: responses.RequestsMock) -> None:
     """The BTC currency pair, its quote and the crypto account."""
     http.get(
         f"{NUMMUS}/currency_pairs/",
-        json={"results": [{"id": CRYPTO_PAIR_ID, "asset_currency": {"code": CRYPTO_SYMBOL}, "symbol": "BTC-USD"}]},
+        json={
+            "results": [
+                {
+                    "id": CRYPTO_PAIR_ID,
+                    "asset_currency": {"code": CRYPTO_SYMBOL},
+                    "symbol": "BTC-USD",
+                }
+            ]
+        },
     )
     http.get(f"{API}/marketdata/forex/quotes/{CRYPTO_PAIR_ID}/", json=CRYPTO_QUOTE)
     http.get(f"{NUMMUS}/accounts/", json={"results": [{"id": CRYPTO_ACCOUNT_ID}]})

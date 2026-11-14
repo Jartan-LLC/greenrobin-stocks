@@ -154,7 +154,9 @@ def test_rejected_stored_session_logs_in_again_with_the_stored_device_token(
     }
 
 
-def test_fresh_login_stores_the_session(http: responses.RequestsMock, clock: Clock, no_prompts: list[str]):
+def test_fresh_login_stores_the_session(
+    http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
+):
     http.post(TOKEN_URL, json=TOKEN_REPLY)
 
     result = authentication.login("user@example.com", "secret")
@@ -176,7 +178,9 @@ def test_fresh_login_stores_the_session(http: responses.RequestsMock, clock: Clo
     assert clock.sleeps == []
 
 
-def test_rejected_credentials_return_none(http: responses.RequestsMock, clock: Clock, no_prompts: list[str]):
+def test_rejected_credentials_return_none(
+    http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
+):
     http.post(TOKEN_URL, status=400, json={"detail": "Unable to log in with provided credentials."})
 
     assert authentication.login("user@example.com", "secret") is None
@@ -186,7 +190,11 @@ def test_rejected_credentials_return_none(http: responses.RequestsMock, clock: C
 
 def verification_required(http: responses.RequestsMock) -> None:
     """The first token POST asks for verification; the retry after it is answered."""
-    http.post(TOKEN_URL, status=403, json={"verification_workflow": {"id": "WF1", "workflow_status": "pending"}})
+    http.post(
+        TOKEN_URL,
+        status=403,
+        json={"verification_workflow": {"id": "WF1", "workflow_status": "pending"}},
+    )
     http.post(TOKEN_URL, json=TOKEN_REPLY)
     http.post(MACHINE_URL, json={"id": "MACHINE1"})
 
@@ -195,7 +203,9 @@ def challenge(kind: str, status: str, challenge_id: str = "CH1") -> dict[str, An
     return {"context": {"sheriff_challenge": {"type": kind, "status": status, "id": challenge_id}}}
 
 
-def test_app_approval_completes_the_login(http: responses.RequestsMock, clock: Clock, no_prompts: list[str]):
+def test_app_approval_completes_the_login(
+    http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
+):
     verification_required(http)
     http.get(INQUIRIES_URL, json=challenge("prompt", "issued"))
     http.get(INQUIRIES_URL, json=challenge("prompt", "validated"))
@@ -218,7 +228,11 @@ def test_app_approval_completes_the_login(http: responses.RequestsMock, clock: C
     ]
     sent_posts = posts(http)
     device_token = sent_posts[0][2]["device_token"]
-    assert sent_posts[1][2] == {"device_id": device_token, "flow": "suv", "input": {"workflow_id": "WF1"}}
+    assert sent_posts[1][2] == {
+        "device_id": device_token,
+        "flow": "suv",
+        "input": {"workflow_id": "WF1"},
+    }
     assert sent_posts[2][2] == {"sequence": 0, "user_input": {"status": "continue"}}
     assert checked_login_body(sent_posts[3][2]) == login_body(device_token)
     assert clock.sleeps == [5, 15, 5, 15, 3]
@@ -226,7 +240,10 @@ def test_app_approval_completes_the_login(http: responses.RequestsMock, clock: C
 
 
 def test_app_approval_timeout_falls_back_to_an_sms_code(
-    http: responses.RequestsMock, clock: Clock, no_prompts: list[str], monkeypatch: pytest.MonkeyPatch
+    http: responses.RequestsMock,
+    clock: Clock,
+    no_prompts: list[str],
+    monkeypatch: pytest.MonkeyPatch,
 ):
     verification_required(http)
     http.get(INQUIRIES_URL, json=challenge("prompt", "issued"))
@@ -262,7 +279,11 @@ def test_refresh_token_logs_in_with_the_new_token(http: responses.RequestsMock):
 
     assert authentication.refresh_token("REFRESH0") == TOKEN_REPLY
     assert posts(http) == [
-        ("POST", TOKEN_URL, {"grant_type": "refresh_token", "refresh_token": "REFRESH0", "client_id": CLIENT_ID})
+        (
+            "POST",
+            TOKEN_URL,
+            {"grant_type": "refresh_token", "refresh_token": "REFRESH0", "client_id": CLIENT_ID},
+        )
     ]
     assert SESSION.headers["Authorization"] == "Bearer ACCESS1"
     assert helper.LOGGED_IN is True

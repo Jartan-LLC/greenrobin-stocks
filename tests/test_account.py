@@ -20,7 +20,9 @@ TRANSFER_REPLY = {"id": "TRANSFER1", "state": "pending"}
     ],
     ids=["withdrawl_funds_to_bank_account", "deposit_funds_to_robinhood_account"],
 )
-def test_transfer_posts_a_form_body(call, direction: str, http: responses.RequestsMock, logged_in: None):
+def test_transfer_posts_a_form_body(
+    call, direction: str, http: responses.RequestsMock, logged_in: None
+):
     http.post(f"{API}/ach/transfers/", json=TRANSFER_REPLY)
 
     result = call(RELATIONSHIP_URL, 100)
@@ -61,7 +63,12 @@ def test_watchlist_change_posts_one_item_per_symbol(
 ):
     http.get(
         f"{API}/midlands/lists/default/",
-        json={"results": [{"display_name": "Other", "id": "LIST0"}, {"display_name": "Tech", "id": "LIST1"}]},
+        json={
+            "results": [
+                {"display_name": "Other", "id": "LIST0"},
+                {"display_name": "Tech", "id": "LIST1"},
+            ]
+        },
     )
     http.post(f"{API}/midlands/lists/items/", json={"ok": True})
 
@@ -72,6 +79,14 @@ def test_watchlist_change_posts_one_item_per_symbol(
         (
             "POST",
             f"{API}/midlands/lists/items/",
-            {"LIST1": [{"object_type": "instrument", "object_id": INSTRUMENT_ID, "operation": operation}]},
+            {
+                "LIST1": [
+                    {
+                        "object_type": "instrument",
+                        "object_id": INSTRUMENT_ID,
+                        "operation": operation,
+                    }
+                ]
+            },
         )
     ]
