@@ -2,8 +2,8 @@
 
 Robin-Stocks API Library
 ========================
-This library provides a pure Python interface that interacts with the Robinhood API, Gemini API,
-and TD Ameritrade API. The code is simple to use, easy to understand, and easy to modify.
+This library provides a pure Python interface that interacts with the Robinhood API.
+The code is simple to use, easy to understand, and easy to modify.
 With this library, you can view information on stocks, options, and crypto-currencies in real-time, 
 create your own robo-investor or trading algorithm, and improve your programming skills.
 
@@ -11,18 +11,14 @@ To join our Slack channel where you can discuss trading and coding, click the li
 
 Supported APIs
 ==============
-The supported APIs are Robinhood, Gemini, and TD Ameritrade. For more information about how to use the different APIs, visit the README
-documents for `Robinhood Documentation`_, `Gemini Documentation`_, and `TDA Documentation`_.
+The supported API is Robinhood. For more information about how to use it, visit the README
+document for `Robinhood Documentation`_.
 
-Below are examples of how to call each of those modules.
+Below is an example of how to call the module.
 
 >>> import robin_stocks.robinhood as rh
->>> import robin_stocks.gemini as gem
->>> import robin_stocks.tda as tda
->>> # Here are some example calls
->>> gem.get_pubticker("btcusd") # gets ticker information for Bitcoin from Gemini
+>>> # Here is an example call
 >>> rh.get_all_open_crypto_orders() # gets all cypto orders from Robinhood
->>> tda.get_price_history("tsla") # get price history from TD Ameritrade 
 
 Contributing
 ============
@@ -43,7 +39,6 @@ You will also need to fill out all the fields in .test.env. I recommend that you
 to run all the tests. If you would like to run specific tests or run all the tests in a specific class then type:
 
 >>> pytest tests/test_robinhood.py -k test_name_apple # runs only the 1 test
->>> pytest tests/test_gemini.py -k TestTrades # runs every test in TestTrades but nothing else
 
 Finally, if you would like the API calls to print out to terminal, then add the -s flag to any of the above pytest calls.
 
@@ -77,14 +72,4 @@ go to `robin-stocks.com Robinhood Page <http://www.robin-stocks.com/en/latest/ro
 see some example code and instructions on how to set up two-factor authorization for Robinhood,
 go to the `Robinhood Documentation`_.
 
-For a complete list of all TD Ameritrade API functions and what the different parameters mean, 
-go to `robin-stocks.com TDA Page <http://www.robin-stocks.com/en/latest/tda.html>`_. For detailed instructions on 
-how to generate API keys for TD Ameritrade and how to use the API, go to the `TDA Documentation`_.
-
-For a complete list of all Gemini API functions and what the different parameters mean, 
-go to `robin-stocks.com Gemini Page <http://www.robin-stocks.com/en/latest/gemini.html>`_. For detailed instructions on 
-how to generate API keys for Gemini and how to use both the private and public API, go to the `Gemini Documentation`_.
-
 .. _Robinhood Documentation: Robinhood.rst
-.. _Gemini Documentation: gemini.rst
-.. _TDA Documentation: tda.rst
