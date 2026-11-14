@@ -358,6 +358,17 @@ def test_app_approval_timeout_falls_back_to_an_sms_code(
     assert sent_posts[4][2] == {"sequence": 1, "user_input": {"status": "continue"}}
 
 
+def test_a_failed_workflow_status_post_raises_type_error(
+    http: responses.RequestsMock, clock: Clock
+):
+    http.post(MACHINE_URL, json={"id": "MACHINE1"})
+    http.get(INQUIRIES_URL, json=challenge("sms", "validated"))
+    http.post(INQUIRIES_URL, status=500)
+
+    with pytest.raises(TypeError):
+        authentication._validate_sherrif_id("DEVICE1", "WF1")
+
+
 def test_refresh_token_logs_in_with_the_new_token(http: responses.RequestsMock):
     http.post(TOKEN_URL, json=TOKEN_REPLY)
 
@@ -377,4 +388,13 @@ def test_refresh_token_failure_returns_none(http: responses.RequestsMock):
     http.post(TOKEN_URL, status=400, json={"error": "invalid_grant"})
 
     assert authentication.refresh_token("REFRESH0") is None
+    assert helper.LOGGED_IN is False
+
+
+def test_logout_removes_the_authorization_header(logged_in: None):
+    helper.update_session("Authorization", "Bearer ACCESS1")
+
+    authentication.logout()
+
+    assert "Authorization" not in SESSION.headers
     assert helper.LOGGED_IN is False

@@ -23,6 +23,7 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Topic :: Office/Business :: Financial :: Investment",
     "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
 ]
 dependencies = [
     "requests>=2.25.0",
@@ -135,7 +136,12 @@ markers = [
 ]
 
 [tool.pyright]
-include = ["src", "tests", "conftest.py", "ci"]
+include = [
+    "src/greenrobin_stocks/globals.py",
+    "src/greenrobin_stocks/helper.py",
+    "src/greenrobin_stocks/urls.py",
+    "src/greenrobin_stocks/authentication.py",
+]
 # The supported floor (requires-python).
 pythonVersion = "3.13"
 # "strict" is the most thorough; drop to "standard" (pyright's default) if

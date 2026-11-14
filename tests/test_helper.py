@@ -198,6 +198,14 @@ def test_filter_data(data: object, info: str | None, expected: object):
     assert helper.filter_data(data, info) == expected
 
 
+@pytest.mark.parametrize("data", ["text", 42, ("x",)], ids=["str", "int", "tuple"])
+def test_filter_data_of_other_data_logs_the_key_error_and_returns_none(
+    data: object, caplog: pytest.LogCaptureFixture
+):
+    assert helper.filter_data(data, "x") is None
+    assert caplog.messages == ['Error: The keyword "x" is not a key in the dictionary.']
+
+
 # inputs_to_set
 
 
@@ -289,6 +297,15 @@ def test_id_for_group(http: responses.RequestsMock, stock_api: None):
     assert helper.id_for_group(SYMBOL) == "GROUP1"
 
 
+def test_id_for_group_raises_type_error_when_the_chain_request_fails(
+    http: responses.RequestsMock, stock_api: None
+):
+    http.get(f"{API}/options/chains/{CHAIN_ID}/", status=404)
+
+    with pytest.raises(TypeError):
+        helper.id_for_group(SYMBOL)
+
+
 def test_id_for_option(http: responses.RequestsMock, option_api: None):
     assert helper.id_for_option("aapl", EXPIRATION, "200", "call") == OPTION_ID
 
@@ -302,3 +319,12 @@ def test_id_for_option_with_no_match_on_the_date_is_none(
     )
 
     assert helper.id_for_option("aapl", EXPIRATION, "200", "call") is None
+
+
+def test_id_for_option_raises_type_error_when_the_instruments_request_fails(
+    http: responses.RequestsMock, stock_api: None
+):
+    http.get(f"{API}/options/instruments/", status=404)
+
+    with pytest.raises(TypeError):
+        helper.id_for_option("aapl", EXPIRATION, "200", "call")
