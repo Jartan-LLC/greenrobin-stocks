@@ -1,10 +1,11 @@
-# Used by git Actions
 import os
 import datetime
-import robin_stocks.robinhood as r
+import greenrobin_stocks as r
 import pyotp
 import pytest
 from dateutil.relativedelta import relativedelta
+
+pytestmark = pytest.mark.integration
 
 def third_friday(year, month, day):
     """Return datetime.date for monthly option expiration given year and
@@ -301,10 +302,10 @@ class TestCrypto:
     bitcoin_currency = 'BTC-USD'
     bitcoin_symbol = 'BTCUSD'
     fake = 'thisisafake'
-    account = os.environ['crypto_account']
 
     @classmethod
     def setup_class(cls):
+        cls.account = os.environ['crypto_account']
         totp  = pyotp.TOTP(os.environ['robin_mfa']).now()
         login = r.login(os.environ['robin_username'], os.environ['robin_password'], mfa_code=totp)
 
@@ -401,19 +402,16 @@ class TestCrypto:
 
 class TestOptions:
 
-    # have to login to use round_up_price
-    totp  = pyotp.TOTP(os.environ['robin_mfa']).now()
-    login = r.login(os.environ['robin_username'], os.environ['robin_password'], mfa_code=totp)
-    #
     now = datetime.datetime.now() + relativedelta(months=1)
     expiration_date = third_friday(now.year, now.month, now.day).strftime("%Y-%m-%d")
     symbol = 'AAPL'
-    strike = round_up_price(symbol, 10)
 
     @classmethod
     def setup_class(cls):
         totp  = pyotp.TOTP(os.environ['robin_mfa']).now()
         login = r.login(os.environ['robin_username'], os.environ['robin_password'], mfa_code=totp)
+        # round_up_price needs the login
+        cls.strike = round_up_price(cls.symbol, 10)
 
     @classmethod
     def teardown_class(cls):

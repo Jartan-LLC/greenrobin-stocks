@@ -1,122 +1,152 @@
 [build-system]
-requires = ["setuptools>=45", "wheel", "setuptools_scm[toml]>=6.2"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.33.0,<2"] # latest; >=1.22 is the PEP 639 license-files floor
+build-backend = "hatchling.build"
 
 [project]
 name = "greenrobin-stocks"
+# Read from src/greenrobin_stocks/__init__.py, so `__version__` stays the one source and
+# works where the package metadata isn't shipped (a Nuitka standalone build).
 dynamic = ["version"]
 description = "A Python wrapper around the Robinhood API"
 readme = "README.rst"
-license = {text = "MIT"}
-authors = [
-    {name = "James Meek", email = "james@jamz.dev"}
-]
-maintainers = [
-    {name = "James Meek", email = "james@jamz.dev"}
-]
+requires-python = ">=3.13"
+license = "MIT"
+authors = [{ name = "James Meek", email = "james@jamz.dev" }]
 keywords = ["robinhood", "stocks", "finance", "trading", "investing", "options"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Intended Audience :: Financial and Insurance Industry",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Office/Business :: Financial :: Investment",
     "Topic :: Software Development :: Libraries :: Python Modules",
 ]
-requires-python = ">=3.9"
 dependencies = [
     "requests>=2.25.0",
-    "pyotp>=2.6.0",
-    "python-dotenv>=0.19.0",
-    "cryptography>=3.4.0"
-]
-
-[project.optional-dependencies]
-dev = [
-    "pytest>=6.0",
-    "pytest-cov>=2.12",
-    "black>=21.0",
-    "flake8>=3.9",
-    "bandit>=1.7",
-    "safety>=1.10"
-]
-docs = [
-    "sphinx>=4.0",
-    "sphinx-rtd-theme>=0.5"
 ]
 
 [project.urls]
-Homepage = "https://github.com/the_Jamz/greenrobin-stocks"
-Documentation = "https://greenrobin-stocks.readthedocs.io/"
-Repository = "https://github.com/the_Jamz/greenrobin-stocks"
-"Bug Tracker" = "https://github.com/the_Jamz/greenrobin-stocks/issues"
-Changelog = "https://github.com/the_Jamz/greenrobin-stocks/blob/master/CHANGELOG.md"
+"Bug Reports" = "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+Source = "https://github.com/Jartan-LLC/greenrobin-stocks"
 
-[tool.setuptools]
-packages = ["robin_stocks", "robin_stocks.robinhood"]
+# Upper bounds stop at each tool's next breaking release, so Dependabot proposes
+# that bump as a PR rather than CI picking it up unannounced.
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0,<10",            # test runner
+    "pyright==1.1.414",             # static type checker; every release is 1.1.x
+    # The integration tests' module-level imports.
+    "pyotp>=2.10.0,<3",             # TOTP codes for the login
+    "python-dotenv>=1.2.4,<2",      # loads the checkout's .env
+    "python-dateutil>=4.0.0,<5",    # option expiration dates
+]
+# Docs site toolchain (Sphinx + MyST + furo).
+docs = [
+    "sphinx>=9.1.1,<10",     # site generator (reads google docstrings via napoleon)
+    "myst-parser>=5.1.0,<6", # author docs in Markdown, not reStructuredText
+    "furo>=2025.12.19",      # theme (CalVer — date floor, no semver major to cap)
+]
 
-[tool.setuptools.dynamic]
-version = {attr = "robin_stocks.__version__"}
+[tool.hatch.version]
+path = "src/greenrobin_stocks/__init__.py"
 
-[tool.black]
-line-length = 88
-target-version = ['py39']
-include = '\.pyi?$'
-extend-exclude = '''
-/(
-  # directories
-  \.eggs
-  | \.git
-  | \.hg
-  | \.mypy_cache
-  | \.tox
-  | \.venv
-  | build
-  | dist
-)/
-'''
+[tool.hatch.build.targets.wheel]
+packages = ["src/greenrobin_stocks"]
+
+# Keep the sdist to source + tests + the root conftest.py, so the suite and its
+# fixtures ship consistently — not dev tooling like .github/ or .devcontainer/,
+# nor the tests of the scripts in ci/, which need that directory.
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "conftest.py"]
+exclude = ["tests/ci"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+# Comprehensive lint: bugs, security, perf, modernization, imports, naming.
+# `ruff format` owns formatting, so line length (E501) is left to it.
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort (import sorting)
+    "N",        # pep8-naming
+    "D",        # pydocstyle (docstring discipline; convention set below)
+    "UP",       # pyupgrade (modern syntax)
+    "B",        # flake8-bugbear (likely bugs)
+    "A",        # flake8-builtins (shadowing builtins)
+    "C4",       # flake8-comprehensions
+    "DTZ",      # flake8-datetimez (tz-aware datetimes)
+    "T20",      # flake8-print (no stray print)
+    "PT",       # flake8-pytest-style
+    "RET",      # flake8-return
+    "SIM",      # flake8-simplify
+    "TID",      # flake8-tidy-imports
+    "PTH",      # flake8-use-pathlib
+    "PERF",     # perflint
+    "FURB",     # refurb (more modernization)
+    "PIE",      # flake8-pie
+    "ARG",      # unused arguments
+    "LOG", "G", # logging correctness
+    "ASYNC",    # async gotchas
+    "S",        # flake8-bandit (security)
+    "PL",       # pylint (C/E/R/W)
+    "RUF",      # ruff-specific
+]
+ignore = [
+    "E501",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]                      # allow re-exports
+"tests/**" = ["S101", "ARG", "PLR2004", "D"]  # asserts, fixtures, magic values, docstrings
+
+[tool.ruff.lint.flake8-tidy-imports]
+# Absolute imports only, so the package keeps one import style.
+ban-relative-imports = "all"
+
+[tool.ruff.lint.pydocstyle]
+# Google-style docstrings; the convention also settles the mutually incompatible
+# D203/D211 and D212/D213 pairs.
+convention = "google"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
-python_files = ["test_*.py"]
-python_classes = ["Test*"]
-python_functions = ["test_*"]
-addopts = [
-    "--strict-markers",
-    "--strict-config",
-    "--verbose",
-    "--cov=robin_stocks",
-    "--cov-report=term-missing",
-    "--cov-report=xml",
-    "--cov-fail-under=80"
-]
+# `src` is a testpath so `--doctest-modules` runs any docstring example: an example
+# that stops matching its code fails the suite. It also imports every module under
+# `src` on every run — the cost of the gate.
+testpaths = ["tests", "src"]
+# The live tests need a real account: a bare `pytest` never runs them, and
+# `-m integration` (make test-integration) overrides this.
+addopts = "--strict-markers --strict-config --doctest-modules -m 'not integration'"
+xfail_strict = true
 markers = [
-    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
-    "integration: marks tests as integration tests",
-    "unit: marks tests as unit tests"
+    "unit: Unit tests (no external dependencies)",
+    "integration: Real integration tests (requires credentials)",
 ]
 
-[tool.coverage.run]
-source = ["robin_stocks"]
-omit = [
-    "*/tests/*",
-    "*/test_*",
-    "setup.py",
-    "*/examples/*"
-]
+[tool.pyright]
+include = ["src", "tests", "conftest.py", "ci"]
+# The supported floor (requires-python).
+pythonVersion = "3.13"
+# "strict" is the most thorough; drop to "standard" (pyright's default) if
+# untyped third-party deps get noisy.
+typeCheckingMode = "strict"
 
-[tool.coverage.report]
-exclude_lines = [
-    "pragma: no cover",
-    "def __repr__",
-    "raise AssertionError",
-    "raise NotImplementedError",
-    "if __name__ == .__main__.:",
-    "if TYPE_CHECKING:",
-]
+# Tests exercise internals and check at runtime what the annotations promise.
+# extraPaths keeps the repo root importable: an environment's root is also its
+# import root, which would hide the `tests` package from its own modules.
+[[tool.pyright.executionEnvironments]]
+root = "tests"
+extraPaths = ["."]
+reportPrivateUsage = false
+reportUnnecessaryIsInstance = false
+reportUnnecessaryComparison = false
+
+[tool.codespell]
+# Skip generated/legal/vendored text. Add false positives via:
+#   ignore-words-list = "word1,word2"
+skip = "./.git,./.venv,./node_modules,./dist,./build,./docs/_build,*.egg-info,*.lock,*-lock.json,LICENSE*"

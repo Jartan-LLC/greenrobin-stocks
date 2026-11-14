@@ -1,16 +1,26 @@
 """
-Pytest configuration and fixtures for robin_stocks testing.
+Pytest configuration and fixtures for greenrobin_stocks testing.
 Provides shared setup for authentication testing with environment variables.
 """
 
 import os
+from pathlib import Path
+
 import pytest
 from dotenv import load_dotenv
-import robin_stocks.robinhood as rh
+import greenrobin_stocks as rh
 import pyotp
 
-# Load environment variables at module level
-load_dotenv()
+# The checkout's own .env, by explicit path: a search from a worktree under
+# .worktrees/ would find the main checkout's .env instead.
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def load_env_file():
+    """Load the checkout's .env before any integration test or setup_class runs."""
+    load_dotenv(ENV_FILE)
+
 
 @pytest.fixture(scope="session")
 def env_config():

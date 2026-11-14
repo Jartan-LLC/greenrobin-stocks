@@ -16,7 +16,7 @@ document for `Robinhood Documentation`_.
 
 Below is an example of how to call the module.
 
->>> import robin_stocks.robinhood as rh
+>>> import greenrobin_stocks as rh
 >>> # Here is an example call
 >>> rh.get_all_open_crypto_orders() # gets all cypto orders from Robinhood
 
