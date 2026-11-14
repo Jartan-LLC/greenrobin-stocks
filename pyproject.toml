@@ -105,6 +105,11 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]                      # allow re-exports
 "tests/**" = ["S101", "ARG", "PLR2004", "D"]  # asserts, fixtures, magic values, docstrings
+"tests/integration/test_auth_setup.py" = ["T201"]  # its printed output is its interface
+# The live tests read lowercase environment variables; GR-9 renames them to ROBINHOOD_*
+# and removes this ignore.
+"tests/integration/test_robinhood.py" = ["SIM112"]
+"conftest.py" = ["S101"]  # the root conftest asserts in its fixtures, as tests/** may
 
 [tool.ruff.lint.flake8-tidy-imports]
 # Absolute imports only, so the package keeps one import style.

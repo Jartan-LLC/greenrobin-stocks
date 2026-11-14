@@ -1,50 +1,75 @@
 """Contains functions for getting information related to the user account."""
 
-import os
+import logging
+from pathlib import Path
 from uuid import uuid4
 
-from greenrobin_stocks.helper import *
-from greenrobin_stocks.profiles import *
-from greenrobin_stocks.stocks import *
-from greenrobin_stocks.urls import *
+import requests
+
+from greenrobin_stocks.helper import (
+    filter_data,
+    id_for_stock,
+    inputs_to_set,
+    login_required,
+    request_document,
+    request_get,
+    request_post,
+)
+from greenrobin_stocks.profiles import load_account_profile, load_portfolio_profile
+from greenrobin_stocks.stocks import (
+    get_fundamentals,
+    get_instrument_by_url,
+    get_instruments_by_symbols,
+    get_latest_price,
+    get_name_by_symbol,
+)
+from greenrobin_stocks.urls import (
+    banktransfers_url,
+    cardtransactions_url,
+    daytrades_url,
+    dividends_url,
+    documents_url,
+    interest_url,
+    linked_url,
+    margin_url,
+    margininterest_url,
+    notifications_url,
+    phoenix_url,
+    portfolis_historicals_url,
+    positions_url,
+    referral_url,
+    stockloan_url,
+    subscription_url,
+    unifiedtransfers_url,
+    watchlists_url,
+    wiretransfers_url,
+)
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
 def load_phoenix_account(info=None):
     """Returns unified information about your account.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: [list] Returns a list of dictionaries of key/value pairs. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
-    :Dictionary Keys: * account_buying_power
-                      * cash_available_from_instant_deposits
-                      * cash_held_for_currency_orders
-                      * cash_held_for_dividends
-                      * cash_held_for_equity_orders
-                      * cash_held_for_options_collateral
-                      * cash_held_for_orders
-                      * crypto
-                      * crypto_buying_power
-                      * equities
-                      * extended_hours_portfolio_equity
-                      * instant_allocated
-                      * levered_amount
-                      * near_margin_call
-                      * options_buying_power
-                      * portfolio_equity
-                      * portfolio_previous_close
-                      * previous_close
-                      * regular_hours_portfolio_equity
-                      * total_equity
-                      * total_extended_hours_equity
-                      * total_extended_hours_market_value
-                      * total_market_value
-                      * total_regular_hours_equity
-                      * total_regular_hours_market_value
-                      * uninvested_cash
-                      * withdrawable_cash
+    Args:
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs. If ``info`` is given, a list of that key's
+        values instead.
+
+        Dictionary keys: ``account_buying_power``, ``cash_available_from_instant_deposits``,
+        ``cash_held_for_currency_orders``, ``cash_held_for_dividends``,
+        ``cash_held_for_equity_orders``, ``cash_held_for_options_collateral``,
+        ``cash_held_for_orders``, ``crypto``, ``crypto_buying_power``, ``equities``,
+        ``extended_hours_portfolio_equity``, ``instant_allocated``, ``levered_amount``,
+        ``near_margin_call``, ``options_buying_power``, ``portfolio_equity``,
+        ``portfolio_previous_close``, ``previous_close``, ``regular_hours_portfolio_equity``,
+        ``total_equity``, ``total_extended_hours_equity``,
+        ``total_extended_hours_market_value``, ``total_market_value``,
+        ``total_regular_hours_equity``, ``total_regular_hours_market_value``,
+        ``uninvested_cash``, ``withdrawable_cash``.
     """
     url = phoenix_url()
     data = request_get(url, "regular")
@@ -53,31 +78,39 @@ def load_phoenix_account(info=None):
 
 @login_required
 def get_historical_portfolio(interval=None, span="week", bounds="regular", info=None):
+    """Returns the historical values of the account's portfolio.
+
+    Args:
+        interval: The time between data points: '5minute', '10minute', 'hour', 'day' or
+            'week'. The default None is rejected.
+        span: The time frame of the data: 'day', 'week', 'month', '3month', 'year', '5year'
+            or 'all'.
+        bounds: The hours of the day to include: 'regular', 'extended' or 'trading'.
+            'extended' and 'trading' need a span of 'day'.
+        info: Will filter the results to get a specific value.
+
+    Returns:
+        The portfolio's historical data. If ``info`` is given, the value of that key
+        instead. [None] if an argument is invalid, with the error logged.
+    """
     interval_check = ["5minute", "10minute", "hour", "day", "week"]
     span_check = ["day", "week", "month", "3month", "year", "5year", "all"]
     bounds_check = ["extended", "regular", "trading"]
 
     if interval not in interval_check:
         if interval is None and (bounds != "regular" and span != "all"):
-            print('ERROR: Interval must be None for "all" span "regular" bounds', file=get_output())
+            logger.error('ERROR: Interval must be None for "all" span "regular" bounds')
             return [None]
-        print(
-            'ERROR: Interval must be "5minute","10minute","hour","day",or "week"', file=get_output()
-        )
+        logger.error('ERROR: Interval must be "5minute","10minute","hour","day",or "week"')
         return [None]
     if span not in span_check:
-        print(
-            'ERROR: Span must be "day","week","month","3month","year",or "5year"', file=get_output()
-        )
+        logger.error('ERROR: Span must be "day","week","month","3month","year",or "5year"')
         return [None]
     if bounds not in bounds_check:
-        print('ERROR: Bounds must be "extended","regular",or "trading"')
+        logger.error('ERROR: Bounds must be "extended","regular",or "trading"')
         return [None]
-    if (bounds == "extended" or bounds == "trading") and span != "day":
-        print(
-            'ERROR: extended and trading bounds can only be used with a span of "day"',
-            file=get_output(),
-        )
+    if bounds in ("extended", "trading") and span != "day":
+        logger.error('ERROR: extended and trading bounds can only be used with a span of "day"')
         return [None]
 
     account = load_account_profile(info="account_number")
@@ -92,28 +125,19 @@ def get_historical_portfolio(interval=None, span="week", bounds="regular", info=
 def get_all_positions(info=None):
     """Returns a list containing every position ever traded.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: [list] Returns a list of dictionaries of key/value pairs for each ticker. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
-    :Dictionary Keys: * url
-                      * instrument
-                      * account
-                      * account_number
-                      * average_buy_price
-                      * pending_average_buy_price
-                      * quantity
-                      * intraday_average_buy_price
-                      * intraday_quantity
-                      * shares_held_for_buys
-                      * shares_held_for_sells
-                      * shares_held_for_stock_grants
-                      * shares_held_for_options_collateral
-                      * shares_held_for_options_events
-                      * shares_pending_from_options_events
-                      * updated_at
-                      * created_at
+    Args:
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each ticker. If ``info`` is given, a list
+        of that key's values instead.
+
+        Dictionary keys: ``url``, ``instrument``, ``account``, ``account_number``,
+        ``average_buy_price``, ``pending_average_buy_price``, ``quantity``,
+        ``intraday_average_buy_price``, ``intraday_quantity``, ``shares_held_for_buys``,
+        ``shares_held_for_sells``, ``shares_held_for_stock_grants``,
+        ``shares_held_for_options_collateral``, ``shares_held_for_options_events``,
+        ``shares_pending_from_options_events``, ``updated_at``, ``created_at``.
     """
     url = positions_url()
     data = request_get(url, "pagination")
@@ -125,30 +149,21 @@ def get_all_positions(info=None):
 def get_open_stock_positions(account_number=None, info=None):
     """Returns a list of stocks that are currently held.
 
-    :param acccount_number: the robinhood account number.
-    :type acccount_number: Optional[str]
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: [list] Returns a list of dictionaries of key/value pairs for each ticker. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
-    :Dictionary Keys: * url
-                      * instrument
-                      * account
-                      * account_number
-                      * average_buy_price
-                      * pending_average_buy_price
-                      * quantity
-                      * intraday_average_buy_price
-                      * intraday_quantity
-                      * shares_held_for_buys
-                      * shares_held_for_sells
-                      * shares_held_for_stock_grants
-                      * shares_held_for_options_collateral
-                      * shares_held_for_options_events
-                      * shares_pending_from_options_events
-                      * updated_at
-                      * created_at
+    Args:
+        account_number: The Robinhood account number to get positions for. If None, the
+            results are not limited to one account.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each ticker. If ``info`` is given, a list
+        of that key's values instead.
+
+        Dictionary keys: ``url``, ``instrument``, ``account``, ``account_number``,
+        ``average_buy_price``, ``pending_average_buy_price``, ``quantity``,
+        ``intraday_average_buy_price``, ``intraday_quantity``, ``shares_held_for_buys``,
+        ``shares_held_for_sells``, ``shares_held_for_stock_grants``,
+        ``shares_held_for_options_collateral``, ``shares_held_for_options_events``,
+        ``shares_pending_from_options_events``, ``updated_at``, ``created_at``.
     """
     url = positions_url(account_number=account_number)
     payload = {"nonzero": "true"}
@@ -159,28 +174,21 @@ def get_open_stock_positions(account_number=None, info=None):
 
 @login_required
 def get_dividends(info=None):
-    """Returns a list of dividend trasactions that include information such as the percentage rate,
-    amount, shares of held stock, and date paid.
+    """Returns a list of dividend transactions.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: [list] Returns a list of dictionaries of key/value pairs for each divident payment. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
-    :Dictionary Keys: * id
-                      * url
-                      * account
-                      * instrument
-                      * amount
-                      * rate
-                      * position
-                      * withholding
-                      * record_date
-                      * payable_date
-                      * paid_at
-                      * state
-                      * nra_withholding
-                      * drip_enabled
+    Each one includes information such as the percentage rate, amount, shares of held
+    stock, and date paid.
 
+    Args:
+        info: Will filter the results to get a specific value.
+
+    Returns:
+        A list of dictionaries of key/value pairs for each dividend payment. If ``info`` is
+        given, a list of that key's values instead.
+
+        Dictionary keys: ``id``, ``url``, ``account``, ``instrument``, ``amount``, ``rate``,
+        ``position``, ``withholding``, ``record_date``, ``payable_date``, ``paid_at``,
+        ``state``, ``nra_withholding``, ``drip_enabled``.
     """
     url = dividends_url()
     data = request_get(url, "pagination")
@@ -190,10 +198,10 @@ def get_dividends(info=None):
 
 @login_required
 def get_total_dividends():
-    """Returns a float number representing the total amount of dividends paid to the account.
+    """Returns the total amount of dividends paid or reinvested to the account.
 
-    :returns: Total dollar amount of dividends paid to the account as a 2 precision float.
-
+    Returns:
+        The total dollar amount of dividends, as a float.
     """
     url = dividends_url()
     data = request_get(url, "pagination")
@@ -210,15 +218,20 @@ def get_total_dividends():
 
 @login_required
 def get_dividends_by_instrument(instrument, dividend_data):
-    """Returns a dictionary with three fields when given the instrument value for a stock.
+    """Returns a stock's dividend figures from the account's dividend data.
 
-    :param instrument: The instrument to get the dividend data.
-    :type instrument: str
-    :param dividend_data: The information returned by get_dividends().
-    :type dividend_data: list
-    :returns: dividend_rate       -- the rate paid for a single share of a specified stock \
-              total_dividend      -- the total dividend paid based on total shares for a specified stock \
-              amount_paid_to_date -- total amount earned by account for this particular stock
+    Args:
+        instrument: The URL of the stock's instrument.
+        dividend_data: The list that get_dividends() returns.
+
+    Returns:
+        A dictionary of three strings, each with two decimal places, or None if
+        ``dividend_data`` holds no dividend for the instrument:
+
+        * ``dividend_rate``: the rate paid for a single share of the stock;
+        * ``total_dividend``: the total dividend paid, based on the total shares of the
+          stock;
+        * ``amount_paid_to_date``: the total amount the account earned from the stock.
     """
     # global dividend_data
     try:
@@ -233,7 +246,7 @@ def get_dividends_by_instrument(instrument, dividend_data):
             "total_dividend": f"{total_dividends:.2f}",
             "amount_paid_to_date": f"{total_amount_paid:.2f}",
         }
-    except:
+    except (IndexError, KeyError, TypeError, ValueError):
         pass
 
 
@@ -241,11 +254,12 @@ def get_dividends_by_instrument(instrument, dividend_data):
 def get_notifications(info=None):
     """Returns a list of notifications.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each notification. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each notification. If ``info`` is given, a
+        list of that key's values instead.
     """
     url = notifications_url()
     data = request_get(url, "pagination")
@@ -257,8 +271,8 @@ def get_notifications(info=None):
 def get_latest_notification():
     """Returns the time of the latest notification.
 
-    :returns: Returns a dictionary of key/value pairs. But there is only one key, 'last_viewed_at'
-
+    Returns:
+        A dictionary of key/value pairs, with one key: 'last_viewed_at'.
     """
     url = notifications_url(True)
     return request_get(url)
@@ -268,11 +282,12 @@ def get_latest_notification():
 def get_wire_transfers(info=None):
     """Returns a list of wire transfers.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each wire transfer. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each wire transfer. If ``info`` is given,
+        a list of that key's values instead.
     """
     url = wiretransfers_url()
     data = request_get(url, "pagination")
@@ -283,17 +298,18 @@ def get_wire_transfers(info=None):
 def get_margin_calls(symbol=None):
     """Returns either all margin calls or margin calls for a specific stock.
 
-    :param symbol: Will determine which stock to get margin calls for.
-    :type symbol: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each margin call.
+    Args:
+        symbol: Will determine which stock to get margin calls for.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each margin call.
     """
     url = margin_url()
     if symbol:
         try:
             symbol = symbol.upper().strip()
         except AttributeError as message:
-            print(message, file=get_output())
+            logger.info("%s", message)
             return None
         payload = {"equity_instrument_id", id_for_stock(symbol)}
         data = request_get(url, "results", payload)
@@ -307,14 +323,13 @@ def get_margin_calls(symbol=None):
 def withdrawl_funds_to_bank_account(ach_relationship, amount, info=None):
     """Submits a post request to withdraw a certain amount of money to a bank account.
 
-    :param ach_relationship: The url of the bank account you want to withdrawl the money to.
-    :type ach_relationship: str
-    :param amount: The amount of money you wish to withdrawl.
-    :type amount: float
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for the transaction.
+    Args:
+        ach_relationship: The URL of the bank account to withdraw the money to.
+        amount: The amount of money to withdraw.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for the transaction.
     """
     url = banktransfers_url()
     payload = {
@@ -331,14 +346,13 @@ def withdrawl_funds_to_bank_account(ach_relationship, amount, info=None):
 def deposit_funds_to_robinhood_account(ach_relationship, amount, info=None):
     """Submits a post request to deposit a certain amount of money from a bank account to Robinhood.
 
-    :param ach_relationship: The url of the bank account you want to deposit the money from.
-    :type ach_relationship: str
-    :param amount: The amount of money you wish to deposit.
-    :type amount: float
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for the transaction.
+    Args:
+        ach_relationship: The URL of the bank account to deposit the money from.
+        amount: The amount of money to deposit.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for the transaction.
     """
     url = banktransfers_url()
     payload = {
@@ -355,10 +369,11 @@ def deposit_funds_to_robinhood_account(ach_relationship, amount, info=None):
 def get_linked_bank_accounts(info=None):
     """Returns all linked bank accounts.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each bank.
+    Args:
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each bank.
     """
     url = linked_url()
     data = request_get(url, "results")
@@ -366,32 +381,33 @@ def get_linked_bank_accounts(info=None):
 
 
 @login_required
-def get_bank_account_info(id, info=None):
+def get_bank_account_info(bank_id, info=None):
     """Returns a single dictionary of bank information.
 
-    :param id: The bank id.
-    :type id: str
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a dictinoary of key/value pairs for the bank. If info parameter is provided, \
-    the value of the key that matches info is extracted.
+    Args:
+        bank_id: The bank id.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A dictionary of key/value pairs for the bank. If ``info`` is given, the value of that
+        key instead.
     """
-    url = linked_url(id)
+    url = linked_url(bank_id)
     data = request_get(url)
     return filter_data(data, info)
 
 
 @login_required
-def unlink_bank_account(id):
+def unlink_bank_account(bank_id):
     """Unlinks a bank account.
 
-    :param id: The bank id.
-    :type id: str
-    :returns: Information returned from post request.
+    Args:
+        bank_id: The bank id.
 
+    Returns:
+        The data the POST request returns.
     """
-    url = linked_url(id, True)
+    url = linked_url(bank_id, True)
     return request_post(url)
 
 
@@ -399,15 +415,16 @@ def unlink_bank_account(id):
 def get_bank_transfers(direction=None, info=None):
     """Returns all bank transfers made for the account.
 
-    :param direction: Possible values are 'received'. If left blank, function will return all withdrawls and deposits \
-        that are initiated from Robinhood. If the value is 'received', funciton will return transfers intiated from \
-        your bank rather than Robinhood.
-    :type direction: Optional[str]
-    :param info: Will filter the results to get a specific value. 'direction' gives if it was deposit or withdrawl.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each transfer. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        direction: None or 'received'. If None, returns the withdrawals and deposits
+            initiated from Robinhood. If 'received', returns the transfers initiated from
+            your bank rather than Robinhood.
+        info: Will filter the results to get a specific value. 'direction' gives whether it
+            was a deposit or a withdrawal.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each transfer. If ``info`` is given, a
+        list of that key's values instead.
     """
     url = banktransfers_url(direction)
     data = request_get(url, "pagination")
@@ -418,11 +435,12 @@ def get_bank_transfers(direction=None, info=None):
 def get_unified_transfers(info=None):
     """Returns all transfers made for the account.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each transfer. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each transfer. If ``info`` is given, a
+        list of that key's values instead.
     """
     url = unifiedtransfers_url()
     data = request_get(url, "results")
@@ -430,16 +448,16 @@ def get_unified_transfers(info=None):
 
 
 @login_required
-def get_card_transactions(cardType=None, info=None):
+def get_card_transactions(info=None):
     """Returns all debit card transactions made on the account.
 
-    :param cardType: Will filter the card transaction types. Can be 'pending' or 'settled'.
-    :type cardType: Optional[str]
-    :param info: Will filter the results to get a specific value. 'direction' gives if it was debit or credit.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each transfer. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value. 'direction' gives if it was
+            debit or credit.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each transfer. If ``info`` is given, a
+        list of that key's values instead.
     """
     payload = None
     if type:
@@ -454,11 +472,12 @@ def get_card_transactions(cardType=None, info=None):
 def get_stock_loan_payments(info=None):
     """Returns a list of loan payments.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each payment. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each payment. If ``info`` is given, a list
+        of that key's values instead.
     """
     url = stockloan_url()
     data = request_get(url, "pagination")
@@ -469,11 +488,12 @@ def get_stock_loan_payments(info=None):
 def get_interest_payments(info=None):
     """Returns a list of interest payments.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each interest payment. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each interest payment. If ``info`` is
+        given, a list of that key's values instead.
     """
     url = interest_url()
     data = request_get(url, "pagination")
@@ -484,11 +504,12 @@ def get_interest_payments(info=None):
 def get_margin_interest(info=None):
     """Returns a list of margin interest.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each interest. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each interest. If ``info`` is given, a
+        list of that key's values instead.
     """
     url = margininterest_url()
     data = request_get(url, "pagination")
@@ -499,11 +520,12 @@ def get_margin_interest(info=None):
 def get_subscription_fees(info=None):
     """Returns a list of subscription fees.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each fee. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each fee. If ``info`` is given, a list of
+        that key's values instead.
     """
     url = subscription_url()
     data = request_get(url, "pagination")
@@ -514,11 +536,12 @@ def get_subscription_fees(info=None):
 def get_referrals(info=None):
     """Returns a list of referrals.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each referral. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each referral. If ``info`` is given, a
+        list of that key's values instead.
     """
     url = referral_url()
     data = request_get(url, "pagination")
@@ -529,11 +552,12 @@ def get_referrals(info=None):
 def get_day_trades(info=None):
     """Returns recent day trades.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each day trade. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each day trade. If ``info`` is given, a
+        list of that key's values instead.
     """
     account = load_account_profile(info="account_number")
     url = daytrades_url(account)
@@ -545,11 +569,12 @@ def get_day_trades(info=None):
 def get_documents(info=None):
     """Returns a list of documents that have been released by Robinhood to the account.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each document. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each document. If ``info`` is given, a
+        list of that key's values instead.
     """
     url = documents_url()
     data = request_get(url, "pagination")
@@ -559,47 +584,51 @@ def get_documents(info=None):
 
 @login_required
 def download_document(url, name=None, dirpath=None):
-    """Downloads a document and saves as it as a PDF. If no name is given, document is saved as
-    the name that Robinhood has for the document. If no directory is given, document is saved in the root directory of code.
+    """Downloads a document and saves it as a PDF.
 
-    :param url: The url of the document. Can be found by using get_documents(info='download_url').
-    :type url: str
-    :param name: The name to save the document as.
-    :type name: Optional[str]
-    :param dirpath: The directory of where to save the document.
-    :type dirpath: Optional[str]
-    :returns: Returns the data from the get request.
+    Args:
+        url: The URL of the document, as get_documents(info='download_url') lists it.
+        name: The name to save the document as. If None, the document's ID from ``url``.
+        dirpath: The directory to save the document in, ending with a path separator: the
+            file name is appended to it as text. If None, 'robin_documents/' in the current
+            directory.
 
+    Returns:
+        The ``requests.Response`` of the download.
     """
     data = request_document(url)
 
-    print("Writing PDF...", file=get_output())
+    logger.info("Writing PDF...")
     if not name:
         name = url[36:].split("/", 1)[0]
 
     directory = dirpath or "robin_documents/"
 
-    filename = directory + name + " .pdf"
-    os.makedirs(os.path.dirname(filename), exist_ok=True)
+    filename = Path(directory + name + " .pdf")
+    filename.parent.mkdir(parents=True, exist_ok=True)
 
-    open(filename, "wb").write(data.content)
-    print(f"Done - Wrote file {name}.pdf to {os.path.abspath(filename)}")
+    filename.write_bytes(data.content)
+    logger.info("Done - Wrote file %s.pdf to %s", name, filename.resolve())
 
     return data
 
 
 @login_required
 def download_all_documents(doctype=None, dirpath=None):
-    """Downloads all the documents associated with an account and saves them as a PDF.
-    If no name is given, document is saved as a combination of the data of creation, type, and id.
-    If no directory is given, document is saved in the root directory of code.
+    """Downloads all the documents associated with an account and saves each as a PDF.
 
-    :param doctype: The type of document to download, such as account_statement.
-    :type doctype: Optional[str]
-    :param dirpath: The directory of where to save the documents.
-    :type dirpath: Optional[str]
-    :returns: Returns the list of documents from get_documents(info=None)
+    Each file is named from the document's creation date, type and ID:
+    ``<YYYY-MM-DD>-<type>-<id>.pdf``.
 
+    Args:
+        doctype: The type of document to download, such as 'account_statement'. If None,
+            every type.
+        dirpath: The directory to save the documents in, ending with a path separator: the
+            file names are appended to it as text. If None, 'robin_documents/' in the
+            current directory.
+
+    Returns:
+        The list of documents, as get_documents() returns it.
     """
     documents = get_documents()
 
@@ -612,31 +641,35 @@ def download_all_documents(doctype=None, dirpath=None):
             data = request_document(item["download_url"])
             if data:
                 name = item["created_at"][0:10] + "-" + item["type"] + "-" + item["id"]
-                filename = directory + name + ".pdf"
-                os.makedirs(os.path.dirname(filename), exist_ok=True)
-                open(filename, "wb").write(data.content)
+                filename = Path(directory + name + ".pdf")
+                filename.parent.mkdir(parents=True, exist_ok=True)
+                filename.write_bytes(data.content)
                 downloaded_files = True
                 counter += 1
-                print(f"Writing PDF {counter}...", file=get_output())
+                logger.info("Writing PDF %s...", counter)
 
     if not downloaded_files:
-        print("WARNING: Could not find files of that doctype to download", file=get_output())
+        logger.warning("WARNING: Could not find files of that doctype to download")
     elif counter == 1:
-        print(f"Done - wrote {counter} file to {os.path.abspath(directory)}", file=get_output())
+        logger.info("Done - wrote %s file to %s", counter, Path(directory).resolve())
     else:
-        print(f"Done - wrote {counter} files to {os.path.abspath(directory)}", file=get_output())
+        logger.info("Done - wrote %s files to %s", counter, Path(directory).resolve())
 
     return documents
 
 
 @login_required
 def get_all_watchlists(info=None):
-    """Returns a list of all watchlists that have been created. Everyone has a 'My First List' watchlist.
+    """Returns all the watchlists that have been created.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of the watchlists. Keywords are 'url', 'user', and 'name'.
+    Everyone has a 'My First List' watchlist.
 
+    Args:
+        info: Will filter the results to get a specific value.
+
+    Returns:
+        A dictionary whose 'results' key lists the watchlists, each with its
+        'display_name' and 'id'. If ``info`` is given, the value of that key instead.
     """
     url = watchlists_url()
     data = request_get(url, "result")
@@ -647,12 +680,13 @@ def get_all_watchlists(info=None):
 def get_watchlist_by_name(name="My First List", info=None):
     """Returns a list of information related to the stocks in a single watchlist.
 
-    :param name: The name of the watchlist to get data from.
-    :type name: Optional[str]
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries that contain the instrument urls and a url that references itself.
+    Args:
+        name: The name of the watchlist to get data from.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries that contain the instrument urls and a url that references
+        itself.
     """
     # Get id of requested watchlist
     all_watchlists = get_all_watchlists()
@@ -667,17 +701,17 @@ def get_watchlist_by_name(name="My First List", info=None):
 
 
 @login_required
-def post_symbols_to_watchlist(inputSymbols, name="My First List"):
+def post_symbols_to_watchlist(input_symbols, name="My First List"):
     """Posts multiple stock tickers to a watchlist.
 
-    :param inputSymbols: May be a single stock ticker or a list of stock tickers.
-    :type inputSymbols: str or list
-    :param name: The name of the watchlist to post data to.
-    :type name: Optional[str]
-    :returns: Returns result of the post request.
+    Args:
+        input_symbols: May be a single stock ticker or a list of stock tickers.
+        name: The name of the watchlist to post data to.
 
+    Returns:
+        A list of the POST requests' data, one per ticker.
     """
-    symbols = inputs_to_set(inputSymbols)
+    symbols = inputs_to_set(input_symbols)
     ids = get_instruments_by_symbols(symbols, info="id")
     data = []
     # Get id of requested watchlist
@@ -687,28 +721,30 @@ def post_symbols_to_watchlist(inputSymbols, name="My First List"):
         if wl["display_name"] == name:
             watchlist_id = wl["id"]
 
-    for id in ids:
+    for instrument_id in ids:
         payload = {
-            watchlist_id: [{"object_type": "instrument", "object_id": id, "operation": "create"}]
+            watchlist_id: [
+                {"object_type": "instrument", "object_id": instrument_id, "operation": "create"}
+            ]
         }
-        url = watchlists_url(name, True)
+        url = watchlists_url(name)
         data.append(request_post(url, payload, json=True))
 
     return data
 
 
 @login_required
-def delete_symbols_from_watchlist(inputSymbols, name="My First List"):
+def delete_symbols_from_watchlist(input_symbols, name="My First List"):
     """Deletes multiple stock tickers from a watchlist.
 
-    :param inputSymbols: May be a single stock ticker or a list of stock tickers.
-    :type inputSymbols: str or list
-    :param name: The name of the watchlist to delete data from.
-    :type name: Optional[str]
-    :returns: Returns result of the delete request.
+    Args:
+        input_symbols: May be a single stock ticker or a list of stock tickers.
+        name: The name of the watchlist to delete data from.
 
+    Returns:
+        A list of the requests' data, one per ticker.
     """
-    symbols = inputs_to_set(inputSymbols)
+    symbols = inputs_to_set(input_symbols)
     ids = get_instruments_by_symbols(symbols, info="id")
     data = []
 
@@ -719,11 +755,13 @@ def delete_symbols_from_watchlist(inputSymbols, name="My First List"):
         if wl["display_name"] == name:
             watchlist_id = wl["id"]
 
-    for id in ids:
+    for instrument_id in ids:
         payload = {
-            watchlist_id: [{"object_type": "instrument", "object_id": id, "operation": "delete"}]
+            watchlist_id: [
+                {"object_type": "instrument", "object_id": instrument_id, "operation": "delete"}
+            ]
         }
-        url = watchlists_url(name, True)
+        url = watchlists_url(name)
         data.append(request_post(url, payload, json=True))
 
     return data
@@ -731,14 +769,15 @@ def delete_symbols_from_watchlist(inputSymbols, name="My First List"):
 
 @login_required
 def build_holdings(with_dividends=False):
-    """Builds a dictionary of important information regarding the stocks and positions owned by the user.
+    """Builds a dictionary of important information about the stocks and positions held.
 
-    :param with_dividends: True if you want to include divident information.
-    :type with_dividends: bool
-    :returns: Returns a dictionary where the keys are the stock tickers and the value is another dictionary \
-    that has the stock price, quantity held, equity, percent change, equity change, type, name, id, pe ratio, \
-    percentage of portfolio, and average buy price.
+    Args:
+        with_dividends: If True, include dividend information.
 
+    Returns:
+        A dictionary where the keys are the stock tickers and the value is another dictionary
+        that has the stock price, quantity held, equity, percent change, equity change, type,
+        name, id, pe ratio, percentage of portfolio, and average buy price.
     """
     positions_data = get_open_stock_positions()
     portfolios_data = load_portfolio_profile()
@@ -817,7 +856,14 @@ def build_holdings(with_dividends=False):
                     get_dividends_by_instrument(item["instrument"], dividend_data)
                 )
 
-        except:
+        except (
+            KeyError,
+            IndexError,
+            TypeError,
+            ValueError,
+            ZeroDivisionError,
+            requests.exceptions.RequestException,
+        ):
             pass
 
     return holdings
@@ -825,10 +871,14 @@ def build_holdings(with_dividends=False):
 
 @login_required
 def build_user_profile(account_number=None):
-    """Builds a dictionary of important information regarding the user account.
+    """Builds a dictionary of important information about the user account.
 
-    :returns: Returns a dictionary that has total equity, extended hours equity, cash, and divendend total.
+    Args:
+        account_number: The Robinhood account number. If None, the first account listed.
 
+    Returns:
+        A dictionary with the keys 'equity', 'extended_hours_equity', 'cash' and
+        'dividend_total'.
     """
     user = {}
 

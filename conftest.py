@@ -26,7 +26,6 @@ def _isolate(
     mp = pytest.MonkeyPatch()
     mp.setenv("HOME", str(tmp_path_factory.mktemp("home")))
     headers = SESSION.headers.copy()
-    output = helper.get_output()
     symbol_cache = dict(crypto.SYMBOL_TO_ID_CACHE)
     crypto.SYMBOL_TO_ID_CACHE.clear()
     mock = responses.RequestsMock(assert_all_requests_are_fired=False)
@@ -48,7 +47,6 @@ def _isolate(
         crypto.SYMBOL_TO_ID_CACHE.clear()
         crypto.SYMBOL_TO_ID_CACHE.update(symbol_cache)
         helper.set_login_state(False)
-        helper.set_output(output)
     if unmatched:
         pytest.fail("unmocked request(s): " + ", ".join(unmatched), pytrace=False)
 

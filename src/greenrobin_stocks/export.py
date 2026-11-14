@@ -1,20 +1,28 @@
+"""Export completed stock, crypto and option orders to CSV files."""
+
 from csv import writer
-from datetime import date
+from datetime import datetime
 from pathlib import Path
 
-from greenrobin_stocks.crypto import *
-from greenrobin_stocks.helper import *
-from greenrobin_stocks.orders import *
-from greenrobin_stocks.stocks import *
+from greenrobin_stocks.crypto import get_crypto_quote_from_id
+from greenrobin_stocks.helper import login_required, request_get
+from greenrobin_stocks.orders import (
+    get_all_crypto_orders,
+    get_all_option_orders,
+    get_all_stock_orders,
+)
+from greenrobin_stocks.stocks import get_symbol_by_url
 
 
 def fix_file_extension(file_name):
-    """Takes a file extension and makes it end with .csv.
+    """Gives a file name the .csv suffix.
 
-    :param file_name: Name of the file.
-    :type file_name: str
-    :returns: Adds or replaces the file suffix with .csv and returns it as a string.
+    Args:
+        file_name: The name of the file.
 
+    Returns:
+        The absolute ``Path`` of ``file_name`` in the current directory, with its suffix
+        added or replaced by .csv.
     """
     path = Path(file_name)
     path = path.with_suffix(".csv")
@@ -22,21 +30,23 @@ def fix_file_extension(file_name):
 
 
 def create_absolute_csv(dir_path, file_name, order_type):
-    """Creates a filepath given a directory and file name.
+    """Creates the path of a CSV file from a directory and a file name.
 
-    :param dir_path: Absolute or relative path to the directory the file will be written.
-    :type dir_path: str
-    :param file_name: An optional argument for the name of the file. If not defined, filename will be stock_orders_{current date}
-    :type file_name: str
-    :param file_name: Will be 'stock', 'option', or 'crypto'
-    :type file_name: str
-    :returns: An absolute file path as a string.
+    Args:
+        dir_path: Absolute or relative path to the directory the file will be written to.
+        file_name: The name of the file, given the .csv suffix by fix_file_extension(). If
+            None, ``<order_type>_orders_<Mon-DD-YYYY>.csv`` with the current date.
+        order_type: Will be 'stock', 'option', or 'crypto'.
 
+    Returns:
+        The file's absolute ``Path``.
     """
     path = Path(dir_path)
     directory = path.resolve()
     if not file_name:
-        file_name = "{}_orders_{}.csv".format(order_type, date.today().strftime("%b-%d-%Y"))
+        file_name = "{}_orders_{}.csv".format(
+            order_type, datetime.now().astimezone().strftime("%b-%d-%Y")
+        )
     else:
         file_name = fix_file_extension(file_name)
     return Path.joinpath(directory, file_name)
@@ -44,17 +54,19 @@ def create_absolute_csv(dir_path, file_name, order_type):
 
 @login_required
 def export_completed_stock_orders(dir_path, file_name=None, account_number=None):
-    """Write all completed orders to a csv file.
+    """Writes all completed stock orders to a CSV file.
 
-    :param dir_path: Absolute or relative path to the directory the file will be written.
-    :type dir_path: str
-    :param file_name: An optional argument for the name of the file. If not defined, filename will be stock_orders_{current date}
-    :type file_name: Optional[str]
+    A cancelled order that was partly executed is written as one row per execution.
 
+    Args:
+        dir_path: Absolute or relative path to the directory the file will be written to.
+        file_name: The name of the file. If None, stock_orders_<current date>.csv.
+        account_number: The Robinhood account number to get orders for. If None, the orders
+            are not limited to one account.
     """
     file_path = create_absolute_csv(dir_path, file_name, "stock")
     all_orders = get_all_stock_orders(account_number=account_number)
-    with open(file_path, "w", newline="") as f:
+    with file_path.open("w", newline="") as f:
         csv_writer = writer(f)
         csv_writer.writerow(
             ["symbol", "date", "order_type", "side", "fees", "quantity", "average_price"]
@@ -92,18 +104,16 @@ def export_completed_stock_orders(dir_path, file_name=None, account_number=None)
 
 @login_required
 def export_completed_crypto_orders(dir_path, file_name=None):
-    """Write all completed crypto orders to a csv file.
+    """Writes all completed crypto orders to a CSV file.
 
-    :param dir_path: Absolute or relative path to the directory the file will be written.
-    :type dir_path: str
-    :param file_name: An optional argument for the name of the file. If not defined, filename will be crypto_orders_{current date}
-    :type file_name: Optional[str]
-
+    Args:
+        dir_path: Absolute or relative path to the directory the file will be written to.
+        file_name: The name of the file. If None, crypto_orders_<current date>.csv.
     """
     file_path = create_absolute_csv(dir_path, file_name, "crypto")
     all_orders = get_all_crypto_orders()
 
-    with open(file_path, "w", newline="") as f:
+    with file_path.open("w", newline="") as f:
         csv_writer = writer(f)
         csv_writer.writerow(
             ["symbol", "date", "order_type", "side", "fees", "quantity", "average_price"]
@@ -130,17 +140,15 @@ def export_completed_crypto_orders(dir_path, file_name=None):
 
 @login_required
 def export_completed_option_orders(dir_path, file_name=None):
-    """Write all completed option orders to a csv.
+    """Writes all completed option orders to a CSV file, one row per leg.
 
-    :param dir_path: Absolute or relative path to the directory the file will be written.
-    :type dir_path: str
-    :param file_name: An optional argument for the name of the file. If not defined, filename will be option_orders_{current date}
-    :type file_name: Optional[str]
-
+    Args:
+        dir_path: Absolute or relative path to the directory the file will be written to.
+        file_name: The name of the file. If None, option_orders_<current date>.csv.
     """
     file_path = create_absolute_csv(dir_path, file_name, "option")
     all_orders = get_all_option_orders()
-    with open(file_path, "w", newline="") as f:
+    with file_path.open("w", newline="") as f:
         csv_writer = writer(f)
         csv_writer.writerow(
             [

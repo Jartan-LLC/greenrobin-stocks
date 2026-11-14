@@ -61,7 +61,7 @@ CALLS: dict[str, Callable[[], Any]] = {
     "order_sell_stop_limit": lambda: rh.order_sell_stop_limit("aapl", 2, 144.555, 145.555),
     "order_buy_trailing_stop": lambda: rh.order_buy_trailing_stop("aapl", 2, 5),
     "order_sell_trailing_stop": lambda: rh.order_sell_trailing_stop(
-        "aapl", 2, 3, trailType="amount"
+        "aapl", 2, 3, trail_type="amount"
     ),
     "order_buy_fractional_by_quantity": lambda: rh.order_buy_fractional_by_quantity("aapl", 0.5),
     "order_sell_fractional_by_quantity": lambda: rh.order_sell_fractional_by_quantity("aapl", 0.5),
@@ -69,16 +69,46 @@ CALLS: dict[str, Callable[[], Any]] = {
     "order_sell_fractional_by_price": lambda: rh.order_sell_fractional_by_price("aapl", 75),
     "order": lambda: rh.order("aapl", 3, "buy", market_hours="extended_hours"),
     "order_buy_option_limit": lambda: rh.order_buy_option_limit(
-        "open", "debit", 1.25, "aapl", 1, EXPIRATION, "200", "call"
+        "open",
+        "debit",
+        1.25,
+        "aapl",
+        quantity=1,
+        expiration_date=EXPIRATION,
+        strike="200",
+        option_type="call",
     ),
     "order_sell_option_limit": lambda: rh.order_sell_option_limit(
-        "close", "credit", 1.75, "aapl", 1, EXPIRATION, "200", "call"
+        "close",
+        "credit",
+        1.75,
+        "aapl",
+        quantity=1,
+        expiration_date=EXPIRATION,
+        strike="200",
+        option_type="call",
     ),
     "order_buy_option_stop_limit": lambda: rh.order_buy_option_stop_limit(
-        "open", "debit", 1.3, 1.25, "aapl", 1, EXPIRATION, "200", "call"
+        "open",
+        "debit",
+        1.3,
+        1.25,
+        "aapl",
+        quantity=1,
+        expiration_date=EXPIRATION,
+        strike="200",
+        option_type="call",
     ),
     "order_sell_option_stop_limit": lambda: rh.order_sell_option_stop_limit(
-        "close", "credit", 1.7, 1.75, "aapl", 1, EXPIRATION, "200", "call"
+        "close",
+        "credit",
+        1.7,
+        1.75,
+        "aapl",
+        quantity=1,
+        expiration_date=EXPIRATION,
+        strike="200",
+        option_type="call",
     ),
     "order_option_spread": lambda: rh.order_option_spread("debit", 0.5, "aapl", 1, SPREAD),
     "order_buy_crypto_by_price": lambda: rh.order_buy_crypto_by_price("btc", 100),
@@ -672,7 +702,7 @@ def test_every_call_has_an_expected_post():
 
 
 @pytest.mark.parametrize("name", CALLS)
-def test_order_sends_its_post(
+def test_order_sends_its_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     name: str,
     http: responses.RequestsMock,
     logged_in: None,
@@ -738,13 +768,6 @@ def test_cancel_all_posts_to_each_open_order(
     assert posts(http) == [("POST", f"{list_url}A/cancel/", None)]
 
 
-SPREAD_BUG = (
-    "#13: passes timeInForce and account_number to order_option_spread in swapped "
-    "positions: the account lookup asks for account 'gtc' and time_in_force is None"
-)
-
-
-@pytest.mark.xfail(reason=SPREAD_BUG, strict=True)
 @pytest.mark.parametrize(
     ("call", "direction"),
     [
@@ -760,10 +783,7 @@ def test_spread_wrapper_sends_the_spread_post(
     logged_in: None,
     option_api: None,
 ):
-    # Today's request goes to account 'gtc' and options/orders/?account_numbers=gtc;
-    # both are answered so the test fails on its assertions, not on an unmocked URL.
-    http.get(re.compile(rf"{API}/accounts/\w+$"), status=404)
-    http.post(re.compile(rf"{API}/options/orders/.*"), json=ORDER_REPLY, status=201)
+    http.post(f"{API}/options/orders/", json=ORDER_REPLY, status=201)
 
     call()
 

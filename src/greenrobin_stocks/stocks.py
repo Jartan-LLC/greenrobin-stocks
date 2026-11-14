@@ -1,38 +1,51 @@
 """Contains information in regards to stocks."""
 
+import logging
 from functools import lru_cache as cache
 
-from greenrobin_stocks.helper import *
-from greenrobin_stocks.urls import *
+from greenrobin_stocks.helper import (
+    convert_none_to_string,
+    error_ticker_does_not_exist,
+    filter_data,
+    id_for_stock,
+    inputs_to_set,
+    request_get,
+)
+from greenrobin_stocks.urls import (
+    earnings_url,
+    events_url,
+    fundamentals_url,
+    historicals_url,
+    instruments_url,
+    marketdata_pricebook_url,
+    marketdata_quotes_url,
+    news_url,
+    quotes_url,
+    ratings_url,
+    splits_url,
+)
+
+logger = logging.getLogger(__name__)
 
 
-def get_quotes(inputSymbols, info=None):
+def get_quotes(input_symbols, info=None):
     """Takes any number of stock tickers and returns information pertaining to its price.
 
-    :param inputSymbols: May be a single stock ticker or a list of stock tickers.
-    :type inputSymbols: str or list
-    :param info: Will filter the results to have a list of the values that correspond to key that matches info.
-    :type info: Optional[str]
-    :returns: [list] If info parameter is left as None then the list will contain a dictionary of key/value pairs for each ticker. \
-    Otherwise, it will be a list of strings where the strings are the values of the key that corresponds to info.
-    :Dictionary Keys: * ask_price
-                      * ask_size
-                      * bid_price
-                      * bid_size
-                      * last_trade_price
-                      * last_extended_hours_trade_price
-                      * previous_close
-                      * adjusted_previous_close
-                      * previous_close_date
-                      * symbol
-                      * trading_halted
-                      * has_traded
-                      * last_trade_price_source
-                      * updated_at
-                      * instrument
+    Args:
+        input_symbols: May be a single stock ticker or a list of stock tickers.
+        info: Will filter the results to have a list of the values that correspond to key
+            that matches info.
 
+    Returns:
+        A list of dictionaries of key/value pairs, one per ticker. If ``info`` is given, a list
+        of that key's values instead.
+
+        Dictionary keys: ``ask_price``, ``ask_size``, ``bid_price``, ``bid_size``,
+        ``last_trade_price``, ``last_extended_hours_trade_price``, ``previous_close``,
+        ``adjusted_previous_close``, ``previous_close_date``, ``symbol``, ``trading_halted``,
+        ``has_traded``, ``last_trade_price_source``, ``updated_at``, ``instrument``.
     """
-    symbols = inputs_to_set(inputSymbols)
+    symbols = inputs_to_set(input_symbols)
     url = quotes_url()
     payload = {"symbols": ",".join(symbols)}
     data = request_get(url, "results", payload)
@@ -42,50 +55,35 @@ def get_quotes(inputSymbols, info=None):
 
     for count, item in enumerate(data):
         if item is None:
-            print(error_ticker_does_not_exist(symbols[count]), file=get_output())
+            logger.warning("%s", error_ticker_does_not_exist(symbols[count]))
 
     data = [item for item in data if item is not None]
 
     return filter_data(data, info)
 
 
-def get_fundamentals(inputSymbols, info=None):
-    """Takes any number of stock tickers and returns fundamental information
-    about the stock such as what sector it is in, a description of the company, dividend yield, and market cap.
+def get_fundamentals(input_symbols, info=None):
+    """Takes any number of stock tickers and returns fundamental information about each stock.
 
-    :param inputSymbols: May be a single stock ticker or a list of stock tickers.
-    :type inputSymbols: str or list
-    :param info: Will filter the results to have a list of the values that correspond to key that matches info.
-    :type info: Optional[str]
-    :returns: [list] If info parameter is left as None then the list will contain a dictionary of key/value pairs for each ticker. \
-    Otherwise, it will be a list of strings where the strings are the values of the key that corresponds to info.
-    :Dictionary Keys: * open
-                      * high
-                      * low
-                      * volume
-                      * average_volume_2_weeks
-                      * average_volume
-                      * high_52_weeks
-                      * dividend_yield
-                      * float
-                      * low_52_weeks
-                      * market_cap
-                      * pb_ratio
-                      * pe_ratio
-                      * shares_outstanding
-                      * description
-                      * instrument
-                      * ceo
-                      * headquarters_city
-                      * headquarters_state
-                      * sector
-                      * industry
-                      * num_employees
-                      * year_founded
-                      * symbol
+    This includes the sector, a description of the company, the dividend yield, and the
+    market cap.
 
+    Args:
+        input_symbols: May be a single stock ticker or a list of stock tickers.
+        info: Will filter the results to have a list of the values that correspond to key
+            that matches info.
+
+    Returns:
+        A list of dictionaries of key/value pairs, one per ticker. If ``info`` is given, a list
+        of that key's values instead.
+
+        Dictionary keys: ``open``, ``high``, ``low``, ``volume``, ``average_volume_2_weeks``,
+        ``average_volume``, ``high_52_weeks``, ``dividend_yield``, ``float``, ``low_52_weeks``,
+        ``market_cap``, ``pb_ratio``, ``pe_ratio``, ``shares_outstanding``, ``description``,
+        ``instrument``, ``ceo``, ``headquarters_city``, ``headquarters_state``, ``sector``,
+        ``industry``, ``num_employees``, ``year_founded``, ``symbol``.
     """
-    symbols = inputs_to_set(inputSymbols)
+    symbols = inputs_to_set(input_symbols)
     url = fundamentals_url()
     payload = {"symbols": ",".join(symbols)}
     data = request_get(url, "results", payload)
@@ -95,7 +93,7 @@ def get_fundamentals(inputSymbols, info=None):
 
     for count, item in enumerate(data):
         if item is None:
-            print(error_ticker_does_not_exist(symbols[count]), file=get_output())
+            logger.warning("%s", error_ticker_does_not_exist(symbols[count]))
         else:
             item["symbol"] = symbols[count]
 
@@ -104,129 +102,95 @@ def get_fundamentals(inputSymbols, info=None):
     return filter_data(data, info)
 
 
-def get_instruments_by_symbols(inputSymbols, info=None):
-    """Takes any number of stock tickers and returns information held by the market
-    such as ticker name, bloomberg id, and listing date.
+def get_instruments_by_symbols(input_symbols, info=None):
+    """Takes any number of stock tickers and returns the information the market holds on each.
 
-    :param inputSymbols: May be a single stock ticker or a list of stock tickers.
-    :type inputSymbols: str or list
-    :param info: Will filter the results to have a list of the values that correspond to key that matches info.
-    :type info: Optional[str]
-    :returns: [list] If info parameter is left as None then the list will a dictionary of key/value pairs for each ticker. \
-    Otherwise, it will be a list of strings where the strings are the values of the key that corresponds to info.
-    :Dictionary Keys: * id
-                      * url
-                      * quote
-                      * fundamentals
-                      * splits
-                      * state
-                      * market
-                      * simple_name
-                      * name
-                      * tradeable
-                      * tradability
-                      * symbol
-                      * bloomberg_unique
-                      * margin_initial_ratio
-                      * maintenance_ratio
-                      * country
-                      * day_trade_ratio
-                      * list_date
-                      * min_tick_size
-                      * type
-                      * tradable_chain_id
-                      * rhs_tradability
-                      * fractional_tradability
-                      * default_collar_fraction
+    This includes the ticker name, the Bloomberg ID, and the listing date.
 
+    Args:
+        input_symbols: May be a single stock ticker or a list of stock tickers.
+        info: Will filter the results to have a list of the values that correspond to key
+            that matches info.
+
+    Returns:
+        A list of dictionaries of key/value pairs, one per ticker. If ``info`` is given, a list
+        of that key's values instead.
+
+        Dictionary keys: ``id``, ``url``, ``quote``, ``fundamentals``, ``splits``, ``state``,
+        ``market``, ``simple_name``, ``name``, ``tradeable``, ``tradability``, ``symbol``,
+        ``bloomberg_unique``, ``margin_initial_ratio``, ``maintenance_ratio``, ``country``,
+        ``day_trade_ratio``, ``list_date``, ``min_tick_size``, ``type``, ``tradable_chain_id``,
+        ``rhs_tradability``, ``fractional_tradability``, ``default_collar_fraction``.
     """
-    symbols = inputs_to_set(inputSymbols)
+    symbols = inputs_to_set(input_symbols)
     url = instruments_url()
     data = []
     for item in symbols:
         payload = {"symbol": item}
-        itemData = request_get(url, "indexzero", payload)
+        item_data = request_get(url, "indexzero", payload)
 
-        if itemData:
-            data.append(itemData)
+        if item_data:
+            data.append(item_data)
         else:
-            print(error_ticker_does_not_exist(item), file=get_output())
+            logger.warning("%s", error_ticker_does_not_exist(item))
 
     return filter_data(data, info)
 
 
 def get_instrument_by_url(url, info=None):
-    """Takes a single url for the stock. Should be located at ``https://api.robinhood.com/instruments/<id>`` where <id> is the
-    id of the stock.
+    """Returns the instrument data of a stock from its instrument URL.
 
-    :param url: The url of the stock. Can be found in several locations including \
-    in the dictionary returned from get_instruments_by_symbols(inputSymbols,info=None)
-    :type url: str
-    :param info: Will filter the results to have a list of the values that correspond to key that matches info.
-    :type info: Optional[str]
-    :returns: [dict or str] If info parameter is left as None then will return a dictionary of key/value pairs for a specific url. \
-    Otherwise, it will be the string value of the key that corresponds to info.
-    :Dictionary Keys: * id
-                      * url
-                      * quote
-                      * fundamentals
-                      * splits
-                      * state
-                      * market
-                      * simple_name
-                      * name
-                      * tradeable
-                      * tradability
-                      * symbol
-                      * bloomberg_unique
-                      * margin_initial_ratio
-                      * maintenance_ratio
-                      * country
-                      * day_trade_ratio
-                      * list_date
-                      * min_tick_size
-                      * type
-                      * tradable_chain_id
-                      * rhs_tradability
-                      * fractional_tradability
-                      * default_collar_fraction
+    Args:
+        url: The instrument URL of the stock, ``https://api.robinhood.com/instruments/<id>/``
+            where <id> is the ID of the stock. It can be found in several places, including the
+            dictionaries get_instruments_by_symbols() returns.
+        info: The name of the key whose value is to be returned from the function.
 
+    Returns:
+        A dictionary of key/value pairs for the stock. If ``info`` is given, the value of that
+        key instead.
+
+        Dictionary keys: ``id``, ``url``, ``quote``, ``fundamentals``, ``splits``, ``state``,
+        ``market``, ``simple_name``, ``name``, ``tradeable``, ``tradability``, ``symbol``,
+        ``bloomberg_unique``, ``margin_initial_ratio``, ``maintenance_ratio``, ``country``,
+        ``day_trade_ratio``, ``list_date``, ``min_tick_size``, ``type``, ``tradable_chain_id``,
+        ``rhs_tradability``, ``fractional_tradability``, ``default_collar_fraction``.
     """
     data = request_get(url, "regular")
 
     return filter_data(data, info)
 
 
-def get_latest_price(inputSymbols, priceType=None, includeExtendedHours=True):
+def get_latest_price(input_symbols, price_type=None, include_extended_hours=True):
     """Takes any number of stock tickers and returns the latest price of each one as a string.
 
-    :param inputSymbols: May be a single stock ticker or a list of stock tickers.
-    :type inputSymbols: str or list
-    :param priceType: Can either be 'ask_price' or 'bid_price'. If this parameter is set, then includeExtendedHours is ignored.
-    :type priceType: str
-    :param includeExtendedHours: Leave as True if you want to get extendedhours price if available. \
-    False if you only want regular hours price, even after hours.
-    :type includeExtendedHours: bool
-    :returns: [list] A list of prices as strings.
+    Args:
+        input_symbols: May be a single stock ticker or a list of stock tickers.
+        price_type: Can either be 'ask_price' or 'bid_price'. If this parameter is set, then
+            include_extended_hours is ignored.
+        include_extended_hours: If True, the extended hours price when there is one. If
+            False, the regular hours price, even after hours.
 
+    Returns:
+        A list of prices as strings, one per ticker.
     """
-    symbols = inputs_to_set(inputSymbols)
+    symbols = inputs_to_set(input_symbols)
     quote = get_quotes(symbols)
 
     prices = []
     for item in quote:
         if item:
-            if priceType == "ask_price":
+            if price_type == "ask_price":
                 prices.append(item["ask_price"])
-            elif priceType == "bid_price":
+            elif price_type == "bid_price":
                 prices.append(item["bid_price"])
             else:
-                if priceType:
-                    print(
-                        f'WARNING: priceType should be "ask_price" or "bid_price". You entered "{priceType}"',
-                        file=get_output(),
+                if price_type:
+                    logger.warning(
+                        'WARNING: price_type should be "ask_price" or "bid_price". You entered "%s"',
+                        price_type,
                     )
-                if item["last_extended_hours_trade_price"] is None or not includeExtendedHours:
+                if item["last_extended_hours_trade_price"] is None or not include_extended_hours:
                     prices.append(item["last_trade_price"])
                 else:
                     prices.append(item["last_extended_hours_trade_price"])
@@ -240,15 +204,19 @@ def get_latest_price(inputSymbols, priceType=None, includeExtendedHours=True):
 def get_name_by_symbol(symbol):
     """Returns the name of a stock from the stock ticker.
 
-    :param symbol: The ticker of the stock as a string.
-    :type symbol: str
-    :returns: [str] Returns the simple name of the stock. If the simple name does not exist then returns the full name.
+    The names are cached in memory.
 
+    Args:
+        symbol: The ticker of the stock as a string.
+
+    Returns:
+        The simple name of the stock. If the simple name does not exist then returns the full
+        name. An empty string if the stock is not found.
     """
     try:
         symbol = symbol.upper().strip()
     except AttributeError as message:
-        print(message, file=get_output())
+        logger.info("%s", message)
         return None
 
     url = instruments_url()
@@ -257,43 +225,50 @@ def get_name_by_symbol(symbol):
     if not data:
         return None
     # If stock doesn't have a simple name attribute then get the full name.
-    filter = filter_data(data, info="simple_name")
-    if not filter or filter == "":
-        filter = filter_data(data, info="name")
-    return filter
+    name = filter_data(data, info="simple_name")
+    if not name or name == "":
+        name = filter_data(data, info="name")
+    return name
 
 
 @cache
 @convert_none_to_string
 def get_name_by_url(url):
-    """Returns the name of a stock from the instrument url. Should be located at ``https://api.robinhood.com/instruments/<id>``
-    where <id> is the id of the stock.
+    """Returns the name of a stock from its instrument URL.
 
-    :param url: The url of the stock as a string.
-    :type url: str
-    :returns: [str] Returns the simple name of the stock. If the simple name does not exist then returns the full name.
+    The names are cached in memory.
 
+    Args:
+        url: The instrument URL of the stock, ``https://api.robinhood.com/instruments/<id>/``
+            where <id> is the ID of the stock.
+
+    Returns:
+        The simple name of the stock. If the simple name does not exist then returns the full
+        name. An empty string if the stock is not found.
     """
     data = request_get(url)
     if not data:
         return None
     # If stock doesn't have a simple name attribute then get the full name.
-    filter = filter_data(data, info="simple_name")
-    if not filter or filter == "":
-        filter = filter_data(data, info="name")
-    return filter
+    name = filter_data(data, info="simple_name")
+    if not name or name == "":
+        name = filter_data(data, info="name")
+    return name
 
 
 @cache
 @convert_none_to_string
 def get_symbol_by_url(url):
-    """Returns the symbol of a stock from the instrument url. Should be located at ``https://api.robinhood.com/instruments/<id>``
-    where <id> is the id of the stock.
+    """Returns the symbol of a stock from its instrument URL.
 
-    :param url: The url of the stock as a string.
-    :type url: str
-    :returns: [str] Returns the ticker symbol of the stock.
+    The symbols are cached in memory.
 
+    Args:
+        url: The instrument URL of the stock, ``https://api.robinhood.com/instruments/<id>/``
+            where <id> is the ID of the stock.
+
+    Returns:
+        The ticker symbol of the stock, or an empty string if the stock is not found.
     """
     data = request_get(url)
     return filter_data(data, info="symbol")
@@ -303,23 +278,23 @@ def get_symbol_by_url(url):
 def get_ratings(symbol, info=None):
     """Returns the ratings for a stock, including the number of buy, hold, and sell ratings.
 
-    :param symbol: The stock ticker.
-    :type symbol: str
-    :param info: Will filter the results to contain a dictionary of values that correspond to the key that matches info. \
-    Possible values are summary, ratings, and instrument_id
-    :type info: Optional[str]
-    :returns: [dict] If info parameter is left as None then the list will contain a dictionary of key/value pairs for each ticker. \
-    Otherwise, it will contain the values that correspond to the keyword that matches info.
-    :Dictionary Keys: * summary - value is a dictionary
-                      * ratings - value is a list of dictionaries
-                      * instrument_id - value is a string
-                      * ratings_published_at - value is a string
+    Args:
+        symbol: The stock ticker.
+        info: The name of the key whose value is to be returned from the function: 'summary',
+            'ratings', 'instrument_id' or 'ratings_published_at'.
 
+    Returns:
+        A dictionary of key/value pairs, with each rating's text encoded as UTF-8 bytes. If
+        ``info`` is given, the value of that key instead, unless the stock has no ratings, when
+        the whole dictionary is returned. An empty string if no ratings data is found.
+
+        Dictionary keys: ``summary`` (a dictionary), ``ratings`` (a list of dictionaries),
+        ``instrument_id`` (a string), ``ratings_published_at`` (a string).
     """
     try:
         symbol = symbol.upper().strip()
     except AttributeError as message:
-        print(message, file=get_output())
+        logger.info("%s", message)
         return None
 
     url = ratings_url(symbol)
@@ -330,45 +305,36 @@ def get_ratings(symbol, info=None):
     if len(data["ratings"]) == 0:
         return data
     for item in data["ratings"]:
-        oldText = item["text"]
-        item["text"] = oldText.encode("UTF-8")
+        old_text = item["text"]
+        item["text"] = old_text.encode("UTF-8")
 
     return filter_data(data, info)
 
 
 def get_events(symbol, info=None):
-    """Returns the events related to a stock that the user owns. For example, if you owned options for USO and that stock \
-    underwent a stock split resulting in you owning shares of newly created USO1, then that event will be returned when calling \
+    """Returns the events related to a stock that the user owns.
+
+    For example, if you owned options for USO and that stock underwent a stock split resulting
+    in you owning shares of newly created USO1, then that event will be returned when calling
     get_events('uso1').
 
-    :param symbol: The stock ticker.
-    :type symbol: str
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: [list] If the info parameter is provided, then the function will extract the value of the key \
-    that matches the info parameter. Otherwise, the whole dictionary is returned.
-    :Dictionary Keys: * account
-                      * cash_component
-                      * chain_id
-                      * created_at
-                      * direction
-                      * equity_components
-                      * event_date
-                      * id
-                      * option
-                      * position
-                      * quantity
-                      * state
-                      * total_cash_amount
-                      * type
-                      * underlying_price
-                      * updated_at
+    Args:
+        symbol: The stock ticker.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs, one per event. If ``info`` is given, a list
+        of that key's values instead.
+
+        Dictionary keys: ``account``, ``cash_component``, ``chain_id``, ``created_at``,
+        ``direction``, ``equity_components``, ``event_date``, ``id``, ``option``, ``position``,
+        ``quantity``, ``state``, ``total_cash_amount``, ``type``, ``underlying_price``,
+        ``updated_at``.
     """
     try:
         symbol = symbol.upper().strip()
     except AttributeError as message:
-        print(message, file=get_output())
+        logger.info("%s", message)
         return None
 
     payload = {"equity_instrument_id": id_for_stock(symbol)}
@@ -381,26 +347,20 @@ def get_events(symbol, info=None):
 def get_earnings(symbol, info=None):
     """Returns the earnings for the different financial quarters.
 
-    :param symbol: The stock ticker.
-    :type symbol: str
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: [list] Returns a list of dictionaries. If info parameter is provided, \
-    a list of strings is returned where the strings are the value \
-    of the key that matches info.
-    :Dictionary Keys: * symbol
-                      * instrument
-                      * year
-                      * quarter
-                      * eps
-                      * report
-                      * call
+    Args:
+        symbol: The stock ticker.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries. If ``info`` is given, a list of that key's values instead.
+
+        Dictionary keys: ``symbol``, ``instrument``, ``year``, ``quarter``, ``eps``, ``report``,
+        ``call``.
     """
     try:
         symbol = symbol.upper().strip()
     except AttributeError as message:
-        print(message, file=get_output())
+        logger.info("%s", message)
         return None
 
     url = earnings_url()
@@ -413,34 +373,21 @@ def get_earnings(symbol, info=None):
 def get_news(symbol, info=None):
     """Returns news stories for a stock.
 
-    :param symbol: The stock ticker.
-    :type symbol: str
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: [list] Returns a list of dictionaries. If info parameter is provided, \
-    a list of strings is returned where the strings are the value \
-    of the key that matches info.
-    :Dictionary Keys: * api_source
-                      * author
-                      * num_clicks
-                      * preview_image_url
-                      * published_at
-                      * relay_url
-                      * source
-                      * summary
-                      * title
-                      * updated_at
-                      * url
-                      * uuid
-                      * related_instruments
-                      * preview_text
-                      * currency_id
+    Args:
+        symbol: The stock ticker.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries. If ``info`` is given, a list of that key's values instead.
+
+        Dictionary keys: ``api_source``, ``author``, ``num_clicks``, ``preview_image_url``,
+        ``published_at``, ``relay_url``, ``source``, ``summary``, ``title``, ``updated_at``,
+        ``url``, ``uuid``, ``related_instruments``, ``preview_text``, ``currency_id``.
     """
     try:
         symbol = symbol.upper().strip()
     except AttributeError as message:
-        print(message, file=get_output())
+        logger.info("%s", message)
         return None
 
     url = news_url(symbol)
@@ -450,27 +397,23 @@ def get_news(symbol, info=None):
 
 
 def get_splits(symbol, info=None):
-    """Returns the date, divisor, and multiplier for when a stock split occureed.
+    """Returns the date, divisor, and multiplier for when a stock split occurred.
 
-    :param symbol: The stock ticker.
-    :type symbol: str
-    :param info: Will filter the results to get a specific value. Possible options are \
-    url, instrument, execution_date, divsor, and multiplier.
-    :type info: Optional[str]
-    :returns: [list] Returns a list of dictionaries. If info parameter is provided, \
-    a list of strings is returned where the strings are the value \
-    of the key that matches info.
-    :Dictionary Keys: * url
-                      * instrument
-                      * execution_date
-                      * multiplier
-                      * divisor
+    Args:
+        symbol: The stock ticker.
+        info: Will filter the results to get a specific value. Possible options are url,
+            instrument, execution_date, divisor, and multiplier.
 
+    Returns:
+        A list of dictionaries. If ``info`` is given, a list of that key's values instead.
+
+        Dictionary keys: ``url``, ``instrument``, ``execution_date``, ``multiplier``,
+        ``divisor``.
     """
     try:
         symbol = symbol.upper().strip()
     except AttributeError as message:
-        print(message, file=get_output())
+        logger.info("%s", message)
         return None
 
     url = splits_url(symbol)
@@ -481,34 +424,18 @@ def get_splits(symbol, info=None):
 def find_instrument_data(query):
     """Will search for stocks that contain the query keyword and return the instrument data.
 
-    :param query: The keyword to search for.
-    :type query: str
-    :returns: [list] Returns a list of dictionaries that contain the instrument data for each stock that matches the query.
-    :Dictionary Keys: * id
-                      * url
-                      * quote
-                      * fundamentals
-                      * splits
-                      * state
-                      * market
-                      * simple_name
-                      * name
-                      * tradeable
-                      * tradability
-                      * symbol
-                      * bloomberg_unique
-                      * margin_initial_ratio
-                      * maintenance_ratio
-                      * country
-                      * day_trade_ratio
-                      * list_date
-                      * min_tick_size
-                      * type
-                      * tradable_chain_id
-                      * rhs_tradability
-                      * fractional_tradability
-                      * default_collar_fraction
+    Args:
+        query: The keyword to search for.
 
+    Returns:
+        A list of dictionaries that contain the instrument data for each stock that matches the
+        query, or [None] if none does.
+
+        Dictionary keys: ``id``, ``url``, ``quote``, ``fundamentals``, ``splits``, ``state``,
+        ``market``, ``simple_name``, ``name``, ``tradeable``, ``tradability``, ``symbol``,
+        ``bloomberg_unique``, ``margin_initial_ratio``, ``maintenance_ratio``, ``country``,
+        ``day_trade_ratio``, ``list_date``, ``min_tick_size``, ``type``, ``tradable_chain_id``,
+        ``rhs_tradability``, ``fractional_tradability``, ``default_collar_fraction``.
     """
     url = instruments_url()
     payload = {"query": query}
@@ -516,63 +443,54 @@ def find_instrument_data(query):
     data = request_get(url, "pagination", payload)
 
     if len(data) == 0:
-        print("No results found for that keyword", file=get_output())
+        logger.info("No results found for that keyword")
         return [None]
-    print("Found " + str(len(data)) + " results", file=get_output())
+    logger.info("Found %s results", len(data))
     return data
 
 
-def get_stock_historicals(inputSymbols, interval="hour", span="week", bounds="regular", info=None):
-    """Represents the historicl data for a stock.
+def get_stock_historicals(input_symbols, interval="hour", span="week", bounds="regular", info=None):
+    """Returns the historical data for one or more stocks.
 
-    :param inputSymbols: May be a single stock ticker or a list of stock tickers.
-    :type inputSymbols: str or list
-    :param interval: Interval to retrieve data for. Values are '5minute', '10minute', 'hour', 'day', 'week'. Default is 'hour'.
-    :type interval: Optional[str]
-    :param span: Sets the range of the data to be either 'day', 'week', 'month', '3month', 'year', or '5year'. Default is 'week'.
-    :type span: Optional[str]
-    :param bounds: Represents if graph will include extended trading hours or just regular trading hours. Values are 'extended', 'trading', or 'regular'. Default is 'regular'
-    :type bounds: Optional[str]
-    :param info: Will filter the results to have a list of the values that correspond to key that matches info.
-    :type info: Optional[str]
-    :returns: [list] Returns a list of dictionaries where each dictionary is for a different time. If multiple stocks are provided \
-    the historical data is listed one after another.
-    :Dictionary Keys: * begins_at
-                      * open_price
-                      * close_price
-                      * high_price
-                      * low_price
-                      * volume
-                      * session
-                      * interpolated
-                      * symbol
+    Args:
+        input_symbols: May be a single stock ticker or a list of stock tickers.
+        interval: Interval to retrieve data for. Values are '5minute', '10minute', 'hour',
+            'day', 'week'. Default is 'hour'.
+        span: Sets the range of the data to be either 'day', 'week', 'month', '3month',
+            'year', or '5year'. Default is 'week'.
+        bounds: Represents if graph will include extended trading hours or just regular
+            trading hours. Values are 'extended', 'trading', or 'regular'. 'extended' and
+            'trading' need a span of 'day'. Default is 'regular'.
+        info: Will filter the results to have a list of the values that correspond to key
+            that matches info.
 
+    Returns:
+        A list of dictionaries where each dictionary is for a different time. If multiple stocks
+        are provided the historical data is listed one after another. If ``info`` is given, a
+        list of that key's values instead. [None] if an argument is invalid, with the error
+        logged.
+
+        Dictionary keys: ``begins_at``, ``open_price``, ``close_price``, ``high_price``,
+        ``low_price``, ``volume``, ``session``, ``interpolated``, ``symbol``.
     """
     interval_check = ["5minute", "10minute", "hour", "day", "week"]
     span_check = ["day", "week", "month", "3month", "year", "5year"]
     bounds_check = ["extended", "regular", "trading"]
 
     if interval not in interval_check:
-        print(
-            'ERROR: Interval must be "5minute","10minute","hour","day",or "week"', file=get_output()
-        )
+        logger.error('ERROR: Interval must be "5minute","10minute","hour","day",or "week"')
         return [None]
     if span not in span_check:
-        print(
-            'ERROR: Span must be "day","week","month","3month","year",or "5year"', file=get_output()
-        )
+        logger.error('ERROR: Span must be "day","week","month","3month","year",or "5year"')
         return [None]
     if bounds not in bounds_check:
-        print('ERROR: Bounds must be "extended","regular",or "trading"', file=get_output())
+        logger.error('ERROR: Bounds must be "extended","regular",or "trading"')
         return [None]
-    if (bounds == "extended" or bounds == "trading") and span != "day":
-        print(
-            'ERROR: extended and trading bounds can only be used with a span of "day"',
-            file=get_output(),
-        )
+    if bounds in ("extended", "trading") and span != "day":
+        logger.error('ERROR: extended and trading bounds can only be used with a span of "day"')
         return [None]
 
-    symbols = inputs_to_set(inputSymbols)
+    symbols = inputs_to_set(input_symbols)
     url = historicals_url()
     payload = {"symbols": ",".join(symbols), "interval": interval, "span": span, "bounds": bounds}
 
@@ -580,44 +498,33 @@ def get_stock_historicals(inputSymbols, interval="hour", span="week", bounds="re
     if data is None or data == [None]:
         return data
 
-    histData = []
+    hist_data = []
     for count, item in enumerate(data):
         if len(item["historicals"]) == 0:
-            print(error_ticker_does_not_exist(symbols[count]), file=get_output())
+            logger.warning("%s", error_ticker_does_not_exist(symbols[count]))
             continue
-        stockSymbol = item["symbol"]
+        stock_symbol = item["symbol"]
         for subitem in item["historicals"]:
-            subitem["symbol"] = stockSymbol
-            histData.append(subitem)
+            subitem["symbol"] = stock_symbol
+            hist_data.append(subitem)
 
-    return filter_data(histData, info)
+    return filter_data(hist_data, info)
 
 
 def get_stock_quote_by_id(stock_id, info=None):
-    """Represents basic stock quote information.
+    """Returns basic stock quote information from the stock's instrument ID.
 
-    :param stock_id: robinhood stock id
-    :type stock_id: str
-    :param info: Will filter the results to get a specific value. Possible options are url, instrument, execution_date, \
-    divsor, and multiplier.
-    :type info: Optional[str]
-    :return: [dict] If the info parameter is provided, then the function will extract the value of the key \
-    that matches the info parameter. Otherwise, the whole dictionary is returned.
-    :Dictionary Keys: * ask_price
-                      * ask_size
-                      * bid_price
-                      * bid_size
-                      * last_trade_price
-                      * last_extended_hours_trade_price
-                      * previous_close
-                      * adjusted_previous_close
-                      * previous_close_date
-                      * symbol
-                      * trading_halted
-                      * has_traded
-                      * last_trade_price_source
-                      * updated_at
-                      * instrument
+    Args:
+        stock_id: The Robinhood instrument ID of the stock.
+        info: Will filter the results to get a specific value.
+
+    Returns:
+        A dictionary of key/value pairs. If ``info`` is given, the value of that key instead.
+
+        Dictionary keys: ``ask_price``, ``ask_size``, ``bid_price``, ``bid_size``,
+        ``last_trade_price``, ``last_extended_hours_trade_price``, ``previous_close``,
+        ``adjusted_previous_close``, ``previous_close_date``, ``symbol``, ``trading_halted``,
+        ``has_traded``, ``last_trade_price_source``, ``updated_at``, ``instrument``.
     """
     url = marketdata_quotes_url(stock_id)
     data = request_get(url)
@@ -626,44 +533,32 @@ def get_stock_quote_by_id(stock_id, info=None):
 
 
 def get_stock_quote_by_symbol(symbol, info=None):
-    """Represents basic stock quote information.
+    """Returns basic stock quote information from the stock ticker.
 
-    :param symbol: robinhood stock id
-    :type stock_id: str
-    :param info: Will filter the results to get a specific value. Possible options are url, instrument, execution_date, \
-    divsor, and multiplier.
-    :type info: Optional[str]
-    :return: [dict] If the info parameter is provided, then the function will extract the value of the key \
-    that matches the info parameter. Otherwise, the whole dictionary is returned.
-    :Dictionary Keys: * ask_price
-                      * ask_size
-                      * bid_price
-                      * bid_size
-                      * last_trade_price
-                      * last_extended_hours_trade_price
-                      * previous_close
-                      * adjusted_previous_close
-                      * previous_close_date
-                      * symbol
-                      * trading_halted
-                      * has_traded
-                      * last_trade_price_source
-                      * updated_at
-                      * instrument
+    Args:
+        symbol: The stock ticker.
+        info: Will filter the results to get a specific value.
+
+    Returns:
+        A dictionary of key/value pairs. If ``info`` is given, the value of that key instead.
+
+        Dictionary keys: ``ask_price``, ``ask_size``, ``bid_price``, ``bid_size``,
+        ``last_trade_price``, ``last_extended_hours_trade_price``, ``previous_close``,
+        ``adjusted_previous_close``, ``previous_close_date``, ``symbol``, ``trading_halted``,
+        ``has_traded``, ``last_trade_price_source``, ``updated_at``, ``instrument``.
     """
-    return get_stock_quote_by_id(id_for_stock(symbol))
+    return get_stock_quote_by_id(id_for_stock(symbol), info)
 
 
 def get_pricebook_by_id(stock_id, info=None):
-    """Represents Level II Market Data provided for Gold subscribers.
+    """Returns the Level II market data, provided for Gold subscribers, from an instrument ID.
 
-    :param stock_id: robinhood stock id
-    :type stock_id: str
-    :param info: Will filter the results to get a specific value. Possible options are url, instrument, execution_date, \
-    divsor, and multiplier.
-    :type info: Optional[str]
-    :return: Returns a dictionary of asks and bids.
+    Args:
+        stock_id: The Robinhood instrument ID of the stock.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A dictionary of asks and bids. If ``info`` is given, the value of that key instead.
     """
     url = marketdata_pricebook_url(stock_id)
     data = request_get(url)
@@ -672,14 +567,13 @@ def get_pricebook_by_id(stock_id, info=None):
 
 
 def get_pricebook_by_symbol(symbol, info=None):
-    """Represents Level II Market Data provided for Gold subscribers.
+    """Returns the Level II market data, provided for Gold subscribers, from a stock ticker.
 
-    :param symbol: symbol id
-    :type symbol: str
-    :param info: Will filter the results to get a specific value. Possible options are url, instrument, execution_date, \
-    divsor, and multiplier.
-    :type info: Optional[str]
-    :return: Returns a dictionary of asks and bids.
+    Args:
+        symbol: The stock ticker.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A dictionary of asks and bids. If ``info`` is given, the value of that key instead.
     """
-    return get_pricebook_by_id(id_for_stock(symbol))
+    return get_pricebook_by_id(id_for_stock(symbol), info)
