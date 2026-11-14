@@ -5,21 +5,26 @@ The bodies were recorded from the code against the fakes in ``tests/conftest.py`
 call, so they are checked by format and compared as placeholders.
 """
 
+import logging
 import re
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 import responses
+from responses import matchers
 
 import greenrobin_stocks as rh
 from tests.conftest import (
     ACCOUNT_URL,
     API,
     EXPIRATION,
+    INSTRUMENT_URL,
     NUMMUS,
     OPTION_ID,
     PUT_OPTION_ID,
+    QUOTE,
+    SYMBOL,
     UUID,
     posts,
 )
@@ -796,3 +801,101 @@ def test_spread_wrapper_sends_the_spread_post(
         f"{API}/options/instruments/{OPTION_ID}/",
         f"{API}/options/instruments/{PUT_OPTION_ID}/",
     ]
+
+
+@pytest.mark.parametrize(
+    ("extended_hours", "stop_price"),
+    [(False, 142.5), (True, 143.45)],
+    ids=["regular_hours", "extended_hours"],
+)
+def test_trailing_stop_prices_from_the_extended_hours_trade_only_with_extended_hours(
+    extended_hours: bool,
+    stop_price: float,
+    http: responses.RequestsMock,
+    logged_in: None,
+    caplog: pytest.LogCaptureFixture,
+):
+    quote = QUOTE | {
+        "last_trade_price": "150.000000",
+        "last_extended_hours_trade_price": "151.000000",
+    }
+    http.get(
+        f"{API}/quotes/",
+        match=[matchers.query_param_matcher({"symbols": SYMBOL})],
+        json={"results": [quote]},
+    )
+    http.get(
+        f"{API}/instruments/",
+        match=[matchers.query_param_matcher({"symbol": SYMBOL})],
+        json={"results": [{"url": INSTRUMENT_URL}]},
+    )
+    http.get(
+        f"{API}/accounts/",
+        match=[matchers.query_param_matcher({"default_to_all_accounts": "true"})],
+        json={"results": [{"url": ACCOUNT_URL}]},
+    )
+    http.post(f"{API}/orders/", json=ORDER_REPLY, status=201)
+
+    rh.order_sell_trailing_stop("aapl", 2, 5, extended_hours=extended_hours)
+
+    [(_, _, body)] = posts(http)
+    assert body["stop_price"] == stop_price
+    assert [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING] == []
+
+
+# A failed request raises these exceptions today; #6 changes how a failed request reports.
+
+
+@pytest.mark.parametrize(
+    ("call", "list_url"),
+    [
+        (rh.get_all_open_stock_orders, f"{API}/orders/"),
+        (rh.get_all_open_option_orders, f"{API}/options/orders/"),
+        (rh.get_all_open_crypto_orders, f"{NUMMUS}/orders/"),
+        (rh.cancel_all_stock_orders, f"{API}/orders/"),
+        (rh.cancel_all_option_orders, f"{API}/options/orders/"),
+        (rh.cancel_all_crypto_orders, f"{NUMMUS}/orders/"),
+    ],
+    ids=[
+        "get_all_open_stock_orders",
+        "get_all_open_option_orders",
+        "get_all_open_crypto_orders",
+        "cancel_all_stock_orders",
+        "cancel_all_option_orders",
+        "cancel_all_crypto_orders",
+    ],
+)
+def test_open_orders_raise_type_error_when_the_orders_request_fails(
+    call: Callable[[], Any], list_url: str, http: responses.RequestsMock, logged_in: None
+):
+    http.get(list_url, status=500)
+
+    with pytest.raises(TypeError):
+        call()
+
+
+def test_find_stock_orders_raises_type_error_when_the_orders_request_fails(
+    http: responses.RequestsMock, logged_in: None
+):
+    http.get(f"{API}/orders/", status=500)
+
+    with pytest.raises(TypeError):
+        rh.find_stock_orders(state="filled")
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        lambda: rh.order_buy_market("aapl", 2),
+        lambda: rh.order_buy_fractional_by_price("aapl", 75),
+        lambda: rh.order_sell_trailing_stop("aapl", 2, 5),
+    ],
+    ids=["order", "order_buy_fractional_by_price", "order_trailing_stop"],
+)
+def test_order_raises_type_error_when_the_quote_request_fails(
+    call: Callable[[], Any], http: responses.RequestsMock, logged_in: None
+):
+    http.get(f"{API}/quotes/", status=500)
+
+    with pytest.raises(TypeError):
+        call()

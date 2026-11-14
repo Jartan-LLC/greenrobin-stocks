@@ -147,5 +147,8 @@ Put a breaking change first under its heading, starting with "Breaking:".
   Before, it raised `UnboundLocalError`.
 - `filter_data` returns `None` and logs that the key is missing when `info` is set and the
   data is neither a list nor a dictionary. Before, it raised `UnboundLocalError`.
+- `order_buy_trailing_stop` and `order_sell_trailing_stop` set the stop price from the
+  extended-hours price only when `extended_hours` is True. Before, they used it whenever
+  there was one, and with `extended_hours` True they also logged a warning about `price_type`.
 
 [Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/commits/main

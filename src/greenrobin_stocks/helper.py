@@ -464,6 +464,16 @@ def request_post(
     jsonify_data: Literal[False],
     raise_for_status: bool = False,
 ) -> requests.Response | None: ...
+@overload
+def request_post(
+    url: str,
+    payload: Payload | None = None,
+    *,
+    timeout: float = 16,
+    json: bool = False,
+    jsonify_data: bool,
+    raise_for_status: bool = False,
+) -> JSONObject | requests.Response | None: ...
 def request_post(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
     url: str,
     payload: Payload | None = None,

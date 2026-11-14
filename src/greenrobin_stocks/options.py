@@ -1,8 +1,11 @@
 """Contains functions for getting information about options."""
 
 import logging
+from collections.abc import Iterable
+from typing import Any, cast, overload
 
 from greenrobin_stocks.helper import (
+    JSONObject,
     filter_data,
     id_for_chain,
     id_for_option,
@@ -23,8 +26,14 @@ from greenrobin_stocks.urls import (
 logger = logging.getLogger(__name__)
 
 
+@overload
+def get_aggregate_positions(
+    info: None = None, account_number: str | None = None
+) -> list[JSONObject]: ...
+@overload
+def get_aggregate_positions(info: str, account_number: str | None = None) -> list[Any]: ...
 @login_required
-def get_aggregate_positions(info=None, account_number=None):
+def get_aggregate_positions(info: str | None = None, account_number: str | None = None) -> Any:
     """Collapses all option orders for a stock into a single dictionary.
 
     Args:
@@ -41,8 +50,14 @@ def get_aggregate_positions(info=None, account_number=None):
     return filter_data(data, info)
 
 
+@overload
+def get_aggregate_open_positions(
+    info: None = None, account_number: str | None = None
+) -> list[JSONObject]: ...
+@overload
+def get_aggregate_open_positions(info: str, account_number: str | None = None) -> list[Any]: ...
 @login_required
-def get_aggregate_open_positions(info=None, account_number=None):
+def get_aggregate_open_positions(info: str | None = None, account_number: str | None = None) -> Any:
     """Collapses all open option positions for a stock into a single dictionary.
 
     Args:
@@ -60,8 +75,12 @@ def get_aggregate_open_positions(info=None, account_number=None):
     return filter_data(data, info)
 
 
+@overload
+def get_market_options(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_market_options(info: str) -> list[Any]: ...
 @login_required
-def get_market_options(info=None):
+def get_market_options(info: str | None = None) -> Any:
     """Returns the account's option orders.
 
     Args:
@@ -77,8 +96,14 @@ def get_market_options(info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_all_option_positions(
+    info: None = None, account_number: str | None = None
+) -> list[JSONObject]: ...
+@overload
+def get_all_option_positions(info: str, account_number: str | None = None) -> list[Any]: ...
 @login_required
-def get_all_option_positions(info=None, account_number=None):
+def get_all_option_positions(info: str | None = None, account_number: str | None = None) -> Any:
     """Returns all option positions ever held for the account.
 
     Args:
@@ -95,8 +120,16 @@ def get_all_option_positions(info=None, account_number=None):
     return filter_data(data, info)
 
 
+@overload
+def get_open_option_positions(
+    account_number: str | None = None, info: None = None
+) -> list[JSONObject]: ...
+@overload
+def get_open_option_positions(account_number: str | None, info: str) -> list[Any]: ...
+@overload
+def get_open_option_positions(account_number: str | None = None, *, info: str) -> list[Any]: ...
 @login_required
-def get_open_option_positions(account_number=None, info=None):
+def get_open_option_positions(account_number: str | None = None, info: str | None = None) -> Any:
     """Returns all open option positions for the account.
 
     Args:
@@ -115,7 +148,11 @@ def get_open_option_positions(account_number=None, info=None):
     return filter_data(data, info)
 
 
-def get_chains(symbol, info=None):
+@overload
+def get_chains(symbol: str, info: None = None) -> JSONObject | None: ...
+@overload
+def get_chains(symbol: str, info: str) -> Any: ...
+def get_chains(symbol: str, info: str | None = None) -> Any:
     """Returns the option chain information of a stock.
 
     Args:
@@ -138,10 +175,39 @@ def get_chains(symbol, info=None):
     return filter_data(data, info)
 
 
+@overload
+def find_tradable_options(
+    symbol: str,
+    expiration_date: str | None = None,
+    strike_price: float | str | None = None,
+    option_type: str | None = None,
+    info: None = None,
+) -> list[JSONObject] | list[None]: ...
+@overload
+def find_tradable_options(
+    symbol: str,
+    expiration_date: str | None,
+    strike_price: float | str | None,
+    option_type: str | None,
+    info: str,
+) -> list[Any]: ...
+@overload
+def find_tradable_options(
+    symbol: str,
+    expiration_date: str | None = None,
+    strike_price: float | str | None = None,
+    option_type: str | None = None,
+    *,
+    info: str,
+) -> list[Any]: ...
 @login_required
 def find_tradable_options(
-    symbol, expiration_date=None, strike_price=None, option_type=None, info=None
-):
+    symbol: str,
+    expiration_date: str | None = None,
+    strike_price: float | str | None = None,
+    option_type: str | None = None,
+    info: str | None = None,
+) -> Any:
     """Returns a list of all available options for a stock.
 
     Args:
@@ -167,7 +233,11 @@ def find_tradable_options(
         logger.info("Symbol %s is not valid for finding options.", symbol)
         return [None]
 
-    payload = {"chain_id": id_for_chain(symbol), "chain_symbol": symbol, "state": "active"}
+    payload: JSONObject = {
+        "chain_id": id_for_chain(symbol),
+        "chain_symbol": symbol,
+        "state": "active",
+    }
 
     if expiration_date:
         payload["expiration_dates"] = expiration_date
@@ -180,8 +250,32 @@ def find_tradable_options(
     return filter_data(data, info)
 
 
+@overload
+def find_options_by_expiration(
+    input_symbols: str | Iterable[str],
+    expiration_date: str,
+    option_type: str | None = None,
+    info: None = None,
+) -> list[JSONObject] | list[None]: ...
+@overload
+def find_options_by_expiration(
+    input_symbols: str | Iterable[str], expiration_date: str, option_type: str | None, info: str
+) -> list[Any]: ...
+@overload
+def find_options_by_expiration(
+    input_symbols: str | Iterable[str],
+    expiration_date: str,
+    option_type: str | None = None,
+    *,
+    info: str,
+) -> list[Any]: ...
 @login_required
-def find_options_by_expiration(input_symbols, expiration_date, option_type=None, info=None):
+def find_options_by_expiration(
+    input_symbols: str | Iterable[str],
+    expiration_date: str,
+    option_type: str | None = None,
+    info: str | None = None,
+) -> Any:
     """Returns all the options that match the search parameters, with their market data.
 
     Args:
@@ -202,12 +296,16 @@ def find_options_by_expiration(input_symbols, expiration_date, option_type=None,
         logger.info("%s", message)
         return [None]
 
-    data = []
+    data: list[JSONObject] = []
     for symbol in symbols:
         all_options = find_tradable_options(symbol, expiration_date, None, option_type, None)
-        filtered_options = [
-            item for item in all_options if item.get("expiration_date") == expiration_date
-        ]
+        filtered_options: list[JSONObject] = []
+        for item in all_options:
+            if item is None:
+                # The AttributeError that None.get raised; #6 changes how a failed request reports.
+                raise AttributeError("the option chain lookup returned no data")
+            if item.get("expiration_date") == expiration_date:
+                filtered_options.append(item)
 
         for item in filtered_options:
             market_data = get_option_market_data_by_id(item["id"])
@@ -219,8 +317,35 @@ def find_options_by_expiration(input_symbols, expiration_date, option_type=None,
     return filter_data(data, info)
 
 
+@overload
+def find_options_by_strike(
+    input_symbols: str | Iterable[str],
+    strike_price: float | str,
+    option_type: str | None = None,
+    info: None = None,
+) -> list[JSONObject] | list[None]: ...
+@overload
+def find_options_by_strike(
+    input_symbols: str | Iterable[str],
+    strike_price: float | str,
+    option_type: str | None,
+    info: str,
+) -> list[Any]: ...
+@overload
+def find_options_by_strike(
+    input_symbols: str | Iterable[str],
+    strike_price: float | str,
+    option_type: str | None = None,
+    *,
+    info: str,
+) -> list[Any]: ...
 @login_required
-def find_options_by_strike(input_symbols, strike_price, option_type=None, info=None):
+def find_options_by_strike(
+    input_symbols: str | Iterable[str],
+    strike_price: float | str,
+    option_type: str | None = None,
+    info: str | None = None,
+) -> Any:
     """Returns all the options that match the search parameters, with their market data.
 
     Args:
@@ -241,24 +366,55 @@ def find_options_by_strike(input_symbols, strike_price, option_type=None, info=N
         logger.info("%s", message)
         return [None]
 
-    data = []
+    data: list[JSONObject] = []
     for symbol in symbols:
         filtered_options = find_tradable_options(symbol, None, strike_price, option_type, None)
 
         for item in filtered_options:
+            if item is None:
+                # The TypeError that indexing None raised; #6 changes how a failed request reports.
+                raise TypeError("the option chain lookup returned no data")
             market_data = get_option_market_data_by_id(item["id"])
             if market_data:
                 item.update(market_data[0])
-
-        data.extend(filtered_options)
+            data.append(item)
 
     return filter_data(data, info)
 
 
+@overload
+def find_options_by_expiration_and_strike(
+    input_symbols: str | Iterable[str],
+    expiration_date: str,
+    strike_price: float | str,
+    option_type: str | None = None,
+    info: None = None,
+) -> list[JSONObject] | list[None]: ...
+@overload
+def find_options_by_expiration_and_strike(
+    input_symbols: str | Iterable[str],
+    expiration_date: str,
+    strike_price: float | str,
+    option_type: str | None,
+    info: str,
+) -> list[Any]: ...
+@overload
+def find_options_by_expiration_and_strike(
+    input_symbols: str | Iterable[str],
+    expiration_date: str,
+    strike_price: float | str,
+    option_type: str | None = None,
+    *,
+    info: str,
+) -> list[Any]: ...
 @login_required
 def find_options_by_expiration_and_strike(
-    input_symbols, expiration_date, strike_price, option_type=None, info=None
-):
+    input_symbols: str | Iterable[str],
+    expiration_date: str,
+    strike_price: float | str,
+    option_type: str | None = None,
+    info: str | None = None,
+) -> Any:
     """Returns all the options that match the search parameters, with their market data.
 
     Args:
@@ -280,14 +436,18 @@ def find_options_by_expiration_and_strike(
         logger.info("%s", message)
         return [None]
 
-    data = []
+    data: list[JSONObject] = []
     for symbol in symbols:
         all_options = find_tradable_options(
             symbol, expiration_date, strike_price, option_type, None
         )
-        filtered_options = [
-            item for item in all_options if item.get("expiration_date") == expiration_date
-        ]
+        filtered_options: list[JSONObject] = []
+        for item in all_options:
+            if item is None:
+                # The AttributeError that None.get raised; #6 changes how a failed request reports.
+                raise AttributeError("the option chain lookup returned no data")
+            if item.get("expiration_date") == expiration_date:
+                filtered_options.append(item)
 
         for item in filtered_options:
             market_data = get_option_market_data_by_id(item["id"])
@@ -299,18 +459,42 @@ def find_options_by_expiration_and_strike(
     return filter_data(data, info)
 
 
+@overload
+def find_options_by_specific_profitability(
+    input_symbols: str | Iterable[str],
+    *,
+    expiration_date: str | None = None,
+    strike_price: float | str | None = None,
+    option_type: str | None = None,
+    type_profit: str = "chance_of_profit_short",
+    profit_floor: float = 0.0,
+    profit_ceiling: float = 1.0,
+    info: None = None,
+) -> list[JSONObject]: ...
+@overload
+def find_options_by_specific_profitability(
+    input_symbols: str | Iterable[str],
+    *,
+    expiration_date: str | None = None,
+    strike_price: float | str | None = None,
+    option_type: str | None = None,
+    type_profit: str = "chance_of_profit_short",
+    profit_floor: float = 0.0,
+    profit_ceiling: float = 1.0,
+    info: str,
+) -> list[Any]: ...
 @login_required
 def find_options_by_specific_profitability(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    input_symbols,
+    input_symbols: str | Iterable[str],
     *,
-    expiration_date=None,
-    strike_price=None,
-    option_type=None,
-    type_profit="chance_of_profit_short",
-    profit_floor=0.0,
-    profit_ceiling=1.0,
-    info=None,
-):
+    expiration_date: str | None = None,
+    strike_price: float | str | None = None,
+    option_type: str | None = None,
+    type_profit: str = "chance_of_profit_short",
+    profit_floor: float = 0.0,
+    profit_ceiling: float = 1.0,
+    info: str | None = None,
+) -> Any:
     """Returns the options of several stocks whose chance of profit falls within a range.
 
     Each option comes with its market data.
@@ -333,7 +517,7 @@ def find_options_by_specific_profitability(  # noqa: PLR0913 -- public signature
         is given, a list of that key's values instead.
     """
     symbols = inputs_to_set(input_symbols)
-    data = []
+    data: list[JSONObject] = []
 
     if type_profit not in ("chance_of_profit_short", "chance_of_profit_long"):
         logger.info("Invalid string for 'type_profit'. Defaulting to 'chance_of_profit_short'.")
@@ -344,10 +528,19 @@ def find_options_by_specific_profitability(  # noqa: PLR0913 -- public signature
             symbol, expiration_date, strike_price, option_type, info=None
         )
         for option in temp_data:
+            if option is None:
+                # The AttributeError (None.get) or TypeError (indexing None) that a None
+                # option raised; #6 changes how a failed request reports.
+                if expiration_date:
+                    raise AttributeError("the option chain lookup returned no data")
+                raise TypeError("the option chain lookup returned no data")
             if expiration_date and option.get("expiration_date") != expiration_date:
                 continue
 
             market_data = get_option_market_data_by_id(option["id"])
+            if market_data is None:
+                # The TypeError that len(None) raised; #6 changes how a failed request reports.
+                raise TypeError("the option instrument request returned no data")
 
             if len(market_data):
                 option.update(market_data[0])
@@ -363,8 +556,14 @@ def find_options_by_specific_profitability(  # noqa: PLR0913 -- public signature
     return filter_data(data, info)
 
 
+@overload
+def get_option_market_data_by_id(
+    option_id: str | None, info: None = None
+) -> list[JSONObject] | None: ...
+@overload
+def get_option_market_data_by_id(option_id: str | None, info: str) -> list[Any] | None: ...
 @login_required
-def get_option_market_data_by_id(option_id, info=None):
+def get_option_market_data_by_id(option_id: str | None, info: str | None = None) -> Any:
     """Returns the market data of an option.
 
     The data includes the greeks, open interest, chance of profit, and adjusted mark price.
@@ -389,8 +588,30 @@ def get_option_market_data_by_id(option_id, info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_option_market_data(
+    input_symbols: str | Iterable[str],
+    expiration_date: str,
+    strike_price: float | str,
+    option_type: str,
+    info: None = None,
+) -> list[list[JSONObject] | None] | list[None]: ...
+@overload
+def get_option_market_data(
+    input_symbols: str | Iterable[str],
+    expiration_date: str,
+    strike_price: float | str,
+    option_type: str,
+    info: str,
+) -> list[Any]: ...
 @login_required
-def get_option_market_data(input_symbols, expiration_date, strike_price, option_type, info=None):
+def get_option_market_data(
+    input_symbols: str | Iterable[str],
+    expiration_date: str,
+    strike_price: float | str,
+    option_type: str,
+    info: str | None = None,
+) -> Any:
     """Returns the market data of a stock option.
 
     The data includes the greeks, open interest, chance of profit, and adjusted mark price.
@@ -415,16 +636,23 @@ def get_option_market_data(input_symbols, expiration_date, strike_price, option_
         logger.info("%s", message)
         return [None]
 
-    data = []
+    data: list[list[JSONObject] | None] = []
     for symbol in symbols:
         option_id = id_for_option(symbol, expiration_date, strike_price, option_type)
         market_data = get_option_market_data_by_id(option_id)
         data.append(market_data)
 
-    return filter_data(data, info)
+    # No filter_data overload takes a list of lists; the call runs as it did before.
+    return filter_data(cast("list[Any]", data), info)
 
 
-def get_option_instrument_data_by_id(option_id, info=None):
+@overload
+def get_option_instrument_data_by_id(
+    option_id: str | None, info: None = None
+) -> JSONObject | None: ...
+@overload
+def get_option_instrument_data_by_id(option_id: str | None, info: str) -> Any: ...
+def get_option_instrument_data_by_id(option_id: str | None, info: str | None = None) -> Any:
     """Returns the instrument information of an option.
 
     Args:
@@ -440,7 +668,25 @@ def get_option_instrument_data_by_id(option_id, info=None):
     return filter_data(data, info)
 
 
-def get_option_instrument_data(symbol, expiration_date, strike_price, option_type, info=None):
+@overload
+def get_option_instrument_data(
+    symbol: str,
+    expiration_date: str,
+    strike_price: float | str,
+    option_type: str,
+    info: None = None,
+) -> JSONObject | list[None] | None: ...
+@overload
+def get_option_instrument_data(
+    symbol: str, expiration_date: str, strike_price: float | str, option_type: str, info: str
+) -> Any: ...
+def get_option_instrument_data(
+    symbol: str,
+    expiration_date: str,
+    strike_price: float | str,
+    option_type: str,
+    info: str | None = None,
+) -> Any:
     """Returns the option instrument data for the stock option.
 
     Args:
@@ -468,17 +714,41 @@ def get_option_instrument_data(symbol, expiration_date, strike_price, option_typ
     return filter_data(data, info)
 
 
-def get_option_historicals(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    expiration_date,
-    strike_price,
-    option_type,
+@overload
+def get_option_historicals(
+    symbol: str,
+    expiration_date: str,
+    strike_price: float | str,
+    option_type: str,
     *,
-    interval="hour",
-    span="week",
-    bounds="regular",
-    info=None,
-):
+    interval: str = "hour",
+    span: str = "week",
+    bounds: str = "regular",
+    info: None = None,
+) -> list[JSONObject] | list[None] | None: ...
+@overload
+def get_option_historicals(
+    symbol: str,
+    expiration_date: str,
+    strike_price: float | str,
+    option_type: str,
+    *,
+    interval: str = "hour",
+    span: str = "week",
+    bounds: str = "regular",
+    info: str,
+) -> list[Any] | None: ...
+def get_option_historicals(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
+    symbol: str,
+    expiration_date: str,
+    strike_price: float | str,
+    option_type: str,
+    *,
+    interval: str = "hour",
+    span: str = "week",
+    bounds: str = "regular",
+    info: str | None = None,
+) -> Any:
     """Returns the data that is used to make the graphs.
 
     Args:
@@ -524,13 +794,14 @@ def get_option_historicals(  # noqa: PLR0913 -- public signature; reshaped in th
 
     option_id = id_for_option(symbol, expiration_date, strike_price, option_type)
 
-    url = option_historicals_url(option_id)
+    # A failed lookup's None goes into the URL as before; #6 changes how a failed request reports.
+    url = option_historicals_url(str(option_id))
     payload = {"span": span, "interval": interval, "bounds": bounds}
     data = request_get(url, "regular", payload)
-    if data is None or data == [None]:
+    if data is None or data == [None]:  # pyright: ignore[reportUnnecessaryComparison] -- a reply of [null] comes back as is
         return data
 
-    hist_data = []
+    hist_data: list[JSONObject] = []
     for subitem in data["data_points"]:
         subitem["symbol"] = symbol
         hist_data.append(subitem)

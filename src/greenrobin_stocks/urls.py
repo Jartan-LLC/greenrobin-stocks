@@ -388,7 +388,7 @@ def market_category_url(category: str) -> str:
 # options
 
 
-def aggregate_url(account_number: str) -> str:
+def aggregate_url(account_number: str | None) -> str:
     """Returns the URL of the aggregate option positions.
 
     Args:
@@ -476,7 +476,7 @@ def option_orders_url(
     return url
 
 
-def option_positions_url(account_number: str) -> str:
+def option_positions_url(account_number: str | None) -> str:
     """Returns the URL of the option positions.
 
     Args:

@@ -1,8 +1,10 @@
 """Contains functions to get information about crypto-currencies."""
 
 import logging
+from typing import Any, overload
 
 from greenrobin_stocks.helper import (
+    JSONObject,
     filter_data,
     inputs_to_set,
     login_required,
@@ -19,8 +21,12 @@ from greenrobin_stocks.urls import (
 logger = logging.getLogger(__name__)
 
 
+@overload
+def load_crypto_profile(info: None = None) -> JSONObject | None: ...
+@overload
+def load_crypto_profile(info: str) -> Any: ...
 @login_required
-def load_crypto_profile(info=None):
+def load_crypto_profile(info: str | None = None) -> Any:
     """Gets the information associated with the crypto account.
 
     Args:
@@ -37,8 +43,12 @@ def load_crypto_profile(info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_crypto_positions(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_crypto_positions(info: str) -> list[Any]: ...
 @login_required
-def get_crypto_positions(info=None):
+def get_crypto_positions(info: str | None = None) -> Any:
     """Returns crypto positions for the account.
 
     Args:
@@ -57,7 +67,11 @@ def get_crypto_positions(info=None):
     return filter_data(data, info)
 
 
-def get_crypto_currency_pairs(info=None):
+@overload
+def get_crypto_currency_pairs(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_crypto_currency_pairs(info: str) -> list[Any]: ...
+def get_crypto_currency_pairs(info: str | None = None) -> Any:
     """Gets a list of all the crypto currencies that you can trade.
 
     Args:
@@ -77,7 +91,11 @@ def get_crypto_currency_pairs(info=None):
     return filter_data(data, info)
 
 
-def get_crypto_info(symbol, info=None):
+@overload
+def get_crypto_info(symbol: str, info: None = None) -> JSONObject | None: ...
+@overload
+def get_crypto_info(symbol: str, info: str) -> Any: ...
+def get_crypto_info(symbol: str, info: str | None = None) -> Any:
     """Gets information about a crypto currency.
 
     Args:
@@ -93,16 +111,22 @@ def get_crypto_info(symbol, info=None):
         ``name``, ``quote_currency``, ``symbol``, ``tradability``.
     """
     url = crypto_currency_pairs_url()
-    data = request_get(url, "results")
-    data = [x for x in data if x["asset_currency"]["code"] == symbol]
-    data = data[0] if len(data) > 0 else None
+    pairs = request_get(url, "results")
+    matches: list[JSONObject] = []
+    for x in pairs:
+        if x is None:
+            # The TypeError that indexing None raised; #6 changes how a failed request reports.
+            raise TypeError("the currency pairs request returned no data")
+        if x["asset_currency"]["code"] == symbol:
+            matches.append(x)
+    data = matches[0] if len(matches) > 0 else None
     return filter_data(data, info)
 
 
-SYMBOL_TO_ID_CACHE = {}
+SYMBOL_TO_ID_CACHE: dict[str, str] = {}
 
 
-def get_crypto_id(symbol):
+def get_crypto_id(symbol: str) -> str | None:
     """Gets the Robinhood ID of the given cryptocurrency used to make trades.
 
     The IDs are cached in memory, to save a network round-trip when possible.
@@ -116,14 +140,18 @@ def get_crypto_id(symbol):
     if symbol in SYMBOL_TO_ID_CACHE:
         return SYMBOL_TO_ID_CACHE[symbol]
 
-    crypto_id = get_crypto_info(symbol, "id")
+    crypto_id: str | None = get_crypto_info(symbol, "id")
     if crypto_id:
         SYMBOL_TO_ID_CACHE[symbol] = crypto_id
     return crypto_id
 
 
+@overload
+def get_crypto_quote(symbol: str, info: None = None) -> JSONObject | None: ...
+@overload
+def get_crypto_quote(symbol: str, info: str) -> Any: ...
 @login_required
-def get_crypto_quote(symbol, info=None):
+def get_crypto_quote(symbol: str, info: str | None = None) -> Any:
     """Gets information about a crypto including low price, high price, and open price.
 
     Args:
@@ -142,8 +170,12 @@ def get_crypto_quote(symbol, info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_crypto_quote_from_id(crypto_id: str, info: None = None) -> JSONObject | None: ...
+@overload
+def get_crypto_quote_from_id(crypto_id: str, info: str) -> Any: ...
 @login_required
-def get_crypto_quote_from_id(crypto_id, info=None):
+def get_crypto_quote_from_id(crypto_id: str, info: str | None = None) -> Any:
     """Gets information about a crypto from its ID, including low, high and open price.
 
     Args:
@@ -161,8 +193,35 @@ def get_crypto_quote_from_id(crypto_id, info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_crypto_historicals(
+    symbol: str,
+    interval: str = "hour",
+    span: str = "week",
+    bounds: str = "24_7",
+    info: None = None,
+) -> list[JSONObject] | list[None]: ...
+@overload
+def get_crypto_historicals(
+    symbol: str, interval: str, span: str, bounds: str, info: str
+) -> list[Any]: ...
+@overload
+def get_crypto_historicals(
+    symbol: str,
+    interval: str = "hour",
+    span: str = "week",
+    bounds: str = "24_7",
+    *,
+    info: str,
+) -> list[Any]: ...
 @login_required
-def get_crypto_historicals(symbol, interval="hour", span="week", bounds="24_7", info=None):
+def get_crypto_historicals(
+    symbol: str,
+    interval: str = "hour",
+    span: str = "week",
+    bounds: str = "24_7",
+    info: str | None = None,
+) -> Any:
     """Gets historical information about a crypto, including open, close, high and low price.
 
     Args:
@@ -204,13 +263,16 @@ def get_crypto_historicals(symbol, interval="hour", span="week", bounds="24_7", 
         logger.error('ERROR: extended and trading bounds can only be used with a span of "day"')
         return [None]
 
-    symbol = inputs_to_set(symbol)
-    crypto_id = get_crypto_info(symbol[0], info="id")
+    symbols = inputs_to_set(symbol)
+    crypto_id = get_crypto_info(symbols[0], info="id")
     url = crypto_historical_url(crypto_id)
     payload = {"interval": interval, "span": span, "bounds": bounds}
     data = request_get(url, "regular", payload)
+    if data is None:
+        # The TypeError that indexing None raised; #6 changes how a failed request reports.
+        raise TypeError("the crypto historicals request returned no data")
 
-    hist_data = []
+    hist_data: list[JSONObject] = []
     crypto_symbol = data["symbol"]
     for subitem in data["data_points"]:
         subitem["symbol"] = crypto_symbol

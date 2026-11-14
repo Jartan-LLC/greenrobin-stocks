@@ -1,9 +1,12 @@
 """Contains information in regards to stocks."""
 
 import logging
+from collections.abc import Iterable
 from functools import lru_cache as cache
+from typing import Any, overload
 
 from greenrobin_stocks.helper import (
+    JSONObject,
     convert_none_to_string,
     error_ticker_does_not_exist,
     filter_data,
@@ -28,7 +31,13 @@ from greenrobin_stocks.urls import (
 logger = logging.getLogger(__name__)
 
 
-def get_quotes(input_symbols, info=None):
+@overload
+def get_quotes(
+    input_symbols: str | Iterable[str], info: None = None
+) -> list[JSONObject] | list[None]: ...
+@overload
+def get_quotes(input_symbols: str | Iterable[str], info: str) -> list[Any]: ...
+def get_quotes(input_symbols: str | Iterable[str], info: str | None = None) -> Any:
     """Takes any number of stock tickers and returns information pertaining to its price.
 
     Args:
@@ -50,7 +59,7 @@ def get_quotes(input_symbols, info=None):
     payload = {"symbols": ",".join(symbols)}
     data = request_get(url, "results", payload)
 
-    if data is None or data == [None]:
+    if data is None or data == [None]:  # pyright: ignore[reportUnnecessaryComparison] -- a "results" of null comes back as None
         return data
 
     for count, item in enumerate(data):
@@ -62,7 +71,13 @@ def get_quotes(input_symbols, info=None):
     return filter_data(data, info)
 
 
-def get_fundamentals(input_symbols, info=None):
+@overload
+def get_fundamentals(
+    input_symbols: str | Iterable[str], info: None = None
+) -> list[JSONObject] | list[None]: ...
+@overload
+def get_fundamentals(input_symbols: str | Iterable[str], info: str) -> list[Any]: ...
+def get_fundamentals(input_symbols: str | Iterable[str], info: str | None = None) -> Any:
     """Takes any number of stock tickers and returns fundamental information about each stock.
 
     This includes the sector, a description of the company, the dividend yield, and the
@@ -88,7 +103,7 @@ def get_fundamentals(input_symbols, info=None):
     payload = {"symbols": ",".join(symbols)}
     data = request_get(url, "results", payload)
 
-    if data is None or data == [None]:
+    if data is None or data == [None]:  # pyright: ignore[reportUnnecessaryComparison] -- a "results" of null comes back as None
         return data
 
     for count, item in enumerate(data):
@@ -102,7 +117,13 @@ def get_fundamentals(input_symbols, info=None):
     return filter_data(data, info)
 
 
-def get_instruments_by_symbols(input_symbols, info=None):
+@overload
+def get_instruments_by_symbols(
+    input_symbols: str | Iterable[str], info: None = None
+) -> list[JSONObject]: ...
+@overload
+def get_instruments_by_symbols(input_symbols: str | Iterable[str], info: str) -> list[Any]: ...
+def get_instruments_by_symbols(input_symbols: str | Iterable[str], info: str | None = None) -> Any:
     """Takes any number of stock tickers and returns the information the market holds on each.
 
     This includes the ticker name, the Bloomberg ID, and the listing date.
@@ -124,7 +145,7 @@ def get_instruments_by_symbols(input_symbols, info=None):
     """
     symbols = inputs_to_set(input_symbols)
     url = instruments_url()
-    data = []
+    data: list[JSONObject] = []
     for item in symbols:
         payload = {"symbol": item}
         item_data = request_get(url, "indexzero", payload)
@@ -137,7 +158,11 @@ def get_instruments_by_symbols(input_symbols, info=None):
     return filter_data(data, info)
 
 
-def get_instrument_by_url(url, info=None):
+@overload
+def get_instrument_by_url(url: str, info: None = None) -> JSONObject | None: ...
+@overload
+def get_instrument_by_url(url: str, info: str) -> Any: ...
+def get_instrument_by_url(url: str, info: str | None = None) -> Any:
     """Returns the instrument data of a stock from its instrument URL.
 
     Args:
@@ -161,7 +186,11 @@ def get_instrument_by_url(url, info=None):
     return filter_data(data, info)
 
 
-def get_latest_price(input_symbols, price_type=None, include_extended_hours=True):
+def get_latest_price(
+    input_symbols: str | Iterable[str],
+    price_type: str | None = None,
+    include_extended_hours: bool = True,
+) -> list[str | None]:
     """Takes any number of stock tickers and returns the latest price of each one as a string.
 
     Args:
@@ -177,7 +206,7 @@ def get_latest_price(input_symbols, price_type=None, include_extended_hours=True
     symbols = inputs_to_set(input_symbols)
     quote = get_quotes(symbols)
 
-    prices = []
+    prices: list[str | None] = []
     for item in quote:
         if item:
             if price_type == "ask_price":
@@ -201,7 +230,7 @@ def get_latest_price(input_symbols, price_type=None, include_extended_hours=True
 
 @cache
 @convert_none_to_string
-def get_name_by_symbol(symbol):
+def get_name_by_symbol(symbol: str) -> str | None:
     """Returns the name of a stock from the stock ticker.
 
     The names are cached in memory.
@@ -233,7 +262,7 @@ def get_name_by_symbol(symbol):
 
 @cache
 @convert_none_to_string
-def get_name_by_url(url):
+def get_name_by_url(url: str) -> str | None:
     """Returns the name of a stock from its instrument URL.
 
     The names are cached in memory.
@@ -258,7 +287,7 @@ def get_name_by_url(url):
 
 @cache
 @convert_none_to_string
-def get_symbol_by_url(url):
+def get_symbol_by_url(url: str) -> str | None:
     """Returns the symbol of a stock from its instrument URL.
 
     The symbols are cached in memory.
@@ -274,8 +303,13 @@ def get_symbol_by_url(url):
     return filter_data(data, info="symbol")
 
 
+# pyright keeps these overloads through the decorator, so they give its result: "" for no data.
+@overload
+def get_ratings(symbol: str, info: None = None) -> JSONObject | str: ...
+@overload
+def get_ratings(symbol: str, info: str) -> Any: ...
 @convert_none_to_string
-def get_ratings(symbol, info=None):
+def get_ratings(symbol: str, info: str | None = None) -> Any:
     """Returns the ratings for a stock, including the number of buy, hold, and sell ratings.
 
     Args:
@@ -311,7 +345,11 @@ def get_ratings(symbol, info=None):
     return filter_data(data, info)
 
 
-def get_events(symbol, info=None):
+@overload
+def get_events(symbol: str, info: None = None) -> list[JSONObject] | None: ...
+@overload
+def get_events(symbol: str, info: str) -> list[Any] | None: ...
+def get_events(symbol: str, info: str | None = None) -> Any:
     """Returns the events related to a stock that the user owns.
 
     For example, if you owned options for USO and that stock underwent a stock split resulting
@@ -344,7 +382,11 @@ def get_events(symbol, info=None):
     return filter_data(data, info)
 
 
-def get_earnings(symbol, info=None):
+@overload
+def get_earnings(symbol: str, info: None = None) -> list[JSONObject] | None: ...
+@overload
+def get_earnings(symbol: str, info: str) -> list[Any] | None: ...
+def get_earnings(symbol: str, info: str | None = None) -> Any:
     """Returns the earnings for the different financial quarters.
 
     Args:
@@ -370,7 +412,11 @@ def get_earnings(symbol, info=None):
     return filter_data(data, info)
 
 
-def get_news(symbol, info=None):
+@overload
+def get_news(symbol: str, info: None = None) -> list[JSONObject] | None: ...
+@overload
+def get_news(symbol: str, info: str) -> list[Any] | None: ...
+def get_news(symbol: str, info: str | None = None) -> Any:
     """Returns news stories for a stock.
 
     Args:
@@ -396,7 +442,11 @@ def get_news(symbol, info=None):
     return filter_data(data, info)
 
 
-def get_splits(symbol, info=None):
+@overload
+def get_splits(symbol: str, info: None = None) -> list[JSONObject] | None: ...
+@overload
+def get_splits(symbol: str, info: str) -> list[Any] | None: ...
+def get_splits(symbol: str, info: str | None = None) -> Any:
     """Returns the date, divisor, and multiplier for when a stock split occurred.
 
     Args:
@@ -421,7 +471,7 @@ def get_splits(symbol, info=None):
     return filter_data(data, info)
 
 
-def find_instrument_data(query):
+def find_instrument_data(query: str) -> list[JSONObject] | list[None]:
     """Will search for stocks that contain the query keyword and return the instrument data.
 
     Args:
@@ -449,7 +499,34 @@ def find_instrument_data(query):
     return data
 
 
-def get_stock_historicals(input_symbols, interval="hour", span="week", bounds="regular", info=None):
+@overload
+def get_stock_historicals(
+    input_symbols: str | Iterable[str],
+    interval: str = "hour",
+    span: str = "week",
+    bounds: str = "regular",
+    info: None = None,
+) -> list[JSONObject] | list[None]: ...
+@overload
+def get_stock_historicals(
+    input_symbols: str | Iterable[str], interval: str, span: str, bounds: str, info: str
+) -> list[Any]: ...
+@overload
+def get_stock_historicals(
+    input_symbols: str | Iterable[str],
+    interval: str = "hour",
+    span: str = "week",
+    bounds: str = "regular",
+    *,
+    info: str,
+) -> list[Any]: ...
+def get_stock_historicals(
+    input_symbols: str | Iterable[str],
+    interval: str = "hour",
+    span: str = "week",
+    bounds: str = "regular",
+    info: str | None = None,
+) -> Any:
     """Returns the historical data for one or more stocks.
 
     Args:
@@ -495,11 +572,14 @@ def get_stock_historicals(input_symbols, interval="hour", span="week", bounds="r
     payload = {"symbols": ",".join(symbols), "interval": interval, "span": span, "bounds": bounds}
 
     data = request_get(url, "results", payload)
-    if data is None or data == [None]:
+    if data is None or data == [None]:  # pyright: ignore[reportUnnecessaryComparison] -- a "results" of null comes back as None
         return data
 
-    hist_data = []
+    hist_data: list[JSONObject] = []
     for count, item in enumerate(data):
+        if item is None:
+            # The TypeError that indexing None raised; #6 changes how a failed request reports.
+            raise TypeError("the historicals reply has no data for a ticker")
         if len(item["historicals"]) == 0:
             logger.warning("%s", error_ticker_does_not_exist(symbols[count]))
             continue
@@ -511,7 +591,11 @@ def get_stock_historicals(input_symbols, interval="hour", span="week", bounds="r
     return filter_data(hist_data, info)
 
 
-def get_stock_quote_by_id(stock_id, info=None):
+@overload
+def get_stock_quote_by_id(stock_id: str, info: None = None) -> JSONObject | None: ...
+@overload
+def get_stock_quote_by_id(stock_id: str, info: str) -> Any: ...
+def get_stock_quote_by_id(stock_id: str, info: str | None = None) -> Any:
     """Returns basic stock quote information from the stock's instrument ID.
 
     Args:
@@ -532,7 +616,11 @@ def get_stock_quote_by_id(stock_id, info=None):
     return filter_data(data, info)
 
 
-def get_stock_quote_by_symbol(symbol, info=None):
+@overload
+def get_stock_quote_by_symbol(symbol: str, info: None = None) -> JSONObject | None: ...
+@overload
+def get_stock_quote_by_symbol(symbol: str, info: str) -> Any: ...
+def get_stock_quote_by_symbol(symbol: str, info: str | None = None) -> Any:
     """Returns basic stock quote information from the stock ticker.
 
     Args:
@@ -547,10 +635,15 @@ def get_stock_quote_by_symbol(symbol, info=None):
         ``adjusted_previous_close``, ``previous_close_date``, ``symbol``, ``trading_halted``,
         ``has_traded``, ``last_trade_price_source``, ``updated_at``, ``instrument``.
     """
-    return get_stock_quote_by_id(id_for_stock(symbol), info)
+    # A failed lookup's None goes into the URL as before; #6 changes how a failed request reports.
+    return get_stock_quote_by_id(str(id_for_stock(symbol)), info)
 
 
-def get_pricebook_by_id(stock_id, info=None):
+@overload
+def get_pricebook_by_id(stock_id: str, info: None = None) -> JSONObject | None: ...
+@overload
+def get_pricebook_by_id(stock_id: str, info: str) -> Any: ...
+def get_pricebook_by_id(stock_id: str, info: str | None = None) -> Any:
     """Returns the Level II market data, provided for Gold subscribers, from an instrument ID.
 
     Args:
@@ -566,7 +659,11 @@ def get_pricebook_by_id(stock_id, info=None):
     return filter_data(data, info)
 
 
-def get_pricebook_by_symbol(symbol, info=None):
+@overload
+def get_pricebook_by_symbol(symbol: str, info: None = None) -> JSONObject | None: ...
+@overload
+def get_pricebook_by_symbol(symbol: str, info: str) -> Any: ...
+def get_pricebook_by_symbol(symbol: str, info: str | None = None) -> Any:
     """Returns the Level II market data, provided for Gold subscribers, from a stock ticker.
 
     Args:
@@ -576,4 +673,5 @@ def get_pricebook_by_symbol(symbol, info=None):
     Returns:
         A dictionary of asks and bids. If ``info`` is given, the value of that key instead.
     """
-    return get_pricebook_by_id(id_for_stock(symbol), info)
+    # A failed lookup's None goes into the URL as before; #6 changes how a failed request reports.
+    return get_pricebook_by_id(str(id_for_stock(symbol)), info)

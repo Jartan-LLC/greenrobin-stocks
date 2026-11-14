@@ -1,6 +1,14 @@
 """Contains functions for getting all the information tied to a user account."""
 
-from greenrobin_stocks.helper import filter_data, login_required, request_get
+from typing import Any, Literal, overload
+
+from greenrobin_stocks.helper import (
+    DataType,
+    JSONObject,
+    filter_data,
+    login_required,
+    request_get,
+)
 from greenrobin_stocks.urls import (
     account_profile_url,
     basic_profile_url,
@@ -11,8 +19,35 @@ from greenrobin_stocks.urls import (
 )
 
 
+@overload
+def load_account_profile(
+    account_number: str | None = None,
+    info: None = None,
+    data_type: Literal["regular", "indexzero"] = "indexzero",
+) -> JSONObject | None: ...
+@overload
+def load_account_profile(
+    account_number: str | None, info: None, data_type: Literal["results", "pagination"]
+) -> JSONObject | list[JSONObject] | None: ...
+@overload
+def load_account_profile(
+    account_number: str | None = None,
+    info: None = None,
+    *,
+    data_type: Literal["results", "pagination"],
+) -> JSONObject | list[JSONObject] | None: ...
+@overload
+def load_account_profile(
+    account_number: str | None, info: str, data_type: DataType = "indexzero"
+) -> Any: ...
+@overload
+def load_account_profile(
+    account_number: str | None = None, *, info: str, data_type: DataType = "indexzero"
+) -> Any: ...
 @login_required
-def load_account_profile(account_number=None, info=None, data_type="indexzero"):
+def load_account_profile(
+    account_number: str | None = None, info: str | None = None, data_type: DataType = "indexzero"
+) -> Any:
     """Gets the information associated with the account's profile.
 
     This includes day trading information and the cash held by Robinhood.
@@ -48,8 +83,12 @@ def load_account_profile(account_number=None, info=None, data_type="indexzero"):
     return filter_data(data, info)
 
 
+@overload
+def load_basic_profile(info: None = None) -> JSONObject | None: ...
+@overload
+def load_basic_profile(info: str) -> Any: ...
 @login_required
-def load_basic_profile(info=None):
+def load_basic_profile(info: str | None = None) -> Any:
     """Gets the information associated with the personal profile.
 
     This includes the phone number, city, marital status, and date of birth.
@@ -70,8 +109,12 @@ def load_basic_profile(info=None):
     return filter_data(data, info)
 
 
+@overload
+def load_investment_profile(info: None = None) -> JSONObject | None: ...
+@overload
+def load_investment_profile(info: str) -> Any: ...
 @login_required
-def load_investment_profile(info=None):
+def load_investment_profile(info: str | None = None) -> Any:
     """Gets the information associated with the investment profile.
 
     These are the answers to the questionnaire filled out when the profile was made.
@@ -94,8 +137,16 @@ def load_investment_profile(info=None):
     return filter_data(data, info)
 
 
+@overload
+def load_portfolio_profile(
+    account_number: str | None = None, info: None = None
+) -> JSONObject | None: ...
+@overload
+def load_portfolio_profile(account_number: str | None, info: str) -> Any: ...
+@overload
+def load_portfolio_profile(account_number: str | None = None, *, info: str) -> Any: ...
 @login_required
-def load_portfolio_profile(account_number=None, info=None):
+def load_portfolio_profile(account_number: str | None = None, info: str | None = None) -> Any:
     """Gets the information associated with the portfolio's profile.
 
     This includes the withdrawable amount, the market value of the account, and the excess
@@ -123,8 +174,12 @@ def load_portfolio_profile(account_number=None, info=None):
     return filter_data(data, info)
 
 
+@overload
+def load_security_profile(info: None = None) -> JSONObject | None: ...
+@overload
+def load_security_profile(info: str) -> Any: ...
 @login_required
-def load_security_profile(info=None):
+def load_security_profile(info: str | None = None) -> Any:
     """Gets the information associated with the security profile.
 
     Args:
@@ -147,8 +202,12 @@ def load_security_profile(info=None):
     return filter_data(data, info)
 
 
+@overload
+def load_user_profile(info: None = None) -> JSONObject | None: ...
+@overload
+def load_user_profile(info: str) -> Any: ...
 @login_required
-def load_user_profile(info=None):
+def load_user_profile(info: str | None = None) -> Any:
     """Gets the information associated with the user profile.
 
     This includes the username, the email, and links to the URLs of the other profiles.
