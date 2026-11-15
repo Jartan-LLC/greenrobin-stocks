@@ -55,8 +55,8 @@ class TestStocks:
 
     @classmethod
     def setup_class(cls):
-        totp = pyotp.TOTP(os.environ["robin_mfa"]).now()
-        r.login(os.environ["robin_username"], os.environ["robin_password"], mfa_code=totp)
+        totp = pyotp.TOTP(os.environ["ROBINHOOD_MFA_SECRET"]).now()
+        r.login(os.environ["ROBINHOOD_USERNAME"], os.environ["ROBINHOOD_PASSWORD"], mfa_code=totp)
 
     @classmethod
     def teardown_class(cls):
@@ -325,9 +325,9 @@ class TestCrypto:
 
     @classmethod
     def setup_class(cls):
-        cls.account = os.environ["crypto_account"]
-        totp = pyotp.TOTP(os.environ["robin_mfa"]).now()
-        r.login(os.environ["robin_username"], os.environ["robin_password"], mfa_code=totp)
+        cls.account = os.environ["ROBINHOOD_CRYPTO_ACCOUNT"]
+        totp = pyotp.TOTP(os.environ["ROBINHOOD_MFA_SECRET"]).now()
+        r.login(os.environ["ROBINHOOD_USERNAME"], os.environ["ROBINHOOD_PASSWORD"], mfa_code=totp)
 
     @classmethod
     def teardown_class(cls):
@@ -431,8 +431,8 @@ class TestOptions:
 
     @classmethod
     def setup_class(cls):
-        totp = pyotp.TOTP(os.environ["robin_mfa"]).now()
-        r.login(os.environ["robin_username"], os.environ["robin_password"], mfa_code=totp)
+        totp = pyotp.TOTP(os.environ["ROBINHOOD_MFA_SECRET"]).now()
+        r.login(os.environ["ROBINHOOD_USERNAME"], os.environ["ROBINHOOD_PASSWORD"], mfa_code=totp)
         # round_up_price needs the login
         cls.strike = round_up_price(cls.symbol, 10)
 
@@ -492,8 +492,8 @@ class TestMarkets:
 
     @classmethod
     def setup_class(cls):
-        totp = pyotp.TOTP(os.environ["robin_mfa"]).now()
-        r.login(os.environ["robin_username"], os.environ["robin_password"], mfa_code=totp)
+        totp = pyotp.TOTP(os.environ["ROBINHOOD_MFA_SECRET"]).now()
+        r.login(os.environ["ROBINHOOD_USERNAME"], os.environ["ROBINHOOD_PASSWORD"], mfa_code=totp)
 
     @classmethod
     def teardown_class(cls):
@@ -674,8 +674,8 @@ class TestMarkets:
 class TestProfiles:
     @classmethod
     def setup_class(cls):
-        totp = pyotp.TOTP(os.environ["robin_mfa"]).now()
-        r.login(os.environ["robin_username"], os.environ["robin_password"], mfa_code=totp)
+        totp = pyotp.TOTP(os.environ["ROBINHOOD_MFA_SECRET"]).now()
+        r.login(os.environ["ROBINHOOD_USERNAME"], os.environ["ROBINHOOD_PASSWORD"], mfa_code=totp)
 
     @classmethod
     def teardown_class(cls):
@@ -857,8 +857,8 @@ class TestProfiles:
 class TestOrders:
     @classmethod
     def setup_class(cls):
-        totp = pyotp.TOTP(os.environ["robin_mfa"]).now()
-        r.login(os.environ["robin_username"], os.environ["robin_password"], mfa_code=totp)
+        totp = pyotp.TOTP(os.environ["ROBINHOOD_MFA_SECRET"]).now()
+        r.login(os.environ["ROBINHOOD_USERNAME"], os.environ["ROBINHOOD_PASSWORD"], mfa_code=totp)
 
     def test_find_stock_orders(self):
         def is_float(f: str) -> bool:
@@ -882,8 +882,8 @@ class TestOrders:
 class TestAccountInformation:
     @classmethod
     def setup_class(cls):
-        totp = pyotp.TOTP(os.environ["robin_mfa"]).now()
-        r.login(os.environ["robin_username"], os.environ["robin_password"], mfa_code=totp)
+        totp = pyotp.TOTP(os.environ["ROBINHOOD_MFA_SECRET"]).now()
+        r.login(os.environ["ROBINHOOD_USERNAME"], os.environ["ROBINHOOD_PASSWORD"], mfa_code=totp)
 
     def test_get_stock_loan_payments(self):
         def is_float(f: str) -> bool:
