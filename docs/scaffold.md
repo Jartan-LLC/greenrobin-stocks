@@ -2,7 +2,8 @@
 
 greenrobin-stocks follows [scaffold](https://github.com/Jartan-LLC/scaffold), a GitHub
 template repository: it was ported from scaffold area by area rather than created with
-*Use this template*. This page covers the parts that came from scaffold.
+*Use this template*. This page covers the parts that came from scaffold and how to
+pull in later scaffold changes.
 
 ## Liza
 
@@ -117,3 +118,41 @@ A `v*` tag runs these workflows; `RELEASING.md`, at the repository root, says ho
 |---|---|
 | `release.yml` | a GitHub Release whose notes are the tag's `CHANGELOG.md` section (`## [1.2.0]` for `v1.2.0`) with its hard-wrapped lines joined, or GitHub's generated notes, with a warning in the run, when there is no `CHANGELOG.md` or that section is missing, empty or holds only HTML comments. A PEP 440 or SemVer pre-release tag (`v1.2.0rc1`, `v1.2.0-rc.1`) makes a pre-release. A full release becomes Latest only when no full release has a higher version. Runs go one at a time, in push order: a tag's run waits until the previous tag's run finishes |
 | `publish-pypi.yml` | the wheel and sdist to the private `greenseed` index, once the tag matches `__version__` in `src/greenrobin_stocks/__init__.py`. Its `build` job builds, checks and smoke-installs them without any secret; its `publish` job, in the `pypi` environment, only uploads them, logging in with that environment's `PRIVATE_PYPI_USERNAME` and `PRIVATE_PYPI_PASSWORD` |
+
+## Syncing template updates
+
+`.scaffold-sync` holds the newest scaffold commit this repository has ported or skipped.
+List the scaffold commits after it:
+
+```bash
+git remote add upstream https://github.com/Jartan-LLC/scaffold.git  # once per clone
+git fetch upstream
+git log --oneline --reverse "$(cat .scaffold-sync)"..upstream/main  # not yet dealt with, oldest first
+```
+
+Oldest first, port each commit you want, and skip the others by leaving them out:
+
+```bash
+git cherry-pick -n <sha>   # stages the commit's change without committing it
+```
+
+- `cherry-pick` merges three ways, across the unrelated histories of scaffold and this
+  repository. Resolve each conflict before the next pick, then adapt the change to this project.
+  Where scaffold's side of a conflict holds a `TODO(/onboard)` marker or a placeholder, keep
+  this project's side.
+- A file this project deleted comes up as a `modify/delete` conflict. `git rm <path>` keeps it
+  deleted, and the rest of the commit applies.
+- Pick one commit at a time. A range (`A..B`) stops at its first conflict and won't continue
+  over the staged result.
+- `-n` makes no commit, so scaffold's subjects, and the `(#NNN)` numbers in them, which name
+  scaffold's issues, stay out of this project's history.
+- Scaffold's `main` is linear, so every commit picks without `-m`.
+
+Then record the newest commit you ported or skipped, and commit `.scaffold-sync` with the
+port, so the file always matches what the repository contains:
+
+```bash
+git rev-parse <sha> > .scaffold-sync
+```
+
+Open a PR, so CI runs before the changes land.
