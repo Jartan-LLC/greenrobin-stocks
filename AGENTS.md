@@ -23,13 +23,13 @@ heading is what prompts adding one. -->
 
 ## Verify
 
-Run `make check` before declaring work done — it runs CI's lint, typecheck, test and
-build checks (the pre-commit hooks, pyright, the unit suite, `uv build` and
-`twine check`), and the advisory dependency audit:
+Run `make check` before declaring work done — it runs CI's lint, typecheck, test, build
+and docs checks (the pre-commit hooks, pyright, the unit suite, `uv build`, `twine check`
+and the Sphinx build), and the advisory dependency audit:
 
 ```bash
 make check
 ```
 
-Individual targets (`make lint`, `make typecheck`, `make test`, …) speed up the inner
-loop; `make help` lists them. `make fix` applies ruff's safe fixes and formatting.
+Individual targets (`make lint`, `make typecheck`, `make test`, `make docs`, …) speed up
+the inner loop; `make help` lists them. `make fix` applies ruff's safe fixes and formatting.

@@ -65,6 +65,9 @@ to the `python` check.
 The `test` job runs the unit suite, docstring examples included, on Python 3.13 and 3.14.
 No CI job runs the integration tests: they log in to a real Robinhood account.
 
+The `docs` job builds the docs site with Sphinx, warnings as errors, as `make docs` does.
+It runs on every change: the `changes` job below never skips it.
+
 The `changes` job skips `python` and `test` when every changed file is Markdown,
 `.pre-commit-config.yaml`, or under `docs/`, `.claude/` or `.github/`. A change to
 `README.md`, `.github/workflows/ci.yml` or anything under `src/` or `tests/` always runs

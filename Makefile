@@ -1,5 +1,5 @@
 # Task runner for the local dev loop. Run `make` or `make help` to list targets.
-.PHONY: help install lint fix typecheck test test-integration check all
+.PHONY: help install lint fix typecheck test test-integration docs check all
 
 # Every target uses this checkout's .venv, which `make install` creates. It is put on
 # PATH unconditionally, so a recipe finds the tools the moment the .venv exists, even in
@@ -39,11 +39,15 @@ test:  ## Run the unit suite (matches CI: excludes integration-marked tests)
 test-integration:  ## Run the live tests against a real Robinhood account, by hand only: make test-integration ARGS='-k TestStocks'
 	pytest -m integration $(ARGS)
 
-check:  ## Run CI's lint, typecheck, test and build checks, and the advisory audit
+docs:  ## Build the docs site, warnings-as-errors
+	sphinx-build -W -b html docs docs/_build/html
+
+check:  ## Run CI's lint, typecheck, test, build and docs checks, and the advisory audit
 	$(MAKE) lint typecheck test
 	uv build
 	python -m twine check dist/*
 # Advisory, as in CI: known vulnerabilities are reported without failing the gate.
 	-pip-audit
+	$(MAKE) docs
 
 all: check  ## Alias for `check`

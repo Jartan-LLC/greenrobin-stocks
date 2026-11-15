@@ -1,0 +1,42 @@
+# greenrobin-stocks
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+Python library for the Robinhood API: login with multi-factor authentication, account,
+market and crypto data, and stock, option and crypto orders.
+
+## Installation
+
+Install greenrobin-stocks from the private `greenseed` index, as
+[Getting started](docs/getting-started.md) describes. Never run a bare
+`pip install greenrobin-stocks`: the name is unregistered on public PyPI.
+
+Requires Python 3.13 or later.
+
+## Usage
+
+```python
+import logging
+
+import greenrobin_stocks as rh
+
+# Show the library's messages, such as a request to approve the login in the app.
+logging.basicConfig(level=logging.INFO)
+
+# Saves the session to ~/.tokens/robinhood.session.json and reuses it on the next login.
+rh.login("username", "password")
+
+print(rh.get_latest_price("AAPL"))
+
+# Places a real order. Optional arguments are keyword-only.
+order = rh.order_buy_limit("AAPL", 1, 150.00, time_in_force="gfd")
+print(order["id"], order["state"])
+```
+
+## Documentation
+
+- [Documentation](docs/index.md): getting started and the API reference. `make docs`
+  builds the site into `docs/_build/html`.
+- [CONTRIBUTING.md](CONTRIBUTING.md): setup and the checks a change must pass.
+- [CHANGELOG.md](CHANGELOG.md): what changes in each release, and what to change when
+  upgrading.
