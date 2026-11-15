@@ -7,12 +7,19 @@ pull in later scaffold changes.
 
 ## Liza
 
-The dev container's `liza` Feature activates Liza in each clone when the container is
-created, and `liza-toolchain` adds its agent tools. To undo activation in a clone, run
-`liza-deactivate`; the next container create activates it again. To opt out of either
-Feature, follow the Removal steps on its page
+The dev container installs neither Liza nor Claude Code. To use them in it, declare the
+enchantments Features `ghcr.io/jartan-llc/enchantments/claude-code:1`,
+`ghcr.io/jartan-llc/enchantments/liza:1` and
+`ghcr.io/jartan-llc/enchantments/liza-toolchain:1` in VS Code's
+`dev.containers.defaultFeatures` user setting, as enchantments'
+[Declaring a Feature](https://github.com/Jartan-LLC/enchantments#declaring-a-feature)
+describes. Declare `liza` and `liza-toolchain` the same way, or `liza toolchain configure`
+fails after a Liza release. `liza` then activates Liza in each clone when the container is
+created, and `liza-toolchain` adds its agent tools
 ([liza](https://github.com/Jartan-LLC/enchantments/blob/main/src/liza/README.md),
 [liza-toolchain](https://github.com/Jartan-LLC/enchantments/blob/main/src/liza-toolchain/README.md)).
+To undo activation in a clone, run `liza-deactivate`; the next container create activates
+it again.
 
 `AGENTS.md` holds the instructions for every coding agent, and `CLAUDE.md` imports it for
 Claude Code. `AGENTS.md` in turn imports `GUARDRAILS.md`, the project rules in Liza's
