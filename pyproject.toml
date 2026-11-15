@@ -59,7 +59,7 @@ Repository = "https://github.com/the_Jamz/greenrobin-stocks"
 Changelog = "https://github.com/the_Jamz/greenrobin-stocks/blob/master/CHANGELOG.md"
 
 [tool.setuptools]
-packages = ["robin_stocks", "robin_stocks.robinhood", "robin_stocks.gemini", "robin_stocks.tda"]
+packages = ["robin_stocks", "robin_stocks.robinhood"]
 
 [tool.setuptools.dynamic]
 version = {attr = "robin_stocks.__version__"}

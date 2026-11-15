@@ -13,6 +13,6 @@ __author__ = "James Meek"
 __email__ = "james@jamz.dev"
 __license__ = "MIT"
 
-from robin_stocks import gemini, robinhood, tda
+from robin_stocks import robinhood
 
-__all__ = ["gemini", "robinhood", "tda"]
+__all__ = ["robinhood"]

@@ -97,9 +97,7 @@ If you want to view all the call options for a list of stocks you could type
 Retrieving/Sending Data Directly to API
 ---------------------------------------
 
-There is a lot more that you can do with this API. Be sure to check out the examples folder to
-see even more examples. This folder will get updated periodically to demonstrate new functionality
-and best practices.
+There is a lot more that you can do with this API.
 
 Keep in mind that the functions contained in the library are just wrappers around a functional API,
 and you are free to write your own functions that interact with the Robinhood API. I've
