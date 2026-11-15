@@ -4,8 +4,8 @@ import pickle
 import secrets
 import time
 import uuid
-from robin_stocks.robinhood.helper import *
-from robin_stocks.robinhood.urls import *
+from greenrobin_stocks.helper import *
+from greenrobin_stocks.urls import *
 
 def generate_device_token():
     """Generates a cryptographically secure device token."""

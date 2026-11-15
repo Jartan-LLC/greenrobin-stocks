@@ -1,3 +1,5 @@
+__version__ = "3.4.16"
+
 from .account import (build_holdings, build_user_profile,
                       delete_symbols_from_watchlist,
                       deposit_funds_to_robinhood_account,

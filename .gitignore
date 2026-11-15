@@ -1,27 +1,74 @@
-# sensitive environment information
-.env
-data.pickle
-
-# build and distribution files that are auto-generated
-build/
-dist/
-
-# notes to self
-uploadnotes.txt
-
-# testing
-tests/app_tests.py
-
-# generated app info
-.vscode/
-.DS_Store
-.pypirc
-.idea/*
-.cache/v/cache/
-*.egg-info/
-*.egg
-*.py[cod]
+# Dependencies
+node_modules/
+.pnpm-store/
 __pycache__/
-*.so
+*.py[cod]
+*.egg-info/
+# Leading / matches the root only, so a same-named dir under src/ is still tracked and packaged
+/.eggs/
+/dist/
+/build/
+
+# Environment
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
 *~
-[.]venv
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Testing / Coverage
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Docs build output (Sphinx)
+docs/_build/
+
+# Docker
+/data/
+
+# Logs
+*.log
+/logs/
+
+# Claude workspace (plans, scratch files)
+.claude/workspace/*
+!.claude/workspace/.gitkeep
+
+# Claude git worktrees
+.claude/worktrees/
+
+# Claude local settings (user-specific)
+.claude/settings.local.*
+
+# Liza: runtime state, the local contract link, provider key files, and the indexes its
+# git hooks regenerate after each commit
+.liza/
+.worktrees/
+.adversarial/
+CLAUDE.local.md
+stacklit.json
+/*.scip
+functional-clusters.json
+claude.env
+pi.env
+
+# Private package index credentials, and stored Robinhood login sessions
+.pypirc
+*.pickle
+*.session.json

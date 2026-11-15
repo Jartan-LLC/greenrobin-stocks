@@ -1,23 +1,31 @@
 #!/usr/bin/env python3
 """
 Test setup for Robinhood authentication using environment variables from .env file.
-This module provides utilities for testing the robin_stocks authentication functionality.
+This module provides utilities for testing the greenrobin_stocks authentication functionality.
 """
 
 import os
 import sys
+from pathlib import Path
+
+import pytest
 from dotenv import load_dotenv
-import robin_stocks.robinhood as rh
+import greenrobin_stocks as rh
+
+pytestmark = pytest.mark.integration
+
+# The checkout's own .env, by explicit path: a search from a worktree under
+# .worktrees/ would find the main checkout's .env instead.
+ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 def load_test_environment():
     """
     Load environment variables from .env file for testing.
-    
+
     Returns:
         dict: Dictionary containing loaded environment variables
     """
-    # Load .env file from current directory or parent directories
-    load_dotenv()
+    load_dotenv(ENV_FILE)
     
     # Define required environment variables for testing
     required_vars = [

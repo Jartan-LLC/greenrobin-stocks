@@ -2,10 +2,10 @@
 import os
 from uuid import uuid4
 
-from robin_stocks.robinhood.helper import *
-from robin_stocks.robinhood.profiles import *
-from robin_stocks.robinhood.stocks import *
-from robin_stocks.robinhood.urls import *
+from greenrobin_stocks.helper import *
+from greenrobin_stocks.profiles import *
+from greenrobin_stocks.stocks import *
+from greenrobin_stocks.urls import *
 
 
 @login_required
