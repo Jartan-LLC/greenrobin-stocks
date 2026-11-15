@@ -1,0 +1,89 @@
+# Scaffold
+
+greenrobin-stocks follows [scaffold](https://github.com/Jartan-LLC/scaffold), a GitHub
+template repository: it was ported from scaffold area by area rather than created with
+*Use this template*. This page covers the parts that came from scaffold.
+
+## Liza
+
+`AGENTS.md` holds the instructions for every coding agent, and `CLAUDE.md` imports it for
+Claude Code. `AGENTS.md` in turn imports `GUARDRAILS.md`, the project rules in Liza's
+tiers. Agents write plans and scratch files to `.claude/workspace/`, which git ignores
+apart from its `.gitkeep`. `.gitignore` also keeps Liza's local files out of git: its
+runtime state (`.liza/`, `.worktrees/`, `.adversarial/`), the local contract link
+`CLAUDE.local.md`, the provider key files and the indexes its git hooks regenerate after
+each commit.
+
+In a clone where Liza is active, each Claude session selects its mode at start; start a
+new session to switch.
+
+| Mode | For | Start it |
+|---|---|---|
+| Pairing | everyday work; you approve each step | open Claude in the clone |
+| Adversarial Pairing | one high-stakes change, reviewed by separate sessions | see below |
+| Multi-agent | a goal large enough to decompose and run unattended | see below |
+
+**Adversarial Pairing.** Open one Claude session per role and keep the pairing's
+blackboard and worktree in `.adversarial/`, because a multi-agent init deletes `.liza/` and `.worktrees/`:
+
+```text
+/adversarial-pairing doer .adversarial/<name>.md
+/adversarial-pairing reviewer-1 .adversarial/<name>.md
+```
+
+When the doer asks where to create its worktree, answer `.adversarial/worktrees/<name>`.
+In that worktree, the doer runs `uv venv` and `make install` before its first `make check`,
+so the checks run against the worktree's own code rather than the main checkout's install.
+
+**Multi-agent.** Commit a goal document first, then:
+
+```bash
+liza init "<goal>" --spec specs/<goal>.md --post-worktree-cmd "uv venv -q --allow-existing && make install"
+liza tui
+```
+
+`--post-worktree-cmd` gives each task worktree its own `.venv`, which every `make` target
+there uses, and runs `make install` in it. Liza's
+[Getting Started](https://github.com/liza-mas/liza/blob/main/GETTING_STARTED.md) covers
+the rest of the run: checkpoints, the operator session, logs.
+
+## CI
+
+`ci.yml`'s `check` job passes when every job in its `needs` list passed or was skipped. A
+job joins or leaves that gate through two entries in `check`, `needs` and the `results`
+array, so a job you add goes in both. A step added to an existing job, such as
+another step in `python`, needs no `check` change.
+
+The `python` job runs pyright, builds and checks the package, and runs pip-audit, which is
+advisory: its failure doesn't fail the job, and adds a warning annotation naming pip-audit
+to the `python` check.
+
+The `test` job runs the unit suite, docstring examples included, on Python 3.13 and 3.14.
+No CI job runs the integration tests: they log in to a real Robinhood account.
+
+The `changes` job skips `python` and `test` when every changed file is Markdown or under
+`docs/`, `.claude/` or `.github/`. A change to `README.md`, `.github/workflows/ci.yml` or
+anything under `src/` or `tests/` always runs them. If a Python job comes to use a file in
+a skipped path, such as a local action under `.github/actions/`, add it to
+`_PYTHON_READS` in `ci/changes.py`.
+
+Three more workflows run outside the `check` gate:
+
+- `dependency-audit.yml` runs pip-audit weekly on the environment the `python` job
+  installs. Findings open or update one tracking issue, and a clean run closes it.
+- `external-link-check.yml` checks the links in Markdown files weekly with lychee, with
+  exemptions in `.lycheeignore`. Broken links open or update one tracking issue, and a
+  clean run closes it.
+- `dependabot-automerge.yml` approves each Dependabot PR for a minor or patch update and
+  turns on GitHub's auto-merge for it, as a squash merge. The auto-merge step fails while
+  the repository's settings disallow auto-merge; the PR then waits for a manual merge.
+
+A private repository pays for Actions minutes, and GitHub bills each job as at least one
+minute. Two levers cut those minutes:
+
+- Each Dependabot PR runs CI. In each `updates` entry of `.github/dependabot.yml` whose
+  PRs should batch a month of updates instead of a week, set `interval: "monthly"` and
+  remove `day: "monday"`, which applies to weekly schedules.
+- CI runs on a pushed branch other than `main` only through a PR into `main`, and each
+  push to a PR cancels the run before it, which still bills the minutes it used. A
+  review needs no PR, so finish review rounds on the pushed branch before opening the PR.
