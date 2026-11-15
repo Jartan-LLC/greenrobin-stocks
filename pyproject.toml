@@ -52,6 +52,14 @@ docs = [
     "furo>=2025.12.19",      # theme (CalVer — date floor, no semver major to cap)
 ]
 
+# The private index releases publish to (publish-pypi.yml). explicit: nothing resolves from it
+# unless a source names it, so the lock keeps every dependency on PyPI.
+[[tool.uv.index]]
+name = "greenseed"
+url = "https://pypi.greenseed.life/simple/"
+publish-url = "https://pypi.greenseed.life/"
+explicit = true
+
 [tool.hatch.version]
 path = "src/greenrobin_stocks/__init__.py"
 
