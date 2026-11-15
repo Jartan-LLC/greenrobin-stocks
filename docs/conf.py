@@ -26,6 +26,6 @@ napoleon_numpy_docstring = False
 myst_enable_extensions = ["colon_fence", "deflist", "tasklist"]
 myst_heading_anchors = 3  # `#section` links, as GitHub resolves them
 
-exclude_patterns = ["_build"]
+exclude_patterns = ["_build", "scaffold.md"]  # a maintainer page, read on GitHub
 
 html_theme = "furo"

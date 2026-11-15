@@ -31,6 +31,8 @@ dependencies = [
 
 [project.urls]
 "Bug Reports" = "https://github.com/Jartan-LLC/greenrobin-stocks/issues"
+Changelog = "https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CHANGELOG.md"
+Documentation = "https://jartan-llc.github.io/greenrobin-stocks/"
 Source = "https://github.com/Jartan-LLC/greenrobin-stocks"
 
 # Upper bounds stop at each tool's next breaking release, so Dependabot proposes

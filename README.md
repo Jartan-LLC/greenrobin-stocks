@@ -1,7 +1,7 @@
 # greenrobin-stocks
 
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Jartan-LLC/greenrobin-stocks/badge)](https://scorecard.dev/viewer/?uri=github.com/Jartan-LLC/greenrobin-stocks)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/LICENSE)
 [![Open in Dev Containers](https://img.shields.io/static/v1?label=Dev%20Containers&message=Open&color=blue)](https://vscode.dev/redirect?url=vscode://ms-vscode-remote.remote-containers/cloneInVolume?url=https://github.com/Jartan-LLC/greenrobin-stocks)
 
 Python library for the Robinhood API: login with multi-factor authentication, account,
@@ -10,7 +10,7 @@ market and crypto data, and stock, option and crypto orders.
 ## Installation
 
 Install greenrobin-stocks from the private `greenseed` index, as
-[Getting started](docs/getting-started.md) describes. Never run a bare
+[Getting started](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/getting-started.md) describes. Never run a bare
 `pip install greenrobin-stocks`: the name is unregistered on public PyPI.
 
 Requires Python 3.13 or later.
@@ -37,8 +37,8 @@ print(order["id"], order["state"])
 
 ## Documentation
 
-- [Documentation](docs/index.md): getting started and the API reference. `make docs`
+- [Documentation](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/index.md): getting started and the API reference. `make docs`
   builds the site into `docs/_build/html`.
-- [CONTRIBUTING.md](CONTRIBUTING.md): setup and the checks a change must pass.
-- [CHANGELOG.md](CHANGELOG.md): what changes in each release, and what to change when
+- [CONTRIBUTING.md](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CONTRIBUTING.md): setup and the checks a change must pass.
+- [CHANGELOG.md](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CHANGELOG.md): what changes in each release, and what to change when
   upgrading.

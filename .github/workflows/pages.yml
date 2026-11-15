@@ -1,0 +1,87 @@
+# Deploys the Sphinx docs to GitHub Pages. ci.yml's docs job already checks the docs build
+# on every PR; this only publishes. A Pages site is public even from a private repo, so
+# nothing is built or deployed until the repo is public.
+name: Deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# Each deploy replaces the whole site.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # The same visibility check as scorecard.yml's, so both gate on the repo going public the
+  # same way.
+  visibility:
+    name: Check repo visibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {} # gh needs only metadata:read, always granted to GITHUB_TOKEN
+    outputs:
+      public: ${{ steps.check.outputs.public }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          visibility="$(gh api "repos/$GITHUB_REPOSITORY" --jq '.visibility')" || true
+          case "$visibility" in
+            public) echo "public=true" >> "$GITHUB_OUTPUT" ;;
+            private|internal) echo "public=false" >> "$GITHUB_OUTPUT" ;; # intended clean skip, silent
+            *)
+              echo "::warning::Could not resolve repo visibility (got '$visibility') — Pages deploy skipped"
+              echo "public=false" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
+  # The docs toolchain comes from PyPI on every run, so it runs here, apart from the job
+  # that can write to Pages.
+  docs:
+    needs: visibility
+    if: needs.visibility.outputs.public == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      # No cache on the deploy path: zizmor's cache-poisoning audit reads the literal.
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version-file: ci/requirements.txt
+          enable-cache: false
+          activate-environment: true
+
+      - run: uv sync --locked --all-groups
+      - run: sphinx-build -W -b html docs docs/_build/html
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: docs/_build/html
+
+  deploy:
+    needs: docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5.0.0
