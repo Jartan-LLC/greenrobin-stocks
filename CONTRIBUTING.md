@@ -2,6 +2,9 @@
 
 ## Setup
 
+Without write access to the repository, fork it and clone your fork. Make your change on
+a branch of the fork, then open a pull request against `main`.
+
 ```bash
 make install
 ```
@@ -12,7 +15,7 @@ environment themselves; activate `.venv` only if you want `pytest` directly on y
 shell's PATH.
 
 Creating the dev container (`.devcontainer/`) runs `make install`, and the container has
-Python 3.13 and uv.
+Python 3.13, uv and the GitHub CLI.
 
 Requires Python 3.13+ and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 `make lint` runs the [pre-commit](https://pre-commit.com/) hooks; some need
@@ -30,9 +33,15 @@ the unit suite, `uv build`, `twine check` and the Sphinx build of `docs/` (`make
 It also runs the dependency audit, which is advisory. CI alone runs the tests on each
 supported Python and builds the dev container when a change touches its inputs.
 
-`make check` doesn't run the integration tests: they log in to a real Robinhood account,
-so they run by hand (`make test-integration`), only when the maintainer asks. They read
-their credentials from `.env`; copy [`.env.example`](.env.example) to start it.
+`make check` doesn't run the integration tests: they log in to a real Robinhood account.
+A PR doesn't need them run; a maintainer runs them (`make test-integration`) when a change
+calls for it. They read their credentials from `.env`; copy [`.env.example`](.env.example)
+to start it. `.gitignore` keeps `.env` out of commits.
+
+Don't run them, or any call that places, changes or cancels an order or moves money,
+against a live account unless a maintainer asks you to: those calls act on the account you
+log in to. Test such calls with the unit suite, which answers every request from mocked
+Robinhood endpoints.
 
 ## Conventions
 
@@ -45,6 +54,8 @@ their credentials from `.env`; copy [`.env.example`](.env.example) to start it.
 - User-facing changes go in `CHANGELOG.md` under `## [Unreleased]`.
 - `>>>` examples in docstrings run as tests, so keep them executable and their
   expected output exact — the suite fails when one drifts from the code.
+- Tests and fixtures hold no real account data: make up every token, password, account
+  number and ID, as `tests/conftest.py` does.
 - Report security issues privately via [SECURITY.md](.github/SECURITY.md), not a public issue.
 
 ## Maintaining
