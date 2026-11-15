@@ -136,17 +136,7 @@ markers = [
 ]
 
 [tool.pyright]
-include = [
-    "src/greenrobin_stocks/globals.py",
-    "src/greenrobin_stocks/helper.py",
-    "src/greenrobin_stocks/urls.py",
-    "src/greenrobin_stocks/authentication.py",
-    "src/greenrobin_stocks/profiles.py",
-    "src/greenrobin_stocks/stocks.py",
-    "src/greenrobin_stocks/crypto.py",
-    "src/greenrobin_stocks/orders.py",
-    "src/greenrobin_stocks/options.py",
-]
+include = ["src", "tests", "conftest.py", "ci"]
 # The supported floor (requires-python).
 pythonVersion = "3.13"
 # "strict" is the most thorough; drop to "standard" (pyright's default) if

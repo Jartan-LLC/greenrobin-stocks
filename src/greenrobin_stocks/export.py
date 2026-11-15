@@ -2,6 +2,7 @@
 
 from csv import writer
 from datetime import datetime
+from os import PathLike
 from pathlib import Path
 
 from greenrobin_stocks.crypto import get_crypto_quote_from_id
@@ -14,7 +15,7 @@ from greenrobin_stocks.orders import (
 from greenrobin_stocks.stocks import get_symbol_by_url
 
 
-def fix_file_extension(file_name):
+def fix_file_extension(file_name: str | PathLike[str]) -> Path:
     """Gives a file name the .csv suffix.
 
     Args:
@@ -29,7 +30,9 @@ def fix_file_extension(file_name):
     return path.resolve()
 
 
-def create_absolute_csv(dir_path, file_name, order_type):
+def create_absolute_csv(
+    dir_path: str | PathLike[str], file_name: str | PathLike[str] | None, order_type: str
+) -> Path:
     """Creates the path of a CSV file from a directory and a file name.
 
     Args:
@@ -53,7 +56,11 @@ def create_absolute_csv(dir_path, file_name, order_type):
 
 
 @login_required
-def export_completed_stock_orders(dir_path, file_name=None, account_number=None):
+def export_completed_stock_orders(
+    dir_path: str | PathLike[str],
+    file_name: str | PathLike[str] | None = None,
+    account_number: str | None = None,
+) -> None:
     """Writes all completed stock orders to a CSV file.
 
     A cancelled order that was partly executed is written as one row per execution.
@@ -103,7 +110,9 @@ def export_completed_stock_orders(dir_path, file_name=None, account_number=None)
 
 
 @login_required
-def export_completed_crypto_orders(dir_path, file_name=None):
+def export_completed_crypto_orders(
+    dir_path: str | PathLike[str], file_name: str | PathLike[str] | None = None
+) -> None:
     """Writes all completed crypto orders to a CSV file.
 
     Args:
@@ -139,7 +148,9 @@ def export_completed_crypto_orders(dir_path, file_name=None):
 
 
 @login_required
-def export_completed_option_orders(dir_path, file_name=None):
+def export_completed_option_orders(
+    dir_path: str | PathLike[str], file_name: str | PathLike[str] | None = None
+) -> None:
     """Writes all completed option orders to a CSV file, one row per leg.
 
     Args:
@@ -171,6 +182,10 @@ def export_completed_option_orders(dir_path, file_name=None):
             if order["state"] == "filled":
                 for leg in order["legs"]:
                     instrument_data = request_get(leg["option"])
+                    if instrument_data is None:
+                        # The TypeError that indexing None raised; #6 changes how a failed
+                        # request reports.
+                        raise TypeError("the option instrument request returned no data")
                     csv_writer.writerow(
                         [
                             order["chain_symbol"],

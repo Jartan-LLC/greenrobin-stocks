@@ -11,7 +11,7 @@ import greenrobin_stocks as r
 pytestmark = pytest.mark.integration
 
 
-def third_friday(year, month, day):
+def third_friday(year: int, month: int, day: int) -> datetime.date:
     """Return datetime.date for monthly option expiration given year and
     month
     """
@@ -34,8 +34,10 @@ def third_friday(year, month, day):
     return third
 
 
-def round_up_price(ticker, multiplier):
-    price = float(r.get_latest_price(ticker)[0])
+def round_up_price(ticker: str, multiplier: float) -> float:
+    latest = r.get_latest_price(ticker)[0]
+    assert latest is not None
+    price = float(latest)
     num = price + (multiplier - 1)
     return num - (num % multiplier)
 
@@ -68,6 +70,7 @@ class TestStocks:
         quote = r.get_quotes(self.single_stock, info=None)
         assert len(quote) == 1
         quote = quote[0]
+        assert quote is not None
         assert quote["symbol"] == self.single_stock
         assert "ask_price" in quote
         assert "ask_size" in quote
@@ -93,6 +96,7 @@ class TestStocks:
     def test_fundamentals(self):
         quote = r.get_fundamentals(self.single_stock, info=None)
         assert len(quote) == 1
+        assert quote[0] is not None
         assert quote[0]["symbol"] == self.single_stock
         quote = quote[0]
         assert "open" in quote
@@ -162,6 +166,7 @@ class TestStocks:
 
     def test_instrument_id(self):
         quote = r.get_instrument_by_url(self.instrument)
+        assert quote is not None
         assert quote["symbol"] == self.single_stock
         assert "id" in quote
         assert "url" in quote
@@ -226,8 +231,10 @@ class TestStocks:
 
     def test_events(self):
         event = r.get_events(self.single_stock)
+        assert event is not None
         assert len(event) == 0
         event = r.get_events(self.event_stock)
+        assert event is not None
         assert len(event) != 0
         event = event[0]
         assert "account" in event
@@ -248,7 +255,9 @@ class TestStocks:
         assert "updated_at" in event
 
     def test_earning(self):
-        earnings = r.get_earnings(self.single_stock)[0]
+        all_earnings = r.get_earnings(self.single_stock)
+        assert all_earnings is not None
+        earnings = all_earnings[0]
         assert earnings["symbol"] == self.single_stock
         assert "symbol" in earnings
         assert "instrument" in earnings
@@ -258,10 +267,13 @@ class TestStocks:
         assert "report" in earnings
         assert "call" in earnings
         fake_earnings = r.get_earnings(self.fake_stock)
+        assert fake_earnings is not None
         assert len(fake_earnings) == 0
 
     def test_news(self):
-        news = r.get_news(self.single_stock)[0]
+        all_news = r.get_news(self.single_stock)
+        assert all_news is not None
+        news = all_news[0]
         assert "author" in news
         assert "num_clicks" in news
         assert "preview_image_url" in news
@@ -277,12 +289,16 @@ class TestStocks:
         assert "preview_text" in news
         assert "currency_id" in news
         fake_news = r.get_news(self.fake_stock)
+        assert fake_news is not None
         assert len(fake_news) == 0
 
     def test_split(self):
-        split = r.get_splits(self.single_stock)[0]
+        all_splits = r.get_splits(self.single_stock)
+        assert all_splits is not None
+        split = all_splits[0]
         assert split["instrument"] == self.instrument
         fake_split = r.get_splits(self.fake_stock)
+        assert fake_split is not None
         assert len(fake_split) == 0
 
     def test_stock_historicals(self):
@@ -352,6 +368,7 @@ class TestCrypto:
 
     def test_crypto_info(self):
         crypto = r.get_crypto_info(self.bitcoin, info=None)
+        assert crypto is not None
         assert "asset_currency" in crypto
         assert "display_only" in crypto
         assert "id" in crypto
@@ -368,6 +385,7 @@ class TestCrypto:
 
     def test_crypto_quote(self):
         crypto = r.get_crypto_quote(self.bitcoin, info=None)
+        assert crypto is not None
         assert "ask_price" in crypto
         assert "bid_price" in crypto
         assert "mark_price" in crypto
@@ -386,6 +404,7 @@ class TestCrypto:
         crypto = r.get_crypto_historicals(self.bitcoin, "day", "week", "24_7", info=None)
         assert len(crypto) == 7
         first_point = crypto[0]
+        assert first_point is not None
         # check keys
         assert "begins_at" in first_point
         assert "open_price" in first_point
@@ -424,6 +443,7 @@ class TestOptions:
     def test_find_tradable_options(self):
         info = r.find_options_by_expiration(self.symbol, self.expiration_date)
         first = info[0]
+        assert first is not None
         assert first["expiration_date"] == self.expiration_date
         assert len(info) > 50
         info = r.find_options_by_expiration(self.symbol, self.expiration_date, info="strike_price")
@@ -439,6 +459,7 @@ class TestOptions:
         info = r.find_options_by_strike(self.symbol, self.strike)
         assert len(info) >= 24
         info = r.find_options_by_strike(self.symbol, self.strike, "call")
+        assert info[0] is not None
         assert info[0]["type"] == "call"
         info = r.find_options_by_strike(self.symbol, self.strike, info="expiration_date")
         assert len(set(info)) > 1
@@ -450,12 +471,14 @@ class TestOptions:
             self.symbol, self.expiration_date, self.strike
         )
         assert len(info) == 2
+        assert info[0] is not None
         assert info[0]["expiration_date"] == self.expiration_date
         assert float(info[0]["strike_price"]) == self.strike
         info = r.find_options_by_expiration_and_strike(
             self.symbol, self.expiration_date, self.strike, "call"
         )
         assert len(info) == 1
+        assert info[0] is not None
         assert info[0]["type"] == "call"
 
 
@@ -521,6 +544,7 @@ class TestMarkets:
         movers = r.get_top_movers_sp500("up")
         assert movers
         first = movers[0]
+        assert first is not None
         assert "instrument_url" in first
         assert "symbol" in first
         assert "updated_at" in first
@@ -533,12 +557,14 @@ class TestMarkets:
         movers = r.get_top_movers_sp500("down")
         assert movers
         first = movers[0]
+        assert first is not None
         assert float(first["price_movement"]["market_hours_last_movement_pct"]) < 0
 
     def test_get_all_stocks_from_market_tag(self):
         movers = r.get_all_stocks_from_market_tag("technology")
         assert movers
         first = movers[0]
+        assert first is not None
         assert "ask_price" in first
         assert "ask_size" in first
         assert "bid_price" in first
@@ -572,6 +598,7 @@ class TestMarkets:
 
     def test_get_market_today_hours(self):
         market = r.get_market_today_hours(self.nyse)
+        assert market is not None
         assert "date" in market
         assert "is_open" in market
         assert "opens_at" in market
@@ -583,6 +610,7 @@ class TestMarkets:
 
     def test_get_market_next_open_hours(self):
         market = r.get_market_next_open_hours(self.amex)
+        assert market is not None
         assert "date" in market
         assert "is_open" in market
         assert "opens_at" in market
@@ -594,6 +622,7 @@ class TestMarkets:
 
     def test_get_market_next_open_hours_after_date(self):
         market = r.get_market_next_open_hours_after_date(self.nasdaq, self.today)
+        assert market is not None
         assert "date" in market
         assert "is_open" in market
         assert "opens_at" in market
@@ -605,6 +634,7 @@ class TestMarkets:
 
     def test_get_market_hours(self):
         market = r.get_market_hours(self.nasdaq, self.today)
+        assert market is not None
         assert "date" in market
         assert "is_open" in market
         assert "opens_at" in market
@@ -831,7 +861,7 @@ class TestOrders:
         r.login(os.environ["robin_username"], os.environ["robin_password"], mfa_code=totp)
 
     def test_find_stock_orders(self):
-        def is_float(f):
+        def is_float(f: str) -> bool:
             try:
                 float(f)
                 return True
@@ -842,6 +872,7 @@ class TestOrders:
         assert order_history
 
         for order in order_history:
+            assert order is not None
             assert is_float(order["quantity"])
             assert is_float(order["cumulative_quantity"])
             if order["state"] == "filled":
@@ -855,7 +886,7 @@ class TestAccountInformation:
         r.login(os.environ["robin_username"], os.environ["robin_password"], mfa_code=totp)
 
     def test_get_stock_loan_payments(self):
-        def is_float(f):
+        def is_float(f: str) -> bool:
             try:
                 float(f)
                 return True
@@ -871,7 +902,7 @@ class TestAccountInformation:
             assert "description" in payment
 
     def test_get_interest_payments(self):
-        def is_float(f):
+        def is_float(f: str) -> bool:
             try:
                 float(f)
                 return True

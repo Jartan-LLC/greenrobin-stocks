@@ -4,6 +4,8 @@ Failed requests return ``None`` or ``[None]`` instead of raising: issue #6 chang
 later, and these tests change with it.
 """
 
+from typing import Any
+
 import pytest
 import requests
 import responses
@@ -11,6 +13,7 @@ from responses import matchers
 
 from greenrobin_stocks import helper
 from greenrobin_stocks.globals import SESSION
+from greenrobin_stocks.helper import DataType
 from tests.conftest import API, CHAIN_ID, EXPIRATION, INSTRUMENT_ID, OPTION_ID, SYMBOL, posts
 
 pytestmark = pytest.mark.unit
@@ -83,7 +86,7 @@ def test_get_indexzero_without_a_first_result_returns_none(
 )
 @pytest.mark.parametrize("failure", ["http-error", "not-json"])
 def test_get_failure_returns_the_modes_empty_value(
-    data_type: str, empty: object, failure: str, http: responses.RequestsMock
+    data_type: DataType, empty: object, failure: str, http: responses.RequestsMock
 ):
     if failure == "http-error":
         http.get(URL, status=404, json={"detail": "Not found."})
@@ -194,13 +197,13 @@ def test_delete_returns_none_on_an_http_error(http: responses.RequestsMock):
         ({"x": 1}, None, {"x": 1}),
     ],
 )
-def test_filter_data(data: object, info: str | None, expected: object):
+def test_filter_data(data: Any, info: str | None, expected: object):
     assert helper.filter_data(data, info) == expected
 
 
 @pytest.mark.parametrize("data", ["text", 42, ("x",)], ids=["str", "int", "tuple"])
 def test_filter_data_of_other_data_logs_the_key_error_and_returns_none(
-    data: object, caplog: pytest.LogCaptureFixture
+    data: Any, caplog: pytest.LogCaptureFixture
 ):
     assert helper.filter_data(data, "x") is None
     assert caplog.messages == ['Error: The keyword "x" is not a key in the dictionary.']
@@ -220,7 +223,7 @@ def test_filter_data_of_other_data_logs_the_key_error_and_returns_none(
         (42, []),
     ],
 )
-def test_inputs_to_set(symbols: object, expected: list[str]):
+def test_inputs_to_set(symbols: Any, expected: list[str]):
     assert helper.inputs_to_set(symbols) == expected
 
 
@@ -237,7 +240,7 @@ def test_inputs_to_set(symbols: object, expected: list[str]):
         (123.456, 123.46),
     ],
 )
-def test_round_price(price: object, expected: float):
+def test_round_price(price: float | str, expected: float):
     assert helper.round_price(price) == expected
 
 
@@ -275,7 +278,8 @@ def test_id_for_stock_of_an_unknown_symbol_is_none(http: responses.RequestsMock)
 
 
 def test_id_for_stock_of_a_non_string_is_none_without_a_request(http: responses.RequestsMock):
-    assert helper.id_for_stock(42) is None
+    not_a_string: Any = 42
+    assert helper.id_for_stock(not_a_string) is None
     assert len(http.calls) == 0
 
 

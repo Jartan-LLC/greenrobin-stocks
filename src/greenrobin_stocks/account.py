@@ -1,12 +1,15 @@
 """Contains functions for getting information related to the user account."""
 
 import logging
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Any, overload
 from uuid import uuid4
 
 import requests
 
 from greenrobin_stocks.helper import (
+    JSONObject,
     filter_data,
     id_for_stock,
     inputs_to_set,
@@ -48,8 +51,12 @@ from greenrobin_stocks.urls import (
 logger = logging.getLogger(__name__)
 
 
+@overload
+def load_phoenix_account(info: None = None) -> JSONObject | None: ...
+@overload
+def load_phoenix_account(info: str) -> Any: ...
 @login_required
-def load_phoenix_account(info=None):
+def load_phoenix_account(info: str | None = None) -> Any:
     """Returns unified information about your account.
 
     Args:
@@ -76,8 +83,26 @@ def load_phoenix_account(info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_historical_portfolio(
+    interval: str | None = None,
+    span: str = "week",
+    bounds: str = "regular",
+    info: None = None,
+) -> JSONObject | list[None] | None: ...
+@overload
+def get_historical_portfolio(interval: str | None, span: str, bounds: str, info: str) -> Any: ...
+@overload
+def get_historical_portfolio(
+    interval: str | None = None, span: str = "week", bounds: str = "regular", *, info: str
+) -> Any: ...
 @login_required
-def get_historical_portfolio(interval=None, span="week", bounds="regular", info=None):
+def get_historical_portfolio(
+    interval: str | None = None,
+    span: str = "week",
+    bounds: str = "regular",
+    info: str | None = None,
+) -> Any:
     """Returns the historical values of the account's portfolio.
 
     Args:
@@ -121,8 +146,12 @@ def get_historical_portfolio(interval=None, span="week", bounds="regular", info=
     return filter_data(data, info)
 
 
+@overload
+def get_all_positions(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_all_positions(info: str) -> list[Any]: ...
 @login_required
-def get_all_positions(info=None):
+def get_all_positions(info: str | None = None) -> Any:
     """Returns a list containing every position ever traded.
 
     Args:
@@ -145,8 +174,16 @@ def get_all_positions(info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_open_stock_positions(
+    account_number: str | None = None, info: None = None
+) -> list[JSONObject]: ...
+@overload
+def get_open_stock_positions(account_number: str | None, info: str) -> list[Any]: ...
+@overload
+def get_open_stock_positions(account_number: str | None = None, *, info: str) -> list[Any]: ...
 @login_required
-def get_open_stock_positions(account_number=None, info=None):
+def get_open_stock_positions(account_number: str | None = None, info: str | None = None) -> Any:
     """Returns a list of stocks that are currently held.
 
     Args:
@@ -172,8 +209,12 @@ def get_open_stock_positions(account_number=None, info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_dividends(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_dividends(info: str) -> list[Any]: ...
 @login_required
-def get_dividends(info=None):
+def get_dividends(info: str | None = None) -> Any:
     """Returns a list of dividend transactions.
 
     Each one includes information such as the percentage rate, amount, shares of held
@@ -197,7 +238,7 @@ def get_dividends(info=None):
 
 
 @login_required
-def get_total_dividends():
+def get_total_dividends() -> float:
     """Returns the total amount of dividends paid or reinvested to the account.
 
     Returns:
@@ -208,6 +249,9 @@ def get_total_dividends():
 
     dividend_total = 0
     for item in data:
+        if item is None:
+            # The TypeError that indexing None raised; #6 changes how a failed request reports.
+            raise TypeError("the dividends request returned no data")
         dividend_total += (
             float(item["amount"])
             if (item["state"] == "paid" or item["state"] == "reinvested")
@@ -217,7 +261,9 @@ def get_total_dividends():
 
 
 @login_required
-def get_dividends_by_instrument(instrument, dividend_data):
+def get_dividends_by_instrument(
+    instrument: str, dividend_data: Iterable[JSONObject]
+) -> dict[str, str] | None:
     """Returns a stock's dividend figures from the account's dividend data.
 
     Args:
@@ -235,7 +281,9 @@ def get_dividends_by_instrument(instrument, dividend_data):
     """
     # global dividend_data
     try:
-        data = list(filter(lambda x: x["instrument"] == instrument, dividend_data))
+        data: list[JSONObject] = list(
+            filter(lambda x: x["instrument"] == instrument, dividend_data)
+        )
 
         dividend = float(data[0]["rate"])
         total_dividends = float(data[0]["amount"])
@@ -250,8 +298,12 @@ def get_dividends_by_instrument(instrument, dividend_data):
         pass
 
 
+@overload
+def get_notifications(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_notifications(info: str) -> list[Any]: ...
 @login_required
-def get_notifications(info=None):
+def get_notifications(info: str | None = None) -> Any:
     """Returns a list of notifications.
 
     Args:
@@ -268,7 +320,7 @@ def get_notifications(info=None):
 
 
 @login_required
-def get_latest_notification():
+def get_latest_notification() -> JSONObject | None:
     """Returns the time of the latest notification.
 
     Returns:
@@ -278,8 +330,12 @@ def get_latest_notification():
     return request_get(url)
 
 
+@overload
+def get_wire_transfers(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_wire_transfers(info: str) -> list[Any]: ...
 @login_required
-def get_wire_transfers(info=None):
+def get_wire_transfers(info: str | None = None) -> Any:
     """Returns a list of wire transfers.
 
     Args:
@@ -295,7 +351,7 @@ def get_wire_transfers(info=None):
 
 
 @login_required
-def get_margin_calls(symbol=None):
+def get_margin_calls(symbol: str | None = None) -> list[JSONObject] | list[None] | None:
     """Returns either all margin calls or margin calls for a specific stock.
 
     Args:
@@ -311,7 +367,7 @@ def get_margin_calls(symbol=None):
         except AttributeError as message:
             logger.info("%s", message)
             return None
-        payload = {"equity_instrument_id", id_for_stock(symbol)}
+        payload = {"equity_instrument_id": id_for_stock(symbol)}
         data = request_get(url, "results", payload)
     else:
         data = request_get(url, "results")
@@ -319,8 +375,18 @@ def get_margin_calls(symbol=None):
     return data
 
 
+@overload
+def withdrawl_funds_to_bank_account(
+    ach_relationship: str, amount: float | str, info: None = None
+) -> JSONObject | None: ...
+@overload
+def withdrawl_funds_to_bank_account(
+    ach_relationship: str, amount: float | str, info: str
+) -> Any: ...
 @login_required
-def withdrawl_funds_to_bank_account(ach_relationship, amount, info=None):
+def withdrawl_funds_to_bank_account(
+    ach_relationship: str, amount: float | str, info: str | None = None
+) -> Any:
     """Submits a post request to withdraw a certain amount of money to a bank account.
 
     Args:
@@ -342,8 +408,18 @@ def withdrawl_funds_to_bank_account(ach_relationship, amount, info=None):
     return filter_data(data, info)
 
 
+@overload
+def deposit_funds_to_robinhood_account(
+    ach_relationship: str, amount: float | str, info: None = None
+) -> JSONObject | None: ...
+@overload
+def deposit_funds_to_robinhood_account(
+    ach_relationship: str, amount: float | str, info: str
+) -> Any: ...
 @login_required
-def deposit_funds_to_robinhood_account(ach_relationship, amount, info=None):
+def deposit_funds_to_robinhood_account(
+    ach_relationship: str, amount: float | str, info: str | None = None
+) -> Any:
     """Submits a post request to deposit a certain amount of money from a bank account to Robinhood.
 
     Args:
@@ -365,8 +441,12 @@ def deposit_funds_to_robinhood_account(ach_relationship, amount, info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_linked_bank_accounts(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_linked_bank_accounts(info: str) -> list[Any]: ...
 @login_required
-def get_linked_bank_accounts(info=None):
+def get_linked_bank_accounts(info: str | None = None) -> Any:
     """Returns all linked bank accounts.
 
     Args:
@@ -380,8 +460,12 @@ def get_linked_bank_accounts(info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_bank_account_info(bank_id: str, info: None = None) -> JSONObject | None: ...
+@overload
+def get_bank_account_info(bank_id: str, info: str) -> Any: ...
 @login_required
-def get_bank_account_info(bank_id, info=None):
+def get_bank_account_info(bank_id: str, info: str | None = None) -> Any:
     """Returns a single dictionary of bank information.
 
     Args:
@@ -398,7 +482,7 @@ def get_bank_account_info(bank_id, info=None):
 
 
 @login_required
-def unlink_bank_account(bank_id):
+def unlink_bank_account(bank_id: str) -> JSONObject | None:
     """Unlinks a bank account.
 
     Args:
@@ -411,8 +495,14 @@ def unlink_bank_account(bank_id):
     return request_post(url)
 
 
+@overload
+def get_bank_transfers(direction: str | None = None, info: None = None) -> list[JSONObject]: ...
+@overload
+def get_bank_transfers(direction: str | None, info: str) -> list[Any]: ...
+@overload
+def get_bank_transfers(direction: str | None = None, *, info: str) -> list[Any]: ...
 @login_required
-def get_bank_transfers(direction=None, info=None):
+def get_bank_transfers(direction: str | None = None, info: str | None = None) -> Any:
     """Returns all bank transfers made for the account.
 
     Args:
@@ -431,8 +521,12 @@ def get_bank_transfers(direction=None, info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_unified_transfers(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_unified_transfers(info: str) -> list[Any]: ...
 @login_required
-def get_unified_transfers(info=None):
+def get_unified_transfers(info: str | None = None) -> Any:
     """Returns all transfers made for the account.
 
     Args:
@@ -447,8 +541,12 @@ def get_unified_transfers(info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_card_transactions(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_card_transactions(info: str) -> list[Any]: ...
 @login_required
-def get_card_transactions(info=None):
+def get_card_transactions(info: str | None = None) -> Any:
     """Returns all debit card transactions made on the account.
 
     Args:
@@ -468,8 +566,12 @@ def get_card_transactions(info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_stock_loan_payments(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_stock_loan_payments(info: str) -> list[Any]: ...
 @login_required
-def get_stock_loan_payments(info=None):
+def get_stock_loan_payments(info: str | None = None) -> Any:
     """Returns a list of loan payments.
 
     Args:
@@ -484,8 +586,12 @@ def get_stock_loan_payments(info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_interest_payments(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_interest_payments(info: str) -> list[Any]: ...
 @login_required
-def get_interest_payments(info=None):
+def get_interest_payments(info: str | None = None) -> Any:
     """Returns a list of interest payments.
 
     Args:
@@ -500,8 +606,12 @@ def get_interest_payments(info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_margin_interest(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_margin_interest(info: str) -> list[Any]: ...
 @login_required
-def get_margin_interest(info=None):
+def get_margin_interest(info: str | None = None) -> Any:
     """Returns a list of margin interest.
 
     Args:
@@ -516,8 +626,12 @@ def get_margin_interest(info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_subscription_fees(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_subscription_fees(info: str) -> list[Any]: ...
 @login_required
-def get_subscription_fees(info=None):
+def get_subscription_fees(info: str | None = None) -> Any:
     """Returns a list of subscription fees.
 
     Args:
@@ -532,8 +646,12 @@ def get_subscription_fees(info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_referrals(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_referrals(info: str) -> list[Any]: ...
 @login_required
-def get_referrals(info=None):
+def get_referrals(info: str | None = None) -> Any:
     """Returns a list of referrals.
 
     Args:
@@ -548,8 +666,12 @@ def get_referrals(info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_day_trades(info: None = None) -> JSONObject | None: ...
+@overload
+def get_day_trades(info: str) -> Any: ...
 @login_required
-def get_day_trades(info=None):
+def get_day_trades(info: str | None = None) -> Any:
     """Returns recent day trades.
 
     Args:
@@ -565,8 +687,12 @@ def get_day_trades(info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_documents(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_documents(info: str) -> list[Any]: ...
 @login_required
-def get_documents(info=None):
+def get_documents(info: str | None = None) -> Any:
     """Returns a list of documents that have been released by Robinhood to the account.
 
     Args:
@@ -583,7 +709,9 @@ def get_documents(info=None):
 
 
 @login_required
-def download_document(url, name=None, dirpath=None):
+def download_document(
+    url: str, name: str | None = None, dirpath: str | None = None
+) -> requests.Response:
     """Downloads a document and saves it as a PDF.
 
     Args:
@@ -607,6 +735,9 @@ def download_document(url, name=None, dirpath=None):
     filename = Path(directory + name + " .pdf")
     filename.parent.mkdir(parents=True, exist_ok=True)
 
+    if data is None:
+        # The AttributeError that None.content raised; #6 changes how a failed request reports.
+        raise AttributeError("the document request returned no data")
     filename.write_bytes(data.content)
     logger.info("Done - Wrote file %s.pdf to %s", name, filename.resolve())
 
@@ -614,7 +745,9 @@ def download_document(url, name=None, dirpath=None):
 
 
 @login_required
-def download_all_documents(doctype=None, dirpath=None):
+def download_all_documents(
+    doctype: str | None = None, dirpath: str | None = None
+) -> list[JSONObject]:
     """Downloads all the documents associated with an account and saves each as a PDF.
 
     Each file is named from the document's creation date, type and ID:
@@ -658,8 +791,12 @@ def download_all_documents(doctype=None, dirpath=None):
     return documents
 
 
+@overload
+def get_all_watchlists(info: None = None) -> JSONObject | None: ...
+@overload
+def get_all_watchlists(info: str) -> Any: ...
 @login_required
-def get_all_watchlists(info=None):
+def get_all_watchlists(info: str | None = None) -> Any:
     """Returns all the watchlists that have been created.
 
     Everyone has a 'My First List' watchlist.
@@ -672,12 +809,18 @@ def get_all_watchlists(info=None):
         'display_name' and 'id'. If ``info`` is given, the value of that key instead.
     """
     url = watchlists_url()
-    data = request_get(url, "result")
+    data = request_get(url, "regular")
     return filter_data(data, info)
 
 
+@overload
+def get_watchlist_by_name(name: str = "My First List", info: None = None) -> JSONObject | None: ...
+@overload
+def get_watchlist_by_name(name: str, info: str) -> Any: ...
+@overload
+def get_watchlist_by_name(name: str = "My First List", *, info: str) -> Any: ...
 @login_required
-def get_watchlist_by_name(name="My First List", info=None):
+def get_watchlist_by_name(name: str = "My First List", info: str | None = None) -> Any:
     """Returns a list of information related to the stocks in a single watchlist.
 
     Args:
@@ -690,18 +833,23 @@ def get_watchlist_by_name(name="My First List", info=None):
     """
     # Get id of requested watchlist
     all_watchlists = get_all_watchlists()
+    if all_watchlists is None:
+        # The TypeError that indexing None raised; #6 changes how a failed request reports.
+        raise TypeError("the watchlists request returned no data")
     watchlist_id = ""
     for wl in all_watchlists["results"]:
         if wl["display_name"] == name:
             watchlist_id = wl["id"]
 
     url = watchlists_url(name)
-    data = request_get(url, "list_id", {"list_id": watchlist_id})
+    data = request_get(url, "regular", {"list_id": watchlist_id})
     return filter_data(data, info)
 
 
 @login_required
-def post_symbols_to_watchlist(input_symbols, name="My First List"):
+def post_symbols_to_watchlist(
+    input_symbols: str | Iterable[str], name: str = "My First List"
+) -> list[JSONObject | None]:
     """Posts multiple stock tickers to a watchlist.
 
     Args:
@@ -713,9 +861,12 @@ def post_symbols_to_watchlist(input_symbols, name="My First List"):
     """
     symbols = inputs_to_set(input_symbols)
     ids = get_instruments_by_symbols(symbols, info="id")
-    data = []
+    data: list[JSONObject | None] = []
     # Get id of requested watchlist
     all_watchlists = get_all_watchlists()
+    if all_watchlists is None:
+        # The TypeError that indexing None raised; #6 changes how a failed request reports.
+        raise TypeError("the watchlists request returned no data")
     watchlist_id = ""
     for wl in all_watchlists["results"]:
         if wl["display_name"] == name:
@@ -734,7 +885,9 @@ def post_symbols_to_watchlist(input_symbols, name="My First List"):
 
 
 @login_required
-def delete_symbols_from_watchlist(input_symbols, name="My First List"):
+def delete_symbols_from_watchlist(
+    input_symbols: str | Iterable[str], name: str = "My First List"
+) -> list[JSONObject | None]:
     """Deletes multiple stock tickers from a watchlist.
 
     Args:
@@ -746,10 +899,13 @@ def delete_symbols_from_watchlist(input_symbols, name="My First List"):
     """
     symbols = inputs_to_set(input_symbols)
     ids = get_instruments_by_symbols(symbols, info="id")
-    data = []
+    data: list[JSONObject | None] = []
 
     # Get id of requested watchlist
     all_watchlists = get_all_watchlists()
+    if all_watchlists is None:
+        # The TypeError that indexing None raised; #6 changes how a failed request reports.
+        raise TypeError("the watchlists request returned no data")
     watchlist_id = ""
     for wl in all_watchlists["results"]:
         if wl["display_name"] == name:
@@ -768,7 +924,7 @@ def delete_symbols_from_watchlist(input_symbols, name="My First List"):
 
 
 @login_required
-def build_holdings(with_dividends=False):
+def build_holdings(with_dividends: bool = False) -> dict[str, dict[str, Any]]:  # noqa: PLR0912, PLR0915 -- a guard per failed request; split in the later refactor
     """Builds a dictionary of important information about the stocks and positions held.
 
     Args:
@@ -783,6 +939,7 @@ def build_holdings(with_dividends=False):
     portfolios_data = load_portfolio_profile()
     accounts_data = load_account_profile()
 
+    dividend_data: list[JSONObject] = []
     # user wants dividend information in their holdings
     if with_dividends is True:
         dividend_data = get_dividends()
@@ -801,7 +958,7 @@ def build_holdings(with_dividends=False):
         float(accounts_data["cash"]) + float(accounts_data["uncleared_deposits"])
     )
 
-    holdings = {}
+    holdings: dict[str, dict[str, Any]] = {}
     for item in positions_data:
         # It is possible for positions_data to be [None]
         if not item:
@@ -809,11 +966,17 @@ def build_holdings(with_dividends=False):
 
         try:
             instrument_data = get_instrument_by_url(item["instrument"])
+            if instrument_data is None:
+                # Skips the position, as the TypeError this None caused did; see #6.
+                continue
             symbol = instrument_data["symbol"]
             fundamental_data = get_fundamentals(symbol)[0]
 
             price = get_latest_price(instrument_data["symbol"])[0]
             quantity = item["quantity"]
+            if price is None:
+                # Skips the position, as the TypeError this None caused did; see #6.
+                continue
             equity = float(item["quantity"]) * float(price)
             equity_change = (float(quantity) * float(price)) - (
                 float(quantity) * float(item["average_buy_price"])
@@ -847,14 +1010,18 @@ def build_holdings(with_dividends=False):
             holdings[symbol].update({"type": instrument_data["type"]})
             holdings[symbol].update({"name": get_name_by_symbol(symbol)})
             holdings[symbol].update({"id": instrument_data["id"]})
+            if fundamental_data is None:
+                # Ends this holding here, as the TypeError this None caused did; see #6.
+                continue
             holdings[symbol].update({"pe_ratio": fundamental_data["pe_ratio"]})
             holdings[symbol].update({"percentage": f"{percentage:.2f}"})
 
             if with_dividends is True:
                 # dividend_data was retrieved earlier
-                holdings[symbol].update(
-                    get_dividends_by_instrument(item["instrument"], dividend_data)
-                )
+                dividends = get_dividends_by_instrument(item["instrument"], dividend_data)
+                # No dividend: update(None) raised a TypeError here, which ended the holding.
+                if dividends is not None:
+                    holdings[symbol].update(dividends)
 
         except (
             KeyError,
@@ -870,7 +1037,7 @@ def build_holdings(with_dividends=False):
 
 
 @login_required
-def build_user_profile(account_number=None):
+def build_user_profile(account_number: str | None = None) -> dict[str, Any]:
     """Builds a dictionary of important information about the user account.
 
     Args:
@@ -880,7 +1047,7 @@ def build_user_profile(account_number=None):
         A dictionary with the keys 'equity', 'extended_hours_equity', 'cash' and
         'dividend_total'.
     """
-    user = {}
+    user: dict[str, Any] = {}
 
     portfolios_data = load_portfolio_profile(account_number=account_number)
     accounts_data = load_account_profile(account_number=account_number)

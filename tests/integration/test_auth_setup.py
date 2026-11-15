@@ -8,6 +8,7 @@ import contextlib
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
 import pyotp
 import pytest
@@ -23,7 +24,7 @@ pytestmark = pytest.mark.integration
 ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
-def load_test_environment():
+def load_test_environment() -> dict[str, str] | None:
     """
     Load environment variables from .env file for testing.
 
@@ -41,8 +42,8 @@ def load_test_environment():
         "ROBINHOOD_CAPTCHA_TOKEN",  # reCAPTCHA token if needed
     ]
 
-    env_vars = {}
-    missing_vars = []
+    env_vars: dict[str, str] = {}
+    missing_vars: list[str] = []
 
     # Check for required variables
     for var in required_vars:
@@ -69,7 +70,7 @@ def load_test_environment():
     return env_vars
 
 
-def test_basic_connectivity():
+def test_basic_connectivity() -> bool:
     """
     Test basic connectivity to Robinhood API endpoints.
     """
@@ -85,7 +86,7 @@ def test_basic_connectivity():
         return False
 
 
-def test_login():  # noqa: PLR0911, PLR0912, PLR0915 -- interactive setup script, run by hand
+def test_login() -> bool:  # noqa: PLR0911, PLR0912, PLR0915 -- interactive setup script, run by hand
     """
     Test the Robinhood login functionality with environment variables.
 
@@ -105,7 +106,7 @@ def test_login():  # noqa: PLR0911, PLR0912, PLR0915 -- interactive setup script
 
     try:
         # Prepare login parameters
-        login_kwargs = {
+        login_kwargs: dict[str, Any] = {
             "username": env_vars["ROBINHOOD_USERNAME"],
             "password": env_vars["ROBINHOOD_PASSWORD"],
             "store_session": True,
@@ -179,7 +180,7 @@ def test_login():  # noqa: PLR0911, PLR0912, PLR0915 -- interactive setup script
             print("Logged out successfully")
 
 
-def create_sample_env_file():
+def create_sample_env_file() -> None:
     """
     Create a sample .env file with placeholder values.
     """
