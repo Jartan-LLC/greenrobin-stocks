@@ -52,3 +52,19 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 7
+
+  # Grouped by name, not update-types: with SHA-frozen revs an update-types group splits into
+  # one PR per hook (dependabot/dependabot-core#15266, open as of 2026-09-28).
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      hooks:
+        patterns:
+          - "*"
+    cooldown:
+      default-days: 7

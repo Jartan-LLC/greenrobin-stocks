@@ -1,5 +1,5 @@
 # Task runner for the local dev loop. Run `make` or `make help` to list targets.
-.PHONY: help install typecheck test test-integration check all
+.PHONY: help install lint fix typecheck test test-integration check all
 
 # Every target uses this checkout's .venv, which `make install` creates. It is put on
 # PATH unconditionally, so a recipe finds the tools the moment the .venv exists, even in
@@ -13,9 +13,22 @@ help:  ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-17s %s\n", $$1, $$2}'
 
 # --inexact keeps what the second step installs (the gate tools) across later syncs.
-install:  ## Install the project, its dev and docs groups, and the gate tools into .venv
+# pre-commit install refuses a checkout without git or with core.hooksPath set, which Liza
+# sets in task worktrees.
+install:  ## Install the project, its dev and docs groups, and the gate tools into .venv, then wire the pre-commit hook
 	uv sync --locked --all-groups --inexact
 	uv pip install --python .venv -r ci/requirements.txt
+	@if ! git rev-parse --git-dir >/dev/null 2>&1; then :; \
+	elif [ -n "$$(git config core.hooksPath)" ]; then echo "core.hooksPath is set; skipping pre-commit install"; \
+	else pre-commit install; fi
+
+lint:  ## Lint all files via pre-commit
+	pre-commit run --all-files
+
+# A hook run that rewrites files exits 1; the rerun passes unless a finding or error remains.
+fix:  ## Apply ruff's safe fixes and formatting via its pre-commit hooks (git-tracked files: `git add` new ones first)
+	pre-commit run ruff-check --all-files || pre-commit run ruff-check --all-files
+	pre-commit run ruff-format --all-files || pre-commit run ruff-format --all-files
 
 typecheck:  ## Static type check (pyright, strict)
 	pyright
@@ -26,8 +39,8 @@ test:  ## Run the unit suite (matches CI: excludes integration-marked tests)
 test-integration:  ## Run the live tests against a real Robinhood account, by hand only: make test-integration ARGS='-k TestStocks'
 	pytest -m integration $(ARGS)
 
-check:  ## Run CI's typecheck, test and build checks, and the advisory audit
-	$(MAKE) typecheck test
+check:  ## Run CI's lint, typecheck, test and build checks, and the advisory audit
+	$(MAKE) lint typecheck test
 	uv build
 	python -m twine check dist/*
 # Advisory, as in CI: known vulnerabilities are reported without failing the gate.

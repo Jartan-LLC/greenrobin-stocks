@@ -30,8 +30,8 @@ rules for every agent, and imports it for Claude Code; Liza agents also enforce 
 
 - Read README.md and relevant docs before modifying unfamiliar code.
 - Update docs and skills alongside code changes.
-- Write Google-style docstrings for public modules, classes, and functions (ruff `D`
-  rules) and full type annotations (enforced by pyright `strict`).
+- Write Google-style docstrings for public modules, classes, and functions (enforced by
+  ruff `D`) and full type annotations (enforced by pyright `strict`).
 - Keep `>>>` examples in those docstrings runnable — `make test` executes every one under
   `src/`, so a published example can't drift from its code.
 - Write plans to `.claude/workspace/` in the project root for non-trivial changes.
