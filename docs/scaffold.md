@@ -43,7 +43,8 @@ liza tui
 ```
 
 `--post-worktree-cmd` gives each task worktree its own `.venv`, which every `make` target
-there uses, and runs `make install` in it. Liza's
+there uses, and runs `make install` in it. That install skips the git hook: Liza sets the
+worktree's `core.hooksPath`, and `pre-commit install` refuses to run with it set. Liza's
 [Getting Started](https://github.com/liza-mas/liza/blob/main/GETTING_STARTED.md) covers
 the rest of the run: checkpoints, the operator session, logs.
 
@@ -54,6 +55,9 @@ job joins or leaves that gate through two entries in `check`, `needs` and the `r
 array, so a job you add goes in both. A step added to an existing job, such as
 another step in `python`, needs no `check` change.
 
+The `lint` job runs the pre-commit hooks in `.pre-commit-config.yaml` on every file, as
+`make lint` does.
+
 The `python` job runs pyright, builds and checks the package, and runs pip-audit, which is
 advisory: its failure doesn't fail the job, and adds a warning annotation naming pip-audit
 to the `python` check.
@@ -61,11 +65,11 @@ to the `python` check.
 The `test` job runs the unit suite, docstring examples included, on Python 3.13 and 3.14.
 No CI job runs the integration tests: they log in to a real Robinhood account.
 
-The `changes` job skips `python` and `test` when every changed file is Markdown or under
-`docs/`, `.claude/` or `.github/`. A change to `README.md`, `.github/workflows/ci.yml` or
-anything under `src/` or `tests/` always runs them. If a Python job comes to use a file in
-a skipped path, such as a local action under `.github/actions/`, add it to
-`_PYTHON_READS` in `ci/changes.py`.
+The `changes` job skips `python` and `test` when every changed file is Markdown,
+`.pre-commit-config.yaml`, or under `docs/`, `.claude/` or `.github/`. A change to
+`README.md`, `.github/workflows/ci.yml` or anything under `src/` or `tests/` always runs
+them. If a Python job comes to use a file in a skipped path, such as a local action under
+`.github/actions/`, add it to `_PYTHON_READS` in `ci/changes.py`.
 
 Three more workflows run outside the `check` gate:
 

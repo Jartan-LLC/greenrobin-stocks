@@ -1,8 +1,9 @@
 name: External Link Check
 
-# Weekly check for dead external links in Markdown. External rot is non-deterministic,
-# so broken links open (or update) one tracking issue instead of blocking, and a clean
-# run closes it. A lychee error fails the run and leaves the issue alone.
+# Weekly check for dead external links in Markdown. Internal/relative links are gated
+# at commit time by the lychee pre-commit hook; external rot is non-deterministic, so
+# broken links open (or update) one tracking issue instead of blocking, and a clean run
+# closes it. A lychee error fails the run and leaves the issue alone.
 
 on:
   schedule:

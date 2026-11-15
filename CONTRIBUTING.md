@@ -6,11 +6,15 @@
 make install
 ```
 
-`make install` installs the project's dependencies and the gate tools into `.venv`; rerun
-it after dependencies change. Make targets find the environment themselves; activate
-`.venv` only if you want `pytest` directly on your shell's PATH.
+`make install` installs the project's dependencies and the gate tools into `.venv`, and
+wires the pre-commit hook; rerun it after dependencies change. Make targets find the
+environment themselves; activate `.venv` only if you want `pytest` directly on your
+shell's PATH.
 
 Requires Python 3.13+ and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+`make lint` runs the [pre-commit](https://pre-commit.com/) hooks; some need
+Docker (actionlint, lychee) and Node (markdownlint). `make fix` applies ruff's safe
+fixes and formatting.
 
 ## Verify before opening a PR
 
@@ -18,9 +22,9 @@ Requires Python 3.13+ and [uv](https://docs.astral.sh/uv/getting-started/install
 make check
 ```
 
-Runs CI's typecheck, test and build checks: pyright, the unit suite, `uv build` and
-`twine check`. It also runs the dependency audit, which is advisory. CI alone runs the
-tests on each supported Python.
+Runs CI's lint, typecheck, test and build checks: the pre-commit hooks, pyright, the
+unit suite, `uv build` and `twine check`. It also runs the dependency audit, which is
+advisory. CI alone runs the tests on each supported Python.
 
 `make check` doesn't run the integration tests: they log in to a real Robinhood account,
 so they run by hand (`make test-integration`), only when the maintainer asks. They read

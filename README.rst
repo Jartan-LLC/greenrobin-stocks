@@ -4,7 +4,7 @@ Robin-Stocks API Library
 ========================
 This library provides a pure Python interface that interacts with the Robinhood API.
 The code is simple to use, easy to understand, and easy to modify.
-With this library, you can view information on stocks, options, and crypto-currencies in real-time, 
+With this library, you can view information on stocks, options, and crypto-currencies in real-time,
 create your own robo-investor or trading algorithm, and improve your programming skills.
 
 To join our Slack channel where you can discuss trading and coding, click the link https://join.slack.com/t/robin-stocks/shared_invite/zt-7up2htza-wNSil5YDa3zrAglFFSxRIA
@@ -67,7 +67,7 @@ and this will install whatever you changed in the local files. This will allow y
 List of Functions and Example Usage
 ===================================
 
-For a complete list of all Robinhood API functions and what the different parameters mean, 
+For a complete list of all Robinhood API functions and what the different parameters mean,
 go to `robin-stocks.com Robinhood Page <http://www.robin-stocks.com/en/latest/robinhood.html>`_. If you would like to
 see some example code and instructions on how to set up two-factor authorization for Robinhood,
 go to the `Robinhood Documentation`_.

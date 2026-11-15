@@ -19,7 +19,7 @@ A lot of times in C++ it can be confusing when trying to figure out if a functio
 defined in another object, or an alias for another function. In Python, it's a lot easier to see where a function comes from,
 but care must still be taken to make code as readable as possible. This is the reason why my code uses ``import robin_stocks.module as module`` instead of ``from module import *``.
 This means that calls to a function from the module must be written as ``module.function`` instead of the simply
-``function``. When viewing the code, it's easy to see which functions come from which modules. However users do not have to 
+``function``. When viewing the code, it's easy to see which functions come from which modules. However users do not have to
 explicity call functions because of the following reason...
 
 * Flat is better than nested

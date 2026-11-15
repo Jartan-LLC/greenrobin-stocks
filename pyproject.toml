@@ -154,3 +154,5 @@ reportUnnecessaryComparison = false
 # Skip generated/legal/vendored text. Add false positives via:
 #   ignore-words-list = "word1,word2"
 skip = "./.git,./.venv,./node_modules,./dist,./build,./docs/_build,*.egg-info,*.lock,*-lock.json,LICENSE*"
+# amountIn is order_crypto's former parameter name, which the changelog records.
+ignore-words-list = "amountin"
