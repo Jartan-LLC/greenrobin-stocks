@@ -89,13 +89,16 @@ uv's pin from it. Scheduled and manual runs run every job, so a `pyproject.toml`
 `uv.lock` change that breaks only the dev container build shows at the weekly run, not on
 its PR.
 
-Three more workflows run outside the `check` gate:
+These workflows run outside the `check` gate:
 
 - `dependency-audit.yml` runs pip-audit weekly on the environment the `python` job
   installs. Findings open or update one tracking issue, and a clean run closes it.
 - `external-link-check.yml` checks the links in Markdown files weekly with lychee, with
   exemptions in `.lycheeignore`. Broken links open or update one tracking issue, and a
   clean run closes it.
+- `scorecard.yml` runs the OpenSSF Scorecard on pushes to `main`, weekly and when branch
+  protection changes, and publishes the score the README badge shows. It skips the analysis
+  while the repository is private.
 - `dependabot-automerge.yml` approves each Dependabot PR for a minor or patch update and
   turns on GitHub's auto-merge for it, as a squash merge. The auto-merge step fails while
   the repository's settings disallow auto-merge; the PR then waits for a manual merge.
