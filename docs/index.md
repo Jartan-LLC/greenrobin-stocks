@@ -8,5 +8,4 @@ market and crypto data, and stock, option and crypto orders.
 
 getting-started
 reference
-scaffold
 ```

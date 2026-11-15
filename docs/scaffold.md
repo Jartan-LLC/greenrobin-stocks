@@ -49,6 +49,8 @@ These workflows run outside the `check` gate:
 - `scorecard.yml` runs the OpenSSF Scorecard on pushes to `main`, weekly and when branch
   protection changes, and publishes the score the README badge shows. It skips the analysis
   while the repository is private.
+- `pages.yml` builds the docs site on pushes to `main` and deploys it to GitHub Pages. It
+  skips both while the repository is private.
 - `dependabot-automerge.yml` approves each Dependabot PR for a minor or patch update and
   turns on GitHub's auto-merge for it, as a squash merge. The auto-merge step fails while
   the repository's settings disallow auto-merge; the PR then waits for a manual merge.
