@@ -1,0 +1,4 @@
+# Link patterns lychee skips (regex). Read by external-link-check.yml.
+
+# This repository is private, so its URLs answer an unauthenticated link check with 404.
+^https://github\.com/Jartan-LLC/greenrobin-stocks

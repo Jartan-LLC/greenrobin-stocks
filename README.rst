@@ -32,7 +32,7 @@ If you are contributing to this project and would like to use automatic testing 
 >>> pip install pytest
 >>> pip install pytest-dotenv
 
-You will also need to fill out all the fields in .test.env. I recommend that you rename the file as .env once you are done adding in all your personal information. After that, you can simply run:
+You will also need to copy .env.example to .env and fill it in. After that, you can simply run:
 
 >>> pytest
 
