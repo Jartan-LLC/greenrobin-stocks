@@ -6,6 +6,13 @@ template repository: it was ported from scaffold area by area rather than create
 
 ## Liza
 
+The dev container's `liza` Feature activates Liza in each clone when the container is
+created, and `liza-toolchain` adds its agent tools. To undo activation in a clone, run
+`liza-deactivate`; the next container create activates it again. To opt out of either
+Feature, follow the Removal steps on its page
+([liza](https://github.com/Jartan-LLC/enchantments/blob/main/src/liza/README.md),
+[liza-toolchain](https://github.com/Jartan-LLC/enchantments/blob/main/src/liza-toolchain/README.md)).
+
 `AGENTS.md` holds the instructions for every coding agent, and `CLAUDE.md` imports it for
 Claude Code. `AGENTS.md` in turn imports `GUARDRAILS.md`, the project rules in Liza's
 tiers. Agents write plans and scratch files to `.claude/workspace/`, which git ignores
@@ -14,12 +21,11 @@ runtime state (`.liza/`, `.worktrees/`, `.adversarial/`), the local contract lin
 `CLAUDE.local.md`, the provider key files and the indexes its git hooks regenerate after
 each commit.
 
-In a clone where Liza is active, each Claude session selects its mode at start; start a
-new session to switch.
+Each Claude session selects its mode at start; start a new session to switch.
 
 | Mode | For | Start it |
 |---|---|---|
-| Pairing | everyday work; you approve each step | open Claude in the clone |
+| Pairing | everyday work; you approve each step | open Claude in an activated clone |
 | Adversarial Pairing | one high-stakes change, reviewed by separate sessions | see below |
 | Multi-agent | a goal large enough to decompose and run unattended | see below |
 
@@ -73,6 +79,14 @@ The `changes` job skips `python` and `test` when every changed file is Markdown,
 `README.md`, `.github/workflows/ci.yml` or anything under `src/` or `tests/` always runs
 them. If a Python job comes to use a file in a skipped path, such as a local action under
 `.github/actions/`, add it to `_PYTHON_READS` in `ci/changes.py`.
+
+The `devcontainer` job builds the dev container and runs `.devcontainer/verify.sh` in it,
+which lists its checks. It runs only when a change touches one of the container's build
+inputs, which `_DEVCONTAINER_INPUTS` in `ci/changes.py` lists. `pyproject.toml` and
+`uv.lock` are not among them; `ci/requirements.txt` is, because `post-create.sh` reads
+uv's pin from it. Scheduled and manual runs run every job, so a `pyproject.toml` or
+`uv.lock` change that breaks only the dev container build shows at the weekly run, not on
+its PR.
 
 Three more workflows run outside the `check` gate:
 

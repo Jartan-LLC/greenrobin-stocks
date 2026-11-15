@@ -11,10 +11,13 @@ wires the pre-commit hook; rerun it after dependencies change. Make targets find
 environment themselves; activate `.venv` only if you want `pytest` directly on your
 shell's PATH.
 
+Creating the dev container (`.devcontainer/`) runs `make install`, and the container has
+Python 3.13 and uv.
+
 Requires Python 3.13+ and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 `make lint` runs the [pre-commit](https://pre-commit.com/) hooks; some need
-Docker (actionlint, lychee) and Node (markdownlint). `make fix` applies ruff's safe
-fixes and formatting.
+Docker (actionlint, lychee) and Node (markdownlint) — the devcontainer has both.
+`make fix` applies ruff's safe fixes and formatting.
 
 ## Verify before opening a PR
 
@@ -25,7 +28,7 @@ make check
 Runs CI's lint, typecheck, test, build and docs checks: the pre-commit hooks, pyright,
 the unit suite, `uv build`, `twine check` and the Sphinx build of `docs/` (`make docs`).
 It also runs the dependency audit, which is advisory. CI alone runs the tests on each
-supported Python.
+supported Python and builds the dev container when a change touches its inputs.
 
 `make check` doesn't run the integration tests: they log in to a real Robinhood account,
 so they run by hand (`make test-integration`), only when the maintainer asks. They read
