@@ -151,6 +151,29 @@ jobs:
 
       - run: pytest -m "not integration"
 
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version-file: ci/requirements.txt
+          enable-cache: true
+          activate-environment: true
+
+      # Install so the docs toolchain and the package's runtime deps are importable
+      # by autodoc.
+      - run: uv sync --locked --all-groups
+      - run: sphinx-build -W -b html docs docs/_build/html
+
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -172,12 +195,12 @@ jobs:
 
   check:
     if: always()
-    needs: [lint, python, test, changes]
+    needs: [lint, python, test, docs, changes]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
       - run: |
-          results=("${{ needs.lint.result }}" "${{ needs.python.result }}" "${{ needs.test.result }}" "${{ needs.changes.result }}")
+          results=("${{ needs.lint.result }}" "${{ needs.python.result }}" "${{ needs.test.result }}" "${{ needs.docs.result }}" "${{ needs.changes.result }}")
           for r in "${results[@]}"; do
             if [[ "$r" != "success" && "$r" != "skipped" ]]; then
               echo "Check failed: $r"
