@@ -1,6 +1,6 @@
 """Holds the session header and other global variables."""
+
 import sys
-import os
 
 from requests import Session
 
@@ -17,14 +17,14 @@ SESSION.headers = {
     "Origin": "https://robinhood.com",
     "Referer": "https://robinhood.com/",
     "Connection": "keep-alive",
-    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
 }
 
-#All print() statement direct their output to this stream
-#by default, we use stdout which is the existing behavior
-#but a client can change to any normal Python stream that
-#print() accepts.  Common options are
-#sys.stderr for standard error
-#open(os.devnull,"w") for dev null
-#io.StringIO() to go to a string for the client to inspect
-OUTPUT=sys.stdout
+# All print() statement direct their output to this stream
+# by default, we use stdout which is the existing behavior
+# but a client can change to any normal Python stream that
+# print() accepts.  Common options are
+# sys.stderr for standard error
+# open(os.devnull,"w") for dev null
+# io.StringIO() to go to a string for the client to inspect
+OUTPUT = sys.stdout
