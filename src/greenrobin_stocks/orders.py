@@ -1,11 +1,16 @@
 """Contains all functions for placing orders for stocks, options, and crypto."""
 
 import logging
+from collections.abc import Iterable, Mapping
 from datetime import datetime
+from typing import Any, overload
 from uuid import uuid4
+
+import requests
 
 from greenrobin_stocks.crypto import get_crypto_id, get_crypto_quote_from_id, load_crypto_profile
 from greenrobin_stocks.helper import (
+    JSONObject,
     error_argument_not_key_in_dictionary,
     filter_data,
     id_for_option,
@@ -30,8 +35,40 @@ from greenrobin_stocks.urls import (
 logger = logging.getLogger(__name__)
 
 
+def _open_orders(orders: list[JSONObject] | list[None], cancel_key: str) -> list[JSONObject]:
+    """Returns the orders that can still be cancelled: those whose ``cancel_key`` is set."""
+    open_orders: list[JSONObject] = []
+    for item in orders:
+        if item is None:
+            # The TypeError that indexing None raised; #6 changes how a failed request reports.
+            raise TypeError("the orders request returned no data")
+        if item[cancel_key] is not None:
+            open_orders.append(item)
+    return open_orders
+
+
+def _first_price(prices: list[str | None]) -> str | float:
+    """Returns the first of ``get_latest_price``'s prices, or 0.0 if it returned none."""
+    price = next(iter(prices), 0.00)
+    if price is None:
+        # The TypeError that round_price(None) or float(None) raised; #6 changes how a
+        # failed request reports.
+        raise TypeError("the quote request returned no price")
+    return price
+
+
+@overload
+def get_all_stock_orders(
+    info: None = None, account_number: str | None = None, start_date: str | None = None
+) -> list[JSONObject]: ...
+@overload
+def get_all_stock_orders(
+    info: str, account_number: str | None = None, start_date: str | None = None
+) -> list[Any]: ...
 @login_required
-def get_all_stock_orders(info=None, account_number=None, start_date=None):
+def get_all_stock_orders(
+    info: str | None = None, account_number: str | None = None, start_date: str | None = None
+) -> Any:
     """Returns a list of all the orders that have been processed for the account.
 
     Args:
@@ -50,8 +87,18 @@ def get_all_stock_orders(info=None, account_number=None, start_date=None):
     return filter_data(data, info)
 
 
+@overload
+def get_all_option_orders(
+    info: None = None, account_number: str | None = None, start_date: str | None = None
+) -> list[JSONObject]: ...
+@overload
+def get_all_option_orders(
+    info: str, account_number: str | None = None, start_date: str | None = None
+) -> list[Any]: ...
 @login_required
-def get_all_option_orders(info=None, account_number=None, start_date=None):
+def get_all_option_orders(
+    info: str | None = None, account_number: str | None = None, start_date: str | None = None
+) -> Any:
     """Returns a list of all the option orders that have been processed for the account.
 
     Args:
@@ -70,8 +117,12 @@ def get_all_option_orders(info=None, account_number=None, start_date=None):
     return filter_data(data, info)
 
 
+@overload
+def get_all_crypto_orders(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_all_crypto_orders(info: str) -> list[Any]: ...
 @login_required
-def get_all_crypto_orders(info=None):
+def get_all_crypto_orders(info: str | None = None) -> Any:
     """Returns a list of all the crypto orders that have been processed for the account.
 
     Args:
@@ -86,8 +137,14 @@ def get_all_crypto_orders(info=None):
     return filter_data(data, info)
 
 
+@overload
+def get_all_open_stock_orders(
+    info: None = None, account_number: str | None = None
+) -> list[JSONObject]: ...
+@overload
+def get_all_open_stock_orders(info: str, account_number: str | None = None) -> list[Any]: ...
 @login_required
-def get_all_open_stock_orders(info=None, account_number=None):
+def get_all_open_stock_orders(info: str | None = None, account_number: str | None = None) -> Any:
     """Returns a list of all the stock orders that are currently open.
 
     Args:
@@ -100,15 +157,19 @@ def get_all_open_stock_orders(info=None, account_number=None):
         can still be cancelled. If ``info`` is given, a list of that key's values instead.
     """
     url = orders_url(account_number=account_number)
-    data = request_get(url, "pagination")
-
-    data = [item for item in data if item["cancel"] is not None]
+    data = _open_orders(request_get(url, "pagination"), "cancel")
 
     return filter_data(data, info)
 
 
+@overload
+def get_all_open_option_orders(
+    info: None = None, account_number: str | None = None
+) -> list[JSONObject]: ...
+@overload
+def get_all_open_option_orders(info: str, account_number: str | None = None) -> list[Any]: ...
 @login_required
-def get_all_open_option_orders(info=None, account_number=None):
+def get_all_open_option_orders(info: str | None = None, account_number: str | None = None) -> Any:
     """Returns a list of all the option orders that are currently open.
 
     Args:
@@ -121,15 +182,17 @@ def get_all_open_option_orders(info=None, account_number=None):
         can still be cancelled. If ``info`` is given, a list of that key's values instead.
     """
     url = option_orders_url(account_number=account_number)
-    data = request_get(url, "pagination")
-
-    data = [item for item in data if item["cancel_url"] is not None]
+    data = _open_orders(request_get(url, "pagination"), "cancel_url")
 
     return filter_data(data, info)
 
 
+@overload
+def get_all_open_crypto_orders(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_all_open_crypto_orders(info: str) -> list[Any]: ...
 @login_required
-def get_all_open_crypto_orders(info=None):
+def get_all_open_crypto_orders(info: str | None = None) -> Any:
     """Returns a list of all the crypto orders that are currently open.
 
     Args:
@@ -140,15 +203,13 @@ def get_all_open_crypto_orders(info=None):
         can still be cancelled. If ``info`` is given, a list of that key's values instead.
     """
     url = crypto_orders_url()
-    data = request_get(url, "pagination")
-
-    data = [item for item in data if item["cancel_url"] is not None]
+    data = _open_orders(request_get(url, "pagination"), "cancel_url")
 
     return filter_data(data, info)
 
 
 @login_required
-def get_stock_order_info(order_id):
+def get_stock_order_info(order_id: str) -> JSONObject | None:
     """Returns the information for a single order.
 
     Args:
@@ -162,7 +223,7 @@ def get_stock_order_info(order_id):
 
 
 @login_required
-def get_option_order_info(order_id):
+def get_option_order_info(order_id: str) -> JSONObject | None:
     """Returns the information for a single option order.
 
     Args:
@@ -176,7 +237,7 @@ def get_option_order_info(order_id):
 
 
 @login_required
-def get_crypto_order_info(order_id):
+def get_crypto_order_info(order_id: str) -> JSONObject | None:
     """Returns the information for a single crypto order.
 
     Args:
@@ -190,7 +251,7 @@ def get_crypto_order_info(order_id):
 
 
 @login_required
-def find_stock_orders(**arguments):
+def find_stock_orders(**arguments: Any) -> list[JSONObject] | list[None]:
     """Returns a list of the stock orders that match the keyword parameters.
 
     Args:
@@ -208,9 +269,14 @@ def find_stock_orders(**arguments):
     if len(arguments) == 0:
         return data
 
+    orders: list[JSONObject] = []
     for item in data:
+        if item is None:
+            # The TypeError that indexing None raised; #6 changes how a failed request reports.
+            raise TypeError("the orders request returned no data")
         item["quantity"] = str(float(item["quantity"]))
         item["cumulative_quantity"] = str(float(item["cumulative_quantity"]))
+        orders.append(item)
 
     if "symbol" in arguments:
         arguments["instrument"] = get_instruments_by_symbols(arguments["symbol"], info="url")[0]
@@ -220,8 +286,8 @@ def find_stock_orders(**arguments):
         arguments["quantity"] = str(arguments["quantity"])
 
     stop = len(arguments.keys()) - 1
-    list_of_orders = []
-    for item in data:
+    list_of_orders: list[JSONObject] = []
+    for item in orders:
         for i, (key, value) in enumerate(arguments.items()):
             if key not in item:
                 logger.error("%s", error_argument_not_key_in_dictionary(key))
@@ -235,7 +301,7 @@ def find_stock_orders(**arguments):
 
 
 @login_required
-def cancel_stock_order(order_id):
+def cancel_stock_order(order_id: str) -> JSONObject | None:
     """Cancels a specific order.
 
     Args:
@@ -254,7 +320,7 @@ def cancel_stock_order(order_id):
 
 
 @login_required
-def cancel_option_order(order_id):
+def cancel_option_order(order_id: str) -> JSONObject | None:
     """Cancels a specific option order.
 
     Args:
@@ -273,7 +339,7 @@ def cancel_option_order(order_id):
 
 
 @login_required
-def cancel_crypto_order(order_id):
+def cancel_crypto_order(order_id: str) -> JSONObject | None:
     """Cancels a specific crypto order.
 
     Args:
@@ -292,7 +358,7 @@ def cancel_crypto_order(order_id):
 
 
 @login_required
-def cancel_all_stock_orders(account_number=None):
+def cancel_all_stock_orders(account_number: str | None = None) -> list[JSONObject]:
     """Cancels all open stock orders.
 
     Args:
@@ -303,9 +369,7 @@ def cancel_all_stock_orders(account_number=None):
         The list of orders that were cancelled.
     """
     url = orders_url(account_number=account_number)
-    data = request_get(url, "pagination")
-
-    data = [item for item in data if item["cancel"] is not None]
+    data = _open_orders(request_get(url, "pagination"), "cancel")
 
     for item in data:
         request_post(item["cancel"])
@@ -315,7 +379,7 @@ def cancel_all_stock_orders(account_number=None):
 
 
 @login_required
-def cancel_all_option_orders(account_number=None):
+def cancel_all_option_orders(account_number: str | None = None) -> list[JSONObject]:
     """Cancels all open option orders.
 
     Args:
@@ -326,9 +390,7 @@ def cancel_all_option_orders(account_number=None):
         The order information for the orders that were cancelled.
     """
     url = option_orders_url(account_number=account_number)
-    data = request_get(url, "pagination")
-
-    data = [item for item in data if item["cancel_url"] is not None]
+    data = _open_orders(request_get(url, "pagination"), "cancel_url")
 
     for item in data:
         request_post(item["cancel_url"])
@@ -338,16 +400,14 @@ def cancel_all_option_orders(account_number=None):
 
 
 @login_required
-def cancel_all_crypto_orders():
+def cancel_all_crypto_orders() -> list[JSONObject]:
     """Cancels all open crypto orders.
 
     Returns:
         The order information for the orders that were cancelled.
     """
     url = crypto_orders_url()
-    data = request_get(url, "pagination")
-
-    data = [item for item in data if item["cancel_url"] is not None]
+    data = _open_orders(request_get(url, "pagination"), "cancel_url")
 
     for item in data:
         request_post(item["cancel_url"])
@@ -358,14 +418,14 @@ def cancel_all_crypto_orders():
 
 @login_required
 def order_buy_market(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    quantity,
+    symbol: str,
+    quantity: float,
     *,
-    account_number=None,
-    time_in_force="gtc",
-    extended_hours=False,
-    jsonify=True,
-):
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a market order to be executed immediately.
 
     Args:
@@ -397,14 +457,14 @@ def order_buy_market(  # noqa: PLR0913 -- public signature; reshaped in the late
 
 @login_required
 def order_buy_fractional_by_quantity(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    quantity,
+    symbol: str,
+    quantity: float,
     *,
-    account_number=None,
-    time_in_force="gfd",
-    extended_hours=False,
-    jsonify=True,
-):
+    account_number: str | None = None,
+    time_in_force: str = "gfd",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a market order for fractional shares, specified by the number of shares.
 
     Good for share fractions up to 6 decimal places. Robinhood does not currently support
@@ -439,15 +499,15 @@ def order_buy_fractional_by_quantity(  # noqa: PLR0913 -- public signature; resh
 
 @login_required
 def order_buy_fractional_by_price(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    amount_in_dollars,
+    symbol: str,
+    amount_in_dollars: float,
     *,
-    account_number=None,
-    time_in_force="gfd",
-    extended_hours=False,
-    jsonify=True,
-    market_hours="regular_hours",
-):
+    account_number: str | None = None,
+    time_in_force: str = "gfd",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+    market_hours: str = "regular_hours",
+) -> JSONObject | requests.Response | None:
     """Submits a market order for fractional shares, specified by the amount in dollars.
 
     Good for share fractions up to 6 decimal places. Robinhood does not currently support
@@ -476,7 +536,7 @@ def order_buy_fractional_by_price(  # noqa: PLR0913 -- public signature; reshape
         return None
 
     # turn the money amount into decimal number of shares
-    price = next(iter(get_latest_price(symbol, "ask_price", extended_hours)), 0.00)
+    price = _first_price(get_latest_price(symbol, "ask_price", extended_hours))
     fractional_shares = 0 if (price == 0.00) else round_price(amount_in_dollars / float(price))
 
     return order(
@@ -493,15 +553,15 @@ def order_buy_fractional_by_price(  # noqa: PLR0913 -- public signature; reshape
 
 @login_required
 def order_buy_limit(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    quantity,
-    limit_price,
+    symbol: str,
+    quantity: float,
+    limit_price: float,
     *,
-    account_number=None,
-    time_in_force="gtc",
-    extended_hours=False,
-    jsonify=True,
-):
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a limit order to be executed once a certain price is reached.
 
     Args:
@@ -535,15 +595,15 @@ def order_buy_limit(  # noqa: PLR0913 -- public signature; reshaped in the later
 
 @login_required
 def order_buy_stop_loss(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    quantity,
-    stop_price,
+    symbol: str,
+    quantity: float,
+    stop_price: float,
     *,
-    account_number=None,
-    time_in_force="gtc",
-    extended_hours=False,
-    jsonify=True,
-):
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a stop order to be turned into a market order once a certain stop price is reached.
 
     Args:
@@ -577,16 +637,16 @@ def order_buy_stop_loss(  # noqa: PLR0913 -- public signature; reshaped in the l
 
 @login_required
 def order_buy_stop_limit(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    quantity,
-    limit_price,
-    stop_price,
+    symbol: str,
+    quantity: float,
+    limit_price: float,
+    stop_price: float,
     *,
-    account_number=None,
-    time_in_force="gtc",
-    extended_hours=False,
-    jsonify=True,
-):
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a stop order to be turned into a limit order once a certain stop price is reached.
 
     Args:
@@ -622,15 +682,15 @@ def order_buy_stop_limit(  # noqa: PLR0913 -- public signature; reshaped in the 
 
 @login_required
 def order_buy_trailing_stop(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    quantity,
-    trail_amount,
+    symbol: str,
+    quantity: float,
+    trail_amount: float,
     *,
-    trail_type="percentage",
-    time_in_force="gtc",
-    extended_hours=False,
-    jsonify=True,
-):
+    trail_type: str = "percentage",
+    time_in_force: str = "gtc",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a trailing stop buy order, turned into a market order when the stop price is reached.
 
     Args:
@@ -664,14 +724,14 @@ def order_buy_trailing_stop(  # noqa: PLR0913 -- public signature; reshaped in t
 
 @login_required
 def order_sell_market(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    quantity,
+    symbol: str,
+    quantity: float,
     *,
-    account_number=None,
-    time_in_force="gtc",
-    extended_hours=False,
-    jsonify=True,
-):
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a market order to be executed immediately.
 
     Args:
@@ -703,15 +763,15 @@ def order_sell_market(  # noqa: PLR0913 -- public signature; reshaped in the lat
 
 @login_required
 def order_sell_fractional_by_quantity(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    quantity,
+    symbol: str,
+    quantity: float,
     *,
-    account_number=None,
-    time_in_force="gfd",
-    extended_hours=False,
-    jsonify=True,
-    market_hours="regular_hours",
-):
+    account_number: str | None = None,
+    time_in_force: str = "gfd",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+    market_hours: str = "regular_hours",
+) -> JSONObject | requests.Response | None:
     """Submits a market order for fractional shares, specified by the number of shares.
 
     Good for share fractions up to 6 decimal places. Robinhood does not currently support
@@ -749,14 +809,14 @@ def order_sell_fractional_by_quantity(  # noqa: PLR0913 -- public signature; res
 
 @login_required
 def order_sell_fractional_by_price(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    amount_in_dollars,
+    symbol: str,
+    amount_in_dollars: float,
     *,
-    account_number=None,
-    time_in_force="gfd",
-    extended_hours=False,
-    jsonify=True,
-):
+    account_number: str | None = None,
+    time_in_force: str = "gfd",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a market order for fractional shares, specified by the amount in dollars.
 
     Good for share fractions up to 6 decimal places. Robinhood does not currently support
@@ -782,7 +842,7 @@ def order_sell_fractional_by_price(  # noqa: PLR0913 -- public signature; reshap
         logger.error("ERROR: Fractional share price should meet minimum 1.00.")
         return None
     # turn the money amount into decimal number of shares
-    price = next(iter(get_latest_price(symbol, "bid_price", extended_hours)), 0.00)
+    price = _first_price(get_latest_price(symbol, "bid_price", extended_hours))
     fractional_shares = 0 if (price == 0.00) else round_price(amount_in_dollars / float(price))
 
     return order(
@@ -798,15 +858,15 @@ def order_sell_fractional_by_price(  # noqa: PLR0913 -- public signature; reshap
 
 @login_required
 def order_sell_limit(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    quantity,
-    limit_price,
+    symbol: str,
+    quantity: float,
+    limit_price: float,
     *,
-    account_number=None,
-    time_in_force="gtc",
-    extended_hours=False,
-    jsonify=True,
-):
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a limit order to be executed once a certain price is reached.
 
     Args:
@@ -840,15 +900,15 @@ def order_sell_limit(  # noqa: PLR0913 -- public signature; reshaped in the late
 
 @login_required
 def order_sell_stop_loss(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    quantity,
-    stop_price,
+    symbol: str,
+    quantity: float,
+    stop_price: float,
     *,
-    account_number=None,
-    time_in_force="gtc",
-    extended_hours=False,
-    jsonify=True,
-):
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a stop order to be turned into a market order once a certain stop price is reached.
 
     Args:
@@ -882,16 +942,16 @@ def order_sell_stop_loss(  # noqa: PLR0913 -- public signature; reshaped in the 
 
 @login_required
 def order_sell_stop_limit(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    quantity,
-    limit_price,
-    stop_price,
+    symbol: str,
+    quantity: float,
+    limit_price: float,
+    stop_price: float,
     *,
-    account_number=None,
-    time_in_force="gtc",
-    extended_hours=False,
-    jsonify=True,
-):
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a stop order to be turned into a limit order once a certain stop price is reached.
 
     Args:
@@ -927,15 +987,15 @@ def order_sell_stop_limit(  # noqa: PLR0913 -- public signature; reshaped in the
 
 @login_required
 def order_sell_trailing_stop(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    quantity,
-    trail_amount,
+    symbol: str,
+    quantity: float,
+    trail_amount: float,
     *,
-    trail_type="percentage",
-    time_in_force="gtc",
-    extended_hours=False,
-    jsonify=True,
-):
+    trail_type: str = "percentage",
+    time_in_force: str = "gtc",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a trailing stop sell order, turned into a market order when the stop price is reached.
 
     Args:
@@ -969,17 +1029,17 @@ def order_sell_trailing_stop(  # noqa: PLR0913 -- public signature; reshaped in 
 
 @login_required
 def order_trailing_stop(  # noqa: PLR0913 -- shared body of the two trailing-stop wrappers
-    symbol,
-    quantity,
-    side,
-    trail_amount,
+    symbol: str,
+    quantity: float,
+    side: str,
+    trail_amount: float,
     *,
-    trail_type="percentage",
-    account_number=None,
-    time_in_force="gtc",
-    extended_hours=False,
-    jsonify=True,
-):
+    trail_type: str = "percentage",
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a trailing stop order, turned into a market order when the stop price is reached.
 
     Args:
@@ -1010,7 +1070,11 @@ def order_trailing_stop(  # noqa: PLR0913 -- shared body of the two trailing-sto
         logger.info("%s", message)
         return None
 
-    stock_price = round_price(get_latest_price(symbol, extended_hours)[0])
+    latest_price = get_latest_price(symbol, include_extended_hours=extended_hours)[0]
+    if latest_price is None:
+        # The TypeError that round_price(None) raised; #6 changes how a failed request reports.
+        raise TypeError("the quote request returned no price")
+    stock_price = round_price(latest_price)
 
     # find stop price based on whether trailType is "amount" or "percentage" and whether its buy or sell
     percentage = 0
@@ -1027,7 +1091,7 @@ def order_trailing_stop(  # noqa: PLR0913 -- shared body of the two trailing-sto
     stop_price = stock_price + margin if side == "buy" else stock_price - margin
     stop_price = round_price(stop_price)
 
-    payload = {
+    payload: JSONObject = {
         "account": load_account_profile(account_number=account_number, info="url"),
         "instrument": get_instruments_by_symbols(symbol, info="url")[0],
         "symbol": symbol,
@@ -1059,18 +1123,18 @@ def order_trailing_stop(  # noqa: PLR0913 -- shared body of the two trailing-sto
 
 @login_required
 def order(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    quantity,
-    side,
+    symbol: str,
+    quantity: float,
+    side: str,
     *,
-    limit_price=None,
-    stop_price=None,
-    account_number=None,
-    time_in_force="gtc",
-    extended_hours=False,
-    jsonify=True,
-    market_hours="regular_hours",
-):
+    limit_price: float | None = None,
+    stop_price: float | None = None,
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    extended_hours: bool = False,
+    jsonify: bool = True,
+    market_hours: str = "regular_hours",
+) -> JSONObject | requests.Response | None:
     """A generic order function.
 
     Args:
@@ -1119,19 +1183,19 @@ def order(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
         price = stop_price if side == "buy" else None
         trigger = "stop"
     else:
-        price = round_price(next(iter(get_latest_price(symbol, price_type, extended_hours)), 0.00))
+        price = round_price(_first_price(get_latest_price(symbol, price_type, extended_hours)))
 
-    payload = {
+    payload: JSONObject = {
         "account": load_account_profile(account_number=account_number, info="url"),
         "instrument": get_instruments_by_symbols(symbol, info="url")[0],
         "symbol": symbol,
         "price": price,
         "ask_price": round_price(
-            next(iter(get_latest_price(symbol, "ask_price", extended_hours)), 0.00)
+            _first_price(get_latest_price(symbol, "ask_price", extended_hours))
         ),
         "bid_ask_timestamp": datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S.%f"),
         "bid_price": round_price(
-            next(iter(get_latest_price(symbol, "bid_price", extended_hours)), 0.00)
+            _first_price(get_latest_price(symbol, "bid_price", extended_hours))
         ),
         "quantity": quantity,
         "ref_id": str(uuid4()),
@@ -1167,8 +1231,15 @@ def order(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
 
 @login_required
 def order_option_credit_spread(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    price, symbol, quantity, spread, *, time_in_force="gtc", account_number=None, jsonify=True
-):
+    price: float,
+    symbol: str,
+    quantity: int,
+    spread: Iterable[Mapping[str, Any]],
+    *,
+    time_in_force: str = "gtc",
+    account_number: str | None = None,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a limit order for an option credit spread.
 
     Args:
@@ -1206,8 +1277,15 @@ def order_option_credit_spread(  # noqa: PLR0913 -- public signature; reshaped i
 
 @login_required
 def order_option_debit_spread(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    price, symbol, quantity, spread, *, time_in_force="gtc", account_number=None, jsonify=True
-):
+    price: float,
+    symbol: str,
+    quantity: int,
+    spread: Iterable[Mapping[str, Any]],
+    *,
+    time_in_force: str = "gtc",
+    account_number: str | None = None,
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a limit order for an option debit spread.
 
     Args:
@@ -1245,16 +1323,16 @@ def order_option_debit_spread(  # noqa: PLR0913 -- public signature; reshaped in
 
 @login_required
 def order_option_spread(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    direction,
-    price,
-    symbol,
-    quantity,
-    spread,
+    direction: str,
+    price: float,
+    symbol: str,
+    quantity: int,
+    spread: Iterable[Mapping[str, Any]],
     *,
-    account_number=None,
-    time_in_force="gtc",
-    jsonify=True,
-):
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a limit order for an option spread. i.e. place a debit / credit spread.
 
     Args:
@@ -1284,7 +1362,7 @@ def order_option_spread(  # noqa: PLR0913 -- public signature; reshaped in the l
     except AttributeError as message:
         logger.info("%s", message)
         return None
-    legs = []
+    legs: list[JSONObject] = []
     for each in spread:
         option_id = id_for_option(
             symbol, each["expirationDate"], each["strike"], each["optionType"]
@@ -1318,19 +1396,19 @@ def order_option_spread(  # noqa: PLR0913 -- public signature; reshaped in the l
 
 @login_required
 def order_buy_option_limit(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    position_effect,
-    credit_or_debit,
-    price,
-    symbol,
+    position_effect: str,
+    credit_or_debit: str,
+    price: float,
+    symbol: str,
     *,
-    quantity,
-    expiration_date,
-    strike,
-    option_type="both",
-    account_number=None,
-    time_in_force="gtc",
-    jsonify=True,
-):
+    quantity: int,
+    expiration_date: str,
+    strike: float | str,
+    option_type: str = "both",
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a limit order for an option. i.e. place a long call or a long put.
 
     Args:
@@ -1391,20 +1469,20 @@ def order_buy_option_limit(  # noqa: PLR0913 -- public signature; reshaped in th
 
 @login_required
 def order_buy_option_stop_limit(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    position_effect,
-    credit_or_debit,
-    limit_price,
-    stop_price,
-    symbol,
+    position_effect: str,
+    credit_or_debit: str,
+    limit_price: float,
+    stop_price: float,
+    symbol: str,
     *,
-    quantity,
-    expiration_date,
-    strike,
-    option_type="both",
-    account_number=None,
-    time_in_force="gtc",
-    jsonify=True,
-):
+    quantity: int,
+    expiration_date: str,
+    strike: float | str,
+    option_type: str = "both",
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a stop order to be turned into a limit order once a certain stop price is reached.
 
     Args:
@@ -1466,20 +1544,20 @@ def order_buy_option_stop_limit(  # noqa: PLR0913 -- public signature; reshaped 
 
 
 def order_sell_option_stop_limit(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    position_effect,
-    credit_or_debit,
-    limit_price,
-    stop_price,
-    symbol,
+    position_effect: str,
+    credit_or_debit: str,
+    limit_price: float,
+    stop_price: float,
+    symbol: str,
     *,
-    quantity,
-    expiration_date,
-    strike,
-    option_type="both",
-    account_number=None,
-    time_in_force="gtc",
-    jsonify=True,
-):
+    quantity: int,
+    expiration_date: str,
+    strike: float | str,
+    option_type: str = "both",
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a stop order to be turned into a limit order once a certain stop price is reached.
 
     Args:
@@ -1542,19 +1620,19 @@ def order_sell_option_stop_limit(  # noqa: PLR0913 -- public signature; reshaped
 
 @login_required
 def order_sell_option_limit(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    position_effect,
-    credit_or_debit,
-    price,
-    symbol,
+    position_effect: str,
+    credit_or_debit: str,
+    price: float,
+    symbol: str,
     *,
-    quantity,
-    expiration_date,
-    strike,
-    option_type="both",
-    account_number=None,
-    time_in_force="gtc",
-    jsonify=True,
-):
+    quantity: int,
+    expiration_date: str,
+    strike: float | str,
+    option_type: str = "both",
+    account_number: str | None = None,
+    time_in_force: str = "gtc",
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a limit order for an option. i.e. place a short call or a short put.
 
     Args:
@@ -1614,7 +1692,12 @@ def order_sell_option_limit(  # noqa: PLR0913 -- public signature; reshaped in t
 
 
 @login_required
-def order_buy_crypto_by_price(symbol, amount_in_dollars, time_in_force="gtc", jsonify=True):
+def order_buy_crypto_by_price(
+    symbol: str,
+    amount_in_dollars: float,
+    time_in_force: str = "gtc",
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a market order for a crypto, specified by the amount in dollars.
 
     Good for share fractions up to 8 decimal places.
@@ -1643,7 +1726,12 @@ def order_buy_crypto_by_price(symbol, amount_in_dollars, time_in_force="gtc", js
 
 
 @login_required
-def order_buy_crypto_by_quantity(symbol, quantity, time_in_force="gtc", jsonify=True):
+def order_buy_crypto_by_quantity(
+    symbol: str,
+    quantity: float,
+    time_in_force: str = "gtc",
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a market order for a crypto by specifying the decimal amount of shares to buy.
 
     Good for share fractions up to 8 decimal places.
@@ -1667,7 +1755,13 @@ def order_buy_crypto_by_quantity(symbol, quantity, time_in_force="gtc", jsonify=
 
 
 @login_required
-def order_buy_crypto_limit(symbol, quantity, limit_price, time_in_force="gtc", jsonify=True):
+def order_buy_crypto_limit(
+    symbol: str,
+    quantity: float,
+    limit_price: float,
+    time_in_force: str = "gtc",
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a limit order for a crypto by specifying the decimal amount of shares to buy.
 
     Good for share fractions up to 8 decimal places.
@@ -1699,8 +1793,12 @@ def order_buy_crypto_limit(symbol, quantity, limit_price, time_in_force="gtc", j
 
 @login_required
 def order_buy_crypto_limit_by_price(
-    symbol, amount_in_dollars, limit_price, time_in_force="gtc", jsonify=True
-):
+    symbol: str,
+    amount_in_dollars: float,
+    limit_price: float,
+    time_in_force: str = "gtc",
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a limit order to buy a crypto, specified by the amount in dollars.
 
     Good for share fractions up to 8 decimal places.
@@ -1731,7 +1829,12 @@ def order_buy_crypto_limit_by_price(
 
 
 @login_required
-def order_sell_crypto_by_price(symbol, amount_in_dollars, time_in_force="gtc", jsonify=True):
+def order_sell_crypto_by_price(
+    symbol: str,
+    amount_in_dollars: float,
+    time_in_force: str = "gtc",
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a market order for a crypto, specified by the amount in dollars.
 
     Good for share fractions up to 8 decimal places.
@@ -1760,7 +1863,12 @@ def order_sell_crypto_by_price(symbol, amount_in_dollars, time_in_force="gtc", j
 
 
 @login_required
-def order_sell_crypto_by_quantity(symbol, quantity, time_in_force="gtc", jsonify=True):
+def order_sell_crypto_by_quantity(
+    symbol: str,
+    quantity: float,
+    time_in_force: str = "gtc",
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a market order for a crypto by specifying the decimal amount of shares to sell.
 
     Good for share fractions up to 8 decimal places.
@@ -1784,7 +1892,13 @@ def order_sell_crypto_by_quantity(symbol, quantity, time_in_force="gtc", jsonify
 
 
 @login_required
-def order_sell_crypto_limit(symbol, quantity, limit_price, time_in_force="gtc", jsonify=True):
+def order_sell_crypto_limit(
+    symbol: str,
+    quantity: float,
+    limit_price: float,
+    time_in_force: str = "gtc",
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a limit order for a crypto by specifying the decimal amount of shares to sell.
 
     Good for share fractions up to 8 decimal places.
@@ -1816,8 +1930,12 @@ def order_sell_crypto_limit(symbol, quantity, limit_price, time_in_force="gtc", 
 
 @login_required
 def order_sell_crypto_limit_by_price(
-    symbol, amount_in_dollars, limit_price, time_in_force="gtc", jsonify=True
-):
+    symbol: str,
+    amount_in_dollars: float,
+    limit_price: float,
+    time_in_force: str = "gtc",
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits a limit order to sell a crypto, specified by the amount in dollars.
 
     Good for share fractions up to 8 decimal places.
@@ -1849,15 +1967,15 @@ def order_sell_crypto_limit_by_price(
 
 @login_required
 def order_crypto(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    symbol,
-    side,
-    quantity_or_price,
+    symbol: str,
+    side: str,
+    quantity_or_price: float,
     *,
-    amount_in="quantity",
-    limit_price=None,
-    time_in_force="gtc",
-    jsonify=True,
-):
+    amount_in: str = "quantity",
+    limit_price: float | None = None,
+    time_in_force: str = "gtc",
+    jsonify: bool = True,
+) -> JSONObject | requests.Response | None:
     """Submits an order for a crypto, retrying the request up to 3 times if it fails.
 
     Args:
@@ -1894,13 +2012,15 @@ def order_crypto(  # noqa: PLR0913 -- public signature; reshaped in the later re
         price = limit_price
         order_type = "limit"
     else:
-        price = round_price(get_crypto_quote_from_id(crypto_id, info=price_type))
+        # A failed lookup's None goes into the URL as before; #6 changes how a failed request
+        # reports.
+        price = round_price(get_crypto_quote_from_id(str(crypto_id), info=price_type))
 
     quantity = (
         quantity_or_price if amount_in == "quantity" else round_price(quantity_or_price / price)
     )
 
-    payload = {
+    payload: JSONObject = {
         "account_id": load_crypto_profile(info="id"),
         "currency_pair_id": crypto_id,
         "price": price,
@@ -1915,6 +2035,7 @@ def order_crypto(  # noqa: PLR0913 -- public signature; reshaped in the later re
 
     # This is safe because 'ref_id' guards us from duplicate orders
     attempts = 3
+    data: JSONObject | requests.Response | None = None
     while attempts > 0:
         data = request_post(url, payload, json=True, jsonify_data=jsonify)
         if data is not None:

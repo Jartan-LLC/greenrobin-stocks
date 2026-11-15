@@ -141,6 +141,11 @@ include = [
     "src/greenrobin_stocks/helper.py",
     "src/greenrobin_stocks/urls.py",
     "src/greenrobin_stocks/authentication.py",
+    "src/greenrobin_stocks/profiles.py",
+    "src/greenrobin_stocks/stocks.py",
+    "src/greenrobin_stocks/crypto.py",
+    "src/greenrobin_stocks/orders.py",
+    "src/greenrobin_stocks/options.py",
 ]
 # The supported floor (requires-python).
 pythonVersion = "3.13"
