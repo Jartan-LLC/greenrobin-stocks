@@ -1,0 +1,116 @@
+name: Create GitHub Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+# One run at a time across tags, in push order: a run decides Latest from the Releases that
+# exist, and an earlier tag's Release exists only once its own run has finished.
+concurrency:
+  group: ${{ github.workflow }}
+  queue: max
+
+permissions: {}
+
+jobs:
+  # The notes job reads the tagged checkout with a read-only token; only the release job,
+  # which runs no repository code, holds a write token.
+  notes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # checkout
+    outputs:
+      source: ${{ steps.notes.outputs.source }}
+      notes: ${{ steps.notes.outputs.notes }}
+      prerelease: ${{ steps.notes.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The script prints nothing when the tag has no notes in CHANGELOG.md and
+      # says why on stderr; this step then falls back to generated notes. It also
+      # says whether the tag is a pre-release, under PEP 440 or SemVer.
+      - name: Extract release notes from CHANGELOG.md
+        id: notes
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          prerelease=$(python3 ci/release_notes.py --prerelease "$version")
+          echo "prerelease=$prerelease" >>"$GITHUB_OUTPUT"
+          notes="$RUNNER_TEMP/notes.md"
+          why="$RUNNER_TEMP/why"
+          python3 ci/release_notes.py "$version" CHANGELOG.md >"$notes" 2>"$why" \
+            || { cat "$why" >&2; exit 1; }
+          if [ -s "$notes" ]; then
+            delimiter="EOF_$(openssl rand -hex 16)"
+            { echo "notes<<$delimiter"; cat "$notes"; echo "$delimiter"; } >>"$GITHUB_OUTPUT"
+            echo "source=changelog" >>"$GITHUB_OUTPUT"
+          else
+            echo "::warning::$(<"$why"); using generated release notes for $GITHUB_REF_NAME"
+            echo "source=generated" >>"$GITHUB_OUTPUT"
+          fi
+
+
+  release:
+    needs: notes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # No checkout needed: gh talks to the API and resolves the repo from
+      # GH_REPO. The view-or-create guard keeps re-runs on the same tag
+      # idempotent instead of failing with "release already exists".
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NOTES_SOURCE: ${{ needs.notes.outputs.source }}
+          PRERELEASE: ${{ needs.notes.outputs.prerelease }}
+          # Linux caps one environment variable at 128 KiB, so a section longer
+          # than that fails this step, on a re-run too.
+          NOTES: ${{ needs.notes.outputs.notes }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            exit 0
+          fi
+          case "$NOTES_SOURCE" in
+            changelog)
+              [ -n "$NOTES" ] || { echo "::error::The notes job passed no notes"; exit 1; }
+              printf '%s\n' "$NOTES" >"$RUNNER_TEMP/notes.md"
+              args=(--notes-file "$RUNNER_TEMP/notes.md")
+              ;;
+            generated) args=(--generate-notes) ;;
+            *) echo "::error::The notes job set no notes source"; exit 1 ;;
+          esac
+          case "$PRERELEASE" in
+            true) args+=(--prerelease) ;;
+            false)
+              # Without --latest, GitHub marks the release published last Latest, so a lower
+              # version that a re-run or the queue publishes after a higher one would take
+              # it. sort -V, not ci/versions.py, as this job runs no repository code: it
+              # orders full releases as PEP 440 and SemVer do, except for epochs. It can put
+              # a tag that isn't v and a digit, such as vnext, above every version, so those
+              # tags are left out.
+              tags=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 \
+                --json tagName --jq '.[].tagName')
+              highest=$(printf '%s\n%s\n' "$tags" "$GITHUB_REF_NAME" | sed -n '/^v[0-9]/p' |
+                sort -V | tail -n 1)
+              if [ "$highest" = "$GITHUB_REF_NAME" ]; then
+                args+=(--latest)
+              else
+                case "$GITHUB_REF_NAME" in
+                  v[0-9]*) echo "::notice::$highest is a higher full release, so $GITHUB_REF_NAME is not marked Latest" ;;
+                  *) echo "::notice::$GITHUB_REF_NAME doesn't start with v and a digit, so it is not marked Latest" ;;
+                esac
+                args+=(--latest=false)
+              fi
+              ;;
+            *) echo "::error::The notes job did not say whether this is a pre-release"; exit 1 ;;
+          esac
+          # With files, gh creates a draft, uploads them, then publishes it, and deletes
+          # the draft if an upload fails.
+          shopt -s nullglob
+          gh release create "$GITHUB_REF_NAME" assets/* --title "$GITHUB_REF_NAME" "${args[@]}" --verify-tag

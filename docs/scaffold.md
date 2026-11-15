@@ -108,3 +108,12 @@ minute. Two levers cut those minutes:
 - CI runs on a pushed branch other than `main` only through a PR into `main`, and each
   push to a PR cancels the run before it, which still bills the minutes it used. A
   review needs no PR, so finish review rounds on the pushed branch before opening the PR.
+
+## Publishing
+
+A `v*` tag runs these workflows; `RELEASING.md`, at the repository root, says how to cut one:
+
+| Workflow | Publishes |
+|---|---|
+| `release.yml` | a GitHub Release whose notes are the tag's `CHANGELOG.md` section (`## [1.2.0]` for `v1.2.0`) with its hard-wrapped lines joined, or GitHub's generated notes, with a warning in the run, when there is no `CHANGELOG.md` or that section is missing, empty or holds only HTML comments. A PEP 440 or SemVer pre-release tag (`v1.2.0rc1`, `v1.2.0-rc.1`) makes a pre-release. A full release becomes Latest only when no full release has a higher version. Runs go one at a time, in push order: a tag's run waits until the previous tag's run finishes |
+| `publish-pypi.yml` | the wheel and sdist to the private `greenseed` index, once the tag matches `__version__` in `src/greenrobin_stocks/__init__.py`. Its `build` job builds, checks and smoke-installs them without any secret; its `publish` job, in the `pypi` environment, only uploads them, logging in with that environment's `PRIVATE_PYPI_USERNAME` and `PRIVATE_PYPI_PASSWORD` |
