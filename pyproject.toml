@@ -38,6 +38,7 @@ Source = "https://github.com/Jartan-LLC/greenrobin-stocks"
 dev = [
     "pytest>=9.2.0,<10",            # test runner
     "pyright==1.1.414",             # static type checker; every release is 1.1.x
+    "responses>=0.26.3,<1",         # mocks requests' transport, so unit tests reach no network
     # The integration tests' module-level imports.
     "pyotp>=2.10.0,<3",             # TOTP codes for the login
     "python-dotenv>=1.2.4,<2",      # loads the checkout's .env
