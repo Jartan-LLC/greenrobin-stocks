@@ -2,6 +2,12 @@ name: Bug Report
 description: Report a bug
 labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: >-
+        **Remove secrets before you submit.** Issues are public: take tokens, passwords,
+        account numbers and anything from `~/.tokens/` out of every field, logs included.
+
   - type: textarea
     id: steps
     attributes:
@@ -28,6 +34,15 @@ body:
     validations:
       required: true
 
+  - type: input
+    id: environment
+    attributes:
+      label: Version / Environment
+      description: The greenrobin-stocks version (`pip show greenrobin-stocks`), your OS and your Python version.
+      placeholder: e.g., 3.4.16, Ubuntu 24.04, Python 3.13
+    validations:
+      required: true
+
   - type: markdown
     attributes:
       value: "### Optional — helps us reproduce faster"
@@ -49,15 +64,9 @@ body:
       description: Link to a minimal reproduction (repo, playground, etc.)
       placeholder: https://github.com/...
 
-  - type: input
-    id: environment
-    attributes:
-      label: Version / Environment
-      placeholder: e.g., v3.4.16, Ubuntu 24.04, Python 3.13
-
   - type: textarea
     id: logs
     attributes:
       label: Logs / Screenshots
-      description: Paste error output or stack traces here. Attach screenshots in a comment after filing.
+      description: Paste error output or stack traces here, with tokens, passwords and account numbers removed. Attach screenshots in a comment after filing.
       render: text
