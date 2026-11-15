@@ -4,11 +4,14 @@ Test setup for Robinhood authentication using environment variables from .env fi
 This module provides utilities for testing the greenrobin_stocks authentication functionality.
 """
 
+import contextlib
 import os
 import sys
 from pathlib import Path
 
+import pyotp
 import pytest
+import requests
 from dotenv import load_dotenv
 
 import greenrobin_stocks as rh
@@ -70,8 +73,6 @@ def test_basic_connectivity():
     """
     Test basic connectivity to Robinhood API endpoints.
     """
-    import requests
-
     print("Testing basic connectivity to Robinhood...")
 
     # Test basic API endpoint
@@ -84,7 +85,7 @@ def test_basic_connectivity():
         return False
 
 
-def test_login():
+def test_login():  # noqa: PLR0911, PLR0912, PLR0915 -- interactive setup script, run by hand
     """
     Test the Robinhood login functionality with environment variables.
 
@@ -113,8 +114,6 @@ def test_login():
 
         # Add MFA code if available
         if "ROBINHOOD_MFA_SECRET" in env_vars:
-            import pyotp
-
             totp = pyotp.TOTP(env_vars["ROBINHOOD_MFA_SECRET"])
             login_kwargs["mfa_code"] = totp.now()
             print("Using 2FA authentication...")
@@ -175,11 +174,9 @@ def test_login():
         return False
     finally:
         # Always logout to clean up
-        try:
+        with contextlib.suppress(Exception):
             rh.logout()
             print("Logged out successfully")
-        except:
-            pass
 
 
 def create_sample_env_file():
@@ -204,8 +201,7 @@ ROBINHOOD_DEVICE_TOKEN=your_device_token
 ROBINHOOD_CAPTCHA_TOKEN=your_captcha_token
 """
 
-    with open(".env.sample", "w") as f:
-        f.write(sample_content)
+    Path(".env.sample").write_text(sample_content)
 
     print("Created .env.sample file with placeholder values")
     print("Copy this to .env and fill in your actual credentials")

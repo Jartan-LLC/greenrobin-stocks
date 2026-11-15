@@ -5,9 +5,12 @@ verification loops run on a fake clock that advances when they sleep, so every w
 returns at once and the timeouts are reached by the loop's own arithmetic.
 """
 
+import json
+import logging
 import os
 import pickle
 import re
+import stat
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -79,7 +82,7 @@ def no_prompts(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def session_file() -> Path:
-    return Path(os.environ["HOME"]) / ".tokens" / "robinhood.pickle"
+    return Path(os.environ["HOME"]) / ".tokens" / "robinhood.session.json"
 
 
 def login_body(device_token: str) -> dict[str, Any]:
@@ -111,7 +114,7 @@ def test_stored_session_is_reused_without_a_token_request(
     http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
 ):
     session_file().parent.mkdir()
-    session_file().write_bytes(pickle.dumps(STORED))
+    session_file().write_text(json.dumps(STORED))
     http.get(POSITIONS_URL, json={"results": [], "next": None})
 
     result = authentication.login("user@example.com", "secret")
@@ -121,7 +124,7 @@ def test_stored_session_is_reused_without_a_token_request(
         "token_type": "Bearer",
         "expires_in": 86400,
         "scope": "internal",
-        "detail": "logged in using authentication in robinhood.pickle",
+        "detail": "logged in using authentication in robinhood.session.json",
         "backup_code": None,
         "refresh_token": "STORED-REFRESH",
     }
@@ -136,7 +139,7 @@ def test_rejected_stored_session_logs_in_again_with_the_stored_device_token(
     http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
 ):
     session_file().parent.mkdir()
-    session_file().write_bytes(pickle.dumps(STORED))
+    session_file().write_text(json.dumps(STORED))
     http.get(POSITIONS_URL, status=401)
     http.post(TOKEN_URL, json=TOKEN_REPLY)
 
@@ -146,7 +149,7 @@ def test_rejected_stored_session_logs_in_again_with_the_stored_device_token(
     [(method, url, body)] = posts(http)
     assert (method, url) == ("POST", TOKEN_URL)
     assert checked_login_body(body) == login_body(STORED["device_token"])
-    assert pickle.loads(session_file().read_bytes()) == {
+    assert json.loads(session_file().read_text()) == {
         "token_type": "Bearer",
         "access_token": "ACCESS1",
         "refresh_token": "REFRESH1",
@@ -169,13 +172,94 @@ def test_fresh_login_stores_the_session(
     assert checked_login_body(body) == login_body(device_token)
     assert SESSION.headers["Authorization"] == "Bearer ACCESS1"
     assert helper.LOGGED_IN is True
-    assert pickle.loads(session_file().read_bytes()) == {
+    assert json.loads(session_file().read_text()) == {
         "token_type": "Bearer",
         "access_token": "ACCESS1",
         "refresh_token": "REFRESH1",
         "device_token": device_token,
     }
     assert clock.sleeps == []
+
+
+def test_session_file_holds_the_session_as_json(
+    http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
+):
+    http.post(TOKEN_URL, json=TOKEN_REPLY)
+
+    authentication.login("user@example.com", "secret")
+
+    [(_, _, body)] = posts(http)
+    assert session_file().read_text() == (
+        '{"token_type": "Bearer", "access_token": "ACCESS1", "refresh_token": "REFRESH1", '
+        f'"device_token": "{body["device_token"]}"}}'
+    )
+
+
+def test_session_file_is_readable_only_by_its_owner(
+    http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
+):
+    http.post(TOKEN_URL, json=TOKEN_REPLY)
+
+    authentication.login("user@example.com", "secret")
+
+    assert stat.S_IMODE(session_file().stat().st_mode) == 0o600
+
+
+def test_a_pickled_session_is_ignored(
+    http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
+):
+    old_file = session_file().with_name("robinhood.pickle")
+    old_file.parent.mkdir()
+    old_file.write_bytes(pickle.dumps(STORED))
+    http.post(TOKEN_URL, json=TOKEN_REPLY)
+
+    assert authentication.login("user@example.com", "secret") == TOKEN_REPLY
+
+    [(method, url, body)] = posts(http)
+    assert (method, url) == ("POST", TOKEN_URL)
+    assert DEVICE_TOKEN.match(body["device_token"]), body["device_token"]
+    assert body["device_token"] != STORED["device_token"]
+    assert old_file.read_bytes() == pickle.dumps(STORED)
+    assert json.loads(session_file().read_text()) == {
+        "token_type": "Bearer",
+        "access_token": "ACCESS1",
+        "refresh_token": "REFRESH1",
+        "device_token": body["device_token"],
+    }
+
+
+@pytest.mark.parametrize(
+    ("content", "logged"),
+    [
+        ("{not json", "Corrupted session file detected, removing and regenerating: "),
+        (
+            '{"access_token": "STORED-ACCESS"}',
+            "Invalid session file format detected, removing and logging in normally...",
+        ),
+    ],
+    ids=["corrupt", "incomplete"],
+)
+@pytest.mark.usefixtures("clock", "no_prompts")
+def test_an_unusable_session_file_is_replaced_by_a_fresh_login(
+    content: str, logged: str, http: responses.RequestsMock, caplog: pytest.LogCaptureFixture
+):
+    caplog.set_level(logging.INFO, logger="greenrobin_stocks")
+    session_file().parent.mkdir()
+    session_file().write_text(content)
+    http.post(TOKEN_URL, json=TOKEN_REPLY)
+
+    assert authentication.login("user@example.com", "secret") == TOKEN_REPLY
+
+    [(method, url, body)] = posts(http)
+    assert (method, url) == ("POST", TOKEN_URL)
+    assert DEVICE_TOKEN.match(body["device_token"]), body["device_token"]
+    assert any(record.getMessage().startswith(logged) for record in caplog.records)
+    assert json.loads(session_file().read_text()) == {
+        "token_type": "Bearer",
+        "access_token": "ACCESS1",
+        "refresh_token": "REFRESH1",
+        "device_token": body["device_token"],
+    }
 
 
 def test_rejected_credentials_return_none(

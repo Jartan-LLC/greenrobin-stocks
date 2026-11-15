@@ -1,5 +1,6 @@
 import datetime
 import os
+from typing import ClassVar
 
 import pyotp
 import pytest
@@ -47,8 +48,8 @@ class TestStocks:
     instrument = "https://api.robinhood.com/instruments/450dfc6d-5510-4d40-abfb-f633b7d9be3e/"
     fake_instrument = "https://api.robinhood.com/instruments/aaaaaaaa-0000-0000-0000-aaaaaaaaaaaa/"
     id = "450dfc6d-5510-4d40-abfb-f633b7d9be3e"
-    list_stocks = ["tsla", "f", "plug", "meTA", "SPY", "botz", "jnug"]
-    fake_stocks = ["87627273", "ffffffffff"]
+    list_stocks: ClassVar[list[str]] = ["tsla", "f", "plug", "meTA", "SPY", "botz", "jnug"]
+    fake_stocks: ClassVar[list[str]] = ["87627273", "ffffffffff"]
 
     @classmethod
     def setup_class(cls):
@@ -333,7 +334,8 @@ class TestCrypto:
 
     def test_get_crypto_currency_pairs(self):
         pairs = r.get_crypto_currency_pairs(info=None)
-        btc = [x for x in pairs if x["symbol"] == self.bitcoin_currency][0]
+        matches = [x for x in pairs if x["symbol"] == self.bitcoin_currency]
+        btc = matches[0]
         assert "asset_currency" in btc
         assert "display_only" in btc
         assert "id" in btc
@@ -404,7 +406,7 @@ class TestCrypto:
 
 
 class TestOptions:
-    now = datetime.datetime.now() + relativedelta(months=1)
+    now = datetime.datetime.now().astimezone() + relativedelta(months=1)
     expiration_date = third_friday(now.year, now.month, now.day).strftime("%Y-%m-%d")
     symbol = "AAPL"
 
@@ -426,7 +428,7 @@ class TestOptions:
         assert len(info) > 50
         info = r.find_options_by_expiration(self.symbol, self.expiration_date, info="strike_price")
         first = info[0]
-        assert type(first) == str
+        assert type(first) is str
         assert len(info) > 50
         info = r.find_options_by_expiration(
             self.symbol, self.expiration_date, info="expiration_date"
@@ -458,8 +460,8 @@ class TestOptions:
 
 
 class TestMarkets:
-    today = datetime.datetime.today().strftime("%Y-%m-%d")
-    american_time = datetime.datetime.today().strftime("%m-%d-%Y")
+    today = datetime.datetime.now().astimezone().strftime("%Y-%m-%d")
+    american_time = datetime.datetime.now().astimezone().strftime("%m-%d-%Y")
     nyse = "XNYS"
     amex = "XASE"
     nasdaq = "XNAS"
@@ -829,19 +831,19 @@ class TestOrders:
         r.login(os.environ["robin_username"], os.environ["robin_password"], mfa_code=totp)
 
     def test_find_stock_orders(self):
-        def isFloat(f):
+        def is_float(f):
             try:
                 float(f)
                 return True
             except ValueError:
                 return False
 
-        orderHistory = r.find_stock_orders()
-        assert orderHistory
+        order_history = r.find_stock_orders()
+        assert order_history
 
-        for order in orderHistory:
-            assert isFloat(order["quantity"])
-            assert isFloat(order["cumulative_quantity"])
+        for order in order_history:
+            assert is_float(order["quantity"])
+            assert is_float(order["cumulative_quantity"])
             if order["state"] == "filled":
                 assert order["quantity"] == order["cumulative_quantity"]
 
@@ -853,23 +855,23 @@ class TestAccountInformation:
         r.login(os.environ["robin_username"], os.environ["robin_password"], mfa_code=totp)
 
     def test_get_stock_loan_payments(self):
-        def isFloat(f):
+        def is_float(f):
             try:
                 float(f)
                 return True
             except ValueError:
                 return False
 
-        loanPayments = r.get_stock_loan_payments()
-        assert loanPayments
-        for payment in loanPayments:
+        loan_payments = r.get_stock_loan_payments()
+        assert loan_payments
+        for payment in loan_payments:
             assert "amount" in payment
-            assert isFloat(payment["amount"]["amount"])
+            assert is_float(payment["amount"]["amount"])
             assert "symbol" in payment
             assert "description" in payment
 
     def test_get_interest_payments(self):
-        def isFloat(f):
+        def is_float(f):
             try:
                 float(f)
                 return True
@@ -880,7 +882,7 @@ class TestAccountInformation:
         assert interests
         for interest in interests:
             assert "amount" in interest
-            assert isFloat(interest["amount"]["amount"])
+            assert is_float(interest["amount"]["amount"])
             assert "direction" in interest
             assert "payout_type" in interest
             assert "reason" in interest

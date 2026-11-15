@@ -1,39 +1,40 @@
 """Contains functions for getting information about options."""
 
-import sys
+import logging
 
-from greenrobin_stocks.helper import *
-from greenrobin_stocks.urls import *
+from greenrobin_stocks.helper import (
+    filter_data,
+    id_for_chain,
+    id_for_option,
+    inputs_to_set,
+    login_required,
+    request_get,
+)
+from greenrobin_stocks.urls import (
+    aggregate_url,
+    chains_url,
+    marketdata_options_url,
+    option_historicals_url,
+    option_instruments_url,
+    option_orders_url,
+    option_positions_url,
+)
 
-
-def spinning_cursor():
-    """This is a generator function to yield a character."""
-    while True:
-        yield from "|/-\\"
-
-
-spinner = spinning_cursor()
-
-
-def write_spinner():
-    """Function to create a spinning cursor to tell user that the code is working on getting market data."""
-    if get_output() == sys.stdout:
-        marketString = "Loading Market Data "
-        sys.stdout.write(marketString)
-        sys.stdout.write(next(spinner))
-        sys.stdout.flush()
-        sys.stdout.write("\b" * (len(marketString) + 1))
+logger = logging.getLogger(__name__)
 
 
 @login_required
 def get_aggregate_positions(info=None, account_number=None):
     """Collapses all option orders for a stock into a single dictionary.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each order. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value.
+        account_number: The Robinhood account number to get positions for. If None, the
+            results are not limited to one account.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each stock. If ``info`` is given, a list
+        of that key's values instead.
     """
     url = aggregate_url(account_number=account_number)
     data = request_get(url, "pagination")
@@ -44,11 +45,14 @@ def get_aggregate_positions(info=None, account_number=None):
 def get_aggregate_open_positions(info=None, account_number=None):
     """Collapses all open option positions for a stock into a single dictionary.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each order. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value.
+        account_number: The Robinhood account number to get positions for. If None, the
+            results are not limited to one account.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each stock. If ``info`` is given, a list
+        of that key's values instead.
     """
     url = aggregate_url(account_number=account_number)
     payload = {"nonzero": "True"}
@@ -58,13 +62,14 @@ def get_aggregate_open_positions(info=None, account_number=None):
 
 @login_required
 def get_market_options(info=None):
-    """Returns a list of all options.
+    """Returns the account's option orders.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each option. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each option order. If ``info`` is given,
+        a list of that key's values instead.
     """
     url = option_orders_url()
     data = request_get(url, "pagination")
@@ -76,11 +81,14 @@ def get_market_options(info=None):
 def get_all_option_positions(info=None, account_number=None):
     """Returns all option positions ever held for the account.
 
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each option. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        info: Will filter the results to get a specific value.
+        account_number: The Robinhood account number to get positions for. If None, the
+            results are not limited to one account.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each option. If ``info`` is given, a list
+        of that key's values instead.
     """
     url = option_positions_url(account_number=account_number)
     data = request_get(url, "pagination")
@@ -91,13 +99,14 @@ def get_all_option_positions(info=None, account_number=None):
 def get_open_option_positions(account_number=None, info=None):
     """Returns all open option positions for the account.
 
-    :param acccount_number: the robinhood account number.
-    :type acccount_number: Optional[str]
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for each option. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        account_number: The Robinhood account number to get positions for. If None, the
+            results are not limited to one account.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each option. If ``info`` is given, a list
+        of that key's values instead.
     """
     url = option_positions_url(account_number=account_number)
     payload = {"nonzero": "True"}
@@ -107,20 +116,20 @@ def get_open_option_positions(account_number=None, info=None):
 
 
 def get_chains(symbol, info=None):
-    """Returns the chain information of an option.
+    """Returns the option chain information of a stock.
 
-    :param symbol: The ticker of the stock.
-    :type symbol: str
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a dictionary of key/value pairs for the option. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        symbol: The ticker of the stock.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A dictionary of key/value pairs for the option chain. If ``info`` is given, the value
+        of that key instead.
     """
     try:
         symbol = symbol.upper().strip()
     except AttributeError as message:
-        print(message, file=get_output())
+        logger.info("%s", message)
         return None
 
     url = chains_url(symbol)
@@ -131,254 +140,245 @@ def get_chains(symbol, info=None):
 
 @login_required
 def find_tradable_options(
-    symbol, expirationDate=None, strikePrice=None, optionType=None, info=None
+    symbol, expiration_date=None, strike_price=None, option_type=None, info=None
 ):
     """Returns a list of all available options for a stock.
 
-    :param symbol: The ticker of the stock.
-    :type symbol: str
-    :param expirationDate: Represents the expiration date in the format YYYY-MM-DD.
-    :type expirationDate: str
-    :param strikePrice: Represents the strike price of the option.
-    :type strikePrice: str
-    :param optionType: Can be either 'call' or 'put' or left blank to get both.
-    :type optionType: Optional[str]
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for all calls of the stock. If info parameter is provided, \
-    a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        symbol: The ticker of the stock.
+        expiration_date: Represents the expiration date in the format YYYY-MM-DD.
+        strike_price: Represents the strike price of the option.
+        option_type: Can be either 'call' or 'put' or left blank to get both.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for each active option of the stock that
+        matches the parameters. If ``info`` is given, a list of that key's values instead.
+        [None] if the stock has no option chain.
     """
     try:
         symbol = symbol.upper().strip()
     except AttributeError as message:
-        print(message, file=get_output())
+        logger.info("%s", message)
         return [None]
 
     url = option_instruments_url()
     if not id_for_chain(symbol):
-        print(f"Symbol {symbol} is not valid for finding options.", file=get_output())
+        logger.info("Symbol %s is not valid for finding options.", symbol)
         return [None]
 
     payload = {"chain_id": id_for_chain(symbol), "chain_symbol": symbol, "state": "active"}
 
-    if expirationDate:
-        payload["expiration_dates"] = expirationDate
-    if strikePrice:
-        payload["strike_price"] = strikePrice
-    if optionType:
-        payload["type"] = optionType
+    if expiration_date:
+        payload["expiration_dates"] = expiration_date
+    if strike_price:
+        payload["strike_price"] = strike_price
+    if option_type:
+        payload["type"] = option_type
 
     data = request_get(url, "pagination", payload)
     return filter_data(data, info)
 
 
 @login_required
-def find_options_by_expiration(inputSymbols, expirationDate, optionType=None, info=None):
-    """Returns a list of all the option orders that match the seach parameters.
+def find_options_by_expiration(input_symbols, expiration_date, option_type=None, info=None):
+    """Returns all the options that match the search parameters, with their market data.
 
-    :param inputSymbols: The ticker of either a single stock or a list of stocks.
-    :type inputSymbols: str
-    :param expirationDate: Represents the expiration date in the format YYYY-MM-DD.
-    :type expirationDate: str
-    :param optionType: Can be either 'call' or 'put' or leave blank to get both.
-    :type optionType: Optional[str]
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for all options of the stock that match the search parameters. \
-    If info parameter is provided, a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        input_symbols: The ticker of either a single stock or a list of stocks.
+        expiration_date: Represents the expiration date in the format YYYY-MM-DD.
+        option_type: Can be either 'call' or 'put' or leave blank to get both.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for all options of the stock that match the
+        search parameters. If ``info`` is given, a list of that key's values instead.
     """
     try:
-        symbols = inputs_to_set(inputSymbols)
-        if optionType:
-            optionType = optionType.lower().strip()
+        symbols = inputs_to_set(input_symbols)
+        if option_type:
+            option_type = option_type.lower().strip()
     except AttributeError as message:
-        print(message, file=get_output())
+        logger.info("%s", message)
         return [None]
 
     data = []
     for symbol in symbols:
-        allOptions = find_tradable_options(symbol, expirationDate, None, optionType, None)
-        filteredOptions = [
-            item for item in allOptions if item.get("expiration_date") == expirationDate
+        all_options = find_tradable_options(symbol, expiration_date, None, option_type, None)
+        filtered_options = [
+            item for item in all_options if item.get("expiration_date") == expiration_date
         ]
 
-        for item in filteredOptions:
-            marketData = get_option_market_data_by_id(item["id"])
-            if marketData:
-                item.update(marketData[0])
-            write_spinner()
+        for item in filtered_options:
+            market_data = get_option_market_data_by_id(item["id"])
+            if market_data:
+                item.update(market_data[0])
 
-        data.extend(filteredOptions)
+        data.extend(filtered_options)
 
     return filter_data(data, info)
 
 
 @login_required
-def find_options_by_strike(inputSymbols, strikePrice, optionType=None, info=None):
-    """Returns a list of all the option orders that match the seach parameters.
+def find_options_by_strike(input_symbols, strike_price, option_type=None, info=None):
+    """Returns all the options that match the search parameters, with their market data.
 
-    :param inputSymbols: The ticker of either a single stock or a list of stocks.
-    :type inputSymbols: str
-    :param strikePrice: Represents the strike price to filter for.
-    :type strikePrice: str
-    :param optionType: Can be either 'call' or 'put' or leave blank to get both.
-    :type optionType: Optional[str]
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for all options of the stock that match the search parameters. \
-    If info parameter is provided, a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        input_symbols: The ticker of either a single stock or a list of stocks.
+        strike_price: Represents the strike price to filter for.
+        option_type: Can be either 'call' or 'put' or leave blank to get both.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for all options of the stock that match the
+        search parameters. If ``info`` is given, a list of that key's values instead.
     """
     try:
-        symbols = inputs_to_set(inputSymbols)
-        if optionType:
-            optionType = optionType.lower().strip()
+        symbols = inputs_to_set(input_symbols)
+        if option_type:
+            option_type = option_type.lower().strip()
     except AttributeError as message:
-        print(message, file=get_output())
+        logger.info("%s", message)
         return [None]
 
     data = []
     for symbol in symbols:
-        filteredOptions = find_tradable_options(symbol, None, strikePrice, optionType, None)
+        filtered_options = find_tradable_options(symbol, None, strike_price, option_type, None)
 
-        for item in filteredOptions:
-            marketData = get_option_market_data_by_id(item["id"])
-            if marketData:
-                item.update(marketData[0])
-            write_spinner()
+        for item in filtered_options:
+            market_data = get_option_market_data_by_id(item["id"])
+            if market_data:
+                item.update(market_data[0])
 
-        data.extend(filteredOptions)
+        data.extend(filtered_options)
 
     return filter_data(data, info)
 
 
 @login_required
 def find_options_by_expiration_and_strike(
-    inputSymbols, expirationDate, strikePrice, optionType=None, info=None
+    input_symbols, expiration_date, strike_price, option_type=None, info=None
 ):
-    """Returns a list of all the option orders that match the seach parameters.
+    """Returns all the options that match the search parameters, with their market data.
 
-    :param inputSymbols: The ticker of either a single stock or a list of stocks.
-    :type inputSymbols: str
-    :param expirationDate: Represents the expiration date in the format YYYY-MM-DD.
-    :type expirationDate: str
-    :param strikePrice: Represents the strike price to filter for.
-    :type strikePrice: str
-    :param optionType: Can be either 'call' or 'put' or leave blank to get both.
-    :type optionType: Optional[str]
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for all options of the stock that match the search parameters. \
-    If info parameter is provided, a list of strings is returned where the strings are the value of the key that matches info.
+    Args:
+        input_symbols: The ticker of either a single stock or a list of stocks.
+        expiration_date: Represents the expiration date in the format YYYY-MM-DD.
+        strike_price: Represents the strike price to filter for.
+        option_type: Can be either 'call' or 'put' or leave blank to get both.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A list of dictionaries of key/value pairs for all options of the stock that match the
+        search parameters. If ``info`` is given, a list of that key's values instead.
     """
     try:
-        symbols = inputs_to_set(inputSymbols)
-        if optionType:
-            optionType = optionType.lower().strip()
+        symbols = inputs_to_set(input_symbols)
+        if option_type:
+            option_type = option_type.lower().strip()
     except AttributeError as message:
-        print(message, file=get_output())
+        logger.info("%s", message)
         return [None]
 
     data = []
     for symbol in symbols:
-        allOptions = find_tradable_options(symbol, expirationDate, strikePrice, optionType, None)
-        filteredOptions = [
-            item for item in allOptions if item.get("expiration_date") == expirationDate
+        all_options = find_tradable_options(
+            symbol, expiration_date, strike_price, option_type, None
+        )
+        filtered_options = [
+            item for item in all_options if item.get("expiration_date") == expiration_date
         ]
 
-        for item in filteredOptions:
-            marketData = get_option_market_data_by_id(item["id"])
-            if marketData:
-                item.update(marketData[0])
-            write_spinner()
+        for item in filtered_options:
+            market_data = get_option_market_data_by_id(item["id"])
+            if market_data:
+                item.update(market_data[0])
 
-        data.extend(filteredOptions)
+        data.extend(filtered_options)
 
     return filter_data(data, info)
 
 
 @login_required
-def find_options_by_specific_profitability(
-    inputSymbols,
-    expirationDate=None,
-    strikePrice=None,
-    optionType=None,
-    typeProfit="chance_of_profit_short",
-    profitFloor=0.0,
-    profitCeiling=1.0,
+def find_options_by_specific_profitability(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
+    input_symbols,
+    *,
+    expiration_date=None,
+    strike_price=None,
+    option_type=None,
+    type_profit="chance_of_profit_short",
+    profit_floor=0.0,
+    profit_ceiling=1.0,
     info=None,
 ):
-    """Returns a list of option market data for several stock tickers that match a range of profitability.
+    """Returns the options of several stocks whose chance of profit falls within a range.
 
-    :param inputSymbols: May be a single stock ticker or a list of stock tickers.
-    :type inputSymbols: str or list
-    :param expirationDate: Represents the expiration date in the format YYYY-MM-DD. Leave as None to get all available dates.
-    :type expirationDate: str
-    :param strikePrice: Represents the price of the option. Leave as None to get all available strike prices.
-    :type strikePrice: str
-    :param optionType: Can be either 'call' or 'put' or leave blank to get both.
-    :type optionType: Optional[str]
-    :param typeProfit: Will either be "chance_of_profit_short" or "chance_of_profit_long".
-    :type typeProfit: str
-    :param profitFloor: The lower percentage on scale 0 to 1.
-    :type profitFloor: int
-    :param profitCeiling: The higher percentage on scale 0 to 1.
-    :type profitCeiling: int
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a list of dictionaries of key/value pairs for all stock option market data. \
-    If info parameter is provided, a list of strings is returned where the strings are the value of the key that matches info.
+    Each option comes with its market data.
 
+    Args:
+        input_symbols: May be a single stock ticker or a list of stock tickers.
+        expiration_date: Represents the expiration date in the format YYYY-MM-DD. Leave as
+            None to get all available dates.
+        strike_price: Represents the price of the option. Leave as None to get all available
+            strike prices.
+        option_type: Can be either 'call' or 'put' or leave blank to get both.
+        type_profit: Will either be "chance_of_profit_short" or "chance_of_profit_long". Any
+            other value is logged and replaced by "chance_of_profit_short".
+        profit_floor: The lower percentage on scale 0 to 1.
+        profit_ceiling: The higher percentage on scale 0 to 1.
+        info: Will filter the results to get a specific value.
+
+    Returns:
+        A list of dictionaries of key/value pairs for all stock option market data. If ``info``
+        is given, a list of that key's values instead.
     """
-    symbols = inputs_to_set(inputSymbols)
+    symbols = inputs_to_set(input_symbols)
     data = []
 
-    if typeProfit != "chance_of_profit_short" and typeProfit != "chance_of_profit_long":
-        print(
-            "Invalid string for 'typeProfit'. Defaulting to 'chance_of_profit_short'.",
-            file=get_output(),
-        )
-        typeProfit = "chance_of_profit_short"
+    if type_profit not in ("chance_of_profit_short", "chance_of_profit_long"):
+        logger.info("Invalid string for 'type_profit'. Defaulting to 'chance_of_profit_short'.")
+        type_profit = "chance_of_profit_short"
 
     for symbol in symbols:
-        tempData = find_tradable_options(symbol, expirationDate, strikePrice, optionType, info=None)
-        for option in tempData:
-            if expirationDate and option.get("expiration_date") != expirationDate:
+        temp_data = find_tradable_options(
+            symbol, expiration_date, strike_price, option_type, info=None
+        )
+        for option in temp_data:
+            if expiration_date and option.get("expiration_date") != expiration_date:
                 continue
 
             market_data = get_option_market_data_by_id(option["id"])
 
             if len(market_data):
                 option.update(market_data[0])
-                write_spinner()
+                logger.debug("Checking option %s against the profit range", option["id"])
 
                 try:
-                    floatValue = float(option[typeProfit])
-                    if floatValue >= profitFloor and floatValue <= profitCeiling:
+                    float_value = float(option[type_profit])
+                    if float_value >= profit_floor and float_value <= profit_ceiling:
                         data.append(option)
-                except:
+                except (KeyError, TypeError, ValueError):
                     pass
 
     return filter_data(data, info)
 
 
 @login_required
-def get_option_market_data_by_id(id, info=None):
-    """Returns the option market data for a stock, including the greeks,
-    open interest, change of profit, and adjusted mark price.
+def get_option_market_data_by_id(option_id, info=None):
+    """Returns the market data of an option.
 
-    :param id: The id of the stock.
-    :type id: str
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a dictionary of key/value pairs for the stock. \
-    If info parameter is provided, the value of the key that matches info is extracted.
+    The data includes the greeks, open interest, chance of profit, and adjusted mark price.
 
+    Args:
+        option_id: The ID of the option.
+        info: Will filter the results to get a specific value.
+
+    Returns:
+        A list of dictionaries of key/value pairs for the option. If ``info`` is given, a list
+        of that key's values instead. None if the option's instrument data could not be
+        loaded.
     """
-    instrument = get_option_instrument_data_by_id(id)
+    instrument = get_option_instrument_data_by_id(option_id)
     if instrument is None:
         # e.g. 503 Server Error: Service Unavailable for url: https://api.robinhood.com/options/instruments/d1058013-09a2-4063-b6b0-92717e17d0c0/
         return None  # just return None which the caller can easily check; do NOT use faked empty data, it will only cause future problem
@@ -390,93 +390,90 @@ def get_option_market_data_by_id(id, info=None):
 
 
 @login_required
-def get_option_market_data(inputSymbols, expirationDate, strikePrice, optionType, info=None):
-    """Returns the option market data for the stock option, including the greeks,
-    open interest, change of profit, and adjusted mark price.
+def get_option_market_data(input_symbols, expiration_date, strike_price, option_type, info=None):
+    """Returns the market data of a stock option.
 
-    :param inputSymbols: The ticker of the stock.
-    :type inputSymbols: str
-    :param expirationDate: Represents the expiration date in the format YYYY-MM-DD.
-    :type expirationDate: str
-    :param strikePrice: Represents the price of the option.
-    :type strikePrice: str
-    :param optionType: Can be either 'call' or 'put'.
-    :type optionType: str
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a dictionary of key/value pairs for the stock. \
-    If info parameter is provided, the value of the key that matches info is extracted.
+    The data includes the greeks, open interest, chance of profit, and adjusted mark price.
 
+    Args:
+        input_symbols: The ticker of a stock, or a list of tickers.
+        expiration_date: Represents the expiration date in the format YYYY-MM-DD.
+        strike_price: Represents the price of the option.
+        option_type: Can be either 'call' or 'put'.
+        info: Will filter the results to get a specific value.
+
+    Returns:
+        A list with, for each ticker, the option's market data as
+        get_option_market_data_by_id() returns it. If ``info`` is given, a list of that key's
+        values instead.
     """
     try:
-        symbols = inputs_to_set(inputSymbols)
-        if optionType:
-            optionType = optionType.lower().strip()
+        symbols = inputs_to_set(input_symbols)
+        if option_type:
+            option_type = option_type.lower().strip()
     except AttributeError as message:
-        print(message, file=get_output())
+        logger.info("%s", message)
         return [None]
 
     data = []
     for symbol in symbols:
-        optionID = id_for_option(symbol, expirationDate, strikePrice, optionType)
-        marketData = get_option_market_data_by_id(optionID)
-        data.append(marketData)
+        option_id = id_for_option(symbol, expiration_date, strike_price, option_type)
+        market_data = get_option_market_data_by_id(option_id)
+        data.append(market_data)
 
     return filter_data(data, info)
 
 
-def get_option_instrument_data_by_id(id, info=None):
-    """Returns the option instrument information.
+def get_option_instrument_data_by_id(option_id, info=None):
+    """Returns the instrument information of an option.
 
-    :param id: The id of the stock.
-    :type id: str
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a dictionary of key/value pairs for the stock. \
-    If info parameter is provided, the value of the key that matches info is extracted.
+    Args:
+        option_id: The ID of the option.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A dictionary of key/value pairs for the option. If ``info`` is given, the value of that
+        key instead.
     """
-    url = option_instruments_url(id)
+    url = option_instruments_url(option_id)
     data = request_get(url)
     return filter_data(data, info)
 
 
-def get_option_instrument_data(symbol, expirationDate, strikePrice, optionType, info=None):
+def get_option_instrument_data(symbol, expiration_date, strike_price, option_type, info=None):
     """Returns the option instrument data for the stock option.
 
-    :param symbol: The ticker of the stock.
-    :type symbol: str
-    :param expirationDate: Represents the expiration date in the format YYYY-MM-DD.
-    :type expirationDate: str
-    :param strikePrice: Represents the price of the option.
-    :type strikePrice: str
-    :param optionType: Can be either 'call' or 'put'.
-    :type optionType: str
-    :param info: Will filter the results to get a specific value.
-    :type info: Optional[str]
-    :returns: Returns a dictionary of key/value pairs for the stock. \
-    If info parameter is provided, the value of the key that matches info is extracted.
+    Args:
+        symbol: The ticker of the stock.
+        expiration_date: Represents the expiration date in the format YYYY-MM-DD.
+        strike_price: Represents the price of the option.
+        option_type: Can be either 'call' or 'put'.
+        info: Will filter the results to get a specific value.
 
+    Returns:
+        A dictionary of key/value pairs for the option. If ``info`` is given, the value of that
+        key instead.
     """
     try:
         symbol = symbol.upper().strip()
-        optionType = optionType.lower().strip()
+        option_type = option_type.lower().strip()
     except AttributeError as message:
-        print(message, file=get_output())
+        logger.info("%s", message)
         return [None]
 
-    optionID = id_for_option(symbol, expirationDate, strikePrice, optionType)
-    url = option_instruments_url(optionID)
+    option_id = id_for_option(symbol, expiration_date, strike_price, option_type)
+    url = option_instruments_url(option_id)
     data = request_get(url)
 
     return filter_data(data, info)
 
 
-def get_option_historicals(
+def get_option_historicals(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
     symbol,
-    expirationDate,
-    strikePrice,
-    optionType,
+    expiration_date,
+    strike_price,
+    option_type,
+    *,
     interval="hour",
     span="week",
     bounds="regular",
@@ -484,60 +481,58 @@ def get_option_historicals(
 ):
     """Returns the data that is used to make the graphs.
 
-    :param symbol: The ticker of the stock.
-    :type symbol: str
-    :param expirationDate: Represents the expiration date in the format YYYY-MM-DD.
-    :type expirationDate: str
-    :param strikePrice: Represents the price of the option.
-    :type strikePrice: str
-    :param optionType: Can be either 'call' or 'put'.
-    :type optionType: str
-    :param interval: Interval to retrieve data for. Values are '5minute', '10minute', 'hour', 'day', 'week'. Default is 'hour'.
-    :type interval: Optional[str]
-    :param span: Sets the range of the data to be either 'day', 'week', 'year', or '5year'. Default is 'week'.
-    :type span: Optional[str]
-    :param bounds: Represents if graph will include extended trading hours or just regular trading hours. Values are 'regular', 'trading', and 'extended'. \
-    regular hours are 6 hours long, trading hours are 9 hours long, and extended hours are 16 hours long. Default is 'regular'
-    :type bounds: Optional[str]
-    :param info: Will filter the results to have a list of the values that correspond to key that matches info.
-    :type info: Optional[str]
-    :returns: Returns a list that contains a list for each symbol. \
-    Each list contains a dictionary where each dictionary is for a different time.
+    Args:
+        symbol: The ticker of the stock.
+        expiration_date: Represents the expiration date in the format YYYY-MM-DD.
+        strike_price: Represents the price of the option.
+        option_type: Can be either 'call' or 'put'.
+        interval: Interval to retrieve data for. Values are '5minute', '10minute', 'hour',
+            'day', 'week'. Default is 'hour'.
+        span: Sets the range of the data to be either 'day', 'week', 'year', or '5year'.
+            Default is 'week'.
+        bounds: Represents if graph will include extended trading hours or just regular
+            trading hours. Values are 'regular', 'trading', and 'extended'. regular hours are 6
+            hours long, trading hours are 9 hours long, and extended hours are 16 hours long.
+            Default is 'regular'.
+        info: Will filter the results to have a list of the values that correspond to key
+            that matches info.
 
+    Returns:
+        A list of dictionaries, one per data point, each with the stock's ``symbol`` added.
+        If ``info`` is given, a list of that key's values instead. [None] if an argument is
+        invalid, with the error logged.
     """
     try:
         symbol = symbol.upper().strip()
-        optionType = optionType.lower().strip()
+        option_type = option_type.lower().strip()
     except AttributeError as message:
-        print(message, file=get_output())
+        logger.info("%s", message)
         return [None]
 
     interval_check = ["5minute", "10minute", "hour", "day", "week"]
     span_check = ["day", "week", "year", "5year"]
     bounds_check = ["extended", "regular", "trading"]
     if interval not in interval_check:
-        print(
-            'ERROR: Interval must be "5minute","10minute","hour","day",or "week"', file=get_output()
-        )
+        logger.error('ERROR: Interval must be "5minute","10minute","hour","day",or "week"')
         return [None]
     if span not in span_check:
-        print('ERROR: Span must be "day", "week", "year", or "5year"', file=get_output())
+        logger.error('ERROR: Span must be "day", "week", "year", or "5year"')
         return [None]
     if bounds not in bounds_check:
-        print('ERROR: Bounds must be "extended","regular",or "trading"', file=get_output())
+        logger.error('ERROR: Bounds must be "extended","regular",or "trading"')
         return [None]
 
-    optionID = id_for_option(symbol, expirationDate, strikePrice, optionType)
+    option_id = id_for_option(symbol, expiration_date, strike_price, option_type)
 
-    url = option_historicals_url(optionID)
+    url = option_historicals_url(option_id)
     payload = {"span": span, "interval": interval, "bounds": bounds}
     data = request_get(url, "regular", payload)
     if data is None or data == [None]:
         return data
 
-    histData = []
+    hist_data = []
     for subitem in data["data_points"]:
         subitem["symbol"] = symbol
-        histData.append(subitem)
+        hist_data.append(subitem)
 
-    return filter_data(histData, info)
+    return filter_data(hist_data, info)
