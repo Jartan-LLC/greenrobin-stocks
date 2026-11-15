@@ -19,11 +19,6 @@
       "version": "1.8.1",
       "resolved": "ghcr.io/devcontainers/features/python@sha256:7b35df4ff12f378effab187341b1b1b2373de6dd6d027d87aa77dd246c62b517",
       "integrity": "sha256:7b35df4ff12f378effab187341b1b1b2373de6dd6d027d87aa77dd246c62b517"
-    },
-    "ghcr.io/jartan-llc/enchantments/gh-config:1": {
-      "version": "1.1.0",
-      "resolved": "ghcr.io/jartan-llc/enchantments/gh-config@sha256:6502c7a8c7b6a0b38bbd720d6df3d75db883c62fe5ea82e3628222addefdb443",
-      "integrity": "sha256:6502c7a8c7b6a0b38bbd720d6df3d75db883c62fe5ea82e3628222addefdb443"
     }
   }
 }

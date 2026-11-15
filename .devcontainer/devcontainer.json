@@ -11,8 +11,7 @@
     "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
       "moby": false
     },
-    "ghcr.io/devcontainers/features/github-cli:1": {},
-    "ghcr.io/jartan-llc/enchantments/gh-config:1": {}
+    "ghcr.io/devcontainers/features/github-cli:1": {}
   },
   "containerEnv": {
     "HOST_PROJECT_PATH": "${localWorkspaceFolder}",
