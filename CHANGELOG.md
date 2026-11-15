@@ -150,5 +150,7 @@ Put a breaking change first under its heading, starting with "Breaking:".
 - `order_buy_trailing_stop` and `order_sell_trailing_stop` set the stop price from the
   extended-hours price only when `extended_hours` is True. Before, they used it whenever
   there was one, and with `extended_hours` True they also logged a warning about `price_type`.
+- `get_margin_calls(symbol=...)` sends the symbol's instrument ID. Before, it raised
+  `ValueError`.
 
 [Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/commits/main

@@ -5,13 +5,16 @@ Provides shared setup for authentication testing with environment variables.
 
 import contextlib
 import os
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pyotp
 import pytest
 from dotenv import load_dotenv
 
 import greenrobin_stocks as rh
+from greenrobin_stocks.helper import JSONObject
 
 # The checkout's own .env, by explicit path: a search from a worktree under
 # .worktrees/ would find the main checkout's .env instead.
@@ -19,13 +22,13 @@ ENV_FILE = Path(__file__).resolve().parents[2] / ".env"
 
 
 @pytest.fixture(scope="session", autouse=True)
-def load_env_file():
+def load_env_file() -> None:
     """Load the checkout's .env before any integration test or setup_class runs."""
     load_dotenv(ENV_FILE)
 
 
 @pytest.fixture(scope="session")
-def env_config():
+def env_config() -> dict[str, str]:
     """
     Load and validate environment configuration for testing.
 
@@ -33,7 +36,7 @@ def env_config():
         dict: Environment variables needed for testing
     """
     required_vars = ["ROBINHOOD_USERNAME", "ROBINHOOD_PASSWORD"]
-    config = {}
+    config: dict[str, str] = {}
 
     for var in required_vars:
         value = os.getenv(var)
@@ -52,7 +55,7 @@ def env_config():
 
 
 @pytest.fixture(scope="session")
-def authenticated_session(env_config):
+def authenticated_session(env_config: dict[str, str]) -> Iterator[JSONObject]:
     """
     Create an authenticated Robinhood session for testing.
 
@@ -62,7 +65,7 @@ def authenticated_session(env_config):
     Yields:
         dict: Login result containing token information
     """
-    login_kwargs = {
+    login_kwargs: dict[str, Any] = {
         "username": env_config["ROBINHOOD_USERNAME"],
         "password": env_config["ROBINHOOD_PASSWORD"],
         "store_session": True,
@@ -91,7 +94,7 @@ def authenticated_session(env_config):
 
 
 @pytest.fixture
-def clean_session():
+def clean_session() -> Iterator[None]:
     """
     Ensures we start with a clean session (logged out).
     """

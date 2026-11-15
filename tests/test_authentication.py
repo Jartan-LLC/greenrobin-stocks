@@ -342,7 +342,9 @@ def test_app_approval_timeout_falls_back_to_an_sms_code(
 
     assert result == TOKEN_REPLY
     assert asked == ["Enter the sms verification code sent to your device: "]
-    prompt_polls = [c for c in http.calls if c.request.url.endswith("/get_prompts_status/")]
+    prompt_polls = [
+        c for c in http.calls if c.request.url and c.request.url.endswith("/get_prompts_status/")
+    ]
     assert len(prompt_polls) == 8  # every 15 s until 120 s have passed since the first
     sent_posts = posts(http)
     assert [(m, u) for m, u, _ in sent_posts] == [

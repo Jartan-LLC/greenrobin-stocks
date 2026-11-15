@@ -1,8 +1,9 @@
 """Contains functions for getting market level data."""
 
 import logging
+from typing import Any, overload
 
-from greenrobin_stocks.helper import filter_data, request_get
+from greenrobin_stocks.helper import JSONObject, filter_data, request_get
 from greenrobin_stocks.stocks import get_quotes, get_symbol_by_url
 from greenrobin_stocks.urls import (
     currency_url,
@@ -17,7 +18,13 @@ from greenrobin_stocks.urls import (
 logger = logging.getLogger(__name__)
 
 
-def get_top_movers_sp500(direction, info=None):
+@overload
+def get_top_movers_sp500(
+    direction: str, info: None = None
+) -> list[JSONObject] | list[None] | None: ...
+@overload
+def get_top_movers_sp500(direction: str, info: str) -> list[Any] | None: ...
+def get_top_movers_sp500(direction: str, info: str | None = None) -> Any:
     """Returns a list of the top S&P500 movers up or down for the day.
 
     Args:
@@ -49,7 +56,11 @@ def get_top_movers_sp500(direction, info=None):
     return filter_data(data, info)
 
 
-def get_top_100(info=None):
+@overload
+def get_top_100(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_top_100(info: str) -> list[Any]: ...
+def get_top_100(info: str | None = None) -> Any:
     """Returns the quotes of the 100 most popular stocks on Robinhood.
 
     Args:
@@ -67,6 +78,9 @@ def get_top_100(info=None):
     url = get_100_most_popular_url()
     data = request_get(url, "regular")
     data = filter_data(data, "instruments")
+    if data is None:
+        # The TypeError that iterating None raised; #6 changes how a failed request reports.
+        raise TypeError("the most popular stocks request returned no instruments")
 
     symbols = [get_symbol_by_url(x) for x in data]
     data = get_quotes(symbols)
@@ -74,7 +88,11 @@ def get_top_100(info=None):
     return filter_data(data, info)
 
 
-def get_top_movers(info=None):
+@overload
+def get_top_movers(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_top_movers(info: str) -> list[Any]: ...
+def get_top_movers(info: str | None = None) -> Any:
     """Returns the quotes of the top 20 movers on Robinhood.
 
     Args:
@@ -92,6 +110,9 @@ def get_top_movers(info=None):
     url = movers_top_url()
     data = request_get(url, "regular")
     data = filter_data(data, "instruments")
+    if data is None:
+        # The TypeError that iterating None raised; #6 changes how a failed request reports.
+        raise TypeError("the top movers request returned no instruments")
 
     symbols = [get_symbol_by_url(x) for x in data]
     data = get_quotes(symbols)
@@ -99,7 +120,13 @@ def get_top_movers(info=None):
     return filter_data(data, info)
 
 
-def get_all_stocks_from_market_tag(tag, info=None):
+@overload
+def get_all_stocks_from_market_tag(
+    tag: str, info: None = None
+) -> list[JSONObject] | list[None]: ...
+@overload
+def get_all_stocks_from_market_tag(tag: str, info: str) -> list[Any]: ...
+def get_all_stocks_from_market_tag(tag: str, info: str | None = None) -> Any:
     """Returns all the stock quote information that matches a tag category.
 
     Args:
@@ -131,7 +158,11 @@ def get_all_stocks_from_market_tag(tag, info=None):
     return filter_data(data, info)
 
 
-def get_markets(info=None):
+@overload
+def get_markets(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_markets(info: str) -> list[Any]: ...
+def get_markets(info: str | None = None) -> Any:
     """Returns a list of available markets.
 
     Args:
@@ -149,7 +180,11 @@ def get_markets(info=None):
     return filter_data(data, info)
 
 
-def get_market_today_hours(market, info=None):
+@overload
+def get_market_today_hours(market: str, info: None = None) -> JSONObject | None: ...
+@overload
+def get_market_today_hours(market: str, info: str) -> Any: ...
+def get_market_today_hours(market: str, info: str | None = None) -> Any:
     """Returns the opening and closing hours of a specific market for today.
 
     The result also says whether the market is open on that date.
@@ -181,7 +216,11 @@ def get_market_today_hours(market, info=None):
     return filter_data(data, info)
 
 
-def get_market_next_open_hours(market, info=None):
+@overload
+def get_market_next_open_hours(market: str, info: None = None) -> JSONObject | None: ...
+@overload
+def get_market_next_open_hours(market: str, info: str) -> Any: ...
+def get_market_next_open_hours(market: str, info: str | None = None) -> Any:
     """Returns the opening and closing hours for the next open trading day after today.
 
     The result also says whether the market is open on that date.
@@ -206,7 +245,13 @@ def get_market_next_open_hours(market, info=None):
     return filter_data(data, info)
 
 
-def get_market_next_open_hours_after_date(market, date, info=None):
+@overload
+def get_market_next_open_hours_after_date(
+    market: str, date: str, info: None = None
+) -> JSONObject | None: ...
+@overload
+def get_market_next_open_hours_after_date(market: str, date: str, info: str) -> Any: ...
+def get_market_next_open_hours_after_date(market: str, date: str, info: str | None = None) -> Any:
     """Returns the opening and closing hours for the next open trading day after a date.
 
     The result also says whether the market is open on that date.
@@ -229,7 +274,11 @@ def get_market_next_open_hours_after_date(market, date, info=None):
     return filter_data(data, info)
 
 
-def get_market_hours(market, date, info=None):
+@overload
+def get_market_hours(market: str, date: str, info: None = None) -> JSONObject | None: ...
+@overload
+def get_market_hours(market: str, date: str, info: str) -> Any: ...
+def get_market_hours(market: str, date: str, info: str | None = None) -> Any:
     """Returns the opening and closing hours of a specific market on a specific date.
 
     The result also says whether the market is open on that date. The date can be in the past
@@ -253,7 +302,11 @@ def get_market_hours(market, date, info=None):
     return filter_data(data, info)
 
 
-def get_currency_pairs(info=None):
+@overload
+def get_currency_pairs(info: None = None) -> list[JSONObject]: ...
+@overload
+def get_currency_pairs(info: str) -> list[Any]: ...
+def get_currency_pairs(info: str | None = None) -> Any:
     """Returns currency pairs.
 
     Args:

@@ -70,7 +70,7 @@ def login_required[**P, R](func: Callable[P, R]) -> Callable[P, R]:
     return login_wrapper
 
 
-def convert_none_to_string[**P, R](func: Callable[P, R]) -> Callable[P, R | str]:
+def convert_none_to_string[**P, R](func: Callable[P, R | None]) -> Callable[P, R | str]:
     """Decorates a function so that a falsy result becomes an empty string.
 
     Args:
