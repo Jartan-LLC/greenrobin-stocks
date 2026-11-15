@@ -1,5 +1,5 @@
 # Task runner for the local dev loop. Run `make` or `make help` to list targets.
-.PHONY: help install test test-integration check all
+.PHONY: help install typecheck test test-integration check all
 
 # Every target uses this checkout's .venv, which `make install` creates. It is put on
 # PATH unconditionally, so a recipe finds the tools the moment the .venv exists, even in
@@ -17,14 +17,17 @@ install:  ## Install the project, its dev and docs groups, and the gate tools in
 	uv sync --locked --all-groups --inexact
 	uv pip install --python .venv -r ci/requirements.txt
 
+typecheck:  ## Static type check (pyright, strict)
+	pyright
+
 test:  ## Run the unit suite (matches CI: excludes integration-marked tests)
 	pytest -m "not integration"
 
 test-integration:  ## Run the live tests against a real Robinhood account, by hand only: make test-integration ARGS='-k TestStocks'
 	pytest -m integration $(ARGS)
 
-check:  ## Run CI's test and build checks, and the advisory audit
-	$(MAKE) test
+check:  ## Run CI's typecheck, test and build checks, and the advisory audit
+	$(MAKE) typecheck test
 	uv build
 	python -m twine check dist/*
 # Advisory, as in CI: known vulnerabilities are reported without failing the gate.

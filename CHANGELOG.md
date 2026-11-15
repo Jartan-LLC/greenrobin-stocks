@@ -14,6 +14,10 @@ Say what they must do to upgrade, if anything.
 Put a breaking change first under its heading, starting with "Breaking:".
 -->
 
+### Added
+
+- The package ships type information (`py.typed`), so type checkers read its annotations.
+
 ### Changed
 
 - Breaking: the package imports as `greenrobin_stocks`, with its functions at the top
@@ -117,6 +121,8 @@ Put a breaking change first under its heading, starting with "Breaking:".
   login after upgrading is a fresh one. You can delete the old file.
 - Breaking: `login`'s `pickle_path` and `pickle_name` parameters are now `session_path` and
   `session_name`.
+- Breaking: `update_session(key, None)` removes the header from the session instead of
+  storing `None` in it. The requests sent are the same.
 
 ### Removed
 
@@ -137,5 +143,9 @@ Put a breaking change first under its heading, starting with "Breaking:".
   names. Before, they ignored `info` and returned the whole reply.
 - `order_option_credit_spread` and `order_option_debit_spread` use the `time_in_force` and
   `account_number` you pass. Before, they looked up account `gtc` and sent no time in force.
+- `login` returns `None` when Robinhood refuses the login with a reply that isn't JSON.
+  Before, it raised `UnboundLocalError`.
+- `filter_data` returns `None` and logs that the key is missing when `info` is set and the
+  data is neither a list nor a dictionary. Before, it raised `UnboundLocalError`.
 
 [Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/commits/main

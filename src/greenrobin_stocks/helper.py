@@ -1,7 +1,9 @@
 """Contains decorator functions and functions for interacting with global data."""
 
 import logging
+from collections.abc import Callable, Iterable, Mapping
 from functools import wraps
+from typing import Any, Literal, overload
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
@@ -10,18 +12,23 @@ from greenrobin_stocks.globals import LOGGED_IN, SESSION
 
 logger = logging.getLogger(__name__)
 
+# A decoded JSON object. Values stay Any: the API's payloads are not modelled yet.
+type JSONObject = dict[str, Any]
+type Payload = Mapping[str, Any]
+type DataType = Literal["regular", "results", "pagination", "indexzero"]
 
-def set_login_state(logged_in):
+
+def set_login_state(logged_in: bool) -> None:
     """Sets the login state that ``login_required`` checks.
 
     Args:
         logged_in: True once a login succeeds, False after a logout.
     """
     global LOGGED_IN  # noqa: PLW0603 -- tests and callers read helper.LOGGED_IN, so the flag stays a module global
-    LOGGED_IN = logged_in
+    LOGGED_IN = logged_in  # pyright: ignore[reportConstantRedefinition] -- the login flag; this is its only writer
 
 
-def _redact_url(url):
+def redact_url(url: str) -> str:
     """Returns ``url`` fit for a log message: no query string, and no IDs in its path.
 
     Every path segment holding a digit becomes ``{id}``: account numbers, order,
@@ -33,7 +40,7 @@ def _redact_url(url):
     Returns:
         The URL without its query string and fragment, with those segments replaced.
 
-    >>> _redact_url("https://api.robinhood.com/accounts/5QR00000/?nonzero=true")
+    >>> redact_url("https://api.robinhood.com/accounts/5QR00000/?nonzero=true")
     'https://api.robinhood.com/accounts/{id}/'
     """
     parts = urlsplit(url)
@@ -44,7 +51,7 @@ def _redact_url(url):
     return urlunsplit((parts.scheme, parts.netloc, path, "", ""))
 
 
-def login_required(func):
+def login_required[**P, R](func: Callable[P, R]) -> Callable[P, R]:
     """Decorates a function that needs a logged-in session.
 
     Args:
@@ -55,7 +62,7 @@ def login_required(func):
     """
 
     @wraps(func)
-    def login_wrapper(*args, **kwargs):
+    def login_wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
         if not LOGGED_IN:
             raise Exception(f"{func.__name__} can only be called when logged in")
         return func(*args, **kwargs)
@@ -63,7 +70,7 @@ def login_required(func):
     return login_wrapper
 
 
-def convert_none_to_string(func):
+def convert_none_to_string[**P, R](func: Callable[P, R]) -> Callable[P, R | str]:
     """Decorates a function so that a falsy result becomes an empty string.
 
     Args:
@@ -74,7 +81,7 @@ def convert_none_to_string(func):
     """
 
     @wraps(func)
-    def string_wrapper(*args, **kwargs):
+    def string_wrapper(*args: P.args, **kwargs: P.kwargs) -> R | str:
         result = func(*args, **kwargs)
         if result:
             return result
@@ -83,7 +90,7 @@ def convert_none_to_string(func):
     return string_wrapper
 
 
-def id_for_stock(symbol):
+def id_for_stock(symbol: str) -> str | None:
     """Returns the instrument ID of a stock.
 
     Args:
@@ -105,7 +112,7 @@ def id_for_stock(symbol):
     return filter_data(data, "id")
 
 
-def id_for_chain(symbol):
+def id_for_chain(symbol: str) -> str | None:
     """Returns the option chain ID of a stock.
 
     Args:
@@ -127,10 +134,10 @@ def id_for_chain(symbol):
 
     if data:
         return data["tradable_chain_id"]
-    return data
+    return data  # pyright: ignore[reportReturnType] -- an empty first result still returns {}, as before
 
 
-def id_for_group(symbol):
+def id_for_group(symbol: str) -> str | None:
     """Returns the ID of the underlying instrument of a stock's option chain.
 
     Args:
@@ -147,10 +154,15 @@ def id_for_group(symbol):
 
     url = f"https://api.robinhood.com/options/chains/{id_for_chain(symbol)}/"
     data = request_get(url)
+    if data is None:
+        # The TypeError that indexing None raised; #6 changes how a failed request reports.
+        raise TypeError("the option chain request returned no data")
     return data["underlying_instruments"][0]["id"]
 
 
-def id_for_option(symbol, expiration_date, strike, option_type):
+def id_for_option(
+    symbol: str, expiration_date: str, strike: float | str, option_type: str
+) -> str | None:
     """Returns the ID of an active option.
 
     Args:
@@ -174,7 +186,13 @@ def id_for_option(symbol, expiration_date, strike, option_type):
     url = "https://api.robinhood.com/options/instruments/"
     data = request_get(url, "pagination", payload)
 
-    list_of_options = [item for item in data if item["expiration_date"] == expiration_date]
+    list_of_options: list[JSONObject] = []
+    for item in data:
+        if item is None:
+            # The TypeError that indexing None raised; #6 changes how a failed request reports.
+            raise TypeError("the option instruments request returned no data")
+        if item["expiration_date"] == expiration_date:
+            list_of_options.append(item)
     if len(list_of_options) == 0:
         logger.info(
             "Getting the option ID failed. Perhaps the expiration date is wrong format, or the strike price is wrong."
@@ -184,7 +202,7 @@ def id_for_option(symbol, expiration_date, strike, option_type):
     return list_of_options[0]["id"]
 
 
-def round_price(price):
+def round_price(price: float | str) -> float:
     """Rounds a price to the decimal places Robinhood accepts.
 
     Args:
@@ -204,7 +222,19 @@ def round_price(price):
     return return_price
 
 
-def filter_data(data, info):  # noqa: PLR0911 -- one return per reply shape; reshaped in the later refactor
+@overload
+def filter_data(data: None, info: str | None) -> None: ...
+@overload
+def filter_data(data: list[JSONObject] | list[None], info: None) -> list[JSONObject]: ...
+@overload
+def filter_data(data: list[JSONObject] | list[None], info: str) -> list[Any]: ...
+@overload
+def filter_data(data: JSONObject, info: None) -> JSONObject: ...
+@overload
+def filter_data(data: JSONObject, info: str) -> Any: ...
+def filter_data(  # noqa: PLR0911 -- one return per reply shape; reshaped in the later refactor
+    data: JSONObject | list[Any] | None, info: str | None
+) -> Any:
     """Extracts the values of one key from the data ``request_get`` returns.
 
     Args:
@@ -214,7 +244,7 @@ def filter_data(data, info):  # noqa: PLR0911 -- one return per reply shape; res
     Returns:
         The value of ``info`` for a dictionary, or the list of its values for a list.
         If ``info`` is not a key, the error is logged and None (or an empty list for a
-        list) is returned.
+        list) is returned. Data of any other type counts as a dictionary without the key.
     """
     if data is None:
         return data
@@ -224,9 +254,12 @@ def filter_data(data, info):  # noqa: PLR0911 -- one return per reply shape; res
         if len(data) == 0:
             return []
         compare_dict = data[0]
-        none_type = []
+        none_type: list[Any] | None = []
     elif type(data) is dict:
         compare_dict = data
+        none_type = None
+    else:
+        compare_dict = {}
         none_type = None
 
     if info is not None:
@@ -239,7 +272,7 @@ def filter_data(data, info):  # noqa: PLR0911 -- one return per reply shape; res
     return data
 
 
-def inputs_to_set(input_symbols):
+def inputs_to_set(input_symbols: str | Iterable[object]) -> list[str]:
     """Normalizes one or more tickers into a list without duplicates.
 
     Args:
@@ -250,10 +283,10 @@ def inputs_to_set(input_symbols):
         The tickers upper-cased and stripped of white space, in their original order,
         each one once.
     """
-    symbols_list = []
-    symbols_set = set()
+    symbols_list: list[str] = []
+    symbols_set: set[str] = set()
 
-    def add_symbol(symbol):
+    def add_symbol(symbol: str) -> None:
         symbol = symbol.upper().strip()
         if symbol not in symbols_set:
             symbols_set.add(symbol)
@@ -261,7 +294,7 @@ def inputs_to_set(input_symbols):
 
     if type(input_symbols) is str:
         add_symbol(input_symbols)
-    elif type(input_symbols) is list or type(input_symbols) is tuple or type(input_symbols) is set:
+    elif type(input_symbols) in (list, tuple, set):
         input_symbols = [comp for comp in input_symbols if type(comp) is str]
         for item in input_symbols:
             add_symbol(item)
@@ -269,7 +302,7 @@ def inputs_to_set(input_symbols):
     return symbols_list
 
 
-def request_document(url, payload=None):
+def request_document(url: str, payload: Payload | None = None) -> requests.Response | None:
     """Sends a GET request for a document and returns the raw response.
 
     Args:
@@ -280,17 +313,48 @@ def request_document(url, payload=None):
         The ``requests.Response``, not its JSON, or None if the request failed with an
         HTTP error.
     """
+    res = SESSION.get(url, params=payload)
     try:
-        res = SESSION.get(url, params=payload)
         res.raise_for_status()
     except requests.exceptions.HTTPError:
-        logger.info("GET %s failed with status %s", _redact_url(url), res.status_code)
+        logger.info("GET %s failed with status %s", redact_url(url), res.status_code)
         return None
 
     return res
 
 
-def request_get(url, data_type="regular", payload=None, jsonify_data=True):  # noqa: PLR0911, PLR0912 -- one branch per data_type; split in the later refactor
+@overload
+def request_get(
+    url: str,
+    data_type: Literal["regular", "indexzero"] = "regular",
+    payload: Payload | None = None,
+    jsonify_data: Literal[True] = True,
+) -> JSONObject | None: ...
+@overload
+def request_get(
+    url: str,
+    data_type: Literal["results", "pagination"],
+    payload: Payload | None = None,
+    jsonify_data: Literal[True] = True,
+) -> list[JSONObject] | list[None]: ...
+@overload
+def request_get(
+    url: str,
+    data_type: DataType = "regular",
+    payload: Payload | None = None,
+    *,
+    jsonify_data: Literal[False],
+) -> requests.Response: ...
+@overload
+def request_get(
+    url: str, data_type: DataType, payload: Payload | None, jsonify_data: Literal[False]
+) -> requests.Response: ...
+def request_get(  # noqa: PLR0911, PLR0912 -- one branch per data_type; split in the later refactor
+    url: str,
+    data_type: DataType = "regular",
+    payload: Payload | None = None,
+    jsonify_data: bool = True,
+) -> JSONObject | list[JSONObject] | list[None] | requests.Response | None:
     """Sends a GET request and returns its data.
 
     Args:
@@ -307,7 +371,7 @@ def request_get(url, data_type="regular", payload=None, jsonify_data=True):  # n
         The data from the GET request. If ``jsonify_data`` is True and the request fails,
         [None] for the 'results' and 'pagination' data types and None for the others.
     """
-    data = [None] if data_type in ("results", "pagination") else None
+    data: Any = [None] if data_type in ("results", "pagination") else None
     res = None
     if jsonify_data:
         try:
@@ -318,14 +382,14 @@ def request_get(url, data_type="regular", payload=None, jsonify_data=True):  # n
             except Exception as json_err:
                 logger.info(
                     "JSON decode failed for GET %s (status %s): %s",
-                    _redact_url(url),
+                    redact_url(url),
                     res.status_code,
                     json_err,
                 )
                 return data
         except (requests.exceptions.HTTPError, AttributeError):
             status = res.status_code if res is not None else None
-            logger.info("GET %s failed with status %s", _redact_url(url), status)
+            logger.info("GET %s failed with status %s", redact_url(url), status)
             return data
     else:
         return SESSION.get(url, params=payload)
@@ -356,7 +420,7 @@ def request_get(url, data_type="regular", payload=None, jsonify_data=True):  # n
                 except Exception as json_err:
                     logger.info(
                         "JSON decode failed for GET %s (status %s): %s",
-                        _redact_url(next_data["next"]),
+                        redact_url(next_data["next"]),
                         res.status_code,
                         json_err,
                     )
@@ -380,9 +444,35 @@ def request_get(url, data_type="regular", payload=None, jsonify_data=True):  # n
     return data
 
 
+@overload
+def request_post(
+    url: str,
+    payload: Payload | None = None,
+    *,
+    timeout: float = 16,
+    json: bool = False,
+    jsonify_data: Literal[True] = True,
+    raise_for_status: bool = False,
+) -> JSONObject | None: ...
+@overload
+def request_post(
+    url: str,
+    payload: Payload | None = None,
+    *,
+    timeout: float = 16,
+    json: bool = False,
+    jsonify_data: Literal[False],
+    raise_for_status: bool = False,
+) -> requests.Response | None: ...
 def request_post(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
-    url, payload=None, *, timeout=16, json=False, jsonify_data=True, raise_for_status=False
-):
+    url: str,
+    payload: Payload | None = None,
+    *,
+    timeout: float = 16,
+    json: bool = False,
+    jsonify_data: bool = True,
+    raise_for_status: bool = False,
+) -> JSONObject | requests.Response | None:
     """Sends a POST request and returns its response, which may be other than 200.
 
     Args:
@@ -402,7 +492,7 @@ def request_post(  # noqa: PLR0913 -- public signature; reshaped in the later re
         The decoded JSON, or None if the request failed or the body is not JSON. With
         ``jsonify_data`` False, the ``requests.Response``, or None if no response arrived.
     """
-    data = None
+    data: JSONObject | None = None
     res = None
     try:
         if json:
@@ -434,14 +524,14 @@ def request_post(  # noqa: PLR0913 -- public signature; reshaped in the later re
         except Exception as json_err:
             logger.info(
                 "JSON decode failed for POST %s (status %s): %s",
-                _redact_url(url),
+                redact_url(url),
                 res.status_code,
                 json_err,
             )
     except Exception as error:
         logger.info(
             "Error in request_post: POST %s failed with status %s (%s)",
-            _redact_url(url),
+            redact_url(url),
             res.status_code if res is not None else None,
             type(error).__name__,
         )
@@ -450,7 +540,7 @@ def request_post(  # noqa: PLR0913 -- public signature; reshaped in the later re
     return res
 
 
-def request_delete(url):
+def request_delete(url: str) -> requests.Response | None:
     """Sends a DELETE request and returns its response.
 
     Args:
@@ -468,7 +558,7 @@ def request_delete(url):
         data = None
         logger.info(
             "Error in request_delete: DELETE %s failed with status %s (%s)",
-            _redact_url(url),
+            redact_url(url),
             res.status_code if res is not None else None,
             type(error).__name__,
         )
@@ -476,17 +566,20 @@ def request_delete(url):
     return data
 
 
-def update_session(key, value):
+def update_session(key: str, value: str | None) -> None:
     """Sets a header on the session that every request uses.
 
     Args:
         key: The name of the header to add or update.
-        value: The header's value.
+        value: The header's value, or None to remove the header.
     """
-    SESSION.headers[key] = value
+    if value is None:
+        SESSION.headers.pop(key, None)
+    else:
+        SESSION.headers[key] = value
 
 
-def error_argument_not_key_in_dictionary(keyword):
+def error_argument_not_key_in_dictionary(keyword: str) -> str:
     """Returns the error message for a key that is not in a dictionary.
 
     Args:
@@ -498,7 +591,7 @@ def error_argument_not_key_in_dictionary(keyword):
     return f'Error: The keyword "{keyword}" is not a key in the dictionary.'
 
 
-def error_ticker_does_not_exist(ticker):
+def error_ticker_does_not_exist(ticker: str) -> str:
     """Returns the warning message for a ticker that does not exist.
 
     Args:
@@ -510,7 +603,7 @@ def error_ticker_does_not_exist(ticker):
     return f'Warning: "{ticker}" is not a valid stock ticker. It is being ignored'
 
 
-def error_must_be_nonzero(keyword):
+def error_must_be_nonzero(keyword: str) -> str:
     """Returns the error message for a parameter that must be a positive integer.
 
     Args:

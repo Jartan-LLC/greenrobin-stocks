@@ -293,11 +293,6 @@ def test_login_403(http: responses.RequestsMock, clock: Clock, caplog: pytest.Lo
     assert_clean(caplog)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=UnboundLocalError,
-    reason="#16: login raises UnboundLocalError on a 403 whose body isn't JSON",
-)
 def test_login_403_with_a_body_that_is_not_json(
     http: responses.RequestsMock, clock: Clock, caplog: pytest.LogCaptureFixture
 ):

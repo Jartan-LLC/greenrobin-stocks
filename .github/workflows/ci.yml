@@ -21,8 +21,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The package build and the audit share one job and one install: each job is billed
-  # as at least a minute, and on their own these finish well inside one.
+  # pyright, the package build and the audit share one job and one install: each job is
+  # billed as at least a minute, and on their own these finish well inside one.
   python:
     needs: changes
     if: needs.changes.outputs.python == 'true'
@@ -52,11 +52,13 @@ jobs:
         run: |
           uv sync --locked --all-groups
           uv pip install -r ci/requirements.txt
+      - run: pyright
 
       # The audit step below turns any failure into a warning, a missing pip-audit
       # included; this makes a missing one fail the job instead.
       - run: command -v pip-audit
 
+      # These run whatever pyright found, so one run reports every failing check.
       # `uv build` builds the project in its own isolated env.
       - id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
