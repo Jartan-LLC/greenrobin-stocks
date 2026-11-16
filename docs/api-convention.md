@@ -335,7 +335,11 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   a price off the increment Robinhood accepts, raises before anything is sent.
 - A call that resolves each thing the caller names to its record (a symbol to its instrument, an
   order ID to its order, an option's symbol, expiration date, strike and type to the option)
-  raises when one of them matches nothing, also when it returns a list over several of them.
+  raises when one of them matches nothing. A lookup for several symbols (instruments, quotes,
+  fundamentals and the like) is the exception: it returns the results for every symbol Robinhood
+  knows and reports the unknown symbols explicitly in its result, so none goes missing silently.
+  A lookup for a single symbol Robinhood doesn't know still raises, naming it, and a request
+  failure (an HTTP error or a malformed response) raises for the whole call.
 - A call that filters a collection by criteria, such as `find_options_by_expiration_and_strike`,
   which lists the options matching an expiration date and a strike, returns `[]` when nothing
   matches.
