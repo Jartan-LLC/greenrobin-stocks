@@ -1,4 +1,4 @@
-"""Contains decorator functions and functions for interacting with global data."""
+"""Sends requests on the interim session, and the helpers more than one area uses."""
 
 import logging
 from collections.abc import Callable, Iterable, Mapping
@@ -8,27 +8,20 @@ from urllib.parse import urlsplit, urlunsplit
 
 import requests
 
-from greenrobin_stocks.globals import LOGGED_IN, SESSION
+from greenrobin_stocks.globals import SESSION
+from greenrobin_stocks.sessions import update_session
 
 logger = logging.getLogger(__name__)
+
 
 # A decoded JSON object. Values stay Any: the API's payloads are not modelled yet.
 JSONObject: TypeAlias = dict[str, Any]
 Payload: TypeAlias = Mapping[str, Any]
 DataType: TypeAlias = Literal["regular", "results", "pagination", "indexzero"]
 
+
 _P = ParamSpec("_P")
 _R = TypeVar("_R")
-
-
-def set_login_state(logged_in: bool) -> None:
-    """Sets the login state that ``login_required`` checks.
-
-    Args:
-        logged_in: True once a login succeeds, False after a logout.
-    """
-    global LOGGED_IN  # noqa: PLW0603 -- tests and callers read helper.LOGGED_IN, so the flag stays a module global
-    LOGGED_IN = logged_in  # pyright: ignore[reportConstantRedefinition] -- the login flag; this is its only writer
 
 
 def redact_url(url: str) -> str:
@@ -54,25 +47,6 @@ def redact_url(url: str) -> str:
     return urlunsplit((parts.scheme, parts.netloc, path, "", ""))
 
 
-def login_required(func: Callable[_P, _R]) -> Callable[_P, _R]:
-    """Decorates a function that needs a logged-in session.
-
-    Args:
-        func: The function to wrap.
-
-    Returns:
-        The wrapped function. Calling it before a login raises ``Exception``.
-    """
-
-    @wraps(func)
-    def login_wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
-        if not LOGGED_IN:
-            raise Exception(f"{func.__name__} can only be called when logged in")
-        return func(*args, **kwargs)
-
-    return login_wrapper
-
-
 def convert_none_to_string(func: Callable[_P, _R | None]) -> Callable[_P, _R | str]:
     """Decorates a function so that a falsy result becomes an empty string.
 
@@ -91,138 +65,6 @@ def convert_none_to_string(func: Callable[_P, _R | None]) -> Callable[_P, _R | s
         return ""
 
     return string_wrapper
-
-
-def id_for_stock(symbol: str) -> str | None:
-    """Returns the instrument ID of a stock.
-
-    Args:
-        symbol: The stock ticker.
-
-    Returns:
-        The stock's instrument ID, or None if ``symbol`` is not a string.
-    """
-    try:
-        symbol = symbol.upper().strip()
-    except AttributeError as message:
-        logger.info("%s", message)
-        return None
-
-    url = "https://api.robinhood.com/instruments/"
-    payload = {"symbol": symbol}
-    data = request_get(url, "indexzero", payload)
-
-    return filter_data(data, "id")
-
-
-def id_for_chain(symbol: str) -> str | None:
-    """Returns the option chain ID of a stock.
-
-    Args:
-        symbol: The stock ticker.
-
-    Returns:
-        The stock's option chain ID, or None if ``symbol`` is not a string.
-    """
-    try:
-        symbol = symbol.upper().strip()
-    except AttributeError as message:
-        logger.info("%s", message)
-        return None
-
-    url = "https://api.robinhood.com/instruments/"
-
-    payload = {"symbol": symbol}
-    data = request_get(url, "indexzero", payload)
-
-    if data:
-        return data["tradable_chain_id"]
-    return data  # pyright: ignore[reportReturnType] -- an empty first result still returns {}, as before
-
-
-def id_for_group(symbol: str) -> str | None:
-    """Returns the ID of the underlying instrument of a stock's option chain.
-
-    Args:
-        symbol: The stock ticker.
-
-    Returns:
-        The instrument ID, or None if ``symbol`` is not a string.
-    """
-    try:
-        symbol = symbol.upper().strip()
-    except AttributeError as message:
-        logger.info("%s", message)
-        return None
-
-    url = f"https://api.robinhood.com/options/chains/{id_for_chain(symbol)}/"
-    data = request_get(url)
-    if data is None:
-        # The TypeError that indexing None raised; #6 changes how a failed request reports.
-        raise TypeError("the option chain request returned no data")
-    return data["underlying_instruments"][0]["id"]
-
-
-def id_for_option(
-    symbol: str, expiration_date: str, strike: float | str, option_type: str
-) -> str | None:
-    """Returns the ID of an active option.
-
-    Args:
-        symbol: The stock ticker.
-        expiration_date: The expiration date, as YYYY-MM-DD.
-        strike: The strike price.
-        option_type: Either 'call' or 'put'.
-
-    Returns:
-        The option ID, or None if no active option matches.
-    """
-    symbol = symbol.upper()
-    chain_id = id_for_chain(symbol)
-    payload = {
-        "chain_id": chain_id,
-        "expiration_dates": expiration_date,
-        "strike_price": strike,
-        "type": option_type,
-        "state": "active",
-    }
-    url = "https://api.robinhood.com/options/instruments/"
-    data = request_get(url, "pagination", payload)
-
-    list_of_options: list[JSONObject] = []
-    for item in data:
-        if item is None:
-            # The TypeError that indexing None raised; #6 changes how a failed request reports.
-            raise TypeError("the option instruments request returned no data")
-        if item["expiration_date"] == expiration_date:
-            list_of_options.append(item)
-    if len(list_of_options) == 0:
-        logger.info(
-            "Getting the option ID failed. Perhaps the expiration date is wrong format, or the strike price is wrong."
-        )
-        return None
-
-    return list_of_options[0]["id"]
-
-
-def round_price(price: float | str) -> float:
-    """Rounds a price to the decimal places Robinhood accepts.
-
-    Args:
-        price: The price to round, as a number or a numeric string.
-
-    Returns:
-        The rounded price as a float.
-    """
-    price = float(price)
-    if price <= 1e-2:  # noqa: PLR2004 -- the price bands read as a table beside their decimal places
-        return_price = round(price, 6)
-    elif price < 1e0:
-        return_price = round(price, 4)
-    else:
-        return_price = round(price, 2)
-
-    return return_price
 
 
 @overload
@@ -579,19 +421,6 @@ def request_delete(url: str) -> requests.Response | None:
     return data
 
 
-def update_session(key: str, value: str | None) -> None:
-    """Sets a header on the session that every request uses.
-
-    Args:
-        key: The name of the header to add or update.
-        value: The header's value, or None to remove the header.
-    """
-    if value is None:
-        SESSION.headers.pop(key, None)
-    else:
-        SESSION.headers[key] = value
-
-
 def error_argument_not_key_in_dictionary(keyword: str) -> str:
     """Returns the error message for a key that is not in a dictionary.
 
@@ -626,3 +455,76 @@ def error_must_be_nonzero(keyword: str) -> str:
         The error message.
     """
     return f'Error: The input parameter "{keyword}" must be an integer larger than zero and non-negative'
+
+
+def _open_orders(orders: list[JSONObject] | list[None], cancel_key: str) -> list[JSONObject]:  # pyright: ignore[reportUnusedFunction] -- the stock, option and crypto open-order functions share it until CAP-003 makes the request path private (#60)
+    """Returns the orders that can still be cancelled: those whose ``cancel_key`` is set."""
+    open_orders: list[JSONObject] = []
+    for item in orders:
+        if item is None:
+            # The TypeError that indexing None raised; #6 changes how a failed request reports.
+            raise TypeError("the orders request returned no data")
+        if item[cancel_key] is not None:
+            open_orders.append(item)
+    return open_orders
+
+
+def positions_url(account_number: str | None = None) -> str:
+    """Returns the URL of the stock positions.
+
+    Args:
+        account_number: The Robinhood account number to limit the positions to. If None,
+            the URL is not limited to one account.
+
+    Returns:
+        The URL.
+    """
+    if account_number:
+        return "https://api.robinhood.com/positions/?account_number=" + account_number
+    return "https://api.robinhood.com/positions/"
+
+
+def option_instruments_url(option_id: str | None = None) -> str:
+    """Returns the URL of the option instruments, or of one of them.
+
+    Args:
+        option_id: The option's ID. If None, the URL that lists all of them.
+
+    Returns:
+        The URL.
+    """
+    if option_id:
+        return f"https://api.robinhood.com/options/instruments/{option_id}/"
+    return "https://api.robinhood.com/options/instruments/"
+
+
+def option_orders_url(
+    order_id: str | None = None, account_number: str | None = None, start_date: str | None = None
+) -> str:
+    """Returns the URL of the option orders, or of one of them.
+
+    Args:
+        order_id: The order's ID. If None, the URL that lists the orders.
+        account_number: The Robinhood account number to limit the orders to.
+        start_date: The earliest update date of the orders to list.
+
+    Returns:
+        The URL.
+    """
+    url = "https://api.robinhood.com/options/orders/"
+    if order_id:
+        url += f"{order_id}/"
+    query_build: list[str] = []
+    if account_number:
+        query_build.append(f"account_numbers={account_number}")
+    if start_date:
+        query_build.append(f"updated_at[gte]={start_date}")
+
+    if query_build:
+        for index, value in enumerate(query_build):
+            if index == 0:
+                url += "?" + value
+            else:
+                url += "&" + value
+
+    return url

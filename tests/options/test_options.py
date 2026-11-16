@@ -11,7 +11,8 @@ import responses
 from responses import matchers
 
 import greenrobin_stocks as rh
-from tests.conftest import API, EXPIRATION, OPTION_ID, SYMBOL
+from greenrobin_stocks import options
+from tests.conftest import API, CHAIN_ID, EXPIRATION, OPTION_ID, SYMBOL
 
 pytestmark = pytest.mark.unit
 
@@ -67,3 +68,54 @@ def test_profitability_search_raises_type_error_when_an_option_instrument_reques
 
     with pytest.raises(TypeError):
         rh.find_options_by_specific_profitability(SYMBOL)
+
+
+def test_id_for_chain(http: responses.RequestsMock, stock_api: None):
+    assert options.id_for_chain("aapl") == CHAIN_ID
+
+
+def test_id_for_chain_of_an_unknown_symbol_is_none(http: responses.RequestsMock):
+    http.get(f"{API}/instruments/", json={"results": []})
+
+    assert options.id_for_chain("NOPE") is None
+
+
+def test_id_for_group(http: responses.RequestsMock, stock_api: None):
+    http.get(
+        f"{API}/options/chains/{CHAIN_ID}/", json={"underlying_instruments": [{"id": "GROUP1"}]}
+    )
+
+    assert options.id_for_group(SYMBOL) == "GROUP1"
+
+
+def test_id_for_group_raises_type_error_when_the_chain_request_fails(
+    http: responses.RequestsMock, stock_api: None
+):
+    http.get(f"{API}/options/chains/{CHAIN_ID}/", status=404)
+
+    with pytest.raises(TypeError):
+        options.id_for_group(SYMBOL)
+
+
+def test_id_for_option(http: responses.RequestsMock, option_api: None):
+    assert options.id_for_option("aapl", EXPIRATION, "200", "call") == OPTION_ID
+
+
+def test_id_for_option_with_no_match_on_the_date_is_none(
+    http: responses.RequestsMock, stock_api: None
+):
+    http.get(
+        f"{API}/options/instruments/",
+        json={"results": [{"id": OPTION_ID, "expiration_date": "2027-01-15"}], "next": None},
+    )
+
+    assert options.id_for_option("aapl", EXPIRATION, "200", "call") is None
+
+
+def test_id_for_option_raises_type_error_when_the_instruments_request_fails(
+    http: responses.RequestsMock, stock_api: None
+):
+    http.get(f"{API}/options/instruments/", status=404)
+
+    with pytest.raises(TypeError):
+        options.id_for_option("aapl", EXPIRATION, "200", "call")

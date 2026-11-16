@@ -4,23 +4,14 @@ import logging
 from collections.abc import Iterable
 from typing import Any, cast, overload
 
-from greenrobin_stocks.helper import (
+from greenrobin_stocks.globals import login_required
+from greenrobin_stocks.request import (
     JSONObject,
     filter_data,
-    id_for_chain,
-    id_for_option,
     inputs_to_set,
-    login_required,
-    request_get,
-)
-from greenrobin_stocks.urls import (
-    aggregate_url,
-    chains_url,
-    marketdata_options_url,
-    option_historicals_url,
     option_instruments_url,
     option_orders_url,
-    option_positions_url,
+    request_get,
 )
 
 logger = logging.getLogger(__name__)
@@ -807,3 +798,155 @@ def get_option_historicals(  # noqa: PLR0913 -- public signature; reshaped in th
         hist_data.append(subitem)
 
     return filter_data(hist_data, info)
+
+
+def id_for_chain(symbol: str) -> str | None:
+    """Returns the option chain ID of a stock.
+
+    Args:
+        symbol: The stock ticker.
+
+    Returns:
+        The stock's option chain ID, or None if ``symbol`` is not a string.
+    """
+    try:
+        symbol = symbol.upper().strip()
+    except AttributeError as message:
+        logger.info("%s", message)
+        return None
+
+    url = "https://api.robinhood.com/instruments/"
+
+    payload = {"symbol": symbol}
+    data = request_get(url, "indexzero", payload)
+
+    if data:
+        return data["tradable_chain_id"]
+    return data  # pyright: ignore[reportReturnType] -- an empty first result still returns {}, as before
+
+
+def id_for_group(symbol: str) -> str | None:
+    """Returns the ID of the underlying instrument of a stock's option chain.
+
+    Args:
+        symbol: The stock ticker.
+
+    Returns:
+        The instrument ID, or None if ``symbol`` is not a string.
+    """
+    try:
+        symbol = symbol.upper().strip()
+    except AttributeError as message:
+        logger.info("%s", message)
+        return None
+
+    url = f"https://api.robinhood.com/options/chains/{id_for_chain(symbol)}/"
+    data = request_get(url)
+    if data is None:
+        # The TypeError that indexing None raised; #6 changes how a failed request reports.
+        raise TypeError("the option chain request returned no data")
+    return data["underlying_instruments"][0]["id"]
+
+
+def id_for_option(
+    symbol: str, expiration_date: str, strike: float | str, option_type: str
+) -> str | None:
+    """Returns the ID of an active option.
+
+    Args:
+        symbol: The stock ticker.
+        expiration_date: The expiration date, as YYYY-MM-DD.
+        strike: The strike price.
+        option_type: Either 'call' or 'put'.
+
+    Returns:
+        The option ID, or None if no active option matches.
+    """
+    symbol = symbol.upper()
+    chain_id = id_for_chain(symbol)
+    payload = {
+        "chain_id": chain_id,
+        "expiration_dates": expiration_date,
+        "strike_price": strike,
+        "type": option_type,
+        "state": "active",
+    }
+    url = "https://api.robinhood.com/options/instruments/"
+    data = request_get(url, "pagination", payload)
+
+    list_of_options: list[JSONObject] = []
+    for item in data:
+        if item is None:
+            # The TypeError that indexing None raised; #6 changes how a failed request reports.
+            raise TypeError("the option instruments request returned no data")
+        if item["expiration_date"] == expiration_date:
+            list_of_options.append(item)
+    if len(list_of_options) == 0:
+        logger.info(
+            "Getting the option ID failed. Perhaps the expiration date is wrong format, or the strike price is wrong."
+        )
+        return None
+
+    return list_of_options[0]["id"]
+
+
+def aggregate_url(account_number: str | None) -> str:
+    """Returns the URL of the aggregate option positions.
+
+    Args:
+        account_number: The Robinhood account number to limit the positions to. If None,
+            the URL is not limited to one account.
+
+    Returns:
+        The URL.
+    """
+    if account_number:
+        return (
+            "https://api.robinhood.com/options/aggregate_positions/?account_numbers="
+            + account_number
+        )
+    return "https://api.robinhood.com/options/aggregate_positions/"
+
+
+def chains_url(symbol: str) -> str:
+    """Returns the URL of a stock's option chain.
+
+    Args:
+        symbol: The stock ticker, which is looked up to get its chain ID.
+
+    Returns:
+        The URL.
+    """
+    return f"https://api.robinhood.com/options/chains/{id_for_chain(symbol)}/"
+
+
+def option_historicals_url(option_id: str) -> str:
+    """Returns the URL of an option's historical data.
+
+    Args:
+        option_id: The option's ID.
+
+    Returns:
+        The URL.
+    """
+    return f"https://api.robinhood.com/marketdata/options/historicals/{option_id}/"
+
+
+def option_positions_url(account_number: str | None) -> str:
+    """Returns the URL of the option positions.
+
+    Args:
+        account_number: The Robinhood account number to limit the positions to. If None,
+            the URL is not limited to one account.
+
+    Returns:
+        The URL.
+    """
+    if account_number:
+        return "https://api.robinhood.com/options/positions/?account_numbers=" + account_number
+    return "https://api.robinhood.com/options/positions/"
+
+
+def marketdata_options_url() -> str:
+    """Returns the URL of the option market data."""
+    return "https://api.robinhood.com/marketdata/options/"

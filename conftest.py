@@ -11,7 +11,7 @@ import pytest
 import requests
 import responses
 
-from greenrobin_stocks import crypto, helper
+from greenrobin_stocks import crypto, sessions
 from greenrobin_stocks.globals import SESSION
 
 
@@ -46,7 +46,7 @@ def _isolate(
         SESSION.headers = headers
         crypto.SYMBOL_TO_ID_CACHE.clear()
         crypto.SYMBOL_TO_ID_CACHE.update(symbol_cache)
-        helper.set_login_state(False)
+        sessions.set_login_state(False)
     if unmatched:
         pytest.fail("unmocked request(s): " + ", ".join(unmatched), pytrace=False)
 
@@ -56,3 +56,9 @@ def http(_isolate: responses.RequestsMock | None) -> responses.RequestsMock:
     """The active ``responses`` mock: register a URL's reply, then read ``http.calls``."""
     assert _isolate is not None, "integration tests have no HTTP mock"
     return _isolate
+
+
+@pytest.fixture
+def logged_in() -> None:
+    """Let ``@login_required`` functions run; the root fixture logs out afterwards."""
+    sessions.set_login_state(True)

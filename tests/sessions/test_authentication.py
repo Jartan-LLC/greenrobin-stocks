@@ -18,7 +18,8 @@ from typing import Any
 import pytest
 import responses
 
-from greenrobin_stocks import authentication, helper
+import greenrobin_stocks.globals as interim
+from greenrobin_stocks import authentication, sessions
 from greenrobin_stocks.globals import SESSION
 from tests.conftest import API, UUID, posts, sent
 
@@ -132,7 +133,7 @@ def test_stored_session_is_reused_without_a_token_request(
     [call] = http.calls
     assert call.request.url == f"{POSITIONS_URL}?nonzero=true"
     assert call.request.headers["Authorization"] == "Bearer STORED-ACCESS"
-    assert helper.LOGGED_IN is True
+    assert interim.LOGGED_IN is True
 
 
 def test_rejected_stored_session_logs_in_again_with_the_stored_device_token(
@@ -171,7 +172,7 @@ def test_fresh_login_stores_the_session(
     assert DEVICE_TOKEN.match(device_token), device_token
     assert checked_login_body(body) == login_body(device_token)
     assert SESSION.headers["Authorization"] == "Bearer ACCESS1"
-    assert helper.LOGGED_IN is True
+    assert interim.LOGGED_IN is True
     assert json.loads(session_file().read_text()) == {
         "token_type": "Bearer",
         "access_token": "ACCESS1",
@@ -268,7 +269,7 @@ def test_rejected_credentials_return_none(
     http.post(TOKEN_URL, status=400, json={"detail": "Unable to log in with provided credentials."})
 
     assert authentication.login("user@example.com", "secret") is None
-    assert helper.LOGGED_IN is False
+    assert interim.LOGGED_IN is False
     assert not session_file().exists()
 
 
@@ -383,20 +384,20 @@ def test_refresh_token_logs_in_with_the_new_token(http: responses.RequestsMock):
         )
     ]
     assert SESSION.headers["Authorization"] == "Bearer ACCESS1"
-    assert helper.LOGGED_IN is True
+    assert interim.LOGGED_IN is True
 
 
 def test_refresh_token_failure_returns_none(http: responses.RequestsMock):
     http.post(TOKEN_URL, status=400, json={"error": "invalid_grant"})
 
     assert authentication.refresh_token("REFRESH0") is None
-    assert helper.LOGGED_IN is False
+    assert interim.LOGGED_IN is False
 
 
 def test_logout_removes_the_authorization_header(logged_in: None):
-    helper.update_session("Authorization", "Bearer ACCESS1")
+    sessions.update_session("Authorization", "Bearer ACCESS1")
 
     authentication.logout()
 
     assert "Authorization" not in SESSION.headers
-    assert helper.LOGGED_IN is False
+    assert interim.LOGGED_IN is False

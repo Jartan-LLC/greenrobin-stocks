@@ -14,16 +14,15 @@ from typing import Any
 
 import requests
 
-from greenrobin_stocks.helper import (
+from greenrobin_stocks.globals import login_required
+from greenrobin_stocks.request import (
     JSONObject,
-    login_required,
+    positions_url,
     redact_url,
     request_get,
     request_post,
-    set_login_state,
-    update_session,
 )
-from greenrobin_stocks.urls import login_url, positions_url
+from greenrobin_stocks.sessions import set_login_state, update_session
 
 logger = logging.getLogger(__name__)
 
@@ -719,3 +718,20 @@ def logout() -> None:
     """Logs out of Robinhood by clearing the session's authorization."""
     set_login_state(False)
     update_session("Authorization", None)
+
+
+def login_url() -> str:
+    """Returns the URL of the OAuth token endpoint, for logging in."""
+    return "https://api.robinhood.com/oauth2/token/"
+
+
+def challenge_url(challenge_id: str) -> str:
+    """Returns the URL to answer a verification challenge.
+
+    Args:
+        challenge_id: The challenge's ID.
+
+    Returns:
+        The URL.
+    """
+    return f"https://api.robinhood.com/challenge/{challenge_id}/respond/"

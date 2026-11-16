@@ -13,8 +13,6 @@ import pytest
 import responses
 from responses import matchers
 
-from greenrobin_stocks import helper
-
 API = "https://api.robinhood.com"
 NUMMUS = "https://nummus.robinhood.com"
 
@@ -63,12 +61,6 @@ def sent(call: Any) -> tuple[str, str, Any]:
 def posts(http: responses.RequestsMock) -> list[tuple[str, str, Any]]:
     """Every POST the test sent, decoded, in order."""
     return [sent(c) for c in http.calls if c.request.method == "POST"]
-
-
-@pytest.fixture
-def logged_in() -> None:
-    """Let ``@login_required`` functions run; the root fixture logs out afterwards."""
-    helper.set_login_state(True)
 
 
 @pytest.fixture

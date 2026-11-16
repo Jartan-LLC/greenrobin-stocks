@@ -14,7 +14,7 @@ import pytest
 from dotenv import load_dotenv
 
 import greenrobin_stocks as rh
-from greenrobin_stocks.helper import JSONObject
+from greenrobin_stocks.request import JSONObject
 
 # The checkout's own .env, by explicit path: a search from a worktree under
 # .worktrees/ would find the main checkout's .env instead.
