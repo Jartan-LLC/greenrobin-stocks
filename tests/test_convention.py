@@ -1,0 +1,346 @@
+"""The convention checker passes conforming samples and fails each Checked rule's breach.
+
+The samples are module-level, so the checker can reach their owning classes. A sample that
+breaks a rule on purpose carries line-scoped suppressions for the lint it trips.
+"""
+
+import functools
+import re
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+
+from tests.convention import _RULES, assert_follows_convention
+
+pytestmark = pytest.mark.unit
+
+RULE_ID = re.compile(r"\b[NAR]-\d+\b")
+
+# Conforming samples
+
+
+def get_quote(symbol: str, *, extended_hours: bool = False) -> list[int]:
+    raise NotImplementedError
+
+
+def login(
+    username: str | None = None, password: str | None = None, *, expires_in: int = 86400
+) -> bool:
+    raise NotImplementedError
+
+
+def order(symbol: str, quantity: int, side: str, *, account_number: str | None = None) -> int:
+    raise NotImplementedError
+
+
+def get_quotes(input_symbols: list[str]) -> list[int]:
+    raise NotImplementedError
+
+
+class Client:
+    def __init__(self, *, timeout: float = 1.0) -> None:
+        self.timeout = timeout
+
+
+# Samples that each break one rule
+
+
+def getQuote(symbol: str) -> int:  # noqa: N802
+    raise NotImplementedError
+
+
+def get_quote_by_name(symbolName: str) -> int:  # noqa: N803
+    raise NotImplementedError
+
+
+def get_quotes_page(symbol: str, page: int = 1) -> int:
+    raise NotImplementedError
+
+
+class AsyncClient:
+    def __init__(self, *, timeout: float) -> None:
+        self.timeout = timeout
+
+
+def order_buy_trailing_stop(symbol: str, quantity: int, *, trail_amount: int = 1) -> int:
+    raise NotImplementedError
+
+
+def get_name(symbol: str) -> Any:
+    raise NotImplementedError
+
+
+def get_latest_prices(input_symbols: list[str]) -> dict[str, int]:
+    raise NotImplementedError
+
+
+def get_fundamentals(symbol: str, *, info: str | None = None) -> list[int]:
+    raise NotImplementedError
+
+
+# rule ID: (passing sample, failing sample, the part the failing sample breaks)
+PAIRS: dict[str, tuple[Callable[..., object], Callable[..., object], str]] = {
+    "N-1": (get_quote, getQuote, "name"),
+    "N-2": (get_quote, get_quote_by_name, "parameter 'symbolName'"),
+    "A-2": (login, get_quotes_page, "parameter 'page'"),
+    "A-3": (Client.__init__, AsyncClient.__init__, "parameter 'timeout'"),
+    "A-4": (order, order_buy_trailing_stop, "parameter 'account_number'"),
+    "R-2": (get_quote, get_name, "return annotation"),
+    "R-3": (get_quotes, get_latest_prices, "return annotation"),
+    "R-5": (get_quote, get_fundamentals, "parameter 'info'"),
+}
+
+
+def _message(obj: object) -> str | None:
+    """The checker's failure message for ``obj``, or ``None`` when it passes."""
+    try:
+        assert_follows_convention(obj)
+    except AssertionError as exc:
+        return str(exc)
+    return None
+
+
+def _failure(obj: object) -> str:
+    message = _message(obj)
+    assert message is not None, f"{obj!r} passed"
+    return message
+
+
+def _rule_line(rule_id: str, part: str) -> str:
+    rule = next(rule for rule in _RULES if rule.id == rule_id)
+    return f"{rule.id} {rule.title}: {part}: "
+
+
+def _has_line(message: str, prefix: str) -> bool:
+    return any(line.startswith(prefix) for line in message.splitlines())
+
+
+# C-1, C-2: one pair per Checked rule
+
+
+@pytest.mark.parametrize(
+    ("rule_id", "sample", "expected_part"),
+    [
+        param
+        for rule_id, (passing, failing, part) in PAIRS.items()
+        for param in (
+            pytest.param(rule_id, passing, None, id=f"{rule_id}-passes"),
+            pytest.param(rule_id, failing, part, id=f"{rule_id}-fails"),
+        )
+    ],
+)
+def test_rule_pair(rule_id: str, sample: Callable[..., object], expected_part: str | None):
+    if expected_part is None:
+        assert assert_follows_convention(sample) is None
+        return
+
+    message = _failure(sample)
+
+    assert set(RULE_ID.findall(message)) == {rule_id}
+    assert _has_line(message, _rule_line(rule_id, expected_part)), message
+
+
+def test_pair_ids_match_rule_table():
+    ids = [rule.id for rule in _RULES]
+
+    assert len(ids) == len(set(ids))
+    assert all(re.fullmatch(r"[NAR]-\d+", rule_id) for rule_id in ids)
+    assert set(PAIRS) == set(ids)
+
+
+# C-3: coroutines
+
+
+async def get_quote_async(symbol: str, *, extended_hours: bool = False) -> list[int]:
+    raise NotImplementedError
+
+
+async def get_quote_by_name_async(symbolName: str) -> int:  # noqa: N803
+    raise NotImplementedError
+
+
+def test_async_def_passes():
+    assert assert_follows_convention(get_quote_async) is None
+
+
+def test_async_def_fails_naming_rule_and_parameter():
+    message = _failure(get_quote_by_name_async)
+
+    assert set(RULE_ID.findall(message)) == {"N-2"}
+    assert _has_line(message, _rule_line("N-2", "parameter 'symbolName'"))
+
+
+# C-4, C-5, C-12: methods, judged without their receiver
+
+
+class Account:
+    # The positional-only receivers fail A-2 if the checker judges them.
+    def get_positions(self, /, *, nonzero: bool = True) -> list[int]:
+        raise NotImplementedError
+
+    def get_orders(self, page: int = 1) -> list[int]:
+        raise NotImplementedError
+
+    @staticmethod
+    def get_markets(regionName: str) -> list[int]:  # noqa: N803
+        raise NotImplementedError
+
+    @property
+    def buying_power(self, /) -> int:
+        raise NotImplementedError
+
+
+@pytest.mark.parametrize(
+    ("name", "passes"),
+    [
+        pytest.param("get_positions", True, id="conforming"),
+        pytest.param("get_orders", False, id="violating"),
+    ],
+)
+def test_method_same_verdict_bound_and_through_class(name: str, passes: bool):
+    bound = _message(getattr(Account(), name))
+    through_class = _message(getattr(Account, name))
+
+    assert bound == through_class
+    assert (bound is None) == passes
+
+
+def test_staticmethod_same_verdict_through_class_and_instance():
+    through_class = _failure(Account.get_markets)
+    through_instance = _failure(Account().get_markets)
+
+    # The first parameter is kept: a staticmethod has no receiver.
+    assert through_class == through_instance
+    assert _has_line(through_class, _rule_line("N-2", "parameter 'regionName'"))
+
+
+def test_property_getter_judged_without_receiver():
+    assert assert_follows_convention(Account.buying_power.fget) is None
+
+
+# C-6: decorated methods
+
+
+def _logged(func: Callable[..., int]) -> Callable[..., int]:
+    @functools.wraps(func)
+    def wrapper(*args: object, **kwargs: object) -> int:
+        return func(*args, **kwargs)
+
+    return wrapper
+
+
+class Portfolio:
+    @_logged
+    def get_history(self, spanName: str) -> int:  # noqa: N803
+        raise NotImplementedError
+
+
+def test_wrapped_method_judged_on_wrapped_signature():
+    for message in (_failure(Portfolio.get_history), _failure(Portfolio().get_history)):
+        assert _has_line(message, _rule_line("N-2", "parameter 'spanName'"))
+        assert "'args'" not in message
+
+
+# C-7: constructors
+
+
+class Watchlist:
+    def __init__(self, name: str, *, public: bool = False) -> None:
+        self.name = name
+
+
+class Document:
+    def __init__(self, info: str) -> None:
+        self.info = info
+
+
+def test_init_judged_on_parameters_without_name_rule():
+    name_rules = {rule.id for rule in _RULES if "method name" in rule.parts}
+
+    assert assert_follows_convention(Watchlist.__init__) is None
+    assert assert_follows_convention(Watchlist("tech").__init__) is None
+    for message in (_failure(Document.__init__), _failure(Document("statement").__init__)):
+        assert _has_line(message, _rule_line("R-5", "parameter 'info'"))
+        assert not set(RULE_ID.findall(message)) & name_rules
+        assert all(": name: " not in line for line in message.splitlines())
+
+
+# C-8: several violations
+
+
+def getQuoteInfo(symbol: str, info: str = "") -> Any:  # noqa: N802
+    raise NotImplementedError
+
+
+def test_multi_violation_names_a_rule_and_part():
+    message = _failure(getQuoteInfo)
+    rule_lines = message.splitlines()[1:]
+
+    assert len(set(RULE_ID.findall(message))) >= 2
+    assert any(
+        re.match(r"[NAR]-\d+ .+: (name|parameter '\w+'|return annotation): ", line)
+        for line in rule_lines
+    )
+
+
+# C-9: objects that aren't functions or methods
+
+
+class _Pricer:
+    def __call__(self) -> int:
+        raise NotImplementedError
+
+
+@pytest.mark.parametrize(
+    "obj",
+    [
+        pytest.param(Account, id="class"),
+        pytest.param(functools.partial(get_quote, "AAPL"), id="partial"),
+        pytest.param(len, id="builtin"),
+        pytest.param(42, id="int"),
+        pytest.param(vars(Account)["buying_power"], id="property"),
+        pytest.param(_Pricer(), id="callable-instance"),
+    ],
+)
+def test_not_a_function_or_method(obj: object):
+    with pytest.raises(AssertionError, match="is not a function or method"):
+        assert_follows_convention(obj)
+
+
+# C-10: annotations that don't resolve
+
+
+def get_ratings(symbol: "UndefinedType") -> int:  # noqa: F821  # pyright: ignore[reportUndefinedVariable, reportUnknownParameterType]
+    raise NotImplementedError
+
+
+def get_splits(symbol: str) -> "UndefinedType":  # noqa: F821  # pyright: ignore[reportUndefinedVariable, reportUnknownParameterType]
+    raise NotImplementedError
+
+
+@pytest.mark.parametrize(
+    ("sample", "line"),
+    [
+        pytest.param(get_ratings, "parameter 'symbol': cannot resolve annotation", id="parameter"),  # pyright: ignore[reportUnknownArgumentType]
+        pytest.param(get_splits, "return annotation: cannot resolve annotation", id="return"),  # pyright: ignore[reportUnknownArgumentType]
+    ],
+)
+def test_unresolvable_annotation_names_its_part(sample: Callable[..., object], line: str):
+    assert _has_line(_failure(sample), line)
+
+
+# C-11: an owner the checker can't reach
+
+
+def _local_class_method() -> object:
+    class Local:
+        def get_quote(self, symbol: str) -> int:
+            raise NotImplementedError
+
+    return Local.get_quote
+
+
+def test_method_of_local_class_fails():
+    with pytest.raises(AssertionError, match=r"cannot determine whether .* takes a receiver"):
+        assert_follows_convention(_local_class_method())
