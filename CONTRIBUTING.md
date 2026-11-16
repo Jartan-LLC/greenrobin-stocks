@@ -17,7 +17,9 @@ shell's PATH.
 Creating the dev container (`.devcontainer/`) runs `make install`, and the container has
 Python 3.13, uv and the GitHub CLI.
 
-Requires Python 3.13+ and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+Developing needs Python 3.13+ and [uv](https://docs.astral.sh/uv/getting-started/installation/);
+the Python versions the library supports are in the
+[support contract](docs/support.md#python-versions).
 `make lint` runs the [pre-commit](https://pre-commit.com/) hooks; some need
 Docker (actionlint, lychee) and Node (markdownlint) — the devcontainer has both.
 `make fix` applies ruff's safe fixes and formatting.
@@ -52,6 +54,8 @@ Robinhood endpoints.
 - A PR description answers the [pull request template](.github/PULL_REQUEST_TEMPLATE.md)'s
   prompts.
 - User-facing changes go in `CHANGELOG.md` under `## [Unreleased]`.
+- Before renaming or removing a public name, follow the support contract's
+  [deprecation rule](docs/support.md#deprecations).
 - `>>>` examples in docstrings run as tests, so keep them executable and their
   expected output exact — the suite fails when one drifts from the code.
 - `_RULES` in `tests/convention.py` restates each rule
