@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Callable, Iterable, Mapping
 from functools import wraps
-from typing import Any, Literal, overload
+from typing import Any, Literal, ParamSpec, TypeAlias, TypeVar, overload
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
@@ -13,9 +13,12 @@ from greenrobin_stocks.globals import LOGGED_IN, SESSION
 logger = logging.getLogger(__name__)
 
 # A decoded JSON object. Values stay Any: the API's payloads are not modelled yet.
-type JSONObject = dict[str, Any]
-type Payload = Mapping[str, Any]
-type DataType = Literal["regular", "results", "pagination", "indexzero"]
+JSONObject: TypeAlias = dict[str, Any]
+Payload: TypeAlias = Mapping[str, Any]
+DataType: TypeAlias = Literal["regular", "results", "pagination", "indexzero"]
+
+_P = ParamSpec("_P")
+_R = TypeVar("_R")
 
 
 def set_login_state(logged_in: bool) -> None:
@@ -51,7 +54,7 @@ def redact_url(url: str) -> str:
     return urlunsplit((parts.scheme, parts.netloc, path, "", ""))
 
 
-def login_required[**P, R](func: Callable[P, R]) -> Callable[P, R]:
+def login_required(func: Callable[_P, _R]) -> Callable[_P, _R]:
     """Decorates a function that needs a logged-in session.
 
     Args:
@@ -62,7 +65,7 @@ def login_required[**P, R](func: Callable[P, R]) -> Callable[P, R]:
     """
 
     @wraps(func)
-    def login_wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+    def login_wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R:
         if not LOGGED_IN:
             raise Exception(f"{func.__name__} can only be called when logged in")
         return func(*args, **kwargs)
@@ -70,7 +73,7 @@ def login_required[**P, R](func: Callable[P, R]) -> Callable[P, R]:
     return login_wrapper
 
 
-def convert_none_to_string[**P, R](func: Callable[P, R | None]) -> Callable[P, R | str]:
+def convert_none_to_string(func: Callable[_P, _R | None]) -> Callable[_P, _R | str]:
     """Decorates a function so that a falsy result becomes an empty string.
 
     Args:
@@ -81,7 +84,7 @@ def convert_none_to_string[**P, R](func: Callable[P, R | None]) -> Callable[P, R
     """
 
     @wraps(func)
-    def string_wrapper(*args: P.args, **kwargs: P.kwargs) -> R | str:
+    def string_wrapper(*args: _P.args, **kwargs: _P.kwargs) -> _R | str:
         result = func(*args, **kwargs)
         if result:
             return result
