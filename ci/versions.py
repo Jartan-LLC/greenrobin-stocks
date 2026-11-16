@@ -39,13 +39,11 @@ _SEMVER = re.compile(
 # The characters and length Docker allows in an image tag.
 _DOCKER_TAG = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 
-type ReleaseKey = tuple[int, tuple[int, ...], int]
-
 
 class _Version(NamedTuple):
     prerelease: bool
     # Leaves out the pre-release and development parts, so it orders releases only.
-    key: ReleaseKey
+    key: tuple[int, tuple[int, ...], int]
 
 
 def _read(version: str) -> _Version | None:
@@ -90,7 +88,7 @@ def is_prerelease(version: str) -> bool:
     return read is not None and read.prerelease
 
 
-def _release_key(version: str) -> ReleaseKey | None:
+def _release_key(version: str) -> tuple[int, tuple[int, ...], int] | None:
     """Return a key that orders releases as PEP 440 does.
 
     Versions PEP 440 calls equal get equal keys: ``1.2`` and ``1.2.0``, or
