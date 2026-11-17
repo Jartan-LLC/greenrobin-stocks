@@ -1,0 +1,243 @@
+"""ST-002: the account Robinhood marks as the default, or the account asked for.
+
+Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
+requests sent.
+"""
+
+import asyncio
+from typing import Any, cast
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import (
+    Account,
+    AsyncClient,
+    Client,
+    DefaultAccountError,
+    RequestRefusedError,
+)
+from tests.accounts.selection.support import (
+    ABSENT,
+    ACCOUNTS,
+    DEFAULT,
+    LISTING_REQUEST,
+    NUMBERS,
+    PAGE_2_REQUEST,
+    SECOND,
+    THIRD,
+    URLS,
+    account_request,
+    answer_listing,
+    default_last,
+    entries,
+    marked,
+    sent,
+)
+from tests.conftest import HttpMock
+from tests.harness import build_client
+from tests.request.leak_check import leak_check
+
+pytestmark = pytest.mark.unit
+
+REFUSED_VALUES = [
+    pytest.param("", ValueError, id="empty"),
+    pytest.param("../orders", ValueError, id="path"),
+    pytest.param("AB 12", ValueError, id="space"),
+    pytest.param("AB12?x=1", ValueError, id="query"),
+    pytest.param(12345, TypeError, id="int"),
+]
+UNDETERMINABLE = [
+    pytest.param(marked(False, False, False), 3, 0, id="none-false"),
+    pytest.param(marked(ABSENT, ABSENT, ABSENT), 3, 0, id="none-absent"),
+    pytest.param(marked(True, False, True), 3, 2, id="two"),
+    pytest.param([], 0, 0, id="empty"),
+]
+
+
+def message(listed: int, count: int) -> str:
+    return (
+        f"No single default account: Robinhood listed {listed} account(s) and marked {count} "
+        "as the default; pass account_number to choose one"
+    )
+
+
+# AC-002-1, AC-002-1b, AC-002-1c: the marked default, wherever it is listed
+
+
+def test_the_marked_default_listed_first_is_returned(client: Client, http: HttpMock):
+    answer_listing(http, entries())
+
+    account = client.load_account_profile()
+
+    assert isinstance(account, Account)
+    assert (account.account_number, account.url) == (DEFAULT, URLS[0])
+    assert account.is_default is True
+    assert sent(http) == [LISTING_REQUEST]
+
+
+def test_the_marked_default_listed_last_is_returned(client: Client, http: HttpMock):
+    answer_listing(http, default_last())
+
+    account = client.load_account_profile()
+
+    assert (account.account_number, account.url) == (DEFAULT, URLS[0])
+    assert sent(http) == [LISTING_REQUEST]
+
+
+def test_the_marked_default_last_on_the_second_page_is_returned(client: Client, http: HttpMock):
+    first, second, third = entries()
+    answer_listing(http, [second], [third, first])
+
+    account = client.load_account_profile()
+
+    assert account.account_number == DEFAULT
+    assert sent(http) == [LISTING_REQUEST, PAGE_2_REQUEST]
+
+
+# AC-002-2, AC-002-2b, AC-002-2c: none, two or no account marked
+
+
+@pytest.mark.parametrize(("listed", "count_listed", "count_marked"), UNDETERMINABLE)
+def test_no_single_marked_account_raises_with_the_counts_and_sends_nothing_more(
+    client: Client,
+    http: HttpMock,
+    listed: list[dict[str, Any]],
+    count_listed: int,
+    count_marked: int,
+):
+    answer_listing(http, listed)
+
+    with pytest.raises(DefaultAccountError) as raised:
+        client.load_account_profile()
+
+    assert (raised.value.listed, raised.value.marked) == (count_listed, count_marked)
+    assert str(raised.value) == message(count_listed, count_marked)
+    assert raised.value.args == (message(count_listed, count_marked),)
+    assert sent(http) == [LISTING_REQUEST]
+
+
+# AC-002-2d: neither the message nor any record carries a listed number or URL
+
+
+@pytest.mark.parametrize(
+    "listed",
+    [
+        pytest.param(marked(False, False, False), id="none"),
+        pytest.param(marked(True, False, True), id="two"),
+    ],
+)
+def test_the_undeterminable_default_leaks_no_number_or_url(
+    client: Client, http: HttpMock, listed: list[dict[str, Any]]
+):
+    answer_listing(http, listed)
+
+    with pytest.raises(DefaultAccountError), leak_check(*NUMBERS, *URLS) as check:
+        client.load_account_profile()
+
+    assert check.records
+
+
+# AC-002-3, AC-002-3b, AC-002-3c: the account asked for
+
+
+def test_a_given_number_reads_that_account_alone(client: Client, http: HttpMock):
+    record = entries()[1]
+    http.get(f"{ACCOUNTS}{SECOND}/", json=record)
+
+    account = client.load_account_profile(account_number=SECOND)
+
+    assert account.account_number == SECOND
+    assert account.raw == record
+    assert sent(http) == [account_request(SECOND)]
+
+
+def test_a_number_robinhood_answers_404_for_raises_its_status(client: Client, http: HttpMock):
+    http.get(f"{ACCOUNTS}{THIRD}/", status=404, json={"detail": "Not found."})
+
+    with pytest.raises(RequestRefusedError) as raised:
+        client.load_account_profile(account_number=THIRD)
+
+    assert raised.value.status == 404
+    assert sent(http) == [account_request(THIRD)]
+
+
+@pytest.mark.parametrize(("value", "error"), REFUSED_VALUES)
+def test_a_refused_number_raises_naming_the_argument_and_sends_nothing(
+    client: Client, http: HttpMock, value: Any, error: type[Exception]
+):
+    with pytest.raises(error, match=r"^account_number must be ") as raised:
+        client.load_account_profile(account_number=value)
+
+    if value:
+        assert str(value) not in str(raised.value)
+    assert http.calls == []
+
+
+# AC-002-4: keyword-only
+
+
+def test_the_number_is_keyword_only(client: Client, http: HttpMock):
+    with pytest.raises(TypeError, match="positional"):
+        client.load_account_profile(DEFAULT)  # pyright: ignore[reportCallIssue]
+
+    assert http.calls == []
+
+
+# AC-002-5: nothing remembered
+
+
+def test_each_call_reads_the_listing_again_and_follows_a_moved_marker(
+    client: Client, http: HttpMock
+):
+    answer_listing(http, entries())
+    answer_listing(http, marked(False, True, False))
+
+    first = client.load_account_profile()
+    second = client.load_account_profile()
+
+    assert (first.account_number, second.account_number) == (DEFAULT, SECOND)
+    assert sent(http) == [LISTING_REQUEST, LISTING_REQUEST]
+
+
+def two_mocks() -> tuple[HttpMock, HttpMock]:
+    """Two mocks, each listing the accounts with a different one marked."""
+    one, two = HttpMock(), HttpMock()
+    answer_listing(one, entries())
+    answer_listing(two, marked(False, False, True))
+    return one, two
+
+
+def test_two_clients_each_get_the_default_their_own_listing_marks(
+    harness_clients: tuple[type[Client], type[AsyncClient]],
+):
+    mocks = two_mocks()
+    sync_cls, _ = harness_clients
+    clients = [build_client(sync_cls, handler=mock.handle) for mock in mocks]
+
+    try:
+        numbers = [c.load_account_profile().account_number for c in clients]
+    finally:
+        for c in clients:
+            cast("httpx2.Client", c._state.http).close()
+
+    assert numbers == [DEFAULT, THIRD]
+    assert [sent(mock) for mock in mocks] == [[LISTING_REQUEST], [LISTING_REQUEST]]
+
+
+def test_two_async_clients_each_get_the_default_their_own_listing_marks(
+    harness_clients: tuple[type[Client], type[AsyncClient]],
+):
+    mocks = two_mocks()
+    _, async_cls = harness_clients
+
+    async def both() -> list[str | None]:
+        clients = [build_client(async_cls, handler=mock.handle) for mock in mocks]
+        try:
+            return [(await c.load_account_profile()).account_number for c in clients]
+        finally:
+            for c in clients:
+                await cast("httpx2.AsyncClient", c._state.http).aclose()
+
+    assert asyncio.run(both()) == [DEFAULT, THIRD]
+    assert [sent(mock) for mock in mocks] == [[LISTING_REQUEST], [LISTING_REQUEST]]

@@ -1,0 +1,135 @@
+"""The account-selection operations other areas call (I-007-001), and their URLs.
+
+Each operation checks its input before its first request and remembers nothing: a call
+without an account number reads the listing again. Requests go through the request path,
+whose exceptions reach the caller unchanged, a 404 included.
+"""
+
+from greenrobin_stocks._accounts._selection.models import Account, Portfolio
+from greenrobin_stocks._accounts._selection.rules import check_account_number, default_account
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._models.base import UnreadableFieldError, build
+from greenrobin_stocks._request import paginate, request
+
+API = "https://api.robinhood.com"
+ACCOUNTS_URL = f"{API}/accounts/"
+PORTFOLIOS_URL = f"{API}/portfolios/"
+# Strings, so every client sends exactly this query.
+LISTING_PARAMS = {"default_to_all_accounts": "true", "include_multiple_individual": "true"}
+
+
+def list_accounts(state: ClientState) -> Routine[list[Account]]:
+    """Read every account Robinhood lists, of every type, reading every page.
+
+    Args:
+        state: The client's state.
+
+    Returns:
+        Every listed account, in Robinhood's order, unfiltered; ``[]`` for none.
+
+    Raises:
+        UnreadableFieldError: An entry holds a value its model can't read.
+    """
+    entries = yield from paginate(state, ACCOUNTS_URL, params=LISTING_PARAMS)
+    return [build(Account, entry) for entry in entries]
+
+
+def read_account(state: ClientState, account_number: str) -> Routine[Account]:
+    """Read one account's record, with one request.
+
+    Args:
+        state: The client's state.
+        account_number: The account's number; checked before anything is sent.
+
+    Returns:
+        The account.
+
+    Raises:
+        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+        UnreadableFieldError: The record holds a value its model can't read.
+    """
+    number = check_account_number(account_number)
+    value = yield from request(state, "GET", f"{ACCOUNTS_URL}{number}/")
+    return build(Account, value)
+
+
+def resolve_account(state: ClientState, account_number: str | None = None) -> Routine[Account]:
+    """Resolve the account a call acts on: the one given, or the marked default.
+
+    Args:
+        state: The client's state.
+        account_number: The account's number, or ``None`` for the default.
+
+    Returns:
+        The account, whose ``account_number`` and ``url`` are both present.
+
+    Raises:
+        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+        DefaultAccountError: Without a number, none or several accounts are marked.
+        UnreadableFieldError: A value can't be read, or the account has no number or URL.
+    """
+    if account_number is None:
+        account = default_account((yield from list_accounts(state)))
+    else:
+        account = yield from read_account(state, account_number)
+    return _usable(account)
+
+
+def resolve_account_number(state: ClientState, account_number: str | None = None) -> Routine[str]:
+    """Resolve the number of the account a call acts on, reading no record when given one.
+
+    Args:
+        state: The client's state.
+        account_number: The account's number, or ``None`` for the default's.
+
+    Returns:
+        ``account_number`` itself when given, with nothing sent; else the default's number.
+
+    Raises:
+        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+        DefaultAccountError: Without a number, none or several accounts are marked.
+        UnreadableFieldError: A value can't be read, or the default has no number.
+    """
+    if account_number is not None:
+        return check_account_number(account_number)
+    account = default_account((yield from list_accounts(state)))
+    return _number(account)
+
+
+def read_portfolio(state: ClientState, account_number: str) -> Routine[Portfolio]:
+    """Read one account's portfolio profile, with one request.
+
+    Args:
+        state: The client's state.
+        account_number: The account's number; checked before anything is sent.
+
+    Returns:
+        The portfolio.
+
+    Raises:
+        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+        UnreadableFieldError: The record holds a value its model can't read.
+    """
+    number = check_account_number(account_number)
+    value = yield from request(state, "GET", f"{PORTFOLIOS_URL}{number}/")
+    return build(Portfolio, value)
+
+
+def _number(account: Account) -> str:
+    if account.account_number is None:
+        msg = "Account.account_number: expected a string"
+        raise UnreadableFieldError(msg)
+    return account.account_number
+
+
+def _usable(account: Account) -> Account:
+    """Refuse an account an order couldn't name: one without its number or its URL."""
+    _number(account)
+    if account.url is None:
+        msg = "Account.url: expected a string"
+        raise UnreadableFieldError(msg)
+    return account
