@@ -21,7 +21,26 @@ from dataclasses import dataclass
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore
 
-__all__: list[str] = []
+# The routines an area's methods send through, imported from here; not exported.
+from greenrobin_stocks._request.entries import request as request
+from greenrobin_stocks._request.entries import request_document as request_document
+from greenrobin_stocks._request.errors import (
+    ConnectionFailedError,
+    RequestFailedError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    UnexpectedResponseError,
+)
+from greenrobin_stocks._request.pagination import paginate as paginate
+from greenrobin_stocks._request.values import JSONValue as JSONValue
+
+__all__: list[str] = [
+    "ConnectionFailedError",
+    "RequestFailedError",
+    "RequestRefusedError",
+    "RequestTimeoutError",
+    "UnexpectedResponseError",
+]
 
 # Completes the ``timeout`` entry of both constructors' docstrings.
 TIMEOUT_DOC = ""
