@@ -8,7 +8,8 @@ package's mixins and ``__all__``.
 
 The methods of ``SyncMethods`` and ``AsyncMethods`` are each guarded and one line over a
 routine: ``lists.py`` holds the routines every method shares, ``items.py`` the items
-read and ``edits.py`` the symbol edits. Scope 3 imports these package-private names from
+read and ``edits.py`` the symbol edits. Scope 3: create, rename and delete
+(``management``). Scope 3 imports these package-private names from
 here: ``LISTS_URL``, ``ITEMS_URL``, ``check_name``, ``read_watchlists``,
 ``resolve_watchlist`` and ``list_id_of``. They are in no ``__all__``, so neither the
 package root nor the reference page shows them.
@@ -43,6 +44,11 @@ from greenrobin_stocks._documents._watchlists.lists import list_id_of as list_id
 from greenrobin_stocks._documents._watchlists.lists import read_watchlists as read_watchlists
 from greenrobin_stocks._documents._watchlists.lists import (
     resolve_watchlist as resolve_watchlist,
+)
+from greenrobin_stocks._documents._watchlists.management import (
+    create_list,
+    delete_list,
+    rename_list,
 )
 from greenrobin_stocks._documents._watchlists.models import Watchlist as Watchlist
 from greenrobin_stocks._documents._watchlists.models import WatchlistEdit as WatchlistEdit
@@ -195,6 +201,92 @@ class SyncMethods(SyncCore):
         """
         return self._run(edit_symbols(self._state, input_symbols, name=name, operation="delete"))
 
+    @requires_login
+    def create_watchlist(self, name: str) -> Watchlist:
+        """Create a watchlist named ``name``.
+
+        Reads the user's profile (``user/``) for the owner's id, then sends one POST to
+        ``midlands/lists/`` with the name and the owner. The name is sent as given; a name
+        another list has is not refused.
+
+        Args:
+            name: The new list's name.
+
+        Returns:
+            The created list, as Robinhood sends it back.
+
+        Raises:
+            TypeError: ``name`` isn't a ``str``; nothing is sent.
+            ValueError: ``name`` is empty; nothing is sent.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            IncompleteResponseError: The profile has no ``id``; nothing is posted.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, says how. A failed POST is
+                not sent again, but for the request path's one resend after a 401.
+            UnreadableFieldError: The profile or the POST's reply can't be read. After
+                the POST, the list may exist even though the call raised.
+        """
+        return self._run(create_list(self._state, name))
+
+    @requires_login
+    def rename_watchlist(self, name: str, new_name: str) -> Watchlist | None:
+        """Rename the watchlist named ``name`` to ``new_name``.
+
+        Reads the lists, then sends one PATCH of the one list whose ``display_name`` is
+        exactly ``name``, with ``new_name`` as its display name.
+
+        Args:
+            name: The list's name, matched exactly against its ``display_name``.
+            new_name: The list's new name, sent as given.
+
+        Returns:
+            The renamed list, as Robinhood sends it back, or ``None`` for a reply with no
+            body.
+
+        Raises:
+            TypeError: ``name`` or ``new_name`` isn't a ``str``; nothing is sent.
+            ValueError: ``name`` or ``new_name`` is empty; nothing is sent.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            UnknownWatchlistError: No list has the name; nothing is changed.
+            AmbiguousWatchlistError: Several lists have the name; nothing is changed.
+            IncompleteResponseError: The matched list has no ``id``; nothing is changed.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, says how. A failed PATCH is
+                not sent again, but for the request path's one resend after a 401.
+            UnreadableFieldError: The PATCH's reply isn't a JSON object; the list may
+                have been renamed.
+        """
+        return self._run(rename_list(self._state, name, new_name))
+
+    @requires_login
+    def delete_watchlist(self, name: str) -> Watchlist | None:
+        """Delete the watchlist named ``name``.
+
+        Reads the lists, then sends one DELETE, with no body, of the one list whose
+        ``display_name`` is exactly ``name``.
+
+        Args:
+            name: The list's name, matched exactly against its ``display_name``.
+
+        Returns:
+            ``None`` for a reply with no body, or the deleted list, as Robinhood sends it
+            back.
+
+        Raises:
+            TypeError: ``name`` isn't a ``str``; nothing is sent.
+            ValueError: ``name`` is empty; nothing is sent.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            UnknownWatchlistError: No list has the name; nothing is deleted.
+            AmbiguousWatchlistError: Several lists have the name; nothing is deleted.
+            IncompleteResponseError: The matched list has no ``id``; nothing is deleted.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, says how. A failed DELETE is
+                not sent again, but for the request path's one resend after a 401.
+            UnreadableFieldError: The DELETE's reply isn't a JSON object; the list may
+                have been deleted.
+        """
+        return self._run(delete_list(self._state, name))
+
 
 class AsyncMethods(AsyncCore):
     """The watchlist methods on ``AsyncClient``, as coroutines."""
@@ -333,3 +425,89 @@ class AsyncMethods(AsyncCore):
         return await self._run(
             edit_symbols(self._state, input_symbols, name=name, operation="delete")
         )
+
+    @requires_login
+    async def create_watchlist(self, name: str) -> Watchlist:
+        """Create a watchlist named ``name``.
+
+        Reads the user's profile (``user/``) for the owner's id, then sends one POST to
+        ``midlands/lists/`` with the name and the owner. The name is sent as given; a name
+        another list has is not refused.
+
+        Args:
+            name: The new list's name.
+
+        Returns:
+            The created list, as Robinhood sends it back.
+
+        Raises:
+            TypeError: ``name`` isn't a ``str``; nothing is sent.
+            ValueError: ``name`` is empty; nothing is sent.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            IncompleteResponseError: The profile has no ``id``; nothing is posted.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, says how. A failed POST is
+                not sent again, but for the request path's one resend after a 401.
+            UnreadableFieldError: The profile or the POST's reply can't be read. After
+                the POST, the list may exist even though the call raised.
+        """
+        return await self._run(create_list(self._state, name))
+
+    @requires_login
+    async def rename_watchlist(self, name: str, new_name: str) -> Watchlist | None:
+        """Rename the watchlist named ``name`` to ``new_name``.
+
+        Reads the lists, then sends one PATCH of the one list whose ``display_name`` is
+        exactly ``name``, with ``new_name`` as its display name.
+
+        Args:
+            name: The list's name, matched exactly against its ``display_name``.
+            new_name: The list's new name, sent as given.
+
+        Returns:
+            The renamed list, as Robinhood sends it back, or ``None`` for a reply with no
+            body.
+
+        Raises:
+            TypeError: ``name`` or ``new_name`` isn't a ``str``; nothing is sent.
+            ValueError: ``name`` or ``new_name`` is empty; nothing is sent.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            UnknownWatchlistError: No list has the name; nothing is changed.
+            AmbiguousWatchlistError: Several lists have the name; nothing is changed.
+            IncompleteResponseError: The matched list has no ``id``; nothing is changed.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, says how. A failed PATCH is
+                not sent again, but for the request path's one resend after a 401.
+            UnreadableFieldError: The PATCH's reply isn't a JSON object; the list may
+                have been renamed.
+        """
+        return await self._run(rename_list(self._state, name, new_name))
+
+    @requires_login
+    async def delete_watchlist(self, name: str) -> Watchlist | None:
+        """Delete the watchlist named ``name``.
+
+        Reads the lists, then sends one DELETE, with no body, of the one list whose
+        ``display_name`` is exactly ``name``.
+
+        Args:
+            name: The list's name, matched exactly against its ``display_name``.
+
+        Returns:
+            ``None`` for a reply with no body, or the deleted list, as Robinhood sends it
+            back.
+
+        Raises:
+            TypeError: ``name`` isn't a ``str``; nothing is sent.
+            ValueError: ``name`` is empty; nothing is sent.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            UnknownWatchlistError: No list has the name; nothing is deleted.
+            AmbiguousWatchlistError: Several lists have the name; nothing is deleted.
+            IncompleteResponseError: The matched list has no ``id``; nothing is deleted.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, says how. A failed DELETE is
+                not sent again, but for the request path's one resend after a 401.
+            UnreadableFieldError: The DELETE's reply isn't a JSON object; the list may
+                have been deleted.
+        """
+        return await self._run(delete_list(self._state, name))
