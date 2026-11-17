@@ -16,8 +16,9 @@ It fills the five names every slot has, which the composition
 """
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore
+from greenrobin_stocks._models.errors import UnreadableFieldError
 
-__all__: list[str] = []
+__all__: list[str] = ["UnreadableFieldError"]
 
 # Added to both clients' docstrings, in slot order.
 CLIENT_DOC = ""
