@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-import greenrobin_stocks as rh
+from greenrobin_stocks import markets
 from tests.conftest import API, HttpMock
 
 pytestmark = pytest.mark.unit
@@ -16,7 +16,7 @@ pytestmark = pytest.mark.unit
 
 @pytest.mark.parametrize(
     ("call", "tag"),
-    [(rh.get_top_100, "100-most-popular"), (rh.get_top_movers, "top-movers")],
+    [(markets.get_top_100, "100-most-popular"), (markets.get_top_movers, "top-movers")],
     ids=["get_top_100", "get_top_movers"],
 )
 def test_tag_quotes_raise_type_error_when_the_tag_request_fails(

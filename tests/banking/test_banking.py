@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-import greenrobin_stocks as rh
+from greenrobin_stocks import banking
 from tests.conftest import API, UUID, HttpMock, posts
 
 pytestmark = pytest.mark.unit
@@ -17,8 +17,8 @@ TRANSFER_REPLY = {"id": "TRANSFER1", "state": "pending"}
 @pytest.mark.parametrize(
     ("call", "direction"),
     [
-        (rh.withdrawl_funds_to_bank_account, "withdraw"),
-        (rh.deposit_funds_to_robinhood_account, "deposit"),
+        (banking.withdrawl_funds_to_bank_account, "withdraw"),
+        (banking.deposit_funds_to_robinhood_account, "deposit"),
     ],
     ids=["withdrawl_funds_to_bank_account", "deposit_funds_to_robinhood_account"],
 )
@@ -39,14 +39,16 @@ def test_transfer_posts_a_form_body(
 def test_transfer_filters_the_reply_by_info(http: HttpMock, logged_in: None):
     http.post(f"{API}/ach/transfers/", json=TRANSFER_REPLY)
 
-    assert rh.deposit_funds_to_robinhood_account(RELATIONSHIP_URL, 100, info="state") == "pending"
+    assert (
+        banking.deposit_funds_to_robinhood_account(RELATIONSHIP_URL, 100, info="state") == "pending"
+    )
 
 
 def test_unlink_bank_account_posts_an_empty_body(http: HttpMock, logged_in: None):
     url = f"{API}/ach/relationships/REL1/unlink/"
     http.post(url, json={})
 
-    result = rh.unlink_bank_account("REL1")
+    result = banking.unlink_bank_account("REL1")
 
     assert result == {}
     assert posts(http) == [("POST", url, None)]

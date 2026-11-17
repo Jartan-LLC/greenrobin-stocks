@@ -37,8 +37,11 @@ from greenrobin_stocks._core.effects import (
     send,
     wait,
 )
+from greenrobin_stocks._core.errors import GreenrobinStocksError
 from greenrobin_stocks._core.headers import DEFAULT_HEADERS
 from greenrobin_stocks._core.marker import OMITTED
+from greenrobin_stocks._core.removed import REMOVED_NAMES, RemovedNameError
+from greenrobin_stocks._core.seam import check_exports
 from greenrobin_stocks._core.state import (
     ClientState,
     new_async_state,
@@ -50,20 +53,24 @@ from greenrobin_stocks._core.state import (
 __all__ = [
     "DEFAULT_HEADERS",
     "OMITTED",
+    "REMOVED_NAMES",
     "AsyncCore",
     "BlockingEffect",
     "ClientState",
     "Clock",
     "Effect",
+    "GreenrobinStocksError",
     "LockEffect",
     "LockHandle",
     "LoginRequiredError",
+    "RemovedNameError",
     "Routine",
     "SendEffect",
     "SyncCore",
     "SystemClock",
     "WaitEffect",
     "blocking",
+    "check_exports",
     "lock",
     "new_async_state",
     "new_sync_state",

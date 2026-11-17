@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 
-import greenrobin_stocks as rh
+from greenrobin_stocks import account
 from tests.conftest import API, INSTRUMENT_ID, INSTRUMENT_URL, QUOTE, SYMBOL, HttpMock
 
 pytestmark = pytest.mark.unit
@@ -20,7 +20,7 @@ def test_get_margin_calls_for_a_symbol_sends_its_instrument_id(
         json={"results": margin_calls},
     )
 
-    assert rh.get_margin_calls(symbol=SYMBOL) == margin_calls
+    assert account.get_margin_calls(symbol=SYMBOL) == margin_calls
 
 
 # A failed request raises these exceptions today; #6 changes how a failed request reports.
@@ -32,7 +32,7 @@ def test_get_total_dividends_raises_type_error_when_the_dividends_request_fails(
     http.get(f"{API}/dividends/", status=500)
 
     with pytest.raises(TypeError):
-        rh.get_total_dividends()
+        account.get_total_dividends()
 
 
 # Every request build_holdings sends for one position in SYMBOL, and its reply.
@@ -89,7 +89,7 @@ def test_build_holdings_skips_a_position_whose_request_fails(
 ):
     holdings_api(http, failing)
 
-    assert rh.build_holdings() == {}
+    assert account.build_holdings() == {}
 
 
 def test_build_holdings_stops_a_holding_at_its_id_when_the_fundamentals_request_fails(
@@ -97,7 +97,7 @@ def test_build_holdings_stops_a_holding_at_its_id_when_the_fundamentals_request_
 ):
     holdings_api(http, f"{API}/fundamentals/")
 
-    holdings = rh.build_holdings()
+    holdings = account.build_holdings()
 
     assert list(holdings) == [SYMBOL]
     assert list(holdings[SYMBOL]) == HOLDING_KEYS[: HOLDING_KEYS.index("id") + 1]
@@ -108,6 +108,6 @@ def test_build_holdings_adds_no_dividend_figures_for_a_stock_without_dividends(
 ):
     holdings_api(http)
 
-    holdings = rh.build_holdings(with_dividends=True)
+    holdings = account.build_holdings(with_dividends=True)
 
     assert list(holdings[SYMBOL]) == HOLDING_KEYS

@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-import greenrobin_stocks as rh
+from greenrobin_stocks import option_orders
 from tests.conftest import (
     ACCOUNT_URL,
     API,
@@ -50,7 +50,7 @@ SPREAD = [
 ]
 
 CALLS: dict[str, Callable[[], Any]] = {
-    "order_buy_option_limit": lambda: rh.order_buy_option_limit(
+    "order_buy_option_limit": lambda: option_orders.order_buy_option_limit(
         "open",
         "debit",
         1.25,
@@ -60,7 +60,7 @@ CALLS: dict[str, Callable[[], Any]] = {
         strike="200",
         option_type="call",
     ),
-    "order_sell_option_limit": lambda: rh.order_sell_option_limit(
+    "order_sell_option_limit": lambda: option_orders.order_sell_option_limit(
         "close",
         "credit",
         1.75,
@@ -70,7 +70,7 @@ CALLS: dict[str, Callable[[], Any]] = {
         strike="200",
         option_type="call",
     ),
-    "order_buy_option_stop_limit": lambda: rh.order_buy_option_stop_limit(
+    "order_buy_option_stop_limit": lambda: option_orders.order_buy_option_stop_limit(
         "open",
         "debit",
         1.3,
@@ -81,7 +81,7 @@ CALLS: dict[str, Callable[[], Any]] = {
         strike="200",
         option_type="call",
     ),
-    "order_sell_option_stop_limit": lambda: rh.order_sell_option_stop_limit(
+    "order_sell_option_stop_limit": lambda: option_orders.order_sell_option_stop_limit(
         "close",
         "credit",
         1.7,
@@ -92,7 +92,9 @@ CALLS: dict[str, Callable[[], Any]] = {
         strike="200",
         option_type="call",
     ),
-    "order_option_spread": lambda: rh.order_option_spread("debit", 0.5, "aapl", 1, SPREAD),
+    "order_option_spread": lambda: option_orders.order_option_spread(
+        "debit", 0.5, "aapl", 1, SPREAD
+    ),
 }
 
 EXPECTED = {
@@ -260,7 +262,10 @@ def test_order_sends_its_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
 @pytest.mark.parametrize(
     ("call", "url"),
     [
-        (lambda: rh.cancel_option_order("ORDER1"), f"{API}/options/orders/ORDER1/cancel/"),
+        (
+            lambda: option_orders.cancel_option_order("ORDER1"),
+            f"{API}/options/orders/ORDER1/cancel/",
+        ),
     ],
     ids=["cancel_option_order"],
 )
@@ -278,7 +283,7 @@ def test_cancel_one_order_posts_an_empty_body(
 @pytest.mark.parametrize(
     ("call", "list_url", "cancel_key"),
     [
-        (rh.cancel_all_option_orders, f"{API}/options/orders/", "cancel_url"),
+        (option_orders.cancel_all_option_orders, f"{API}/options/orders/", "cancel_url"),
     ],
     ids=["cancel_all_option_orders"],
 )
@@ -303,8 +308,8 @@ def test_cancel_all_posts_to_each_open_order(
 @pytest.mark.parametrize(
     ("call", "direction"),
     [
-        (lambda: rh.order_option_credit_spread(0.5, "aapl", 1, SPREAD), "credit"),
-        (lambda: rh.order_option_debit_spread(0.5, "aapl", 1, SPREAD), "debit"),
+        (lambda: option_orders.order_option_credit_spread(0.5, "aapl", 1, SPREAD), "credit"),
+        (lambda: option_orders.order_option_debit_spread(0.5, "aapl", 1, SPREAD), "debit"),
     ],
     ids=["order_option_credit_spread", "order_option_debit_spread"],
 )
@@ -336,8 +341,8 @@ def test_spread_wrapper_sends_the_spread_post(
 @pytest.mark.parametrize(
     ("call", "list_url"),
     [
-        (rh.get_all_open_option_orders, f"{API}/options/orders/"),
-        (rh.cancel_all_option_orders, f"{API}/options/orders/"),
+        (option_orders.get_all_open_option_orders, f"{API}/options/orders/"),
+        (option_orders.cancel_all_option_orders, f"{API}/options/orders/"),
     ],
     ids=[
         "get_all_open_option_orders",

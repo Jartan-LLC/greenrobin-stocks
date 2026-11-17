@@ -4,7 +4,6 @@ from typing import Any
 
 import pytest
 
-import greenrobin_stocks as rh
 from greenrobin_stocks import stocks
 from tests.conftest import API, INSTRUMENT_ID, SYMBOL, HttpMock
 
@@ -20,13 +19,13 @@ PRICEBOOK_REPLY = {
 def test_stock_quote_by_symbol_filters_the_reply_by_info(http: HttpMock, stock_api: None):
     http.get(f"{API}/marketdata/quotes/{INSTRUMENT_ID}/", json=QUOTE_REPLY)
 
-    assert rh.get_stock_quote_by_symbol("aapl", info="ask_price") == "150.120000"
+    assert stocks.get_stock_quote_by_symbol("aapl", info="ask_price") == "150.120000"
 
 
 def test_pricebook_by_symbol_filters_the_reply_by_info(http: HttpMock, stock_api: None):
     http.get(f"{API}/marketdata/pricebook/snapshots/{INSTRUMENT_ID}/", json=PRICEBOOK_REPLY)
 
-    assert rh.get_pricebook_by_symbol("aapl", info="bids") == PRICEBOOK_REPLY["bids"]
+    assert stocks.get_pricebook_by_symbol("aapl", info="bids") == PRICEBOOK_REPLY["bids"]
 
 
 def test_stock_historicals_raises_type_error_on_a_null_ticker_in_the_reply(
@@ -39,7 +38,7 @@ def test_stock_historicals_raises_type_error_on_a_null_ticker_in_the_reply(
     )
 
     with pytest.raises(TypeError):
-        rh.get_stock_historicals([SYMBOL, "MSFT"])
+        stocks.get_stock_historicals([SYMBOL, "MSFT"])
 
 
 def test_id_for_stock(http: HttpMock, stock_api: None):

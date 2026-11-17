@@ -8,7 +8,6 @@ from typing import Any
 
 import pytest
 
-import greenrobin_stocks as rh
 from greenrobin_stocks import options
 from tests.conftest import API, CHAIN_ID, EXPIRATION, OPTION_ID, SYMBOL, HttpMock
 
@@ -28,17 +27,19 @@ def no_chain(http: HttpMock) -> None:
 @pytest.mark.parametrize(
     ("call", "error"),
     [
-        (lambda: rh.find_options_by_expiration(SYMBOL, EXPIRATION), AttributeError),
-        (lambda: rh.find_options_by_strike(SYMBOL, "200"), TypeError),
+        (lambda: options.find_options_by_expiration(SYMBOL, EXPIRATION), AttributeError),
+        (lambda: options.find_options_by_strike(SYMBOL, "200"), TypeError),
         (
-            lambda: rh.find_options_by_expiration_and_strike(SYMBOL, EXPIRATION, "200"),
+            lambda: options.find_options_by_expiration_and_strike(SYMBOL, EXPIRATION, "200"),
             AttributeError,
         ),
         (
-            lambda: rh.find_options_by_specific_profitability(SYMBOL, expiration_date=EXPIRATION),
+            lambda: options.find_options_by_specific_profitability(
+                SYMBOL, expiration_date=EXPIRATION
+            ),
             AttributeError,
         ),
-        (lambda: rh.find_options_by_specific_profitability(SYMBOL), TypeError),
+        (lambda: options.find_options_by_specific_profitability(SYMBOL), TypeError),
     ],
     ids=[
         "find_options_by_expiration",
@@ -65,7 +66,7 @@ def test_profitability_search_raises_type_error_when_an_option_instrument_reques
     http.get(f"{API}/options/instruments/{OPTION_ID}/", status=503)
 
     with pytest.raises(TypeError):
-        rh.find_options_by_specific_profitability(SYMBOL)
+        options.find_options_by_specific_profitability(SYMBOL)
 
 
 def test_id_for_chain(http: HttpMock, stock_api: None):

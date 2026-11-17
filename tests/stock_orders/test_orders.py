@@ -12,7 +12,6 @@ from typing import Any
 
 import pytest
 
-import greenrobin_stocks as rh
 from greenrobin_stocks import orders
 from tests.conftest import (
     ACCOUNT_URL,
@@ -33,23 +32,27 @@ TIMESTAMP_FORMAT = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}$")
 ORDER_REPLY = {"id": "77777777-7777-4777-8777-777777777777", "state": "queued"}
 
 CALLS: dict[str, Callable[[], Any]] = {
-    "order_buy_market": lambda: rh.order_buy_market("aapl", 2),
-    "order_sell_market": lambda: rh.order_sell_market("aapl", 2),
-    "order_buy_limit": lambda: rh.order_buy_limit("aapl", 2, 140.555),
-    "order_sell_limit": lambda: rh.order_sell_limit("aapl", 2, 160.555),
-    "order_buy_stop_loss": lambda: rh.order_buy_stop_loss("aapl", 2, 155.555),
-    "order_sell_stop_loss": lambda: rh.order_sell_stop_loss("aapl", 2, 145.555),
-    "order_buy_stop_limit": lambda: rh.order_buy_stop_limit("aapl", 2, 156.555, 155.555),
-    "order_sell_stop_limit": lambda: rh.order_sell_stop_limit("aapl", 2, 144.555, 145.555),
-    "order_buy_trailing_stop": lambda: rh.order_buy_trailing_stop("aapl", 2, 5),
-    "order_sell_trailing_stop": lambda: rh.order_sell_trailing_stop(
+    "order_buy_market": lambda: orders.order_buy_market("aapl", 2),
+    "order_sell_market": lambda: orders.order_sell_market("aapl", 2),
+    "order_buy_limit": lambda: orders.order_buy_limit("aapl", 2, 140.555),
+    "order_sell_limit": lambda: orders.order_sell_limit("aapl", 2, 160.555),
+    "order_buy_stop_loss": lambda: orders.order_buy_stop_loss("aapl", 2, 155.555),
+    "order_sell_stop_loss": lambda: orders.order_sell_stop_loss("aapl", 2, 145.555),
+    "order_buy_stop_limit": lambda: orders.order_buy_stop_limit("aapl", 2, 156.555, 155.555),
+    "order_sell_stop_limit": lambda: orders.order_sell_stop_limit("aapl", 2, 144.555, 145.555),
+    "order_buy_trailing_stop": lambda: orders.order_buy_trailing_stop("aapl", 2, 5),
+    "order_sell_trailing_stop": lambda: orders.order_sell_trailing_stop(
         "aapl", 2, 3, trail_type="amount"
     ),
-    "order_buy_fractional_by_quantity": lambda: rh.order_buy_fractional_by_quantity("aapl", 0.5),
-    "order_sell_fractional_by_quantity": lambda: rh.order_sell_fractional_by_quantity("aapl", 0.5),
-    "order_buy_fractional_by_price": lambda: rh.order_buy_fractional_by_price("aapl", 75),
-    "order_sell_fractional_by_price": lambda: rh.order_sell_fractional_by_price("aapl", 75),
-    "order": lambda: rh.order("aapl", 3, "buy", market_hours="extended_hours"),
+    "order_buy_fractional_by_quantity": lambda: orders.order_buy_fractional_by_quantity(
+        "aapl", 0.5
+    ),
+    "order_sell_fractional_by_quantity": lambda: orders.order_sell_fractional_by_quantity(
+        "aapl", 0.5
+    ),
+    "order_buy_fractional_by_price": lambda: orders.order_buy_fractional_by_price("aapl", 75),
+    "order_sell_fractional_by_price": lambda: orders.order_sell_fractional_by_price("aapl", 75),
+    "order": lambda: orders.order("aapl", 3, "buy", market_hours="extended_hours"),
 }
 
 EXPECTED = {
@@ -410,7 +413,7 @@ def test_order_sends_its_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
 @pytest.mark.parametrize(
     ("call", "url"),
     [
-        (lambda: rh.cancel_stock_order("ORDER1"), f"{API}/orders/ORDER1/cancel/"),
+        (lambda: orders.cancel_stock_order("ORDER1"), f"{API}/orders/ORDER1/cancel/"),
     ],
     ids=["cancel_stock_order"],
 )
@@ -428,7 +431,7 @@ def test_cancel_one_order_posts_an_empty_body(
 @pytest.mark.parametrize(
     ("call", "list_url", "cancel_key"),
     [
-        (rh.cancel_all_stock_orders, f"{API}/orders/", "cancel"),
+        (orders.cancel_all_stock_orders, f"{API}/orders/", "cancel"),
     ],
     ids=["cancel_all_stock_orders"],
 )
@@ -483,7 +486,7 @@ def test_trailing_stop_prices_from_the_extended_hours_trade_only_with_extended_h
     )
     http.post(f"{API}/orders/", json=ORDER_REPLY, status=201)
 
-    rh.order_sell_trailing_stop("aapl", 2, 5, extended_hours=extended_hours)
+    orders.order_sell_trailing_stop("aapl", 2, 5, extended_hours=extended_hours)
 
     [(_, _, body)] = posts(http)
     assert body["stop_price"] == stop_price
@@ -496,8 +499,8 @@ def test_trailing_stop_prices_from_the_extended_hours_trade_only_with_extended_h
 @pytest.mark.parametrize(
     ("call", "list_url"),
     [
-        (rh.get_all_open_stock_orders, f"{API}/orders/"),
-        (rh.cancel_all_stock_orders, f"{API}/orders/"),
+        (orders.get_all_open_stock_orders, f"{API}/orders/"),
+        (orders.cancel_all_stock_orders, f"{API}/orders/"),
     ],
     ids=[
         "get_all_open_stock_orders",
@@ -519,15 +522,15 @@ def test_find_stock_orders_raises_type_error_when_the_orders_request_fails(
     http.get(f"{API}/orders/", status=500)
 
     with pytest.raises(TypeError):
-        rh.find_stock_orders(state="filled")
+        orders.find_stock_orders(state="filled")
 
 
 @pytest.mark.parametrize(
     "call",
     [
-        lambda: rh.order_buy_market("aapl", 2),
-        lambda: rh.order_buy_fractional_by_price("aapl", 75),
-        lambda: rh.order_sell_trailing_stop("aapl", 2, 5),
+        lambda: orders.order_buy_market("aapl", 2),
+        lambda: orders.order_buy_fractional_by_price("aapl", 75),
+        lambda: orders.order_sell_trailing_stop("aapl", 2, 5),
     ],
     ids=["order", "order_buy_fractional_by_price", "order_trailing_stop"],
 )

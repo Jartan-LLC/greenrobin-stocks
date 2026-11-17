@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-import greenrobin_stocks as rh
+from greenrobin_stocks import crypto
 from tests.conftest import (
     NUMMUS,
     UUID,
@@ -27,19 +27,19 @@ TIMESTAMP_FORMAT = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{6}$")
 ORDER_REPLY = {"id": "77777777-7777-4777-8777-777777777777", "state": "queued"}
 
 CALLS: dict[str, Callable[[], Any]] = {
-    "order_buy_crypto_by_price": lambda: rh.order_buy_crypto_by_price("btc", 100),
-    "order_sell_crypto_by_price": lambda: rh.order_sell_crypto_by_price("btc", 100),
-    "order_buy_crypto_by_quantity": lambda: rh.order_buy_crypto_by_quantity("btc", 0.01),
-    "order_sell_crypto_by_quantity": lambda: rh.order_sell_crypto_by_quantity("btc", 0.01),
-    "order_buy_crypto_limit": lambda: rh.order_buy_crypto_limit("btc", 0.01, 59000),
-    "order_sell_crypto_limit": lambda: rh.order_sell_crypto_limit("btc", 0.01, 61000),
-    "order_buy_crypto_limit_by_price": lambda: rh.order_buy_crypto_limit_by_price(
+    "order_buy_crypto_by_price": lambda: crypto.order_buy_crypto_by_price("btc", 100),
+    "order_sell_crypto_by_price": lambda: crypto.order_sell_crypto_by_price("btc", 100),
+    "order_buy_crypto_by_quantity": lambda: crypto.order_buy_crypto_by_quantity("btc", 0.01),
+    "order_sell_crypto_by_quantity": lambda: crypto.order_sell_crypto_by_quantity("btc", 0.01),
+    "order_buy_crypto_limit": lambda: crypto.order_buy_crypto_limit("btc", 0.01, 59000),
+    "order_sell_crypto_limit": lambda: crypto.order_sell_crypto_limit("btc", 0.01, 61000),
+    "order_buy_crypto_limit_by_price": lambda: crypto.order_buy_crypto_limit_by_price(
         "btc", 100, 50000
     ),
-    "order_sell_crypto_limit_by_price": lambda: rh.order_sell_crypto_limit_by_price(
+    "order_sell_crypto_limit_by_price": lambda: crypto.order_sell_crypto_limit_by_price(
         "btc", 100, 50000
     ),
-    "order_crypto": lambda: rh.order_crypto("btc", "buy", 0.01),
+    "order_crypto": lambda: crypto.order_crypto("btc", "buy", 0.01),
 }
 
 EXPECTED = {
@@ -201,7 +201,7 @@ def test_order_sends_its_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
 @pytest.mark.parametrize(
     ("call", "url"),
     [
-        (lambda: rh.cancel_crypto_order("ORDER1"), f"{NUMMUS}/orders/ORDER1/cancel/"),
+        (lambda: crypto.cancel_crypto_order("ORDER1"), f"{NUMMUS}/orders/ORDER1/cancel/"),
     ],
     ids=["cancel_crypto_order"],
 )
@@ -219,7 +219,7 @@ def test_cancel_one_order_posts_an_empty_body(
 @pytest.mark.parametrize(
     ("call", "list_url", "cancel_key"),
     [
-        (rh.cancel_all_crypto_orders, f"{NUMMUS}/orders/", "cancel_url"),
+        (crypto.cancel_all_crypto_orders, f"{NUMMUS}/orders/", "cancel_url"),
     ],
     ids=["cancel_all_crypto_orders"],
 )
@@ -247,8 +247,8 @@ def test_cancel_all_posts_to_each_open_order(
 @pytest.mark.parametrize(
     ("call", "list_url"),
     [
-        (rh.get_all_open_crypto_orders, f"{NUMMUS}/orders/"),
-        (rh.cancel_all_crypto_orders, f"{NUMMUS}/orders/"),
+        (crypto.get_all_open_crypto_orders, f"{NUMMUS}/orders/"),
+        (crypto.cancel_all_crypto_orders, f"{NUMMUS}/orders/"),
     ],
     ids=[
         "get_all_open_crypto_orders",

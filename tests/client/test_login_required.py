@@ -22,3 +22,14 @@ def test_login_required_calls_through_when_logged_in(logged_in: None):
         return value
 
     assert protected("ran") == "ran"
+
+
+def test_the_interim_guard_still_raises_a_plain_exception():
+    @interim.login_required
+    def protected() -> str:
+        return "ran"
+
+    with pytest.raises(Exception, match=r"^protected can only be called when logged in$") as raised:
+        protected()
+
+    assert type(raised.value) is Exception

@@ -108,8 +108,6 @@ def test_a_client_built_with_no_arguments_sends_through_its_own_httpx2_client(
 def test_the_package_root_names_the_same_classes():
     assert greenrobin_stocks.Client is Client
     assert greenrobin_stocks.AsyncClient is AsyncClient
-    assert "Client" not in greenrobin_stocks.__all__
-    assert "AsyncClient" not in greenrobin_stocks.__all__
 
 
 # AC-002-2, AC-002-2b: a header set on one client reaches only its own requests

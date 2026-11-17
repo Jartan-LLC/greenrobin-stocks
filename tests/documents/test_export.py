@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import greenrobin_stocks as rh
+from greenrobin_stocks import export
 from tests.conftest import API, OPTION_ID, SYMBOL, HttpMock
 
 pytestmark = pytest.mark.unit
@@ -22,4 +22,4 @@ def test_option_export_raises_type_error_when_the_instrument_request_fails(
     http.get(option_url, status=500)
 
     with pytest.raises(TypeError):
-        rh.export_completed_option_orders(tmp_path)
+        export.export_completed_option_orders(tmp_path)

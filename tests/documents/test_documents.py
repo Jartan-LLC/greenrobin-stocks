@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-import greenrobin_stocks as rh
+from greenrobin_stocks import documents
 from tests.conftest import API, INSTRUMENT_ID, SYMBOL, HttpMock, posts
 
 pytestmark = pytest.mark.unit
@@ -15,8 +15,8 @@ pytestmark = pytest.mark.unit
 @pytest.mark.parametrize(
     ("call", "operation"),
     [
-        (rh.post_symbols_to_watchlist, "create"),
-        (rh.delete_symbols_from_watchlist, "delete"),
+        (documents.post_symbols_to_watchlist, "create"),
+        (documents.delete_symbols_from_watchlist, "delete"),
     ],
     ids=["post_symbols_to_watchlist", "delete_symbols_from_watchlist"],
 )
@@ -68,15 +68,15 @@ def test_download_document_raises_attribute_error_when_the_download_fails(
     http.get(url, status=500)
 
     with pytest.raises(AttributeError):
-        rh.download_document(url, name="statement", dirpath=f"{tmp_path}/")
+        documents.download_document(url, name="statement", dirpath=f"{tmp_path}/")
 
 
 @pytest.mark.parametrize(
     "call",
     [
-        lambda: rh.get_watchlist_by_name("Tech"),
-        lambda: rh.post_symbols_to_watchlist(SYMBOL, name="Tech"),
-        lambda: rh.delete_symbols_from_watchlist(SYMBOL, name="Tech"),
+        lambda: documents.get_watchlist_by_name("Tech"),
+        lambda: documents.post_symbols_to_watchlist(SYMBOL, name="Tech"),
+        lambda: documents.delete_symbols_from_watchlist(SYMBOL, name="Tech"),
     ],
     ids=["get_watchlist_by_name", "post_symbols_to_watchlist", "delete_symbols_from_watchlist"],
 )
