@@ -53,16 +53,20 @@ def test_core_imports_only_the_stdlib_httpx2_and_itself(path: Path):
     assert [name for name in imported(path) if not is_core_allowed(name)] == []
 
 
+def is_request_allowed(name: str) -> bool:
+    return is_core_allowed(name) or within(name, "greenrobin_stocks._request")
+
+
 @pytest.mark.parametrize("path", files("_request"), ids=lambda p: p.name)
-def test_request_slot_imports_only_core_and_itself(path: Path):
-    outside = [
-        name
-        for name in imported(path)
-        if not within(name, "greenrobin_stocks._core")
-        and not within(name, "greenrobin_stocks._request")
-        and name.split(".")[0] not in sys.stdlib_module_names
-    ]
-    assert outside == []
+def test_request_slot_imports_only_the_stdlib_httpx2_core_and_itself(path: Path):
+    assert [name for name in imported(path) if not is_request_allowed(name)] == []
+
+
+def test_the_request_slot_may_import_httpx2_and_its_submodules():
+    assert is_request_allowed("httpx2")
+    assert is_request_allowed("httpx2._exceptions")
+    assert is_request_allowed("greenrobin_stocks._request.retry")
+    assert not is_request_allowed("greenrobin_stocks._clients")
 
 
 def test_the_composition_imports_only_core_and_the_request_slot():
@@ -89,3 +93,4 @@ def test_the_walk_sees_an_interim_import(tmp_path: Path):
 
     assert names == ["greenrobin_stocks.globals", "greenrobin_stocks.request"]
     assert not any(is_core_allowed(name) for name in names)
+    assert not any(is_request_allowed(name) for name in names)

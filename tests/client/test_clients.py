@@ -408,14 +408,32 @@ def test_a_clients_unmocked_request_is_listed_and_fails_naming_it(build: Build, 
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])
-def test_the_request_hook_receives_timeout_as_given(cls: type[Client | AsyncClient]):
+def test_the_request_hook_records_timeout_as_given(cls: type[Client | AsyncClient]):
     def timeout_of(client: Client | AsyncClient) -> float:
         return client._state.get(RequestSettings).timeout
 
     assert timeout_of(cls()) is OMITTED
     assert timeout_of(cls(timeout=5)) == 5
-    # None is passed through unvalidated; refusing or accepting it is the request path's.
-    assert timeout_of(cls(timeout=None)) is None  # pyright: ignore[reportArgumentType]
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+def test_the_constructor_passes_timeout_to_the_request_hook_unchanged(
+    cls: type[Client | AsyncClient], monkeypatch: pytest.MonkeyPatch
+):
+    received: list[tuple[ClientState, object]] = []
+
+    def record(state: ClientState, timeout: float) -> None:
+        received.append((state, timeout))
+
+    monkeypatch.setattr(_request, "construct", record)
+
+    clients = [cls(), cls(timeout=None), cls(timeout=5)]  # pyright: ignore[reportArgumentType] -- None reaches the hook, which refuses it (R-27)
+
+    assert [state for state, _ in received] == [client._state for client in clients]
+    timeouts = [timeout for _, timeout in received]
+    assert timeouts[0] is OMITTED
+    assert timeouts[1] is None
+    assert timeouts[2] == 5
 
 
 def test_a_raising_hook_fails_construction_and_closes_the_clients_own_httpx2_client(
