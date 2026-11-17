@@ -1,0 +1,173 @@
+"""Tests for the release documents' outline and the publish path, read as text.
+
+`RELEASING.md` has two owners: the per-release sections keep a fixed outline, so the
+one-time section after them can cite steps by section and number. The publish path
+(both release workflows, `ci/`, those per-release sections and `docs/scaffold.md`'s
+Publishing section) names no private index: only the one-time section may, to retire it.
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+pytestmark = pytest.mark.unit
+
+ROOT = Path(__file__).resolve().parents[2]
+RELEASING = ROOT / "RELEASING.md"
+SCAFFOLD = ROOT / "docs" / "scaffold.md"
+# The one-time section, appended after the per-release sections by its own owner.
+ONE_TIME = "## Going public and the first release"
+OUTLINE = [
+    "# Releasing",
+    "## Cut a release",
+    "## After the tag",
+    "### If a run fails",
+    "## Pre-releases",
+    "## Rehearsing on TestPyPI",
+]
+_HEADING = re.compile(r"^#{1,6} ")
+_STEP = re.compile(r"^(\d+)\. ")
+_PRIVATE_INDEX = re.compile(r"greenseed|PRIVATE_PYPI", re.IGNORECASE)
+
+Lines = list[tuple[int, str]]
+
+
+def numbered(path: Path) -> Lines:
+    """Return a file's lines with their 1-based line numbers."""
+    return list(enumerate(path.read_text(encoding="utf-8").splitlines(), start=1))
+
+
+def headings(lines: Lines) -> list[str]:
+    """Return the Markdown headings among ``lines``, skipping fenced code."""
+    found: list[str] = []
+    fenced = False
+    for _, line in lines:
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        elif not fenced and _HEADING.match(line):
+            found.append(line)
+    return found
+
+
+def before_one_time(lines: Lines) -> Lines:
+    """Return the lines before the one-time section, or all of them while it is absent."""
+    for index, (_, line) in enumerate(lines):
+        if line == ONE_TIME:
+            return lines[:index]
+    return lines
+
+
+def section(lines: Lines, heading: str) -> Lines:
+    """Return a section's lines, from its heading up to the next heading of its level or above."""
+    level = len(heading) - len(heading.lstrip("#"))
+    texts = [line for _, line in lines]
+    start = texts.index(heading)
+    for index in range(start + 1, len(lines)):
+        match = _HEADING.match(texts[index])
+        if match and len(match.group()) - 1 <= level:
+            return lines[start:index]
+    return lines[start:]
+
+
+def private_index_lines(name: str, lines: Lines) -> list[str]:
+    """Return ``name:line: text`` for each line naming the private index or its secrets."""
+    return [f"{name}:{number}: {line}" for number, line in lines if _PRIVATE_INDEX.search(line)]
+
+
+def publish_path() -> list[tuple[str, Lines]]:
+    """Return each part of the publish path, by name, with its numbered lines."""
+    workflows = ROOT / ".github" / "workflows"
+    ci = sorted(
+        path
+        for path in (ROOT / "ci").rglob("*")
+        if path.is_file() and "__pycache__" not in path.parts
+    )
+    parts = [workflows / "publish-pypi.yml", workflows / "release.yml", *ci]
+    named = [(str(path.relative_to(ROOT)), numbered(path)) for path in parts]
+    named.append(("RELEASING.md", before_one_time(numbered(RELEASING))))
+    named.append(("docs/scaffold.md", section(numbered(SCAFFOLD), "## Publishing")))
+    return named
+
+
+def test_the_per_release_sections_keep_their_outline() -> None:
+    assert headings(before_one_time(numbered(RELEASING))) == OUTLINE
+
+
+def test_cut_a_release_has_steps_1_to_7() -> None:
+    steps = [
+        int(match.group(1))
+        for _, line in section(numbered(RELEASING), "## Cut a release")
+        if (match := _STEP.match(line))
+    ]
+    assert steps == list(range(1, 8))
+
+
+def test_no_section_rotates_a_stored_credential() -> None:
+    rotating = [line for line in headings(numbered(RELEASING)) if "rotating" in line.lower()]
+    assert rotating == []
+
+
+PUBLISH_PATH = publish_path()
+
+
+def test_the_publish_path_covers_both_workflows_ci_and_both_documents() -> None:
+    names = [name for name, _ in PUBLISH_PATH]
+    assert names[:2] == [".github/workflows/publish-pypi.yml", ".github/workflows/release.yml"]
+    assert "ci/requirements.txt" in names
+    assert "ci/declared_version.py" in names
+    assert names[-2:] == ["RELEASING.md", "docs/scaffold.md"]
+    assert all(lines for _, lines in PUBLISH_PATH)
+
+
+@pytest.mark.parametrize(("name", "lines"), PUBLISH_PATH, ids=[name for name, _ in PUBLISH_PATH])
+def test_the_publish_path_names_no_private_index(name: str, lines: Lines) -> None:
+    assert private_index_lines(name, lines) == []
+
+
+def test_the_search_stops_at_the_one_time_section() -> None:
+    # GIVEN a RELEASING.md whose one-time section names the private index it retires
+    lines = list(
+        enumerate(
+            [
+                "# Releasing",
+                "## Rehearsing on TestPyPI",
+                "Upload to TestPyPI.",
+                ONE_TIME,
+                "Delete the greenseed environment and its PRIVATE_PYPI_PASSWORD secret.",
+            ],
+            start=1,
+        )
+    )
+
+    # WHEN the per-release part is searched
+    hits = private_index_lines("RELEASING.md", before_one_time(lines))
+
+    # THEN nothing after the one-time heading counts, and everything before it does
+    assert hits == []
+    assert headings(before_one_time(lines)) == ["# Releasing", "## Rehearsing on TestPyPI"]
+    assert private_index_lines("RELEASING.md", lines) == [
+        "RELEASING.md:5: Delete the greenseed environment and its PRIVATE_PYPI_PASSWORD secret."
+    ]
+
+
+def test_the_publishing_section_ends_at_the_next_level_2_heading() -> None:
+    lines = list(
+        enumerate(
+            [
+                "## CI",
+                "greenseed",
+                "## Publishing",
+                "### Workflows",
+                "row",
+                "## Syncing",
+                "greenseed",
+            ],
+            start=1,
+        )
+    )
+    assert section(lines, "## Publishing") == [
+        (3, "## Publishing"),
+        (4, "### Workflows"),
+        (5, "row"),
+    ]

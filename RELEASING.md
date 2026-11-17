@@ -22,9 +22,8 @@ How to cut a release from `main`. The workflows a tag runs are listed in
 
 3. On the same branch, set `__version__ = "X.Y.Z"` in `src/greenrobin_stocks/__init__.py`,
    written exactly as the tag writes it. The built package takes its version from there.
-   `publish-pypi.yml` fails without publishing when that version differs from the tag,
-   `4.0.0rc1` against `v4.0.0-rc.1` included, while `release.yml` creates the GitHub Release
-   regardless.
+   When that version differs from the tag, `4.0.0rc1` against `v4.0.0-rc.1` included,
+   `publish-pypi.yml` fails without publishing anything, and the tag gets no GitHub Release.
 4. Open a pull request titled `chore(release): X.Y.Z` from that branch and merge it once its
    checks pass.
 5. Wait for CI to pass on the commit the merge made on `main`. A `v*` tag publishes without
@@ -54,12 +53,16 @@ How to cut a release from `main`. The workflows a tag runs are listed in
    The tag is `v` and the version exactly as the changelog heading writes it: the release and
    publish workflows run on `v*` tags, and `release.yml` takes the notes from `## [X.Y.Z]`.
    Never create the release from GitHub's web form: it creates the Release before the tag's
-   `release.yml` run, which then leaves it as it is, without the CHANGELOG notes, the
-   pre-release flag or the Latest choice.
+   `release.yml` run, which then leaves it as it is, without the wheel and sdist, the
+   CHANGELOG notes, the pre-release flag or the Latest choice.
 
 ## After the tag
 
-The tag starts `release.yml` and `publish-pypi.yml`.
+The tag starts two runs. `publish-pypi.yml` builds and checks the wheel and sdist, then
+uploads them to public PyPI from the `pypi` environment, by trusted publishing, with no
+stored password or token. `release.yml` waits up to 45 minutes for that run, a pending
+`pypi` approval included, then creates the GitHub Release carrying the files that run
+uploaded. A tag whose publish didn't succeed in that time gets no Release.
 
 1. Check that both runs succeeded:
 
@@ -70,33 +73,52 @@ The tag starts `release.yml` and `publish-pypi.yml`.
 2. Check the notes with `gh release view vX.Y.Z`. If the `release.yml` run warns that it used
    generated notes, `CHANGELOG.md` had nothing under `## [X.Y.Z]` at the tag; the warning says
    why.
-3. Check that the `greenseed` index lists the version's wheel and sdist.
-4. Consumers move to the release by raising their `greenrobin-stocks` pin to the new
+3. Check that the version's page on PyPI, under <https://pypi.org/project/greenrobin-stocks/>,
+   lists its wheel and sdist.
+4. Check that `gh release view vX.Y.Z` lists the same two files, under the same names.
+5. Consumers move to the release by raising their `greenrobin-stocks` pin to the new
    version, then running `uv lock --upgrade-package greenrobin-stocks`.
 
 ### If a run fails
 
-A failure from a runner, the network or the index gets a re-run of the failed job, on the
-same tag: `gh run rerun <run ID> --failed`. The `publish` job's upload skips files the index
-already holds with the same bytes, so a re-run finishes a partial upload. If the index rejects
-a file because one with that name and different bytes is already there, release a new patch
-version: never overwrite a file on the index, and never move or reuse a tag. A fault in the
-code needs a fix through a pull request, then a new version.
+Re-run only a run's failed jobs, on the same tag: `gh run rerun <run ID> --failed`. Never
+re-run all of a `publish-pypi.yml` run's jobs: that rebuilds the wheel and sdist, and rebuilt
+files can differ in bytes from the ones already uploaded.
+
+- A failure from a runner, the network or PyPI gets a re-run of the failed job. The upload
+  skips files PyPI already holds with the same bytes, so a re-run finishes a partial upload.
+  If PyPI rejects a file because one with that name and different bytes is already there,
+  release a new patch version, and never move or reuse a tag: PyPI never replaces a file.
+- A `release.yml` run that failed because the tag's distributions weren't published, a `pypi`
+  approval given after its 45-minute wait included, gets a re-run of its failed jobs once the
+  tag's `publish-pypi.yml` run has succeeded. That creates the Release.
+- A fault in the code needs a fix through a pull request, then a new version.
 
 ## Pre-releases
 
 For a tag with a pre-release version, such as `v4.0.0-rc.1`:
 
-- `release.yml` creates a GitHub pre-release, which GitHub never marks Latest;
+- `release.yml` creates a GitHub pre-release, which GitHub never marks Latest, carrying the
+  files under the normalized version (`greenrobin_stocks-4.0.0rc1-py3-none-any.whl` and
+  `greenrobin_stocks-4.0.0rc1.tar.gz`);
 - `publish-pypi.yml` publishes the version normalized (`4.0.0rc1`), which installers skip
   unless asked for a pre-release, so `~=` pins don't move to it.
 
 `release.yml` builds a release's notes from its own CHANGELOG section only, so a final
 release's section repeats the entries of its pre-releases, breaking ones first.
 
-## Rotating the CI credential
+## Rehearsing on TestPyPI
 
-`publish-pypi.yml` logs in to the index as a dedicated CI user, whose name and password are the
-`pypi` environment's `PRIVATE_PYPI_USERNAME` and `PRIVATE_PYPI_PASSWORD` secrets. To rotate the
-password, set the new one on the index, update `PRIVATE_PYPI_PASSWORD` in the environment, and
-remove the old one from the index. Only the `publish` job, in that environment, reads them.
+A manual run of `publish-pypi.yml` rehearses the release path on TestPyPI, with nothing
+reaching PyPI:
+
+```bash
+gh workflow run publish-pypi.yml --ref <branch or tag>
+```
+
+The run builds and checks the wheel and sdist as a tag's run does, then uploads them to
+TestPyPI from the `testpypi` environment, by trusted publishing. It never uploads to PyPI,
+and creates no tag and no GitHub Release. On a `v*` tag, the tag must match `__version__` as
+in step 3 of [Cut a release](#cut-a-release); on a branch, the run publishes the version that
+commit declares. The `testpypi` environment and TestPyPI's trusted publisher are set up once,
+before the first rehearsal; until they exist, the upload fails.
