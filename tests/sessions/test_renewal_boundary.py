@@ -17,7 +17,7 @@ import greenrobin_stocks._sessions as sessions_package
 pytestmark = pytest.mark.unit
 
 SESSIONS = Path(sessions_package.__file__).parent
-SENDERS = {"request", "exchange", "request_document", "paginate"}
+SENDERS = {"request", "exchange", "read_document", "paginate"}
 
 
 def modules() -> Iterator[tuple[str, ast.Module]]:
