@@ -1,0 +1,194 @@
+"""The crypto read routines, their URLs and the argument checks that run before them.
+
+Each read is a routine over a client's ``ClientState``, so the crypto methods, and the
+crypto order and history routines, compose them with ``yield from``: a call's requests go
+out in the order of its ``yield from`` lines, on either driver. The checks are plain
+functions, each called at the top of its routine, before the routine's first request. No
+routine catches a request's exception, logs, retries or remembers an answer.
+"""
+
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._crypto.errors import UnknownCryptoPairError
+from greenrobin_stocks._crypto.models import (
+    CryptoAccount,
+    CryptoHistoricalBar,
+    CryptoHistoricalSeries,
+    CryptoPosition,
+    CryptoQuote,
+    CurrencyPair,
+)
+from greenrobin_stocks._models.base import build
+from greenrobin_stocks._request import UnexpectedResponseError, paginate, request
+
+ACCOUNTS_URL = "https://nummus.robinhood.com/accounts/"
+CURRENCY_PAIRS_URL = "https://nummus.robinhood.com/currency_pairs/"
+HOLDINGS_URL = "https://nummus.robinhood.com/holdings/"
+
+# The historical arguments Robinhood serves, in the order the docstrings list them.
+INTERVALS = ("minute", "15second", "5minute", "10minute", "hour", "day", "week")
+SPANS = ("hour", "day", "week", "month", "3month", "year", "5year")
+BOUNDS = ("24_7", "extended", "regular", "trading")
+DAY_ONLY_BOUNDS = ("extended", "trading")
+
+
+def quote_url(crypto_id: str) -> str:
+    """Return the URL of the quote of the pair ``crypto_id``."""
+    return f"https://api.robinhood.com/marketdata/forex/quotes/{crypto_id}/"
+
+
+def historicals_url(crypto_id: str) -> str:
+    """Return the URL of the historicals of the pair ``crypto_id``."""
+    return f"https://api.robinhood.com/marketdata/forex/historicals/{crypto_id}/"
+
+
+def checked_symbol(symbol: object) -> str:
+    """Return ``symbol`` trimmed and upper-cased, as a pair's asset code is written.
+
+    Raises:
+        TypeError: ``symbol`` isn't a ``str``.
+        ValueError: ``symbol`` is empty once trimmed.
+    """
+    if not isinstance(symbol, str):
+        msg = f"symbol must be a str, not {type(symbol).__name__}"
+        raise TypeError(msg)
+    normalized = symbol.strip().upper()
+    if not normalized:
+        msg = f"symbol must name a crypto asset, got {symbol!r}"
+        raise ValueError(msg)
+    return normalized
+
+
+def check_historical_arguments(interval: object, span: object, bounds: object) -> None:
+    """Refuse an ``interval``, ``span`` or ``bounds`` Robinhood doesn't serve, in that order.
+
+    Raises:
+        ValueError: A value outside its list, a non-``str`` included, or ``extended`` or
+            ``trading`` bounds with a span other than ``day``.
+    """
+    for name, value, accepted in (
+        ("interval", interval, INTERVALS),
+        ("span", span, SPANS),
+        ("bounds", bounds, BOUNDS),
+    ):
+        if value not in accepted:
+            msg = f"{name} must be one of {', '.join(accepted)}; got {value!r}"
+            raise ValueError(msg)
+    if bounds in DAY_ONLY_BOUNDS and span != "day":
+        msg = f"bounds {bounds!r} needs span 'day'; got span {span!r}"
+        raise ValueError(msg)
+
+
+def read_account(state: ClientState) -> Routine[CryptoAccount | None]:
+    """Read the login's crypto account: the first of the accounts page, or ``None``."""
+    accounts = yield from paginate(state, ACCOUNTS_URL)
+    return build(CryptoAccount, accounts[0]) if accounts else None
+
+
+def read_pairs(state: ClientState) -> Routine[list[CurrencyPair]]:
+    """Read every currency pair, in Robinhood's order."""
+    pairs = yield from paginate(state, CURRENCY_PAIRS_URL)
+    return [build(CurrencyPair, item) for item in pairs]
+
+
+def read_pair_by_symbol(state: ClientState, symbol: object) -> Routine[CurrencyPair]:
+    """Read the first pair whose asset code is ``symbol``, trimmed and upper-cased.
+
+    Raises:
+        UnknownCryptoPairError: No pair has that asset code.
+    """
+    normalized = checked_symbol(symbol)
+    pairs = yield from read_pairs(state)
+    for pair in pairs:
+        if pair.asset_currency is not None and pair.asset_currency.code == normalized:
+            return pair
+    # checked_symbol has refused anything but a str.
+    raise UnknownCryptoPairError(symbol=str(symbol))
+
+
+def read_pair_id(state: ClientState, symbol: object) -> Routine[str]:
+    """Read the id of the pair ``read_pair_by_symbol`` finds.
+
+    Raises:
+        UnexpectedResponseError: The pair found has no id.
+    """
+    pair = yield from read_pair_by_symbol(state, symbol)
+    if pair.id is None:
+        raise UnexpectedResponseError(
+            method="GET", url=CURRENCY_PAIRS_URL, body=pair.raw, detail="pair has no id"
+        )
+    return pair.id
+
+
+def read_pair_by_id(state: ClientState, crypto_id: str) -> Routine[CurrencyPair]:
+    """Read the first pair whose id is ``crypto_id``, from the pairs list.
+
+    Raises:
+        UnknownCryptoPairError: No pair has that id.
+    """
+    pairs = yield from read_pairs(state)
+    for pair in pairs:
+        if pair.id == crypto_id:
+            return pair
+    raise UnknownCryptoPairError(crypto_id=crypto_id)
+
+
+def read_quote_by_id(state: ClientState, crypto_id: str) -> Routine[CryptoQuote]:
+    """Read the quote of the pair ``crypto_id``."""
+    answer = yield from request(state, "GET", quote_url(crypto_id))
+    return build(CryptoQuote, answer)
+
+
+def read_quote(state: ClientState, symbol: object) -> Routine[CryptoQuote]:
+    """Read the quote of the pair ``read_pair_by_symbol`` finds; none for an unknown symbol."""
+    crypto_id = yield from read_pair_id(state, symbol)
+    return (yield from read_quote_by_id(state, crypto_id))
+
+
+def read_historicals(
+    state: ClientState, symbol: object, *, interval: object, span: object, bounds: object
+) -> Routine[list[CryptoHistoricalBar]]:
+    """Read the historical bars of the pair ``read_pair_by_symbol`` finds.
+
+    Raises:
+        UnexpectedResponseError: The answer has no ``data_points`` list.
+    """
+    check_historical_arguments(interval, span, bounds)
+    crypto_id = yield from read_pair_id(state, symbol)
+    url = historicals_url(crypto_id)
+    # The check has refused anything but one of its strs.
+    params = {"interval": str(interval), "span": str(span), "bounds": str(bounds)}
+    answer = yield from request(state, "GET", url, params=params)
+    series = build(CryptoHistoricalSeries, answer)
+    if series.data_points is None:
+        raise UnexpectedResponseError(
+            method="GET", url=url, body=answer, detail="no data_points list"
+        )
+    return _with_series_symbol(series)
+
+
+def _with_series_symbol(series: CryptoHistoricalSeries) -> list[CryptoHistoricalBar]:
+    """Return the series' bars as a new list, each carrying the series' symbol."""
+    bars = list(series.data_points or ())
+    for bar in bars:
+        # A bar's .raw stays the data point as received, so the symbol is set past the
+        # model's freeze. Ceiling: one declared field of one model; once the model base can
+        # supply a field from outside the payload, this moves to it.
+        object.__setattr__(bar, "symbol", series.symbol)
+    return bars
+
+
+def read_positions(state: ClientState) -> Routine[list[CryptoPosition]]:
+    """Read every crypto position, in Robinhood's order."""
+    holdings = yield from paginate(state, HOLDINGS_URL)
+    return [build(CryptoPosition, item) for item in holdings]
+
+
+def read_open_positions(state: ClientState) -> Routine[list[CryptoPosition]]:
+    """Read the positions with a non-zero quantity, asking Robinhood with ``nonzero=true``.
+
+    A position whose quantity is zero or absent is also left out here, in case Robinhood
+    ignores the parameter.
+    """
+    holdings = yield from paginate(state, HOLDINGS_URL, params={"nonzero": "true"})
+    positions = [build(CryptoPosition, item) for item in holdings]
+    return [p for p in positions if p.quantity is not None and p.quantity != 0]
