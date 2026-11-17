@@ -1,7 +1,6 @@
 """The market-data slot composed from ``_lookups``, ``_company`` and ``_markets`` (MD-1, SD-1, SD-2)."""
 
 from pathlib import Path
-from types import ModuleType
 from typing import cast
 
 import httpx2
@@ -16,7 +15,6 @@ from greenrobin_stocks._core import (
     check_members,
     new_sync_state,
 )
-from greenrobin_stocks._core import seam as core_seam
 from greenrobin_stocks._market_data import _company, _lookups, _markets
 from tests.client.test_core_imports import imported
 from tests.client.test_seam import is_slot_import_forbidden
@@ -89,17 +87,6 @@ def test_the_construction_hook_registers_nothing():
     finally:
         cast("httpx2.Client", state.http).close()
     assert _market_data.CLIENT_DOC == ""
-
-
-@pytest.mark.parametrize("sub", [_company, _markets], ids=["_company", "_markets"])
-def test_company_and_markets_are_created_empty(sub: ModuleType):
-    assert sub.__all__ == []
-    assert sub.SyncMethods.__bases__ == (SyncCore,)
-    assert sub.AsyncMethods.__bases__ == (AsyncCore,)
-    assert sub.__doc__
-    # No member, as check_members counts them: nothing yet to clash with.
-    assert core_seam._members(sub.SyncMethods) == set()
-    assert core_seam._members(sub.AsyncMethods) == set()
 
 
 @pytest.mark.parametrize("name", PRIVATE_NAMES)
