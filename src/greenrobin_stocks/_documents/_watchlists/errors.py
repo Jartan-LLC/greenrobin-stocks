@@ -1,4 +1,6 @@
-"""The watchlists' exceptions: a name that matches no list, or several."""
+"""The watchlists' exceptions: a name that matches no list or several, and unknown symbols."""
+
+from collections.abc import Iterable
 
 from greenrobin_stocks._core import GreenrobinStocksError
 
@@ -50,3 +52,31 @@ class AmbiguousWatchlistError(GreenrobinStocksError):
         """
         self.name = name
         super().__init__(f"several watchlists are named {name!r}")
+
+
+class UnknownSymbolsError(GreenrobinStocksError):
+    """Robinhood doesn't know some of the symbols a watchlist edit was asked for.
+
+    Raised after the lists and the symbols' quotes are read, before any symbol is added or
+    removed: the watchlist was not changed, not even for the symbols Robinhood knows.
+
+    Example:
+        >>> from greenrobin_stocks import UnknownSymbolsError
+        >>> print(UnknownSymbolsError(["ZZZZ"]))
+        Robinhood doesn't know the symbols 'ZZZZ'; the watchlist was not changed
+
+    Attributes:
+        symbols: Every unknown symbol, as normalized, in the order first asked.
+    """
+
+    def __init__(self, symbols: Iterable[str]) -> None:
+        """Build the exception for the unknown ``symbols``.
+
+        Args:
+            symbols: Every unknown symbol, in the order first asked.
+        """
+        self.symbols = tuple(symbols)
+        named = ", ".join(repr(symbol) for symbol in self.symbols)
+        super().__init__(
+            f"Robinhood doesn't know the symbols {named}; the watchlist was not changed"
+        )

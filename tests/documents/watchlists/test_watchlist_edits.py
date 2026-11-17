@@ -1,0 +1,509 @@
+"""Adding and removing symbols (ST-002): one POST per symbol, refused before any POST.
+
+Every case registers the replies a wrong implementation would reach for (the quotes, the
+POSTs), so a refusal is proved by what was not sent, not by a missing registration.
+"""
+
+import logging
+from typing import Any
+
+import httpx2
+import pytest
+
+import greenrobin_stocks
+from greenrobin_stocks import (
+    AmbiguousWatchlistError,
+    Client,
+    ConnectionFailedError,
+    GreenrobinStocksError,
+    LoginRequiredError,
+    RequestFailedError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    UnknownSymbolsError,
+    UnknownWatchlistError,
+    UnreadableFieldError,
+    WatchlistEdit,
+)
+from tests.conftest import HttpMock, posts
+from tests.documents.watchlists.support import (
+    AAPL_ID,
+    ITEMS_URL,
+    LIST_1,
+    LIST_2,
+    LISTS_URL,
+    MSFT_ID,
+    QUOTES_URL,
+    edit_body,
+    edit_reply,
+    quote,
+    register_lists,
+    register_quotes,
+    watchlist,
+)
+
+pytestmark = pytest.mark.unit
+
+EDITS = [
+    pytest.param("post_symbols_to_watchlist", "create", id="post"),
+    pytest.param("delete_symbols_from_watchlist", "delete", id="delete"),
+]
+EDIT_METHODS = [
+    pytest.param("post_symbols_to_watchlist", id="post"),
+    pytest.param("delete_symbols_from_watchlist", id="delete"),
+]
+
+
+def requests_sent(http: HttpMock) -> list[tuple[str, str, dict[str, str]]]:
+    """Each request as its method, its URL without the query, and its query."""
+    return [
+        (
+            call.request.method,
+            str(call.request.url).split("?", maxsplit=1)[0],
+            dict(call.request.url.params),
+        )
+        for call in http.calls
+    ]
+
+
+def lists_named_l(http: HttpMock) -> None:
+    """Two lists, the second named ``"L"``."""
+    register_lists(http, [watchlist(LIST_2, "Other"), watchlist(LIST_1, "L")])
+
+
+def known_quotes(http: HttpMock, symbols: list[str]) -> None:
+    ids = {"AAPL": AAPL_ID, "MSFT": MSFT_ID}
+    register_quotes(http, symbols, [quote(symbol, ids[symbol]) for symbol in symbols])
+
+
+def edit_replies(http: HttpMock, count: int = 3) -> None:
+    """``count`` POST replies, one more than any case sends, so an extra POST is answered."""
+    for number in range(1, count + 1):
+        http.post(ITEMS_URL, json=edit_reply(number))
+
+
+def edit(client: Client, method: str, *args: Any, **kwargs: Any) -> Any:
+    return getattr(client, method)(*args, **kwargs)
+
+
+LISTS_GET: tuple[str, str, dict[str, str]] = ("GET", LISTS_URL, {})
+ZYX_ID = "a0000000-0000-4000-8000-00000000aa03"
+
+
+def quotes_get(symbols: str) -> tuple[str, str, dict[str, str]]:
+    return ("GET", QUOTES_URL, {"symbols": symbols})
+
+
+# AC-002-1, AC-002-1b: after the reads, one POST per symbol, in order, with the exact body
+
+
+@pytest.mark.parametrize(("method", "operation"), EDITS)
+def test_an_edit_posts_one_item_per_symbol_in_order(
+    client: Client, http: HttpMock, method: str, operation: str
+):
+    lists_named_l(http)
+    known_quotes(http, ["AAPL", "MSFT"])
+    edit_replies(http)
+
+    result: list[WatchlistEdit | None] = edit(client, method, ["AAPL", "MSFT"], name="L")
+
+    assert requests_sent(http) == [
+        LISTS_GET,
+        quotes_get("AAPL,MSFT"),
+        ("POST", ITEMS_URL, {}),
+        ("POST", ITEMS_URL, {}),
+    ]
+    assert posts(http) == [
+        ("POST", ITEMS_URL, edit_body(LIST_1, AAPL_ID, operation)),
+        ("POST", ITEMS_URL, edit_body(LIST_1, MSFT_ID, operation)),
+    ]
+    assert isinstance(result, list)
+    assert [type(entry) for entry in result] == [WatchlistEdit, WatchlistEdit]
+    assert [entry.raw for entry in result if entry is not None] == [edit_reply(1), edit_reply(2)]
+
+
+@pytest.mark.parametrize(("method", "operation"), EDITS)
+def test_the_name_defaults_to_my_first_list(
+    client: Client, http: HttpMock, method: str, operation: str
+):
+    register_lists(http, [watchlist(LIST_2, "Other"), watchlist(LIST_1, "My First List")])
+    known_quotes(http, ["AAPL"])
+    edit_replies(http)
+
+    edit(client, method, ["AAPL"])
+
+    assert posts(http) == [("POST", ITEMS_URL, edit_body(LIST_1, AAPL_ID, operation))]
+
+
+# AC-002-1c: a reply with no body is None in its place
+
+
+@pytest.mark.parametrize("status", [204, 200])
+@pytest.mark.parametrize("method", EDIT_METHODS)
+def test_a_reply_with_no_body_is_none_in_its_place(
+    client: Client, http: HttpMock, method: str, status: int
+):
+    lists_named_l(http)
+    known_quotes(http, ["AAPL", "MSFT"])
+    http.post(ITEMS_URL, status=status, body=b"")
+    edit_replies(http)
+
+    result = edit(client, method, ["AAPL", "MSFT"], name="L")
+
+    assert result[0] is None
+    assert type(result[1]) is WatchlistEdit
+    assert result[1].raw == edit_reply(1)
+    assert len(posts(http)) == 2
+
+
+# ASM-1: a reply that is JSON but not an object raises after its POST
+
+
+@pytest.mark.parametrize(("method", "operation"), EDITS)
+def test_a_reply_that_is_not_an_object_raises_after_its_post(
+    client: Client, http: HttpMock, method: str, operation: str
+):
+    lists_named_l(http)
+    known_quotes(http, ["AAPL", "MSFT"])
+    http.post(ITEMS_URL, json=[1])
+    edit_replies(http)
+
+    with pytest.raises(UnreadableFieldError, match=r"^WatchlistEdit: expected a JSON object$"):
+        edit(client, method, ["AAPL", "MSFT"], name="L")
+
+    assert posts(http) == [("POST", ITEMS_URL, edit_body(LIST_1, AAPL_ID, operation))]
+
+
+# AC-002-2: an unknown or shared list name raises, and nothing is posted
+
+
+@pytest.mark.parametrize("method", EDIT_METHODS)
+def test_an_unknown_list_name_raises_and_posts_nothing(client: Client, http: HttpMock, method: str):
+    lists_named_l(http)
+    known_quotes(http, ["AAPL"])
+    edit_replies(http)
+
+    with pytest.raises(UnknownWatchlistError) as excinfo:
+        edit(client, method, ["AAPL"], name="Nope")
+
+    assert excinfo.value.name == "Nope"
+    assert "'Nope'" in str(excinfo.value)
+    assert requests_sent(http) == [LISTS_GET]
+
+
+@pytest.mark.parametrize("method", EDIT_METHODS)
+def test_a_shared_list_name_raises_and_posts_nothing(client: Client, http: HttpMock, method: str):
+    register_lists(http, [watchlist(LIST_1, "L"), watchlist(LIST_2, "L")])
+    known_quotes(http, ["AAPL"])
+    edit_replies(http)
+
+    with pytest.raises(AmbiguousWatchlistError) as excinfo:
+        edit(client, method, ["AAPL"], name="L")
+
+    assert excinfo.value.name == "L"
+    assert requests_sent(http) == [LISTS_GET]
+
+
+# AC-002-3: unknown symbols raise, naming every one, and nothing is posted, not even AAPL
+
+
+@pytest.mark.parametrize("method", EDIT_METHODS)
+def test_unknown_symbols_raise_naming_each_and_post_nothing(
+    client: Client, http: HttpMock, method: str
+):
+    lists_named_l(http)
+    register_quotes(http, ["AAPL", "ZZZZ", "YYYY"], [quote("AAPL", AAPL_ID), None, None])
+    edit_replies(http)
+
+    with pytest.raises(UnknownSymbolsError) as excinfo:
+        edit(client, method, ["AAPL", "ZZZZ", "YYYY"], name="L")
+
+    error = excinfo.value
+    assert error.symbols == ("ZZZZ", "YYYY")
+    assert str(error) == (
+        "Robinhood doesn't know the symbols 'ZZZZ', 'YYYY'; the watchlist was not changed"
+    )
+    assert isinstance(error, GreenrobinStocksError)
+    assert greenrobin_stocks.UnknownSymbolsError is UnknownSymbolsError
+    assert requests_sent(http) == [LISTS_GET, quotes_get("AAPL,ZZZZ,YYYY")]
+    assert posts(http) == []
+
+
+@pytest.mark.parametrize("method", EDIT_METHODS)
+def test_inactive_symbols_raise_naming_each_and_post_nothing(
+    client: Client, http: HttpMock, method: str
+):
+    lists_named_l(http)
+    register_quotes(
+        http,
+        ["ZZZZ", "YYYY"],
+        status=400,
+        json={"inactive_instruments": ["https://api.robinhood.com/instruments/synthetic/"]},
+    )
+    edit_replies(http)
+
+    with pytest.raises(UnknownSymbolsError) as excinfo:
+        edit(client, method, ["ZZZZ", "YYYY"], name="L")
+
+    assert excinfo.value.symbols == ("ZZZZ", "YYYY")
+    assert posts(http) == []
+
+
+# AC-002-3b: symbols taken as CAP-006 takes them; one POST per distinct symbol
+
+
+@pytest.mark.parametrize(("method", "operation"), EDITS)
+def test_one_symbol_as_a_string_is_normalized(
+    client: Client, http: HttpMock, method: str, operation: str
+):
+    lists_named_l(http)
+    known_quotes(http, ["AAPL"])
+    edit_replies(http)
+
+    result = edit(client, method, " aapl", name="L")
+
+    assert requests_sent(http)[1] == quotes_get("AAPL")
+    assert posts(http) == [("POST", ITEMS_URL, edit_body(LIST_1, AAPL_ID, operation))]
+    assert len(result) == 1
+
+
+@pytest.mark.parametrize(("method", "operation"), EDITS)
+def test_repeated_symbols_post_once_each_in_the_order_first_asked(
+    client: Client, http: HttpMock, method: str, operation: str
+):
+    lists_named_l(http)
+    known_quotes(http, ["AAPL", "MSFT"])
+    edit_replies(http)
+
+    result = edit(client, method, [" aapl", "AAPL", "msft", "Aapl"], name="L")
+
+    assert requests_sent(http)[1] == quotes_get("AAPL,MSFT")
+    assert posts(http) == [
+        ("POST", ITEMS_URL, edit_body(LIST_1, AAPL_ID, operation)),
+        ("POST", ITEMS_URL, edit_body(LIST_1, MSFT_ID, operation)),
+    ]
+    assert len(result) == 2
+
+
+@pytest.mark.parametrize(
+    ("input_symbols", "error", "message"),
+    [
+        pytest.param([1], TypeError, r"^input_symbols\[0\] must be a str, not int$", id="int"),
+        pytest.param(
+            ["AAPL", None],
+            TypeError,
+            r"^input_symbols\[1\] must be a str, not NoneType$",
+            id="none",
+        ),
+        pytest.param(
+            ["  "], ValueError, r"^input_symbols\[0\] is empty after trimming$", id="blank"
+        ),
+        pytest.param("  ", ValueError, r"^input_symbols is empty after trimming$", id="blank-str"),
+        pytest.param(
+            5, TypeError, r"^input_symbols must be a str or an iterable of str, not int$", id="int5"
+        ),
+    ],
+)
+@pytest.mark.parametrize("method", EDIT_METHODS)
+def test_a_refused_symbol_raises_before_any_request(  # noqa: PLR0913, PLR0917 -- pytest fixtures and cases
+    client: Client,
+    http: HttpMock,
+    method: str,
+    input_symbols: object,
+    error: type[Exception],
+    message: str,
+):
+    lists_named_l(http)
+    known_quotes(http, ["AAPL"])
+    edit_replies(http)
+
+    with pytest.raises(error, match=message):
+        edit(client, method, input_symbols, name="L")
+
+    assert http.calls == []
+
+
+# AC-002-3c: no symbols, nothing sent
+
+
+@pytest.mark.parametrize("input_symbols", [[], ()], ids=["list", "tuple"])
+@pytest.mark.parametrize("method", EDIT_METHODS)
+def test_no_symbols_sends_nothing_and_returns_an_empty_list(
+    client: Client, http: HttpMock, method: str, input_symbols: object
+):
+    lists_named_l(http)
+    edit_replies(http)
+
+    assert edit(client, method, input_symbols, name="L") == []
+    assert http.calls == []
+
+
+# The list name is checked before any request
+
+
+@pytest.mark.parametrize("name", [None, 1, b"L"], ids=["none", "int", "bytes"])
+@pytest.mark.parametrize("method", EDIT_METHODS)
+def test_a_name_that_is_not_a_string_raises_before_any_request(
+    client: Client, http: HttpMock, method: str, name: object
+):
+    lists_named_l(http)
+    known_quotes(http, ["AAPL"])
+    edit_replies(http)
+
+    with pytest.raises(TypeError, match=rf"^name must be a str, not {type(name).__name__}$"):
+        edit(client, method, ["AAPL"], name=name)
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("input_symbols", [["AAPL"], []], ids=["symbols", "no-symbols"])
+@pytest.mark.parametrize("method", EDIT_METHODS)
+def test_an_empty_name_raises_before_any_request(
+    client: Client, http: HttpMock, method: str, input_symbols: list[str]
+):
+    lists_named_l(http)
+    known_quotes(http, ["AAPL"])
+    edit_replies(http)
+
+    with pytest.raises(ValueError, match=r"^name is empty$"):
+        edit(client, method, input_symbols, name="")
+
+    assert http.calls == []
+
+
+# AC-002-4: a failed POST raises, is sent once, and no later symbol is sent
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected", "answered"),
+    [
+        pytest.param({"status": 403, "json": {"detail": "synthetic"}}, RequestRefusedError, True),
+        pytest.param({"status": 500, "body": "synthetic"}, RequestRefusedError, True),
+        pytest.param(
+            {"body": httpx2.ReadTimeout("synthetic timeout")}, RequestTimeoutError, False, id="t"
+        ),
+        pytest.param(
+            {"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError, False, id="c"
+        ),
+    ],
+)
+@pytest.mark.parametrize(("method", "operation"), EDITS)
+def test_a_failed_post_raises_and_stops_the_edit(  # noqa: PLR0913, PLR0917 -- pytest fixtures and cases
+    client: Client,
+    http: HttpMock,
+    method: str,
+    operation: str,
+    reply: dict[str, Any],
+    expected: type[RequestFailedError],
+    answered: bool,
+):
+    lists_named_l(http)
+    register_quotes(
+        http,
+        ["AAPL", "MSFT", "ZYX"],
+        [quote("AAPL", AAPL_ID), quote("MSFT", MSFT_ID), quote("ZYX", ZYX_ID)],
+    )
+    http.post(ITEMS_URL, json=edit_reply(1))
+    http.post(ITEMS_URL, **reply)
+    http.post(ITEMS_URL, json=edit_reply(3))
+
+    with pytest.raises(expected) as excinfo:
+        edit(client, method, ["AAPL", "MSFT", "ZYX"], name="L")
+
+    assert type(excinfo.value) is expected
+    assert posts(http) == [
+        ("POST", ITEMS_URL, edit_body(LIST_1, AAPL_ID, operation)),
+        ("POST", ITEMS_URL, edit_body(LIST_1, MSFT_ID, operation)),
+    ]
+    if answered:
+        error = excinfo.value
+        assert isinstance(error, RequestRefusedError)
+        assert error.status == reply["status"]
+        assert error.body == reply.get("json", reply.get("body"))
+
+
+# AC-002-4b: a failed lists read or symbols lookup raises, and nothing is posted
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        pytest.param({"status": 500, "body": "synthetic"}, id="500"),
+        pytest.param({"body": httpx2.ReadTimeout("synthetic timeout")}, id="timeout"),
+    ],
+)
+@pytest.mark.parametrize("method", EDIT_METHODS)
+def test_a_failed_lists_read_raises_and_posts_nothing(
+    client: Client, http: HttpMock, method: str, reply: dict[str, Any]
+):
+    http.get(LISTS_URL, query={}, **reply)
+    known_quotes(http, ["AAPL"])
+    edit_replies(http)
+
+    with pytest.raises(RequestFailedError):
+        edit(client, method, ["AAPL"], name="L")
+
+    assert requests_sent(http) == [LISTS_GET]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        pytest.param({"status": 500, "body": "synthetic"}, id="500"),
+        pytest.param({"body": httpx2.ReadTimeout("synthetic timeout")}, id="timeout"),
+    ],
+)
+@pytest.mark.parametrize("method", EDIT_METHODS)
+def test_a_failed_symbols_lookup_raises_and_posts_nothing(
+    client: Client, http: HttpMock, method: str, reply: dict[str, Any]
+):
+    lists_named_l(http)
+    register_quotes(http, ["AAPL"], **reply)
+    edit_replies(http)
+
+    with pytest.raises(RequestFailedError):
+        edit(client, method, ["AAPL"], name="L")
+
+    assert requests_sent(http) == [LISTS_GET, quotes_get("AAPL")]
+    assert posts(http) == []
+
+
+# AC-002-5: a client not logged in sends nothing
+
+
+@pytest.mark.parametrize("input_symbols", [["AAPL"], [1]], ids=["symbols", "refused-symbols"])
+@pytest.mark.parametrize("method", EDIT_METHODS)
+def test_a_client_not_logged_in_raises_and_sends_nothing(
+    logged_out_client: Client, http: HttpMock, method: str, input_symbols: object
+):
+    lists_named_l(http)
+    known_quotes(http, ["AAPL"])
+    edit_replies(http)
+
+    with pytest.raises(LoginRequiredError):
+        edit(logged_out_client, method, input_symbols, name="L")
+
+    assert http.calls == []
+
+
+# NO-RECORDS: the area logs nothing of its own
+
+
+def test_the_edits_log_nothing_of_their_own(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture
+):
+    lists_named_l(http)
+    known_quotes(http, ["AAPL"])
+    http.post(ITEMS_URL, json=edit_reply(1))
+    lists_named_l(http)
+    known_quotes(http, ["AAPL"])
+    http.post(ITEMS_URL, status=500, body="synthetic")
+
+    with caplog.at_level(logging.DEBUG):
+        client.post_symbols_to_watchlist(["AAPL"], name="L")
+        with pytest.raises(RequestRefusedError):
+            client.delete_symbols_from_watchlist(["AAPL"], name="L")
+
+    names = {record.name for record in caplog.records}
+    assert any(name.startswith("greenrobin_stocks._request") for name in names)
+    assert not any(name.startswith("greenrobin_stocks._documents") for name in names)

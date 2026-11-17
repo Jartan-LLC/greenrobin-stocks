@@ -106,3 +106,11 @@ class WatchlistItem(Model):
     volume: int | None = count_field()
     open_positions: int | None = count_field()
     holdings: bool | None = boolean_field()
+
+
+class WatchlistEdit(Model):
+    """Robinhood's reply to one symbol added to or removed from a watchlist.
+
+    No field is declared: no capture shows what the reply holds, so all of it is in
+    ``.raw``.
+    """

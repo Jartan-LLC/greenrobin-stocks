@@ -105,3 +105,52 @@ def register_items(http: HttpMock, list_id: str, *pages: list[dict[str, Any]]) -
 def sent(http: HttpMock) -> list[str]:
     """Every request the mock received, as ``METHOD URL``, in order."""
     return [f"{call.request.method} {call.request.url}" for call in http.calls]
+
+
+# The symbol edits: the quotes lookup CAP-006 sends, and the POST bodies
+
+QUOTES_URL = f"{API}/quotes/"
+
+AAPL_ID = "a0000000-0000-4000-8000-00000000aa01"
+MSFT_ID = "a0000000-0000-4000-8000-00000000aa02"
+
+
+def quote(symbol: str, instrument_id: str) -> dict[str, Any]:
+    """The committed quote with a synthetic symbol and instrument."""
+    entry: dict[str, Any] = copy.deepcopy(load("get_quotes")["results"][0])
+    entry["symbol"] = symbol
+    entry["instrument_id"] = instrument_id
+    entry["instrument"] = f"{API}/instruments/{instrument_id}/"
+    return entry
+
+
+def register_quotes(
+    http: HttpMock,
+    symbols: list[str],
+    results: list[dict[str, Any] | None] | None = None,
+    **reply: Any,
+) -> None:
+    """Register the one quotes request for ``symbols``: ``results``, or another ``reply``.
+
+    Args:
+        http: The suite mock.
+        symbols: The symbols the lookup sends, in order.
+        results: The quotes answered, ``None`` for a symbol Robinhood doesn't know.
+        **reply: The mock's reply words instead, such as ``status=`` and ``json=``.
+    """
+    query = {"symbols": ",".join(symbols)}
+    if not reply:
+        reply = {"json": {"results": results}}
+    http.get(QUOTES_URL, query=query, **reply)
+
+
+def edit_body(list_id: str, instrument_id: str, operation: str) -> dict[str, Any]:
+    """The exact JSON body of one edit POST."""
+    return {
+        list_id: [{"object_type": "instrument", "object_id": instrument_id, "operation": operation}]
+    }
+
+
+def edit_reply(number: int) -> dict[str, Any]:
+    """A synthetic edit reply; no capture shows the real one's fields."""
+    return {"id": f"ed170000-0000-4000-8000-00000000000{number}", "synthetic": number}

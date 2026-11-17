@@ -1,4 +1,4 @@
-"""The watchlist reads' public surface (AC-001-5), Scope 3's names and the sub-package imports.
+"""The watchlist methods' public surface (AC-001-5, AC-002-6), Scope 3's names and the imports.
 
 The whole-surface test (``tests/client/test_surface.py``) also checks the methods and the
 exported classes against the convention, and the two clients' parity, with no edit.
@@ -7,6 +7,7 @@ exported classes against the convention, and the two clients' parity, with no ed
 import ast
 import inspect
 import sys
+from collections.abc import Iterable
 from pathlib import Path
 
 import pytest
@@ -17,27 +18,51 @@ from greenrobin_stocks import (
     AsyncClient,
     Client,
     GreenrobinStocksError,
+    UnknownSymbolsError,
     UnknownWatchlistError,
     Watchlist,
+    WatchlistEdit,
     WatchlistItem,
     _documents,
 )
 from greenrobin_stocks._documents import _watchlists
+from greenrobin_stocks._models.base import build
 
 pytestmark = pytest.mark.unit
 
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 POSITIONAL = inspect.Parameter.POSITIONAL_OR_KEYWORD
+KEYWORD = inspect.Parameter.KEYWORD_ONLY
 
 # Each method's parameters after self: (name, kind, default, annotation), and its return.
 Parameter = tuple[str, object, object, object]
+EDIT_PARAMETERS: list[Parameter] = [
+    ("input_symbols", POSITIONAL, inspect.Parameter.empty, str | Iterable[str]),
+    ("name", KEYWORD, "My First List", str),
+]
 SIGNATURES: dict[str, tuple[list[Parameter], object]] = {
     "get_all_watchlists": ([], list[Watchlist]),
     "get_watchlist_by_name": (
         [("name", POSITIONAL, inspect.Parameter.empty, str)],
         list[WatchlistItem],
     ),
+    "post_symbols_to_watchlist": (EDIT_PARAMETERS, list[WatchlistEdit | None]),
+    "delete_symbols_from_watchlist": (EDIT_PARAMETERS, list[WatchlistEdit | None]),
 }
+
+EDIT_DOCSTRING_WORDS = [
+    "one POST per symbol",
+    "UnknownWatchlistError",
+    "AmbiguousWatchlistError",
+    "UnknownSymbolsError",
+    "TypeError",
+    "ValueError",
+    "LoginRequiredError",
+    "RequestFailedError",
+    "stay",
+    "None",
+    "[]",
+]
 
 # PD-9: what each method's docstring must say.
 DOCSTRING_WORDS = {
@@ -57,10 +82,19 @@ DOCSTRING_WORDS = {
         "RequestFailedError",
         "[]",
     ],
+    "post_symbols_to_watchlist": EDIT_DOCSTRING_WORDS,
+    "delete_symbols_from_watchlist": EDIT_DOCSTRING_WORDS,
 }
 
-# This task's exports, in their order in the sub-package's __all__.
-EXPORTS = ["Watchlist", "WatchlistItem", "UnknownWatchlistError", "AmbiguousWatchlistError"]
+# The scope's exports, in their order in the sub-package's __all__ (SD-1).
+EXPORTS = [
+    "Watchlist",
+    "WatchlistItem",
+    "WatchlistEdit",
+    "UnknownWatchlistError",
+    "AmbiguousWatchlistError",
+    "UnknownSymbolsError",
+]
 
 # The package-private names Scope 3 imports from the sub-package root.
 SCOPE_3_NAMES = [
@@ -163,6 +197,44 @@ def test_each_name_error_carries_the_name(
     assert not issubclass(AmbiguousWatchlistError, UnknownWatchlistError)
 
 
+@pytest.mark.parametrize(
+    ("symbols", "expected", "message"),
+    [
+        pytest.param(
+            ["ZZZZ", "YYYY"],
+            ("ZZZZ", "YYYY"),
+            "Robinhood doesn't know the symbols 'ZZZZ', 'YYYY'; the watchlist was not changed",
+            id="two",
+        ),
+        pytest.param(
+            iter(["ZZZZ"]),
+            ("ZZZZ",),
+            "Robinhood doesn't know the symbols 'ZZZZ'; the watchlist was not changed",
+            id="one-from-an-iterator",
+        ),
+    ],
+)
+def test_the_unknown_symbols_error_carries_every_symbol(
+    symbols: Iterable[str], expected: tuple[str, ...], message: str
+):
+    error = UnknownSymbolsError(symbols)
+
+    assert error.symbols == expected
+    assert str(error) == message
+    assert error.args == (message,)
+    assert isinstance(error, GreenrobinStocksError)
+    assert not issubclass(UnknownSymbolsError, greenrobin_stocks.UnknownSymbolError)
+
+
+def test_the_edit_reply_declares_no_field_and_keeps_the_reply():
+    reply = {"id": "synthetic", "anything": [1, 2]}
+
+    edit = build(WatchlistEdit, reply)
+
+    assert edit.raw == reply
+    assert not hasattr(edit, "anything")
+
+
 # SCOPE-3-NAMES: bound at the sub-package root, in no __all__
 
 
@@ -231,6 +303,7 @@ def test_the_sub_package_imports_only_what_it_may():
         "errors.py",
         "lists.py",
         "items.py",
+        "edits.py",
     }
 
     refused = [
