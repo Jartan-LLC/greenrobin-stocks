@@ -44,7 +44,7 @@ from greenrobin_stocks._request import (
     request,
 )
 from greenrobin_stocks._request.entries import Answer, exchange
-from greenrobin_stocks._sessions import wire
+from greenrobin_stocks._sessions import renewal, wire
 from greenrobin_stocks._sessions.errors import FullLoginRequiredError, VerificationTimeoutError
 from greenrobin_stocks._sessions.renewal import renew
 from greenrobin_stocks._sessions.state import (
@@ -102,7 +102,7 @@ class Refusal:
 
 
 class SessionHookImpl:
-    """The session hook a login installs; it delegates to the no-op hook until renewal."""
+    """The session hook a login installs: each call is the renewal module's of the same name."""
 
     def before_request(self, state: ClientState) -> Routine[None]:
         """Run before each send of a hooked request.
@@ -110,7 +110,7 @@ class SessionHookImpl:
         Args:
             state: The state of the client whose request it is.
         """
-        return NO_SESSION_HOOK.before_request(state)
+        return renewal.before_request(state)
 
     def after_unauthorized(self, state: ClientState, request: httpx2.Request) -> Routine[None]:
         """Run once when a hooked request is answered 401.
@@ -119,7 +119,7 @@ class SessionHookImpl:
             state: The state of the client whose request it is.
             request: The request that was answered 401.
         """
-        return NO_SESSION_HOOK.after_unauthorized(state, request)
+        return renewal.after_unauthorized(state, request)
 
 
 def new_device_token() -> str:

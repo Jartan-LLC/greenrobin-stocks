@@ -3,7 +3,8 @@
 Renewal acts only on a client a ``_sessions`` login installed the session hook on, and no
 area method is ported yet, so ``GuardedClient`` and ``AsyncGuardedClient`` add one guarded,
 hooked method, ``fetch_sample``. ``bound_clients`` gives the pair built with fixed constructor
-settings, for a test module's ``harness_clients`` override. Every token is synthetic, made of
+settings, for a test module's ``harness_clients`` override, and ``async_guarded_client`` one
+``AsyncGuardedClient`` on an async handler. Every token is synthetic, made of
 letters, digits and ``-`` (the planted values are ``support``'s); the refresh answers have
 the token answer's shape, which a refresh is assumed to share with a login (ASM-000-1).
 
@@ -11,14 +12,18 @@ The module holds definitions only: pytest imports it under ``--doctest-modules``
 ``spawn`` child re-imports it.
 """
 
+from collections.abc import Callable, Coroutine
 from typing import Any
 
+import httpx2
+
 from greenrobin_stocks import AsyncClient, Client
-from greenrobin_stocks._core import requires_login
+from greenrobin_stocks._core import requires_login, set_clock
 from greenrobin_stocks._request import JSONValue, request
 from greenrobin_stocks._sessions import wire
 from greenrobin_stocks._sessions.state import SessionRecord
 from tests.conftest import Call, sent
+from tests.harness import FakeClock
 from tests.sessions.support import (
     PLANTED_ACCESS_TOKEN,
     PLANTED_DEVICE_TOKEN,
@@ -76,6 +81,23 @@ def bound_clients(**settings: Any) -> tuple[type[GuardedClient], type[AsyncGuard
             super().__init__(**settings, **kwargs)
 
     return BoundClient, AsyncBoundClient
+
+
+AsyncHandler = Callable[[httpx2.Request], Coroutine[None, None, httpx2.Response]]
+
+
+def async_guarded_client(handler: AsyncHandler, **settings: Any) -> AsyncGuardedClient:
+    """An ``AsyncGuardedClient`` built with ``settings``, whose requests an async handler answers.
+
+    The handler is awaited on the running loop, so it can wait on an ``asyncio.Event`` that
+    another task sets. The client is logged out and runs on a new ``FakeClock``.
+    """
+    transport = httpx2.MockTransport(handler)
+    client = bound_clients(**settings)[1](
+        http_client=httpx2.AsyncClient(transport=transport, follow_redirects=True, timeout=None)
+    )
+    set_clock(client._state, FakeClock())
+    return client
 
 
 def refresh_answer(

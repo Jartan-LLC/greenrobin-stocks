@@ -1,9 +1,9 @@
 """Session renewal: the one routine that sends the refresh grant, single-flight however shared.
 
-Every trigger (``login``'s refused point, and later the session hook, the public refresh and
-the keep-alive) calls ``renew`` with the record it found stale; the trigger decides whether to
-renew, and ``renew`` decides how. Under the session file's locks (storing off: a lock name of
-the client's own), in this order:
+Every trigger (``login``'s refused point, the session hook's two calls, and later the public
+refresh and the keep-alive) calls ``renew`` with the record it found stale; the trigger decides
+whether to renew, and ``renew`` decides how. Under the session file's locks (storing off: a
+lock name of the client's own), in this order:
 
 1. The client's current pair differs from ``stale``: another user of this client renewed, so
    there is nothing to do.
@@ -22,13 +22,23 @@ are left as they are, so each later renewal of it raises without sending, until 
 replaces the session or the file holds a new pair (step 2).
 
 The refresh is sent unhooked: the session hook would call ``renew``, whose named lock isn't
-re-entrant. Records go to this module's logger: an INFO when a renewal rotates the pair or
+re-entrant.
+
+The session hook's two calls are ``before_request``, which renews a session whose pair is dead,
+which has no access token, or whose token is within ``RENEW_MARGIN_SECONDS`` of the end of its
+``expires_in``; and ``after_unauthorized``, which renews once when a request carrying the
+current pair is answered 401. Each reads the current session once, without a lock, and
+``renew`` checks it again under the lock.
+
+Records go to this module's logger: an INFO when a renewal rotates the pair or
 adopts the file's, and a WARNING when the renewed session can't be saved. None quotes a
 token or the file's content.
 """
 
 import logging
 from typing import Final, cast
+
+import httpx2
 
 from greenrobin_stocks._core import ClientState, LockHandle, Routine, lock
 from greenrobin_stocks._request import (
@@ -45,6 +55,8 @@ from greenrobin_stocks._sessions.store import load, locked, save
 logger = logging.getLogger(__name__)
 
 AUTHORIZATION: Final = "Authorization"
+# How long before the end of its ``expires_in`` a token counts as expired, in seconds.
+RENEW_MARGIN_SECONDS: Final = 60
 
 ROTATED: Final = "The session was renewed (%s): Robinhood rotated the pair"
 ADOPTED: Final = "The session was renewed (%s) from the pair another sharer saved in %s"
@@ -52,6 +64,61 @@ SAVE_FAILED: Final = (
     "The renewed session could not be saved to %s; this client goes on with it, and other "
     "sharers of the file will need a full login"
 )
+
+
+def before_request(state: ClientState) -> Routine[None]:
+    """The session hook's call before each send: renew a session that is stale.
+
+    The current session is stale when its pair is dead, when it has no access token, or when
+    its token's ``issued_at + expires_in`` is at most ``RENEW_MARGIN_SECONDS`` away. A session
+    that records no ``expires_in`` is never stale by the clock: it renews only on a 401.
+
+    Args:
+        state: The state of the client whose request it is.
+
+    Raises:
+        FullLoginRequiredError: The session can't be renewed.
+        RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
+    """
+    current = state.get(SessionState).current
+    if current is not None and _stale(state, current):
+        yield from renew(state, current.record, "before_request")
+
+
+def after_unauthorized(state: ClientState, request: httpx2.Request) -> Routine[None]:
+    """The session hook's call on a 401: renew the session the refused request carried.
+
+    A request that carried another ``Authorization`` than the current session gives was sent
+    with an older pair, which the client has already moved on from: nothing to renew, and the
+    resend carries the current one.
+
+    Args:
+        state: The state of the client whose request it is.
+        request: The request that was answered 401, with the ``Authorization`` it was sent with.
+
+    Raises:
+        FullLoginRequiredError: The session can't be renewed.
+        RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
+    """
+    current = state.get(SessionState).current
+    if current is not None and request.headers.get(AUTHORIZATION) == _authorization(current.record):
+        yield from renew(state, current.record, "after_unauthorized")
+
+
+def _stale(state: ClientState, current: Session) -> bool:
+    record = current.record
+    if current.dead is not None or record.access_token is None:
+        return True
+    if record.issued_at is None or record.expires_in is None:
+        return False
+    return state.clock.now() >= record.issued_at + record.expires_in - RENEW_MARGIN_SECONDS
+
+
+def _authorization(record: SessionRecord) -> str | None:
+    """The ``Authorization`` header ``record`` gives, or ``None`` when it has no access token."""
+    if record.access_token is None:
+        return None
+    return f"{record.token_type} {record.access_token}"
 
 
 def renew(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[None]:
