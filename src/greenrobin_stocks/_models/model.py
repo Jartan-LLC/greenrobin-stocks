@@ -201,6 +201,30 @@ def _is_model_class(value: object) -> bool:
     return isinstance(value, type) and issubclass(value, Model)
 
 
+def declared_fields(model: type[Model]) -> tuple[str, ...]:
+    """Name the fields ``model`` declares, in declaration order, inherited fields first.
+
+    Each name is the payload key the field is read from. No payload is needed, so with a
+    model's ``.raw`` a caller can find the received keys the model doesn't declare, and
+    the declared keys it didn't receive, without reading a value.
+
+    Example:
+        >>> from greenrobin_stocks._models.base import Model, declared_fields, text_field
+        >>> class Quote(Model):
+        ...     symbol: str | None = text_field()
+        ...     venue: str | None = text_field()
+        >>> declared_fields(Quote)
+        ('symbol', 'venue')
+
+    Args:
+        model: The model class.
+
+    Returns:
+        The declared field names.
+    """
+    return tuple(name for name, _ in _KINDS.get(model, ()))
+
+
 def build(model: type[_M], payload: object) -> _M:
     """Read ``payload`` into a ``model``, converting every declared field now.
 

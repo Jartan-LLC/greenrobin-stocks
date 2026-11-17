@@ -11,6 +11,7 @@ exception from here, whichever module of ``_models`` defines them.
 from greenrobin_stocks._models.errors import UnreadableFieldError as UnreadableFieldError
 from greenrobin_stocks._models.model import Model as Model
 from greenrobin_stocks._models.model import build as build
+from greenrobin_stocks._models.model import declared_fields as declared_fields
 from greenrobin_stocks._models.model import model_field as model_field
 from greenrobin_stocks._models.model import model_list_field as model_list_field
 from greenrobin_stocks._models.model import text_field as text_field
