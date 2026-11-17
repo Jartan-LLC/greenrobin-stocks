@@ -2,6 +2,10 @@
 
 __version__ = "3.4.16"
 
+# Not in __all__ until the public surface is exported (CAP-004); the redundant aliases
+# make both names the package's to pyright meanwhile.
+from greenrobin_stocks._clients import AsyncClient as AsyncClient
+from greenrobin_stocks._clients import Client as Client
 from greenrobin_stocks.account import (
     build_holdings,
     build_user_profile,
