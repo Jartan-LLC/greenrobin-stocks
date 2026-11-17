@@ -1,0 +1,64 @@
+"""The three methods' docstrings (AC-001-8, AC-002-11): phrases, never the whole text.
+
+Index orders later extend these docstrings, so only what the stories require is checked.
+"""
+
+import inspect
+
+import pytest
+
+from greenrobin_stocks import AsyncClient, Client
+from tests.option_orders.spreads.support import METHOD_NAMES
+
+pytestmark = pytest.mark.unit
+
+PHRASES = [
+    "``expiration_date``",
+    "``strike``",
+    "``option_type``",
+    "``option_id``",
+    "``effect``",
+    "``action``",
+    "``ratio_quantity``",
+    "``expirationDate``",
+    "``optionType``",
+    "not both",
+    "option lookup",
+    "OptionNotFoundError",
+    "AmbiguousOptionError",
+    "NoTradableChainError",
+    "UnknownSymbolError",
+    "DefaultAccountError",
+    "LoginRequiredError",
+    "RequestFailedError",
+    "UnreadableFieldError",
+    "marks as the default",
+    "net price",
+    "whole number of cents",
+    "no leg tick",
+    "never rounds",
+    "fewer than two legs",
+    "the same option",
+    "another symbol",
+    "open orders",
+    "``OptionOrder``",
+]
+
+
+@pytest.mark.parametrize("name", METHOD_NAMES)
+def test_each_docstring_is_the_same_on_both_clients(name: str):
+    assert inspect.getdoc(getattr(Client, name)) == inspect.getdoc(getattr(AsyncClient, name))
+
+
+@pytest.mark.parametrize("phrase", PHRASES)
+@pytest.mark.parametrize("name", METHOD_NAMES)
+def test_each_docstring_states_what_the_stories_require(name: str, phrase: str):
+    assert phrase in (inspect.getdoc(getattr(Client, name)) or "")
+
+
+@pytest.mark.parametrize("name", ["order_option_credit_spread", "order_option_debit_spread"])
+def test_each_wrapper_says_it_is_order_option_spread_with_the_direction_fixed(name: str):
+    doc = inspect.getdoc(getattr(Client, name)) or ""
+
+    assert "``order_option_spread`` with the direction fixed" in doc
+    assert "direction:" not in doc
