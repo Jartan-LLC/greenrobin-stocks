@@ -1,0 +1,216 @@
+"""The pure checks of a crypto order: its arguments, then each read it depends on.
+
+Each check is a plain function the placement routine calls as soon as its input is in:
+:func:`check_order` before any request, :func:`account_id_of` after the account read,
+:func:`pair_terms` and :func:`check_on_increment` after the pairs read, and
+:func:`quote_price` after a market order's quote read. So a refusal stops every request
+after it. None sends, logs or remembers anything.
+"""
+
+from dataclasses import dataclass
+from decimal import Decimal
+
+from greenrobin_stocks._crypto.arithmetic import is_multiple, shortest
+from greenrobin_stocks._crypto.models import CryptoAccount, CryptoQuote, CurrencyPair
+from greenrobin_stocks._crypto.order_errors import (
+    ABSENT,
+    NoCryptoAccountError,
+    UnusableCryptoDataError,
+)
+from greenrobin_stocks._crypto.reads import checked_symbol
+from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
+
+SIDES = ("buy", "sell")
+AMOUNT_KINDS = ("quantity", "price")
+
+
+@dataclass(frozen=True, slots=True)
+class CheckedOrder:
+    """A crypto order's arguments once checked.
+
+    Attributes:
+        symbol: The symbol as the caller gave it; the pair read normalizes it.
+        side: ``"buy"`` or ``"sell"``.
+        amount_in: ``"quantity"`` or ``"price"`` (a dollar amount).
+        amount: The amount, an exact ``Decimal`` greater than zero.
+        amount_name: The amount's argument name, as the caller wrote it.
+        limit_price: The limit price, an exact ``Decimal`` greater than zero, or ``None``
+            for a market order.
+        time_in_force: The time in force, sent as given.
+    """
+
+    symbol: str
+    side: str
+    amount_in: str
+    amount: Decimal
+    amount_name: str
+    limit_price: Decimal | None
+    time_in_force: str
+
+
+@dataclass(frozen=True, slots=True)
+class PairTerms:
+    """What an order needs from its pair, each checked present and greater than zero.
+
+    Attributes:
+        pair_id: The pair's id.
+        price_increment: The step an order's price must be a multiple of.
+        quantity_step: The step an order's quantity must be a multiple of.
+    """
+
+    pair_id: str
+    price_increment: Decimal
+    quantity_step: Decimal
+
+
+def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixed choices
+    symbol: object,
+    amount: object,
+    side: object,
+    *,
+    amount_name: str,
+    amount_in: object,
+    limit_price: object,
+    limit_required: bool,
+    time_in_force: object,
+) -> CheckedOrder:
+    """Check an order's arguments, before any request, in the order the refusals name.
+
+    The numeric rule on the amount, then on the limit price when one is given or required;
+    each number greater than zero; ``side``; ``amount_in``; ``symbol``; ``time_in_force``.
+
+    Args:
+        symbol: The symbol, as the caller gave it.
+        amount: The quantity or dollar amount, as given.
+        side: The side, as given.
+        amount_name: The amount's argument name in the method called.
+        amount_in: ``"quantity"`` or ``"price"``, as given or fixed by the method.
+        limit_price: The limit price, as given; ``None`` for a market order.
+        limit_required: Whether the method requires a limit price, so ``None`` is refused.
+        time_in_force: The time in force, as given.
+
+    Returns:
+        The checked order.
+
+    Raises:
+        TypeError: A number the numeric rule refuses by type, ``None`` for a required limit
+            price included; a ``symbol`` or ``time_in_force`` that isn't a ``str``.
+        ValueError: A malformed or non-finite number, a number zero or below, a ``side``
+            or ``amount_in`` outside its values, or an empty ``symbol``.
+    """
+    checked_amount = check_number(amount, amount_name)
+    checked_limit = None
+    if limit_required or limit_price is not None:
+        checked_limit = check_number(limit_price, "limit_price")
+    _check_positive(amount_name, checked_amount)
+    if checked_limit is not None:
+        _check_positive("limit_price", checked_limit)
+    if side not in SIDES:
+        msg = f"side must be 'buy' or 'sell'; got {side!r}"
+        raise ValueError(msg)
+    if amount_in not in AMOUNT_KINDS:
+        msg = f"amount_in must be 'quantity' or 'price'; got {amount_in!r}"
+        raise ValueError(msg)
+    checked_symbol(symbol)
+    if not isinstance(time_in_force, str):
+        msg = f"time_in_force must be a str, not {type(time_in_force).__name__}"
+        raise TypeError(msg)
+    return CheckedOrder(
+        # Each is one of its strs: checked_symbol refused anything but a str, and side and
+        # amount_in are in their lists.
+        symbol=str(symbol),
+        side=str(side),
+        amount_in=str(amount_in),
+        amount=checked_amount,
+        amount_name=amount_name,
+        limit_price=checked_limit,
+        time_in_force=time_in_force,
+    )
+
+
+def _check_positive(name: str, value: Decimal) -> None:
+    if value <= 0:
+        msg = f"{name} must be greater than zero; got {plain_decimal(value)}"
+        raise ValueError(msg)
+
+
+def account_id_of(account: CryptoAccount | None, symbol: str) -> str:
+    """Return the crypto account's id, the one an order is placed in.
+
+    Raises:
+        NoCryptoAccountError: The login has no crypto account.
+        UnusableCryptoDataError: The account read has no id.
+    """
+    if account is None:
+        raise NoCryptoAccountError
+    if account.id is None:
+        raise UnusableCryptoDataError(
+            symbol=symbol, pair_id=None, field="CryptoAccount.id", reason=ABSENT
+        )
+    return account.id
+
+
+def pair_terms(pair: CurrencyPair, symbol: str) -> PairTerms:
+    """Return the pair's id and increments, checked in that order.
+
+    Raises:
+        UnusableCryptoDataError: The id is absent, or an increment is absent, zero or
+            negative.
+    """
+    if pair.id is None:
+        raise UnusableCryptoDataError(
+            symbol=symbol, pair_id=None, field="CurrencyPair.id", reason=ABSENT
+        )
+    price_increment = pair.min_order_price_increment
+    if price_increment is None or price_increment <= 0:
+        raise UnusableCryptoDataError(
+            symbol=symbol,
+            pair_id=pair.id,
+            field="CurrencyPair.min_order_price_increment",
+            reason=ABSENT,
+        )
+    quantity_step = pair.min_order_quantity_increment
+    if quantity_step is None or quantity_step <= 0:
+        raise UnusableCryptoDataError(
+            symbol=symbol,
+            pair_id=pair.id,
+            field="CurrencyPair.min_order_quantity_increment",
+            reason=ABSENT,
+        )
+    return PairTerms(pair.id, price_increment, quantity_step)
+
+
+def check_on_increment(value: Decimal, step: Decimal, *, name: str, label: str) -> None:
+    """Refuse a caller's value that isn't a whole multiple of the pair's step; never round it.
+
+    Args:
+        value: The caller's checked value.
+        step: The pair's increment.
+        name: The argument's name, as the caller wrote it.
+        label: The increment's name in the message: ``"price increment"`` or
+            ``"quantity step"``.
+
+    Raises:
+        ValueError: ``value`` isn't a whole multiple of ``step``.
+    """
+    if not is_multiple(value, step):
+        msg = (
+            f"{name} {plain_decimal(value)} is not a whole multiple of the pair's {label} "
+            f"{plain_decimal(shortest(step))}; it is not rounded"
+        )
+        raise ValueError(msg)
+
+
+def quote_price(quote: CryptoQuote, *, side: str, symbol: str, pair_id: str) -> Decimal:
+    """Return the quote price a market order uses: the ask for a buy, the bid for a sell.
+
+    Raises:
+        UnusableCryptoDataError: That price is absent, zero or negative.
+    """
+    if side == "buy":
+        price, field = quote.ask_price, "CryptoQuote.ask_price"
+    else:
+        price, field = quote.bid_price, "CryptoQuote.bid_price"
+    if price is None or price <= 0:
+        raise UnusableCryptoDataError(symbol=symbol, pair_id=pair_id, field=field, reason=ABSENT)
+    return price

@@ -4,14 +4,18 @@ The two mixins hold the same methods with the same docstrings, and nothing else,
 clients' member check finds no helper to clash with when the order methods join them.
 """
 
+from decimal import Decimal
+
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._crypto.models import (
     CryptoAccount,
     CryptoHistoricalBar,
+    CryptoOrder,
     CryptoPosition,
     CryptoQuote,
     CurrencyPair,
 )
+from greenrobin_stocks._crypto.placement import place_order
 from greenrobin_stocks._crypto.reads import (
     read_account,
     read_historicals,
@@ -269,6 +273,636 @@ class SyncMethods(SyncCore):
         """
         return self._run(read_open_positions(self._state))
 
+    @requires_login
+    def order_buy_crypto_by_quantity(
+        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
+    ) -> CryptoOrder | None:
+        """Place a market order to buy a quantity of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, the quote read
+        for the pair, then one POST of the order. With no crypto account it raises
+        ``NoCryptoAccountError`` after the account read and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The price sent is the ask rounded up to the pair's price increment, so the price sent never
+        makes the order stricter than the quote; Robinhood sets the fill price.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            quantity: The quantity to buy, a ``Decimal``, a ``str`` or an ``int``, greater than zero
+                and a whole multiple of the pair's quantity step.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(
+            place_order(
+                self._state,
+                symbol,
+                quantity,
+                "buy",
+                amount_name="quantity",
+                amount_in="quantity",
+                limit_price=None,
+                limit_required=False,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    def order_buy_crypto_by_price(
+        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
+    ) -> CryptoOrder | None:
+        """Place a market order to buy a dollar amount of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, the quote read
+        for the pair, then one POST of the order. With no crypto account it raises
+        ``NoCryptoAccountError`` after the account read and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The price sent is the ask rounded up to the pair's price increment, so the price sent never
+        makes the order stricter than the quote; Robinhood sets the fill price.
+
+        The quantity sent is the dollar amount divided by the reference price, rounded up to the
+        pair's quantity step: never under the amount, and over it by less than one quantity step at
+        the reference price, which is the ask as read. A sell rounded up may ask for more than you
+        hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
+        whole position, sell it with ``order_sell_crypto_by_quantity``.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            amount_in_dollars: The dollar amount to buy, a ``Decimal``, a ``str`` or an ``int``,
+                greater than zero.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(
+            place_order(
+                self._state,
+                symbol,
+                amount_in_dollars,
+                "buy",
+                amount_name="amount_in_dollars",
+                amount_in="price",
+                limit_price=None,
+                limit_required=False,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    def order_buy_crypto_limit(
+        self,
+        symbol: str,
+        quantity: Decimal | str | int,
+        limit_price: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+    ) -> CryptoOrder | None:
+        """Place a limit order to buy a quantity of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, then one POST of
+        the order. With no crypto account it raises ``NoCryptoAccountError`` after the account read
+        and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            quantity: The quantity to buy, a ``Decimal``, a ``str`` or an ``int``, greater than zero
+                and a whole multiple of the pair's quantity step.
+            limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
+                and a whole multiple of the pair's price increment.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(
+            place_order(
+                self._state,
+                symbol,
+                quantity,
+                "buy",
+                amount_name="quantity",
+                amount_in="quantity",
+                limit_price=limit_price,
+                limit_required=True,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    def order_buy_crypto_limit_by_price(
+        self,
+        symbol: str,
+        amount_in_dollars: Decimal | str | int,
+        limit_price: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+    ) -> CryptoOrder | None:
+        """Place a limit order to buy a dollar amount of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, then one POST of
+        the order. With no crypto account it raises ``NoCryptoAccountError`` after the account read
+        and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The quantity sent is the dollar amount divided by the reference price, rounded up to the
+        pair's quantity step: never under the amount, and over it by less than one quantity step at
+        the reference price, which is the limit price. A sell rounded up may ask for more than you
+        hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
+        whole position, sell it with ``order_sell_crypto_by_quantity``.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            amount_in_dollars: The dollar amount to buy, a ``Decimal``, a ``str`` or an ``int``,
+                greater than zero.
+            limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
+                and a whole multiple of the pair's price increment.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(
+            place_order(
+                self._state,
+                symbol,
+                amount_in_dollars,
+                "buy",
+                amount_name="amount_in_dollars",
+                amount_in="price",
+                limit_price=limit_price,
+                limit_required=True,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    def order_sell_crypto_by_quantity(
+        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
+    ) -> CryptoOrder | None:
+        """Place a market order to sell a quantity of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, the quote read
+        for the pair, then one POST of the order. With no crypto account it raises
+        ``NoCryptoAccountError`` after the account read and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The price sent is the bid rounded down to the pair's price increment, so the price sent
+        never makes the order stricter than the quote; Robinhood sets the fill price.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            quantity: The quantity to sell, a ``Decimal``, a ``str`` or an ``int``, greater than
+                zero and a whole multiple of the pair's quantity step.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(
+            place_order(
+                self._state,
+                symbol,
+                quantity,
+                "sell",
+                amount_name="quantity",
+                amount_in="quantity",
+                limit_price=None,
+                limit_required=False,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    def order_sell_crypto_by_price(
+        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
+    ) -> CryptoOrder | None:
+        """Place a market order to sell a dollar amount of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, the quote read
+        for the pair, then one POST of the order. With no crypto account it raises
+        ``NoCryptoAccountError`` after the account read and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The price sent is the bid rounded down to the pair's price increment, so the price sent
+        never makes the order stricter than the quote; Robinhood sets the fill price.
+
+        The quantity sent is the dollar amount divided by the reference price, rounded up to the
+        pair's quantity step: never under the amount, and over it by less than one quantity step at
+        the reference price, which is the price sent. A sell rounded up may ask for more than you
+        hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
+        whole position, sell it with ``order_sell_crypto_by_quantity``.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            amount_in_dollars: The dollar amount to sell, a ``Decimal``, a ``str`` or an ``int``,
+                greater than zero.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(
+            place_order(
+                self._state,
+                symbol,
+                amount_in_dollars,
+                "sell",
+                amount_name="amount_in_dollars",
+                amount_in="price",
+                limit_price=None,
+                limit_required=False,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    def order_sell_crypto_limit(
+        self,
+        symbol: str,
+        quantity: Decimal | str | int,
+        limit_price: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+    ) -> CryptoOrder | None:
+        """Place a limit order to sell a quantity of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, then one POST of
+        the order. With no crypto account it raises ``NoCryptoAccountError`` after the account read
+        and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            quantity: The quantity to sell, a ``Decimal``, a ``str`` or an ``int``, greater than
+                zero and a whole multiple of the pair's quantity step.
+            limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
+                and a whole multiple of the pair's price increment.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(
+            place_order(
+                self._state,
+                symbol,
+                quantity,
+                "sell",
+                amount_name="quantity",
+                amount_in="quantity",
+                limit_price=limit_price,
+                limit_required=True,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    def order_sell_crypto_limit_by_price(
+        self,
+        symbol: str,
+        amount_in_dollars: Decimal | str | int,
+        limit_price: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+    ) -> CryptoOrder | None:
+        """Place a limit order to sell a dollar amount of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, then one POST of
+        the order. With no crypto account it raises ``NoCryptoAccountError`` after the account read
+        and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The quantity sent is the dollar amount divided by the reference price, rounded up to the
+        pair's quantity step: never under the amount, and over it by less than one quantity step at
+        the reference price, which is the limit price. A sell rounded up may ask for more than you
+        hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
+        whole position, sell it with ``order_sell_crypto_by_quantity``.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            amount_in_dollars: The dollar amount to sell, a ``Decimal``, a ``str`` or an ``int``,
+                greater than zero.
+            limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
+                and a whole multiple of the pair's price increment.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(
+            place_order(
+                self._state,
+                symbol,
+                amount_in_dollars,
+                "sell",
+                amount_name="amount_in_dollars",
+                amount_in="price",
+                limit_price=limit_price,
+                limit_required=True,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    def order_crypto(  # noqa: PLR0913 -- the convention's signature for this method
+        self,
+        symbol: str,
+        quantity_or_price: Decimal | str | int,
+        side: str,
+        *,
+        amount_in: str = "quantity",
+        limit_price: Decimal | str | int | None = None,
+        time_in_force: str = "gtc",
+    ) -> CryptoOrder | None:
+        """Place a crypto order: market or limit, by quantity or by dollar amount.
+
+        It sends, in this order: the crypto account read, the currency pairs read, the quote read
+        for the pair (market orders only), then one POST of the order. With no crypto account it
+        raises ``NoCryptoAccountError`` after the account read and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The price sent is, for a buy, the ask rounded up to the pair's price increment, and for a
+        sell, the bid rounded down to the pair's price increment, so the price sent never makes the
+        order stricter than the quote; Robinhood sets the fill price.
+
+        With ``amount_in="price"``, the quantity sent is the dollar amount divided by the reference
+        price, rounded up to the pair's quantity step: never under the amount, and over it by less
+        than one quantity step at the reference price, which is the limit price for a limit order,
+        the ask as read for a market buy and the price sent for a market sell. A sell rounded up may
+        ask for more than you hold; that is left to Robinhood's answer, which raises
+        ``RequestRefusedError``. To close a whole position, sell it with
+        ``order_sell_crypto_by_quantity``.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            quantity_or_price: The quantity, or the dollar amount with ``amount_in="price"``, a
+                ``Decimal``, a ``str`` or an ``int``, greater than zero; a quantity must be a whole
+                multiple of the pair's quantity step.
+            side: ``"buy"`` or ``"sell"``.
+            amount_in: ``"quantity"`` or ``"price"`` (a dollar amount).
+            limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
+                and a whole multiple of the pair's price increment; ``None``, the default, places a
+                market order. Zero is refused, never read as a market order.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                ``side`` or ``amount_in`` outside its values, nothing sent; or a price or quantity
+                is off the pair's increment, raised after the account and pairs reads, no quote or
+                order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(
+            place_order(
+                self._state,
+                symbol,
+                quantity_or_price,
+                side,
+                amount_name="quantity_or_price",
+                amount_in=amount_in,
+                limit_price=limit_price,
+                limit_required=False,
+                time_in_force=time_in_force,
+            )
+        )
+
 
 class AsyncMethods(AsyncCore):
     """The crypto methods on ``AsyncClient``, as coroutines."""
@@ -512,3 +1146,633 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_open_positions(self._state))
+
+    @requires_login
+    async def order_buy_crypto_by_quantity(
+        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
+    ) -> CryptoOrder | None:
+        """Place a market order to buy a quantity of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, the quote read
+        for the pair, then one POST of the order. With no crypto account it raises
+        ``NoCryptoAccountError`` after the account read and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The price sent is the ask rounded up to the pair's price increment, so the price sent never
+        makes the order stricter than the quote; Robinhood sets the fill price.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            quantity: The quantity to buy, a ``Decimal``, a ``str`` or an ``int``, greater than zero
+                and a whole multiple of the pair's quantity step.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(
+            place_order(
+                self._state,
+                symbol,
+                quantity,
+                "buy",
+                amount_name="quantity",
+                amount_in="quantity",
+                limit_price=None,
+                limit_required=False,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    async def order_buy_crypto_by_price(
+        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
+    ) -> CryptoOrder | None:
+        """Place a market order to buy a dollar amount of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, the quote read
+        for the pair, then one POST of the order. With no crypto account it raises
+        ``NoCryptoAccountError`` after the account read and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The price sent is the ask rounded up to the pair's price increment, so the price sent never
+        makes the order stricter than the quote; Robinhood sets the fill price.
+
+        The quantity sent is the dollar amount divided by the reference price, rounded up to the
+        pair's quantity step: never under the amount, and over it by less than one quantity step at
+        the reference price, which is the ask as read. A sell rounded up may ask for more than you
+        hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
+        whole position, sell it with ``order_sell_crypto_by_quantity``.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            amount_in_dollars: The dollar amount to buy, a ``Decimal``, a ``str`` or an ``int``,
+                greater than zero.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(
+            place_order(
+                self._state,
+                symbol,
+                amount_in_dollars,
+                "buy",
+                amount_name="amount_in_dollars",
+                amount_in="price",
+                limit_price=None,
+                limit_required=False,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    async def order_buy_crypto_limit(
+        self,
+        symbol: str,
+        quantity: Decimal | str | int,
+        limit_price: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+    ) -> CryptoOrder | None:
+        """Place a limit order to buy a quantity of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, then one POST of
+        the order. With no crypto account it raises ``NoCryptoAccountError`` after the account read
+        and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            quantity: The quantity to buy, a ``Decimal``, a ``str`` or an ``int``, greater than zero
+                and a whole multiple of the pair's quantity step.
+            limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
+                and a whole multiple of the pair's price increment.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(
+            place_order(
+                self._state,
+                symbol,
+                quantity,
+                "buy",
+                amount_name="quantity",
+                amount_in="quantity",
+                limit_price=limit_price,
+                limit_required=True,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    async def order_buy_crypto_limit_by_price(
+        self,
+        symbol: str,
+        amount_in_dollars: Decimal | str | int,
+        limit_price: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+    ) -> CryptoOrder | None:
+        """Place a limit order to buy a dollar amount of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, then one POST of
+        the order. With no crypto account it raises ``NoCryptoAccountError`` after the account read
+        and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The quantity sent is the dollar amount divided by the reference price, rounded up to the
+        pair's quantity step: never under the amount, and over it by less than one quantity step at
+        the reference price, which is the limit price. A sell rounded up may ask for more than you
+        hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
+        whole position, sell it with ``order_sell_crypto_by_quantity``.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            amount_in_dollars: The dollar amount to buy, a ``Decimal``, a ``str`` or an ``int``,
+                greater than zero.
+            limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
+                and a whole multiple of the pair's price increment.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(
+            place_order(
+                self._state,
+                symbol,
+                amount_in_dollars,
+                "buy",
+                amount_name="amount_in_dollars",
+                amount_in="price",
+                limit_price=limit_price,
+                limit_required=True,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    async def order_sell_crypto_by_quantity(
+        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
+    ) -> CryptoOrder | None:
+        """Place a market order to sell a quantity of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, the quote read
+        for the pair, then one POST of the order. With no crypto account it raises
+        ``NoCryptoAccountError`` after the account read and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The price sent is the bid rounded down to the pair's price increment, so the price sent
+        never makes the order stricter than the quote; Robinhood sets the fill price.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            quantity: The quantity to sell, a ``Decimal``, a ``str`` or an ``int``, greater than
+                zero and a whole multiple of the pair's quantity step.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(
+            place_order(
+                self._state,
+                symbol,
+                quantity,
+                "sell",
+                amount_name="quantity",
+                amount_in="quantity",
+                limit_price=None,
+                limit_required=False,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    async def order_sell_crypto_by_price(
+        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
+    ) -> CryptoOrder | None:
+        """Place a market order to sell a dollar amount of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, the quote read
+        for the pair, then one POST of the order. With no crypto account it raises
+        ``NoCryptoAccountError`` after the account read and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The price sent is the bid rounded down to the pair's price increment, so the price sent
+        never makes the order stricter than the quote; Robinhood sets the fill price.
+
+        The quantity sent is the dollar amount divided by the reference price, rounded up to the
+        pair's quantity step: never under the amount, and over it by less than one quantity step at
+        the reference price, which is the price sent. A sell rounded up may ask for more than you
+        hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
+        whole position, sell it with ``order_sell_crypto_by_quantity``.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            amount_in_dollars: The dollar amount to sell, a ``Decimal``, a ``str`` or an ``int``,
+                greater than zero.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(
+            place_order(
+                self._state,
+                symbol,
+                amount_in_dollars,
+                "sell",
+                amount_name="amount_in_dollars",
+                amount_in="price",
+                limit_price=None,
+                limit_required=False,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    async def order_sell_crypto_limit(
+        self,
+        symbol: str,
+        quantity: Decimal | str | int,
+        limit_price: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+    ) -> CryptoOrder | None:
+        """Place a limit order to sell a quantity of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, then one POST of
+        the order. With no crypto account it raises ``NoCryptoAccountError`` after the account read
+        and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            quantity: The quantity to sell, a ``Decimal``, a ``str`` or an ``int``, greater than
+                zero and a whole multiple of the pair's quantity step.
+            limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
+                and a whole multiple of the pair's price increment.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(
+            place_order(
+                self._state,
+                symbol,
+                quantity,
+                "sell",
+                amount_name="quantity",
+                amount_in="quantity",
+                limit_price=limit_price,
+                limit_required=True,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    async def order_sell_crypto_limit_by_price(
+        self,
+        symbol: str,
+        amount_in_dollars: Decimal | str | int,
+        limit_price: Decimal | str | int,
+        *,
+        time_in_force: str = "gtc",
+    ) -> CryptoOrder | None:
+        """Place a limit order to sell a dollar amount of a crypto asset.
+
+        It sends, in this order: the crypto account read, the currency pairs read, then one POST of
+        the order. With no crypto account it raises ``NoCryptoAccountError`` after the account read
+        and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The quantity sent is the dollar amount divided by the reference price, rounded up to the
+        pair's quantity step: never under the amount, and over it by less than one quantity step at
+        the reference price, which is the limit price. A sell rounded up may ask for more than you
+        hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
+        whole position, sell it with ``order_sell_crypto_by_quantity``.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            amount_in_dollars: The dollar amount to sell, a ``Decimal``, a ``str`` or an ``int``,
+                greater than zero.
+            limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
+                and a whole multiple of the pair's price increment.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                nothing sent; or a price or quantity is off the pair's increment, raised after the
+                account and pairs reads, no quote or order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(
+            place_order(
+                self._state,
+                symbol,
+                amount_in_dollars,
+                "sell",
+                amount_name="amount_in_dollars",
+                amount_in="price",
+                limit_price=limit_price,
+                limit_required=True,
+                time_in_force=time_in_force,
+            )
+        )
+
+    @requires_login
+    async def order_crypto(  # noqa: PLR0913 -- the convention's signature for this method
+        self,
+        symbol: str,
+        quantity_or_price: Decimal | str | int,
+        side: str,
+        *,
+        amount_in: str = "quantity",
+        limit_price: Decimal | str | int | None = None,
+        time_in_force: str = "gtc",
+    ) -> CryptoOrder | None:
+        """Place a crypto order: market or limit, by quantity or by dollar amount.
+
+        It sends, in this order: the crypto account read, the currency pairs read, the quote read
+        for the pair (market orders only), then one POST of the order. With no crypto account it
+        raises ``NoCryptoAccountError`` after the account read and sends nothing else.
+
+        A price or quantity you give is sent exactly as written; one off the pair's increment
+        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
+        ``ValueError``, never rounded.
+
+        The price sent is, for a buy, the ask rounded up to the pair's price increment, and for a
+        sell, the bid rounded down to the pair's price increment, so the price sent never makes the
+        order stricter than the quote; Robinhood sets the fill price.
+
+        With ``amount_in="price"``, the quantity sent is the dollar amount divided by the reference
+        price, rounded up to the pair's quantity step: never under the amount, and over it by less
+        than one quantity step at the reference price, which is the limit price for a limit order,
+        the ask as read for a market buy and the price sent for a market sell. A sell rounded up may
+        ask for more than you hold; that is left to Robinhood's answer, which raises
+        ``RequestRefusedError``. To close a whole position, sell it with
+        ``order_sell_crypto_by_quantity``.
+
+        The order is sent once and never resent after a timeout: when a call raises a
+        ``RequestFailedError``, check the open orders before placing it again.
+
+        Args:
+            symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
+            quantity_or_price: The quantity, or the dollar amount with ``amount_in="price"``, a
+                ``Decimal``, a ``str`` or an ``int``, greater than zero; a quantity must be a whole
+                multiple of the pair's quantity step.
+            side: ``"buy"`` or ``"sell"``.
+            amount_in: ``"quantity"`` or ``"price"`` (a dollar amount).
+            limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
+                and a whole multiple of the pair's price increment; ``None``, the default, places a
+                market order. Zero is refused, never read as a market order.
+            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+
+        Returns:
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
+            reply has no body.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
+                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
+                or an option is passed by position; nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                ``side`` or ``amount_in`` outside its values, nothing sent; or a price or quantity
+                is off the pair's increment, raised after the account and pairs reads, no quote or
+                order sent.
+            NoCryptoAccountError: The login has no crypto account, raised after the account read;
+                nothing else is sent.
+            UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
+            UnusableCryptoDataError: Robinhood's account, pair or quote data can't place the order;
+                no order is sent.
+            RequestFailedError: A request failed, the order's POST included: its kind, such as
+                ``RequestRefusedError`` for a rejection with Robinhood's status and body,
+                ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. The POST is never
+                resent.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(
+            place_order(
+                self._state,
+                symbol,
+                quantity_or_price,
+                side,
+                amount_name="quantity_or_price",
+                amount_in=amount_in,
+                limit_price=limit_price,
+                limit_required=False,
+                time_in_force=time_in_force,
+            )
+        )

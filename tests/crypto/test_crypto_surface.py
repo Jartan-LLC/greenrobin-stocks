@@ -48,6 +48,19 @@ EXPORTS = (
     "CryptoPosition",
     "UnknownCryptoPairError",
 )
+# The order methods and exports that crypto order placement adds to the same slot (CD-1).
+ORDER_METHODS = (
+    "order_buy_crypto_by_quantity",
+    "order_sell_crypto_by_quantity",
+    "order_buy_crypto_by_price",
+    "order_sell_crypto_by_price",
+    "order_buy_crypto_limit",
+    "order_sell_crypto_limit",
+    "order_buy_crypto_limit_by_price",
+    "order_sell_crypto_limit_by_price",
+    "order_crypto",
+)
+ORDER_EXPORTS = ("CryptoOrder", "NoCryptoAccountError", "UnusableCryptoDataError")
 LEADING = {
     "get_crypto_info": "symbol",
     "get_crypto_info_by_id": "crypto_id",
@@ -117,7 +130,7 @@ def test_the_historical_options_are_keyword_only_with_their_defaults(
 
 
 def test_the_slot_exports_the_six_models_and_the_exception():
-    assert sorted(_crypto.__all__) == sorted(EXPORTS)
+    assert sorted(_crypto.__all__) == sorted((*EXPORTS, *ORDER_EXPORTS))
     for name in EXPORTS:
         assert name in greenrobin_stocks.__all__
         value = getattr(greenrobin_stocks, name)
@@ -200,7 +213,7 @@ def test_each_method_needs_a_logged_in_client(
 
 @pytest.mark.parametrize("mixin", [_crypto.SyncMethods, _crypto.AsyncMethods])
 def test_each_mixin_holds_the_ten_methods_and_nothing_else(mixin: type):
-    assert core_seam._members(mixin) == set(METHODS)
+    assert core_seam._members(mixin) == {*METHODS, *ORDER_METHODS}
 
 
 def test_the_slot_adds_no_client_doc():

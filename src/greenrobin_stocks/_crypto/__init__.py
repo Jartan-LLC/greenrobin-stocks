@@ -23,19 +23,24 @@ from greenrobin_stocks._crypto.models import (
     CryptoAccount,
     CryptoCurrency,
     CryptoHistoricalBar,
+    CryptoOrder,
     CryptoPosition,
     CryptoQuote,
     CurrencyPair,
 )
+from greenrobin_stocks._crypto.order_errors import NoCryptoAccountError, UnusableCryptoDataError
 
 __all__: list[str] = [
     "CryptoAccount",
     "CryptoCurrency",
     "CryptoHistoricalBar",
+    "CryptoOrder",
     "CryptoPosition",
     "CryptoQuote",
     "CurrencyPair",
+    "NoCryptoAccountError",
     "UnknownCryptoPairError",
+    "UnusableCryptoDataError",
 ]
 
 # Added to both clients' docstrings, in slot order.

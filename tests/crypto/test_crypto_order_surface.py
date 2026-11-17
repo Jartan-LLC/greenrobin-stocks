@@ -1,0 +1,346 @@
+"""The crypto order methods' public surface (ST-001 to ST-003): names, signatures, docs, exports.
+
+The whole-surface test (``tests/client/test_surface.py``) also checks every method and
+exported class here against the convention, and the two clients' parity, with no edit.
+"""
+
+import inspect
+from collections.abc import Callable
+from typing import Any
+from unittest import mock
+
+import pytest
+
+import greenrobin_stocks
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    CryptoOrder,
+    GreenrobinStocksError,
+    LoginRequiredError,
+    NoCryptoAccountError,
+    RequestFailedError,
+    UnusableCryptoDataError,
+    _crypto,
+)
+from greenrobin_stocks._core import ClientState
+from tests.conftest import HttpMock
+from tests.crypto.support import DOGE_PAIR_ID, on_client
+
+pytestmark = pytest.mark.unit
+
+EMPTY = inspect.Parameter.empty
+KEYWORD = inspect.Parameter.KEYWORD_ONLY
+POSITIONAL = inspect.Parameter.POSITIONAL_OR_KEYWORD
+# Each method's parameters after self: name, kind and default (SD-1, "s2-general").
+SIGNATURES: dict[str, list[tuple[str, Any, Any]]] = {
+    **{
+        f"order_{side}_crypto_by_quantity": [
+            ("symbol", POSITIONAL, EMPTY),
+            ("quantity", POSITIONAL, EMPTY),
+            ("time_in_force", KEYWORD, "gtc"),
+        ]
+        for side in ("buy", "sell")
+    },
+    **{
+        f"order_{side}_crypto_by_price": [
+            ("symbol", POSITIONAL, EMPTY),
+            ("amount_in_dollars", POSITIONAL, EMPTY),
+            ("time_in_force", KEYWORD, "gtc"),
+        ]
+        for side in ("buy", "sell")
+    },
+    **{
+        f"order_{side}_crypto_limit": [
+            ("symbol", POSITIONAL, EMPTY),
+            ("quantity", POSITIONAL, EMPTY),
+            ("limit_price", POSITIONAL, EMPTY),
+            ("time_in_force", KEYWORD, "gtc"),
+        ]
+        for side in ("buy", "sell")
+    },
+    **{
+        f"order_{side}_crypto_limit_by_price": [
+            ("symbol", POSITIONAL, EMPTY),
+            ("amount_in_dollars", POSITIONAL, EMPTY),
+            ("limit_price", POSITIONAL, EMPTY),
+            ("time_in_force", KEYWORD, "gtc"),
+        ]
+        for side in ("buy", "sell")
+    },
+    "order_crypto": [
+        ("symbol", POSITIONAL, EMPTY),
+        ("quantity_or_price", POSITIONAL, EMPTY),
+        ("side", POSITIONAL, EMPTY),
+        ("amount_in", KEYWORD, "quantity"),
+        ("limit_price", KEYWORD, None),
+        ("time_in_force", KEYWORD, "gtc"),
+    ],
+}
+METHODS = tuple(SIGNATURES)
+MARKET = (
+    "order_buy_crypto_by_quantity",
+    "order_sell_crypto_by_quantity",
+    "order_buy_crypto_by_price",
+    "order_sell_crypto_by_price",
+)
+BY_DOLLAR = {
+    "order_buy_crypto_by_price": "the ask as read",
+    "order_sell_crypto_by_price": "the price sent",
+    "order_buy_crypto_limit_by_price": "the limit price",
+    "order_sell_crypto_limit_by_price": "the limit price",
+}
+EXPORTS = ("CryptoOrder", "NoCryptoAccountError", "UnusableCryptoDataError")
+CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
+
+
+def doc_of(cls: type, name: str) -> str:
+    """The method's docstring with its line breaks and indents collapsed to single spaces."""
+    return " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
+
+
+# AC-001-1, AC-003-6: the nine names on both clients, coroutines on the async one
+
+
+@pytest.mark.parametrize("name", METHODS)
+def test_each_order_method_is_on_both_clients(name: str):
+    assert callable(getattr(Client, name))
+    assert not inspect.iscoroutinefunction(getattr(Client, name))
+    assert inspect.iscoroutinefunction(getattr(AsyncClient, name))
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_each_order_method_has_its_signature(cls: type, name: str):
+    signature = inspect.signature(getattr(cls, name))
+    parameters = list(signature.parameters.values())[1:]
+
+    assert [(p.name, p.kind, p.default) for p in parameters] == SIGNATURES[name]
+    assert {p.name for p in parameters}.isdisjoint({"account_number", "jsonify", "info"})
+    assert "CryptoOrder | None" in str(signature.return_annotation)
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_numeric_parameters_take_decimal_str_or_int(cls: type[Client] | type[AsyncClient]):
+    hints = inspect.get_annotations(cls.order_crypto, eval_str=True)
+
+    assert str(hints["quantity_or_price"]) == "decimal.Decimal | str | int"
+    assert str(hints["limit_price"]) == "decimal.Decimal | str | int | None"
+    assert hints["side"] is str
+
+
+# AC-001-5, AC-002-5, AC-003-8: what each docstring says
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_states_the_no_account_increment_and_send_once_rules(cls: type, name: str):
+    doc = doc_of(cls, name)
+
+    assert (
+        "With no crypto account it raises ``NoCryptoAccountError`` after the account read "
+        "and sends nothing else." in doc
+    )
+    assert "is refused with ``ValueError``, never rounded." in doc
+    assert "The order is sent once and never resent after a timeout" in doc
+    assert "check the open orders before placing it again" in doc
+    raises = doc.split(" Raises: ", maxsplit=1)[1]
+    for error in (
+        "LoginRequiredError",
+        "TypeError",
+        "ValueError",
+        "NoCryptoAccountError",
+        "UnknownCryptoPairError",
+        "UnusableCryptoDataError",
+        "RequestFailedError",
+        "UnreadableFieldError",
+    ):
+        assert f"{error}: " in raises
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", [*MARKET, "order_crypto"])
+def test_a_market_docstring_states_the_rounding_direction_and_why(cls: type, name: str):
+    doc = doc_of(cls, name)
+
+    if "_buy_" in name or name == "order_crypto":
+        assert "the ask rounded up to the pair's price increment" in doc
+    if "_sell_" in name or name == "order_crypto":
+        assert "the bid rounded down to the pair's price increment" in doc
+    assert "so the price sent never makes the order stricter than the quote" in doc
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", [*BY_DOLLAR, "order_crypto"])
+def test_a_by_dollar_docstring_states_the_bound_reference_and_over_held_sell(cls: type, name: str):
+    doc = doc_of(cls, name)
+
+    assert (
+        "never under the amount, and over it by less than one quantity step at the "
+        "reference price" in doc
+    )
+    references = BY_DOLLAR.values() if name == "order_crypto" else [BY_DOLLAR[name]]
+    for reference in references:
+        assert reference in doc.split("which is ", maxsplit=1)[1]
+    assert "that is left to Robinhood's answer" in doc
+    assert "``order_sell_crypto_by_quantity``" in doc
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_the_two_clients_document_each_method_alike(cls: type, name: str):
+    assert inspect.getdoc(getattr(cls, name)) == inspect.getdoc(getattr(Client, name))
+
+
+# The exports
+
+
+def test_the_slot_exports_the_order_model_and_the_two_exceptions():
+    for name in EXPORTS:
+        assert name in _crypto.__all__
+        assert name in greenrobin_stocks.__all__
+        value = getattr(greenrobin_stocks, name)
+        assert isinstance(value, type)
+        assert value is getattr(_crypto, name)
+        assert inspect.getdoc(value)
+
+
+def test_the_order_model_documents_its_fields():
+    doc = inspect.getdoc(CryptoOrder) or ""
+    fields = (
+        *("id", "ref_id", "account_id", "currency_pair_id", "side", "type", "state"),
+        *("time_in_force", "price", "quantity", "cumulative_quantity"),
+        *("created_at", "updated_at"),
+    )
+
+    attributes = doc.split("Attributes:\n", maxsplit=1)[1]
+    assert [
+        line.split(":")[0].strip()
+        for line in attributes.splitlines()
+        if line.startswith("    ") and not line.startswith("        ")
+    ] == list(fields)
+    assert "raw" not in attributes
+
+
+# The exceptions: attributes, messages, args, bases
+
+
+def test_no_crypto_account_takes_nothing_and_has_its_message():
+    error = NoCryptoAccountError()
+
+    assert error.args == (
+        "this login has no crypto account: open one in Robinhood before trading crypto",
+    )
+    assert NoCryptoAccountError.__bases__ == (GreenrobinStocksError,)
+    assert not isinstance(error, ValueError | RequestFailedError)
+    doc = " ".join((inspect.getdoc(NoCryptoAccountError) or "").split())
+    assert "after the crypto account read" in doc
+    assert "nothing else is sent" in doc
+
+
+@pytest.mark.parametrize(
+    ("pair_id", "message"),
+    [
+        (
+            DOGE_PAIR_ID,
+            "cannot place a crypto order for ' doge ': CurrencyPair.min_order_price_increment "
+            f"is absent, zero or negative (pair {DOGE_PAIR_ID})",
+        ),
+        (
+            None,
+            "cannot place a crypto order for ' doge ': CurrencyPair.min_order_price_increment "
+            "is absent, zero or negative",
+        ),
+    ],
+    ids=["with-pair", "without-pair"],
+)
+def test_the_data_error_carries_its_four_attributes(pair_id: str | None, message: str):
+    error = UnusableCryptoDataError(
+        symbol=" doge ",
+        pair_id=pair_id,
+        field="CurrencyPair.min_order_price_increment",
+        reason="is absent, zero or negative",
+    )
+
+    assert (error.symbol, error.pair_id, error.field, error.reason) == (
+        " doge ",
+        pair_id,
+        "CurrencyPair.min_order_price_increment",
+        "is absent, zero or negative",
+    )
+    assert error.args == (message,)
+    assert UnusableCryptoDataError.__bases__ == (GreenrobinStocksError,)
+    assert not isinstance(error, ValueError | RequestFailedError)
+
+
+def test_the_data_error_takes_keywords_only():
+    parameters = list(inspect.signature(UnusableCryptoDataError).parameters.values())
+
+    assert [(p.name, p.kind) for p in parameters] == [
+        (name, KEYWORD) for name in ("symbol", "pair_id", "field", "reason")
+    ]
+
+
+# CD-7: the guard on each method, before any request
+
+GUARDED: list[Any] = [
+    pytest.param(
+        on_client(lambda c: c.order_buy_crypto_by_quantity("DOGE", "10")),
+        id="order_buy_crypto_by_quantity",
+    ),
+    pytest.param(
+        on_client(lambda c: c.order_sell_crypto_by_quantity("DOGE", "10")),
+        id="order_sell_crypto_by_quantity",
+    ),
+    pytest.param(
+        on_client(lambda c: c.order_buy_crypto_by_price("DOGE", "1")),
+        id="order_buy_crypto_by_price",
+    ),
+    pytest.param(
+        on_client(lambda c: c.order_sell_crypto_by_price("DOGE", "1")),
+        id="order_sell_crypto_by_price",
+    ),
+    pytest.param(
+        on_client(lambda c: c.order_buy_crypto_limit("DOGE", "10", "0.01")),
+        id="order_buy_crypto_limit",
+    ),
+    pytest.param(
+        on_client(lambda c: c.order_sell_crypto_limit("DOGE", "10", "0.01")),
+        id="order_sell_crypto_limit",
+    ),
+    pytest.param(
+        on_client(lambda c: c.order_buy_crypto_limit_by_price("DOGE", "1", "0.05")),
+        id="order_buy_crypto_limit_by_price",
+    ),
+    pytest.param(
+        on_client(lambda c: c.order_sell_crypto_limit_by_price("DOGE", "1", "0.05")),
+        id="order_sell_crypto_limit_by_price",
+    ),
+    pytest.param(on_client(lambda c: c.order_crypto("DOGE", "10", "buy")), id="order_crypto"),
+]
+
+
+def test_the_guard_covers_every_order_method():
+    assert sorted(param.id for param in GUARDED) == sorted(METHODS)
+
+
+@pytest.mark.parametrize("call", GUARDED)
+def test_each_order_method_needs_a_logged_in_client(
+    logged_out_client: Client, http: HttpMock, call: Callable[[Client], object]
+):
+    with pytest.raises(LoginRequiredError, match=r"can only be called when logged in$"):
+        call(logged_out_client)
+
+    assert http.calls == []
+
+
+# CD-4: the slot keeps no state and adds no client doc
+
+
+def test_the_slot_still_adds_no_client_doc_and_sets_up_no_state():
+    state = mock.create_autospec(ClientState, instance=True)
+
+    _crypto.construct(state)
+
+    assert state.mock_calls == []
+    assert _crypto.CLIENT_DOC == ""

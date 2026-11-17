@@ -1,0 +1,371 @@
+"""Pair increments and quotes (ST-002, #70, #44): caller values exact or refused, never rounded.
+
+A caller's limit price and quantity go out as written, or are refused when off the pair's
+increment, after the account and pairs reads and before any quote or order request. A pair
+or quote that can't price the order is refused before the POST; market prices land on the
+price increment, a buy rounded up and a sell rounded down.
+"""
+
+from collections.abc import Callable
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    GreenrobinStocksError,
+    UnusableCryptoDataError,
+)
+from greenrobin_stocks._crypto.order_checks import CheckedOrder, PairTerms
+from greenrobin_stocks._crypto.placement import order_price, order_quantity
+from tests.conftest import HttpMock
+from tests.crypto.support import (
+    ACCOUNTS_URL,
+    DOGE_PAIR_ID,
+    ORDERS_URL,
+    PAIRS_URL,
+    REMOVED,
+    assert_not_logged_instead,
+    assert_nothing_logged,
+    on_client,
+    order_pair,
+    order_quote,
+    order_reply,
+    pairs_page,
+    posted_body,
+    quote_url,
+    register_order_reads,
+    sent_requests,
+    watch_logs,
+)
+
+pytestmark = pytest.mark.unit
+
+READS = [("GET", ACCOUNTS_URL), ("GET", PAIRS_URL)]
+QUOTED = [*READS, ("GET", quote_url(DOGE_PAIR_ID))]
+
+
+def place(http: HttpMock, call: Callable[[], object], *, quote: Any = None) -> dict[str, Any]:
+    register_order_reads(http, quote=quote)
+    http.post(ORDERS_URL, json=order_reply())
+    call()
+    return posted_body(http)
+
+
+# AC-002-1: a caller's price and quantity go out exactly as given, trailing zeros kept
+
+
+@pytest.mark.parametrize(
+    ("limit_price", "quantity", "sent"),
+    [
+        ("0.010000", "10.0", ("0.010000", "10.0")),
+        (Decimal("0.0100"), Decimal("10.00"), ("0.0100", "10.00")),
+        ("0.5", 3, ("0.5", "3")),
+        (1, "0.1", ("1", "0.1")),
+        ("1E-2", "1E+1", ("0.01", "10")),
+    ],
+    ids=["strings", "decimals", "int-quantity", "int-price", "exponents"],
+)
+def test_a_limit_order_sends_the_callers_values_as_given(
+    client: Client, http: HttpMock, limit_price: Any, quantity: Any, sent: tuple[str, str]
+):
+    body = place(http, lambda: client.order_buy_crypto_limit("DOGE", quantity, limit_price))
+
+    assert (body["price"], body["quantity"], body["type"]) == (*sent, "limit")
+
+
+def test_a_market_order_sends_the_callers_quantity_as_given(client: Client, http: HttpMock):
+    body = place(
+        http, lambda: client.order_sell_crypto_by_quantity("DOGE", "10.00"), quote=order_quote()
+    )
+
+    assert body["quantity"] == "10.00"
+
+
+# AC-002-1b: a limit price off the price increment is refused, never rounded
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(
+            on_client(lambda c: c.order_buy_crypto_limit("DOGE", "10", "0.0100005")), id="limit"
+        ),
+        pytest.param(
+            on_client(lambda c: c.order_sell_crypto_limit_by_price("DOGE", "1", "0.0100005")),
+            id="limit_by_price",
+        ),
+        pytest.param(
+            on_client(lambda c: c.order_crypto("DOGE", "10", "buy", limit_price="0.0100005")),
+            id="order_crypto",
+        ),
+    ],
+)
+def test_a_limit_price_off_the_increment_is_refused(
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    call: Callable[[Client], object],
+):
+    watch_logs(caplog)
+    register_order_reads(http)
+
+    with pytest.raises(
+        ValueError,
+        match=r"^limit_price 0\.0100005 is not a whole multiple of the pair's price increment "
+        r"0\.000001; it is not rounded$",
+    ):
+        call(client)
+
+    assert sent_requests(http) == READS
+    assert_not_logged_instead(caplog)
+
+
+# AC-002-1c: a quantity off the step is refused, in a limit and a market branch
+
+
+@pytest.mark.parametrize(
+    ("call", "name"),
+    [
+        pytest.param(
+            on_client(lambda c: c.order_buy_crypto_limit("DOGE", "1.05", "0.01")),
+            "quantity",
+            id="limit",
+        ),
+        pytest.param(
+            on_client(lambda c: c.order_sell_crypto_by_quantity("DOGE", "1.05")),
+            "quantity",
+            id="market",
+        ),
+        pytest.param(
+            on_client(lambda c: c.order_crypto("DOGE", "1.05", "buy")),
+            "quantity_or_price",
+            id="order_crypto-market",
+        ),
+        pytest.param(
+            on_client(lambda c: c.order_crypto("DOGE", "1.05", "sell", limit_price="0.01")),
+            "quantity_or_price",
+            id="order_crypto-limit",
+        ),
+    ],
+)
+def test_a_quantity_off_the_step_is_refused(
+    client: Client, http: HttpMock, call: Callable[[Client], object], name: str
+):
+    register_order_reads(http)
+
+    with pytest.raises(
+        ValueError,
+        match=rf"^{name} 1\.05 is not a whole multiple of the pair's quantity step 0\.1; "
+        r"it is not rounded$",
+    ):
+        call(client)
+
+    assert sent_requests(http) == READS
+
+
+def test_a_dollar_amount_is_not_held_to_any_increment(client: Client, http: HttpMock):
+    body = place(http, lambda: client.order_buy_crypto_limit_by_price("DOGE", "1.0000001", "0.05"))
+
+    assert body["quantity"] == "20.1"
+
+
+# AC-002-1d: a pair whose id or increments can't be used is refused before any quote
+
+
+PAIR_DEFECTS = [
+    pytest.param(("id", REMOVED, None), id="id-absent"),
+    pytest.param(("id", "", None), id="id-empty"),
+    *(
+        pytest.param((field, value, DOGE_PAIR_ID), id=f"{field}-{label}")
+        for field in ("min_order_price_increment", "min_order_quantity_increment")
+        for label, value in (
+            ("absent", REMOVED),
+            ("null", None),
+            ("zero", "0"),
+            ("negative", "-0.000001"),
+        )
+    ),
+]
+
+
+@pytest.mark.parametrize("defect", PAIR_DEFECTS)
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(
+            on_client(lambda c: c.order_buy_crypto_limit("DOGE", "10", "0.01")), id="limit"
+        ),
+        pytest.param(on_client(lambda c: c.order_sell_crypto_by_price("DOGE", "1")), id="market"),
+    ],
+)
+def test_an_unusable_pair_is_refused_before_any_quote(
+    client: Client,
+    http: HttpMock,
+    call: Callable[[Client], object],
+    defect: tuple[str, Any, str | None],
+):
+    field, value, pair_id = defect
+    register_order_reads(http, pairs=pairs_page(order_pair(**{field: value})))
+
+    with pytest.raises(UnusableCryptoDataError) as caught:
+        call(client)
+
+    error = caught.value
+    assert (error.symbol, error.pair_id, error.field) == ("DOGE", pair_id, f"CurrencyPair.{field}")
+    assert error.reason == "is absent, zero or negative"
+    assert not isinstance(error, ValueError)
+    assert sent_requests(http) == READS
+
+
+def test_the_pair_id_is_checked_before_the_increments(client: Client, http: HttpMock):
+    broken = order_pair(id=REMOVED, min_order_price_increment="0")
+    register_order_reads(http, pairs=pairs_page(broken))
+
+    with pytest.raises(UnusableCryptoDataError, match=r"CurrencyPair\.id is absent"):
+        client.order_buy_crypto_limit("DOGE", "10", "0.01")
+
+
+# AC-002-2: market prices land on the price increment, buys up and sells down
+
+
+@pytest.mark.parametrize(
+    ("side", "quoted", "sent"),
+    [
+        ("buy", "0.05555555", "0.055556"),
+        ("buy", "0.055556", "0.055556"),
+        ("buy", "0.055556000000000000", "0.055556"),
+        ("sell", "0.05555555", "0.055555"),
+        ("sell", "0.055555", "0.055555"),
+    ],
+    ids=["buy-off", "buy-on", "buy-on-18-places", "sell-off", "sell-on"],
+)
+def test_a_market_price_is_the_quote_on_the_increment(
+    client: Client, http: HttpMock, side: str, quoted: str, sent: str
+):
+    quote = order_quote(ask_price=quoted, bid_price=quoted)
+
+    body = place(http, lambda: client.order_crypto("DOGE", "10", side), quote=quote)
+
+    assert (body["price"], body["type"], body["side"]) == (sent, "market", side)
+    assert sent_requests(http) == [*QUOTED, ("POST", ORDERS_URL)]
+
+
+def test_a_market_buy_reads_the_ask_and_a_sell_the_bid(client: Client, http: HttpMock):
+    quote = order_quote(ask_price="0.07", bid_price="0.03")
+
+    buy = place(http, lambda: client.order_buy_crypto_by_quantity("DOGE", "10"), quote=quote)
+    http.reset()
+    sell = place(http, lambda: client.order_sell_crypto_by_quantity("DOGE", "10"), quote=quote)
+
+    assert (buy["price"], sell["price"]) == ("0.07", "0.03")
+
+
+# AC-002-2b: a quote price that is absent, zero or negative sends no order
+
+
+@pytest.mark.parametrize(
+    "value", [REMOVED, None, "", "0", "-0.01"], ids=["absent", "null", "empty", "zero", "negative"]
+)
+@pytest.mark.parametrize(
+    ("call", "field"),
+    [
+        pytest.param(
+            on_client(lambda c: c.order_buy_crypto_by_quantity("DOGE", "10")), "ask_price", id="buy"
+        ),
+        pytest.param(
+            on_client(lambda c: c.order_buy_crypto_by_price("DOGE", "1")),
+            "ask_price",
+            id="buy-by-price",
+        ),
+        pytest.param(
+            on_client(lambda c: c.order_sell_crypto_by_quantity("DOGE", "10")),
+            "bid_price",
+            id="sell",
+        ),
+        pytest.param(
+            on_client(lambda c: c.order_sell_crypto_by_price("DOGE", "1")),
+            "bid_price",
+            id="sell-by-price",
+        ),
+    ],
+)
+def test_an_unusable_quote_sends_no_order(
+    client: Client, http: HttpMock, call: Callable[[Client], object], field: str, value: Any
+):
+    register_order_reads(http, quote=order_quote(**{field: value}))
+
+    with pytest.raises(UnusableCryptoDataError) as caught:
+        call(client)
+
+    error = caught.value
+    assert (error.pair_id, error.field) == (DOGE_PAIR_ID, f"CryptoQuote.{field}")
+    assert isinstance(error, GreenrobinStocksError)
+    assert not isinstance(error, (ValueError, ZeroDivisionError))
+    assert sent_requests(http) == QUOTED
+
+
+def test_a_buy_ignores_an_unusable_bid(client: Client, http: HttpMock):
+    body = place(
+        http,
+        lambda: client.order_buy_crypto_by_quantity("DOGE", "10"),
+        quote=order_quote(bid_price="0"),
+    )
+
+    assert body["price"] == "0.055556"
+
+
+# AC-002-2c: a bid that rounds down to zero is refused like a zero quote
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(
+            on_client(lambda c: c.order_sell_crypto_by_quantity("DOGE", "10")), id="by_quantity"
+        ),
+        pytest.param(on_client(lambda c: c.order_sell_crypto_by_price("DOGE", "1")), id="by_price"),
+    ],
+)
+def test_a_bid_below_one_increment_is_refused(
+    client: Client, http: HttpMock, call: Callable[[Client], object]
+):
+    register_order_reads(http, quote=order_quote(bid_price="0.0000005"))
+
+    with pytest.raises(UnusableCryptoDataError) as caught:
+        call(client)
+
+    assert caught.value.args == (
+        "cannot place a crypto order for 'DOGE': CryptoQuote.bid_price rounds down to zero "
+        f"at the pair's price increment (pair {DOGE_PAIR_ID})",
+    )
+    assert sent_requests(http) == QUOTED
+
+
+# The computation's own guard: a market order given no quote price is a library defect
+
+
+CHECKED_MARKET_BUY = CheckedOrder(
+    symbol="DOGE",
+    side="buy",
+    amount_in="price",
+    amount=Decimal(1),
+    amount_name="amount_in_dollars",
+    limit_price=None,
+    time_in_force="gtc",
+)
+TERMS = PairTerms(DOGE_PAIR_ID, Decimal("0.000001"), Decimal("0.1"))
+
+
+def test_a_market_price_without_a_quote_is_refused_as_a_defect(
+    caplog: pytest.LogCaptureFixture,
+):
+    watch_logs(caplog)
+
+    with pytest.raises(ValueError, match=r"^a market order's price needs its quote price$"):
+        order_price(CHECKED_MARKET_BUY, TERMS, None)
+    with pytest.raises(ValueError, match=r"^a market buy's quantity needs its quote price$"):
+        order_quantity(CHECKED_MARKET_BUY, TERMS, Decimal("0.055556"), None)
+
+    assert_nothing_logged(caplog)

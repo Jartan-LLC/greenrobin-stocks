@@ -10,6 +10,7 @@ import copy
 import json
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -199,3 +200,208 @@ def assert_not_logged_instead(caplog: pytest.LogCaptureFixture) -> None:
     package = [r for r in caplog.records if r.name.startswith("greenrobin_stocks")]
     assert [r for r in package if r.name.startswith("greenrobin_stocks._crypto")] == []
     assert [r for r in package if r.levelno >= logging.WARNING] == []
+
+
+# Crypto orders (CAP-002). The URL is written out here, apart from placement.py's.
+ORDERS_URL = f"{NUMMUS}/orders/"
+# A synthetic DOGE pair's increments, as Robinhood writes them (18 places), chosen so a
+# sub-$1 quote of 0.05555555 is off the price increment and a by-dollar quantity rounds.
+PRICE_INCREMENT = "0.000001000000000000"
+QUANTITY_STEP = "0.100000000000000000"
+QUOTE_PRICE = "0.05555555"
+ORDER_ID = "0dde0000-0000-4000-8000-000000000006"
+REF_ID = "4ef00000-0000-4000-8000-000000000007"
+# Passed to a builder for a key it leaves out of the payload.
+REMOVED: Any = object()
+
+
+def _apply(payload: dict[str, Any], overrides: dict[str, Any]) -> dict[str, Any]:
+    for key, value in overrides.items():
+        if value is REMOVED:
+            payload.pop(key, None)
+        else:
+            payload[key] = value
+    return payload
+
+
+def order_pair(**overrides: Any) -> dict[str, Any]:
+    """The synthetic DOGE pair with the order increments; ``overrides`` replace or remove keys."""
+    result = pair("DOGE", DOGE_PAIR_ID)
+    result["min_order_price_increment"] = PRICE_INCREMENT
+    result["min_order_quantity_increment"] = QUANTITY_STEP
+    return _apply(result, overrides)
+
+
+def order_quote(**overrides: Any) -> dict[str, Any]:
+    """The copied sub-$1 DOGE quote, for the synthetic pair; ``overrides`` replace or remove keys."""
+    result = fixture("crypto_buy_doge")
+    result["id"] = DOGE_PAIR_ID
+    result["ask_price"] = QUOTE_PRICE
+    result["bid_price"] = QUOTE_PRICE
+    return _apply(result, overrides)
+
+
+def order_reply(**overrides: Any) -> dict[str, Any]:
+    """A synthetic order reply with the fields ASM-000-3 names; ``overrides`` replace or remove."""
+    return _apply(
+        {
+            "id": ORDER_ID,
+            "ref_id": REF_ID,
+            "account_id": ACCOUNT_ID,
+            "currency_pair_id": DOGE_PAIR_ID,
+            "side": "buy",
+            "type": "limit",
+            "state": "unconfirmed",
+            "time_in_force": "gtc",
+            "price": "0.010000000000000000",
+            "quantity": "10.000000000000000000",
+            "cumulative_quantity": "0.000000000000000000",
+            "created_at": "2026-01-02T03:04:05.123456-05:00",
+            "updated_at": "2026-02-03T04:05:06Z",
+            "synthetic_extra": "kept in raw",
+        },
+        overrides,
+    )
+
+
+_DEFAULT: Any = object()
+
+
+def _synthetic_account() -> dict[str, Any]:
+    return account()
+
+
+def register_order_reads(
+    http: HttpMock, *, account: Any = _DEFAULT, pairs: Any = _DEFAULT, quote: Any = None
+) -> None:
+    """Answer an order's reads: the crypto account, the pairs and, when given, the quote.
+
+    ``account=None`` answers with no crypto account; ``pairs`` is a pairs page; ``quote``
+    a quote payload for the synthetic pair, registered only when given.
+    """
+    if account is _DEFAULT:
+        account = _synthetic_account()
+    http.get(ACCOUNTS_URL, query={}, json=page() if account is None else page(account))
+    http.get(PAIRS_URL, query={}, json=pairs_page(order_pair()) if pairs is _DEFAULT else pairs)
+    if quote is not None:
+        http.get(quote_url(DOGE_PAIR_ID), json=quote)
+
+
+def count(http: HttpMock, method: str, url: str) -> int:
+    """How many requests of ``method`` to ``url`` (query left out) were sent."""
+    return sent_requests(http).count((method, url))
+
+
+def posted_body(http: HttpMock) -> dict[str, Any]:
+    """The decoded JSON body of the one POST sent; fails unless exactly one was."""
+    sent = [call for call in http.calls if call.request.method == "POST"]
+    assert len(sent) == 1
+    return json.loads(sent[0].request.content)
+
+
+@dataclass(frozen=True)
+class Branch:
+    """One order call with valid arguments, and the price and quantity it sends.
+
+    The values hold for ``register_order_reads`` with the default pair and, for a market
+    branch, ``order_quote()``: every price is below $1, and the market prices and the
+    by-dollar quantities change under rounding.
+    """
+
+    call: Callable[[Client], object]
+    side: str
+    market: bool
+    by_dollar: bool
+    price: str
+    quantity: str
+
+
+def _branch(call: Callable[[Client], object], side: str, kind: str) -> Branch:
+    market, by_dollar = kind.startswith("market"), kind.endswith("dollar")
+    price = {"buy": "0.055556", "sell": "0.055555"}[side] if market else "0.010000"
+    quantity = "10"
+    if by_dollar:
+        price, quantity = (price, "18.1") if market else ("0.05", "20")
+    return Branch(call, side, market, by_dollar, price, quantity)
+
+
+# The eight wrappers, then order_crypto's four branches on each side.
+BRANCHES: list[Any] = [
+    pytest.param(
+        _branch(on_client(lambda c: c.order_buy_crypto_by_quantity("DOGE", "10")), "buy", "market"),
+        id="order_buy_crypto_by_quantity",
+    ),
+    pytest.param(
+        _branch(
+            on_client(lambda c: c.order_sell_crypto_by_quantity("DOGE", "10")), "sell", "market"
+        ),
+        id="order_sell_crypto_by_quantity",
+    ),
+    pytest.param(
+        _branch(
+            on_client(lambda c: c.order_buy_crypto_by_price("DOGE", "1")), "buy", "market-dollar"
+        ),
+        id="order_buy_crypto_by_price",
+    ),
+    pytest.param(
+        _branch(
+            on_client(lambda c: c.order_sell_crypto_by_price("DOGE", "1")), "sell", "market-dollar"
+        ),
+        id="order_sell_crypto_by_price",
+    ),
+    pytest.param(
+        _branch(
+            on_client(lambda c: c.order_buy_crypto_limit("DOGE", "10", "0.010000")), "buy", "limit"
+        ),
+        id="order_buy_crypto_limit",
+    ),
+    pytest.param(
+        _branch(
+            on_client(lambda c: c.order_sell_crypto_limit("DOGE", "10", "0.010000")),
+            "sell",
+            "limit",
+        ),
+        id="order_sell_crypto_limit",
+    ),
+    pytest.param(
+        _branch(
+            on_client(lambda c: c.order_buy_crypto_limit_by_price("DOGE", "1", "0.05")),
+            "buy",
+            "limit-dollar",
+        ),
+        id="order_buy_crypto_limit_by_price",
+    ),
+    pytest.param(
+        _branch(
+            on_client(lambda c: c.order_sell_crypto_limit_by_price("DOGE", "1", "0.05")),
+            "sell",
+            "limit-dollar",
+        ),
+        id="order_sell_crypto_limit_by_price",
+    ),
+    *(
+        pytest.param(_branch(call, side, kind), id=f"order_crypto-{side}-{kind}")
+        for side in ("buy", "sell")
+        for kind, call in (
+            ("market", on_client(lambda c, s=side: c.order_crypto("DOGE", "10", s))),
+            (
+                "market-dollar",
+                on_client(lambda c, s=side: c.order_crypto("DOGE", "1", s, amount_in="price")),
+            ),
+            (
+                "limit",
+                on_client(
+                    lambda c, s=side: c.order_crypto("DOGE", "10", s, limit_price="0.010000")
+                ),
+            ),
+            (
+                "limit-dollar",
+                on_client(
+                    lambda c, s=side: c.order_crypto(
+                        "DOGE", "1", s, amount_in="price", limit_price="0.05"
+                    )
+                ),
+            ),
+        )
+    ),
+]

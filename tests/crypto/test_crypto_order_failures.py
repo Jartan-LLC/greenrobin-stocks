@@ -1,0 +1,215 @@
+"""Crypto order failures (ST-003, #45, #68): one POST, never resent, and every failure raises.
+
+A timeout, a transport error or a rejection of the order's POST raises the request path's
+exception after exactly one POST; a failed pairs or quote read raises before any POST.
+Nothing is logged in place of raising, and every request is answered by the suite mock.
+"""
+
+import re
+from collections.abc import Callable
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    ConnectionFailedError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    RetryLaterError,
+)
+from tests.conftest import HttpMock
+from tests.crypto.support import (
+    ACCOUNTS_URL,
+    BRANCHES,
+    DOGE_PAIR_ID,
+    FAILURES,
+    ORDERS_URL,
+    PAGE_FAILURES,
+    PAIRS_URL,
+    Branch,
+    Failure,
+    account,
+    assert_not_logged_instead,
+    count,
+    fixture,
+    on_client,
+    order_quote,
+    page,
+    quote_url,
+    register_order_reads,
+    sent_requests,
+    watch_logs,
+)
+
+pytestmark = pytest.mark.unit
+
+
+def register(http: HttpMock, branch: Branch) -> None:
+    register_order_reads(http, quote=order_quote() if branch.market else None)
+
+
+# AC-003-5: a timeout or transport error on the POST raises after exactly one POST
+
+
+@pytest.mark.parametrize(
+    ("raised", "error", "detail"),
+    [
+        (httpx2.ReadTimeout("synthetic timeout"), RequestTimeoutError, "ReadTimeout"),
+        (httpx2.WriteTimeout("synthetic timeout"), RequestTimeoutError, "WriteTimeout"),
+        (httpx2.ConnectError("synthetic"), ConnectionFailedError, "ConnectError"),
+        (httpx2.RemoteProtocolError("synthetic"), ConnectionFailedError, "RemoteProtocolError"),
+    ],
+    ids=["read-timeout", "write-timeout", "connect", "protocol"],
+)
+@pytest.mark.parametrize("branch", BRANCHES)
+def test_a_post_that_times_out_or_fails_is_sent_once(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    branch: Branch,
+    raised: Exception,
+    error: type[Exception],
+    detail: str,
+):
+    watch_logs(caplog)
+    register(http, branch)
+    http.post(ORDERS_URL, body=raised)
+
+    with pytest.raises(error, match=rf"^[A-Za-z ]+: POST {re.escape(ORDERS_URL)}: {detail}$"):
+        branch.call(client)
+
+    assert count(http, "POST", ORDERS_URL) == 1
+    assert sent_requests(http)[-1] == ("POST", ORDERS_URL)
+    assert_not_logged_instead(caplog)
+
+
+# AC-003-5b: a 400 in the committed rejection's shape raises with its status and body
+
+
+@pytest.mark.parametrize("branch", BRANCHES)
+def test_a_rejected_post_raises_with_status_and_body(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, branch: Branch
+):
+    watch_logs(caplog)
+    rejection = fixture("crypto_buy_doge", "003")
+    register(http, branch)
+    http.post(ORDERS_URL, status=400, json=rejection)
+
+    with pytest.raises(RequestRefusedError) as caught:
+        branch.call(client)
+
+    error = caught.value
+    assert type(error) is RequestRefusedError
+    assert (error.method, error.url, error.status, error.body) == (
+        "POST",
+        ORDERS_URL,
+        400,
+        rejection,
+    )
+    assert list(rejection) == ["account_id"]
+    assert count(http, "POST", ORDERS_URL) == 1
+    assert_not_logged_instead(caplog)
+
+
+# AC-003-5c: a server error raises after exactly one POST; a 503 is never retried
+
+
+@pytest.mark.parametrize("status", [500, 502, 503, 504])
+@pytest.mark.parametrize("branch", BRANCHES)
+def test_a_server_error_raises_after_one_post(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, branch: Branch, status: int
+):
+    watch_logs(caplog)
+    register(http, branch)
+    http.post(ORDERS_URL, status=status, json={"detail": "synthetic"})
+
+    with pytest.raises(RequestRefusedError) as caught:
+        branch.call(client)
+
+    assert caught.value.status == status
+    assert isinstance(caught.value, RetryLaterError) == (status == 503)
+    assert count(http, "POST", ORDERS_URL) == 1
+    assert_not_logged_instead(caplog)
+
+
+def test_a_503_with_retry_after_is_still_sent_once(client: Client, http: HttpMock):
+    register_order_reads(http)
+    http.post(ORDERS_URL, status=503, json={}, headers={"Retry-After": "0"})
+
+    with pytest.raises(RetryLaterError):
+        client.order_buy_crypto_limit("DOGE", "10", "0.01")
+
+    assert count(http, "POST", ORDERS_URL) == 1
+
+
+# AC-003-5d: a failed pairs or quote read raises, and no POST is sent
+
+
+@pytest.mark.parametrize("failure", PAGE_FAILURES)
+@pytest.mark.parametrize("branch", BRANCHES)
+def test_a_failed_pairs_read_sends_no_post(
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    branch: Branch,
+    failure: Failure,
+):
+    watch_logs(caplog)
+    reply, error = failure
+    http.get(ACCOUNTS_URL, query={}, json=page(account()))
+    http.get(PAIRS_URL, query={}, **reply)
+
+    with pytest.raises(error):
+        branch.call(client)
+
+    assert sent_requests(http) == [("GET", ACCOUNTS_URL), ("GET", PAIRS_URL)]
+    assert_not_logged_instead(caplog)
+
+
+@pytest.mark.parametrize("failure", FAILURES)
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(on_client(lambda c: c.order_buy_crypto_by_quantity("DOGE", "10")), id="buy"),
+        pytest.param(
+            on_client(lambda c: c.order_sell_crypto_by_price("DOGE", "1")), id="sell-by-price"
+        ),
+        pytest.param(
+            on_client(lambda c: c.order_crypto("DOGE", "1", "buy", amount_in="price")),
+            id="order_crypto",
+        ),
+    ],
+)
+def test_a_failed_quote_read_sends_no_post(
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    call: Callable[[Client], object],
+    failure: Failure,
+):
+    watch_logs(caplog)
+    reply, error = failure
+    register_order_reads(http)
+    http.get(quote_url(DOGE_PAIR_ID), **reply)
+
+    with pytest.raises(error):
+        call(client)
+
+    assert count(http, "POST", ORDERS_URL) == 0
+    assert sent_requests(http)[-1] == ("GET", quote_url(DOGE_PAIR_ID))
+    assert_not_logged_instead(caplog)
+
+
+# PROOF-OFFLINE: an order nothing answers fails on the mock, never on the network
+
+
+def test_an_unanswered_order_fails_on_the_mock(client: Client, http: HttpMock):
+    register_order_reads(http)
+
+    with pytest.raises(ConnectionFailedError, match=r"ConnectError$"):
+        client.order_buy_crypto_limit("DOGE", "10", "0.01")
+
+    assert http.unmatched() == [f"POST {ORDERS_URL}"]
+    assert count(http, "POST", ORDERS_URL) == 1
+    http.reset()

@@ -1,4 +1,4 @@
-"""The crypto read models: the crypto account, currencies, pairs, quotes, bars and positions."""
+"""The crypto models: the crypto account, currencies, pairs, quotes, bars, positions and orders."""
 
 from datetime import datetime
 from decimal import Decimal
@@ -181,5 +181,44 @@ class CryptoPosition(Model):
     quantity_held_for_buy: Decimal | None = number_field()
     quantity_held_for_sell: Decimal | None = number_field()
     currency: CryptoCurrency | None = model_field(CryptoCurrency)
+    created_at: datetime | None = timestamp_field()
+    updated_at: datetime | None = timestamp_field()
+
+
+class CryptoOrder(Model):
+    """One crypto order, as Robinhood answers the order placed.
+
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``;
+    any other field of the answer is reachable through ``.raw``. Order history and details
+    add their own fields to this model.
+
+    Attributes:
+        id: The order's id, as text.
+        ref_id: The id the library sent with the order, as text.
+        account_id: The id of the crypto account the order is in, as text.
+        currency_pair_id: The id of the order's currency pair, as text: a
+            ``CurrencyPair``'s ``id``.
+        side: The order's side, as text: ``"buy"`` or ``"sell"``.
+        type: The order's type, as text: ``"market"`` or ``"limit"``.
+        state: The order's state, as text, such as ``"unconfirmed"`` or ``"filled"``.
+        time_in_force: The order's time in force, as text, such as ``"gtc"``.
+        price: The order's price, an exact ``Decimal``.
+        quantity: The quantity ordered, an exact ``Decimal``.
+        cumulative_quantity: The quantity filled so far, an exact ``Decimal``.
+        created_at: When the order was placed, a timezone-aware timestamp.
+        updated_at: When the order last changed, a timezone-aware timestamp.
+    """
+
+    id: str | None = text_field()
+    ref_id: str | None = text_field()
+    account_id: str | None = text_field()
+    currency_pair_id: str | None = text_field()
+    side: str | None = text_field()
+    type: str | None = text_field()
+    state: str | None = text_field()
+    time_in_force: str | None = text_field()
+    price: Decimal | None = number_field()
+    quantity: Decimal | None = number_field()
+    cumulative_quantity: Decimal | None = number_field()
     created_at: datetime | None = timestamp_field()
     updated_at: datetime | None = timestamp_field()

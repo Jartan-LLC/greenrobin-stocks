@@ -1,0 +1,15 @@
+{
+  "ask_price": "0.05555555",
+  "ask_source": "1111111X1XXXXX1X1111X11XX11111X1X111XX11XXX11X1XX1X1XX111111X111",
+  "bid_price": "0.05555555",
+  "bid_source": "1XX11XX11XX1X111XX1111X11X11111111111XX1111X111111X11XX111X11111",
+  "mark_price": "0.05555555",
+  "high_price": "0.05555555",
+  "low_price": "0.05555555",
+  "open_price": "0.0555555",
+  "symbol": "xxxxxxx",
+  "id": "deba27de-ac85-5a3f-8502-a68b9e5cd921",
+  "volume": "0",
+  "updated_at": "2026-01-02T03:04:05.000Z",
+  "routing_group": "xxxxxx"
+}

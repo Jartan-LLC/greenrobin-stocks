@@ -1,0 +1,214 @@
+"""The crypto order placement routine and its parts, shared by every order method.
+
+:func:`place_order` sends, in this order and each only if no refusal stopped it: the
+crypto account read, the currency pairs read, the quote read for the pair (market orders
+only) and one POST of the order. Every part is its own function: the checks in
+``order_checks``, the price and quantity computation, the body and the POST. None catches,
+logs, retries or remembers; the POST goes out once.
+"""
+
+import uuid
+from decimal import Decimal
+
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._crypto.arithmetic import (
+    by_dollar_quantity,
+    round_down,
+    round_up,
+    shortest,
+)
+from greenrobin_stocks._crypto.models import CryptoOrder
+from greenrobin_stocks._crypto.order_checks import (
+    CheckedOrder,
+    PairTerms,
+    account_id_of,
+    check_on_increment,
+    check_order,
+    pair_terms,
+    quote_price,
+)
+from greenrobin_stocks._crypto.order_errors import ROUNDS_TO_ZERO, UnusableCryptoDataError
+from greenrobin_stocks._crypto.reads import read_account, read_pair_by_symbol, read_quote_by_id
+from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.numeric_input import plain_decimal
+from greenrobin_stocks._request import JSONValue, request
+
+ORDERS_URL = "https://nummus.robinhood.com/orders/"
+
+
+def check_caller_increments(checked: CheckedOrder, terms: PairTerms) -> None:
+    """Refuse a caller's limit price or quantity off the pair's increment; never round it.
+
+    A dollar amount isn't checked: only the quantity computed from it is sent.
+
+    Raises:
+        ValueError: The limit price isn't a multiple of the price increment, or a quantity
+            isn't a multiple of the quantity step.
+    """
+    if checked.limit_price is not None:
+        check_on_increment(
+            checked.limit_price, terms.price_increment, name="limit_price", label="price increment"
+        )
+    if checked.amount_in == "quantity":
+        check_on_increment(
+            checked.amount, terms.quantity_step, name=checked.amount_name, label="quantity step"
+        )
+
+
+def order_price(checked: CheckedOrder, terms: PairTerms, quote_value: Decimal | None) -> Decimal:
+    """Return the price sent: the limit price, or the market price from the quote.
+
+    A market buy sends the ask rounded up to the price increment and a market sell the bid
+    rounded down, so the price sent never makes the order stricter than the quote.
+
+    Args:
+        checked: The checked order.
+        terms: The pair's checked terms.
+        quote_value: The ask (buy) or bid (sell) as read; ``None`` for a limit order,
+            which reads no quote.
+
+    Raises:
+        UnusableCryptoDataError: A market sell's bid rounds down to zero.
+        ValueError: A market order given no quote price, a library defect.
+    """
+    if checked.limit_price is not None:
+        return checked.limit_price
+    if quote_value is None:
+        raise ValueError("a market order's price needs its quote price")
+    if checked.side == "buy":
+        return round_up(quote_value, terms.price_increment)
+    price = round_down(quote_value, terms.price_increment)
+    if not price:
+        raise UnusableCryptoDataError(
+            symbol=checked.symbol,
+            pair_id=terms.pair_id,
+            field="CryptoQuote.bid_price",
+            reason=ROUNDS_TO_ZERO,
+        )
+    return price
+
+
+def order_quantity(
+    checked: CheckedOrder, terms: PairTerms, price: Decimal, quote_value: Decimal | None
+) -> Decimal:
+    """Return the quantity sent: the caller's, or the by-dollar quantity.
+
+    A by-dollar quantity is the amount at the reference price, rounded up to the quantity
+    step: the limit price for a limit order, the ask as read for a market buy, and the
+    price sent for a market sell, the lower of the quote and the price sent in each case.
+
+    Args:
+        checked: The checked order.
+        terms: The pair's checked terms.
+        price: The price sent.
+        quote_value: The ask (buy) or bid (sell) as read; ``None`` for a limit order.
+
+    Raises:
+        ValueError: A market buy by dollar amount given no quote price, a library defect.
+    """
+    if checked.amount_in == "quantity":
+        return checked.amount
+    reference = price
+    if checked.limit_price is None and checked.side == "buy":
+        if quote_value is None:
+            raise ValueError("a market buy's quantity needs its quote price")
+        reference = quote_value
+    return by_dollar_quantity(checked.amount, reference, terms.quantity_step)
+
+
+def order_body(  # noqa: PLR0913 -- the body's keys, each passed by name
+    *,
+    account_id: str,
+    pair_id: str,
+    price: str,
+    quantity: str,
+    side: str,
+    time_in_force: str,
+    order_type: str,
+) -> dict[str, JSONValue]:
+    """Return the order's JSON body, with a fresh ``ref_id``."""
+    return {
+        "account_id": account_id,
+        "currency_pair_id": pair_id,
+        "price": price,
+        "quantity": quantity,
+        "ref_id": str(uuid.uuid4()),
+        "side": side,
+        "time_in_force": time_in_force,
+        "type": order_type,
+    }
+
+
+def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[CryptoOrder | None]:
+    """POST the order once and read Robinhood's reply; ``None`` for a reply with no body."""
+    reply = yield from request(state, "POST", ORDERS_URL, json=body)
+    return None if reply is None else build(CryptoOrder, reply)
+
+
+def place_order(  # noqa: PLR0913 -- the order's arguments and its method's fixed choices
+    state: ClientState,
+    symbol: object,
+    amount: object,
+    side: object,
+    *,
+    amount_name: str,
+    amount_in: object,
+    limit_price: object,
+    limit_required: bool,
+    time_in_force: object,
+) -> Routine[CryptoOrder | None]:
+    """Place one crypto order: check, read the account, pair and (market) quote, then POST.
+
+    Args:
+        state: The client's state.
+        symbol: The symbol, as the caller gave it.
+        amount: The quantity or dollar amount, as given.
+        side: The side, as given.
+        amount_name: The amount's argument name in the method called.
+        amount_in: ``"quantity"`` or ``"price"``, as given or fixed by the method.
+        limit_price: The limit price, as given; ``None`` for a market order.
+        limit_required: Whether the method requires a limit price.
+        time_in_force: The time in force, as given.
+
+    Returns:
+        Robinhood's reply as a ``CryptoOrder``, or ``None`` for a reply with no body.
+    """
+    checked = check_order(
+        symbol,
+        amount,
+        side,
+        amount_name=amount_name,
+        amount_in=amount_in,
+        limit_price=limit_price,
+        limit_required=limit_required,
+        time_in_force=time_in_force,
+    )
+    account = yield from read_account(state)
+    account_id = account_id_of(account, checked.symbol)
+    pair = yield from read_pair_by_symbol(state, checked.symbol)
+    terms = pair_terms(pair, checked.symbol)
+    check_caller_increments(checked, terms)
+    quote_value = None
+    if checked.limit_price is None:
+        quote = yield from read_quote_by_id(state, terms.pair_id)
+        quote_value = quote_price(
+            quote, side=checked.side, symbol=checked.symbol, pair_id=terms.pair_id
+        )
+    price = order_price(checked, terms, quote_value)
+    quantity = order_quantity(checked, terms, price, quote_value)
+    body = order_body(
+        account_id=account_id,
+        pair_id=terms.pair_id,
+        price=_written(price, computed=checked.limit_price is None),
+        quantity=_written(quantity, computed=checked.amount_in == "price"),
+        side=checked.side,
+        time_in_force=checked.time_in_force,
+        order_type="market" if checked.limit_price is None else "limit",
+    )
+    return (yield from post_order(state, body))
+
+
+def _written(value: Decimal, *, computed: bool) -> str:
+    # A caller's value keeps its digits, trailing zeros included; a computed one, which
+    # carries the increments' places, goes in its shortest form, the same number.
+    return plain_decimal(shortest(value) if computed else value)
