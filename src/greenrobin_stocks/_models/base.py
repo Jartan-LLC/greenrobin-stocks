@@ -15,6 +15,8 @@ from greenrobin_stocks._models.model import declared_fields as declared_fields
 from greenrobin_stocks._models.model import model_field as model_field
 from greenrobin_stocks._models.model import model_list_field as model_list_field
 from greenrobin_stocks._models.model import text_field as text_field
+from greenrobin_stocks._models.number_fields import count_field as count_field
+from greenrobin_stocks._models.number_fields import number_field as number_field
 from greenrobin_stocks._models.value_fields import boolean_field as boolean_field
 from greenrobin_stocks._models.value_fields import converted_field as converted_field
 from greenrobin_stocks._models.value_fields import date_field as date_field

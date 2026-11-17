@@ -1,0 +1,97 @@
+"""The number and count kinds: exact ``Decimal`` numbers and whole ``int`` counts.
+
+A number reads every digit Robinhood wrote, whatever the caller's decimal context: no
+conversion here rounds, traps or signals under it, and a value that isn't finite is refused
+whether or not the context raised for it.
+"""
+
+import re
+from decimal import Decimal
+
+from greenrobin_stocks._models.model import FieldKind, kind_field
+
+# ASCII digits only: Decimal alone also reads "1_000", " 5 " and non-ASCII digits.
+_NUMBER_PATTERN = re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?")
+
+
+def _read_number(value: object) -> Decimal:
+    if isinstance(value, Decimal):
+        number = value
+    elif isinstance(value, bool):
+        raise TypeError
+    elif isinstance(value, int):
+        number = Decimal(value)
+    elif isinstance(value, float):
+        # The float's shortest repr is the number as written, not its binary value.
+        number = Decimal(repr(value))
+    elif isinstance(value, str):
+        if _NUMBER_PATTERN.fullmatch(value) is None:
+            raise ValueError
+        number = Decimal(value)
+    else:
+        raise TypeError
+    # NaN and infinities as sent, and a NaN a context with InvalidOperation untrapped returns.
+    if not number.is_finite():
+        raise ValueError
+    return number
+
+
+def _read_count(value: object) -> int:
+    number = _read_number(value)
+    # int() and == are exact; % and quantize would raise under a small precision.
+    count = int(number)
+    if number != count:
+        raise ValueError
+    return count
+
+
+_NUMBER = FieldKind("a decimal number", _read_number)
+_COUNT = FieldKind("a whole number", _read_count)
+
+
+def number_field() -> Decimal | None:
+    """Declare a number field, read as an exact ``Decimal`` with every digit as written.
+
+    Reads a decimal string (``"123.4500"``, ``"-0.38"``, ``"1E-7"``), an ``int``, a finite
+    ``float`` through its written decimal form (``0.1`` reads ``Decimal("0.1")``, never the
+    float's binary value) or a finite ``Decimal``, kept as is. Anything else can't be read
+    (``expected a decimal number``): a malformed string (``"1,000"``, ``" 5 "``), ``NaN``
+    or an infinity, a boolean, an object or a list.
+
+    Example:
+        >>> from decimal import Decimal
+        >>> from greenrobin_stocks._models.base import Model, build, number_field
+        >>> class Quote(Model):
+        ...     bid: Decimal | None = number_field()
+        ...     ask: Decimal | None = number_field()
+        >>> quote = build(Quote, {"bid": "123.4500", "ask": 0.1})
+        >>> quote.bid
+        Decimal('123.4500')
+        >>> quote.ask
+        Decimal('0.1')
+
+    Returns:
+        The field's declaration, for a class attribute annotated ``Decimal | None``.
+    """
+    return kind_field(_NUMBER)
+
+
+def count_field() -> int | None:
+    """Declare a count field, such as a volume, read as a whole ``int``.
+
+    Reads what ``number_field`` reads, when its value is integral: ``"1234.000000"``,
+    ``1234.0`` and ``Decimal("1234.00")`` all read ``1234``. A fractional part
+    (``"1234.5"``) or any value ``number_field`` refuses can't be read
+    (``expected a whole number``).
+
+    Example:
+        >>> from greenrobin_stocks._models.base import Model, build, count_field
+        >>> class Volume(Model):
+        ...     volume: int | None = count_field()
+        >>> build(Volume, {"volume": "1234.000000"}).volume
+        1234
+
+    Returns:
+        The field's declaration, for a class attribute annotated ``int | None``.
+    """
+    return kind_field(_COUNT)
