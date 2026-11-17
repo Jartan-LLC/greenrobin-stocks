@@ -45,6 +45,7 @@ PRIVATE_NAMES = (
     "quotes_for_ids",
     "latest_price_for_symbol",
     "select_price",
+    "symbol_by_url",
 )
 EXPORTS = (
     "StockInstrument",

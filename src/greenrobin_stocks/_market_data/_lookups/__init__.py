@@ -35,6 +35,7 @@ from greenrobin_stocks._market_data._lookups.instruments import (
 from greenrobin_stocks._market_data._lookups.instruments import (
     instruments_for_urls as instruments_for_urls,
 )
+from greenrobin_stocks._market_data._lookups.instruments import symbol_by_url as symbol_by_url
 from greenrobin_stocks._market_data._lookups.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._market_data._lookups.methods import SyncMethods as SyncMethods
 from greenrobin_stocks._market_data._lookups.models import Pricebook as Pricebook

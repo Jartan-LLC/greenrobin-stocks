@@ -104,6 +104,9 @@ from greenrobin_stocks._market_data._lookups import (
 from greenrobin_stocks._market_data._lookups import (
     select_price as select_price,
 )
+from greenrobin_stocks._market_data._lookups import (
+    symbol_by_url as symbol_by_url,
+)
 from greenrobin_stocks._market_data._markets import *  # noqa: F403
 
 __all__: list[str] = []
