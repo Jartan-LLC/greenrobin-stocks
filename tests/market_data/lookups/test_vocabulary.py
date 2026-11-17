@@ -1,0 +1,321 @@
+"""The shared lookup vocabulary: markers, exceptions, input rules, URL and id checks, assembly."""
+
+import dataclasses
+from collections.abc import Iterator, Mapping
+from typing import Any
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import GreenrobinStocksError
+from greenrobin_stocks._market_data import (
+    IncompleteResponseError,
+    InstrumentRef,
+    NotFound,
+    UnknownSymbol,
+    UnknownSymbolError,
+    assemble,
+    check_instrument_id,
+    check_instrument_url,
+    is_robinhood_url,
+    normalize_symbol,
+    normalize_symbols,
+)
+from tests.market_data.lookups.fixtures import AAPL_ID, AAPL_URL, API, INSTRUMENTS
+
+pytestmark = pytest.mark.unit
+
+# "story-pagination" AC-002-4: refused, and AC-002-4b: followed.
+REFUSED_HOSTS = [
+    "http://api.robinhood.com/",
+    "https://example.com/",
+    "https://robinhood.com.example.com/",
+    "https://evilrobinhood.com/",
+    "https://api.robinhood.com@example.com/",
+]
+ACCEPTED_HOSTS = [
+    "https://robinhood.com/",
+    "https://api.robinhood.com/",
+    "https://nummus.robinhood.com/",
+]
+INSTRUMENT_PATH = f"instruments/{AAPL_ID}/"
+
+HOST_RULE = "url must be an https URL on robinhood.com or a subdomain"
+PATH_RULE = "url must have the path /instruments/<id>/"
+QUERY_RULE = "url must have no query or fragment"
+ID_RULE = r"stock_id must be an instrument id \(8-4-4-4-12 hexadecimal digits\)"
+
+
+# Markers
+
+
+def test_an_unknown_symbol_is_a_frozen_value_naming_its_symbol():
+    marker = UnknownSymbol("ZZZZ")
+
+    assert marker == UnknownSymbol("ZZZZ")
+    assert marker != UnknownSymbol("YYYY")
+    assert hash(marker) == hash(UnknownSymbol("ZZZZ"))
+    assert repr(marker) == "UnknownSymbol(symbol='ZZZZ')"
+    assert not hasattr(marker, "raw")
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        marker.symbol = "YYYY"  # pyright: ignore[reportAttributeAccessIssue] -- proving it frozen
+
+
+def test_not_found_and_instrument_ref_are_frozen_with_the_contract_fields():
+    assert [f.name for f in dataclasses.fields(NotFound)] == ["value"]
+    assert [f.name for f in dataclasses.fields(InstrumentRef)] == ["symbol", "id", "url"]
+    ref = InstrumentRef(symbol="AAPL", id=AAPL_ID, url=AAPL_URL)
+    assert ref == InstrumentRef("AAPL", AAPL_ID, AAPL_URL)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        NotFound(AAPL_ID).value = "x"  # pyright: ignore[reportAttributeAccessIssue] -- proving it frozen
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        ref.id = "x"  # pyright: ignore[reportAttributeAccessIssue] -- proving it frozen
+
+
+# Exceptions
+
+
+def test_unknown_symbol_error_carries_and_names_the_symbol():
+    error = UnknownSymbolError("ZZZZ")
+
+    assert isinstance(error, GreenrobinStocksError)
+    assert error.symbol == "ZZZZ"
+    assert error.args == ("Robinhood doesn't know the symbol 'ZZZZ'",)
+
+
+def test_incomplete_response_error_names_the_field_and_the_subject():
+    error = IncompleteResponseError("ask_price", subject="AAPL")
+
+    assert isinstance(error, GreenrobinStocksError)
+    assert (error.field, error.subject) == ("ask_price", "AAPL")
+    assert error.args == ("Robinhood's answer for 'AAPL' has no ask_price",)
+
+
+def test_incomplete_response_error_without_a_subject_names_the_whole_answer():
+    error = IncompleteResponseError("results")
+
+    assert (error.field, error.subject) == ("results", None)
+    assert error.args == ("Robinhood's answer has no results",)
+
+
+# Input rules (AC-001-1d, AC-001-1e)
+
+
+def generated() -> Iterator[str]:
+    yield "msft"
+    yield " aapl"
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        ("aapl", ["AAPL"]),
+        ([" aapl ", "AAPL", "msft"], ["AAPL", "MSFT"]),
+        (generated(), ["MSFT", "AAPL"]),
+        ([], []),
+        ((), []),
+    ],
+    ids=["str", "list", "generator", "empty-list", "empty-tuple"],
+)
+def test_symbols_are_trimmed_upper_cased_and_taken_once_in_first_asked_order(
+    given: object, expected: list[str]
+):
+    assert normalize_symbols(given) == expected
+
+
+@pytest.mark.parametrize(
+    ("given", "error", "message"),
+    [
+        (42, TypeError, "input_symbols must be a str or an iterable of str, not int"),
+        (["AAPL", 42], TypeError, r"input_symbols\[1\] must be a str, not int"),
+        ([None], TypeError, r"input_symbols\[0\] must be a str, not NoneType"),
+        (["AAPL", "  "], ValueError, r"input_symbols\[1\] is empty after trimming"),
+        ("  ", ValueError, "input_symbols is empty after trimming"),
+    ],
+)
+def test_a_bad_symbol_input_is_refused_naming_the_item(
+    given: object, error: type[Exception], message: str
+):
+    with pytest.raises(error, match=f"^{message}$"):
+        normalize_symbols(given)
+
+
+def test_one_symbol_is_trimmed_and_upper_cased():
+    assert normalize_symbol(" aapl ") == "AAPL"
+
+
+@pytest.mark.parametrize(
+    ("given", "error", "message"),
+    [(42, TypeError, "symbol must be a str, not int"), ("  ", ValueError, "symbol is empty")],
+)
+def test_a_bad_symbol_is_refused_naming_the_argument(
+    given: object, error: type[Exception], message: str
+):
+    with pytest.raises(error, match=f"^{message}"):
+        normalize_symbol(given)
+    with pytest.raises(error, match=f"^{message.replace('symbol', 'ticker', 1)}"):
+        normalize_symbol(given, argument="ticker")
+
+
+# The Robinhood host rule
+
+
+@pytest.mark.parametrize("origin", REFUSED_HOSTS)
+def test_a_link_off_robinhoods_https_hosts_is_refused(origin: str):
+    assert not is_robinhood_url(httpx2.URL(f"{origin}path/?cursor=c"))
+
+
+@pytest.mark.parametrize("origin", ACCEPTED_HOSTS)
+def test_a_link_on_robinhoods_https_hosts_is_accepted(origin: str):
+    assert is_robinhood_url(httpx2.URL(f"{origin}path/?cursor=c"))
+
+
+# Instrument URLs (AC-001-4c)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [AAPL_URL, f"{INSTRUMENTS}{AAPL_ID.upper()}/", f"{INSTRUMENTS}{AAPL_ID}"],
+    ids=["fixture", "upper-case-id", "no-trailing-slash"],
+)
+def test_an_instrument_url_on_a_robinhood_host_is_returned_as_given(url: str):
+    assert check_instrument_url(url) == url
+
+
+def test_a_url_that_is_not_a_str_is_refused():
+    with pytest.raises(TypeError, match=r"^url must be a str, not NoneType$"):
+        check_instrument_url(None)
+
+
+@pytest.mark.parametrize("origin", REFUSED_HOSTS)
+def test_an_instrument_url_off_robinhoods_https_hosts_is_refused(origin: str):
+    with pytest.raises(ValueError, match=f"^{HOST_RULE}$"):
+        check_instrument_url(f"{origin}{INSTRUMENT_PATH}")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        f"{API}/quotes/{AAPL_ID}/",
+        INSTRUMENTS,
+        f"{INSTRUMENTS}not-an-id/",
+        f"{AAPL_URL}splits/",
+    ],
+    ids=["quotes-path", "no-id", "not-an-id", "below-the-instrument"],
+)
+def test_a_url_without_an_instrument_path_is_refused(url: str):
+    with pytest.raises(ValueError, match=f"^{PATH_RULE}$"):
+        check_instrument_url(url)
+
+
+@pytest.mark.parametrize(
+    "url", [f"{AAPL_URL}?secret=1", f"{AAPL_URL}#part"], ids=["query", "fragment"]
+)
+def test_a_url_with_a_query_or_fragment_is_refused_without_naming_it(url: str):
+    with pytest.raises(ValueError, match=f"^{QUERY_RULE}$") as raised:
+        check_instrument_url(url)
+    assert "secret" not in str(raised.value)
+
+
+def test_an_unparsable_url_is_refused_unchained():
+    with pytest.raises(ValueError, match=r"^url is not a valid URL$") as raised:
+        check_instrument_url("https://api.robinhood.com:abc/instruments/")
+    assert raised.value.__cause__ is None
+    assert raised.value.__context__ is None
+
+
+def test_the_url_check_names_the_argument_it_is_given():
+    with pytest.raises(ValueError, match=r"^urls\[2\] must have the path"):
+        check_instrument_url(INSTRUMENTS, argument="urls[2]")
+
+
+# Instrument ids (AC-002-2b)
+
+
+def test_an_instrument_id_is_lower_cased():
+    assert check_instrument_id(AAPL_ID.upper(), argument="stock_id") == AAPL_ID
+
+
+@pytest.mark.parametrize(
+    ("value", "error"),
+    [
+        (42, TypeError),
+        (AAPL_ID[:-1], ValueError),
+        (AAPL_ID[:-1] + "g", ValueError),
+        (AAPL_ID + "\n", ValueError),
+        ("", ValueError),
+        (AAPL_ID.replace("-", ""), ValueError),
+    ],
+    ids=["int", "short", "non-hex", "trailing-newline", "empty", "no-hyphens"],
+)
+def test_a_bad_instrument_id_is_refused_naming_the_argument(value: object, error: type[Exception]):
+    message = "^stock_id must be a str, not int$" if error is TypeError else f"^{ID_RULE}$"
+    with pytest.raises(error, match=message):
+        check_instrument_id(value, argument="stock_id")
+
+
+# Batched assembly (SD-5, SD-7)
+
+
+def by_symbol(item: Mapping[str, Any]) -> str | None:
+    value = item.get("symbol")
+    return value if isinstance(value, str) else None
+
+
+def built(item: Mapping[str, Any]) -> str:
+    return f"record:{item['symbol']}"
+
+
+def run(results: object, sent: list[str] | None = None, field: str = "symbol") -> list[object]:
+    return assemble(
+        sent or ["AAPL", "ZZZZ", "MSFT"],
+        results,
+        key=by_symbol,
+        build=built,
+        missing=UnknownSymbol,
+        field=field,
+    )
+
+
+def test_items_are_matched_by_key_not_position_and_a_null_item_gives_the_marker():
+    results = [{"symbol": "MSFT"}, None, {"symbol": "AAPL"}]
+
+    assert run(results) == ["record:AAPL", UnknownSymbol("ZZZZ"), "record:MSFT"]
+
+
+@pytest.mark.parametrize(
+    "results",
+    [[{"symbol": "AAPL"}, None], {"results": []}, None],
+    ids=["shorter", "not-a-list", "none"],
+)
+def test_a_results_value_that_is_not_a_list_as_long_as_sent_is_refused(results: object):
+    with pytest.raises(IncompleteResponseError) as raised:
+        run(results)
+    assert (raised.value.field, raised.value.subject) == ("results", None)
+
+
+@pytest.mark.parametrize(
+    "results",
+    [
+        [{"symbol": "AAPL"}, "MSFT", None],
+        [{"symbol": "AAPL"}, {"name": "x"}, None],
+        [{"symbol": "AAPL"}, {"symbol": "YYYY"}, None],
+        [{"symbol": "AAPL"}, {"symbol": "AAPL"}, None],
+    ],
+    ids=["not-an-object", "no-key", "key-not-sent", "repeated-key"],
+)
+def test_an_item_that_does_not_match_one_value_sent_is_refused_with_the_field(results: object):
+    with pytest.raises(IncompleteResponseError) as raised:
+        run(results, field="id")
+    assert (raised.value.field, raised.value.subject) == ("id", None)
+
+
+def test_a_build_error_propagates():
+    with pytest.raises(KeyError):
+        assemble(
+            ["AAPL"],
+            [{"symbol": "AAPL"}],
+            key=by_symbol,
+            build=lambda item: item["x"],
+            missing=UnknownSymbol,
+        )

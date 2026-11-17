@@ -1,0 +1,63 @@
+"""Instrument and quote lookups (CAP-006 Scope 1), and the vocabulary the slot shares.
+
+This sub-package holds the lookup methods of ``SyncMethods`` and ``AsyncMethods``, their
+models, and the names every lookup shares: the markers ``UnknownSymbol``, ``NotFound`` and
+``InstrumentRef``, the exceptions ``UnknownSymbolError`` and ``IncompleteResponseError``,
+the symbol input rules, the URL and id checks, the batched assembly, and the operations
+other areas call (I-006-001).
+
+``_company`` and ``_markets`` import these names from here; every other slot imports them
+from ``greenrobin_stocks._market_data``, which re-imports them. Only the classes in
+``__all__`` are exported from the package.
+"""
+
+# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
+# read as an explicit re-export.
+
+from greenrobin_stocks._market_data._lookups.assembly import assemble as assemble
+from greenrobin_stocks._market_data._lookups.checks import (
+    check_instrument_id as check_instrument_id,
+)
+from greenrobin_stocks._market_data._lookups.checks import (
+    check_instrument_url as check_instrument_url,
+)
+from greenrobin_stocks._market_data._lookups.checks import is_robinhood_url as is_robinhood_url
+from greenrobin_stocks._market_data._lookups.instruments import (
+    instrument_for_symbol as instrument_for_symbol,
+)
+from greenrobin_stocks._market_data._lookups.instruments import (
+    instrument_id_for_symbol as instrument_id_for_symbol,
+)
+from greenrobin_stocks._market_data._lookups.instruments import (
+    instruments_for_ids as instruments_for_ids,
+)
+from greenrobin_stocks._market_data._lookups.instruments import (
+    instruments_for_urls as instruments_for_urls,
+)
+from greenrobin_stocks._market_data._lookups.methods import AsyncMethods as AsyncMethods
+from greenrobin_stocks._market_data._lookups.methods import SyncMethods as SyncMethods
+from greenrobin_stocks._market_data._lookups.models import StockInstrument as StockInstrument
+from greenrobin_stocks._market_data._lookups.vocabulary import (
+    IncompleteResponseError as IncompleteResponseError,
+)
+from greenrobin_stocks._market_data._lookups.vocabulary import InstrumentRef as InstrumentRef
+from greenrobin_stocks._market_data._lookups.vocabulary import NotFound as NotFound
+from greenrobin_stocks._market_data._lookups.vocabulary import Symbols as Symbols
+from greenrobin_stocks._market_data._lookups.vocabulary import UnknownSymbol as UnknownSymbol
+from greenrobin_stocks._market_data._lookups.vocabulary import (
+    UnknownSymbolError as UnknownSymbolError,
+)
+from greenrobin_stocks._market_data._lookups.vocabulary import (
+    normalize_symbol as normalize_symbol,
+)
+from greenrobin_stocks._market_data._lookups.vocabulary import (
+    normalize_symbols as normalize_symbols,
+)
+
+# Ordered, not sorted: the models, then the marker, then the exceptions.
+__all__: list[str] = [  # noqa: RUF022
+    "StockInstrument",
+    "UnknownSymbol",
+    "UnknownSymbolError",
+    "IncompleteResponseError",
+]
