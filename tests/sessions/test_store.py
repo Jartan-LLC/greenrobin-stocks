@@ -1,0 +1,514 @@
+"""The session store: the file format, the private write, and the two-lock ``locked``.
+
+Files live in ``tmp_path``; tokens are synthetic. The routines run on both clients through
+the harness, on the suite mock (they send nothing) and a fake clock, so no lock test sleeps.
+The file-lock probes below lock the lock file through their own descriptor, independently
+of the store.
+"""
+
+import asyncio
+import contextlib
+import json
+import logging
+import os
+import stat
+import sys
+import threading
+from collections.abc import Generator
+from pathlib import Path
+
+import pytest
+
+import greenrobin_stocks
+from greenrobin_stocks._core import Routine, blocking, drivers, set_clock, wait
+from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions.settings import lock_name
+from greenrobin_stocks._sessions.state import SessionRecord
+from tests.conftest import HttpMock
+from tests.harness import FakeClock, HarnessRun, build_client
+
+pytestmark = pytest.mark.unit
+
+BEARER = "Bearer"
+ACCESS = "synthetic-access-1"
+REFRESH = "synthetic-refresh-1"
+DEVICE = "synthetic-device-1"
+
+posix_modes = pytest.mark.skipif(sys.platform == "win32", reason="POSIX file modes")
+
+FULL = SessionRecord(
+    token_type=BEARER,
+    access_token=ACCESS,
+    refresh_token=REFRESH,
+    device_token=DEVICE,
+    issued_at=1_700_000_000.5,
+    expires_in=86400,
+    scope="internal",
+)
+V3_FILE = {
+    "token_type": "Bearer",
+    "access_token": "synthetic-access-1",
+    "refresh_token": "synthetic-refresh-1",
+    "device_token": "synthetic-device-1",
+}
+
+
+def mode(path: Path) -> int:
+    return stat.S_IMODE(path.stat().st_mode)
+
+
+@contextlib.contextmanager
+def umask(value: int) -> Generator[None, None, None]:
+    previous = os.umask(value)
+    try:
+        yield
+    finally:
+        os.umask(previous)
+
+
+def lock_file(path: Path) -> Path:
+    return path.with_name(path.name + ".lock")
+
+
+if sys.platform == "win32":
+    import msvcrt
+
+    def probe_lock(fd: int) -> bool:
+        try:
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        except OSError:
+            return False
+        return True
+
+    def probe_unlock(fd: int) -> None:
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+
+else:
+    import fcntl
+
+    def probe_lock(fd: int) -> bool:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        return True
+
+    def probe_unlock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+
+
+def file_lock_free(path: Path) -> bool:
+    """Whether a fresh descriptor can take the session file's lock now."""
+    fd = os.open(lock_file(path), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        free = probe_lock(fd)
+        if free:
+            probe_unlock(fd)
+        return free
+    finally:
+        os.close(fd)
+
+
+def named_lock_held(path: Path) -> bool:
+    """Whether any driver's lock registry holds the named lock of ``path``."""
+    name = lock_name(path)
+    thread_lock = drivers._thread_locks.get(name)
+    if thread_lock is not None and thread_lock.locked():
+        return True
+    return any(locks[name].locked() for locks in drivers._loop_locks.values() if name in locks)
+
+
+# The file format (PD-4)
+
+
+def test_a_full_record_round_trips_with_its_keys_in_order():
+    data = store.encode(FULL)
+
+    assert list(json.loads(data.decode("utf-8"))) == [
+        "token_type",
+        "access_token",
+        "refresh_token",
+        "device_token",
+        "issued_at",
+        "expires_in",
+        "scope",
+    ]
+    assert store.decode(data) == FULL
+
+
+def test_absent_keys_are_not_written():
+    record = SessionRecord(
+        token_type=BEARER,
+        access_token=None,
+        refresh_token=REFRESH,
+        device_token=None,
+        issued_at=None,
+        expires_in=None,
+        scope=None,
+    )
+
+    assert json.loads(store.encode(record)) == {
+        "token_type": "Bearer",
+        "refresh_token": "synthetic-refresh-1",
+    }
+    assert store.decode(store.encode(record)) == record
+
+
+def test_a_3_4_16_file_decodes_with_unknown_age():
+    assert store.decode(json.dumps(V3_FILE).encode()) == SessionRecord(
+        token_type=BEARER,
+        access_token=ACCESS,
+        refresh_token=REFRESH,
+        device_token=DEVICE,
+        issued_at=None,
+        expires_in=None,
+        scope=None,
+    )
+
+
+def test_unknown_keys_are_ignored_and_one_token_is_enough():
+    data = json.dumps({"token_type": "Bearer", "access_token": "synthetic-access-1", "extra": 1})
+
+    record = store.decode(data.encode())
+
+    assert record is not None
+    assert (record.access_token, record.refresh_token) == ("synthetic-access-1", None)
+
+
+def test_an_integral_issue_time_is_kept():
+    record = store.decode(json.dumps({**V3_FILE, "issued_at": 1_700_000_000}).encode())
+
+    assert record is not None
+    assert record.issued_at == 1_700_000_000
+
+
+UNUSABLE: list[tuple[str, bytes]] = [
+    ("not-utf-8", b"\xff\xfe{}"),
+    ("not-json", b"not json"),
+    ("empty", b""),
+    ("array", b"[]"),
+    ("string", b'"Bearer"'),
+    ("null", b"null"),
+    *(
+        (name, json.dumps(payload).encode())
+        for name, payload in [
+            ("no-token-type", {k: v for k, v in V3_FILE.items() if k != "token_type"}),
+            ("empty-token-type", {**V3_FILE, "token_type": ""}),
+            ("token-type-not-str", {**V3_FILE, "token_type": 1}),
+            ("neither-token", {"token_type": "Bearer", "device_token": "synthetic-device-1"}),
+            ("both-tokens-empty", {**V3_FILE, "access_token": "", "refresh_token": ""}),
+            ("access-not-str", {**V3_FILE, "access_token": 7}),
+            ("refresh-not-str", {**V3_FILE, "refresh_token": ["synthetic"]}),
+            ("device-not-str", {**V3_FILE, "device_token": 7}),
+            ("issued-at-str", {**V3_FILE, "issued_at": "1700000000"}),
+            ("issued-at-bool", {**V3_FILE, "issued_at": True}),
+            ("expires-in-zero", {**V3_FILE, "expires_in": 0}),
+            ("expires-in-float", {**V3_FILE, "expires_in": 86400.0}),
+            ("expires-in-bool", {**V3_FILE, "expires_in": True}),
+            ("scope-not-str", {**V3_FILE, "scope": 1}),
+        ]
+    ),
+]
+
+
+@pytest.mark.parametrize("data", [data for _, data in UNUSABLE], ids=[n for n, _ in UNUSABLE])
+def test_an_unusable_file_decodes_to_none(data: bytes):
+    assert store.decode(data) is None
+
+
+# The private write and the directory rule (D-L7)
+
+
+def test_write_private_writes_the_bytes_and_replaces_the_file(tmp_path: Path):
+    target = tmp_path / "robinhood.session.json"
+    target.write_bytes(b"old")
+
+    store.write_private(target, b"new")
+
+    assert target.read_bytes() == b"new"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["robinhood.session.json"]
+
+
+@posix_modes
+@pytest.mark.parametrize("mask", [0o022, 0o000, 0o277], ids=["022", "000", "0277"])
+@pytest.mark.parametrize("before", [None, 0o644, 0o666], ids=["new", "0644", "0666"])
+def test_write_private_leaves_the_file_0600(tmp_path: Path, mask: int, before: int | None):
+    target = tmp_path / "robinhood.session.json"
+    if before is not None:
+        target.write_bytes(b"old")
+        target.chmod(before)
+
+    with umask(mask):
+        store.write_private(target, b"new")
+
+    assert mode(target) == 0o600
+    assert target.read_bytes() == b"new"
+
+
+@posix_modes
+@pytest.mark.parametrize("mask", [0o022, 0o277], ids=["022", "0277"])
+def test_created_directories_are_0700_and_the_existing_one_is_kept(tmp_path: Path, mask: int):
+    tmp_path.chmod(0o751)
+    target = tmp_path / "one" / "two" / "robinhood.session.json"
+
+    with umask(mask):
+        store.write_private(target, b"new")
+
+    assert mode(tmp_path / "one") == 0o700
+    assert mode(tmp_path / "one" / "two") == 0o700
+    assert mode(tmp_path) == 0o751
+    assert mode(target) == 0o600
+
+
+@posix_modes
+def test_an_existing_0755_directory_keeps_its_mode(tmp_path: Path):
+    directory = tmp_path / "shared"
+    directory.mkdir()
+    directory.chmod(0o755)
+
+    store.write_private(directory / "robinhood.session.json", b"new")
+
+    assert mode(directory) == 0o755
+
+
+def test_a_failed_write_leaves_no_temporary_file_and_the_old_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    target = tmp_path / "robinhood.session.json"
+    target.write_bytes(b"old")
+
+    def refuse(*_: object, **__: object) -> None:
+        raise OSError("synthetic replace failure")
+
+    monkeypatch.setattr(os, "replace", refuse)
+
+    with pytest.raises(OSError, match="synthetic replace failure"):
+        store.write_private(target, b"new")
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["robinhood.session.json"]
+    assert target.read_bytes() == b"old"
+
+
+# The routines, on both clients
+
+
+def save_load_delete(path: Path, record: SessionRecord) -> Routine[list[SessionRecord | None]]:
+    handle = yield from store.locked(path)
+    try:
+        absent = yield from store.load(path)
+        yield from store.save(path, record)
+        loaded = yield from store.load(path)
+        yield from store.delete(path)
+        deleted = yield from store.load(path)
+        yield from store.delete(path)
+    finally:
+        handle.release()
+    return [absent, loaded, deleted]
+
+
+def under_lock(path: Path) -> Routine[bool]:
+    handle = yield from store.locked(path)
+    try:
+        return not file_lock_free(path)
+    finally:
+        handle.release()
+
+
+def test_locked_save_load_delete_then_release(
+    logged_out_client: greenrobin_stocks.Client, harness_run: HarnessRun, tmp_path: Path
+):
+    path = tmp_path / "sessions" / "robinhood.session.json"
+
+    results = logged_out_client._run(save_load_delete(path, FULL))
+
+    assert results == [None, FULL, None]
+    assert not path.exists()
+    assert lock_file(path).exists()
+    assert not named_lock_held(path)
+    assert file_lock_free(path)
+    assert harness_run.clock.waits == []
+
+
+def test_the_file_lock_is_held_until_release(
+    logged_out_client: greenrobin_stocks.Client, tmp_path: Path
+):
+    path = tmp_path / "robinhood.session.json"
+
+    assert logged_out_client._run(under_lock(path)) is True
+    assert file_lock_free(path)
+
+
+@posix_modes
+def test_the_lock_file_is_0600(logged_out_client: greenrobin_stocks.Client, tmp_path: Path):
+    path = tmp_path / "robinhood.session.json"
+
+    with umask(0o277):
+        logged_out_client._run(under_lock(path))
+
+    assert mode(lock_file(path)) == 0o600
+
+
+def test_an_unusable_file_logs_once_without_its_content(
+    logged_out_client: greenrobin_stocks.Client, tmp_path: Path, caplog: pytest.LogCaptureFixture
+):
+    path = tmp_path / "robinhood.session.json"
+    planted = "planted-Content-7"
+    path.write_text(json.dumps({"token_type": "Bearer", "access_token": 7, "x": planted}))
+
+    def load_locked() -> Routine[SessionRecord | None]:
+        handle = yield from store.locked(path)
+        try:
+            return (yield from store.load(path))
+        finally:
+            handle.release()
+
+    with caplog.at_level(logging.DEBUG, logger="greenrobin_stocks"):
+        assert logged_out_client._run(load_locked()) is None
+
+    [record] = caplog.records
+    assert record.name == "greenrobin_stocks._sessions.store"
+    assert record.levelno == logging.INFO
+    assert str(path) in record.getMessage()
+    assert planted not in record.getMessage()
+    assert "access_token" not in record.getMessage()
+
+
+class ReleasingClock(FakeClock):
+    """A fake clock whose first wait releases a descriptor the test holds the lock on."""
+
+    def __init__(self, fd: int) -> None:
+        super().__init__()
+        self._fd = fd
+
+    def _advance(self, seconds: float) -> None:
+        if not self.waits:
+            probe_unlock(self._fd)
+        super()._advance(seconds)
+
+
+def test_a_held_file_lock_makes_locked_wait_then_proceed(
+    logged_out_client: greenrobin_stocks.Client, harness_run: HarnessRun, tmp_path: Path
+):
+    path = tmp_path / "robinhood.session.json"
+    fd = os.open(lock_file(path), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        assert probe_lock(fd)
+        clock = ReleasingClock(fd)
+        set_clock(harness_run.client._state, clock)
+
+        assert logged_out_client._run(under_lock(path)) is True
+    finally:
+        os.close(fd)
+
+    assert clock.waits == [store.LOCK_RETRY_SECONDS]
+    assert file_lock_free(path)
+
+
+def test_a_failed_acquisition_releases_the_named_lock(
+    logged_out_client: greenrobin_stocks.Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    path = tmp_path / "robinhood.session.json"
+
+    def refuse(_: int) -> bool:
+        raise OSError("synthetic lock failure")
+
+    monkeypatch.setattr(store, "_try_lock", refuse)
+
+    with pytest.raises(OSError, match="synthetic lock failure"):
+        logged_out_client._run(store.locked(path))
+    assert not named_lock_held(path)
+    assert file_lock_free(path)
+
+
+def holding_then(path: Path, step: Routine[None]) -> Routine[None]:
+    handle = yield from store.locked(path)
+    try:
+        yield from step
+    finally:
+        handle.release()
+
+
+def interrupt() -> None:
+    raise KeyboardInterrupt
+
+
+def test_release_runs_synchronously_when_a_sync_routine_is_closed(http: HttpMock, tmp_path: Path):
+    path = tmp_path / "robinhood.session.json"
+    client = build_client(greenrobin_stocks.Client, handler=http.handle, logged_in=False)
+
+    with pytest.raises(KeyboardInterrupt):
+        client._run(holding_then(path, blocking(interrupt)))
+    client.close()
+
+    assert not named_lock_held(path)
+    assert file_lock_free(path)
+
+
+class StuckClock(FakeClock):
+    """A fake clock whose awaitable wait never ends, and says when it has started."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.waiting = asyncio.Event()
+
+    async def asleep(self, seconds: float) -> None:
+        self.waiting.set()
+        await asyncio.Event().wait()
+
+
+def test_release_runs_synchronously_when_a_cancelled_task_closes_the_routine(
+    http: HttpMock, tmp_path: Path
+):
+    path = tmp_path / "robinhood.session.json"
+
+    async def scenario() -> None:
+        clock = StuckClock()
+        client = build_client(
+            greenrobin_stocks.AsyncClient, handler=http.handle, logged_in=False, clock=clock
+        )
+        task = asyncio.create_task(client._run(holding_then(path, wait(60))))
+        await clock.waiting.wait()
+        assert named_lock_held(path)
+        assert not file_lock_free(path)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        await client.close()
+
+    asyncio.run(scenario())
+
+    assert not named_lock_held(path)
+    assert file_lock_free(path)
+
+
+def test_an_abandoned_attempt_frees_the_file_lock_once_it_completes(
+    http: HttpMock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    path = tmp_path / "robinhood.session.json"
+    started, proceed, finished = threading.Event(), threading.Event(), threading.Event()
+    attempt = store._attempt
+
+    def blocked_attempt(lock_path: Path, holder: store.AttemptHolder) -> int | None:
+        started.set()
+        proceed.wait(10)
+        try:
+            return attempt(lock_path, holder)
+        finally:
+            finished.set()
+
+    monkeypatch.setattr(store, "_attempt", blocked_attempt)
+
+    async def scenario() -> None:
+        client = build_client(greenrobin_stocks.AsyncClient, handler=http.handle, logged_in=False)
+        task = asyncio.create_task(client._run(store.locked(path)))
+        assert await asyncio.to_thread(started.wait, 10)
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        proceed.set()
+        assert await asyncio.to_thread(finished.wait, 10)
+        await client.close()
+
+    asyncio.run(scenario())
+
+    assert not named_lock_held(path)
+    assert file_lock_free(path)

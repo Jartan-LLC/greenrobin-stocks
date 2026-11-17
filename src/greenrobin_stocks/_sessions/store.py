@@ -1,0 +1,356 @@
+"""The session store, the only code that touches the session file and its lock file.
+
+It also makes their directories.
+
+``write_private`` and ``make_private_dirs`` are plain blocking functions; ``locked``,
+``load``, ``save`` and ``delete`` are routines that do their file work through the blocking
+effect. The caller holds ``locked`` around every ``load``, ``save`` and ``delete``, and
+releases it in ``finally``.
+
+``locked`` takes two locks, in one order: the named lock, which serialises the clients of one
+kind in this process, then the file lock on ``<session file>.lock``, which serialises
+processes and a ``Client`` beside an ``AsyncClient``. Its handle releases both synchronously,
+because a routine closed on cancellation runs its ``finally`` where it can't yield an effect.
+"""
+
+import functools
+import json
+import logging
+import os
+import sys
+import tempfile
+import threading
+from collections.abc import Callable
+from pathlib import Path
+from typing import Final
+
+from greenrobin_stocks._core import LockHandle, Routine, blocking, lock, wait
+from greenrobin_stocks._sessions.settings import lock_name
+from greenrobin_stocks._sessions.state import SessionRecord
+
+if sys.platform == "win32":
+    import msvcrt
+
+    def _try_lock(fd: int) -> bool:
+        # The lock is on one byte; Windows' lock is mandatory for its bytes, and the lock
+        # file holds none the store reads.
+        try:
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        except PermissionError:
+            return False
+        return True
+
+    def _unlock(fd: int) -> None:
+        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+
+else:
+    import fcntl
+
+    def _try_lock(fd: int) -> bool:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return False
+        return True
+
+    def _unlock(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_UN)
+
+
+_logger = logging.getLogger(__name__)
+
+# The wait between two tries at a file lock another process or client holds, in seconds.
+LOCK_RETRY_SECONDS: Final = 0.1
+
+_PRIVATE_FILE: Final = 0o600
+_PRIVATE_DIRECTORY: Final = 0o700
+_STR_KEYS: Final = ("access_token", "refresh_token", "device_token", "scope")
+
+
+def encode(record: SessionRecord) -> bytes:
+    """Return the session file's content for ``record``: a JSON object of its present keys.
+
+    Args:
+        record: The session to store.
+
+    Returns:
+        The UTF-8 JSON bytes, keys in the record's order.
+    """
+    values = {
+        "token_type": record.token_type,
+        "access_token": record.access_token,
+        "refresh_token": record.refresh_token,
+        "device_token": record.device_token,
+        "issued_at": record.issued_at,
+        "expires_in": record.expires_in,
+        "scope": record.scope,
+    }
+    return json.dumps({key: value for key, value in values.items() if value is not None}).encode()
+
+
+def decode(data: bytes) -> SessionRecord | None:
+    """Read a session file's content, or ``None`` when it can't be used as a session.
+
+    A usable file is a UTF-8 JSON object with a non-empty ``token_type`` and at least one of
+    ``access_token`` and ``refresh_token``; every other key it holds has its type. A key that
+    is null, or an empty string, is absent. Unknown keys are ignored.
+
+    Args:
+        data: The file's bytes.
+
+    Returns:
+        The record, or ``None`` for an unusable file.
+    """
+    try:
+        payload: object = json.loads(data.decode("utf-8"))
+    except ValueError:  # UnicodeDecodeError and JSONDecodeError both are
+        return None
+    if not isinstance(payload, dict):
+        return None
+    found = {key: value for key, value in payload.items() if value not in (None, "")}  # pyright: ignore[reportUnknownVariableType]
+    return _record(found)  # pyright: ignore[reportUnknownArgumentType] -- every value is checked there
+
+
+def _record(found: dict[str, object]) -> SessionRecord | None:
+    token_type = found.get("token_type")
+    strings = {key: found.get(key) for key in _STR_KEYS}
+    issued_at = found.get("issued_at")
+    expires_in = found.get("expires_in")
+    if not isinstance(token_type, str) or not all(
+        value is None or isinstance(value, str) for value in strings.values()
+    ):
+        return None
+    if strings["access_token"] is None and strings["refresh_token"] is None:
+        return None
+    if issued_at is not None and (
+        isinstance(issued_at, bool) or not isinstance(issued_at, int | float)
+    ):
+        return None
+    if expires_in is not None and (
+        isinstance(expires_in, bool) or not isinstance(expires_in, int) or expires_in < 1
+    ):
+        return None
+    return SessionRecord(
+        token_type=token_type,
+        access_token=_text(strings["access_token"]),
+        refresh_token=_text(strings["refresh_token"]),
+        device_token=_text(strings["device_token"]),
+        issued_at=issued_at,
+        expires_in=expires_in,
+        scope=_text(strings["scope"]),
+    )
+
+
+def _text(value: object) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def make_private_dirs(directory: Path) -> None:
+    """Create ``directory`` and its missing parents, each ``0700``; leave existing ones as they are.
+
+    Each missing level is made alone and then set to ``0700`` explicitly, because a umask can
+    strip bits from the mode ``mkdir`` is given. A level another process creates meanwhile
+    counts as existing.
+
+    Args:
+        directory: The directory that must exist.
+    """
+    missing: list[Path] = []
+    level = directory
+    while not level.exists() and level.parent != level:
+        missing.append(level)
+        level = level.parent
+    for level in reversed(missing):
+        try:
+            level.mkdir(mode=_PRIVATE_DIRECTORY)
+        except FileExistsError:
+            continue
+        level.chmod(_PRIVATE_DIRECTORY)
+
+
+def write_private(path: Path, data: bytes) -> None:
+    """Replace the file at ``path`` whole with ``data``, leaving it ``0600``.
+
+    The directory rule of ``make_private_dirs`` applies to ``path``'s directory first. The
+    data goes to a new file in that directory, created exclusively and set to ``0600``, which
+    then replaces ``path``; a reader sees the old file or the new one, and the new file's
+    mode, whatever the old one's was. On any failure the new file is removed.
+
+    Args:
+        path: The file to write.
+        data: Its whole new content.
+    """
+    make_private_dirs(path.parent)
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    temporary = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as file:
+            temporary.chmod(_PRIVATE_FILE)
+            file.write(data)
+        temporary.replace(path)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
+class AttemptHolder:
+    """Where a file-lock attempt leaves the descriptor it locked, for the routine to claim.
+
+    An ``AsyncClient`` task cancelled while an attempt runs on a worker thread never receives
+    the attempt's result. The routine then abandons the holder, and the attempt, finding it
+    abandoned, unlocks and closes its own descriptor; a descriptor left unclaimed is released
+    by the abandoning routine. Without this, one cancellation would keep the file locked for
+    every sharer until the process exits.
+    """
+
+    def __init__(self) -> None:
+        """Start empty and not abandoned."""
+        self._guard = threading.Lock()
+        self._fd: int | None = None
+        self._abandoned = False
+
+    def offer(self, fd: int) -> bool:
+        """Leave the locked ``fd`` for the routine; False when it has abandoned the attempt."""
+        with self._guard:
+            if self._abandoned:
+                return False
+            self._fd = fd
+            return True
+
+    def claim(self) -> None:
+        """Take the offered descriptor over: the routine now owns it."""
+        with self._guard:
+            self._fd = None
+
+    def abandon(self) -> None:
+        """Give the attempt up, releasing a descriptor offered and never claimed."""
+        with self._guard:
+            self._abandoned = True
+            fd, self._fd = self._fd, None
+        if fd is not None:
+            _release_file_lock(fd)
+
+
+def _release_file_lock(fd: int) -> None:
+    try:
+        _unlock(fd)
+    finally:
+        os.close(fd)
+
+
+def _attempt(lock_file: Path, holder: AttemptHolder) -> int | None:
+    """Try the file lock once, on a new descriptor: the locked descriptor, or None if held."""
+    fd = os.open(lock_file, os.O_RDWR | os.O_CREAT, _PRIVATE_FILE)
+    try:
+        lock_file.chmod(_PRIVATE_FILE)
+        got = _try_lock(fd)
+    except BaseException:
+        os.close(fd)
+        raise
+    if not got:
+        os.close(fd)
+        return None
+    if not holder.offer(fd):
+        _release_file_lock(fd)
+        return None
+    return fd
+
+
+class _Held:
+    """Both locks of ``locked``, released together, synchronously, once."""
+
+    def __init__(self, fd: int, named: LockHandle) -> None:
+        self._fd = fd
+        self._named = named
+        self._released = False
+
+    def release(self) -> None:
+        if self._released:
+            return
+        self._released = True
+        try:
+            _release_file_lock(self._fd)
+        finally:
+            self._named.release()
+
+
+def _acquire_file_lock(lock_file: Path) -> Routine[int]:
+    holder = AttemptHolder()
+    try:
+        while True:
+            fd = yield from blocking(functools.partial(_attempt, lock_file, holder))
+            if fd is not None:
+                holder.claim()
+                return fd
+            yield from wait(LOCK_RETRY_SECONDS)
+    finally:
+        holder.abandon()
+
+
+def locked(path: Path) -> Routine[LockHandle]:
+    """Take the session file's two locks: the named lock, then the file lock.
+
+    Missing directories are created first, as ``make_private_dirs`` does. While another holds
+    the file lock, the routine waits ``LOCK_RETRY_SECONDS`` and tries again, with no bound.
+    If it fails or is closed after taking the named lock, it releases that lock first.
+
+    Args:
+        path: The session file's resolved path.
+
+    Returns:
+        A handle whose ``release()`` frees both locks at once; release it in ``finally``.
+    """
+    yield from blocking(functools.partial(make_private_dirs, path.parent))
+    named = yield from lock(lock_name(path))
+    try:
+        fd = yield from _acquire_file_lock(path.with_name(f"{path.name}.lock"))
+    except BaseException:
+        named.release()
+        raise
+    return _Held(fd, named)
+
+
+def _read(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def load(path: Path) -> Routine[SessionRecord | None]:
+    """Read the session file, under ``locked``.
+
+    Args:
+        path: The session file.
+
+    Returns:
+        Its record; ``None`` when it is absent, or unusable, which one INFO record says,
+        naming the file and none of its content.
+    """
+    data = yield from blocking(functools.partial(_read, path))
+    if data is None:
+        return None
+    record = decode(data)
+    if record is None:
+        _logger.info("The stored session in %s can't be used", path)
+    return record
+
+
+def save(path: Path, record: SessionRecord) -> Routine[None]:
+    """Write ``record`` to the session file with ``write_private``, under ``locked``.
+
+    Args:
+        path: The session file.
+        record: The session to store.
+    """
+    yield from blocking(functools.partial(write_private, path, encode(record)))
+
+
+def delete(path: Path) -> Routine[None]:
+    """Delete the session file, under ``locked``; an absent file is no change.
+
+    Args:
+        path: The session file.
+    """
+    remove: Callable[[], None] = functools.partial(path.unlink, missing_ok=True)
+    yield from blocking(remove)

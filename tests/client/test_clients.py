@@ -22,7 +22,7 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import _request
-from greenrobin_stocks._clients import AsyncClient, Client
+from greenrobin_stocks._clients import SLOTS, AsyncClient, Client
 from greenrobin_stocks._core import (
     DEFAULT_HEADERS,
     OMITTED,
@@ -491,6 +491,9 @@ def fresh_clients_module() -> ModuleType:
 
 
 def test_the_docstrings_are_completed_from_the_request_fragments(monkeypatch: pytest.MonkeyPatch):
+    # Only the request slot's fragments, so its section is the last one.
+    for slot in SLOTS:
+        monkeypatch.setattr(slot, "CLIENT_DOC", "")
     monkeypatch.setattr(_request, "TIMEOUT_DOC", " Defaults to 12 seconds.")
     monkeypatch.setattr(_request, "CLIENT_DOC", "Requests are bounded by the fragment.")
 

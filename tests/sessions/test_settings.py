@@ -1,0 +1,236 @@
+"""The five session settings, validated and resolved when a client is built (D-L7).
+
+Each case builds a real ``Client`` and ``AsyncClient`` through its constructor and reads the
+settings back from the client's ``SessionState``; no request is sent.
+"""
+
+import asyncio
+import os
+from pathlib import Path
+
+import pytest
+
+import greenrobin_stocks
+from greenrobin_stocks import _sessions
+from greenrobin_stocks._core import LockEffect
+from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions.settings import SessionSettings
+from greenrobin_stocks._sessions.state import SessionState
+
+pytestmark = pytest.mark.unit
+
+AnyClient = greenrobin_stocks.Client | greenrobin_stocks.AsyncClient
+ClientClass = type[AnyClient]
+CLIENTS = [greenrobin_stocks.Client, greenrobin_stocks.AsyncClient]
+SETTING_NAMES = ("session_path", "session_name", "store_session", "expires_in", "scope")
+
+
+class StrPath:
+    """An ``os.PathLike`` that is not a ``Path``."""
+
+    def __init__(self, path: str) -> None:
+        self._path = path
+
+    def __fspath__(self) -> str:
+        return self._path
+
+
+class BytesPath:
+    """An ``os.PathLike`` whose path is bytes."""
+
+    def __fspath__(self) -> bytes:
+        return b"synthetic-dir"
+
+
+def close(client: AnyClient) -> None:
+    if isinstance(client, greenrobin_stocks.AsyncClient):
+        asyncio.run(client.close())
+    else:
+        client.close()
+
+
+def built(cls: ClientClass, **settings: object) -> SessionState:
+    client = cls(**settings)  # pyright: ignore[reportArgumentType]
+    close(client)
+    return client._state.get(SessionState)
+
+
+def default_file() -> Path:
+    return Path(os.environ["HOME"]) / ".tokens" / "robinhood.session.json"
+
+
+# Defaults and accepted values
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("given", [{}, {"session_path": None}, {"session_path": ""}])
+def test_no_session_path_means_tokens_under_the_home_directory(
+    cls: ClientClass, given: dict[str, object]
+):
+    settings = built(cls, **given).settings
+
+    assert settings == SessionSettings(
+        session_file=default_file(),
+        store_session=True,
+        expires_in=86400,
+        scope="internal",
+        lock_name=f"greenrobin_stocks._sessions:{default_file()}",
+    )
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_home_directory_is_read_when_the_client_is_built(
+    cls: ClientClass, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    state = built(cls)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+
+    assert state.settings.session_file != tmp_path / ".tokens" / "robinhood.session.json"
+    assert built(cls).settings.session_file == tmp_path / ".tokens" / "robinhood.session.json"
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_without_a_home_directory_the_client_needs_a_session_path(
+    cls: ClientClass, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    def no_home() -> Path:
+        raise RuntimeError("Could not determine home directory.")
+
+    monkeypatch.setattr(Path, "home", no_home)
+
+    with pytest.raises(RuntimeError, match="home directory"):
+        built(cls, store_session=False)
+    assert built(cls, session_path=tmp_path, store_session=False).settings.session_file == (
+        tmp_path / "robinhood.session.json"
+    )
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("wrap", [str, Path, StrPath], ids=["str", "Path", "PathLike"])
+def test_an_absolute_session_path_names_the_directory(cls: ClientClass, wrap: type, tmp_path: Path):
+    settings = built(cls, session_path=wrap(str(tmp_path / "sessions"))).settings
+
+    assert settings.session_file == tmp_path / "sessions" / "robinhood.session.json"
+    assert settings.lock_name == f"greenrobin_stocks._sessions:{settings.session_file}"
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_a_relative_session_path_is_resolved_once_against_the_working_directory(
+    cls: ClientClass, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    (tmp_path / "work").mkdir()
+    monkeypatch.chdir(tmp_path / "work")
+
+    state = built(cls, session_path="a/../sessions")
+    monkeypatch.chdir(tmp_path)
+
+    assert state.settings.session_file == tmp_path / "work" / "sessions" / "robinhood.session.json"
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_a_tilde_is_not_expanded(cls: ClientClass, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.chdir(tmp_path)
+
+    settings = built(cls, session_path="~/sessions").settings
+
+    assert settings.session_file == tmp_path / "~" / "sessions" / "robinhood.session.json"
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_session_name_is_in_the_file_name(cls: ClientClass, tmp_path: Path):
+    settings = built(cls, session_path=tmp_path, session_name="-second").settings
+
+    assert settings.session_file == tmp_path / "robinhood-second.session.json"
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_each_other_setting_is_kept_as_passed(cls: ClientClass, tmp_path: Path):
+    settings = built(
+        cls, session_path=tmp_path, store_session=False, expires_in=1, scope="web_limited"
+    ).settings
+
+    assert (settings.store_session, settings.expires_in, settings.scope) == (
+        False,
+        1,
+        "web_limited",
+    )
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("age", [86400, 3600.5, None, -5, "x"])
+def test_keep_alive_age_is_kept_as_given(cls: ClientClass, age: object):
+    assert built(cls, keep_alive_age=age).keep_alive_age is age
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_lock_name_is_the_one_locked_takes_for_the_same_file(cls: ClientClass, tmp_path: Path):
+    settings = built(cls, session_path=tmp_path).settings
+    routine = store.locked(settings.session_file)
+
+    next(routine)  # the directory step; skipped, not performed
+    effect = routine.send(None)
+    routine.close()
+
+    assert isinstance(effect, LockEffect)
+    assert effect.name == settings.lock_name
+
+
+# Refused values: each raises when the client is built, naming the setting
+
+
+REFUSED: list[tuple[str, object, type[Exception]]] = [
+    ("session_path", 42, TypeError),
+    ("session_path", b"synthetic-dir", TypeError),
+    ("session_path", BytesPath(), TypeError),
+    ("session_path", ["synthetic-dir"], TypeError),
+    ("session_name", None, TypeError),
+    ("session_name", 1, TypeError),
+    ("store_session", 1, TypeError),
+    ("store_session", "yes", TypeError),
+    ("store_session", None, TypeError),
+    ("expires_in", True, TypeError),
+    ("expires_in", "86400", TypeError),
+    ("expires_in", 1.5, TypeError),
+    ("expires_in", None, TypeError),
+    ("expires_in", 0, ValueError),
+    ("expires_in", -1, ValueError),
+    ("scope", None, TypeError),
+    ("scope", 1, TypeError),
+]
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize(
+    ("setting", "value", "error"),
+    REFUSED,
+    ids=[f"{setting}-{value!r}" for setting, value, _ in REFUSED],
+)
+def test_a_refused_setting_raises_naming_it(
+    cls: ClientClass, setting: str, value: object, error: type[Exception], tmp_path: Path
+):
+    settings: dict[str, object] = {"session_path": tmp_path, setting: value}
+
+    with pytest.raises(error, match=rf"^{setting} ") as excinfo:
+        cls(**settings)  # pyright: ignore[reportArgumentType]
+
+    assert type(excinfo.value) is error
+    for other in SETTING_NAMES:
+        if other != setting:
+            assert other not in str(excinfo.value)
+
+
+# The settings' documentation
+
+
+def test_client_doc_names_each_of_the_five_settings():
+    assert _sessions.CLIENT_DOC
+    for name in SETTING_NAMES:
+        assert f"``{name}``" in _sessions.CLIENT_DOC, name
+    assert "robinhood<session_name>.session.json" in _sessions.CLIENT_DOC
+    assert "~/.tokens" in _sessions.CLIENT_DOC
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_client_doc_is_in_both_class_docstrings(cls: ClientClass):
+    assert _sessions.CLIENT_DOC in (cls.__doc__ or "")
