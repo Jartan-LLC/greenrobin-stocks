@@ -1,0 +1,214 @@
+"""RD-5 and RD-6: the pure dividend rules holdings calls, and exact figures in any context.
+
+The pure routines run directly on built models. The public cases set the caller's decimal
+precision to 2 and prove, with a control routine run through each client's ``_run``, that
+the hostile context reached the routine on both drivers.
+"""
+
+import decimal
+from collections.abc import Iterator
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from greenrobin_stocks import Client, Dividend, UnreadableFieldError
+from greenrobin_stocks._accounts._records import (
+    dividends_of_account,
+    summarize_dividends,
+    total_dividends,
+)
+from greenrobin_stocks._accounts._records.figures import exact_sum, written
+from greenrobin_stocks._core import Routine
+from greenrobin_stocks._models.base import build
+from tests.accounts.records.support import (
+    ABSENT,
+    ACCOUNTS,
+    DIVIDENDS,
+    FIRST,
+    PORTFOLIOS,
+    SECOND,
+    account_url,
+    answer_listing,
+    answer_pages,
+    default_last,
+    dividends,
+    edited,
+    four_state_dividends,
+    portfolio,
+    two_account_dividends,
+)
+from tests.conftest import HttpMock
+
+pytestmark = pytest.mark.unit
+
+UNATTRIBUTABLE = r"^Dividend\.account: expected an account URL$"
+
+
+def models(entries: list[dict[str, Any]]) -> list[Dividend]:
+    return [build(Dividend, entry) for entry in entries]
+
+
+def ids(result: list[Dividend]) -> list[str | None]:
+    return [dividend.id for dividend in result]
+
+
+# dividends_of_account
+
+
+def test_narrowing_keeps_that_accounts_dividends_in_order():
+    first, second, third = two_account_dividends()
+
+    assert ids(dividends_of_account(models([first, second, third]), FIRST)) == [
+        first["id"],
+        second["id"],
+    ]
+    assert ids(dividends_of_account(models([first, second, third]), SECOND)) == [third["id"]]
+
+
+def test_narrowing_matches_an_account_url_without_its_trailing_slash():
+    entry = edited(dividends()[0], account=f"{ACCOUNTS}{FIRST}")
+
+    assert ids(dividends_of_account(models([entry]), FIRST)) == [entry["id"]]
+
+
+@pytest.mark.parametrize(
+    "account",
+    [
+        pytest.param(ABSENT, id="absent"),
+        pytest.param(None, id="null"),
+        pytest.param(f"https://api.robinhood.com/x/{FIRST}/", id="other-path"),
+        pytest.param(f"{ACCOUNTS}{FIRST}/extra/", id="longer-path"),
+        pytest.param("https://api.robinhood.com:abc/accounts/1/", id="unparsable"),
+    ],
+)
+def test_an_unattributable_dividend_raises_when_narrowing_with_no_chain(account: object):
+    first, second, _ = dividends()
+    entries = [first, edited(second, account=account)]
+
+    with pytest.raises(UnreadableFieldError, match=UNATTRIBUTABLE) as raised:
+        dividends_of_account(models(entries), FIRST)
+
+    assert raised.value.__cause__ is None
+    assert raised.value.__context__ is None
+
+
+def test_an_unattributable_dividend_is_returned_when_not_narrowing(client: Client, http: HttpMock):
+    first, second, _ = dividends()
+    answer_pages(http, DIVIDENDS, [first, edited(second, account="https://example.com/")])
+
+    assert ids(client.get_dividends()) == [first["id"], second["id"]]
+
+
+# total_dividends and summarize_dividends
+
+
+def test_the_total_counts_paid_and_reinvested_only():
+    assert str(total_dividends(models(four_state_dividends()))) == "0.1333"
+
+
+def test_the_summary_figures():
+    summary = summarize_dividends(dividends()[1]["instrument"], models(dividends()))
+
+    assert summary is not None
+    assert (summary.dividend_rate, summary.total_dividend, summary.amount_paid_to_date) == (
+        Decimal("0.6211111110"),
+        Decimal("0.06"),
+        Decimal("0.12"),
+    )
+
+
+def test_the_summary_of_no_match_is_none():
+    assert summarize_dividends("https://api.robinhood.com/instruments/x/", models([])) is None
+
+
+# exact_sum and written
+
+
+def test_an_empty_sum_is_a_decimal_zero():
+    assert exact_sum([]) == 0
+    assert type(exact_sum([])) is Decimal
+
+
+def test_written_never_uses_exponent_form():
+    assert written(Decimal("1E-7")) == "0.0000001"
+    assert written(Decimal("1.5E+3")) == "1500"
+
+
+# RD-6: a hostile caller context changes no figure
+
+
+def test_the_pure_figures_are_exact_under_a_precision_of_2():
+    long_sum = [
+        Decimal("0.10"),
+        Decimal("123456789012345678901234567890.000000001"),
+        Decimal("0.0333"),
+    ]
+
+    with decimal.localcontext(prec=2):
+        total = total_dividends(models(four_state_dividends()))
+        summary = summarize_dividends(dividends()[1]["instrument"], models(dividends()))
+        exact = exact_sum(long_sum)
+
+    assert str(total) == "0.1333"
+    assert summary is not None
+    assert summary.raw["amount_paid_to_date"] == "0.12"
+    assert str(exact) == "123456789012345678901234567890.133300001"
+
+
+@pytest.fixture
+def hostile_precision() -> Iterator[None]:
+    """Set the caller's own decimal context to a precision of 2, as a caller's program would.
+
+    The context object is changed in place, not replaced, so the ``AsyncClient`` run's event
+    loop, which copied the contextvars when the harness built it, sees the same object.
+    """
+    context = decimal.getcontext()
+    saved = context.prec
+    context.prec = 2
+    yield
+    context.prec = saved
+
+
+def precision() -> Routine[int]:
+    """A control routine: the decimal precision the driver runs routines under."""
+    yield from ()
+    return decimal.getcontext().prec
+
+
+@pytest.mark.usefixtures("hostile_precision")
+def test_the_total_is_exact_under_the_callers_precision_of_2(client: Client, http: HttpMock):
+    answer_pages(http, DIVIDENDS, four_state_dividends())
+
+    assert client._run(precision()) == 2
+    assert str(client.get_total_dividends()) == "0.1333"
+
+
+@pytest.mark.usefixtures("hostile_precision")
+def test_the_summary_is_exact_under_the_callers_precision_of_2(client: Client):
+    entries = [
+        edited(entry, instrument=dividends()[1]["instrument"]) for entry in four_state_dividends()
+    ]
+
+    assert client._run(precision()) == 2
+    summary = client.get_dividends_by_instrument(entries[0]["instrument"], models(entries))
+
+    assert summary is not None
+    assert str(summary.amount_paid_to_date) == "0.1333"
+
+
+@pytest.mark.usefixtures("hostile_precision")
+def test_the_user_profile_summary_is_exact_under_the_callers_precision_of_2(
+    client: Client, http: HttpMock
+):
+    answer_listing(http, default_last())
+    http.get(f"{PORTFOLIOS}{FIRST}/", json=portfolio())
+    entries = [edited(entry, account=account_url(FIRST)) for entry in four_state_dividends()]
+    answer_pages(http, DIVIDENDS, entries)
+
+    assert client._run(precision()) == 2
+    summary = client.build_user_profile()
+
+    assert str(summary.dividend_total) == "0.1333"
+    assert summary.raw["dividend_total"] == "0.1333"
+    assert str(summary.cash) == "122.5555"

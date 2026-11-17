@@ -1,0 +1,168 @@
+"""The records tests' fixtures, synthetic variants and request helpers.
+
+The fixtures are the committed payloads, copied once: the four profiles as committed, and
+the positions, dividends, account listing and portfolio with the scrubbed account number
+replaced by ``800000001`` in every string holding it (``800000002`` and ``800000003`` for the
+listing's other two accounts). The positions and dividends name made-up instruments, and
+their prices are scaled by a fixed factor per instrument. Each loader parses its file afresh,
+so a case that edits its copy into a variant never changes another case's.
+"""
+
+import json
+from pathlib import Path
+from typing import Any
+
+from tests.conftest import HttpMock
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+API = "https://api.robinhood.com"
+USER = f"{API}/user/"
+BASIC_INFO = f"{API}/user/basic_info/"
+INVESTMENT_PROFILE = f"{API}/user/investment_profile/"
+ADDITIONAL_INFO = f"{API}/user/additional_info/"
+POSITIONS = f"{API}/positions/"
+DIVIDENDS = f"{API}/dividends/"
+ACCOUNTS = f"{API}/accounts/"
+PORTFOLIOS = f"{API}/portfolios/"
+# Spelled out, so a listing request without both parameters matches no reply.
+LISTING_QUERY = {"default_to_all_accounts": "true", "include_multiple_individual": "true"}
+
+# The listed accounts' numbers, in listed order; the first is the marked default.
+FIRST, SECOND, THIRD = NUMBERS = ("800000001", "800000002", "800000003")
+
+# Marks a key to remove, for an absent field.
+ABSENT = object()
+
+Request = tuple[str, str, dict[str, str]]
+
+
+def load(name: str) -> Any:
+    """A fresh parse of ``fixtures/<name>.json``."""
+    return json.loads((FIXTURES / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def account_url(number: str) -> str:
+    return f"{ACCOUNTS}{number}/"
+
+
+def page(*items: dict[str, Any], link: str | None = None) -> dict[str, Any]:
+    """A page of ``items`` in the committed shape."""
+    return {"next": link, "previous": None, "results": list(items)}
+
+
+def page_link(url: str) -> str:
+    """The second page's link of a read of ``url``: HTTPS, on Robinhood's API host."""
+    return f"{url}?cursor=page2"
+
+
+def edited(entry: dict[str, Any], **fields: object) -> dict[str, Any]:
+    """``entry`` with ``fields`` set, or removed where the value is ``ABSENT``."""
+    for name, value in fields.items():
+        if value is ABSENT:
+            entry.pop(name, None)
+        else:
+            entry[name] = value
+    return entry
+
+
+def positions() -> list[dict[str, Any]]:
+    """The copied positions: three, the second the only non-zero one."""
+    return load("positions")["results"]
+
+
+def open_positions() -> list[dict[str, Any]]:
+    """The copied open positions: one."""
+    return load("open_positions")["results"]
+
+
+def dividends() -> list[dict[str, Any]]:
+    """The copied dividends: three, paid, of ``FIRST``; the second and third share a stock."""
+    return load("dividends")["results"]
+
+
+def two_account_dividends() -> list[dict[str, Any]]:
+    """The copied dividends, the third moved to ``SECOND``: two of ``FIRST``, one of it."""
+    first, second, third = dividends()
+    return [first, second, edited(third, account=account_url(SECOND))]
+
+
+def four_state_dividends() -> list[dict[str, Any]]:
+    """Dividends paid ``0.10``, reinvested ``0.0333``, pending ``5.00`` and voided ``7.00``."""
+    entry = dividends()[0]
+    return [
+        {**entry, "state": state, "amount": amount}
+        for state, amount in (
+            ("paid", "0.10"),
+            ("reinvested", "0.0333"),
+            ("pending", "5.00"),
+            ("voided", "7.00"),
+        )
+    ]
+
+
+def accounts() -> list[dict[str, Any]]:
+    """The copied listing's three accounts, the first marked as the default."""
+    return load("accounts")["results"]
+
+
+def default_last() -> list[dict[str, Any]]:
+    """The three accounts reordered so the marked default is listed last."""
+    first, *rest = accounts()
+    return [*rest, first]
+
+
+def marked(*markers: object) -> list[dict[str, Any]]:
+    """The three accounts with ``is_default`` set to ``markers``, in listed order."""
+    return [
+        edited(entry, is_default=marker) for entry, marker in zip(accounts(), markers, strict=True)
+    ]
+
+
+def account(number: str) -> dict[str, Any]:
+    """The listed account numbered ``number``."""
+    [entry] = [entry for entry in accounts() if entry["account_number"] == number]
+    return entry
+
+
+def portfolio(number: str = FIRST) -> dict[str, Any]:
+    """The copied portfolio record, renumbered to ``number``'s account."""
+    record = load("portfolio")
+    return {
+        key: value.replace(FIRST, number) if isinstance(value, str) else value
+        for key, value in record.items()
+    }
+
+
+def answer_pages(http: HttpMock, url: str, *pages: list[dict[str, Any]], **query: str) -> None:
+    """Register ``url``'s pages: the first with ``query``, a second at its ``page_link``."""
+    first, *rest = pages
+    link = page_link(url) if rest else None
+    http.get(url, query=query, json=page(*first, link=link))
+    for later in rest:
+        http.get(link or url, json=page(*later))
+
+
+def answer_listing(http: HttpMock, entries: list[dict[str, Any]]) -> None:
+    http.get(ACCOUNTS, query=LISTING_QUERY, json=page(*entries))
+
+
+def sent(http: HttpMock) -> list[Request]:
+    """Each request as (method, URL without its query, query parameters), in order."""
+    return [
+        (
+            call.request.method,
+            str(call.request.url.copy_with(query=None)),
+            dict(call.request.url.params),
+        )
+        for call in http.calls
+    ]
+
+
+def get(url: str, **query: str) -> Request:
+    return ("GET", url, query)
+
+
+LISTING_REQUEST = get(ACCOUNTS, **LISTING_QUERY)
+DIVIDENDS_REQUEST = get(DIVIDENDS)
+DIVIDENDS_PAGE_2 = get(DIVIDENDS, cursor="page2")

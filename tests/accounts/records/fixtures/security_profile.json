@@ -1,0 +1,19 @@
+{
+  "user": "xxxxxxxxxxxxxxxxxxxxxxx",
+  "object_to_disclosure": false,
+  "sweep_consent": false,
+  "control_person": false,
+  "control_person_security_symbol": "",
+  "security_affiliated_employee": false,
+  "security_affiliated_firm_relationship": "",
+  "security_affiliated_firm_name": "",
+  "security_affiliated_person_name": "",
+  "security_affiliated_address": "",
+  "security_affiliated_address_subject": null,
+  "security_affiliated_requires_duplicates": null,
+  "stock_loan_consent_status": "xxxxxxxxxxxxxx",
+  "agreed_to_rhs": true,
+  "agreed_to_rhs_margin": true,
+  "rhs_stock_loan_consent_status": "xxxxxxxxxxxxxx",
+  "updated_at": "2026-01-02T03:04:05.000000Z"
+}
