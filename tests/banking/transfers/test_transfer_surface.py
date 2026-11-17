@@ -1,0 +1,142 @@
+"""The transfer and unlink methods' surface on both clients (AC-001-5 to 7, AC-003-5, 5b).
+
+The misspelt withdrawal name is gone, the three methods take the arguments 3.4.16 took
+minus ``info``, declare their returns, follow the convention, match across the clients, and
+document what the stories ask them to say.
+"""
+
+import inspect
+import typing
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+import greenrobin_stocks
+from greenrobin_stocks import AsyncClient, BankAccount, BankTransfer, Client
+from greenrobin_stocks._banking import _transfers
+from greenrobin_stocks._core import RemovedNameError
+from tests.banking.transfers.support import RELATIONSHIP_ID, RELATIONSHIP_URL, TRANSFER_NAMES
+from tests.conftest import HttpMock
+from tests.convention import assert_follows_convention
+
+pytestmark = pytest.mark.unit
+
+CLASSES = [Client, AsyncClient]
+SIGNATURES = {
+    "deposit_funds_to_robinhood_account": (
+        ["ach_relationship", "amount"],
+        BankTransfer | None,
+    ),
+    "withdraw_funds_to_bank_account": (["ach_relationship", "amount"], BankTransfer | None),
+    "unlink_bank_account": (["bank_id"], BankAccount | None),
+}
+ANNOTATIONS = {"ach_relationship": str, "amount": Decimal | str | int, "bank_id": str}
+
+TRANSFER_PHRASES = [
+    "moves real money",
+    "``Decimal``, ``str`` or ``int``",
+    "greater than zero",
+    "at most two decimal places",
+    "sent as written",
+    "never sent twice",
+    "may have been made",
+    "read the bank transfers before calling again",
+    "a timeout",
+    "a dropped connection",
+    "a 5xx",
+    "an unreadable reply",
+    "a ``None`` result",
+]
+UNLINK_PHRASES = ["the record Robinhood sends back", "``None`` when Robinhood sends none"]
+
+
+def flat_doc(obj: object) -> str:
+    """An object's docstring with every run of whitespace made one space."""
+    return " ".join((inspect.getdoc(obj) or "").split())
+
+
+# AC-001-5: the misspelt name is gone, with no alias
+
+
+def test_the_misspelt_withdrawal_name_is_on_neither_client(client: Client):
+    for owner in (Client, AsyncClient, client):
+        assert not hasattr(owner, "withdrawl_funds_to_bank_account")
+
+
+def test_the_misspelt_withdrawal_name_raises_the_removed_name_error_from_the_package():
+    with pytest.raises(RemovedNameError, match="withdrawl_funds_to_bank_account"):
+        getattr(greenrobin_stocks, "withdrawl_funds_to_bank_account")  # noqa: B009 -- the lookup is the case
+
+
+# AC-001-6, AC-003-5: signatures and return annotations
+
+
+@pytest.mark.parametrize("name", list(SIGNATURES))
+@pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
+def test_each_method_takes_its_positional_arguments_and_declares_its_return(cls: type, name: str):
+    method = getattr(cls, name)
+    parameters, returns = SIGNATURES[name]
+
+    signature = inspect.signature(method)
+    assert list(signature.parameters) == ["self", *parameters]
+    for parameter in list(signature.parameters.values())[1:]:
+        assert parameter.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+        assert parameter.default is inspect.Parameter.empty
+    hints = typing.get_type_hints(method)
+    assert hints == {**{p: ANNOTATIONS[p] for p in parameters}, "return": returns}
+    assert inspect.iscoroutinefunction(method) is (cls is AsyncClient)
+    assert_follows_convention(method)
+
+
+@pytest.mark.parametrize(
+    ("name", "arguments"),
+    [
+        *((n, (RELATIONSHIP_URL, "100")) for n in TRANSFER_NAMES),
+        ("unlink_bank_account", (RELATIONSHIP_ID,)),
+    ],
+    ids=[*TRANSFER_NAMES, "unlink_bank_account"],
+)
+def test_info_is_refused_before_anything_is_sent(
+    client: Client, http: HttpMock, name: str, arguments: tuple[object, ...]
+):
+    method: Any = getattr(client, name)
+
+    with pytest.raises(TypeError, match="info"):
+        method(*arguments, info="state")
+
+    assert http.calls == []
+
+
+# AC-001-7, AC-003-5b: the models are exported
+
+
+@pytest.mark.parametrize("model", [BankTransfer, BankAccount], ids=lambda m: m.__name__)
+def test_the_models_are_exported_from_the_package(model: type):
+    assert model.__name__ in greenrobin_stocks.__all__
+    assert getattr(greenrobin_stocks, model.__name__) is model
+
+
+# AC-002-7, AC-004-5, AC-003-5: what the docstrings say
+
+
+@pytest.mark.parametrize("phrase", TRANSFER_PHRASES)
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+@pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
+def test_each_transfer_docstring_states_the_money_amount_and_failure_rules(
+    cls: type, name: str, phrase: str
+):
+    assert phrase in flat_doc(getattr(cls, name))
+
+
+@pytest.mark.parametrize("phrase", UNLINK_PHRASES)
+@pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
+def test_the_unlink_docstring_states_what_it_returns(cls: type, phrase: str):
+    assert phrase in flat_doc(getattr(cls, "unlink_bank_account"))  # noqa: B009 -- cls is a bare type
+
+
+@pytest.mark.parametrize("name", list(SIGNATURES))
+def test_the_two_mixins_document_each_method_the_same_way(name: str):
+    assert inspect.getdoc(getattr(_transfers.SyncMethods, name)) == inspect.getdoc(
+        getattr(_transfers.AsyncMethods, name)
+    )
