@@ -191,7 +191,8 @@ def test_a_3_4_16_file_s_record_keeps_its_age_lifetime_and_scope_absent(
     }
 
 
-# AC-002-1c: a check refused 401 goes to the full login with the file's device token
+# AC-002-1c: a check refused 401 goes to the refused point; with its refresh refused too, to
+# the full login with the file's device token (the refresh is test_refresh_grant.py's)
 
 
 @FILE_FORMATS
@@ -205,14 +206,20 @@ def test_a_check_refused_401_runs_the_full_login_with_the_file_s_device_token(
     write_file(harness_run, session_file)
     device_token = json.loads(session_file.read_bytes())["device_token"]
     http.get(CHECK_URL, status=401, json={"detail": "synthetic: token expired"})
+    http.post(TOKEN_URL, status=400, json={"error": "invalid_grant"})
     http.post(TOKEN_URL, json=token_answer(access_token=NEW_ACCESS_TOKEN))
 
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 
-    assert requests_sent(http) == [("GET", f"{CHECK_URL}?nonzero=true"), ("POST", TOKEN_URL)]
+    assert requests_sent(http) == [
+        ("GET", f"{CHECK_URL}?nonzero=true"),
+        ("POST", TOKEN_URL),
+        ("POST", TOKEN_URL),
+    ]
+    assert sent(http.calls[1])[2]["grant_type"] == "refresh_token"
     # The refused point dropped the stored authorization before the full login.
-    assert "Authorization" not in http.calls[1].request.headers
-    assert sent(http.calls[1])[2]["device_token"] == device_token
+    assert "Authorization" not in http.calls[2].request.headers
+    assert sent(http.calls[2])[2]["device_token"] == device_token
     saved = store.decode(session_file.read_bytes())
     assert saved is not None
     assert (saved.access_token, saved.device_token) == (NEW_ACCESS_TOKEN, device_token)
@@ -225,12 +232,14 @@ def test_a_refresh_only_file_runs_the_full_login_with_its_device_token_and_no_ch
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path
 ) -> None:
     support.write_session_file(session_file, support.saved_record(access_token=None))
+    http.post(TOKEN_URL, status=400, json={"error": "invalid_grant"})
     http.post(TOKEN_URL, json=token_answer(access_token=NEW_ACCESS_TOKEN))
 
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 
-    assert requests_sent(http) == [("POST", TOKEN_URL)]
-    assert sent(http.calls[0])[2]["device_token"] == PLANTED_DEVICE_TOKEN
+    assert requests_sent(http) == [("POST", TOKEN_URL), ("POST", TOKEN_URL)]
+    assert sent(http.calls[0])[2]["grant_type"] == "refresh_token"
+    assert sent(http.calls[1])[2]["device_token"] == PLANTED_DEVICE_TOKEN
     saved = store.decode(session_file.read_bytes())
     assert saved is not None
     assert saved.access_token == NEW_ACCESS_TOKEN

@@ -7,8 +7,9 @@ and install the session hook.
 
 With storing on, ``login`` first reads the session file. A file with an access token is
 checked with one read carrying it: accepted, the client is logged in from the stored session;
-refused 401, or a file with no access token, goes to the refused point, a full login with the
-file's device token; any other failure raises, the client logged out and the file kept.
+refused 401, or a file with no access token, goes to the refused point, which renews the
+stored session first and runs a full login with the file's device token only when it can't be
+renewed; any other failure raises, the client logged out and the file kept.
 
 The token login builds the session from the tokens the caller holds and sends nothing.
 
@@ -27,7 +28,7 @@ import getpass
 import logging
 import secrets
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Final, cast
 
@@ -44,7 +45,8 @@ from greenrobin_stocks._request import (
 )
 from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._sessions import wire
-from greenrobin_stocks._sessions.errors import VerificationTimeoutError
+from greenrobin_stocks._sessions.errors import FullLoginRequiredError, VerificationTimeoutError
+from greenrobin_stocks._sessions.renewal import renew
 from greenrobin_stocks._sessions.state import (
     LoginKind,
     LoginState,
@@ -231,9 +233,37 @@ def _check(state: ClientState) -> Routine[bool]:
 
 
 def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -> Routine[None]:
-    """The refused point: the stored session can't log in, so a full login with its device token."""
+    """The refused point: renew the stored session, else a full login with its device token.
+
+    The file's record becomes the current session first, not logged in and with no hook, so
+    ``renew`` finds it current; it carries the client's ``scope`` and ``expires_in``, which
+    the refresh sends. Renewed or adopted, the client is logged in from the stored session
+    with the session ``renew`` left, which keeps its retired pair, and ``renew`` saved the
+    file. A ``RetryLaterError``, or any other failure, clears the session and propagates.
+    """
+    sessions = state.get(SessionState)
+    settings = sessions.settings
+    stored = replace(record, scope=settings.scope, expires_in=settings.expires_in)
+    if stored.access_token is None:
+        state.remove_header(AUTHORIZATION)
+    else:
+        state.set_header(AUTHORIZATION, f"{stored.token_type} {stored.access_token}")
+    sessions.set_current(Session(stored, LoginKind.STORED_SESSION, settings.session_file))
+    renewable = True
+    try:
+        yield from renew(state, stored, "login")
+    except FullLoginRequiredError:
+        renewable = False
+    except BaseException:
+        state.remove_header(AUTHORIZATION)
+        sessions.set_current(None)
+        raise
+    if renewable:
+        set_logged_in(state, True)
+        install_session_hook(state, SessionHookImpl())
+        return
     state.remove_header(AUTHORIZATION)
-    state.get(SessionState).set_current(None)
+    sessions.set_current(None)
     yield from full_login(state, options, device_token=record.device_token or new_device_token())
 
 

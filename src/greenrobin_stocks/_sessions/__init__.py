@@ -24,7 +24,7 @@ import os
 from typing import TypedDict, Unpack
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore, requires_login
-from greenrobin_stocks._sessions.errors import VerificationTimeoutError
+from greenrobin_stocks._sessions.errors import FullLoginRequiredError, VerificationTimeoutError
 from greenrobin_stocks._sessions.login import (
     BEARER,
     LoginOptions,
@@ -37,7 +37,7 @@ from greenrobin_stocks._sessions.settings import resolve_settings
 from greenrobin_stocks._sessions.state import LoginKind, LoginState, SessionState
 from greenrobin_stocks._sessions.store import write_private as write_private
 
-__all__ = ["LoginKind", "LoginState", "VerificationTimeoutError"]
+__all__ = ["FullLoginRequiredError", "LoginKind", "LoginState", "VerificationTimeoutError"]
 
 # Added to both clients' docstrings, in slot order.
 CLIENT_DOC = """\

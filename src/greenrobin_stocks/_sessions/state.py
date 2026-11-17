@@ -4,6 +4,8 @@ A client's current session is one immutable value, replaced by one assignment, s
 on another thread sees the session before a change or after it, never a mix.
 """
 
+import itertools
+import threading
 from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
@@ -80,17 +82,36 @@ class SessionRecord:
 
 @dataclass(frozen=True, slots=True)
 class Session:
-    """A client's current session: its record, how it was obtained, and its file.
+    """A client's current session: its record, how it was obtained, its file and its marks.
+
+    Pairs in ``dead`` and ``retired`` are compared with ``SessionRecord.same_pair``, so a
+    record carries each.
 
     Attributes:
         record: The session's record.
         kind: How the client logged in.
         session_file: The session file read or written, or ``None`` when storing is off.
+        dead: The pair a renewal failed to refresh, which no later renewal sends again.
+        retired: The pair this client last rotated away from; a file still holding it is
+            one this client's own save failed to replace, so it is never adopted.
     """
 
     record: SessionRecord
     kind: LoginKind
     session_file: Path | None
+    dead: SessionRecord | None = None
+    retired: SessionRecord | None = None
+
+
+_private_lock_numbers = itertools.count()
+_private_lock_guard = threading.Lock()
+
+
+def _private_lock_name() -> str:
+    """Return a lock name no other client in the process has, for a client storing nothing."""
+    with _private_lock_guard:
+        number = next(_private_lock_numbers)
+    return f"greenrobin_stocks._sessions:private:{number}"
 
 
 class SessionState:
@@ -105,6 +126,8 @@ class SessionState:
         """
         self.settings = settings
         self.keep_alive_age = keep_alive_age
+        # With storing off, renewal serialises on this name instead of the file's locks.
+        self.private_lock_name = _private_lock_name()
         self._current: Session | None = None
 
     @property

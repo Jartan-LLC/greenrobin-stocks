@@ -471,13 +471,15 @@ def test_each_login_call_has_its_own_request_id_kept_on_its_re_logins(
     logged_out_client: GuardedClient, http: HttpMock
 ) -> None:
     support.register_verified_login(http, support.register_approval_flow)
+    # The second login's stored session can't be refreshed, so it is a full login too.
+    http.post(TOKEN_URL, status=400, json={"error": "invalid_grant"})
     http.post(TOKEN_URL, json=token_answer())
     support.refuse_check(http)
 
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 
-    ids = [body["request_id"] for body in token_posts(http)]
+    ids = [body["request_id"] for body in token_posts(http) if body["grant_type"] == "password"]
     assert len(ids) == 3
     assert ids[0] == ids[1] != ids[2]
 
@@ -592,8 +594,9 @@ def test_a_login_on_a_logged_in_client_ends_the_first_login_before_the_second(
     assert_logged_out(logged_out_client, http)
 
 
-# A stored session with no access token goes to the refused point: a full login with its
-# device token. A file with an access token is checked first (test_stored_session_login.py).
+# A stored session with no access token goes to the refused point: when its refresh is
+# refused, a full login with its device token. A file with an access token is checked first
+# (test_stored_session_login.py); the refresh itself is test_refresh_grant.py's.
 
 
 def write_session(session_file: Path, content: dict[str, Any]) -> None:
@@ -616,6 +619,7 @@ def test_a_usable_stored_session_runs_the_full_login_with_its_device_token(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path, content: Any
 ) -> None:
     write_session(session_file, content)
+    http.post(TOKEN_URL, status=400, json={"error": "invalid_grant"})
     support.register_verified_login(http, support.register_approval_flow)
 
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
@@ -625,8 +629,9 @@ def test_a_usable_stored_session_runs_the_full_login_with_its_device_token(
     assert [
         call.request.method for call in http.calls if "positions" in str(call.request.url)
     ] == []
-    assert [body["device_token"] for body in token_posts(http)] == [PLANTED_DEVICE_TOKEN] * 2
-    assert sent(http.calls[1])[2]["device_id"] == PLANTED_DEVICE_TOKEN
+    logins = [body for body in token_posts(http) if body["grant_type"] == "password"]
+    assert [body["device_token"] for body in logins] == [PLANTED_DEVICE_TOKEN] * 2
+    assert sent(http.calls[2])[2]["device_id"] == PLANTED_DEVICE_TOKEN
     saved = stored(session_file)
     assert (saved["access_token"], saved["refresh_token"], saved["device_token"]) == (
         PLANTED_ACCESS_TOKEN,
@@ -640,14 +645,17 @@ def test_a_file_written_by_a_full_login_is_reused_for_its_device_token(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path
 ) -> None:
     http.post(TOKEN_URL, json=token_answer(access_token=FIRST_ACCESS_TOKEN))
-    http.post(TOKEN_URL, json=token_answer())
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
     first_device = stored(session_file)["device_token"]
     support.refuse_check(http)
+    # The stored session's refresh is refused, so the second login is a full one.
+    http.post(TOKEN_URL, status=400, json={"error": "invalid_grant"})
+    http.post(TOKEN_URL, json=token_answer())
 
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 
-    assert [body["device_token"] for body in token_posts(http)] == [first_device] * 2
+    logins = [body for body in token_posts(http) if body["grant_type"] == "password"]
+    assert [body["device_token"] for body in logins] == [first_device] * 2
     assert stored(session_file)["access_token"] == PLANTED_ACCESS_TOKEN
 
 

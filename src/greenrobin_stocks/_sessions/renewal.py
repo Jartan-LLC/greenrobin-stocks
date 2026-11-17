@@ -1,0 +1,202 @@
+"""Session renewal: the one routine that sends the refresh grant, single-flight however shared.
+
+Every trigger (``login``'s refused point, and later the session hook, the public refresh and
+the keep-alive) calls ``renew`` with the record it found stale; the trigger decides whether to
+renew, and ``renew`` decides how. Under the session file's locks (storing off: a lock name of
+the client's own), in this order:
+
+1. The client's current pair differs from ``stale``: another user of this client renewed, so
+   there is nothing to do.
+2. Storing on, the file holds a usable pair other than ``stale`` and the client's retired
+   pair: another sharer renewed, so the client adopts that pair, sending nothing.
+3. ``stale`` is the pair a renewal already failed to refresh: ``FullLoginRequiredError``,
+   nothing sent.
+4. ``stale`` has no refresh token or no device token: it is marked dead, and the same.
+5. The refresh, sent once and never again. Robinhood's new pair is adopted, ``stale`` becomes
+   the retired pair, and the file is saved; a 429 or 503 raises ``RetryLaterError`` with the
+   session unchanged; any other failure, or an answer without a new pair, marks ``stale``
+   dead and raises ``FullLoginRequiredError``.
+
+A pair marked dead stays the current one: the client stays logged in and its header and file
+are left as they are, so each later renewal of it raises without sending, until a login
+replaces the session or the file holds a new pair (step 2).
+
+The refresh is sent unhooked: the session hook would call ``renew``, whose named lock isn't
+re-entrant. Records go to this module's logger: an INFO when a renewal rotates the pair or
+adopts the file's, and a WARNING when the renewed session can't be saved. None quotes a
+token or the file's content.
+"""
+
+import logging
+from typing import Final, cast
+
+from greenrobin_stocks._core import ClientState, LockHandle, Routine, lock
+from greenrobin_stocks._request import (
+    JSONValue,
+    RequestFailedError,
+    RetryLaterError,
+    request,
+)
+from greenrobin_stocks._sessions import wire
+from greenrobin_stocks._sessions.errors import FULL_LOGIN_MESSAGE, FullLoginRequiredError
+from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
+from greenrobin_stocks._sessions.store import load, locked, save
+
+logger = logging.getLogger(__name__)
+
+AUTHORIZATION: Final = "Authorization"
+
+ROTATED: Final = "The session was renewed (%s): Robinhood rotated the pair"
+ADOPTED: Final = "The session was renewed (%s) from the pair another sharer saved in %s"
+SAVE_FAILED: Final = (
+    "The renewed session could not be saved to %s; this client goes on with it, and other "
+    "sharers of the file will need a full login"
+)
+
+
+def renew(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[None]:
+    """Renew the client's session, which the caller found stale, once however it is shared.
+
+    The caller holds none of the session file's locks, and ``stale`` is the client's current
+    record when the caller read it. On return, the client's current session is the renewed
+    or adopted one, or the one another user of the client renewed meanwhile.
+
+    Args:
+        state: The client's state.
+        stale: The record the caller found stale.
+        trigger: Who renews, for the records only, such as ``"login"``.
+
+    Raises:
+        FullLoginRequiredError: The session can't be renewed.
+        RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
+    """
+    sessions = state.get(SessionState)
+    settings = sessions.settings
+    handle: LockHandle
+    if settings.store_session:
+        handle = yield from locked(settings.session_file)
+    else:
+        handle = yield from lock(sessions.private_lock_name)
+    try:
+        yield from _renew_held(state, stale, trigger)
+    finally:
+        handle.release()
+
+
+def _renew_held(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[None]:
+    sessions = state.get(SessionState)
+    current = sessions.current
+    if current is None or not current.record.same_pair(stale):
+        return
+    settings = sessions.settings
+    if settings.store_session:
+        found = yield from load(settings.session_file)
+        if found is not None and _adoptable(found, stale, current.retired):
+            _adopt(state, current, found, retired=current.retired)
+            logger.info(ADOPTED, trigger, settings.session_file)
+            return
+    if current.dead is not None and current.dead.same_pair(stale):
+        raise FullLoginRequiredError(FULL_LOGIN_MESSAGE)
+    if stale.refresh_token is None or stale.device_token is None:
+        _mark_dead(sessions, current, stale)
+        raise FullLoginRequiredError(FULL_LOGIN_MESSAGE)
+    renewed = yield from _refresh(state, stale, current)
+    _adopt(state, current, renewed, retired=stale)
+    logger.info(ROTATED, trigger)
+    if settings.store_session:
+        try:
+            yield from save(settings.session_file, renewed)
+        except OSError:
+            logger.warning(SAVE_FAILED, settings.session_file)
+
+
+def _adoptable(found: SessionRecord, stale: SessionRecord, retired: SessionRecord | None) -> bool:
+    return not found.same_pair(stale) and (retired is None or not found.same_pair(retired))
+
+
+def _adopt(
+    state: ClientState, current: Session, record: SessionRecord, *, retired: SessionRecord | None
+) -> None:
+    """Make ``record`` the session: its header first, then one new value, ``dead`` cleared."""
+    if record.access_token is None:
+        state.remove_header(AUTHORIZATION)
+    else:
+        state.set_header(AUTHORIZATION, f"{record.token_type} {record.access_token}")
+    state.get(SessionState).set_current(
+        Session(record, current.kind, current.session_file, dead=None, retired=retired)
+    )
+
+
+def _mark_dead(sessions: SessionState, current: Session, stale: SessionRecord) -> None:
+    sessions.set_current(
+        Session(
+            current.record,
+            current.kind,
+            current.session_file,
+            dead=stale,
+            retired=current.retired,
+        )
+    )
+
+
+def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Routine[SessionRecord]:
+    """Send the refresh grant once; return the renewed record, or mark ``stale`` dead and raise.
+
+    Each failure is classified in its ``except`` clause and raised after the ``try``, so the
+    ``FullLoginRequiredError`` chains its cause and no context.
+    """
+    sessions = state.get(SessionState)
+    settings = sessions.settings
+    body: dict[str, JSONValue] = {
+        "grant_type": "refresh_token",
+        "refresh_token": stale.refresh_token,
+        "device_token": stale.device_token,
+        "client_id": wire.CLIENT_ID,
+        "scope": stale.scope or settings.scope,
+        "expires_in": stale.expires_in or settings.expires_in,
+    }
+    issued_at = state.clock.now()
+    failure: RequestFailedError | None = None
+    answer: JSONValue | None = None
+    try:
+        answer = yield from request(state, "POST", wire.TOKEN_URL, json=body, hooked=False)
+    except RetryLaterError:
+        raise
+    except RequestFailedError as error:
+        failure = error
+    renewed = None if failure is not None else _renewed_record(answer, stale, issued_at)
+    if renewed is not None:
+        return renewed
+    _mark_dead(sessions, current, stale)
+    if failure is not None:
+        raise FullLoginRequiredError(FULL_LOGIN_MESSAGE) from failure
+    raise FullLoginRequiredError(FULL_LOGIN_MESSAGE)
+
+
+def _renewed_record(
+    answer: JSONValue | None, stale: SessionRecord, issued_at: float
+) -> SessionRecord | None:
+    """The record a refresh answer gives, typed as the store reads it; ``None`` without a pair."""
+    if not isinstance(answer, dict):
+        return None
+    value = cast("dict[str, JSONValue]", answer)
+    access_token = _text(value.get("access_token"))
+    refresh_token = _text(value.get("refresh_token"))
+    if access_token is None or refresh_token is None:
+        return None
+    expires_in = value.get("expires_in")
+    return SessionRecord(
+        token_type=_text(value.get("token_type")) or stale.token_type,
+        access_token=access_token,
+        refresh_token=refresh_token,
+        device_token=stale.device_token,
+        issued_at=issued_at,
+        expires_in=expires_in
+        if isinstance(expires_in, int) and not isinstance(expires_in, bool) and expires_in >= 1
+        else None,
+        scope=_text(value.get("scope")),
+    )
+
+
+def _text(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
