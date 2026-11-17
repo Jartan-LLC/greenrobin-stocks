@@ -220,3 +220,90 @@ Robinhood's verification. Robinhood no longer offers TOTP login, so 4.0.0 remove
 parameter: neither `login` nor `login_with_tokens` takes it, and a call that passes
 `mfa_code=` raises `TypeError` before sending anything. Approve the login in the app or enter
 the SMS code instead. The migration guide lists this removal with the library's other changes.
+
+## Refreshing a stored session at login
+
+When Robinhood refuses the stored session's access token at `login`, the login refreshes the
+session first: it sends Robinhood the file's refresh token and device token, with the client's
+`scope` and `expires_in`, and asks for a new pair. When Robinhood answers with one, the client
+is logged in from the stored session (`LoginKind.STORED_SESSION`), with no password, no approval
+and nothing asked on the terminal, and the new pair is written to the session file. A stored
+session that holds only a refresh token, as a `login_with_tokens` call may store, is refreshed
+the same way. Only when the refresh fails does the login go on to a full login with your
+username and password, reusing the file's device token. A session with no device token is
+never refreshed, since the refresh needs the device token its pair was issued to.
+
+A refresh rotates the pair: Robinhood gives a new access token and a new refresh token, and
+the old refresh token no longer works once it has been used. A client sends the refresh for
+one pair at most once.
+
+**When only a full login will do.** `FullLoginRequiredError` means the session can't be
+renewed and only a full login will do: call `login()`, which may need your approval in the
+Robinhood app. It is raised when Robinhood refuses the refresh, when its answer holds no new
+pair, when the session has no refresh token or no device token, and when the refresh's answer
+is lost (the request times out or the connection fails). A lost refresh isn't sent again:
+Robinhood may already have rotated the pair, so the old refresh token may no longer work, and
+the new pair never arrived. The client can't know the pair Robinhood now holds, and only a
+full login can start a new session. An unattended job that gets
+`FullLoginRequiredError` should alert a person, who runs `login()` and approves it in the app.
+
+Within `login`, this exception never reaches you: the login catches it and goes on to the full
+login. When Robinhood answers the refresh 429 or 503, `login` raises `RetryLaterError` instead,
+goes on to no full login, and leaves the session file as it was, so a later `login` can
+refresh it.
+
+## Renewal during use
+
+A client logged in by `login` or `login_with_tokens` renews its session by itself while you use
+it, with the same refresh, so a long-running job keeps working across token expiry:
+
+- **Before a request.** The session records when its token was issued and its `expires_in`.
+  Once the token is past the end of its `expires_in`, or within 60 seconds of it, the next
+  request first renews the session and is then sent with the new access token. A session that
+  holds no access token yet, such as one `login_with_tokens` was given only a refresh token
+  for, renews before its first request.
+- **On a 401.** When Robinhood answers a request `401`, the client renews the session once and
+  sends the request once more, with the new access token. A second `401` raises
+  `RequestRefusedError` with `status` 401. A session that records no `expires_in`, such as one
+  from a robin_stocks 3.4 session file or from `login_with_tokens` given an access token,
+  renews only this way; its first renewal records the `expires_in` Robinhood's answer
+  carries.
+
+The 60 seconds cover a request's time in flight and a small difference between your clock and
+Robinhood's.
+
+Renewal never logs in with a password and never asks for anything. When it can't renew the
+session, the call raises `FullLoginRequiredError` for the same reasons as above, and its own
+request isn't sent or sent again. The client still reads logged in, and each later call that
+needs the session raises `FullLoginRequiredError` again without sending anything, until a
+`login()` succeeds or another client sharing the session file saves a new pair there, which
+the next call picks up. When Robinhood answers the refresh 429 or 503, the call raises
+`RetryLaterError`: Robinhood didn't act on the refresh, the session and its file are unchanged,
+and the next call renews as usual.
+
+On an `AsyncClient`, a renewal never blocks the event loop: other tasks run while it waits for
+Robinhood or for another client to finish its own renewal.
+
+## Sharing one session file
+
+Any number of processes, threads, clients and coroutines may share one session file: give each
+client the same `session_path` and `session_name`, with `store_session` on. When the session
+needs renewing, one of them renews it and saves the new pair, and the others pick that pair up
+from the file instead of refreshing again. They take turns through the lock file beside the
+session file, so the pair rotates once however many share it, and no one retires a pair another
+has just been given. Every write replaces the file whole, so a reader always finds a whole
+session, the pair before a renewal or the pair after it, never a mix of the two.
+
+This holds for the clients that share one file. Two copies of one session file are not shared:
+a copy on another machine, in a backup or in a synced home directory is a second session that
+holds the same pair. Renewing one copy retires the pair the other holds, and the other's next
+renewal raises `FullLoginRequiredError`. Give each machine its own session, with its own login.
+A client with `store_session=False` keeps its session in memory: it renews it for itself and
+shares it with no one.
+
+**When a renewal can't save the file.** If the file can't be written after Robinhood has
+rotated the pair (a full disk, a file the process may not write), the renewing client goes on
+with the new pair and logs a WARNING naming the session file. The file still holds the old
+session, whose refresh token Robinhood no longer accepts, so the other clients sharing it will
+need a full login: their next renewal raises `FullLoginRequiredError`. The client that renewed
+saves the file again at its next renewal.
