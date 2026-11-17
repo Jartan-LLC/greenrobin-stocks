@@ -92,12 +92,17 @@ class AccountMarginBalance(Model):
     """
 
 
+# The two values the library knows as IRAs; the IRA capture requested in #82 settles them.
+_IRA_BROKERAGE_ACCOUNT_TYPES = frozenset({"ira_traditional", "ira_roth"})
+
+
 class Account(Model):
     """One brokerage account of the login, as Robinhood's account listing gives it.
 
     ``brokerage_account_type`` tells account types apart, such as an individual account
-    from an IRA. It declares the fields below; every other key, such as ``nickname``, is in
-    ``.raw``. Every field may be ``None`` when Robinhood leaves it out or sends it null.
+    from an IRA. ``is_ira`` says whether the account is an IRA. It declares the fields
+    below; every other key, such as ``nickname``, is in ``.raw``. Every field may be
+    ``None`` when Robinhood leaves it out or sends it null.
 
     Attributes:
         url: The account's URL, which orders send as their account.
@@ -204,6 +209,22 @@ class Account(Model):
     updated_at: datetime.datetime | None = timestamp_field()
     cash_balances: AccountCashBalance | None = model_field(AccountCashBalance)
     margin_balances: AccountMarginBalance | None = model_field(AccountMarginBalance)
+
+    @property
+    def is_ira(self) -> bool | None:
+        """Whether the account is an IRA, read from ``brokerage_account_type`` alone.
+
+        ``True`` when ``brokerage_account_type`` is ``"ira_traditional"`` or ``"ira_roth"``,
+        the two values the library knows as IRAs, matched exactly. ``False`` for any other
+        value, whose text stays readable as ``brokerage_account_type``. ``None`` when
+        Robinhood sends no type: the field is absent, null or empty. The default account
+        never depends on an account's type: it is the account Robinhood marks as the
+        default, IRA or not.
+        """
+        account_type = self.brokerage_account_type
+        if account_type is None:
+            return None
+        return account_type in _IRA_BROKERAGE_ACCOUNT_TYPES
 
 
 class Portfolio(Model):
