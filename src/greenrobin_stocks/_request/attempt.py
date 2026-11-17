@@ -1,23 +1,34 @@
-"""One logical request: build it, send it, follow its redirects, and map a transport failure.
+"""One logical request: the session hook, the sends, the 401 resend and the 429/503 retry.
 
-``build_request`` is the only place a request is built and ``send_following`` the only one
-that sends, so the settings, the session hook, retries and records each attach at one point.
-``attempt`` ends at the final response; judging it is the caller's.
+Each pass of ``attempt`` calls the hook, builds the request anew from the same inputs and
+sends it with ``send_attempt``, the only caller of ``send_following``. ``build_request`` is
+the only place a request is built. ``attempt`` ends at the final response; judging it is the
+caller's.
 """
 
 import httpx2
 
-from greenrobin_stocks._core import ClientState, Routine, send
+from greenrobin_stocks._core import ClientState, Routine, send, wait
 from greenrobin_stocks._request.errors import (
     ConnectionFailedError,
     RequestFailedError,
     RequestTimeoutError,
+    RetryLaterError,
     UnexpectedResponseError,
 )
+from greenrobin_stocks._request.judge import response_body
+from greenrobin_stocks._request.retry import retry_after_seconds, retry_wait
+from greenrobin_stocks._request.settings import RequestSettings, request_timeout
+from greenrobin_stocks._request.useragent import USER_AGENT
 from greenrobin_stocks._request.values import FormData, JSONValue, Method, QueryParams
 
 # httpx2's own bound when its client follows redirects, so both paths give up alike.
 MAX_HOPS = 20
+
+# The answer the session hook's 401 call and the one resend follow.
+UNAUTHORIZED = 401
+# The answers the retry policy decides: too many requests, and unavailable.
+RETRY_STATUSES = frozenset({429, 503})
 
 # First match wins: a timeout is also a transport error.
 _FAILURES: tuple[tuple[type[Exception], type[RequestFailedError]], ...] = (
@@ -43,7 +54,9 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
     The query is the URL's own, then ``params``, each key of ``params`` replacing the
     URL's: passed whole as ``params``, it survives a caller-built client's default
     params, which httpx2 would otherwise put in its place. The package headers go without
-    their ``Content-Type``, so httpx2 sets the one matching ``json`` or ``data``.
+    their ``Content-Type``, so httpx2 sets the one matching ``json`` or ``data``, and with
+    the library's ``User-Agent``, which replaces the httpx2 client's own. The request carries
+    its bound (``request_timeout``), so a redirect hop keeps it.
 
     Raises:
         ValueError: Both ``json`` and ``data`` are given.
@@ -53,6 +66,7 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
         raise ValueError(msg)
     headers = state.headers()
     headers.pop("Content-Type", None)
+    headers["User-Agent"] = USER_AGENT
     return state.http.build_request(
         method,
         url,
@@ -60,6 +74,7 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
         json=json,
         data=data,
         headers=headers,
+        timeout=request_timeout(state.get(RequestSettings), state.http),
     )
 
 
@@ -83,24 +98,22 @@ def send_following(request: httpx2.Request) -> Routine[httpx2.Response]:
     return response
 
 
-def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
-    state: ClientState,
-    method: Method,
-    url: str,
-    *,
-    params: QueryParams | None,
-    json: JSONValue | None,
-    data: FormData | None,
-    hooked: bool,  # noqa: ARG001 -- Scope 2's session hook reads it
-) -> Routine[httpx2.Response]:
-    """Send one logical request and return its final response, whatever its status.
+def send_attempt(request: httpx2.Request, *, method: str, url: str) -> Routine[httpx2.Response]:
+    """Send one built request, following its redirects, and map a transport failure.
+
+    Args:
+        request: The request this pass built.
+        method: The request's method, for the message.
+        url: The URL the routine asked for, for the message.
+
+    Returns:
+        The final response, whatever its status.
 
     Raises:
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
         UnexpectedResponseError: httpx2 couldn't decode the answer's content encoding.
     """
-    request = build_request(state, method, url, params=params, json=json, data=data)
     failure: type[RequestFailedError] = RequestFailedError
     detail = ""
     try:
@@ -111,3 +124,59 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
     # Raised here, after the handler, so it chains neither httpx2's exception nor its
     # request, whose headers hold the Authorization.
     raise failure(method=method, url=url, detail=detail)
+
+
+def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
+    state: ClientState,
+    method: Method,
+    url: str,
+    *,
+    params: QueryParams | None,
+    json: JSONValue | None,
+    data: FormData | None,
+    hooked: bool,
+) -> Routine[httpx2.Response]:
+    """Send one logical request and return its final response, unless a 429 or 503 is left.
+
+    A hooked request calls the client's session hook (read once, at the start) before each
+    send. A 401 to a hooked request gets the hook's 401 call and is sent once more; a GET
+    answered 429 or 503 waits and is sent again within the retry limits. The resend and the
+    retries count apart, and no other answer or failure is sent again.
+
+    Raises:
+        RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
+        RequestTimeoutError: httpx2 timed out.
+        ConnectionFailedError: Any other transport error, or too many redirects.
+        UnexpectedResponseError: httpx2 couldn't decode the answer's content encoding.
+    """
+    hook = state.get(RequestSettings).session_hook if hooked else None
+    retries, waited, resent = 0, 0.0, False
+    while True:
+        # The hook's calls stay outside every handler, so its exceptions pass unchained.
+        if hook is not None:
+            yield from hook.before_request(state)
+        sent = build_request(state, method, url, params=params, json=json, data=data)
+        response = yield from send_attempt(sent, method=method, url=url)
+        if response.status_code == UNAUTHORIZED and hook is not None and not resent:
+            yield from hook.after_unauthorized(state, sent)
+            resent = True
+            continue
+        if response.status_code not in RETRY_STATUSES:
+            return response
+        # The first line only: an HTTP date holds a comma, so values aren't split on one.
+        asked = retry_after_seconds(
+            next(iter(response.headers.get_list("Retry-After")), None), now=state.clock.now()
+        )
+        pause = retry_wait(method=method, retries=retries, waited=waited, asked=asked)
+        if pause is None:
+            raise RetryLaterError(
+                method=method,
+                url=url,
+                status=response.status_code,
+                body=response_body(response),
+                retry_after=asked,
+            )
+        if pause > 0:
+            yield from wait(pause)
+        waited += pause
+        retries += 1

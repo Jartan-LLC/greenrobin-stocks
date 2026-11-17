@@ -1,4 +1,4 @@
-"""What the request path adds to the public surface: five exported exceptions, nothing else."""
+"""What the request path adds to the public surface: six exported exceptions, nothing else."""
 
 import importlib.util
 import inspect
@@ -21,18 +21,28 @@ EXCEPTIONS = (
     "UnexpectedResponseError",
     "RequestTimeoutError",
     "ConnectionFailedError",
+    "RetryLaterError",
 )
 REQUEST_SOURCES = sorted((ROOT / "src" / "greenrobin_stocks" / "_request").rglob("*.py"))
 
 
-# AC-001-8b: the five classes are exported and documented on the reference page
+# AC-001-8b, AC-002-5b: the six classes are exported and documented on the reference page
 
 
-def test_the_five_exceptions_are_exported_from_the_package():
+def test_the_six_exceptions_are_exported_from_the_package():
     assert sorted(_request.__all__) == sorted(EXCEPTIONS)
     for name in EXCEPTIONS:
         assert name in greenrobin_stocks.__all__
         assert getattr(greenrobin_stocks, name) is getattr(errors, name)
+
+
+def test_the_slots_exports_reach_the_package_together_retry_later_among_them():
+    # ruff's RUF022 keeps the slot's __all__ sorted, so RetryLaterError sits among the five.
+    exported = greenrobin_stocks.__all__
+    start = exported.index(_request.__all__[0])
+
+    assert exported[start : start + len(EXCEPTIONS)] == _request.__all__
+    assert "RetryLaterError" in _request.__all__
 
 
 @pytest.mark.skipif(
@@ -60,6 +70,40 @@ def test_the_request_slot_adds_no_public_member_to_either_client():
 def test_neither_client_has_a_public_request_method(cls: type[object]):
     for name in ("request", "request_document", "paginate", "send"):
         assert not hasattr(cls, name), name
+
+
+# AC-004-7: the session hook adds no public parameter, method or export
+
+
+HOOK_NAMES = ("SessionHook", "NO_SESSION_HOOK", "install_session_hook")
+
+
+def test_the_hook_names_are_importable_from_the_slot_and_exported_nowhere():
+    for name in HOOK_NAMES:
+        assert hasattr(_request, name), name
+        assert name not in _request.__all__
+        assert name not in greenrobin_stocks.__all__
+        assert not hasattr(greenrobin_stocks, name), name
+
+
+@pytest.mark.parametrize(
+    "cls", [Client, AsyncClient, _request.SyncMethods, _request.AsyncMethods], ids=str
+)
+def test_no_client_or_mixin_carries_a_hook_name(cls: type[object]):
+    for name in (*HOOK_NAMES, "session_hook", "before_request", "after_unauthorized"):
+        assert not hasattr(cls, name), name
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+def test_the_constructors_add_no_request_parameter(cls: type[object]):
+    request_parameters = [
+        name
+        for name in inspect.signature(cls).parameters
+        if "hook" in name or "retr" in name or "agent" in name
+    ]
+
+    assert request_parameters == []
+    assert "timeout" in inspect.signature(cls).parameters
 
 
 def test_the_package_exports_classes_only():

@@ -1,4 +1,4 @@
-"""The five request exceptions: hierarchy, constructor, message and redaction on construction."""
+"""The request exceptions: hierarchy, constructor, message and redaction on construction."""
 
 import inspect
 
@@ -10,9 +10,18 @@ from greenrobin_stocks import (
     RequestFailedError,
     RequestRefusedError,
     RequestTimeoutError,
+    RetryLaterError,
     UnexpectedResponseError,
 )
-from tests.request.support import ACCOUNT_URL, REDACTED_ACCOUNT_URL, REFUSAL, URL
+from greenrobin_stocks._request.settings import BACKOFF_TEXT, MAX_RETRIES, MAX_RETRY_WAIT
+from tests.request.support import (
+    ACCOUNT_URL,
+    QUERY_VALUE,
+    REDACTED_ACCOUNT_URL,
+    REFUSAL,
+    URL,
+    assert_no_secret,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -105,3 +114,50 @@ def test_a_url_already_redacted_stays_the_same():
 def test_each_class_documents_when_it_is_raised(cls: type[RequestFailedError]):
     assert (inspect.getdoc(cls) or "").strip()
     assert "Attributes:" in (inspect.getdoc(RequestFailedError) or "")
+
+
+# AC-002-5: RetryLaterError is a refusal, carrying the wait, safe to log
+
+
+def test_retry_later_is_caught_as_a_refusal_and_a_request_failure():
+    exc = RetryLaterError(method="GET", url=URL, status=429, retry_after=1.0)
+
+    for caught in (RetryLaterError, RequestRefusedError, RequestFailedError, GreenrobinStocksError):
+        with pytest.raises(caught):
+            raise exc
+    assert [other for other in KINDS if isinstance(exc, other)] == [RequestRefusedError]
+
+
+def test_retry_later_takes_keywords_only_with_no_wait_by_default():
+    parameters = inspect.signature(RetryLaterError).parameters
+
+    assert list(parameters) == ["method", "url", "status", "body", "detail", "retry_after"]
+    assert {p.kind for p in parameters.values()} == {inspect.Parameter.KEYWORD_ONLY}
+    assert parameters["retry_after"].default is None
+    assert RetryLaterError(method="GET", url=URL).retry_after is None
+
+
+@pytest.mark.parametrize(
+    ("retry_after", "ending"),
+    [(1.0, "retry after 1 s"), (2.5, "retry after 2.5 s"), (None, "no wait given")],
+)
+def test_retry_later_names_method_redacted_url_status_and_wait(
+    retry_after: float | None, ending: str
+):
+    exc = RetryLaterError(
+        method="get", url=ACCOUNT_URL, status=503, body=REFUSAL, retry_after=retry_after
+    )
+
+    assert str(exc) == f"Retry later: GET {REDACTED_ACCOUNT_URL}, status 503: {ending}"
+    assert exc.args == (str(exc),)
+    assert (exc.status, exc.body, exc.retry_after) == (503, REFUSAL, retry_after)
+    assert_no_secret(exc, "buying power", QUERY_VALUE)
+
+
+def test_retry_later_documents_the_retry_limits_from_the_constants():
+    doc = " ".join((inspect.getdoc(RetryLaterError) or "").split())
+
+    assert f"at most {MAX_RETRIES} times and {MAX_RETRY_WAIT:g} seconds of waiting" in doc
+    assert f"it waits {BACKOFF_TEXT} seconds in turn" in doc
+    assert "retry_after:" in (inspect.getdoc(RetryLaterError) or "")
+    assert "{" not in doc

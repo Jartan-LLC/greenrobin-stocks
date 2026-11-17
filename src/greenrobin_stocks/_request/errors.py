@@ -4,6 +4,7 @@ from typing import ClassVar
 
 from greenrobin_stocks._core import GreenrobinStocksError
 from greenrobin_stocks._request.redaction import redact_url
+from greenrobin_stocks._request.settings import BACKOFF_TEXT, MAX_RETRIES, MAX_RETRY_WAIT
 
 
 class RequestFailedError(GreenrobinStocksError):
@@ -97,3 +98,59 @@ class ConnectionFailedError(RequestFailedError):
     """
 
     _phrase: ClassVar[str] = "Connection failed"
+
+
+class RetryLaterError(RequestRefusedError):
+    """Robinhood answered 429 or 503 (too many requests, or unavailable) and asks to wait.
+
+    A GET answered so waits as its ``Retry-After`` asks and is sent again, at most
+    {max_retries} times and {max_wait} seconds of waiting in all; without a readable
+    ``Retry-After`` it waits {backoff} seconds in turn. This is raised when that isn't
+    enough: the retries or the total wait are used up, or ``Retry-After`` asks for longer
+    than the wait left. A POST or DELETE answered 429 or 503 raises it at once, unsent
+    again. ``status`` and ``body`` hold the last answer; the message ends with the wait.
+
+    Attributes:
+        retry_after: The seconds the last answer's ``Retry-After`` asked for, read from
+            its seconds or its HTTP date; ``None`` when it had none or none readable.
+    """
+
+    _phrase: ClassVar[str] = "Retry later"
+
+    def __init__(  # noqa: PLR0913 -- the request failure's keywords, plus the wait
+        self,
+        *,
+        method: str,
+        url: str,
+        status: int | None = None,
+        body: object | None = None,
+        detail: str | None = None,
+        retry_after: float | None = None,
+    ) -> None:
+        """Build the exception and its message, which ends with the wait asked for.
+
+        Args:
+            method: The request's method, in any case.
+            url: The URL the call requested, redacted here if it isn't already.
+            status: The HTTP status of the answer, if there was one.
+            body: The answer's body, if there was one.
+            detail: A short fixed reason, put before the wait.
+            retry_after: The seconds ``Retry-After`` asked for, if it was readable.
+        """
+        self.retry_after = retry_after
+        wait = "no wait given" if retry_after is None else f"retry after {retry_after:g} s"
+        super().__init__(
+            method=method,
+            url=url,
+            status=status,
+            body=body,
+            detail=wait if detail is None else f"{detail}, {wait}",
+        )
+
+
+# The limits are written into the docstring from the constants the retry policy uses.
+RetryLaterError.__doc__ = (RetryLaterError.__doc__ or "").format(
+    max_retries=MAX_RETRIES,
+    max_wait=f"{MAX_RETRY_WAIT:g}",
+    backoff=BACKOFF_TEXT,
+)

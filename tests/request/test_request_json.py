@@ -137,11 +137,12 @@ def test_a_post_rejection_3_4_16_returned_as_data_raises(
 
 
 def test_a_refusal_with_a_non_json_body_gives_the_body_as_received(client: Client, http: HttpMock):
-    http.get(URL, status=503, body=HTML, headers={"Content-Type": "text/html"})
+    # 502, not 503: a GET answered 503 is retried and then raises RetryLaterError (CAP-002).
+    http.get(URL, status=502, body=HTML, headers={"Content-Type": "text/html"})
 
     exc = refused(client, "GET")
 
-    assert (exc.status, exc.body) == (503, HTML)
+    assert (exc.status, exc.body) == (502, HTML)
 
 
 def test_a_refusal_with_an_empty_body_gives_an_empty_body(client: Client, http: HttpMock):
