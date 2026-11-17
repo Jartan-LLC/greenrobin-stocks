@@ -149,7 +149,8 @@ def test_the_composite_mixins_define_no_member(cls: type):
 def test_the_exports_merge_in_sub_package_order():
     merged = _account_documents.__all__ + _watchlists.__all__ + _export.__all__
 
-    assert _documents.__all__ == merged == ["Document"]
+    assert _documents.__all__ == merged
+    assert "Document" in _account_documents.__all__
     assert _documents.Document is Document
 
 
@@ -168,18 +169,21 @@ def test_the_account_documents_mixins_hold_the_three_methods():
     assert issubclass(_account_documents.AsyncMethods, AsyncCore)
 
 
-# EMPTY-SUBPACKAGES: the watchlists and the export start empty
+# EMPTY-SUBPACKAGES: the watchlists and the export are created as core-based mixins holding
+# none of this scope's names; their own scopes fill them and prove what they add (R-37)
 
 
 @pytest.mark.parametrize("package", [_watchlists, _export], ids=["watchlists", "export"])
-def test_the_other_sub_packages_are_empty(package: ModuleType):
-    assert package.__all__ == []
+def test_the_other_sub_packages_hold_none_of_this_scopes_names(package: ModuleType):
     sync, asynchronous = package.SyncMethods, package.AsyncMethods
-    assert sync.__bases__ == (SyncCore,)
-    assert asynchronous.__bases__ == (AsyncCore,)
-    assert own_members(sync) <= {"__firstlineno__", "__static_attributes__"}
-    assert own_members(asynchronous) <= {"__firstlineno__", "__static_attributes__"}
-    assert package.__doc__
+
+    assert issubclass(sync, SyncCore)
+    assert issubclass(asynchronous, AsyncCore)
+    assert "Document" not in package.__all__
+    assert not hasattr(package, "Document")
+    assert own_members(sync).isdisjoint(SIGNATURES)
+    assert own_members(asynchronous).isdisjoint(SIGNATURES)
+    assert "CAP-013 Scope" in (package.__doc__ or "")
 
 
 # NO-INTERIM-IMPORT: the slot imports the stdlib, the core, the request path and the
@@ -207,8 +211,9 @@ def is_allowed(module: str) -> bool:
 
 
 def test_the_slot_imports_no_interim_module():
-    sources = sorted(PACKAGE.rglob("*.py"))
-    assert len(sources) > 1
+    # This scope's files only: the watchlists and the export prove their own imports.
+    sources = [PACKAGE / "__init__.py", *sorted((PACKAGE / "_account_documents").rglob("*.py"))]
+    assert len(sources) == len(set(sources)) > 4
 
     refused = [
         f"{source.relative_to(PACKAGE)}: {module}"
