@@ -1,0 +1,216 @@
+"""The option search, the match rule, and the lookups by contract built on them.
+
+One search serves both the tradable-option list and the one-option lookup, so the two ask
+Robinhood the same question. The one-option lookup trusts no search answer: it keeps only
+the records the match rule accepts, and sends nothing after the search.
+"""
+
+from typing import cast
+
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._market_data import IncompleteResponseError, normalize_symbol
+from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.numeric_input import plain_decimal
+from greenrobin_stocks._options._lookups.chains import ChainRef, resolve_chains
+from greenrobin_stocks._options._lookups.checks import (
+    OptionFilters,
+    check_contract,
+    check_filters,
+)
+from greenrobin_stocks._options._lookups.errors import AmbiguousOptionError, OptionNotFoundError
+from greenrobin_stocks._options._lookups.models import OptionInstrument
+from greenrobin_stocks._options._lookups.urls import OPTION_INSTRUMENTS
+from greenrobin_stocks._request import paginate
+
+_ACTIVE = "active"
+
+
+def search_options(
+    state: ClientState, chain: ChainRef, filters: OptionFilters
+) -> Routine[list[OptionInstrument]]:
+    """Read every page of one chain's active options, narrowed by the filters given.
+
+    Args:
+        state: The client's state.
+        chain: The chain searched.
+        filters: The filters; one left ``None`` is not sent.
+
+    Returns:
+        Every option the search answers, in page order, unfiltered.
+
+    Raises:
+        UnreadableFieldError: A result can't be read as an option.
+        RequestFailedError: A page failed, or isn't a page of results; no partial list
+            is returned.
+    """
+    params: dict[str, str] = {"chain_id": chain.id, "chain_symbol": chain.symbol, "state": _ACTIVE}
+    if filters.expiration_date is not None:
+        params["expiration_dates"] = filters.expiration_date.isoformat()
+    if filters.strike_price is not None:
+        params["strike_price"] = plain_decimal(filters.strike_price)
+    if filters.option_type is not None:
+        params["type"] = filters.option_type
+    items = yield from paginate(state, OPTION_INSTRUMENTS, params=params)
+    return [build(OptionInstrument, item) for item in items]
+
+
+def matches(option: OptionInstrument, chain: ChainRef, filters: OptionFilters) -> bool:
+    """Say whether ``option`` is the active contract asked on ``chain``.
+
+    Its expiration date, strike (as ``Decimal``s, so ``122.50`` equals ``122.5``), type
+    and chain id (in either case) must equal what was asked, and its state be ``active``.
+    A field the record lacks fails the match.
+
+    Args:
+        option: A search result.
+        chain: The chain searched.
+        filters: The contract asked, every field set.
+
+    Returns:
+        Whether the option matches.
+    """
+    return (
+        option.expiration_date is not None
+        and option.expiration_date == filters.expiration_date
+        and option.strike_price is not None
+        and option.strike_price == filters.strike_price
+        and option.type is not None
+        and option.type == filters.option_type
+        and option.chain_id is not None
+        and option.chain_id.lower() == chain.id.lower()
+        and option.state == _ACTIVE
+    )
+
+
+def tradable_options(
+    state: ClientState,
+    symbol: str,
+    *,
+    expiration_date: object = None,
+    strike_price: object = None,
+    option_type: object = None,
+) -> Routine[list[OptionInstrument]]:
+    """Read a symbol's active options, narrowed by the filters given.
+
+    Args:
+        state: The client's state.
+        symbol: The symbol; trimmed and upper-cased before it is sent.
+        expiration_date: A ``YYYY-MM-DD`` date, or ``None``.
+        strike_price: A ``Decimal``, ``str`` or integral strike, or ``None``.
+        option_type: ``"call"`` or ``"put"``, or ``None``.
+
+    Returns:
+        Every option the search answers for each of the symbol's chains, in chain and
+        page order; ``[]`` when none.
+
+    Raises:
+        TypeError: An argument of a type its rule refuses; nothing is sent.
+        ValueError: An argument its rule can't read; nothing is sent.
+        UnknownSymbolError: Robinhood has no instrument for the symbol.
+        NoTradableChainError: The symbol has no tradable chain, after one request.
+        RequestFailedError: A page failed; no partial list is returned.
+    """
+    sent = normalize_symbol(symbol)
+    filters = check_filters(
+        expiration_date=expiration_date, strike_price=strike_price, option_type=option_type
+    )
+    refs = yield from resolve_chains(state, sent)
+    found: list[OptionInstrument] = []
+    for ref in refs:
+        found += yield from search_options(state, ref, filters)
+    return found
+
+
+def option_for_contract(
+    state: ClientState,
+    symbol: str,
+    expiration_date: object,
+    strike_price: object,
+    option_type: object,
+) -> Routine[OptionInstrument]:
+    """Read the one active option of a symbol, expiration date, strike and type.
+
+    Args:
+        state: The client's state.
+        symbol: The symbol; trimmed and upper-cased before it is sent.
+        expiration_date: A ``YYYY-MM-DD`` date.
+        strike_price: A ``Decimal``, ``str`` or integral strike.
+        option_type: ``"call"`` or ``"put"``.
+
+    Returns:
+        The matching option, as the search answered it, with its ``id`` and ``url``.
+
+    Raises:
+        TypeError: An argument of a type its rule refuses; nothing is sent.
+        ValueError: An argument its rule can't read; nothing is sent.
+        UnknownSymbolError: Robinhood has no instrument for the symbol.
+        NoTradableChainError: The symbol has no tradable chain, after one request.
+        OptionNotFoundError: No search result matches.
+        AmbiguousOptionError: Several search results match.
+        IncompleteResponseError: A match has no ``id`` or no ``url``.
+        RequestFailedError: A page failed.
+    """
+    sent = normalize_symbol(symbol)
+    filters = check_contract(expiration_date, strike_price, option_type)
+    refs = yield from resolve_chains(state, sent)
+    found: list[OptionInstrument] = []
+    for ref in refs:
+        options = yield from search_options(state, ref, filters)
+        found += [option for option in options if matches(option, ref, filters)]
+    for option in found:
+        for field in ("id", "url"):
+            if getattr(option, field) is None:
+                raise IncompleteResponseError(field, subject=sent)
+    date = None if filters.expiration_date is None else filters.expiration_date.isoformat()
+    if not found:
+        raise OptionNotFoundError(
+            symbol=sent,
+            expiration_date=date,
+            strike_price=filters.strike_price,
+            option_type=filters.option_type,
+        )
+    if len(found) > 1:
+        raise AmbiguousOptionError(
+            sent,
+            [(cast("str", option.id), option.chain_symbol) for option in found],
+            expiration_date=date,
+            strike_price=filters.strike_price,
+            option_type=filters.option_type,
+        )
+    return found[0]
+
+
+def option_id_for_contract(
+    state: ClientState,
+    symbol: str,
+    expiration_date: object,
+    strike_price: object,
+    option_type: object,
+) -> Routine[str]:
+    """Read the id of the one active option of a symbol, expiration date, strike and type.
+
+    Args:
+        state: The client's state.
+        symbol: The symbol; trimmed and upper-cased before it is sent.
+        expiration_date: A ``YYYY-MM-DD`` date.
+        strike_price: A ``Decimal``, ``str`` or integral strike.
+        option_type: ``"call"`` or ``"put"``.
+
+    Returns:
+        The matching option's id.
+
+    Raises:
+        TypeError: As ``option_for_contract`` raises it.
+        ValueError: As ``option_for_contract`` raises it.
+        UnknownSymbolError: As ``option_for_contract`` raises it.
+        NoTradableChainError: As ``option_for_contract`` raises it.
+        OptionNotFoundError: As ``option_for_contract`` raises it.
+        AmbiguousOptionError: As ``option_for_contract`` raises it.
+        IncompleteResponseError: As ``option_for_contract`` raises it.
+        RequestFailedError: As ``option_for_contract`` raises it.
+    """
+    option = yield from option_for_contract(
+        state, symbol, expiration_date, strike_price, option_type
+    )
+    # option_for_contract returns only a match that has its id.
+    return cast("str", option.id)

@@ -1,0 +1,238 @@
+"""ST-001's tradable-option search on both clients: ``find_tradable_options``.
+
+Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
+fixtures and synthetic variants of them, and asserts the exact requests sent.
+"""
+
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    LoginRequiredError,
+    OptionInstrument,
+    RequestRefusedError,
+    UnexpectedResponseError,
+)
+from tests.conftest import HttpMock
+from tests.options.lookups.fixtures import (
+    CHAIN_REQUEST,
+    CHAIN_URL,
+    CONTRACT,
+    CONTRACT_QUERY,
+    INSTRUMENT_REQUEST,
+    OPTION_ID,
+    OPTION_INSTRUMENTS,
+    OPTION_URL,
+    PAGE_2,
+    SEARCH_OPTION_ID,
+    SEARCH_QUERY,
+    answer_instrument,
+    chain,
+    empty_page,
+    load,
+    option,
+    option_page,
+    other_option,
+    page,
+    search_page,
+    sent,
+)
+
+pytestmark = pytest.mark.unit
+
+
+def search_request(query: dict[str, str]) -> tuple[str, str, dict[str, str]]:
+    return ("GET", OPTION_INSTRUMENTS, query)
+
+
+# AC-001-3
+
+
+def test_a_symbols_tradable_options_are_read_with_two_requests(client: Client, http: HttpMock):
+    answer_instrument(http, json=load("find_tradable_options"))
+    http.get(OPTION_INSTRUMENTS, json=search_page())
+
+    found = client.find_tradable_options("aapl")
+
+    assert [type(o) for o in found] == [OptionInstrument]
+    assert [o.id for o in found] == [SEARCH_OPTION_ID]
+    assert sent(http) == [INSTRUMENT_REQUEST, search_request(SEARCH_QUERY)]
+
+
+def test_every_page_is_read_in_page_order(client: Client, http: HttpMock):
+    answer_instrument(http)
+    http.get(OPTION_INSTRUMENTS, query=SEARCH_QUERY, json=page(option(), link=PAGE_2))
+    http.get(PAGE_2, json=page(other_option()))
+
+    found = client.find_tradable_options("AAPL")
+
+    assert [o.id for o in found] == [OPTION_ID, other_option()["id"]]
+    assert sent(http) == [
+        INSTRUMENT_REQUEST,
+        search_request(SEARCH_QUERY),
+        ("GET", OPTION_INSTRUMENTS, {"cursor": "c2"}),
+    ]
+
+
+def test_results_are_returned_unfiltered(client: Client, http: HttpMock):
+    answer_instrument(http)
+    put = other_option(type="put", strike_price="1.00")
+    http.get(OPTION_INSTRUMENTS, json=page(option(), put))
+
+    found = client.find_tradable_options("AAPL", option_type="call")
+
+    assert [o.type for o in found] == ["call", "put"]
+
+
+# AC-001-3b
+
+
+def test_the_three_filters_are_sent_as_query_values(client: Client, http: HttpMock):
+    answer_instrument(http)
+    http.get(OPTION_INSTRUMENTS, json=option_page())
+
+    client.find_tradable_options(
+        "AAPL", expiration_date="2026-01-02", strike_price=Decimal("122.5555"), option_type="call"
+    )
+
+    assert sent(http) == [INSTRUMENT_REQUEST, search_request(CONTRACT_QUERY)]
+
+
+@pytest.mark.parametrize(("given", "written"), [("122.5555", "122.5555"), (122, "122")])
+def test_a_strike_is_sent_as_its_plain_decimal_string(
+    client: Client, http: HttpMock, given: object, written: str
+):
+    answer_instrument(http)
+    http.get(OPTION_INSTRUMENTS, json=empty_page())
+
+    client.find_tradable_options("AAPL", strike_price=given)  # pyright: ignore[reportArgumentType]
+
+    assert sent(http)[1] == search_request({**SEARCH_QUERY, "strike_price": written})
+
+
+@pytest.mark.parametrize(
+    ("arguments", "key", "value"),
+    [
+        ({"expiration_date": "2026-01-02"}, "expiration_dates", "2026-01-02"),
+        ({"strike_price": "1.50"}, "strike_price", "1.50"),
+        ({"option_type": " PUT "}, "type", "put"),
+    ],
+    ids=["date", "strike", "type"],
+)
+def test_each_filter_alone_sends_only_its_key(
+    client: Client, http: HttpMock, arguments: dict[str, Any], key: str, value: str
+):
+    answer_instrument(http)
+    http.get(OPTION_INSTRUMENTS, json=empty_page())
+
+    client.find_tradable_options("AAPL", **arguments)
+
+    assert sent(http)[1] == search_request({**SEARCH_QUERY, key: value})
+
+
+# AC-001-3c
+
+
+def test_a_search_matching_nothing_returns_an_empty_list(client: Client, http: HttpMock):
+    answer_instrument(http)
+    http.get(OPTION_INSTRUMENTS, json=empty_page())
+
+    assert client.find_tradable_options("AAPL") == []
+    assert len(http.calls) == 2
+
+
+# AC-001-3d
+
+
+@pytest.mark.parametrize(
+    ("second", "error"),
+    [
+        ({"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError),
+        ({"json": {"next": None}}, UnexpectedResponseError),
+    ],
+    ids=["500", "no-results"],
+)
+def test_a_failing_later_page_raises_and_returns_no_list(
+    client: Client, http: HttpMock, second: dict[str, Any], error: type[Exception]
+):
+    answer_instrument(http)
+    http.get(OPTION_INSTRUMENTS, query=SEARCH_QUERY, json=page(option(), link=PAGE_2))
+    http.get(PAGE_2, **second)
+
+    with pytest.raises(error):
+        client.find_tradable_options("AAPL")
+    assert len(http.calls) == 3
+
+
+# AC-001-4, AC-001-4b, AC-001-4c
+
+
+@pytest.mark.parametrize(
+    ("arguments", "error", "message"),
+    [
+        ({"strike_price": 122.5}, TypeError, r"^strike_price .*not float; to pass this number"),
+        ({"strike_price": True}, TypeError, r"^strike_price must be a Decimal, a str or an int"),
+        ({"strike_price": "abc"}, ValueError, r"^strike_price"),
+        ({"option_type": "both"}, ValueError, r"^option_type"),
+        ({"expiration_date": "2026-1-2"}, ValueError, r"^expiration_date"),
+    ],
+    ids=["float", "bool", "abc", "type", "date"],
+)
+def test_a_refused_filter_raises_before_any_request(
+    client: Client, http: HttpMock, arguments: dict[str, Any], error: type[Exception], message: str
+):
+    with pytest.raises(error, match=message):
+        client.find_tradable_options("AAPL", **arguments)
+    assert http.calls == []
+
+
+def test_a_blank_symbol_raises_before_any_request(client: Client, http: HttpMock):
+    with pytest.raises(ValueError, match=r"^symbol"):
+        client.find_tradable_options(" ")
+    assert http.calls == []
+
+
+def test_a_filter_passed_by_position_is_refused(client: Client, http: HttpMock):
+    with pytest.raises(TypeError):
+        client.find_tradable_options("AAPL", "2026-01-02")  # pyright: ignore[reportCallIssue] -- keyword-only
+    assert http.calls == []
+
+
+# Login guard (OD-4, LD-3)
+
+
+def test_the_search_needs_a_login_and_sends_nothing(logged_out_client: Client, http: HttpMock):
+    with pytest.raises(LoginRequiredError, match="find_tradable_options"):
+        logged_out_client.find_tradable_options("AAPL")
+    assert http.calls == []
+
+
+def test_the_other_lookups_run_without_a_login(logged_out_client: Client, http: HttpMock):
+    answer_instrument(http)
+    http.get(CHAIN_URL, json=chain())
+    http.get(OPTION_INSTRUMENTS, query=CONTRACT_QUERY, json=option_page())
+    http.get(OPTION_URL, json=option())
+
+    logged_out_client.get_chains("AAPL")
+    logged_out_client.get_option_instrument_data("AAPL", *CONTRACT)
+    logged_out_client.get_option_instrument_data_by_id(OPTION_ID)
+    logged_out_client._id_for_chain("AAPL")
+    logged_out_client._id_for_option("AAPL", *CONTRACT)
+    logged_out_client._id_for_group("AAPL")
+
+    contract_search = search_request(CONTRACT_QUERY)
+    assert sent(http) == [
+        INSTRUMENT_REQUEST,
+        CHAIN_REQUEST,
+        INSTRUMENT_REQUEST,
+        contract_search,
+        ("GET", OPTION_URL, {}),
+        INSTRUMENT_REQUEST,
+        INSTRUMENT_REQUEST,
+        contract_search,
+        INSTRUMENT_REQUEST,
+        CHAIN_REQUEST,
+    ]

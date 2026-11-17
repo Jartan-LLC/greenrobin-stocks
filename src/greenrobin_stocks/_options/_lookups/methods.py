@@ -1,0 +1,308 @@
+"""The option lookup methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine.
+
+The private helpers ``_id_for_chain``, ``_id_for_option`` and ``_id_for_group`` run the same
+routines the other slots run, so a helper and an operation can't disagree.
+"""
+
+from decimal import Decimal
+
+from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
+from greenrobin_stocks._options._lookups.by_id import option_for_id
+from greenrobin_stocks._options._lookups.chains import (
+    chain_for_symbol,
+    chain_id_for_symbol,
+    group_id_for_symbol,
+)
+from greenrobin_stocks._options._lookups.models import OptionChain, OptionInstrument
+from greenrobin_stocks._options._lookups.search import (
+    option_for_contract,
+    option_id_for_contract,
+    tradable_options,
+)
+
+
+class SyncMethods(SyncCore):
+    """The option chain and option lookups on ``Client``."""
+
+    def get_chains(self, symbol: str) -> OptionChain:
+        """Read a stock's option chain, with two requests: the instrument, then the chain.
+
+        The symbol is trimmed and upper-cased. Nothing is remembered: every call asks
+        Robinhood.
+
+        Args:
+            symbol: The ticker.
+
+        Returns:
+            The chain.
+
+        Raises:
+            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            UnknownSymbolError: Robinhood doesn't know the symbol.
+            NoTradableChainError: The symbol has no tradable chain; no chain request is sent.
+            IncompleteResponseError: The chain answer isn't a record with an ``id``.
+            RequestFailedError: A request failed.
+        """
+        return self._run(chain_for_symbol(self._state, symbol))
+
+    @requires_login
+    def find_tradable_options(
+        self,
+        symbol: str,
+        *,
+        expiration_date: str | None = None,
+        strike_price: Decimal | str | int | None = None,
+        option_type: str | None = None,
+    ) -> list[OptionInstrument]:
+        """List a stock's active options, from every page, narrowed by the filters given.
+
+        The symbol is trimmed and upper-cased. A filter left ``None`` is not sent. Nothing
+        is remembered: every call asks Robinhood.
+
+        Args:
+            symbol: The ticker.
+            expiration_date: Only options expiring on this ``YYYY-MM-DD`` date.
+            strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int``.
+            option_type: Only ``"call"`` or only ``"put"`` options, in any case.
+
+        Returns:
+            Every option Robinhood answers, in page order; ``[]`` when none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
+                included; nothing is sent.
+            ValueError: A blank symbol, a malformed date, a strike that isn't a finite
+                number, or a type other than call or put; nothing is sent.
+            UnknownSymbolError: Robinhood doesn't know the symbol.
+            NoTradableChainError: The symbol has no tradable chain; no option request is
+                sent.
+            RequestFailedError: A page failed; no partial list is returned.
+        """
+        return self._run(
+            tradable_options(
+                self._state,
+                symbol,
+                expiration_date=expiration_date,
+                strike_price=strike_price,
+                option_type=option_type,
+            )
+        )
+
+    def get_option_instrument_data(
+        self,
+        symbol: str,
+        expiration_date: str,
+        strike_price: Decimal | str | int,
+        option_type: str,
+    ) -> OptionInstrument:
+        """Read the one active option of a stock, expiration date, strike and type.
+
+        One instrument request, then the option search, every page of it, and nothing
+        else. A result is returned only if its expiration date, strike, type and chain all
+        equal what was asked. The symbol is trimmed and upper-cased. Nothing is
+        remembered: every call asks Robinhood.
+
+        Args:
+            symbol: The ticker.
+            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
+            option_type: ``"call"`` or ``"put"``, in any case.
+
+        Returns:
+            The option, with its ``id`` and ``url``.
+
+        Raises:
+            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
+                included; nothing is sent.
+            ValueError: A blank symbol, a malformed date, a strike that isn't a finite
+                number, or a type other than call or put; nothing is sent.
+            UnknownSymbolError: Robinhood doesn't know the symbol.
+            NoTradableChainError: The symbol has no tradable chain; no option request is
+                sent.
+            OptionNotFoundError: No option matches.
+            AmbiguousOptionError: Several options match.
+            IncompleteResponseError: The match has no ``id`` or no ``url``.
+            RequestFailedError: A request failed.
+        """
+        return self._run(
+            option_for_contract(self._state, symbol, expiration_date, strike_price, option_type)
+        )
+
+    def get_option_instrument_data_by_id(self, option_id: str) -> OptionInstrument:
+        """Read one option by its id, with one request.
+
+        Nothing is remembered: every call asks Robinhood.
+
+        Args:
+            option_id: The option id, 8-4-4-4-12 hexadecimal digits in either case.
+
+        Returns:
+            The option, with its ``id`` and ``url``.
+
+        Raises:
+            TypeError: ``option_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``option_id`` isn't an id; nothing is sent.
+            OptionNotFoundError: Robinhood has no option of that id.
+            IncompleteResponseError: The answer isn't a record with an ``id`` and a ``url``.
+            RequestFailedError: Any other request failure.
+        """
+        return self._run(option_for_id(self._state, option_id))
+
+    def _id_for_chain(self, symbol: str) -> str:
+        """The id of a stock's tradable option chain, after one instrument request."""
+        return self._run(chain_id_for_symbol(self._state, symbol))
+
+    def _id_for_option(
+        self,
+        symbol: str,
+        expiration_date: str,
+        strike_price: Decimal | str | int,
+        option_type: str,
+    ) -> str:
+        """The id of the one option ``get_option_instrument_data`` returns."""
+        return self._run(
+            option_id_for_contract(self._state, symbol, expiration_date, strike_price, option_type)
+        )
+
+    def _id_for_group(self, symbol: str) -> str:
+        """The id of the first underlying instrument of the chain ``get_chains`` returns."""
+        return self._run(group_id_for_symbol(self._state, symbol))
+
+
+class AsyncMethods(AsyncCore):
+    """The option chain and option lookups on ``AsyncClient``, as coroutines."""
+
+    async def get_chains(self, symbol: str) -> OptionChain:
+        """Read a stock's option chain, as ``Client.get_chains`` does.
+
+        Args:
+            symbol: The ticker.
+
+        Returns:
+            The chain.
+
+        Raises:
+            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            UnknownSymbolError: Robinhood doesn't know the symbol.
+            NoTradableChainError: The symbol has no tradable chain; no chain request is sent.
+            IncompleteResponseError: The chain answer isn't a record with an ``id``.
+            RequestFailedError: A request failed.
+        """
+        return await self._run(chain_for_symbol(self._state, symbol))
+
+    @requires_login
+    async def find_tradable_options(
+        self,
+        symbol: str,
+        *,
+        expiration_date: str | None = None,
+        strike_price: Decimal | str | int | None = None,
+        option_type: str | None = None,
+    ) -> list[OptionInstrument]:
+        """List a stock's active options, as ``Client.find_tradable_options`` does.
+
+        Args:
+            symbol: The ticker.
+            expiration_date: Only options expiring on this ``YYYY-MM-DD`` date.
+            strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int``.
+            option_type: Only ``"call"`` or only ``"put"`` options, in any case.
+
+        Returns:
+            Every option Robinhood answers, in page order; ``[]`` when none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
+                included; nothing is sent.
+            ValueError: A blank symbol, a malformed date, a strike that isn't a finite
+                number, or a type other than call or put; nothing is sent.
+            UnknownSymbolError: Robinhood doesn't know the symbol.
+            NoTradableChainError: The symbol has no tradable chain; no option request is
+                sent.
+            RequestFailedError: A page failed; no partial list is returned.
+        """
+        return await self._run(
+            tradable_options(
+                self._state,
+                symbol,
+                expiration_date=expiration_date,
+                strike_price=strike_price,
+                option_type=option_type,
+            )
+        )
+
+    async def get_option_instrument_data(
+        self,
+        symbol: str,
+        expiration_date: str,
+        strike_price: Decimal | str | int,
+        option_type: str,
+    ) -> OptionInstrument:
+        """Read the one active option of a contract, as ``Client.get_option_instrument_data`` does.
+
+        Args:
+            symbol: The ticker.
+            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
+            option_type: ``"call"`` or ``"put"``, in any case.
+
+        Returns:
+            The option, with its ``id`` and ``url``.
+
+        Raises:
+            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
+                included; nothing is sent.
+            ValueError: A blank symbol, a malformed date, a strike that isn't a finite
+                number, or a type other than call or put; nothing is sent.
+            UnknownSymbolError: Robinhood doesn't know the symbol.
+            NoTradableChainError: The symbol has no tradable chain; no option request is
+                sent.
+            OptionNotFoundError: No option matches.
+            AmbiguousOptionError: Several options match.
+            IncompleteResponseError: The match has no ``id`` or no ``url``.
+            RequestFailedError: A request failed.
+        """
+        return await self._run(
+            option_for_contract(self._state, symbol, expiration_date, strike_price, option_type)
+        )
+
+    async def get_option_instrument_data_by_id(self, option_id: str) -> OptionInstrument:
+        """Read one option by its id, as ``Client.get_option_instrument_data_by_id`` does.
+
+        Args:
+            option_id: The option id, 8-4-4-4-12 hexadecimal digits in either case.
+
+        Returns:
+            The option, with its ``id`` and ``url``.
+
+        Raises:
+            TypeError: ``option_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``option_id`` isn't an id; nothing is sent.
+            OptionNotFoundError: Robinhood has no option of that id.
+            IncompleteResponseError: The answer isn't a record with an ``id`` and a ``url``.
+            RequestFailedError: Any other request failure.
+        """
+        return await self._run(option_for_id(self._state, option_id))
+
+    async def _id_for_chain(self, symbol: str) -> str:
+        """The id of a stock's tradable option chain, after one instrument request."""
+        return await self._run(chain_id_for_symbol(self._state, symbol))
+
+    async def _id_for_option(
+        self,
+        symbol: str,
+        expiration_date: str,
+        strike_price: Decimal | str | int,
+        option_type: str,
+    ) -> str:
+        """The id of the one option ``get_option_instrument_data`` returns."""
+        return await self._run(
+            option_id_for_contract(self._state, symbol, expiration_date, strike_price, option_type)
+        )
+
+    async def _id_for_group(self, symbol: str) -> str:
+        """The id of the first underlying instrument of the chain ``get_chains`` returns."""
+        return await self._run(group_id_for_symbol(self._state, symbol))

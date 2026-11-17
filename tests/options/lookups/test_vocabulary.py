@@ -1,0 +1,328 @@
+"""The option vocabulary on its own: input rules, match rule, pick, URLs and exceptions.
+
+No client and no request: each name is called directly.
+"""
+
+import dataclasses
+import datetime
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from greenrobin_stocks import (
+    AmbiguousOptionError,
+    GreenrobinStocksError,
+    NoTradableChainError,
+    OptionNotFoundError,
+)
+from greenrobin_stocks._models.base import build
+from greenrobin_stocks._options._lookups import (
+    OPTION_CHAINS,
+    OPTION_INSTRUMENTS,
+    ChainRef,
+    OptionFilters,
+    OptionInstrument,
+    check_contract,
+    check_filters,
+    matches,
+    option_instrument_url,
+    pick_chain,
+    read_date,
+)
+from tests.options.lookups.fixtures import CHAIN_ID, OPTION_ID, OTHER_CHAIN_ID, option
+
+pytestmark = pytest.mark.unit
+
+FLOAT_HINT = r"^strike_price must be a Decimal, a str or an int, not float; to pass"
+TWO_IDS = ("11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222")
+
+
+# read_date
+
+
+@pytest.mark.parametrize("value", ["2026-01-02", type("Text", (str,), {})("2026-01-02")])
+def test_a_date_string_reads_as_the_date(value: str):
+    assert read_date(value, argument="expiration_date") == datetime.date(2026, 1, 2)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [datetime.date(2026, 1, 2), None, 20260102],
+    ids=["date", "None", "int"],
+)
+def test_a_date_that_isnt_a_str_is_a_type_error_naming_the_argument(value: object):
+    with pytest.raises(TypeError, match=r"^expiration_date must be a str in YYYY-MM-DD form"):
+        read_date(value, argument="expiration_date")
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["2026-1-2", "2026-02-30", " 2026-01-02", "2026-01-02\n", "\uff12\uff10\uff12\uff16-01-02"],
+    ids=["short", "no-such-day", "space", "newline", "non-ascii"],
+)
+def test_a_malformed_date_is_a_value_error_naming_the_argument(value: str):
+    with pytest.raises(ValueError, match=r"^expiration_date must") as raised:
+        read_date(value, argument="expiration_date")
+    assert raised.value.__context__ is None
+
+
+# check_filters and check_contract
+
+
+def test_no_filter_gives_empty_filters():
+    assert check_filters() == OptionFilters(None, None, None)
+
+
+def test_each_filter_reads_exactly():
+    filters = check_filters(
+        expiration_date="2026-01-02", strike_price="122.50", option_type=" Call "
+    )
+    assert filters == OptionFilters(datetime.date(2026, 1, 2), Decimal("122.50"), "call")
+    assert str(filters.strike_price) == "122.50"
+
+
+@pytest.mark.parametrize(
+    ("given", "read"),
+    [("122.50", "122.50"), (Decimal("122.5555"), "122.5555"), (5, "5")],
+)
+def test_a_strike_reads_as_its_exact_decimal(given: object, read: str):
+    assert str(check_filters(strike_price=given).strike_price) == read
+    assert str(check_contract("2026-01-02", given, "put").strike_price) == read
+
+
+@pytest.mark.parametrize(
+    ("arguments", "error", "message"),
+    [
+        ({"strike_price": 122.5}, TypeError, FLOAT_HINT),
+        ({"strike_price": True}, TypeError, r"^strike_price must be a Decimal, a str or an int"),
+        ({"strike_price": "abc"}, ValueError, r"^strike_price must be a finite decimal number"),
+        ({"strike_price": "nan"}, ValueError, r"^strike_price must be a finite decimal number"),
+        ({"option_type": "both"}, ValueError, r"^option_type must be 'call' or 'put'$"),
+        ({"option_type": 1}, TypeError, r"^option_type must be a str, 'call' or 'put', not int$"),
+        ({"expiration_date": "2026-1-2"}, ValueError, r"^expiration_date must be in YYYY-MM-DD"),
+        ({"expiration_date": datetime.date(2026, 1, 2)}, TypeError, r"^expiration_date must be"),
+    ],
+    ids=["float", "bool", "abc", "nan", "type-both", "type-int", "date-short", "date-object"],
+)
+def test_a_refused_filter_raises_naming_it(
+    arguments: dict[str, Any], error: type[Exception], message: str
+):
+    with pytest.raises(error, match=message):
+        check_filters(**arguments)
+    contract: dict[str, Any] = {
+        "expiration_date": "2026-01-02",
+        "strike_price": "1",
+        "option_type": "call",
+    }
+    contract.update(arguments)
+    with pytest.raises(error, match=message):
+        check_contract(**contract)
+
+
+@pytest.mark.parametrize(
+    ("contract", "named"),
+    [
+        ((None, "1", "call"), "expiration_date"),
+        (("2026-01-02", None, "call"), "strike_price"),
+        (("2026-01-02", "1", None), "option_type"),
+    ],
+)
+def test_the_contract_refuses_none_naming_the_argument(contract: tuple[Any, ...], named: str):
+    with pytest.raises(TypeError, match=rf"^{named} must"):
+        check_contract(*contract)
+
+
+def test_with_several_bad_arguments_the_first_in_signature_order_is_reported():
+    with pytest.raises(TypeError, match=r"^expiration_date"):
+        check_contract(None, 1.5, "both")
+    with pytest.raises(TypeError, match=r"^strike_price"):
+        check_contract("2026-01-02", 1.5, "both")
+    with pytest.raises(ValueError, match=r"^expiration_date"):
+        check_filters(expiration_date="x", strike_price=1.5, option_type="both")
+
+
+# matches (LD-7)
+
+REF = ChainRef(CHAIN_ID, "AAPL")
+ASKED = OptionFilters(datetime.date(2026, 1, 2), Decimal("122.5555"), "call")
+
+
+def record(**changes: Any) -> OptionInstrument:
+    payload = option()
+    payload.update(changes)
+    return build(OptionInstrument, payload)
+
+
+def test_the_committed_option_matches_its_contract():
+    assert matches(record(), REF, ASKED)
+
+
+def test_a_strike_written_with_trailing_zeros_matches():
+    asked = OptionFilters(datetime.date(2026, 1, 2), Decimal("122.5"), "call")
+    assert matches(record(strike_price="122.50"), REF, asked)
+
+
+def test_a_chain_id_in_upper_case_matches():
+    assert matches(record(chain_id=CHAIN_ID.upper()), REF, ASKED)
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"expiration_date": "2026-01-09"},
+        {"strike_price": "122.5556"},
+        {"type": "put"},
+        {"chain_id": OTHER_CHAIN_ID},
+        {"state": "inactive"},
+        {"expiration_date": None},
+        {"strike_price": None},
+        {"type": None},
+        {"chain_id": None},
+        {"state": None},
+    ],
+    ids=[
+        "date",
+        "strike",
+        "type",
+        "chain",
+        "state",
+        "no-date",
+        "no-strike",
+        "no-type",
+        "no-chain",
+        "no-state",
+    ],
+)
+def test_a_record_differing_in_one_field_or_lacking_it_does_not_match(changes: dict[str, Any]):
+    assert not matches(record(**changes), REF, ASKED)
+
+
+# pick_chain
+
+
+def test_the_only_chain_is_picked():
+    assert pick_chain("AAPL", [REF]) is REF
+
+
+def test_two_chains_are_ambiguous_with_no_contract():
+    refs = [ChainRef(TWO_IDS[0], "SPX"), ChainRef(TWO_IDS[1], "SPXW")]
+    with pytest.raises(AmbiguousOptionError) as raised:
+        pick_chain("SPX", refs)
+    error = raised.value
+    assert error.candidate_ids == TWO_IDS
+    assert (error.expiration_date, error.strike_price, error.option_type) == (None, None, None)
+
+
+def test_no_chain_is_no_tradable_chain():
+    with pytest.raises(NoTradableChainError) as raised:
+        pick_chain("SPX", [])
+    assert raised.value.symbol == "SPX"
+
+
+# URLs and frozen values
+
+
+def test_the_endpoints():
+    assert OPTION_INSTRUMENTS == "https://api.robinhood.com/options/instruments/"
+    assert OPTION_CHAINS == "https://api.robinhood.com/options/chains/"
+    assert option_instrument_url(OPTION_ID) == (
+        f"https://api.robinhood.com/options/instruments/{OPTION_ID}/"
+    )
+
+
+def test_the_chain_reference_and_the_filters_are_frozen():
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        REF.id = OTHER_CHAIN_ID  # pyright: ignore[reportAttributeAccessIssue] -- frozen
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        ASKED.option_type = "put"  # pyright: ignore[reportAttributeAccessIssue] -- frozen
+    assert REF.record is None
+
+
+# Exceptions (LD-11, PD-4)
+
+
+@pytest.mark.parametrize("cls", [NoTradableChainError, OptionNotFoundError, AmbiguousOptionError])
+def test_each_exception_derives_from_the_library_base(cls: type[Exception]):
+    assert issubclass(cls, GreenrobinStocksError)
+
+
+def test_no_tradable_chain_names_the_symbol():
+    error = NoTradableChainError("AAPL")
+    assert error.symbol == "AAPL"
+    assert error.args == ("no tradable option chain for symbol 'AAPL'",)
+
+
+def test_a_contract_not_found_names_the_four_contract_attributes():
+    error = OptionNotFoundError(
+        symbol="AAPL",
+        expiration_date="2026-01-02",
+        strike_price=Decimal("122.5"),
+        option_type="call",
+    )
+    assert (error.symbol, error.expiration_date, error.strike_price, error.option_type) == (
+        "AAPL",
+        "2026-01-02",
+        Decimal("122.5"),
+        "call",
+    )
+    assert error.option_id is None
+    assert error.args == (
+        "no option matches symbol='AAPL', expiration_date='2026-01-02', "
+        "strike_price='122.5', option_type='call'",
+    )
+    assert error.__cause__ is None
+
+
+def test_a_strike_is_named_in_plain_decimal_form():
+    error = OptionNotFoundError(symbol="AAPL", strike_price=Decimal("1E+3"))
+    assert str(error) == "no option matches symbol='AAPL', strike_price='1000'"
+
+
+def test_a_by_id_not_found_names_the_id_only():
+    error = OptionNotFoundError(option_id=OPTION_ID)
+    assert (error.symbol, error.expiration_date, error.strike_price, error.option_type) == (
+        None,
+        None,
+        None,
+        None,
+    )
+    assert error.option_id == OPTION_ID
+    assert error.args == (f"no option matches option_id='{OPTION_ID}'",)
+
+
+def test_option_not_found_takes_keyword_arguments_only():
+    with pytest.raises(TypeError):
+        OptionNotFoundError("AAPL")  # pyright: ignore[reportCallIssue] -- refused call shape
+
+
+def test_an_ambiguous_match_over_two_options_names_the_contract_and_each_candidate():
+    error = AmbiguousOptionError(
+        "AAPL",
+        [(TWO_IDS[0], "AAPL"), (TWO_IDS[1], "AAPL")],
+        expiration_date="2026-01-02",
+        strike_price=Decimal("122.5555"),
+        option_type="call",
+    )
+    assert error.symbol == "AAPL"
+    assert (error.expiration_date, error.strike_price, error.option_type) == (
+        "2026-01-02",
+        Decimal("122.5555"),
+        "call",
+    )
+    assert error.candidate_ids == TWO_IDS
+    assert error.args == (
+        "several candidates match symbol='AAPL', expiration_date='2026-01-02', "
+        f"strike_price='122.5555', option_type='call': '{TWO_IDS[0]}' ('AAPL'), "
+        f"'{TWO_IDS[1]}' ('AAPL')",
+    )
+
+
+def test_an_ambiguous_match_over_two_chains_names_the_symbol_and_each_chain():
+    error = AmbiguousOptionError("SPX", iter([(TWO_IDS[0], "SPX"), (TWO_IDS[1], None)]))
+    assert error.candidate_ids == TWO_IDS
+    assert (error.expiration_date, error.strike_price, error.option_type) == (None, None, None)
+    assert error.args == (
+        f"several candidates match symbol='SPX': '{TWO_IDS[0]}' ('SPX'), "
+        f"'{TWO_IDS[1]}' (no chain symbol)",
+    )
