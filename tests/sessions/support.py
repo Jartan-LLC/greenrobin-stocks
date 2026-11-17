@@ -1,4 +1,4 @@
-"""Synthetic values, Robinhood's answers and clock helpers for the session tests.
+"""Synthetic values, Robinhood's answers, session files and clock helpers for the session tests.
 
 Every token, code and id here is made up, of letters, digits and ``-`` only, so the leak
 check's substring match also catches a URL-, JSON- or form-encoded copy. The answers
@@ -7,7 +7,9 @@ builders give the shapes 3.4.16 reads (its ``authentication.py``).
 
 import asyncio
 import inspect
+import json
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any, TypeVar
 
 import pytest
@@ -15,7 +17,8 @@ import pytest
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._core import ClientState, Routine, requires_login
 from greenrobin_stocks._request import JSONValue, request
-from greenrobin_stocks._sessions import wire
+from greenrobin_stocks._sessions import store, wire
+from greenrobin_stocks._sessions.state import SessionRecord
 from tests.conftest import HttpMock
 from tests.harness import FakeClock
 
@@ -196,6 +199,75 @@ def clients_with(**settings: Any) -> tuple[type[GuardedClient], type[AsyncGuarde
             super().__init__(**settings, **kwargs)
 
     return SettingsClient, AsyncSettingsClient
+
+
+CHECK_URL = wire.CHECK_URL
+CHECK_QUERY = wire.CHECK_PARAMS
+# A stored session's age and lifetime, as a client whose clock and settings differ saved them.
+SAVED_AT = 1_650_000_000.5
+SAVED_EXPIRES_IN = 4321
+SAVED_SCOPE = "saved-scope"
+
+
+def saved_record(
+    *,
+    access_token: str | None = PLANTED_ACCESS_TOKEN,
+    issued_at: float | None = SAVED_AT,
+    expires_in: int | None = SAVED_EXPIRES_IN,
+    scope: str | None = SAVED_SCOPE,
+) -> SessionRecord:
+    """A session record as a 4.0.0 login saves it, with the planted tokens."""
+    return SessionRecord(
+        token_type="Bearer",  # noqa: S106 -- a token type, not a secret
+        access_token=access_token,
+        refresh_token=PLANTED_REFRESH_TOKEN,
+        device_token=PLANTED_DEVICE_TOKEN,
+        issued_at=issued_at,
+        expires_in=expires_in,
+        scope=scope,
+    )
+
+
+def write_session_file(path: Path, record: SessionRecord) -> None:
+    """Write ``record`` to ``path`` in the 4.0.0 format, creating the directory."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(store.encode(record))
+
+
+def write_legacy_session_file(path: Path) -> None:
+    """Write the planted tokens to ``path`` as 3.4.16 wrote a session: four keys, nothing more."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(
+            {
+                "token_type": "Bearer",
+                "access_token": PLANTED_ACCESS_TOKEN,
+                "refresh_token": PLANTED_REFRESH_TOKEN,
+                "device_token": PLANTED_DEVICE_TOKEN,
+            }
+        ),
+        encoding="utf-8",
+    )
+
+
+def accept_check(http: HttpMock) -> None:
+    """Answer the stored session's check as Robinhood does for a token it accepts."""
+    http.get(CHECK_URL, query=CHECK_QUERY, json={"next": None, "results": []})
+
+
+def refuse_check(http: HttpMock) -> None:
+    """Answer the stored session's check 401, so a login from a stored file is a full login."""
+    http.get(CHECK_URL, status=401, json={"detail": "synthetic: token refused"})
+
+
+def refuse_prompts(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every terminal prompt fail the test."""
+
+    def refuse(prompt: str = "") -> str:
+        pytest.fail(f"unexpected prompt: {prompt!r}")
+
+    monkeypatch.setattr("builtins.input", refuse)
+    monkeypatch.setattr("getpass.getpass", refuse)
 
 
 def call(client: Client | AsyncClient, name: str, *args: Any, **kwargs: Any) -> Any:

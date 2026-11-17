@@ -472,6 +472,7 @@ def test_each_login_call_has_its_own_request_id_kept_on_its_re_logins(
 ) -> None:
     support.register_verified_login(http, support.register_approval_flow)
     http.post(TOKEN_URL, json=token_answer())
+    support.refuse_check(http)
 
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
@@ -578,6 +579,7 @@ def test_a_login_on_a_logged_in_client_ends_the_first_login_before_the_second(
 ) -> None:
     http.post(TOKEN_URL, json=token_answer())
     http.post(TOKEN_URL, status=400, json={"detail": "synthetic"})
+    support.refuse_check(http)
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 
     with pytest.raises(RequestRefusedError):
@@ -590,7 +592,8 @@ def test_a_login_on_a_logged_in_client_ends_the_first_login_before_the_second(
     assert_logged_out(logged_out_client, http)
 
 
-# A usable stored session goes to the refused point: a full login with its device token
+# A stored session with no access token goes to the refused point: a full login with its
+# device token. A file with an access token is checked first (test_stored_session_login.py).
 
 
 def write_session(session_file: Path, content: dict[str, Any]) -> None:
@@ -603,17 +606,11 @@ def write_session(session_file: Path, content: dict[str, Any]) -> None:
     [
         {
             "token_type": "Bearer",
-            "access_token": "acc-Old1x",
-            "refresh_token": "ref-Old1x",
-            "device_token": PLANTED_DEVICE_TOKEN,
-        },
-        {
-            "token_type": "Bearer",
             "refresh_token": "ref-Old1x",
             "device_token": PLANTED_DEVICE_TOKEN,
         },
     ],
-    ids=["full-login-file", "refresh-only-file"],
+    ids=["refresh-only-file"],
 )
 def test_a_usable_stored_session_runs_the_full_login_with_its_device_token(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path, content: Any
@@ -646,6 +643,7 @@ def test_a_file_written_by_a_full_login_is_reused_for_its_device_token(
     http.post(TOKEN_URL, json=token_answer())
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
     first_device = stored(session_file)["device_token"]
+    support.refuse_check(http)
 
     logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 

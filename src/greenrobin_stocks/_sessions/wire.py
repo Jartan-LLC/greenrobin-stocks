@@ -1,6 +1,7 @@
 """The endpoints and request bodies the login sends, as 3.4.16 sends them.
 
-A login posts its credentials to the token endpoint. Robinhood answers a login that needs
+A login from a stored session checks its token with one read. A full login posts its
+credentials to the token endpoint. Robinhood answers a login that needs
 verification with a workflow; these are the requests that carry it through: start the
 workflow's machine, read its challenge, poll an app approval, switch to SMS, answer a code,
 and tell the workflow to continue.
@@ -18,6 +19,10 @@ TOKEN_URL: Final = f"{API}/oauth2/token/"
 # Robinhood's web client's id and its CAPTCHA site key, sent with every login.
 CLIENT_ID: Final = "c82SH0WZOsabOXGP2sxqcj34FxkvfnWRZBKlBjFS"
 GR_KEY: Final = "6Leq-w4qAAAAAEAT7gwYSJ21_sYIejmG73oR3fAO"
+
+# The read a stored session's login sends to check its token, as 3.4.16 checks it.
+CHECK_URL: Final = f"{API}/positions/"
+CHECK_PARAMS: Final = {"nonzero": "true"}
 
 MACHINE_URL: Final = f"{API}/pathfinder/user_machine/"
 

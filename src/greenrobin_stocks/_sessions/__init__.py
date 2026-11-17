@@ -25,7 +25,14 @@ from typing import TypedDict, Unpack
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore, requires_login
 from greenrobin_stocks._sessions.errors import VerificationTimeoutError
-from greenrobin_stocks._sessions.login import LoginOptions, end_login, login_state, run_login
+from greenrobin_stocks._sessions.login import (
+    BEARER,
+    LoginOptions,
+    end_login,
+    login_state,
+    run_login,
+    token_login,
+)
 from greenrobin_stocks._sessions.settings import resolve_settings
 from greenrobin_stocks._sessions.state import LoginKind, LoginState, SessionState
 from greenrobin_stocks._sessions.store import write_private as write_private
@@ -82,10 +89,12 @@ class SyncMethods(SyncCore):
     ) -> None:
         """Log in with a username and password, verified by app approval or by SMS.
 
-        The client first ends its current login. With ``store_session`` on, a usable
-        session file gives the login its device token; the login then posts the
-        credentials. When Robinhood asks to verify the login, approve it in the Robinhood
-        app; when no approval comes within 120 seconds, or with ``force_sms``, the login
+        The client first ends its current login. With ``store_session`` on, a session
+        file holding an access token is checked with one request: when Robinhood accepts
+        the token, the client is logged in from the stored session, with no approval and
+        no prompt; when it answers 401, or the file holds no access token, the file's
+        device token is kept for a full login. A full login posts the credentials. When
+        Robinhood asks to verify the login, approve it in the Robinhood app; when no approval comes within 120 seconds, or with ``force_sms``, the login
         asks on the terminal for the code Robinhood sends by SMS. Once the login
         succeeds, the client is logged in, and with ``store_session`` on its session is
         written to the session file, readable by its owner only. When the login raises,
@@ -103,7 +112,8 @@ class SyncMethods(SyncCore):
                 credentials; ``status`` and ``body`` hold its answer.
             VerificationTimeoutError: The verification was not completed in time; its
                 ``step`` names the step that ran out.
-            RequestFailedError: Another request of the login failed.
+            RequestFailedError: Another request of the login failed, the stored session's
+                check included; the session file is then kept.
         """
         self._run(
             run_login(
@@ -111,6 +121,46 @@ class SyncMethods(SyncCore):
                 LoginOptions(
                     username=username, password=password, gr_token=gr_token, force_sms=force_sms
                 ),
+            )
+        )
+
+    def login_with_tokens(
+        self,
+        *,
+        access_token: str | None = None,
+        refresh_token: str | None = None,
+        device_token: str | None = None,
+        token_type: str = BEARER,
+    ) -> None:
+        """Log in from an access token, a refresh token or both that you already hold.
+
+        The login sends nothing and asks for nothing: Robinhood first sees the tokens on
+        the client's next request. Given only a refresh token, the client is logged in with
+        no access token. The client first ends its current login, once the arguments are
+        checked; with ``store_session`` on, the tokens are written to the session file,
+        readable by its owner only, so a later ``login`` on any client can reuse them.
+        ``None`` and ``""`` count as a token not given.
+
+        Args:
+            access_token: The access token.
+            refresh_token: The refresh token.
+            device_token: The device token the tokens were issued with, when you have it.
+            token_type: The tokens' type, sent before the access token in
+                ``Authorization``.
+
+        Raises:
+            TypeError: An argument is not a ``str`` (or ``None`` for a token); the message
+                names it.
+            ValueError: Neither ``access_token`` nor ``refresh_token`` is given, or
+                ``token_type`` is empty; the message names what is missing.
+        """
+        self._run(
+            token_login(
+                self._state,
+                access_token=access_token,
+                refresh_token=refresh_token,
+                device_token=device_token,
+                token_type=token_type,
             )
         )
 
@@ -147,10 +197,12 @@ class AsyncMethods(AsyncCore):
     ) -> None:
         """Log in with a username and password, verified by app approval or by SMS.
 
-        The client first ends its current login. With ``store_session`` on, a usable
-        session file gives the login its device token; the login then posts the
-        credentials. When Robinhood asks to verify the login, approve it in the Robinhood
-        app; when no approval comes within 120 seconds, or with ``force_sms``, the login
+        The client first ends its current login. With ``store_session`` on, a session
+        file holding an access token is checked with one request: when Robinhood accepts
+        the token, the client is logged in from the stored session, with no approval and
+        no prompt; when it answers 401, or the file holds no access token, the file's
+        device token is kept for a full login. A full login posts the credentials. When
+        Robinhood asks to verify the login, approve it in the Robinhood app; when no approval comes within 120 seconds, or with ``force_sms``, the login
         asks on the terminal for the code Robinhood sends by SMS. Once the login
         succeeds, the client is logged in, and with ``store_session`` on its session is
         written to the session file, readable by its owner only. When the login raises,
@@ -168,7 +220,8 @@ class AsyncMethods(AsyncCore):
                 credentials; ``status`` and ``body`` hold its answer.
             VerificationTimeoutError: The verification was not completed in time; its
                 ``step`` names the step that ran out.
-            RequestFailedError: Another request of the login failed.
+            RequestFailedError: Another request of the login failed, the stored session's
+                check included; the session file is then kept.
         """
         await self._run(
             run_login(
@@ -176,6 +229,46 @@ class AsyncMethods(AsyncCore):
                 LoginOptions(
                     username=username, password=password, gr_token=gr_token, force_sms=force_sms
                 ),
+            )
+        )
+
+    async def login_with_tokens(
+        self,
+        *,
+        access_token: str | None = None,
+        refresh_token: str | None = None,
+        device_token: str | None = None,
+        token_type: str = BEARER,
+    ) -> None:
+        """Log in from an access token, a refresh token or both that you already hold.
+
+        The login sends nothing and asks for nothing: Robinhood first sees the tokens on
+        the client's next request. Given only a refresh token, the client is logged in with
+        no access token. The client first ends its current login, once the arguments are
+        checked; with ``store_session`` on, the tokens are written to the session file,
+        readable by its owner only, so a later ``login`` on any client can reuse them.
+        ``None`` and ``""`` count as a token not given.
+
+        Args:
+            access_token: The access token.
+            refresh_token: The refresh token.
+            device_token: The device token the tokens were issued with, when you have it.
+            token_type: The tokens' type, sent before the access token in
+                ``Authorization``.
+
+        Raises:
+            TypeError: An argument is not a ``str`` (or ``None`` for a token); the message
+                names it.
+            ValueError: Neither ``access_token`` nor ``refresh_token`` is given, or
+                ``token_type`` is empty; the message names what is missing.
+        """
+        await self._run(
+            token_login(
+                self._state,
+                access_token=access_token,
+                refresh_token=refresh_token,
+                device_token=device_token,
+                token_type=token_type,
             )
         )
 

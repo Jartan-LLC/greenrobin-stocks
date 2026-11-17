@@ -1,9 +1,16 @@
-"""The login entries: the full login, its commit, logout and the login state.
+"""The login entries: the full, stored-session and token logins, their commit, logout and state.
 
 Every login first ends the client's current login, so a failure at any point leaves it
 logged out with nothing saved, and a login that succeeds ends with one commit: save the
 session (storing on), set ``Authorization``, set the current session and the login flag,
 and install the session hook.
+
+With storing on, ``login`` first reads the session file. A file with an access token is
+checked with one read carrying it: accepted, the client is logged in from the stored session;
+refused 401, or a file with no access token, goes to the refused point, a full login with the
+file's device token; any other failure raises, the client logged out and the file kept.
+
+The token login builds the session from the tokens the caller holds and sends nothing.
 
 The full login posts the credentials to the token endpoint. A 403 naming a verification
 workflow runs the verification, then the re-login: wait 3 s and post the login again; while
@@ -33,6 +40,7 @@ from greenrobin_stocks._request import (
     RequestRefusedError,
     UnexpectedResponseError,
     install_session_hook,
+    request,
 )
 from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._sessions import wire
@@ -56,6 +64,10 @@ RELOGIN_STEP: Final = "re-login"
 # Robinhood's workflow status for a verification it hasn't finished processing.
 STILL_PROCESSING: Final = "workflow_status_internal_pending"
 VERIFICATION_REFUSED: Final = 403
+# The stored-session check's answer to a token Robinhood no longer accepts.
+TOKEN_REFUSED: Final = 401
+# The token type Robinhood's login answers carry, the token login's default.
+BEARER: Final = "Bearer"
 
 NO_CAPTCHA: Final = "No CAPTCHA token given: Robinhood may refuse the login"
 SAVE_FAILED: Final = "The session could not be saved to %s; the client is logged in"
@@ -141,7 +153,7 @@ def login_state(state: ClientState) -> LoginState:
 
 
 def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
-    """Log the client in: from the stored session's device token, or with a new one.
+    """Log the client in: from the stored session, or by a full login.
 
     Args:
         state: The client's state.
@@ -162,7 +174,10 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
     if record is None:
         yield from full_login(state, options, device_token=new_device_token())
         return
-    yield from _refused(state, options, record)
+    if record.access_token is None:
+        yield from _refused(state, options, record)
+        return
+    yield from _stored_login(state, options, record)
 
 
 def _load_stored(path: Path) -> Routine[SessionRecord | None]:
@@ -185,11 +200,99 @@ def _delete_stored(path: Path) -> Routine[None]:
         handle.release()
 
 
+def _stored_login(
+    state: ClientState, options: LoginOptions, record: SessionRecord
+) -> Routine[None]:
+    """Log in from a stored record with an access token, once one read accepts that token."""
+    sessions = state.get(SessionState)
+    state.set_header(AUTHORIZATION, f"{record.token_type} {record.access_token}")
+    sessions.set_current(Session(record, LoginKind.STORED_SESSION, sessions.settings.session_file))
+    try:
+        accepted = yield from _check(state)
+    except BaseException:
+        state.remove_header(AUTHORIZATION)
+        sessions.set_current(None)
+        raise
+    if not accepted:
+        yield from _refused(state, options, record)
+        return
+    yield from commit(state, record, LoginKind.STORED_SESSION, save_record=False)
+
+
+def _check(state: ClientState) -> Routine[bool]:
+    """Send the check read: True when accepted, False when refused 401; other failures raise."""
+    try:
+        yield from request(state, "GET", wire.CHECK_URL, params=wire.CHECK_PARAMS, hooked=False)
+    except RequestRefusedError as refused:
+        if refused.status != TOKEN_REFUSED:
+            raise
+        return False
+    return True
+
+
 def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -> Routine[None]:
     """The refused point: the stored session can't log in, so a full login with its device token."""
     state.remove_header(AUTHORIZATION)
     state.get(SessionState).set_current(None)
     yield from full_login(state, options, device_token=record.device_token or new_device_token())
+
+
+def token_login(
+    state: ClientState,
+    *,
+    access_token: object,
+    refresh_token: object,
+    device_token: object,
+    token_type: object,
+) -> Routine[None]:
+    """Log the client in from tokens the caller holds; it sends nothing.
+
+    Every argument is checked before the client's current login ends. ``None`` and ``""``
+    count as absent tokens.
+
+    Args:
+        state: The client's state.
+        access_token: The access token, or ``None``.
+        refresh_token: The refresh token, or ``None``.
+        device_token: The device token the tokens were issued to, or ``None``.
+        token_type: The tokens' type, a non-empty ``str``.
+
+    Raises:
+        TypeError: An argument has a type it doesn't accept; the message names it.
+        ValueError: Neither token is given, or ``token_type`` is empty; the message names
+            what is missing.
+    """
+    access = _caller_token("access_token", access_token)
+    refresh = _caller_token("refresh_token", refresh_token)
+    device = _caller_token("device_token", device_token)
+    if not isinstance(token_type, str):
+        raise TypeError(f"token_type must be a str, not {type(token_type).__name__}")
+    if not token_type:
+        raise ValueError("token_type must not be empty")
+    if access is None and refresh is None:
+        raise ValueError(
+            "login_with_tokens needs an access_token or a refresh_token; neither given"
+        )
+    end_login(state)
+    record = SessionRecord(
+        token_type=token_type,
+        access_token=access,
+        refresh_token=refresh,
+        device_token=device,
+        issued_at=state.clock.now(),
+        expires_in=None,
+        scope=None,
+    )
+    yield from commit(state, record, LoginKind.TOKEN, save_record=True)
+
+
+def _caller_token(name: str, value: object) -> str | None:
+    """Return a token argument as given, ``None`` for ``None`` or ``""``; other types raise."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise TypeError(f"{name} must be a str or None, not {type(value).__name__}")
+    return value or None
 
 
 def full_login(state: ClientState, options: LoginOptions, *, device_token: str) -> Routine[None]:
