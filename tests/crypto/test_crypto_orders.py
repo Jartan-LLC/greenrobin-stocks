@@ -10,12 +10,12 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-import responses
 
 import greenrobin_stocks as rh
 from tests.conftest import (
     NUMMUS,
     UUID,
+    HttpMock,
     posts,
 )
 
@@ -181,7 +181,7 @@ def test_every_call_has_an_expected_post():
 @pytest.mark.parametrize("name", CALLS)
 def test_order_sends_its_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     name: str,
-    http: responses.RequestsMock,
+    http: HttpMock,
     logged_in: None,
     stock_api: None,
     crypto_api: None,
@@ -206,7 +206,7 @@ def test_order_sends_its_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     ids=["cancel_crypto_order"],
 )
 def test_cancel_one_order_posts_an_empty_body(
-    call: Callable[[], Any], url: str, http: responses.RequestsMock, logged_in: None
+    call: Callable[[], Any], url: str, http: HttpMock, logged_in: None
 ):
     http.post(url, json={})
 
@@ -227,7 +227,7 @@ def test_cancel_all_posts_to_each_open_order(
     call: Callable[[], Any],
     list_url: str,
     cancel_key: str,
-    http: responses.RequestsMock,
+    http: HttpMock,
     logged_in: None,
 ):
     open_order = {"id": "A", cancel_key: f"{list_url}A/cancel/"}
@@ -256,7 +256,7 @@ def test_cancel_all_posts_to_each_open_order(
     ],
 )
 def test_open_orders_raise_type_error_when_the_orders_request_fails(
-    call: Callable[[], Any], list_url: str, http: responses.RequestsMock, logged_in: None
+    call: Callable[[], Any], list_url: str, http: HttpMock, logged_in: None
 ):
     http.get(list_url, status=500)
 

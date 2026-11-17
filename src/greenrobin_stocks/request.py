@@ -4,9 +4,9 @@ import logging
 from collections.abc import Callable, Iterable, Mapping
 from functools import wraps
 from typing import Any, Literal, ParamSpec, TypeAlias, TypeVar, overload
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urlencode, urlsplit, urlunsplit
 
-import requests
+import httpx2
 
 from greenrobin_stocks.globals import SESSION
 from greenrobin_stocks.sessions import update_session
@@ -22,6 +22,43 @@ DataType: TypeAlias = Literal["regular", "results", "pagination", "indexzero"]
 
 _P = ParamSpec("_P")
 _R = TypeVar("_R")
+
+
+# The interim session keeps 3.4.16's meaning where httpx2's differs (D-7): the pairs a
+# payload sends, the URL's own query, and which statuses are errors.
+
+
+def _encode_pairs(payload: Payload | None) -> str:
+    """URL-encodes ``payload`` as 3.4.16 did.
+
+    A ``None`` value sends no pair, other values send their ``str()``, and a sequence
+    sends one pair per item.
+    """
+    pairs: list[tuple[str, Any]] = []
+    for key, values in (payload or {}).items():
+        items = (
+            [values]
+            if isinstance(values, str | bytes) or not hasattr(values, "__iter__")
+            else values
+        )
+        pairs.extend((key, value) for value in items if value is not None)
+    return urlencode(pairs, doseq=True)
+
+
+def _url_with_payload(url: str, payload: Payload | None) -> str:
+    """Returns ``url`` with ``payload``'s pairs after its own query, which they never replace."""
+    encoded = _encode_pairs(payload)
+    if not encoded:
+        return url
+    parts = urlsplit(url)
+    query = f"{parts.query}&{encoded}" if parts.query else encoded
+    return urlunsplit(parts._replace(query=query))
+
+
+def _raise_for_status(res: httpx2.Response) -> None:
+    """Raises ``httpx2.HTTPStatusError`` for a status from 400 to 599, never for a 3xx."""
+    if 400 <= res.status_code < 600:  # noqa: PLR2004 -- the error statuses 3.4.16 raised for
+        res.raise_for_status()
 
 
 def redact_url(url: str) -> str:
@@ -147,7 +184,7 @@ def inputs_to_set(input_symbols: str | Iterable[object]) -> list[str]:
     return symbols_list
 
 
-def request_document(url: str, payload: Payload | None = None) -> requests.Response | None:
+def request_document(url: str, payload: Payload | None = None) -> httpx2.Response | None:
     """Sends a GET request for a document and returns the raw response.
 
     Args:
@@ -155,13 +192,13 @@ def request_document(url: str, payload: Payload | None = None) -> requests.Respo
         payload: Query parameters to add to the URL.
 
     Returns:
-        The ``requests.Response``, not its JSON, or None if the request failed with an
+        The ``httpx2.Response``, not its JSON, or None if the request failed with an
         HTTP error.
     """
-    res = SESSION.get(url, params=payload)
+    res = SESSION.get(_url_with_payload(url, payload))
     try:
-        res.raise_for_status()
-    except requests.exceptions.HTTPError:
+        _raise_for_status(res)
+    except httpx2.HTTPStatusError:
         logger.info("GET %s failed with status %s", redact_url(url), res.status_code)
         return None
 
@@ -189,17 +226,17 @@ def request_get(
     payload: Payload | None = None,
     *,
     jsonify_data: Literal[False],
-) -> requests.Response: ...
+) -> httpx2.Response: ...
 @overload
 def request_get(
     url: str, data_type: DataType, payload: Payload | None, jsonify_data: Literal[False]
-) -> requests.Response: ...
+) -> httpx2.Response: ...
 def request_get(  # noqa: PLR0911, PLR0912 -- one branch per data_type; split in the later refactor
     url: str,
     data_type: DataType = "regular",
     payload: Payload | None = None,
     jsonify_data: bool = True,
-) -> JSONObject | list[JSONObject] | list[None] | requests.Response | None:
+) -> JSONObject | list[JSONObject] | list[None] | httpx2.Response | None:
     """Sends a GET request and returns its data.
 
     Args:
@@ -210,7 +247,7 @@ def request_get(  # noqa: PLR0911, PLR0912 -- one branch per data_type; split in
             returns data['results'][0].
         payload: Query parameters to add to the URL, as url/?key1=value1&key2=value2.
         jsonify_data: If True, return the decoded JSON, filtered by ``data_type``.
-            Otherwise return the ``requests.Response`` unchanged.
+            Otherwise return the ``httpx2.Response`` unchanged.
 
     Returns:
         The data from the GET request. If ``jsonify_data`` is True and the request fails,
@@ -220,8 +257,8 @@ def request_get(  # noqa: PLR0911, PLR0912 -- one branch per data_type; split in
     res = None
     if jsonify_data:
         try:
-            res = SESSION.get(url, params=payload)
-            res.raise_for_status()
+            res = SESSION.get(_url_with_payload(url, payload))
+            _raise_for_status(res)
             try:
                 data = res.json()
             except Exception as json_err:
@@ -232,12 +269,12 @@ def request_get(  # noqa: PLR0911, PLR0912 -- one branch per data_type; split in
                     json_err,
                 )
                 return data
-        except (requests.exceptions.HTTPError, AttributeError):
+        except (httpx2.HTTPStatusError, AttributeError):
             status = res.status_code if res is not None else None
             logger.info("GET %s failed with status %s", redact_url(url), status)
             return data
     else:
-        return SESSION.get(url, params=payload)
+        return SESSION.get(_url_with_payload(url, payload))
     # Only continue to filter data if jsonify_data=True, and Session.get returned status code <200>.
     if data_type == "results":
         try:
@@ -259,7 +296,7 @@ def request_get(  # noqa: PLR0911, PLR0912 -- one branch per data_type; split in
         while next_data["next"]:
             try:
                 res = SESSION.get(next_data["next"])
-                res.raise_for_status()
+                _raise_for_status(res)
                 try:
                     next_data = res.json()
                 except Exception as json_err:
@@ -270,7 +307,7 @@ def request_get(  # noqa: PLR0911, PLR0912 -- one branch per data_type; split in
                         json_err,
                     )
                     return data
-            except requests.exceptions.RequestException:
+            except (httpx2.HTTPError, httpx2.InvalidURL):
                 logger.info("Additional pages exist but could not be loaded.")
                 return data
             logger.info("Loading page %s ...", counter)
@@ -308,7 +345,7 @@ def request_post(
     json: bool = False,
     jsonify_data: Literal[False],
     raise_for_status: bool = False,
-) -> requests.Response | None: ...
+) -> httpx2.Response | None: ...
 @overload
 def request_post(
     url: str,
@@ -318,7 +355,7 @@ def request_post(
     json: bool = False,
     jsonify_data: bool,
     raise_for_status: bool = False,
-) -> JSONObject | requests.Response | None: ...
+) -> JSONObject | httpx2.Response | None: ...
 def request_post(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
     url: str,
     payload: Payload | None = None,
@@ -327,7 +364,7 @@ def request_post(  # noqa: PLR0913 -- public signature; reshaped in the later re
     json: bool = False,
     jsonify_data: bool = True,
     raise_for_status: bool = False,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Sends a POST request and returns its response, which may be other than 200.
 
     Args:
@@ -338,14 +375,14 @@ def request_post(  # noqa: PLR0913 -- public signature; reshaped in the later re
         json: If True, send ``payload`` as JSON with the 'Content-Type' header set to
             'application/json'. Otherwise send it form-encoded.
         jsonify_data: If True, return the decoded JSON. Otherwise return the
-            ``requests.Response``.
+            ``httpx2.Response``.
         raise_for_status: If True, 4xx status codes count as errors: the error is logged
             and the decoded data is None. Set it for order placement endpoints, so failures
             are not returned as if they succeeded.
 
     Returns:
         The decoded JSON, or None if the request failed or the body is not JSON. With
-        ``jsonify_data`` False, the ``requests.Response``, or None if no response arrived.
+        ``jsonify_data`` False, the ``httpx2.Response``, or None if no response arrived.
     """
     data: JSONObject | None = None
     res = None
@@ -355,9 +392,10 @@ def request_post(  # noqa: PLR0913 -- public signature; reshaped in the later re
             res = SESSION.post(url, json=payload, timeout=timeout)
             update_session("Content-Type", "application/x-www-form-urlencoded; charset=utf-8")
         else:
-            res = SESSION.post(url, data=payload, timeout=timeout)
+            # As form data: the session's own Content-Type stands, as it did in 3.4.16.
+            res = SESSION.post(url, content=_encode_pairs(payload), timeout=timeout)
         if raise_for_status:
-            res.raise_for_status()
+            _raise_for_status(res)
         elif res.status_code not in [
             200,
             201,
@@ -395,19 +433,19 @@ def request_post(  # noqa: PLR0913 -- public signature; reshaped in the later re
     return res
 
 
-def request_delete(url: str) -> requests.Response | None:
+def request_delete(url: str) -> httpx2.Response | None:
     """Sends a DELETE request and returns its response.
 
     Args:
         url: The URL to send the DELETE request to.
 
     Returns:
-        The ``requests.Response``, or None if the request failed.
+        The ``httpx2.Response``, or None if the request failed.
     """
     res = None
     try:
         res = SESSION.delete(url)
-        res.raise_for_status()
+        _raise_for_status(res)
         data = res
     except Exception as error:
         data = None

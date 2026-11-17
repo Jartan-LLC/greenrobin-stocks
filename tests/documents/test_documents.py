@@ -5,10 +5,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import responses
 
 import greenrobin_stocks as rh
-from tests.conftest import API, INSTRUMENT_ID, SYMBOL, posts
+from tests.conftest import API, INSTRUMENT_ID, SYMBOL, HttpMock, posts
 
 pytestmark = pytest.mark.unit
 
@@ -24,7 +23,7 @@ pytestmark = pytest.mark.unit
 def test_watchlist_change_posts_one_item_per_symbol(
     call: Callable[..., Any],
     operation: str,
-    http: responses.RequestsMock,
+    http: HttpMock,
     logged_in: None,
     stock_api: None,
 ):
@@ -63,7 +62,7 @@ def test_watchlist_change_posts_one_item_per_symbol(
 
 
 def test_download_document_raises_attribute_error_when_the_download_fails(
-    http: responses.RequestsMock, logged_in: None, tmp_path: Path
+    http: HttpMock, logged_in: None, tmp_path: Path
 ):
     url = f"{API}/documents/DOC1/download/"
     http.get(url, status=500)
@@ -82,7 +81,7 @@ def test_download_document_raises_attribute_error_when_the_download_fails(
     ids=["get_watchlist_by_name", "post_symbols_to_watchlist", "delete_symbols_from_watchlist"],
 )
 def test_watchlist_functions_raise_type_error_when_the_watchlists_request_fails(
-    call: Callable[[], Any], http: responses.RequestsMock, logged_in: None, stock_api: None
+    call: Callable[[], Any], http: HttpMock, logged_in: None, stock_api: None
 ):
     http.get(f"{API}/midlands/lists/default/", status=500)
 

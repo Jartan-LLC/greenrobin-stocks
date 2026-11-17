@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Any, overload
 from uuid import uuid4
 
-import requests
+import httpx2
 
 from greenrobin_stocks.globals import login_required
 from greenrobin_stocks.profiles import load_account_profile
@@ -200,7 +200,7 @@ def order_buy_market(  # noqa: PLR0913 -- public signature; reshaped in the late
     time_in_force: str = "gtc",
     extended_hours: bool = False,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a market order to be executed immediately.
 
     Args:
@@ -211,7 +211,7 @@ def order_buy_market(  # noqa: PLR0913 -- public signature; reshaped in the late
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -239,7 +239,7 @@ def order_buy_fractional_by_quantity(  # noqa: PLR0913 -- public signature; resh
     time_in_force: str = "gfd",
     extended_hours: bool = False,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a market order for fractional shares, specified by the number of shares.
 
     Good for share fractions up to 6 decimal places. Robinhood does not currently support
@@ -253,7 +253,7 @@ def order_buy_fractional_by_quantity(  # noqa: PLR0913 -- public signature; resh
         time_in_force: Changes how long the order will be in effect for. 'gfd' = good for
             the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -282,7 +282,7 @@ def order_buy_fractional_by_price(  # noqa: PLR0913 -- public signature; reshape
     extended_hours: bool = False,
     jsonify: bool = True,
     market_hours: str = "regular_hours",
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a market order for fractional shares, specified by the amount in dollars.
 
     Good for share fractions up to 6 decimal places. Robinhood does not currently support
@@ -296,7 +296,7 @@ def order_buy_fractional_by_price(  # noqa: PLR0913 -- public signature; reshape
         time_in_force: Changes how long the order will be in effect for. 'gfd' = good for
             the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
         market_hours: When the order may trade: 'regular_hours', 'extended_hours' or
             'all_day_hours'.
@@ -336,7 +336,7 @@ def order_buy_limit(  # noqa: PLR0913 -- public signature; reshaped in the later
     time_in_force: str = "gtc",
     extended_hours: bool = False,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a limit order to be executed once a certain price is reached.
 
     Args:
@@ -348,7 +348,7 @@ def order_buy_limit(  # noqa: PLR0913 -- public signature; reshaped in the later
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -378,7 +378,7 @@ def order_buy_stop_loss(  # noqa: PLR0913 -- public signature; reshaped in the l
     time_in_force: str = "gtc",
     extended_hours: bool = False,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a stop order to be turned into a market order once a certain stop price is reached.
 
     Args:
@@ -390,7 +390,7 @@ def order_buy_stop_loss(  # noqa: PLR0913 -- public signature; reshaped in the l
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -421,7 +421,7 @@ def order_buy_stop_limit(  # noqa: PLR0913 -- public signature; reshaped in the 
     time_in_force: str = "gtc",
     extended_hours: bool = False,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a stop order to be turned into a limit order once a certain stop price is reached.
 
     Args:
@@ -434,7 +434,7 @@ def order_buy_stop_limit(  # noqa: PLR0913 -- public signature; reshaped in the 
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -465,7 +465,7 @@ def order_buy_trailing_stop(  # noqa: PLR0913 -- public signature; reshaped in t
     time_in_force: str = "gtc",
     extended_hours: bool = False,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a trailing stop buy order, turned into a market order when the stop price is reached.
 
     Args:
@@ -477,7 +477,7 @@ def order_buy_trailing_stop(  # noqa: PLR0913 -- public signature; reshaped in t
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -506,7 +506,7 @@ def order_sell_market(  # noqa: PLR0913 -- public signature; reshaped in the lat
     time_in_force: str = "gtc",
     extended_hours: bool = False,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a market order to be executed immediately.
 
     Args:
@@ -517,7 +517,7 @@ def order_sell_market(  # noqa: PLR0913 -- public signature; reshaped in the lat
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -546,7 +546,7 @@ def order_sell_fractional_by_quantity(  # noqa: PLR0913 -- public signature; res
     extended_hours: bool = False,
     jsonify: bool = True,
     market_hours: str = "regular_hours",
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a market order for fractional shares, specified by the number of shares.
 
     Good for share fractions up to 6 decimal places. Robinhood does not currently support
@@ -560,7 +560,7 @@ def order_sell_fractional_by_quantity(  # noqa: PLR0913 -- public signature; res
         time_in_force: Changes how long the order will be in effect for. 'gfd' = good for
             the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
         market_hours: When the order may trade: 'regular_hours', 'extended_hours' or
             'all_day_hours'.
@@ -591,7 +591,7 @@ def order_sell_fractional_by_price(  # noqa: PLR0913 -- public signature; reshap
     time_in_force: str = "gfd",
     extended_hours: bool = False,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a market order for fractional shares, specified by the amount in dollars.
 
     Good for share fractions up to 6 decimal places. Robinhood does not currently support
@@ -605,7 +605,7 @@ def order_sell_fractional_by_price(  # noqa: PLR0913 -- public signature; reshap
         time_in_force: Changes how long the order will be in effect for. 'gfd' = good for
             the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -641,7 +641,7 @@ def order_sell_limit(  # noqa: PLR0913 -- public signature; reshaped in the late
     time_in_force: str = "gtc",
     extended_hours: bool = False,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a limit order to be executed once a certain price is reached.
 
     Args:
@@ -653,7 +653,7 @@ def order_sell_limit(  # noqa: PLR0913 -- public signature; reshaped in the late
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -683,7 +683,7 @@ def order_sell_stop_loss(  # noqa: PLR0913 -- public signature; reshaped in the 
     time_in_force: str = "gtc",
     extended_hours: bool = False,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a stop order to be turned into a market order once a certain stop price is reached.
 
     Args:
@@ -695,7 +695,7 @@ def order_sell_stop_loss(  # noqa: PLR0913 -- public signature; reshaped in the 
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -726,7 +726,7 @@ def order_sell_stop_limit(  # noqa: PLR0913 -- public signature; reshaped in the
     time_in_force: str = "gtc",
     extended_hours: bool = False,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a stop order to be turned into a limit order once a certain stop price is reached.
 
     Args:
@@ -739,7 +739,7 @@ def order_sell_stop_limit(  # noqa: PLR0913 -- public signature; reshaped in the
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -770,7 +770,7 @@ def order_sell_trailing_stop(  # noqa: PLR0913 -- public signature; reshaped in 
     time_in_force: str = "gtc",
     extended_hours: bool = False,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a trailing stop sell order, turned into a market order when the stop price is reached.
 
     Args:
@@ -782,7 +782,7 @@ def order_sell_trailing_stop(  # noqa: PLR0913 -- public signature; reshaped in 
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -814,7 +814,7 @@ def order_trailing_stop(  # noqa: PLR0913 -- shared body of the two trailing-sto
     time_in_force: str = "gtc",
     extended_hours: bool = False,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a trailing stop order, turned into a market order when the stop price is reached.
 
     Args:
@@ -829,7 +829,7 @@ def order_trailing_stop(  # noqa: PLR0913 -- shared body of the two trailing-sto
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -909,7 +909,7 @@ def order(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
     extended_hours: bool = False,
     jsonify: bool = True,
     market_hours: str = "regular_hours",
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """A generic order function.
 
     Args:
@@ -924,7 +924,7 @@ def order(  # noqa: PLR0913 -- public signature; reshaped in the later refactor
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day.
         extended_hours: Premium users only. If True, allows trading during extended hours.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
         market_hours: When the order may trade: 'regular_hours', 'extended_hours' or
             'all_day_hours'.

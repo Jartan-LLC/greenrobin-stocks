@@ -3,11 +3,10 @@
 from typing import Any
 
 import pytest
-import responses
 
 import greenrobin_stocks as rh
 from greenrobin_stocks import stocks
-from tests.conftest import API, INSTRUMENT_ID, SYMBOL
+from tests.conftest import API, INSTRUMENT_ID, SYMBOL, HttpMock
 
 pytestmark = pytest.mark.unit
 
@@ -18,24 +17,20 @@ PRICEBOOK_REPLY = {
 }
 
 
-def test_stock_quote_by_symbol_filters_the_reply_by_info(
-    http: responses.RequestsMock, stock_api: None
-):
+def test_stock_quote_by_symbol_filters_the_reply_by_info(http: HttpMock, stock_api: None):
     http.get(f"{API}/marketdata/quotes/{INSTRUMENT_ID}/", json=QUOTE_REPLY)
 
     assert rh.get_stock_quote_by_symbol("aapl", info="ask_price") == "150.120000"
 
 
-def test_pricebook_by_symbol_filters_the_reply_by_info(
-    http: responses.RequestsMock, stock_api: None
-):
+def test_pricebook_by_symbol_filters_the_reply_by_info(http: HttpMock, stock_api: None):
     http.get(f"{API}/marketdata/pricebook/snapshots/{INSTRUMENT_ID}/", json=PRICEBOOK_REPLY)
 
     assert rh.get_pricebook_by_symbol("aapl", info="bids") == PRICEBOOK_REPLY["bids"]
 
 
 def test_stock_historicals_raises_type_error_on_a_null_ticker_in_the_reply(
-    http: responses.RequestsMock,
+    http: HttpMock,
 ):
     # A failed request's TypeError today; #6 changes how a failed request reports.
     http.get(
@@ -47,17 +42,17 @@ def test_stock_historicals_raises_type_error_on_a_null_ticker_in_the_reply(
         rh.get_stock_historicals([SYMBOL, "MSFT"])
 
 
-def test_id_for_stock(http: responses.RequestsMock, stock_api: None):
+def test_id_for_stock(http: HttpMock, stock_api: None):
     assert stocks.id_for_stock(" aapl ") == INSTRUMENT_ID
 
 
-def test_id_for_stock_of_an_unknown_symbol_is_none(http: responses.RequestsMock):
+def test_id_for_stock_of_an_unknown_symbol_is_none(http: HttpMock):
     http.get(f"{API}/instruments/", json={"results": []})
 
     assert stocks.id_for_stock("NOPE") is None
 
 
-def test_id_for_stock_of_a_non_string_is_none_without_a_request(http: responses.RequestsMock):
+def test_id_for_stock_of_a_non_string_is_none_without_a_request(http: HttpMock):
     not_a_string: Any = 42
     assert stocks.id_for_stock(not_a_string) is None
     assert len(http.calls) == 0

@@ -10,9 +10,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import httpx2
 import pyotp
 import pytest
-import requests
 from dotenv import load_dotenv
 
 import greenrobin_stocks as rh
@@ -78,7 +78,7 @@ def test_basic_connectivity() -> bool:
 
     # Test basic API endpoint
     try:
-        response = requests.get("https://api.robinhood.com/", timeout=10)
+        response = httpx2.get("https://api.robinhood.com/", timeout=10, follow_redirects=True)
         print(f"Basic API connectivity: {response.status_code}")
         return True
     except Exception as e:

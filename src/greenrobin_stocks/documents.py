@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, overload
 
-import requests
+import httpx2
 
 from greenrobin_stocks.globals import login_required
 from greenrobin_stocks.request import (
@@ -45,7 +45,7 @@ def get_documents(info: str | None = None) -> Any:
 @login_required
 def download_document(
     url: str, name: str | None = None, dirpath: str | None = None
-) -> requests.Response:
+) -> httpx2.Response:
     """Downloads a document and saves it as a PDF.
 
     Args:
@@ -56,7 +56,7 @@ def download_document(
             directory.
 
     Returns:
-        The ``requests.Response`` of the download.
+        The ``httpx2.Response`` of the download.
     """
     data = request_document(url)
 

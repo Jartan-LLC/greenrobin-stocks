@@ -5,7 +5,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any, overload
 from uuid import uuid4
 
-import requests
+import httpx2
 
 from greenrobin_stocks.globals import login_required
 from greenrobin_stocks.options import id_for_option
@@ -142,7 +142,7 @@ def order_option_credit_spread(  # noqa: PLR0913 -- public signature; reshaped i
     time_in_force: str = "gtc",
     account_number: str | None = None,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a limit order for an option credit spread.
 
     Args:
@@ -158,7 +158,7 @@ def order_option_credit_spread(  # noqa: PLR0913 -- public signature; reshaped i
             opening.
         account_number: The Robinhood account number to place the order in. If None, the first
             account listed.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -188,7 +188,7 @@ def order_option_debit_spread(  # noqa: PLR0913 -- public signature; reshaped in
     time_in_force: str = "gtc",
     account_number: str | None = None,
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a limit order for an option debit spread.
 
     Args:
@@ -204,7 +204,7 @@ def order_option_debit_spread(  # noqa: PLR0913 -- public signature; reshaped in
             opening.
         account_number: The Robinhood account number to place the order in. If None, the first
             account listed.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -235,7 +235,7 @@ def order_option_spread(  # noqa: PLR0913 -- public signature; reshaped in the l
     account_number: str | None = None,
     time_in_force: str = "gtc",
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a limit order for an option spread. i.e. place a debit / credit spread.
 
     Args:
@@ -252,7 +252,7 @@ def order_option_spread(  # noqa: PLR0913 -- public signature; reshaped in the l
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day. 'ioc' = immediate or cancel. 'opg' = execute at
             opening.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -311,7 +311,7 @@ def order_buy_option_limit(  # noqa: PLR0913 -- public signature; reshaped in th
     account_number: str | None = None,
     time_in_force: str = "gtc",
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a limit order for an option. i.e. place a long call or a long put.
 
     Args:
@@ -329,7 +329,7 @@ def order_buy_option_limit(  # noqa: PLR0913 -- public signature; reshaped in th
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day. 'ioc' = immediate or cancel. 'opg' = execute at
             opening.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -385,7 +385,7 @@ def order_buy_option_stop_limit(  # noqa: PLR0913 -- public signature; reshaped 
     account_number: str | None = None,
     time_in_force: str = "gtc",
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a stop order to be turned into a limit order once a certain stop price is reached.
 
     Args:
@@ -404,7 +404,7 @@ def order_buy_option_stop_limit(  # noqa: PLR0913 -- public signature; reshaped 
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day. 'ioc' = immediate or cancel. 'opg' = execute at
             opening.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -460,7 +460,7 @@ def order_sell_option_stop_limit(  # noqa: PLR0913 -- public signature; reshaped
     account_number: str | None = None,
     time_in_force: str = "gtc",
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a stop order to be turned into a limit order once a certain stop price is reached.
 
     Args:
@@ -479,7 +479,7 @@ def order_sell_option_stop_limit(  # noqa: PLR0913 -- public signature; reshaped
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day. 'ioc' = immediate or cancel. 'opg' = execute at
             opening.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -535,7 +535,7 @@ def order_sell_option_limit(  # noqa: PLR0913 -- public signature; reshaped in t
     account_number: str | None = None,
     time_in_force: str = "gtc",
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a limit order for an option. i.e. place a short call or a short put.
 
     Args:
@@ -553,7 +553,7 @@ def order_sell_option_limit(  # noqa: PLR0913 -- public signature; reshaped in t
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled. 'gfd' = good for the day. 'ioc' = immediate or cancel. 'opg' = execute at
             opening.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:

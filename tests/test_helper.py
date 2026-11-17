@@ -6,15 +6,13 @@ later, and these tests change with it.
 
 from typing import Any
 
+import httpx2
 import pytest
-import requests
-import responses
-from responses import matchers
 
 from greenrobin_stocks import request
 from greenrobin_stocks.globals import SESSION
 from greenrobin_stocks.request import DataType
-from tests.conftest import API, posts
+from tests.conftest import API, HttpMock, posts
 
 pytestmark = pytest.mark.unit
 
@@ -25,25 +23,25 @@ PAGE_2 = f"{API}/things/?cursor=2"
 # request_get
 
 
-def test_get_regular_returns_the_json(http: responses.RequestsMock):
-    http.get(URL, match=[matchers.query_param_matcher({"a": "1"})], json={"x": 1})
+def test_get_regular_returns_the_json(http: HttpMock):
+    http.get(URL, query={"a": "1"}, json={"x": 1})
 
     assert request.request_get(URL, payload={"a": "1"}) == {"x": 1}
 
 
-def test_get_results_returns_the_results_list(http: responses.RequestsMock):
+def test_get_results_returns_the_results_list(http: HttpMock):
     http.get(URL, json={"results": [{"x": 1}, {"x": 2}]})
 
     assert request.request_get(URL, "results") == [{"x": 1}, {"x": 2}]
 
 
-def test_get_results_without_a_results_key_returns_list_of_none(http: responses.RequestsMock):
+def test_get_results_without_a_results_key_returns_list_of_none(http: HttpMock):
     http.get(URL, json={"x": 1})
 
     assert request.request_get(URL, "results") == [None]
 
 
-def test_get_pagination_follows_next(http: responses.RequestsMock):
+def test_get_pagination_follows_next(http: HttpMock):
     http.get(URL, json={"results": [1], "next": PAGE_2})
     http.get(PAGE_2, json={"results": [2], "next": None})
 
@@ -51,7 +49,7 @@ def test_get_pagination_follows_next(http: responses.RequestsMock):
 
 
 def test_get_pagination_returns_the_loaded_pages_when_a_later_page_fails(
-    http: responses.RequestsMock,
+    http: HttpMock,
 ):
     http.get(URL, json={"results": [1], "next": PAGE_2})
     http.get(PAGE_2, status=500)
@@ -59,13 +57,13 @@ def test_get_pagination_returns_the_loaded_pages_when_a_later_page_fails(
     assert request.request_get(URL, "pagination") == [1]
 
 
-def test_get_pagination_without_a_results_key_returns_list_of_none(http: responses.RequestsMock):
+def test_get_pagination_without_a_results_key_returns_list_of_none(http: HttpMock):
     http.get(URL, json={"next": None})
 
     assert request.request_get(URL, "pagination") == [None]
 
 
-def test_get_indexzero_returns_the_first_result(http: responses.RequestsMock):
+def test_get_indexzero_returns_the_first_result(http: HttpMock):
     http.get(URL, json={"results": [{"x": 1}, {"x": 2}]})
 
     assert request.request_get(URL, "indexzero") == {"x": 1}
@@ -73,7 +71,7 @@ def test_get_indexzero_returns_the_first_result(http: responses.RequestsMock):
 
 @pytest.mark.parametrize("reply", [{"results": []}, {"x": 1}], ids=["empty", "no-results-key"])
 def test_get_indexzero_without_a_first_result_returns_none(
-    reply: dict[str, object], http: responses.RequestsMock
+    reply: dict[str, object], http: HttpMock
 ):
     http.get(URL, json=reply)
 
@@ -86,7 +84,7 @@ def test_get_indexzero_without_a_first_result_returns_none(
 )
 @pytest.mark.parametrize("failure", ["http-error", "not-json"])
 def test_get_failure_returns_the_modes_empty_value(
-    data_type: DataType, empty: object, failure: str, http: responses.RequestsMock
+    data_type: DataType, empty: object, failure: str, http: HttpMock
 ):
     if failure == "http-error":
         http.get(URL, status=404, json={"detail": "Not found."})
@@ -96,26 +94,26 @@ def test_get_failure_returns_the_modes_empty_value(
     assert request.request_get(URL, data_type) == empty
 
 
-def test_get_without_jsonify_returns_the_response_even_on_error(http: responses.RequestsMock):
+def test_get_without_jsonify_returns_the_response_even_on_error(http: HttpMock):
     http.get(URL, status=404)
 
     res = request.request_get(URL, jsonify_data=False)
 
-    assert isinstance(res, requests.Response)
+    assert isinstance(res, httpx2.Response)
     assert res.status_code == 404
 
 
 # request_post
 
 
-def test_post_sends_a_form_body_by_default(http: responses.RequestsMock):
+def test_post_sends_a_form_body_by_default(http: HttpMock):
     http.post(URL, json={"ok": True})
 
     assert request.request_post(URL, {"a": "1"}) == {"ok": True}
     assert posts(http) == [("POST", URL, {"a": "1"})]
 
 
-def test_post_json_sends_json_and_leaves_the_form_content_type(http: responses.RequestsMock):
+def test_post_json_sends_json_and_leaves_the_form_content_type(http: HttpMock):
     http.post(URL, json={"ok": True})
 
     assert request.request_post(URL, {"a": 1}, json=True) == {"ok": True}
@@ -126,55 +124,53 @@ def test_post_json_sends_json_and_leaves_the_form_content_type(http: responses.R
 
 
 @pytest.mark.parametrize("status", [400, 401, 402, 403])
-def test_post_returns_the_body_of_an_allowed_client_error(
-    status: int, http: responses.RequestsMock
-):
+def test_post_returns_the_body_of_an_allowed_client_error(status: int, http: HttpMock):
     http.post(URL, status=status, json={"detail": "nope"})
 
     assert request.request_post(URL) == {"detail": "nope"}
 
 
 @pytest.mark.parametrize("status", [404, 429, 500])
-def test_post_returns_none_for_any_other_error(status: int, http: responses.RequestsMock):
+def test_post_returns_none_for_any_other_error(status: int, http: HttpMock):
     http.post(URL, status=status, json={"detail": "nope"})
 
     assert request.request_post(URL) is None
 
 
-def test_post_raise_for_status_returns_none_for_a_client_error(http: responses.RequestsMock):
+def test_post_raise_for_status_returns_none_for_a_client_error(http: HttpMock):
     http.post(URL, status=400, json={"detail": "nope"})
 
     assert request.request_post(URL, raise_for_status=True) is None
 
 
-def test_post_returns_none_for_a_non_json_body(http: responses.RequestsMock):
+def test_post_returns_none_for_a_non_json_body(http: HttpMock):
     http.post(URL, body="not json")
 
     assert request.request_post(URL) is None
 
 
-def test_post_without_jsonify_returns_the_response(http: responses.RequestsMock):
+def test_post_without_jsonify_returns_the_response(http: HttpMock):
     http.post(URL, status=500)
 
     res = request.request_post(URL, jsonify_data=False)
 
-    assert isinstance(res, requests.Response)
+    assert isinstance(res, httpx2.Response)
     assert res.status_code == 500
 
 
 # request_delete
 
 
-def test_delete_returns_the_response(http: responses.RequestsMock):
+def test_delete_returns_the_response(http: HttpMock):
     http.delete(URL, status=204)
 
     res = request.request_delete(URL)
 
-    assert isinstance(res, requests.Response)
+    assert isinstance(res, httpx2.Response)
     assert res.status_code == 204
 
 
-def test_delete_returns_none_on_an_http_error(http: responses.RequestsMock):
+def test_delete_returns_none_on_an_http_error(http: HttpMock):
     http.delete(URL, status=404)
 
     assert request.request_delete(URL) is None

@@ -29,8 +29,7 @@ classifiers = [
 ]
 # No upper bounds: a cap in a library constrains its users' resolvers.
 dependencies = [
-    "httpx2>=2.16.2",   # the HTTP client every request moves to
-    "requests>=2.26.0", # sends today's requests until removed; lowest beside httpx2 (idna>=3.18)
+    "httpx2>=2.16.2", # the HTTP client every request goes through
 ]
 
 [project.urls]
@@ -46,7 +45,6 @@ dev = [
     "pytest>=9.2.0,<10",            # test runner
     "pytest-cov>=7.1.0,<8",         # per-module branch coverage of the unit suite (#68)
     "pyright==1.1.414",             # static type checker; every release is 1.1.x
-    "responses>=0.26.3,<1",         # mocks requests' transport, so unit tests reach no network
     # The integration tests' module-level imports.
     "pyotp>=2.10.0,<3",             # TOTP codes for the login
     "python-dotenv>=1.2.4,<2",      # loads the checkout's .env

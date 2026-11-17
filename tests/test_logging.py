@@ -9,14 +9,12 @@ record's message and arguments for those values.
 import logging
 from typing import Any
 
+import httpx2
 import pytest
-import requests
-import responses
-from responses import matchers
 
 from greenrobin_stocks import request, stocks
 from greenrobin_stocks.globals import SESSION
-from tests.conftest import API
+from tests.conftest import API, HttpMock
 
 pytestmark = pytest.mark.unit
 
@@ -61,12 +59,12 @@ def assert_clean(caplog: pytest.LogCaptureFixture) -> None:
 
 
 def test_the_check_sees_exception_text_in_tracebacks(
-    http: responses.RequestsMock, caplog: pytest.LogCaptureFixture
+    http: HttpMock, caplog: pytest.LogCaptureFixture
 ):
     url = f"{ACCOUNT_URL}?secret={QUERY}"
     http.get(url, status=404)
-    with pytest.raises(requests.HTTPError) as error:
-        requests.get(url, timeout=1).raise_for_status()
+    with pytest.raises(httpx2.HTTPStatusError) as error:
+        httpx2.get(url, timeout=1).raise_for_status()
 
     logging.getLogger("greenrobin_stocks.test_logging").error("failed", exc_info=error.value)
 
@@ -97,7 +95,7 @@ def test_get_http_error(
     url: str,
     status: int,
     logged_url: str,
-    http: responses.RequestsMock,
+    http: HttpMock,
     caplog: pytest.LogCaptureFixture,
 ):
     http.get(url, status=status, body=BODY, headers=SECRET_HEADERS)
@@ -108,7 +106,7 @@ def test_get_http_error(
     assert_clean(caplog)
 
 
-def test_get_body_that_is_not_json(http: responses.RequestsMock, caplog: pytest.LogCaptureFixture):
+def test_get_body_that_is_not_json(http: HttpMock, caplog: pytest.LogCaptureFixture):
     http.get(ACCOUNT_URL, body=BODY, headers=SECRET_HEADERS)
 
     assert request.request_get(ACCOUNT_URL, payload={"secret": QUERY}) is None
@@ -129,18 +127,18 @@ def test_get_body_that_is_not_json(http: responses.RequestsMock, caplog: pytest.
 def test_pagination_failure(
     page_2: dict[str, Any],
     logged: str,
-    http: responses.RequestsMock,
+    http: HttpMock,
     caplog: pytest.LogCaptureFixture,
 ):
     next_page = f"{API}/positions/?account_number={ACCOUNT}&cursor={QUERY}"
     http.get(
         f"{API}/positions/",
-        match=[matchers.query_param_matcher({})],
+        query={},
         json={"results": [1], "next": next_page},
     )
     http.get(
         f"{API}/positions/",
-        match=[matchers.query_param_matcher({"account_number": ACCOUNT, "cursor": QUERY})],
+        query={"account_number": ACCOUNT, "cursor": QUERY},
         headers=SECRET_HEADERS,
         **page_2,
     )
@@ -154,8 +152,12 @@ def test_pagination_failure(
 @pytest.mark.parametrize(
     ("reply", "raise_for_status", "logged"),
     [
-        ({"status": 400, "json": {"detail": BODY}}, True, "status 400 (HTTPError)"),
-        ({"status": 400, "json": {"non_field_errors": [BODY]}}, True, "status 400 (HTTPError)"),
+        ({"status": 400, "json": {"detail": BODY}}, True, "status 400 (HTTPStatusError)"),
+        (
+            {"status": 400, "json": {"non_field_errors": [BODY]}},
+            True,
+            "status 400 (HTTPStatusError)",
+        ),
         (
             {"status": 500, "json": {"detail": BODY, "non_field_errors": [BODY]}},
             False,
@@ -169,7 +171,7 @@ def test_post_error(
     reply: dict[str, Any],
     raise_for_status: bool,
     logged: str,
-    http: responses.RequestsMock,
+    http: HttpMock,
     caplog: pytest.LogCaptureFixture,
 ):
     http.post(f"{API}/orders/{ACCOUNT}/cancel/", headers=SECRET_HEADERS, **reply)
@@ -186,7 +188,7 @@ def test_post_error(
     assert_clean(caplog)
 
 
-def test_post_body_that_is_not_json(http: responses.RequestsMock, caplog: pytest.LogCaptureFixture):
+def test_post_body_that_is_not_json(http: HttpMock, caplog: pytest.LogCaptureFixture):
     http.post(f"{API}/orders/{ACCOUNT}/cancel/", body=BODY, headers=SECRET_HEADERS)
 
     assert request.request_post(f"{API}/orders/{ACCOUNT}/cancel/") is None
@@ -198,19 +200,19 @@ def test_post_body_that_is_not_json(http: responses.RequestsMock, caplog: pytest
     assert_clean(caplog)
 
 
-def test_delete_error(http: responses.RequestsMock, caplog: pytest.LogCaptureFixture):
+def test_delete_error(http: HttpMock, caplog: pytest.LogCaptureFixture):
     url = f"{ACCOUNT_URL}?secret={QUERY}"
     http.delete(url, status=404, body=BODY, headers=SECRET_HEADERS)
 
     assert request.request_delete(url) is None
 
     assert messages(caplog) == [
-        f"Error in request_delete: DELETE {LOGGED_ACCOUNT_URL} failed with status 404 (HTTPError)"
+        f"Error in request_delete: DELETE {LOGGED_ACCOUNT_URL} failed with status 404 (HTTPStatusError)"
     ]
     assert_clean(caplog)
 
 
-def test_document_error(http: responses.RequestsMock, caplog: pytest.LogCaptureFixture):
+def test_document_error(http: HttpMock, caplog: pytest.LogCaptureFixture):
     url = f"{API}/documents/{ACCOUNT}/download/"
     http.get(url, status=404, body=BODY, headers=SECRET_HEADERS)
 

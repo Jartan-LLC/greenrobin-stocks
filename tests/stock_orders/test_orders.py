@@ -11,8 +11,6 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-import responses
-from responses import matchers
 
 import greenrobin_stocks as rh
 from greenrobin_stocks import orders
@@ -23,6 +21,7 @@ from tests.conftest import (
     QUOTE,
     SYMBOL,
     UUID,
+    HttpMock,
     posts,
 )
 
@@ -391,7 +390,7 @@ def test_every_call_has_an_expected_post():
 @pytest.mark.parametrize("name", CALLS)
 def test_order_sends_its_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     name: str,
-    http: responses.RequestsMock,
+    http: HttpMock,
     logged_in: None,
     stock_api: None,
     crypto_api: None,
@@ -416,7 +415,7 @@ def test_order_sends_its_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     ids=["cancel_stock_order"],
 )
 def test_cancel_one_order_posts_an_empty_body(
-    call: Callable[[], Any], url: str, http: responses.RequestsMock, logged_in: None
+    call: Callable[[], Any], url: str, http: HttpMock, logged_in: None
 ):
     http.post(url, json={})
 
@@ -437,7 +436,7 @@ def test_cancel_all_posts_to_each_open_order(
     call: Callable[[], Any],
     list_url: str,
     cancel_key: str,
-    http: responses.RequestsMock,
+    http: HttpMock,
     logged_in: None,
 ):
     open_order = {"id": "A", cancel_key: f"{list_url}A/cancel/"}
@@ -459,7 +458,7 @@ def test_cancel_all_posts_to_each_open_order(
 def test_trailing_stop_prices_from_the_extended_hours_trade_only_with_extended_hours(
     extended_hours: bool,
     stop_price: float,
-    http: responses.RequestsMock,
+    http: HttpMock,
     logged_in: None,
     caplog: pytest.LogCaptureFixture,
 ):
@@ -469,17 +468,17 @@ def test_trailing_stop_prices_from_the_extended_hours_trade_only_with_extended_h
     }
     http.get(
         f"{API}/quotes/",
-        match=[matchers.query_param_matcher({"symbols": SYMBOL})],
+        query={"symbols": SYMBOL},
         json={"results": [quote]},
     )
     http.get(
         f"{API}/instruments/",
-        match=[matchers.query_param_matcher({"symbol": SYMBOL})],
+        query={"symbol": SYMBOL},
         json={"results": [{"url": INSTRUMENT_URL}]},
     )
     http.get(
         f"{API}/accounts/",
-        match=[matchers.query_param_matcher({"default_to_all_accounts": "true"})],
+        query={"default_to_all_accounts": "true"},
         json={"results": [{"url": ACCOUNT_URL}]},
     )
     http.post(f"{API}/orders/", json=ORDER_REPLY, status=201)
@@ -506,7 +505,7 @@ def test_trailing_stop_prices_from_the_extended_hours_trade_only_with_extended_h
     ],
 )
 def test_open_orders_raise_type_error_when_the_orders_request_fails(
-    call: Callable[[], Any], list_url: str, http: responses.RequestsMock, logged_in: None
+    call: Callable[[], Any], list_url: str, http: HttpMock, logged_in: None
 ):
     http.get(list_url, status=500)
 
@@ -515,7 +514,7 @@ def test_open_orders_raise_type_error_when_the_orders_request_fails(
 
 
 def test_find_stock_orders_raises_type_error_when_the_orders_request_fails(
-    http: responses.RequestsMock, logged_in: None
+    http: HttpMock, logged_in: None
 ):
     http.get(f"{API}/orders/", status=500)
 
@@ -533,7 +532,7 @@ def test_find_stock_orders_raises_type_error_when_the_orders_request_fails(
     ids=["order", "order_buy_fractional_by_price", "order_trailing_stop"],
 )
 def test_order_raises_type_error_when_the_quote_request_fails(
-    call: Callable[[], Any], http: responses.RequestsMock, logged_in: None
+    call: Callable[[], Any], http: HttpMock, logged_in: None
 ):
     http.get(f"{API}/quotes/", status=500)
 

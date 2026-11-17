@@ -12,11 +12,12 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any
 
-import requests
+import httpx2
 
 from greenrobin_stocks.globals import login_required
 from greenrobin_stocks.request import (
     JSONObject,
+    _raise_for_status,  # pyright: ignore[reportPrivateUsage] -- the interim status rule has one home until CAP-003
     positions_url,
     redact_url,
     request_get,
@@ -87,7 +88,9 @@ def _validate_sherrif_id(device_token: str, workflow_id: str) -> None:  # noqa: 
 
     # Use direct request for verification
     try:
-        response = requests.post(pathfinder_url, json=machine_payload, timeout=16)
+        response = httpx2.post(
+            pathfinder_url, json=machine_payload, timeout=16, follow_redirects=True
+        )
 
         machine_data = response.json() if response.status_code == HTTPStatus.OK else None
     except Exception as e:
@@ -111,7 +114,7 @@ def _validate_sherrif_id(device_token: str, workflow_id: str) -> None:  # noqa: 
 
         # Use direct request for better error handling
         try:
-            poll_response = requests.get(inquiries_url, timeout=10)
+            poll_response = httpx2.get(inquiries_url, timeout=10, follow_redirects=True)
 
             if poll_response.status_code == HTTPStatus.OK:
                 inquiries_response = poll_response.json()
@@ -164,8 +167,8 @@ def _validate_sherrif_id(device_token: str, workflow_id: str) -> None:  # noqa: 
                     logger.info("App approval timed out. Switching to SMS verification...")
                     fallback_payload = {"sequence": 0, "user_input": {"status": "fallback"}}
                     try:
-                        fallback_response = requests.post(
-                            inquiries_url, json=fallback_payload, timeout=10
+                        fallback_response = httpx2.post(
+                            inquiries_url, json=fallback_payload, timeout=10, follow_redirects=True
                         )
 
                         if fallback_response.status_code == HTTPStatus.OK:
@@ -215,8 +218,8 @@ def _validate_sherrif_id(device_token: str, workflow_id: str) -> None:  # noqa: 
 
                 # Use direct request to submit SMS code
                 try:
-                    challenge_response = requests.post(
-                        challenge_url, json=challenge_payload, timeout=10
+                    challenge_response = httpx2.post(
+                        challenge_url, json=challenge_payload, timeout=10, follow_redirects=True
                     )
 
                     if challenge_response.status_code == HTTPStatus.OK:
@@ -230,8 +233,11 @@ def _validate_sherrif_id(device_token: str, workflow_id: str) -> None:  # noqa: 
                                     "sequence": 1,
                                     "user_input": {"status": "continue"},
                                 }
-                                finalize_response = requests.post(
-                                    inquiries_url, json=finalize_payload, timeout=10
+                                finalize_response = httpx2.post(
+                                    inquiries_url,
+                                    json=finalize_payload,
+                                    timeout=10,
+                                    follow_redirects=True,
                                 )
                                 if finalize_response.status_code == HTTPStatus.OK:
                                     finalize_data = finalize_response.json()
@@ -273,7 +279,7 @@ def _validate_sherrif_id(device_token: str, workflow_id: str) -> None:  # noqa: 
                                 logger.warning(
                                     "The verification code appears to be invalid. Please double-check and try again."
                                 )
-                        except (requests.exceptions.JSONDecodeError, AttributeError):
+                        except (json.JSONDecodeError, UnicodeDecodeError, AttributeError):
                             logger.error(
                                 "Error: SMS submission failed with status 400 - Invalid request format"
                             )
@@ -315,7 +321,7 @@ def _validate_sherrif_id(device_token: str, workflow_id: str) -> None:  # noqa: 
                 logger.info("Verification successful!")
                 return
             time.sleep(5)  # **Increase delay between requests to prevent rate limits**
-        except requests.exceptions.RequestException as e:
+        except (httpx2.HTTPError, httpx2.InvalidURL) as e:
             time.sleep(5)
             logger.info(
                 "API request failed: POST %s failed (%s)",
@@ -503,7 +509,7 @@ def login(  # noqa: PLR0912, PLR0913, PLR0915 -- public signature and one login 
                         positions_url(), "pagination", {"nonzero": "true"}, jsonify_data=False
                     )
                     # Raises exception if response code is not 200.
-                    res.raise_for_status()
+                    _raise_for_status(res)
                     return {
                         "access_token": access_token,
                         "token_type": token_type,
@@ -539,7 +545,7 @@ def login(  # noqa: PLR0912, PLR0913, PLR0915 -- public signature and one login 
     # Use direct request for reliable response handling
     status_code = None
     try:
-        direct_response = requests.post(url, json=login_payload, timeout=16)
+        direct_response = httpx2.post(url, json=login_payload, timeout=16, follow_redirects=True)
         status_code = direct_response.status_code
         logger.info("Login request - Status: %s", status_code)
 
@@ -550,7 +556,7 @@ def login(  # noqa: PLR0912, PLR0913, PLR0915 -- public signature and one login 
                     logger.info("Verification required")
                 else:
                     logger.info("403 Forbidden - POST %s", redact_url(url))
-            except (requests.exceptions.JSONDecodeError, TypeError):
+            except (json.JSONDecodeError, UnicodeDecodeError, TypeError):
                 logger.info(
                     "403 Forbidden - Could not parse response from POST %s", redact_url(url)
                 )
@@ -586,7 +592,9 @@ def login(  # noqa: PLR0912, PLR0913, PLR0915 -- public signature and one login 
                 max_retries = 3
                 for attempt in range(max_retries):
                     try:
-                        retry_response = requests.post(url, json=login_payload, timeout=16)
+                        retry_response = httpx2.post(
+                            url, json=login_payload, timeout=16, follow_redirects=True
+                        )
                         logger.info(
                             "Re-login attempt %s - Status: %s",
                             attempt + 1,

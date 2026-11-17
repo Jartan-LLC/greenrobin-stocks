@@ -16,12 +16,11 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-import responses
 
 import greenrobin_stocks.globals as interim
 from greenrobin_stocks import authentication, sessions
 from greenrobin_stocks.globals import SESSION
-from tests.conftest import API, UUID, posts, sent
+from tests.conftest import API, UUID, HttpMock, posts, sent
 
 pytestmark = pytest.mark.unit
 
@@ -112,7 +111,7 @@ def checked_login_body(body: dict[str, Any]) -> dict[str, Any]:
 
 
 def test_stored_session_is_reused_without_a_token_request(
-    http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
+    http: HttpMock, clock: Clock, no_prompts: list[str]
 ):
     session_file().parent.mkdir()
     session_file().write_text(json.dumps(STORED))
@@ -137,7 +136,7 @@ def test_stored_session_is_reused_without_a_token_request(
 
 
 def test_rejected_stored_session_logs_in_again_with_the_stored_device_token(
-    http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
+    http: HttpMock, clock: Clock, no_prompts: list[str]
 ):
     session_file().parent.mkdir()
     session_file().write_text(json.dumps(STORED))
@@ -158,9 +157,7 @@ def test_rejected_stored_session_logs_in_again_with_the_stored_device_token(
     }
 
 
-def test_fresh_login_stores_the_session(
-    http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
-):
+def test_fresh_login_stores_the_session(http: HttpMock, clock: Clock, no_prompts: list[str]):
     http.post(TOKEN_URL, json=TOKEN_REPLY)
 
     result = authentication.login("user@example.com", "secret")
@@ -183,7 +180,7 @@ def test_fresh_login_stores_the_session(
 
 
 def test_session_file_holds_the_session_as_json(
-    http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
+    http: HttpMock, clock: Clock, no_prompts: list[str]
 ):
     http.post(TOKEN_URL, json=TOKEN_REPLY)
 
@@ -197,7 +194,7 @@ def test_session_file_holds_the_session_as_json(
 
 
 def test_session_file_is_readable_only_by_its_owner(
-    http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
+    http: HttpMock, clock: Clock, no_prompts: list[str]
 ):
     http.post(TOKEN_URL, json=TOKEN_REPLY)
 
@@ -206,9 +203,7 @@ def test_session_file_is_readable_only_by_its_owner(
     assert stat.S_IMODE(session_file().stat().st_mode) == 0o600
 
 
-def test_a_pickled_session_is_ignored(
-    http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
-):
+def test_a_pickled_session_is_ignored(http: HttpMock, clock: Clock, no_prompts: list[str]):
     old_file = session_file().with_name("robinhood.pickle")
     old_file.parent.mkdir()
     old_file.write_bytes(pickle.dumps(STORED))
@@ -242,7 +237,7 @@ def test_a_pickled_session_is_ignored(
 )
 @pytest.mark.usefixtures("clock", "no_prompts")
 def test_an_unusable_session_file_is_replaced_by_a_fresh_login(
-    content: str, logged: str, http: responses.RequestsMock, caplog: pytest.LogCaptureFixture
+    content: str, logged: str, http: HttpMock, caplog: pytest.LogCaptureFixture
 ):
     caplog.set_level(logging.INFO, logger="greenrobin_stocks")
     session_file().parent.mkdir()
@@ -263,9 +258,7 @@ def test_an_unusable_session_file_is_replaced_by_a_fresh_login(
     }
 
 
-def test_rejected_credentials_return_none(
-    http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
-):
+def test_rejected_credentials_return_none(http: HttpMock, clock: Clock, no_prompts: list[str]):
     http.post(TOKEN_URL, status=400, json={"detail": "Unable to log in with provided credentials."})
 
     assert authentication.login("user@example.com", "secret") is None
@@ -273,7 +266,7 @@ def test_rejected_credentials_return_none(
     assert not session_file().exists()
 
 
-def verification_required(http: responses.RequestsMock) -> None:
+def verification_required(http: HttpMock) -> None:
     """The first token POST asks for verification; the retry after it is answered."""
     http.post(
         TOKEN_URL,
@@ -288,9 +281,7 @@ def challenge(kind: str, status: str, challenge_id: str = "CH1") -> dict[str, An
     return {"context": {"sheriff_challenge": {"type": kind, "status": status, "id": challenge_id}}}
 
 
-def test_app_approval_completes_the_login(
-    http: responses.RequestsMock, clock: Clock, no_prompts: list[str]
-):
+def test_app_approval_completes_the_login(http: HttpMock, clock: Clock, no_prompts: list[str]):
     verification_required(http)
     http.get(INQUIRIES_URL, json=challenge("prompt", "issued"))
     http.get(INQUIRIES_URL, json=challenge("prompt", "validated"))
@@ -325,7 +316,7 @@ def test_app_approval_completes_the_login(
 
 
 def test_app_approval_timeout_falls_back_to_an_sms_code(
-    http: responses.RequestsMock,
+    http: HttpMock,
     clock: Clock,
     no_prompts: list[str],
     monkeypatch: pytest.MonkeyPatch,
@@ -343,9 +334,7 @@ def test_app_approval_timeout_falls_back_to_an_sms_code(
 
     assert result == TOKEN_REPLY
     assert asked == ["Enter the sms verification code sent to your device: "]
-    prompt_polls = [
-        c for c in http.calls if c.request.url and c.request.url.endswith("/get_prompts_status/")
-    ]
+    prompt_polls = [c for c in http.calls if str(c.request.url).endswith("/get_prompts_status/")]
     assert len(prompt_polls) == 8  # every 15 s until 120 s have passed since the first
     sent_posts = posts(http)
     assert [(m, u) for m, u, _ in sent_posts] == [
@@ -361,9 +350,7 @@ def test_app_approval_timeout_falls_back_to_an_sms_code(
     assert sent_posts[4][2] == {"sequence": 1, "user_input": {"status": "continue"}}
 
 
-def test_a_failed_workflow_status_post_raises_type_error(
-    http: responses.RequestsMock, clock: Clock
-):
+def test_a_failed_workflow_status_post_raises_type_error(http: HttpMock, clock: Clock):
     http.post(MACHINE_URL, json={"id": "MACHINE1"})
     http.get(INQUIRIES_URL, json=challenge("sms", "validated"))
     http.post(INQUIRIES_URL, status=500)
@@ -372,7 +359,7 @@ def test_a_failed_workflow_status_post_raises_type_error(
         authentication._validate_sherrif_id("DEVICE1", "WF1")
 
 
-def test_refresh_token_logs_in_with_the_new_token(http: responses.RequestsMock):
+def test_refresh_token_logs_in_with_the_new_token(http: HttpMock):
     http.post(TOKEN_URL, json=TOKEN_REPLY)
 
     assert authentication.refresh_token("REFRESH0") == TOKEN_REPLY
@@ -387,7 +374,7 @@ def test_refresh_token_logs_in_with_the_new_token(http: responses.RequestsMock):
     assert interim.LOGGED_IN is True
 
 
-def test_refresh_token_failure_returns_none(http: responses.RequestsMock):
+def test_refresh_token_failure_returns_none(http: HttpMock):
     http.post(TOKEN_URL, status=400, json={"error": "invalid_grant"})
 
     assert authentication.refresh_token("REFRESH0") is None

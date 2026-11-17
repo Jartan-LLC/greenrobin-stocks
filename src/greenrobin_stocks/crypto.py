@@ -4,7 +4,7 @@ import logging
 from typing import Any, overload
 from uuid import uuid4
 
-import requests
+import httpx2
 
 from greenrobin_stocks.globals import login_required
 from greenrobin_stocks.orders import round_price
@@ -400,7 +400,7 @@ def order_buy_crypto_by_price(
     amount_in_dollars: float,
     time_in_force: str = "gtc",
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a market order for a crypto, specified by the amount in dollars.
 
     Good for share fractions up to 8 decimal places.
@@ -410,7 +410,7 @@ def order_buy_crypto_by_price(
         amount_in_dollars: The amount in dollars of the crypto you want to buy.
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -434,7 +434,7 @@ def order_buy_crypto_by_quantity(
     quantity: float,
     time_in_force: str = "gtc",
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a market order for a crypto by specifying the decimal amount of shares to buy.
 
     Good for share fractions up to 8 decimal places.
@@ -444,7 +444,7 @@ def order_buy_crypto_by_quantity(
         quantity: The decimal amount of shares to buy.
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -464,7 +464,7 @@ def order_buy_crypto_limit(
     limit_price: float,
     time_in_force: str = "gtc",
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a limit order for a crypto by specifying the decimal amount of shares to buy.
 
     Good for share fractions up to 8 decimal places.
@@ -475,7 +475,7 @@ def order_buy_crypto_limit(
         limit_price: The limit price to set for the crypto.
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -501,7 +501,7 @@ def order_buy_crypto_limit_by_price(
     limit_price: float,
     time_in_force: str = "gtc",
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a limit order to buy a crypto, specified by the amount in dollars.
 
     Good for share fractions up to 8 decimal places.
@@ -512,7 +512,7 @@ def order_buy_crypto_limit_by_price(
         limit_price: The limit price to set for the crypto.
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -537,7 +537,7 @@ def order_sell_crypto_by_price(
     amount_in_dollars: float,
     time_in_force: str = "gtc",
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a market order for a crypto, specified by the amount in dollars.
 
     Good for share fractions up to 8 decimal places.
@@ -547,7 +547,7 @@ def order_sell_crypto_by_price(
         amount_in_dollars: The amount in dollars of the crypto you want to sell.
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -571,7 +571,7 @@ def order_sell_crypto_by_quantity(
     quantity: float,
     time_in_force: str = "gtc",
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a market order for a crypto by specifying the decimal amount of shares to sell.
 
     Good for share fractions up to 8 decimal places.
@@ -581,7 +581,7 @@ def order_sell_crypto_by_quantity(
         quantity: The decimal amount of shares to sell.
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -601,7 +601,7 @@ def order_sell_crypto_limit(
     limit_price: float,
     time_in_force: str = "gtc",
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a limit order for a crypto by specifying the decimal amount of shares to sell.
 
     Good for share fractions up to 8 decimal places.
@@ -612,7 +612,7 @@ def order_sell_crypto_limit(
         limit_price: The limit price to set for the crypto.
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -638,7 +638,7 @@ def order_sell_crypto_limit_by_price(
     limit_price: float,
     time_in_force: str = "gtc",
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits a limit order to sell a crypto, specified by the amount in dollars.
 
     Good for share fractions up to 8 decimal places.
@@ -649,7 +649,7 @@ def order_sell_crypto_limit_by_price(
         limit_price: The limit price to set for the crypto.
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -678,7 +678,7 @@ def order_crypto(  # noqa: PLR0913 -- public signature; reshaped in the later re
     limit_price: float | None = None,
     time_in_force: str = "gtc",
     jsonify: bool = True,
-) -> JSONObject | requests.Response | None:
+) -> JSONObject | httpx2.Response | None:
     """Submits an order for a crypto, retrying the request up to 3 times if it fails.
 
     Args:
@@ -692,7 +692,7 @@ def order_crypto(  # noqa: PLR0913 -- public signature; reshaped in the later re
             current quote.
         time_in_force: Changes how long the order will be in effect for. 'gtc' = good until
             cancelled.
-        jsonify: If False, return the ``requests.Response``, with its status code and headers,
+        jsonify: If False, return the ``httpx2.Response``, with its status code and headers,
             instead of the decoded JSON.
 
     Returns:
@@ -738,7 +738,7 @@ def order_crypto(  # noqa: PLR0913 -- public signature; reshaped in the later re
 
     # This is safe because 'ref_id' guards us from duplicate orders
     attempts = 3
-    data: JSONObject | requests.Response | None = None
+    data: JSONObject | httpx2.Response | None = None
     while attempts > 0:
         data = request_post(url, payload, json=True, jsonify_data=jsonify)
         if data is not None:

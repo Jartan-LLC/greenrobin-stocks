@@ -13,13 +13,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import httpx2
 import pytest
-import requests
-import responses
 
 from greenrobin_stocks import authentication
 from greenrobin_stocks.globals import SESSION
-from tests.conftest import API
+from tests.conftest import API, HttpMock
 from tests.sessions.test_authentication import Clock, challenge
 
 pytestmark = pytest.mark.unit
@@ -103,7 +102,7 @@ def login() -> Any:
 )
 def test_login_refusal(
     reply: dict[str, Any],
-    http: responses.RequestsMock,
+    http: HttpMock,
     clock: Clock,
     caplog: pytest.LogCaptureFixture,
 ):
@@ -115,7 +114,7 @@ def test_login_refusal(
     assert_clean(caplog)
 
 
-def test_login_403(http: responses.RequestsMock, clock: Clock, caplog: pytest.LogCaptureFixture):
+def test_login_403(http: HttpMock, clock: Clock, caplog: pytest.LogCaptureFixture):
     http.post(
         TOKEN_URL,
         status=403,
@@ -131,7 +130,7 @@ def test_login_403(http: responses.RequestsMock, clock: Clock, caplog: pytest.Lo
 
 
 def test_login_403_with_a_body_that_is_not_json(
-    http: responses.RequestsMock, clock: Clock, caplog: pytest.LogCaptureFixture
+    http: HttpMock, clock: Clock, caplog: pytest.LogCaptureFixture
 ):
     http.post(TOKEN_URL, status=403, body=BODY, headers=SECRET_HEADERS)
 
@@ -143,10 +142,8 @@ def test_login_403_with_a_body_that_is_not_json(
     assert_clean(caplog)
 
 
-def test_login_request_error(
-    http: responses.RequestsMock, clock: Clock, caplog: pytest.LogCaptureFixture
-):
-    http.post(TOKEN_URL, body=requests.ReadTimeout(f"{TOKEN_URL}?{QUERY} {BODY}"))
+def test_login_request_error(http: HttpMock, clock: Clock, caplog: pytest.LogCaptureFixture):
+    http.post(TOKEN_URL, body=httpx2.ReadTimeout(f"{TOKEN_URL}?{QUERY} {BODY}"))
 
     assert login() is None
 
@@ -154,9 +151,7 @@ def test_login_request_error(
     assert_clean(caplog)
 
 
-def test_stored_session_error(
-    http: responses.RequestsMock, clock: Clock, caplog: pytest.LogCaptureFixture
-):
+def test_stored_session_error(http: HttpMock, clock: Clock, caplog: pytest.LogCaptureFixture):
     session_file = Path(os.environ["HOME"]) / ".tokens" / "robinhood.session.json"
     session_file.parent.mkdir()
     session_file.write_text(
@@ -184,7 +179,7 @@ def test_stored_session_error(
 # The verification flows
 
 
-def verification_required(http: responses.RequestsMock, **machine_reply: Any) -> None:
+def verification_required(http: HttpMock, **machine_reply: Any) -> None:
     """The first token POST asks for verification; the retry after it is answered."""
     http.post(
         TOKEN_URL,
@@ -196,10 +191,8 @@ def verification_required(http: responses.RequestsMock, **machine_reply: Any) ->
     http.post(MACHINE_URL, **(machine_reply or {"json": {"id": MACHINE_ID}}))
 
 
-def test_verification_request_error(
-    http: responses.RequestsMock, clock: Clock, caplog: pytest.LogCaptureFixture
-):
-    verification_required(http, body=requests.ReadTimeout(f"{MACHINE_URL} {BODY}"))
+def test_verification_request_error(http: HttpMock, clock: Clock, caplog: pytest.LogCaptureFixture):
+    verification_required(http, body=httpx2.ReadTimeout(f"{MACHINE_URL} {BODY}"))
 
     assert login() is None
 
@@ -212,12 +205,12 @@ def test_verification_request_error(
 
 
 def test_app_approval_prompt_and_its_failures(
-    http: responses.RequestsMock, clock: Clock, caplog: pytest.LogCaptureFixture
+    http: HttpMock, clock: Clock, caplog: pytest.LogCaptureFixture
 ):
     verification_required(http)
     http.get(INQUIRIES_URL, json=challenge("prompt", "issued", CHALLENGE_ID))
     http.get(PROMPT_URL, status=429, body=BODY, headers=SECRET_HEADERS)
-    http.post(INQUIRIES_URL, body=requests.ReadTimeout(f"{INQUIRIES_URL} {BODY}"))
+    http.post(INQUIRIES_URL, body=httpx2.ReadTimeout(f"{INQUIRIES_URL} {BODY}"))
 
     assert login() is None
 
@@ -235,11 +228,9 @@ def test_app_approval_prompt_and_its_failures(
     assert_clean(caplog)
 
 
-def test_polling_error(
-    http: responses.RequestsMock, clock: Clock, caplog: pytest.LogCaptureFixture
-):
+def test_polling_error(http: HttpMock, clock: Clock, caplog: pytest.LogCaptureFixture):
     verification_required(http)
-    http.get(INQUIRIES_URL, body=requests.ReadTimeout(f"{INQUIRIES_URL} {BODY}"))
+    http.get(INQUIRIES_URL, body=httpx2.ReadTimeout(f"{INQUIRIES_URL} {BODY}"))
     http.post(INQUIRIES_URL, json={"type_context": {"result": "workflow_status_approved"}})
 
     assert login() == TOKEN_REPLY
@@ -272,7 +263,7 @@ def test_polling_error(
         ),
         ({"status": 502, "body": BODY}, "Error: SMS submission failed with status 502"),
         (
-            {"body": requests.ReadTimeout(f"{RESPOND_URL} {BODY}")},
+            {"body": httpx2.ReadTimeout(f"{RESPOND_URL} {BODY}")},
             f"Error submitting SMS code: POST {LOGGED_RESPOND_URL} failed (ReadTimeout)",
         ),
     ],
@@ -282,7 +273,7 @@ def test_polling_error(
 def test_sms_code_failure(
     reply: dict[str, Any],
     logged: str,
-    http: responses.RequestsMock,
+    http: HttpMock,
     caplog: pytest.LogCaptureFixture,
 ):
     verification_required(http)
@@ -297,13 +288,11 @@ def test_sms_code_failure(
 
 
 @pytest.mark.usefixtures("clock", "sms_code")
-def test_workflow_finalization_error(
-    http: responses.RequestsMock, caplog: pytest.LogCaptureFixture
-):
+def test_workflow_finalization_error(http: HttpMock, caplog: pytest.LogCaptureFixture):
     verification_required(http)
     http.get(INQUIRIES_URL, json=challenge("sms", "issued", CHALLENGE_ID))
     http.post(RESPOND_URL, json={"status": "validated", "id": CHALLENGE_ID})
-    http.post(INQUIRIES_URL, body=requests.ReadTimeout(f"{INQUIRIES_URL} {BODY}"))
+    http.post(INQUIRIES_URL, body=httpx2.ReadTimeout(f"{INQUIRIES_URL} {BODY}"))
 
     assert login() == TOKEN_REPLY
 

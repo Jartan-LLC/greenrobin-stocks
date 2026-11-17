@@ -4,7 +4,7 @@ import logging
 from collections.abc import Iterable
 from typing import Any, overload
 
-import requests
+import httpx2
 
 from greenrobin_stocks.globals import login_required
 from greenrobin_stocks.profiles import load_account_profile, load_portfolio_profile
@@ -419,7 +419,8 @@ def build_holdings(with_dividends: bool = False) -> dict[str, dict[str, Any]]:  
             TypeError,
             ValueError,
             ZeroDivisionError,
-            requests.exceptions.RequestException,
+            httpx2.HTTPError,
+            httpx2.InvalidURL,
         ):
             pass
 
