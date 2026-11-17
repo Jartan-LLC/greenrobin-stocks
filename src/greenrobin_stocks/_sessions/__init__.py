@@ -33,6 +33,7 @@ from greenrobin_stocks._sessions.login import (
     run_login,
     token_login,
 )
+from greenrobin_stocks._sessions.refresh import refresh_session
 from greenrobin_stocks._sessions.settings import resolve_settings
 from greenrobin_stocks._sessions.state import LoginKind, LoginState, SessionState
 from greenrobin_stocks._sessions.store import write_private as write_private
@@ -183,6 +184,25 @@ class SyncMethods(SyncCore):
         """
         return login_state(self._state)
 
+    @requires_login
+    def refresh_token(self) -> None:
+        """Renew the session once, and save the new pair for every sharer of the session file.
+
+        A scheduled job calls this to keep a stored session alive. The call sends one
+        refresh, which rotates the pair: every other copy of the old tokens stops working.
+        When another sharer of the session file saved a new pair after the call started, the
+        call takes that pair instead and sends nothing. The new pair is not handed back.
+
+        Raises:
+            LoginRequiredError: The client is not logged in.
+            FullLoginRequiredError: The session can't be renewed: Robinhood refused the
+                refresh, its answer was lost or held no new pair, the session has no refresh
+                or device token, or its pair was already marked dead. Call ``login()``.
+            RetryLaterError: Robinhood answered the refresh 429 or 503; the session is
+                unchanged, so call again later.
+        """
+        self._run(refresh_session(self._state))
+
 
 class AsyncMethods(AsyncCore):
     """The session methods on ``AsyncClient``, as coroutines."""
@@ -290,6 +310,25 @@ class AsyncMethods(AsyncCore):
             The login state; this never raises.
         """
         return login_state(self._state)
+
+    @requires_login
+    async def refresh_token(self) -> None:
+        """Renew the session once, and save the new pair for every sharer of the session file.
+
+        A scheduled job calls this to keep a stored session alive. The call sends one
+        refresh, which rotates the pair: every other copy of the old tokens stops working.
+        When another sharer of the session file saved a new pair after the call started, the
+        call takes that pair instead and sends nothing. The new pair is not handed back.
+
+        Raises:
+            LoginRequiredError: The client is not logged in.
+            FullLoginRequiredError: The session can't be renewed: Robinhood refused the
+                refresh, its answer was lost or held no new pair, the session has no refresh
+                or device token, or its pair was already marked dead. Call ``login()``.
+            RetryLaterError: Robinhood answered the refresh 429 or 503; the session is
+                unchanged, so call again later.
+        """
+        await self._run(refresh_session(self._state))
 
 
 def construct(state: ClientState, **settings: Unpack[SessionConstructArgs]) -> None:
