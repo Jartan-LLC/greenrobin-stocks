@@ -209,7 +209,7 @@ def test_the_client_docstrings_state_the_request_rules_from_the_constants(
         f"at most {MAX_RETRIES} times and {MAX_RETRY_WAIT:g} seconds of waiting",
         f"it waits {BACKOFF_TEXT} seconds in turn",
         "``RetryLaterError``",
-        "A POST or DELETE is sent once",
+        "A POST, PATCH or DELETE is sent once",
         "answered 401 is sent once more",
         "``greenrobin-stocks/<version>``",
     ):

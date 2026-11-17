@@ -126,6 +126,11 @@ CASES = [
         replies(("POST", PLANTED_ACCOUNT_PATH, {"json": BODY})),
         asking("POST", data=FORM),
     ),
+    Case(
+        "patch",
+        replies(("PATCH", PLANTED_ACCOUNT_PATH, {"json": BODY})),
+        asking("PATCH", json=PAYLOAD),
+    ),
     Case("delete", replies(("DELETE", PLANTED_ACCOUNT_PATH, {"json": BODY})), asking("DELETE")),
     Case(
         "document",

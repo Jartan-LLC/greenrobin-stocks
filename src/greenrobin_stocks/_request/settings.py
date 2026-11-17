@@ -40,11 +40,12 @@ TIMEOUT_DOC: Final = (
 CLIENT_DOC: Final = (
     f"Every request's waits are bounded by ``timeout``, {DEFAULT_TIMEOUT:g} seconds each by\n"
     f"default; a caller-built ``http_client`` keeps its own bounds when ``timeout`` is left\n"
-    f"out. A POST or DELETE is sent once: never again after a timeout, a lost connection or\n"
-    f"any answer but a 401. A GET answered 429 or 503 waits as its ``Retry-After`` asks and\n"
-    f"is sent again, at most {MAX_RETRIES} times and {MAX_RETRY_WAIT:g} seconds of waiting in\n"
-    f"all; without a readable ``Retry-After`` it waits {BACKOFF_TEXT} seconds in turn. Any\n"
-    f"other 429 or 503 raises ``RetryLaterError``. A request answered 401 is sent once more.\n"
+    f"out. A POST, PATCH or DELETE is sent once: never again after a timeout, a lost\n"
+    f"connection or any answer but a 401. A GET answered 429 or 503 waits as its\n"
+    f"``Retry-After`` asks and is sent again, at most {MAX_RETRIES} times and\n"
+    f"{MAX_RETRY_WAIT:g} seconds of waiting in all; without a readable ``Retry-After`` it\n"
+    f"waits {BACKOFF_TEXT} seconds in turn. Any other 429 or 503 raises ``RetryLaterError``.\n"
+    f"A request answered 401 is sent once more.\n"
     f"Every request carries the ``User-Agent`` ``greenrobin-stocks/<version>``."
 )
 

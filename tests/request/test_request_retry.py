@@ -167,12 +167,12 @@ def test_without_retry_after_the_backoff_runs_and_no_wait_is_carried(
     assert str(exc).endswith("no wait given")
 
 
-# AC-002-3: a POST or DELETE answered 429 or 503 raises at once, carrying the wait
+# AC-002-3: a POST, PATCH or DELETE answered 429 or 503 raises at once, carrying the wait
 
 
 @pytest.mark.parametrize("status", RETRIED)
-@pytest.mark.parametrize("method", ["POST", "DELETE"])
-def test_a_post_or_delete_answered_429_or_503_raises_at_once_with_the_wait(
+@pytest.mark.parametrize("method", ["POST", "PATCH", "DELETE"])
+def test_a_post_patch_or_delete_answered_429_or_503_raises_at_once_with_the_wait(
     harness_run: HarnessRun, client: Client, http: HttpMock, method: Method, status: int
 ):
     http.add(method, URL, status=status, headers={"Retry-After": "1"}, json=REFUSAL)
@@ -288,7 +288,7 @@ def test_the_policy_uses_the_backoff_step_of_each_retry_and_stops_after_the_last
     assert retry_wait(method="GET", retries=MAX_RETRIES, waited=0.0, asked=0.0) is None
 
 
-@pytest.mark.parametrize("method", ["POST", "DELETE"])
+@pytest.mark.parametrize("method", ["POST", "PATCH", "DELETE"])
 def test_the_policy_never_retries_another_method(method: str):
     assert retry_wait(method=method, retries=0, waited=0.0, asked=0.0) is None
 

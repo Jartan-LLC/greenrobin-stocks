@@ -2,8 +2,8 @@
 
 The rules, by final status:
 
-- 200 to 299, empty body: ``None`` for a POST or DELETE, ``b""`` for a document, and an
-  unexpected answer for a GET.
+- 200 to 299, empty body: ``None`` for a POST, PATCH or DELETE, ``b""`` for a document,
+  and an unexpected answer for a GET.
 - 200 to 299, a JSON body: the decoded value; a document's bytes, undecoded.
 - 200 to 299, a body that isn't JSON: an unexpected answer; a document's bytes.
 - Any other status, a redirect left unfollowed included: refused.

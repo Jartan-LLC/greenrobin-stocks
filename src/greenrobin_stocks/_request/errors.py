@@ -107,8 +107,8 @@ class RetryLaterError(RequestRefusedError):
     {max_retries} times and {max_wait} seconds of waiting in all; without a readable
     ``Retry-After`` it waits {backoff} seconds in turn. This is raised when that isn't
     enough: the retries or the total wait are used up, or ``Retry-After`` asks for longer
-    than the wait left. A POST or DELETE answered 429 or 503 raises it at once, unsent
-    again. ``status`` and ``body`` hold the last answer; the message ends with the wait.
+    than the wait left. A POST, PATCH or DELETE answered 429 or 503 raises it at once,
+    unsent again. ``status`` and ``body`` hold the last answer; the message ends with the wait.
 
     Attributes:
         retry_after: The seconds the last answer's ``Retry-After`` asked for, read from

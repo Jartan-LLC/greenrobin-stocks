@@ -44,7 +44,7 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
     data: FormData | None = None,
     hooked: bool = True,
 ) -> Routine[JSONValue | None]:
-    """Send a GET, POST or DELETE and return the decoded JSON answer.
+    """Send a GET, POST, PATCH or DELETE and return the decoded JSON answer.
 
     Args:
         state: The client's state.
@@ -56,7 +56,7 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
         hooked: Whether the session hook runs around this request.
 
     Returns:
-        The decoded answer; ``None`` for a POST or DELETE answered with no body.
+        The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body.
 
     Raises:
         RequestRefusedError: The final status is outside 200 to 299.

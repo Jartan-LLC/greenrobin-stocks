@@ -57,6 +57,8 @@ REDIRECTS: list[tuple[Method, int, str, JSONValue]] = [
     ("GET", 307, "GET", None),
     ("POST", 302, "GET", None),
     ("POST", 307, "POST", PAYLOAD),
+    ("PATCH", 302, "GET", None),
+    ("PATCH", 307, "PATCH", PAYLOAD),
     ("DELETE", 302, "GET", None),
     ("DELETE", 307, "DELETE", PAYLOAD),
 ]
@@ -81,7 +83,7 @@ def test_a_redirect_is_followed_and_the_final_answer_returned(
     assert sent(http.calls[1])[2] == final_body
 
 
-@pytest.mark.parametrize("method", ["GET", "POST", "DELETE"])
+@pytest.mark.parametrize("method", ["GET", "POST", "PATCH", "DELETE"])
 def test_a_redirect_ending_in_a_refusal_raises_naming_the_routines_own_url(
     build: str, client: Client, harness_run: HarnessRun, http: HttpMock, method: Method
 ):

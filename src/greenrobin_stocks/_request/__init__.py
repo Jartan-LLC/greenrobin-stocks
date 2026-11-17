@@ -47,6 +47,9 @@ from greenrobin_stocks._request.settings import TIMEOUT_DOC as TIMEOUT_DOC
 from greenrobin_stocks._request.settings import RequestSettings as RequestSettings
 from greenrobin_stocks._request.settings import construct as construct
 from greenrobin_stocks._request.settings import install_session_hook as install_session_hook
+
+# A URL builder more than one area calls, imported from here; not exported.
+from greenrobin_stocks._request.urls import user_profile_url as user_profile_url
 from greenrobin_stocks._request.values import JSONValue as JSONValue
 
 __all__: list[str] = [

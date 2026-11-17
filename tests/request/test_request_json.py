@@ -1,4 +1,4 @@
-"""GET, POST and DELETE through the request path: results, refusals, unexpected answers, builds.
+"""GET, POST, PATCH and DELETE through the request path: results, refusals, unexpected answers, builds.
 
 Each case runs on ``Client`` and on ``AsyncClient`` through the harness, calling the path
 the way an area's method does: ``client._run(request(client._state, ...))``.
@@ -27,7 +27,7 @@ from tests.request.support import (
 
 pytestmark = pytest.mark.unit
 
-METHODS: tuple[Method, ...] = ("GET", "POST", "DELETE")
+METHODS: tuple[Method, ...] = ("GET", "POST", "PATCH", "DELETE")
 
 
 def refused(client: Client, method: Method, url: str = URL) -> RequestRefusedError:
@@ -90,7 +90,7 @@ def test_a_post_sends_its_form_payload(client: Client, http: HttpMock):
     assert sent(call) == ("POST", URL, {"grant_type": "synthetic"})
 
 
-# AC-001-3, AC-001-3b: a DELETE's decoded object; an empty 2xx POST or DELETE gives None
+# AC-001-3, AC-001-3b: a DELETE's decoded object; an empty 2xx POST, PATCH or DELETE gives None
 
 
 def test_a_delete_returns_the_decoded_object(client: Client, http: HttpMock):
@@ -100,8 +100,8 @@ def test_a_delete_returns_the_decoded_object(client: Client, http: HttpMock):
 
 
 @pytest.mark.parametrize("status", [204, 200])
-@pytest.mark.parametrize("method", ["POST", "DELETE"])
-def test_an_empty_2xx_answer_to_a_post_or_delete_is_no_value(
+@pytest.mark.parametrize("method", ["POST", "PATCH", "DELETE"])
+def test_an_empty_2xx_answer_to_a_post_patch_or_delete_is_no_value(
     client: Client, http: HttpMock, method: Method, status: int
 ):
     http.add(method, URL, status=status)
@@ -166,8 +166,8 @@ def test_a_get_answered_with_a_body_that_isnt_json_raises_unexpected(
     assert str(exc) == f"Unexpected answer: GET {URL}, status 200: body is not JSON"
 
 
-@pytest.mark.parametrize("method", ["POST", "DELETE"])
-def test_a_post_or_delete_answered_with_a_non_empty_body_that_isnt_json_raises_unexpected(
+@pytest.mark.parametrize("method", ["POST", "PATCH", "DELETE"])
+def test_a_post_patch_or_delete_answered_with_a_non_empty_body_that_isnt_json_raises_unexpected(
     client: Client, http: HttpMock, method: Method
 ):
     http.add(method, URL, status=201, body=HTML)

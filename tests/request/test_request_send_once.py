@@ -1,4 +1,4 @@
-"""A POST or DELETE is sent once whatever happens but a 401; a GET is never resent on a failure.
+"""A POST, PATCH or DELETE is sent once whatever happens but a 401; a GET is never resent on a failure.
 
 Each case scripts one failure on the suite mock and counts the requests it received.
 """
@@ -32,11 +32,11 @@ TRANSPORT_FAILURES: tuple[tuple[type[httpx2.TransportError], type[RequestFailedE
     (httpx2.RemoteProtocolError, ConnectionFailedError),
 )
 REFUSALS = (400, 403, 404, 409, 429, 500, 502, 503, 504)
-SENT_ONCE: tuple[Method, ...] = ("POST", "DELETE")
+SENT_ONCE: tuple[Method, ...] = ("POST", "PATCH", "DELETE")
 
 
 def send(client: Client, method: Method) -> None:
-    body = JSON_PAYLOAD if method == "POST" else None
+    body = JSON_PAYLOAD if method in {"POST", "PATCH"} else None
     client._run(request(client._state, method, URL, json=body))
 
 
@@ -45,7 +45,7 @@ def send(client: Client, method: Method) -> None:
 
 @pytest.mark.parametrize(("failure", "kind"), TRANSPORT_FAILURES, ids=lambda f: f.__name__)
 @pytest.mark.parametrize("method", SENT_ONCE)
-def test_a_post_or_delete_whose_transport_fails_is_sent_once(
+def test_a_post_patch_or_delete_whose_transport_fails_is_sent_once(
     client: Client,
     http: HttpMock,
     method: Method,
@@ -66,7 +66,7 @@ def test_a_post_or_delete_whose_transport_fails_is_sent_once(
 
 @pytest.mark.parametrize("status", REFUSALS)
 @pytest.mark.parametrize("method", SENT_ONCE)
-def test_a_post_or_delete_answered_any_status_but_401_is_sent_once(
+def test_a_post_patch_or_delete_answered_any_status_but_401_is_sent_once(
     harness_run: HarnessRun, client: Client, http: HttpMock, method: Method, status: int
 ):
     http.add(method, URL, status=status, json=REFUSAL)

@@ -51,7 +51,7 @@ def failing(
 
 
 @pytest.mark.parametrize("timeout", TIMEOUTS, ids=lambda t: t.__name__)
-@pytest.mark.parametrize("method", ["GET", "POST", "DELETE"])
+@pytest.mark.parametrize("method", ["GET", "POST", "PATCH", "DELETE"])
 def test_a_timeout_raises_timed_out_naming_the_request_and_the_timeout(
     client: Client, http: HttpMock, method: Method, timeout: type[httpx2.TimeoutException]
 ):

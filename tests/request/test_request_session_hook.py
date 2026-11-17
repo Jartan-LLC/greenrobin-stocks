@@ -36,7 +36,7 @@ from tests.request.support import (
 
 pytestmark = pytest.mark.unit
 
-METHODS: tuple[Method, ...] = ("GET", "POST", "DELETE")
+METHODS: tuple[Method, ...] = ("GET", "POST", "PATCH", "DELETE")
 # No digit in the path, so the redacted URL a message names is this one.
 REFRESH = f"{API}/synthetic-token/"
 DATA = {"ok": True}
@@ -53,7 +53,7 @@ def hooked(client: Client, http: HttpMock, **calls: HookCall | None) -> Recordin
 
 
 def send(client: Client, method: Method, url: str = URL) -> object:
-    body = JSON_PAYLOAD if method == "POST" else None
+    body = JSON_PAYLOAD if method in {"POST", "PATCH"} else None
     return client._run(request(client._state, method, url, json=body))
 
 
@@ -111,14 +111,15 @@ def test_the_hook_runs_before_each_retry(client: Client, http: HttpMock):
 # AC-004-3: one 401 call, then one resend with the authorization the hook left
 
 
+@pytest.mark.parametrize("method", ["POST", "PATCH"])
 def test_a_401_gets_one_hook_call_and_one_resend_with_the_new_authorization(
-    client: Client, http: HttpMock
+    client: Client, http: HttpMock, method: Method
 ):
-    http.post(URL, status=401, json={"detail": "expired"})
-    http.post(URL, status=201, json={"id": "synthetic-order"})
+    http.add(method, URL, status=401, json={"detail": "expired"})
+    http.add(method, URL, status=201, json={"id": "synthetic-order"})
     hook = hooked(client, http, unauthorized=renew)
 
-    assert send(client, "POST") == {"id": "synthetic-order"}
+    assert send(client, method) == {"id": "synthetic-order"}
     assert hook.records == [("before", 0), ("401", SYNTHETIC_AUTHORIZATION), ("before", 1)]
     first, resent = (call.request for call in http.calls)
     assert first.headers["Authorization"] == SYNTHETIC_AUTHORIZATION

@@ -90,7 +90,7 @@ def resending(method: str, url: str) -> Record:
 
 
 def send(client: Client, method: Method, url: str = URL, *, hooked: bool = True) -> object:
-    body = JSON_PAYLOAD if method == "POST" else None
+    body = JSON_PAYLOAD if method in {"POST", "PATCH"} else None
     return client._run(request(client._state, method, url, json=body, hooked=hooked))
 
 
@@ -203,7 +203,7 @@ def test_an_exception_the_path_lets_through_gets_no_record(
     ],
     ids=["400", "404", "500", "200-not-json"],
 )
-@pytest.mark.parametrize("method", ["GET", "POST", "DELETE"])
+@pytest.mark.parametrize("method", ["GET", "POST", "PATCH", "DELETE"])
 def test_a_refused_or_unusable_answer_gets_only_its_debug_record(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     caplog: pytest.LogCaptureFixture,
     client: Client,
@@ -323,7 +323,7 @@ def test_a_get_refused_until_retry_later_gets_one_info_per_resend(
 
 
 @pytest.mark.parametrize(
-    ("method", "retry_after"), [("POST", "1"), ("DELETE", "1"), ("GET", "600")]
+    ("method", "retry_after"), [("POST", "1"), ("PATCH", "1"), ("DELETE", "1"), ("GET", "600")]
 )
 def test_an_answer_not_resent_gets_no_info_record(
     caplog: pytest.LogCaptureFixture,
