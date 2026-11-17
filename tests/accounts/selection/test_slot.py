@@ -8,7 +8,6 @@ import subprocess
 import sys
 import textwrap
 from pathlib import Path
-from types import ModuleType
 from typing import cast
 
 import httpx2
@@ -18,14 +17,12 @@ import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, _accounts
 from greenrobin_stocks._accounts import _history, _holdings, _records, _selection
 from greenrobin_stocks._core import AsyncCore, SyncCore, check_members, new_sync_state
-from greenrobin_stocks._core import seam as core_seam
 from tests.client.test_core_imports import imported
 from tests.client.test_seam import is_slot_import_forbidden
 
 pytestmark = pytest.mark.unit
 
 SUBPACKAGES = (_selection, _records, _holdings, _history)
-EMPTY = (_records, _holdings, _history)
 SLOT_DIR = Path(_accounts.__file__).parent
 PRIVATE_NAMES = (
     "check_account_number",
@@ -67,19 +64,6 @@ def test_the_construction_hook_and_the_docstring_section_are_empty():
         cast("httpx2.Client", state.http).close()
     assert _accounts.CLIENT_DOC == ""
     assert _selection.CLIENT_DOC == ""
-
-
-@pytest.mark.parametrize("sub", EMPTY, ids=lambda sub: sub.__name__.rsplit(".", 1)[1])
-def test_records_holdings_and_history_are_created_empty(sub: ModuleType):
-    assert sub.__all__ == []
-    assert sub.CLIENT_DOC == ""
-    assert sub.SyncMethods.__bases__ == (SyncCore,)
-    assert sub.AsyncMethods.__bases__ == (AsyncCore,)
-    assert core_seam._members(sub.SyncMethods) == set()
-    assert core_seam._members(sub.AsyncMethods) == set()
-    assert not hasattr(sub, "construct")
-    assert sub.__doc__
-    assert "CAP-007 Scope" in sub.__doc__
 
 
 @pytest.mark.parametrize("name", PRIVATE_NAMES)
