@@ -25,6 +25,9 @@ state the limits ``settings.py`` holds.
 
 from greenrobin_stocks._core import AsyncCore, SyncCore
 
+# Importing it adds the httpx2 record filter, once, when the slot is imported.
+from greenrobin_stocks._request import recordfilter as recordfilter
+
 # The routines an area's methods send through, imported from here; not exported.
 from greenrobin_stocks._request.entries import request as request
 from greenrobin_stocks._request.entries import request_document as request_document

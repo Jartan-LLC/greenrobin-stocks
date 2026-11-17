@@ -1,0 +1,239 @@
+"""The library configures no logging: no handler, no level; one filter on ``httpx2``.
+
+The import cases run in a fresh interpreter, so no other test's imports or settings count.
+The filter rewrites httpx2's URL arguments only while the request path sends.
+"""
+
+import contextlib
+import json
+import logging
+import subprocess
+import sys
+from collections.abc import Callable
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import Client, RequestFailedError
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._request import request
+from greenrobin_stocks._request.recordfilter import SENDING, HttpxRecordFilter, send_gated
+from tests.conftest import HttpMock
+from tests.harness import CLIENT_KINDS
+from tests.request.support import (
+    API,
+    PLANTED_ACCOUNT_PATH,
+    REDACTED_PLANTED_ACCOUNT_PATH,
+    URL,
+    caller_http,
+    close_http,
+    run_built,
+)
+
+pytestmark = pytest.mark.unit
+
+NAMES = ("", "greenrobin_stocks", "httpx2", "httpcore2")
+
+# Records the levels and handlers, imports the package, builds and closes both clients, and
+# prints what changed.
+IMPORT_AND_BUILD = """
+import asyncio, json, logging, sys
+
+def handlers():
+    loggers = dict(logging.root.manager.loggerDict, root=logging.root)
+    return {n: [type(h).__name__ for h in l.handlers] for n, l in loggers.items()
+            if isinstance(l, logging.Logger) and l.handlers}
+
+names = sys.argv[1:]
+levels = [logging.getLogger(n).level for n in names]
+root_handlers = list(logging.root.handlers)
+before = handlers()
+
+import greenrobin_stocks
+
+with greenrobin_stocks.Client():
+    pass
+
+async def build_async():
+    async with greenrobin_stocks.AsyncClient():
+        pass
+
+asyncio.run(build_async())
+filters = [type(f).__qualname__ for f in logging.getLogger("httpx2").filters]
+print(json.dumps({
+    "levels": levels == [logging.getLogger(n).level for n in names],
+    "root_handlers": root_handlers == list(logging.root.handlers),
+    "handlers_before": before,
+    "handlers_after": handlers(),
+    "filters": filters,
+}))
+"""
+
+RELOAD = """
+import importlib, logging
+import greenrobin_stocks
+from greenrobin_stocks._request import recordfilter
+
+importlib.reload(recordfilter)
+importlib.reload(recordfilter)
+print([type(f).__qualname__ for f in logging.getLogger("httpx2").filters])
+"""
+
+
+def python(code: str, *args: str) -> str:
+    done = subprocess.run(  # noqa: S603 -- this interpreter, fixed code
+        [sys.executable, "-I", "-c", code, *args], capture_output=True, text=True, check=True
+    )
+    return done.stdout
+
+
+# AC-001-7: importing the package and building both clients adds no handler and sets no level
+
+
+def test_importing_and_building_both_clients_configures_no_logging():
+    report = json.loads(python(IMPORT_AND_BUILD, *NAMES))
+
+    assert report == {
+        "levels": True,
+        "root_handlers": True,
+        "handlers_before": {},
+        "handlers_after": {},
+        "filters": ["HttpxRecordFilter"],
+    }
+
+
+def test_reloading_the_filter_module_keeps_one_filter():
+    assert python(RELOAD).strip() == "['HttpxRecordFilter']"
+
+
+# SD-2: the filter rewrites URL arguments only inside the gate, and keeps every record
+
+
+def httpx2_record(*args: object) -> logging.LogRecord:
+    return logging.LogRecord("httpx2", logging.INFO, __file__, 1, "%s %s", args, None)
+
+
+ASKED = httpx2.URL(f"{PLANTED_ACCOUNT_PATH}?cursor=c9")
+
+
+def test_outside_the_gate_a_record_is_kept_as_httpx2_wrote_it():
+    record = httpx2_record("GET", ASKED)
+
+    assert HttpxRecordFilter().filter(record) is True
+    assert record.args == ("GET", ASKED)
+    assert isinstance(record.args, tuple)
+    assert isinstance(record.args[1], httpx2.URL)
+
+
+def test_inside_the_gate_each_url_argument_is_redacted_and_the_record_kept():
+    tuple_record = httpx2_record("GET", ASKED, 200)
+    mapping_record = httpx2_record()
+    mapping_record.args = {"method": "GET", "url": ASKED}
+
+    token = SENDING.set(True)
+    try:
+        kept = [HttpxRecordFilter().filter(r) for r in (tuple_record, mapping_record)]
+    finally:
+        SENDING.reset(token)
+
+    assert kept == [True, True]
+    assert tuple_record.args == ("GET", REDACTED_PLANTED_ACCOUNT_PATH, 200)
+    assert mapping_record.args == {"method": "GET", "url": REDACTED_PLANTED_ACCOUNT_PATH}
+
+
+def test_the_installed_filter_rewrites_a_record_on_the_httpx2_logger(
+    caplog: pytest.LogCaptureFixture,
+):
+    caplog.set_level(logging.INFO)
+    token = SENDING.set(True)
+    try:
+        logging.getLogger("httpx2").info("HTTP Request: %s %s", "GET", ASKED)
+    finally:
+        SENDING.reset(token)
+
+    assert [r.getMessage() for r in caplog.records] == [
+        f"HTTP Request: GET {REDACTED_PLANTED_ACCOUNT_PATH}"
+    ]
+
+
+# The gate is set during each send, hops included, and clear however the send ended
+
+
+START = f"{API}/redirecting/"
+
+
+def gate_after(make: Callable[[ClientState], Routine[object]]) -> Callable[..., Routine[bool]]:
+    """Run ``make``'s routine, then return the gate as that routine's context sees it."""
+
+    def routine(state: ClientState) -> Routine[bool]:
+        with contextlib.suppress(RequestFailedError):
+            yield from make(state)
+        return SENDING.get()
+
+    return routine
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["completed", "hop", "transport-error", "refused"],
+)
+def test_the_gate_is_clear_after_the_send(client: Client, http: HttpMock, answer: str):
+    if answer == "completed":
+        http.get(URL, json={"ok": True})
+    elif answer == "hop":
+        http.get(URL, status=302, headers={"Location": START})
+        http.get(START, json={"ok": True})
+    elif answer == "transport-error":
+        http.get(URL, body=httpx2.ConnectError("synthetic"))
+    else:
+        http.get(URL, status=400, json={"detail": "refused"})
+
+    assert client._run(gate_after(lambda state: request(state, "GET", URL))(client._state)) is False
+    assert len(http.calls) == (2 if answer == "hop" else 1)
+
+
+@pytest.mark.parametrize("kind", CLIENT_KINDS)
+def test_the_gate_is_set_during_each_send_and_each_hop_the_path_follows(kind: str):
+    seen: list[tuple[str, bool]] = []
+
+    def handler(sent: httpx2.Request) -> httpx2.Response:
+        seen.append((str(sent.url), SENDING.get()))
+        if sent.url == httpx2.URL(URL):
+            return httpx2.Response(302, headers={"Location": START})
+        return httpx2.Response(200, json={"ok": True})
+
+    http = caller_http(kind, transport=httpx2.MockTransport(handler))
+    try:
+        result = run_built(
+            kind,
+            gate_after(lambda state: request(state, "GET", URL)),
+            own=False,
+            http_client=http,
+        )
+    finally:
+        close_http(http)
+
+    assert result is False
+    assert seen == [(URL, True), (START, True)]
+
+
+def test_a_send_closed_mid_send_clears_the_gate():
+    gated = send_gated(httpx2.Request("GET", URL))
+    next(gated)
+    assert SENDING.get() is True
+
+    gated.close()
+
+    assert SENDING.get() is False
+
+
+def test_a_send_error_thrown_in_clears_the_gate():
+    gated = send_gated(httpx2.Request("GET", URL))
+    next(gated)
+    error = httpx2.ConnectError("synthetic")
+
+    with pytest.raises(httpx2.ConnectError) as raised:
+        gated.throw(error)
+
+    assert raised.value is error
+    assert SENDING.get() is False

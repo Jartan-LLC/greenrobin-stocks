@@ -13,6 +13,7 @@ session side will install one; and one request of each kind, registered on the m
 """
 
 import asyncio
+import logging
 import threading
 from collections.abc import Callable, Mapping
 from typing import Any, TypeVar
@@ -41,6 +42,28 @@ HTML = "<html><body>synthetic error page</body></html>"
 PDF = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\nsynthetic statement\n%%EOF\n"
 # Every value a message must never hold, beside the body it was answered with.
 SECRETS = (ACCOUNT_NUMBER, QUERY_VALUE, SYNTHETIC_AUTHORIZATION, "synthetic-harness-token")
+
+# The leak check's planted set: letters, digits and "-" only, so a value's URL, JSON and
+# form encodings equal it; each holds a digit, and none is part of another or of fixed text.
+PLANTED_ACCESS_TOKEN = "acc-Tk7Qw2"  # noqa: S105 -- synthetic
+PLANTED_REFRESH_TOKEN = "ref-Rk4Mz8"  # noqa: S105 -- synthetic
+PLANTED_AUTHORIZATION = "auth-Hv3Ln5"
+PLANTED_PASSWORD = "pwd-Xc9Jd1"  # noqa: S105 -- synthetic
+PLANTED_MFA_SECRET = "mfa-Bn6Wq3"  # noqa: S105 -- synthetic
+PLANTED_DEVICE_TOKEN = "dev-Pz2Ks7"  # noqa: S105 -- synthetic
+PLANTED_ACCOUNT_NUMBER = "9QZ71234"
+PLANTED = (
+    PLANTED_ACCESS_TOKEN,
+    PLANTED_REFRESH_TOKEN,
+    PLANTED_AUTHORIZATION,
+    PLANTED_PASSWORD,
+    PLANTED_MFA_SECRET,
+    PLANTED_DEVICE_TOKEN,
+    PLANTED_ACCOUNT_NUMBER,
+)
+# A URL holding the planted account number in a path segment, and its redacted form.
+PLANTED_ACCOUNT_PATH = f"{API}/accounts/{PLANTED_ACCOUNT_NUMBER}/"
+REDACTED_PLANTED_ACCOUNT_PATH = f"{API}/accounts/{{id}}/"
 
 HARNESS = "harness"
 OWN = "own"
@@ -316,3 +339,18 @@ def assert_unchained(exc: BaseException) -> None:
     """Assert the exception chains no other exception, as cause or as context."""
     assert exc.__cause__ is None
     assert exc.__context__ is None
+
+
+def logging_state() -> tuple[object, ...]:
+    """The root's level and handlers, ``logging.disable``, and every logger's level and handlers."""
+    loggers = {
+        name: logger
+        for name, logger in logging.root.manager.loggerDict.items()
+        if isinstance(logger, logging.Logger)
+    }
+    return (
+        logging.root.level,
+        list(logging.root.handlers),
+        logging.root.manager.disable,
+        {name: (logger.level, list(logger.handlers)) for name, logger in loggers.items()},
+    )

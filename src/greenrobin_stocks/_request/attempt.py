@@ -4,11 +4,19 @@ Each pass of ``attempt`` calls the hook, builds the request anew from the same i
 sends it with ``send_attempt``, the only caller of ``send_following``. ``build_request`` is
 the only place a request is built. ``attempt`` ends at the final response; judging it is the
 caller's.
+
+Records go to this module's logger, ``greenrobin_stocks._request.attempt``: one DEBUG per
+send with the method, the redacted URL the routine asked for and the final status or the
+failure's kind (``SENT``, ``SEND_FAILED``), and one INFO before each resend: the 401 resend
+(``RESENDING``) and each 429/503 retry (``RETRYING``). Redirect hops, hook calls and
+exceptions the path lets through get none, and nothing is logged above INFO: failures raise.
 """
+
+import logging
 
 import httpx2
 
-from greenrobin_stocks._core import ClientState, Routine, send, wait
+from greenrobin_stocks._core import ClientState, Routine, wait
 from greenrobin_stocks._request.errors import (
     ConnectionFailedError,
     RequestFailedError,
@@ -17,10 +25,19 @@ from greenrobin_stocks._request.errors import (
     UnexpectedResponseError,
 )
 from greenrobin_stocks._request.judge import response_body
+from greenrobin_stocks._request.recordfilter import send_gated
+from greenrobin_stocks._request.redaction import redact_url
 from greenrobin_stocks._request.retry import retry_after_seconds, retry_wait
 from greenrobin_stocks._request.settings import RequestSettings, request_timeout
 from greenrobin_stocks._request.useragent import USER_AGENT
 from greenrobin_stocks._request.values import FormData, JSONValue, Method, QueryParams
+
+logger = logging.getLogger(__name__)
+
+SENT = "Sent %s %s: status %d"
+SEND_FAILED = "Sent %s %s: %s"
+RESENDING = "Sending %s %s once more after the session hook"
+RETRYING = "Retrying %s %s after status %d: waiting %g s before send %d"
 
 # httpx2's own bound when its client follows redirects, so both paths give up alike.
 MAX_HOPS = 20
@@ -87,11 +104,11 @@ def send_following(request: httpx2.Request) -> Routine[httpx2.Response]:
     Raises:
         httpx2.TooManyRedirects: The response after ``MAX_HOPS`` redirects is one more.
     """
-    response = yield from send(request)
+    response = yield from send_gated(request)
     for _ in range(MAX_HOPS):
         if response.next_request is None:
             return response
-        response = yield from send(response.next_request)
+        response = yield from send_gated(response.next_request)
     if response.next_request is not None:
         msg = f"exceeded the maximum of {MAX_HOPS} redirects"
         raise httpx2.TooManyRedirects(msg, request=response.next_request)
@@ -99,7 +116,10 @@ def send_following(request: httpx2.Request) -> Routine[httpx2.Response]:
 
 
 def send_attempt(request: httpx2.Request, *, method: str, url: str) -> Routine[httpx2.Response]:
-    """Send one built request, following its redirects, and map a transport failure.
+    """Send one built request, following its redirects, map a transport failure, and log it.
+
+    Each call emits one DEBUG record: ``SENT`` with the final status, or ``SEND_FAILED``
+    with the mapped failure's kind, such as "timed out".
 
     Args:
         request: The request this pass built.
@@ -117,10 +137,16 @@ def send_attempt(request: httpx2.Request, *, method: str, url: str) -> Routine[h
     failure: type[RequestFailedError] = RequestFailedError
     detail = ""
     try:
-        return (yield from send_following(request))
+        response = yield from send_following(request)
     except _MAPPED as exc:
         failure = next(kind for raised, kind in _FAILURES if isinstance(exc, raised))
         detail = type(exc).__name__
+    else:
+        logger.debug(SENT, method, redact_url(url), response.status_code)
+        return response
+    # The kind phrase the exception's message starts with, so the two can't drift.
+    kind = failure._phrase.lower()  # pyright: ignore[reportPrivateUsage]
+    logger.debug(SEND_FAILED, method, redact_url(url), kind)
     # Raised here, after the handler, so it chains neither httpx2's exception nor its
     # request, whose headers hold the Authorization.
     raise failure(method=method, url=url, detail=detail)
@@ -150,16 +176,18 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         UnexpectedResponseError: httpx2 couldn't decode the answer's content encoding.
     """
     hook = state.get(RequestSettings).session_hook if hooked else None
-    retries, waited, resent = 0, 0.0, False
+    retries, waited, resent, sends = 0, 0.0, False, 0
     while True:
         # The hook's calls stay outside every handler, so its exceptions pass unchained.
         if hook is not None:
             yield from hook.before_request(state)
         sent = build_request(state, method, url, params=params, json=json, data=data)
         response = yield from send_attempt(sent, method=method, url=url)
+        sends += 1
         if response.status_code == UNAUTHORIZED and hook is not None and not resent:
             yield from hook.after_unauthorized(state, sent)
             resent = True
+            logger.info(RESENDING, method, redact_url(url))
             continue
         if response.status_code not in RETRY_STATUSES:
             return response
@@ -176,6 +204,7 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
                 body=response_body(response),
                 retry_after=asked,
             )
+        logger.info(RETRYING, method, redact_url(url), response.status_code, pause, sends + 1)
         if pause > 0:
             yield from wait(pause)
         waited += pause
