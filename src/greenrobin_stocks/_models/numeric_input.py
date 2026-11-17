@@ -1,0 +1,153 @@
+"""The caller numeric-input rule: every number sent to Robinhood is exact or refused.
+
+Each order and transfer method passes every numeric argument the caller gave through
+:func:`check_number` first, before its own checks (increments, signs, limits) and before
+any request, so a refusal always comes before anything is sent. It calls the rule only on
+a value the caller gave: an optional argument left as ``None`` is the method's to skip,
+since the rule refuses ``None``. It then writes :func:`plain_decimal` of the checked
+value into the request body or query.
+
+The rule accepts a ``Decimal``, a ``str`` that reads as a finite decimal number (as
+``Decimal`` reads it: surrounding whitespace, a sign, an exponent and digit underscores
+included), and any integral type other than ``bool``. It hands back the built-in
+``Decimal`` equal to the value, with its digits, sign and exponent kept and nothing
+rounded, whatever the caller's decimal context.
+
+- ``bool``, ``float`` and every other type raise the built-in ``TypeError``, whose
+  message names the argument and says how to pass the value instead.
+- A string that doesn't read as a finite number, or a non-finite ``Decimal``, raises the
+  built-in ``ValueError`` naming the argument.
+
+>>> check_number(Decimal("0.38"), "limit_price")
+Decimal('0.38')
+>>> check_number("0.3800", "limit_price")
+Decimal('0.3800')
+>>> check_number(5, "quantity")
+Decimal('5')
+>>> check_number(0.38, "limit_price")  # doctest: +ELLIPSIS
+Traceback (most recent call last):
+    ...
+TypeError: limit_price must be a Decimal, a str or an int, not float; ...
+>>> plain_decimal(check_number("1E+3", "quantity"))
+'1000'
+"""
+
+import math
+import numbers
+import operator
+from decimal import (
+    MAX_EMAX,
+    MIN_EMIN,
+    ROUND_HALF_EVEN,
+    Context,
+    Decimal,
+    InvalidOperation,
+    localcontext,
+)
+
+# Every decimal step runs in a copy of this context (``localcontext`` copies it), never
+# in the caller's: the caller's precision, rounding and traps would otherwise change the
+# result or let a malformed string read as NaN, and its flags would change. Every field
+# is set, so the module default context can't change it either.
+_CONTEXT = Context(
+    prec=28,
+    rounding=ROUND_HALF_EVEN,
+    Emin=MIN_EMIN,
+    Emax=MAX_EMAX,
+    capitals=1,
+    clamp=0,
+    flags=[],
+    traps=[InvalidOperation],
+)
+
+
+def check_number(value: object, name: str) -> Decimal:
+    """Check one caller-supplied number and return its exact ``Decimal``.
+
+    Args:
+        value: The number the caller passed.
+        name: The argument's name as the caller knows it, such as ``"limit_price"``;
+            every error message shows it.
+
+    Returns:
+        The built-in ``Decimal`` equal to ``value``, its digits, sign and exponent kept.
+
+    Raises:
+        TypeError: ``value`` is a ``bool``, a ``float`` or any type other than
+            ``Decimal``, ``str`` or an integral type.
+        ValueError: ``value`` is a string that doesn't read as a finite decimal number,
+            or a non-finite ``Decimal``.
+
+    >>> check_number("1.50", "limit_price")
+    Decimal('1.50')
+    >>> check_number("abc", "amount")
+    Traceback (most recent call last):
+        ...
+    ValueError: amount must be a finite decimal number, not 'abc'
+    """
+    if isinstance(value, Decimal | str):
+        return _read_exact(value, name)
+    if isinstance(value, bool) or not isinstance(value, numbers.Integral):
+        raise _type_error(name, value)
+    try:
+        # ``Decimal()`` refuses a type only registered as integral; its ``int`` is exact.
+        integer = operator.index(value)
+    except Exception:
+        # A registered type that can't give its ``int`` is refused like any other type.
+        raise _type_error(name, value) from None
+    with localcontext(_CONTEXT):
+        return Decimal(integer)
+
+
+def plain_decimal(value: Decimal) -> str:
+    """Write a checked value in fixed-point notation, for a request.
+
+    Args:
+        value: A value :func:`check_number` returned.
+
+    Returns:
+        Every digit of ``value``, with no exponent and no rounding, trailing zeros and
+        the sign kept. It reads back as an equal ``Decimal``. The result for any other
+        input is unspecified.
+
+    >>> plain_decimal(Decimal("1E+3"))
+    '1000'
+    >>> plain_decimal(Decimal("1E-7"))
+    '0.0000001'
+    >>> plain_decimal(Decimal("1.50"))
+    '1.50'
+    """
+    with localcontext(_CONTEXT):
+        return format(value, "f")
+
+
+def _type_error(name: str, value: object) -> TypeError:
+    message = f"{name} must be a Decimal, a str or an int, not {type(value).__name__}"
+    if isinstance(value, float):
+        if math.isfinite(value):
+            text = float.__repr__(value)
+            message += (
+                f"; to pass this number exactly, pass it as a string, {text!r}, "
+                f"or as a Decimal built from a string, Decimal({text!r})"
+            )
+        else:
+            message += "; pass the number as a string, or as a Decimal built from a string"
+    return TypeError(message)
+
+
+def _read_exact(value: Decimal | str, name: str) -> Decimal:
+    with localcontext(_CONTEXT):
+        try:
+            result = Decimal(value)
+        except InvalidOperation:
+            raise _value_error(name, value) from None
+        # NaN, sNaN and Infinity read without any signal.
+        if not result.is_finite():
+            raise _value_error(name, value)
+    return result
+
+
+def _value_error(name: str, value: Decimal | str) -> ValueError:
+    # The base classes' own methods, so a subclass can't change the message or raise.
+    shown = str.__repr__(value) if isinstance(value, str) else Decimal.__repr__(value)
+    return ValueError(f"{name} must be a finite decimal number, not {shown}")
