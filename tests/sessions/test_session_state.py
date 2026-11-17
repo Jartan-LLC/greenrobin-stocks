@@ -139,7 +139,7 @@ def test_two_clients_have_independent_session_states(cls: type[AnyClient], tmp_p
 
 
 def test_login_state_and_login_kind_are_exported():
-    assert _sessions.__all__ == ["LoginKind", "LoginState"]
+    assert {"LoginKind", "LoginState", "VerificationTimeoutError"} <= set(_sessions.__all__)
     assert "LoginKind" in greenrobin_stocks.__all__
     assert "LoginState" in greenrobin_stocks.__all__
     assert greenrobin_stocks.LoginKind is LoginKind

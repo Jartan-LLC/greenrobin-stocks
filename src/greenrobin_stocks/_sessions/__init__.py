@@ -23,12 +23,14 @@ library creates ``0700``, an existing directory's mode kept.
 import os
 from typing import TypedDict, Unpack
 
-from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore
+from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore, requires_login
+from greenrobin_stocks._sessions.errors import VerificationTimeoutError
+from greenrobin_stocks._sessions.login import LoginOptions, end_login, login_state, run_login
 from greenrobin_stocks._sessions.settings import resolve_settings
 from greenrobin_stocks._sessions.state import LoginKind, LoginState, SessionState
 from greenrobin_stocks._sessions.store import write_private as write_private
 
-__all__ = ["LoginKind", "LoginState"]
+__all__ = ["LoginKind", "LoginState", "VerificationTimeoutError"]
 
 # Added to both clients' docstrings, in slot order.
 CLIENT_DOC = """\
@@ -70,9 +72,131 @@ class SessionConstructArgs(TypedDict):
 class SyncMethods(SyncCore):
     """The session methods on ``Client``."""
 
+    def login(
+        self,
+        username: str | None = None,
+        password: str | None = None,
+        *,
+        gr_token: str | None = None,
+        force_sms: bool = False,
+    ) -> None:
+        """Log in with a username and password, verified by app approval or by SMS.
+
+        The client first ends its current login. With ``store_session`` on, a usable
+        session file gives the login its device token; the login then posts the
+        credentials. When Robinhood asks to verify the login, approve it in the Robinhood
+        app; when no approval comes within 120 seconds, or with ``force_sms``, the login
+        asks on the terminal for the code Robinhood sends by SMS. Once the login
+        succeeds, the client is logged in, and with ``store_session`` on its session is
+        written to the session file, readable by its owner only. When the login raises,
+        the client stays logged out and no session file is written.
+
+        Args:
+            username: The Robinhood username; asked for on the terminal when not given.
+            password: The Robinhood password; asked for without echo when not given.
+            gr_token: A CAPTCHA token. Without one a warning is logged, and Robinhood may
+                refuse the login.
+            force_sms: Whether to ask for the verification by SMS instead of app approval.
+
+        Raises:
+            RequestRefusedError: Robinhood refused the login, such as for wrong
+                credentials; ``status`` and ``body`` hold its answer.
+            VerificationTimeoutError: The verification was not completed in time; its
+                ``step`` names the step that ran out.
+            RequestFailedError: Another request of the login failed.
+        """
+        self._run(
+            run_login(
+                self._state,
+                LoginOptions(
+                    username=username, password=password, gr_token=gr_token, force_sms=force_sms
+                ),
+            )
+        )
+
+    @requires_login
+    def logout(self) -> None:
+        """End the client's login; it sends nothing and leaves the session file in place.
+
+        Delete the session file to end the stored session too.
+
+        Raises:
+            LoginRequiredError: The client is not logged in.
+        """
+        end_login(self._state)
+
+    def get_login_state(self) -> LoginState:
+        """Return the client's login state: whether it is logged in, how, and its session file.
+
+        Returns:
+            The login state; this never raises.
+        """
+        return login_state(self._state)
+
 
 class AsyncMethods(AsyncCore):
     """The session methods on ``AsyncClient``, as coroutines."""
+
+    async def login(
+        self,
+        username: str | None = None,
+        password: str | None = None,
+        *,
+        gr_token: str | None = None,
+        force_sms: bool = False,
+    ) -> None:
+        """Log in with a username and password, verified by app approval or by SMS.
+
+        The client first ends its current login. With ``store_session`` on, a usable
+        session file gives the login its device token; the login then posts the
+        credentials. When Robinhood asks to verify the login, approve it in the Robinhood
+        app; when no approval comes within 120 seconds, or with ``force_sms``, the login
+        asks on the terminal for the code Robinhood sends by SMS. Once the login
+        succeeds, the client is logged in, and with ``store_session`` on its session is
+        written to the session file, readable by its owner only. When the login raises,
+        the client stays logged out and no session file is written.
+
+        Args:
+            username: The Robinhood username; asked for on the terminal when not given.
+            password: The Robinhood password; asked for without echo when not given.
+            gr_token: A CAPTCHA token. Without one a warning is logged, and Robinhood may
+                refuse the login.
+            force_sms: Whether to ask for the verification by SMS instead of app approval.
+
+        Raises:
+            RequestRefusedError: Robinhood refused the login, such as for wrong
+                credentials; ``status`` and ``body`` hold its answer.
+            VerificationTimeoutError: The verification was not completed in time; its
+                ``step`` names the step that ran out.
+            RequestFailedError: Another request of the login failed.
+        """
+        await self._run(
+            run_login(
+                self._state,
+                LoginOptions(
+                    username=username, password=password, gr_token=gr_token, force_sms=force_sms
+                ),
+            )
+        )
+
+    @requires_login
+    async def logout(self) -> None:
+        """End the client's login; it sends nothing and leaves the session file in place.
+
+        Delete the session file to end the stored session too.
+
+        Raises:
+            LoginRequiredError: The client is not logged in.
+        """
+        end_login(self._state)
+
+    async def get_login_state(self) -> LoginState:
+        """Return the client's login state: whether it is logged in, how, and its session file.
+
+        Returns:
+            The login state; this never raises.
+        """
+        return login_state(self._state)
 
 
 def construct(state: ClientState, **settings: Unpack[SessionConstructArgs]) -> None:
