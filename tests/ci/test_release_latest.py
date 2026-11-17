@@ -8,36 +8,33 @@ and records the arguments ``gh release create`` gets.
 
 import os
 import subprocess
-import textwrap
 from pathlib import Path
 
 import pytest
+from workflow_text import step_script
 
 pytestmark = pytest.mark.unit
 
-WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "release.yml"
-
+# The step first waits for the tag's publish run and downloads its files: the
+# stub reports one successful run and writes a wheel and an sdist.
 GH = """\
 #!/usr/bin/env bash
 case "$1 $2" in
     "release view") exit 1 ;;
+    "run list") echo "1 completed success" ;;
+    "run download")
+        while [ $# -gt 0 ]; do
+            if [ "$1" = --dir ]; then dir=$2; fi
+            shift
+        done
+        mkdir -p "$dir"
+        touch "$dir/greenrobin_stocks-1.0.0-py3-none-any.whl" "$dir/greenrobin_stocks-1.0.0.tar.gz"
+        ;;
     "release list") printf '%s' "$TAGS" ;;
     "release create") shift 2; printf '%s\\n' "$@" >"$CREATED" ;;
     *) echo "unexpected: gh $*" >&2; exit 2 ;;
 esac
 """
-
-
-def step_script() -> str:
-    lines = WORKFLOW.read_text(encoding="utf-8").splitlines()
-    start = lines.index("      - name: Create GitHub Release")
-    run = next(i for i in range(start, len(lines)) if lines[i] == "        run: |")
-    body: list[str] = []
-    for line in lines[run + 1 :]:
-        if line and not line.startswith(" " * 10):
-            break
-        body.append(line)
-    return textwrap.dedent("\n".join(body)) + "\n"
 
 
 def run_step(tmp_path: Path, tag: str, releases: list[str]) -> tuple[list[str], str]:
@@ -48,7 +45,7 @@ def run_step(tmp_path: Path, tag: str, releases: list[str]) -> tuple[list[str], 
     gh.write_text(GH, encoding="utf-8")
     gh.chmod(0o755)
     script = tmp_path / "step.sh"
-    script.write_text(step_script(), encoding="utf-8")
+    script.write_text(step_script("release.yml", "Create GitHub Release"), encoding="utf-8")
     created = tmp_path / "created"
     env = {
         **os.environ,
@@ -56,6 +53,9 @@ def run_step(tmp_path: Path, tag: str, releases: list[str]) -> tuple[list[str], 
         "TAGS": "".join(f"{r}\n" for r in releases),
         "CREATED": str(created),
         "GITHUB_REF_NAME": tag,
+        "GITHUB_SHA": "0123456789abcdef0123456789abcdef01234567",
+        "WAIT_SECONDS": "5",
+        "POLL_SECONDS": "1",
         "NOTES_SOURCE": "generated",
         "PRERELEASE": "false",
         "RUNNER_TEMP": str(tmp_path),
