@@ -207,6 +207,11 @@ class CryptoOrder(Model):
         cumulative_quantity: The quantity filled so far, an exact ``Decimal``.
         created_at: When the order was placed, a timezone-aware timestamp.
         updated_at: When the order last changed, a timezone-aware timestamp.
+        cancel_url: The URL Robinhood gives for cancelling the order, as text, set while
+            the order can still be cancelled; never used to build a request.
+        average_price: The average price the order filled at, an exact ``Decimal``.
+        fees: The fees the order cost, an exact ``Decimal``.
+        last_transaction_at: When the order last filled, a timezone-aware timestamp.
     """
 
     id: str | None = text_field()
@@ -222,3 +227,7 @@ class CryptoOrder(Model):
     cumulative_quantity: Decimal | None = number_field()
     created_at: datetime | None = timestamp_field()
     updated_at: datetime | None = timestamp_field()
+    cancel_url: str | None = text_field()
+    average_price: Decimal | None = number_field()
+    fees: Decimal | None = number_field()
+    last_transaction_at: datetime | None = timestamp_field()

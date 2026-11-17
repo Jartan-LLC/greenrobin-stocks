@@ -61,6 +61,14 @@ ORDER_METHODS = (
     "order_crypto",
 )
 ORDER_EXPORTS = ("CryptoOrder", "NoCryptoAccountError", "UnusableCryptoDataError")
+# The order history and cancel methods that CAP-003 adds to the same slot (CD-1).
+HISTORY_METHODS = (
+    "get_all_crypto_orders",
+    "get_all_open_crypto_orders",
+    "get_crypto_order_info",
+    "cancel_crypto_order",
+    "cancel_all_crypto_orders",
+)
 LEADING = {
     "get_crypto_info": "symbol",
     "get_crypto_info_by_id": "crypto_id",
@@ -213,7 +221,7 @@ def test_each_method_needs_a_logged_in_client(
 
 @pytest.mark.parametrize("mixin", [_crypto.SyncMethods, _crypto.AsyncMethods])
 def test_each_mixin_holds_the_ten_methods_and_nothing_else(mixin: type):
-    assert core_seam._members(mixin) == {*METHODS, *ORDER_METHODS}
+    assert core_seam._members(mixin) == {*METHODS, *ORDER_METHODS, *HISTORY_METHODS}
 
 
 def test_the_slot_adds_no_client_doc():

@@ -1,0 +1,429 @@
+"""Crypto order history, open orders and order details (CAP-003 ST-001, I-012-001).
+
+Every read is a ``CryptoOrder`` with exact numbers and timestamps, complete or raising: a
+failed page raises, an empty history is ``[]``. An order id that would name another
+resource is refused before anything is sent. No read touches the crypto account, the
+pairs or a quote, except the export case, which reads the pairs once.
+"""
+
+import re
+from collections.abc import Callable
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    CryptoOrder,
+    CurrencyPair,
+    RequestRefusedError,
+    RequestTimeoutError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+)
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._crypto.history import read_orders
+from greenrobin_stocks._crypto.reads import read_pairs
+from tests.conftest import NUMMUS, HttpMock
+from tests.crypto.support import (
+    DOGE_PAIR_ID,
+    ORDER_ID_A,
+    ORDER_ID_B,
+    ORDER_ID_C,
+    ORDERS_URL,
+    PAIRS_URL,
+    REMOVED,
+    assert_not_logged_instead,
+    assert_nothing_logged,
+    fixture,
+    history_order,
+    next_link,
+    on_client,
+    open_order,
+    order_url,
+    pair,
+    pairs_page,
+    register_pages,
+    sent_requests,
+    watch_logs,
+)
+
+pytestmark = pytest.mark.unit
+
+BTC_PAIR_ID = "b7c00000-0000-4000-8000-000000000008"
+ORDER_ID_D = "d0de0000-0000-4000-8000-00000000000d"
+
+LIST_READS: list[Any] = [
+    pytest.param(on_client(lambda c: c.get_all_crypto_orders()), id="get_all_crypto_orders"),
+    pytest.param(
+        on_client(lambda c: c.get_all_open_crypto_orders()), id="get_all_open_crypto_orders"
+    ),
+]
+
+
+def register_history(http: HttpMock, *orders: dict[str, Any], per_page: int = 2) -> None:
+    register_pages(http, ORDERS_URL, list(orders), per_page=per_page, query={})
+
+
+# AC-001-1: an order reads as a CryptoOrder, every digit and timestamp kept, .raw as sent
+
+
+def test_an_order_reads_as_a_model_with_exact_values(client: Client, http: HttpMock):
+    sent = open_order(ORDER_ID_A)
+    register_history(http, sent)
+
+    orders = client.get_all_crypto_orders()
+
+    assert isinstance(orders, list)
+    assert len(orders) == 1
+    order = orders[0]
+    assert type(order) is CryptoOrder
+    assert order.raw == sent
+    for name in ("price", "quantity", "cumulative_quantity", "average_price", "fees"):
+        value = getattr(order, name)
+        assert type(value) is Decimal
+        assert value.as_tuple() == Decimal(sent[name]).as_tuple()
+    assert order.created_at == datetime.fromisoformat("2026-01-02T03:04:05.123456-05:00")
+    assert order.updated_at == datetime(2026, 2, 3, 4, 5, 6, tzinfo=UTC)
+    assert order.last_transaction_at == datetime(2026, 2, 3, 4, 6, 7, tzinfo=UTC)
+    assert (order.id, order.state, order.cancel_url) == (
+        ORDER_ID_A,
+        "confirmed",
+        f"{NUMMUS}/orders/{ORDER_ID_A}/cancel/",
+    )
+    assert (order.ref_id, order.account_id, order.currency_pair_id) == (
+        sent["ref_id"],
+        sent["account_id"],
+        DOGE_PAIR_ID,
+    )
+    assert (order.side, order.type, order.time_in_force) == ("buy", "limit", "gtc")
+    assert sent_requests(http) == [("GET", ORDERS_URL)]
+
+
+# AC-001-1b: an absent, null or empty field reads None, and nothing raises
+
+
+@pytest.mark.parametrize("field", ["fees", "average_price", "cancel_url"])
+@pytest.mark.parametrize("form", [REMOVED, None, ""], ids=["absent", "null", "empty"])
+def test_an_absent_null_or_empty_field_reads_none(
+    client: Client, http: HttpMock, field: str, form: Any
+):
+    register_history(http, open_order(ORDER_ID_A, **{field: form}))
+
+    (order,) = client.get_all_crypto_orders()
+
+    assert getattr(order, field) is None
+
+
+# AC-001-1c: an unreadable average price raises the conversion error, and no list
+
+
+def test_an_unreadable_average_price_raises_naming_the_field(client: Client, http: HttpMock):
+    register_history(
+        http, history_order(ORDER_ID_A), history_order(ORDER_ID_B, average_price="not a number")
+    )
+
+    with pytest.raises(UnreadableFieldError, match=r"^CryptoOrder\.average_price: "):
+        client.get_all_crypto_orders()
+
+
+# AC-001-2: two pages, in order, and only the two page GETs
+
+
+def test_the_orders_of_both_pages_are_read_in_order(client: Client, http: HttpMock):
+    register_history(
+        http, history_order(ORDER_ID_A), history_order(ORDER_ID_B), history_order(ORDER_ID_C)
+    )
+
+    orders = client.get_all_crypto_orders()
+
+    assert [order.id for order in orders] == [ORDER_ID_A, ORDER_ID_B, ORDER_ID_C]
+    assert sent_requests(http) == [("GET", ORDERS_URL), ("GET", ORDERS_URL)]
+    assert dict(http.calls[1].request.url.params) == {"cursor": "1"}
+
+
+# AC-001-2b: a later page failing raises the request path's exception, never a partial list
+
+PAGE_TWO_FAILURES: list[Any] = [
+    pytest.param(({"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError), id="500"),
+    pytest.param(
+        ({"body": httpx2.ReadTimeout("synthetic timeout")}, RequestTimeoutError), id="timeout"
+    ),
+    pytest.param(({"json": {"next": None}}, UnexpectedResponseError), id="no-results"),
+]
+
+
+@pytest.mark.parametrize("failure", PAGE_TWO_FAILURES)
+@pytest.mark.parametrize("call", LIST_READS)
+def test_a_failing_second_page_raises(
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    call: Callable[[Client], object],
+    failure: tuple[dict[str, Any], type[Exception]],
+):
+    watch_logs(caplog)
+    reply, error = failure
+    http.get(
+        ORDERS_URL,
+        query={},
+        json={
+            "next": next_link(ORDERS_URL, {}, 1),
+            "previous": None,
+            "results": [open_order(ORDER_ID_A)],
+        },
+    )
+    http.get(ORDERS_URL, query={"cursor": "1"}, **reply)
+
+    with pytest.raises(error) as caught:
+        call(client)
+
+    if "status" in reply:
+        assert isinstance(caught.value, RequestRefusedError)
+        assert (caught.value.status, caught.value.body) == (500, {"detail": "synthetic"})
+    assert sent_requests(http) == [("GET", ORDERS_URL), ("GET", ORDERS_URL)]
+    assert_not_logged_instead(caplog)
+
+
+# AC-001-2c: the committed empty history reads []
+
+
+@pytest.mark.parametrize("call", LIST_READS)
+def test_the_committed_empty_history_reads_empty(
+    client: Client, http: HttpMock, call: Callable[[Client], object]
+):
+    http.get(ORDERS_URL, query={}, json=fixture("get_all_crypto_orders"))
+
+    assert call(client) == []
+    assert sent_requests(http) == [("GET", ORDERS_URL)]
+
+
+# AC-001-3: open orders are those with cancel_url set, whatever their state
+
+
+def test_open_orders_are_those_with_a_cancel_url_whatever_their_state(
+    client: Client, http: HttpMock
+):
+    register_history(
+        http,
+        open_order(ORDER_ID_A),
+        history_order(ORDER_ID_B, state="confirmed", cancel_url=None),
+        open_order(ORDER_ID_C, state="filled"),
+    )
+
+    orders = client.get_all_open_crypto_orders()
+
+    assert [(order.id, order.state) for order in orders] == [
+        (ORDER_ID_A, "confirmed"),
+        (ORDER_ID_C, "filled"),
+    ]
+    assert all(type(order) is CryptoOrder for order in orders)
+    assert sent_requests(http) == [("GET", ORDERS_URL), ("GET", ORDERS_URL)]
+
+
+def test_no_order_with_a_cancel_url_gives_no_open_order(client: Client, http: HttpMock):
+    register_history(
+        http,
+        history_order(ORDER_ID_A),
+        history_order(ORDER_ID_B, state="cancelled", cancel_url=""),
+        history_order(ORDER_ID_C, cancel_url=REMOVED),
+    )
+
+    assert client.get_all_open_crypto_orders() == []
+
+
+# AC-001-4: one order's details, from exactly one GET to its URL
+
+
+def test_an_order_s_details_read_as_a_model(client: Client, http: HttpMock):
+    sent = open_order(ORDER_ID_A)
+    http.get(order_url(ORDER_ID_A), json=sent)
+
+    order = client.get_crypto_order_info(ORDER_ID_A)
+
+    assert type(order) is CryptoOrder
+    assert order.raw == sent
+    assert order.id == ORDER_ID_A
+    assert order.average_price == Decimal("0.055555550000000000")
+    assert order.last_transaction_at == datetime(2026, 2, 3, 4, 6, 7, tzinfo=UTC)
+    assert sent_requests(http) == [("GET", order_url(ORDER_ID_A))]
+
+
+# AC-001-4b: an unknown order raises with Robinhood's status and body, never None
+
+
+def test_an_unknown_order_raises_with_status_and_body(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture
+):
+    watch_logs(caplog)
+    body = {"detail": "Not found."}
+    http.get(order_url(ORDER_ID_A), status=404, json=body)
+
+    with pytest.raises(RequestRefusedError) as caught:
+        client.get_crypto_order_info(ORDER_ID_A)
+
+    error = caught.value
+    assert (error.method, error.url, error.status, error.body) == (
+        "GET",
+        f"{NUMMUS}/orders/{{id}}/",
+        404,
+        body,
+    )
+    assert sent_requests(http) == [("GET", order_url(ORDER_ID_A))]
+    assert_not_logged_instead(caplog)
+
+
+# AC-001-4c, AC-002-1e (SD-2): an order id that can't name an order is refused, nothing sent
+
+REFUSED_VALUES = ["", "a/b", "a?b", "a#b", ".", "..", "/", "?", "#"]
+
+
+def on_id(call: Callable[[Client, Any], object]) -> Callable[[Client, Any], object]:
+    return call
+
+
+ID_METHODS: list[Any] = [
+    pytest.param(on_id(lambda c, i: c.get_crypto_order_info(i)), id="get_crypto_order_info"),
+    pytest.param(on_id(lambda c, i: c.cancel_crypto_order(i)), id="cancel_crypto_order"),
+]
+
+
+@pytest.mark.parametrize("order_id", REFUSED_VALUES)
+@pytest.mark.parametrize("call", ID_METHODS)
+def test_an_unusable_order_id_is_refused_before_any_request(
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    call: Callable[[Client, Any], object],
+    order_id: str,
+):
+    watch_logs(caplog)
+
+    with pytest.raises(
+        ValueError,
+        match=rf"^order_id must be a Robinhood order id, not {re.escape(repr(order_id))}$",
+    ):
+        call(client, order_id)
+
+    assert http.calls == []
+    assert_nothing_logged(caplog)
+
+
+@pytest.mark.parametrize(("order_id", "kind"), [(None, "NoneType"), (7, "int"), (b"a", "bytes")])
+@pytest.mark.parametrize("call", ID_METHODS)
+def test_a_non_str_order_id_is_refused_before_any_request(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    call: Callable[[Client, Any], object],
+    order_id: object,
+    kind: str,
+):
+    watch_logs(caplog)
+
+    with pytest.raises(TypeError, match=rf"^order_id must be a str, not {kind}$"):
+        call(client, order_id)
+
+    assert http.calls == []
+    assert_nothing_logged(caplog)
+
+
+def test_another_order_id_is_sent_as_given_percent_encoded(client: Client, http: HttpMock):
+    http.get(f"{NUMMUS}/orders/a%20b/", json=open_order("a b"))
+
+    order = client.get_crypto_order_info("a b")
+
+    assert order.id == "a b"
+    assert [str(call.request.url) for call in http.calls] == [f"{NUMMUS}/orders/a%20b/"]
+
+
+# AC-001-6 (I-012-001): completed orders matched to their pairs, from the orders and pairs pages
+
+
+def export_history(http: HttpMock) -> None:
+    register_history(
+        http,
+        history_order(ORDER_ID_A, currency_pair_id=BTC_PAIR_ID, side="sell", type="market"),
+        history_order(ORDER_ID_B, state="cancelled", currency_pair_id=DOGE_PAIR_ID),
+        open_order(ORDER_ID_C, currency_pair_id=BTC_PAIR_ID),
+        history_order(ORDER_ID_D, currency_pair_id=DOGE_PAIR_ID, fees="0.010000000000000000"),
+    )
+    http.get(
+        PAIRS_URL, query={}, json=pairs_page(pair("BTC", BTC_PAIR_ID), pair("DOGE", DOGE_PAIR_ID))
+    )
+
+
+def completed_with_pairs(
+    orders: list[CryptoOrder], pairs: list[CurrencyPair]
+) -> list[tuple[CryptoOrder, CurrencyPair]]:
+    by_id = {p.id: p for p in pairs}
+    return [
+        (order, by_id[order.currency_pair_id])
+        for order in orders
+        if order.state == "filled" and order.cancel_url is None and order.currency_pair_id
+    ]
+
+
+def assert_export_rows(rows: list[tuple[CryptoOrder, CurrencyPair]]) -> None:
+    assert [(order.id, p.symbol) for order, p in rows] == [
+        (ORDER_ID_A, "BTC-USD"),
+        (ORDER_ID_D, "DOGE-USD"),
+    ]
+    (first, first_pair), (second, second_pair) = rows
+    assert first_pair.asset_currency is not None
+    assert first_pair.asset_currency.code == "BTC"
+    assert second_pair.asset_currency is not None
+    assert second_pair.asset_currency.code == "DOGE"
+    assert first.last_transaction_at == datetime(2026, 2, 3, 4, 6, 7, tzinfo=UTC)
+    assert (first.type, first.side) == ("market", "sell")
+    assert (first.fees, second.fees) == (Decimal(0), Decimal("0.01"))
+    assert first.quantity == Decimal(10)
+    assert first.cumulative_quantity == Decimal(0)
+    assert first.average_price == Decimal("0.05555555")
+
+
+def test_completed_orders_resolve_their_pairs_from_one_pairs_read(client: Client, http: HttpMock):
+    export_history(http)
+
+    rows = completed_with_pairs(client.get_all_crypto_orders(), client.get_crypto_currency_pairs())
+
+    assert_export_rows(rows)
+    assert sent_requests(http) == [
+        ("GET", ORDERS_URL),
+        ("GET", ORDERS_URL),
+        ("GET", PAIRS_URL),
+    ]
+
+
+def export_reads(state: ClientState) -> Routine[tuple[list[CryptoOrder], list[CurrencyPair]]]:
+    orders = yield from read_orders(state)
+    pairs = yield from read_pairs(state)
+    return orders, pairs
+
+
+def test_the_frozen_routines_compose_for_the_export(client: Client, http: HttpMock):
+    export_history(http)
+
+    orders, pairs = client._run(export_reads(client._state))
+
+    assert_export_rows(completed_with_pairs(orders, pairs))
+    assert sent_requests(http) == [
+        ("GET", ORDERS_URL),
+        ("GET", ORDERS_URL),
+        ("GET", PAIRS_URL),
+    ]
+
+
+def test_fees_absent_and_null_differ_only_in_raw(client: Client, http: HttpMock):
+    register_history(
+        http, history_order(ORDER_ID_A, fees=REMOVED), history_order(ORDER_ID_B, fees=None)
+    )
+    http.get(PAIRS_URL, query={}, json=pairs_page())
+
+    orders, _ = client._run(export_reads(client._state))
+
+    assert [order.fees for order in orders] == [None, None]
+    assert ["fees" in order.raw for order in orders] == [False, True]

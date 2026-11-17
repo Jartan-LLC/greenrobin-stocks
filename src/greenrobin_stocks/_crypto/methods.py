@@ -7,6 +7,13 @@ clients' member check finds no helper to clash with when the order methods join 
 from decimal import Decimal
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
+from greenrobin_stocks._crypto.history import (
+    cancel_open_orders,
+    cancel_order,
+    read_open_orders,
+    read_order,
+    read_orders,
+)
 from greenrobin_stocks._crypto.models import (
     CryptoAccount,
     CryptoHistoricalBar,
@@ -903,6 +910,121 @@ class SyncMethods(SyncCore):
             )
         )
 
+    @requires_login
+    def get_all_crypto_orders(self) -> list[CryptoOrder]:
+        """Read every crypto order: the whole order history, from every page.
+
+        Returns:
+            Every order, in Robinhood's order; ``[]`` when there are none, as for a login with no
+            crypto account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed, any page included: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that can't be
+                read, says how. No partial list is returned.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(read_orders(self._state))
+
+    @requires_login
+    def get_all_open_crypto_orders(self) -> list[CryptoOrder]:
+        """Read the crypto orders that can still be cancelled.
+
+        An order is open when its ``cancel_url`` is set, whatever its ``state``. It reads the
+        whole order history, from every page, and keeps the open orders.
+
+        Returns:
+            The open orders, in Robinhood's order; ``[]`` when there are none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed, any page included: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that can't be
+                read, says how. No partial list is returned.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(read_open_orders(self._state))
+
+    @requires_login
+    def get_crypto_order_info(self, order_id: str) -> CryptoOrder:
+        """Read one crypto order by its id.
+
+        Args:
+            order_id: The order's id, as Robinhood gives it; sent as given.
+
+        Returns:
+            The order.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or ``..``,
+                which would name another resource than the order; nothing is sent.
+            RequestFailedError: The request failed: its kind, such as ``RequestRefusedError``
+                for an error status (a 404 for an id Robinhood doesn't know),
+                ``RequestTimeoutError``, ``ConnectionFailedError`` or ``UnexpectedResponseError``
+                for a body that can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(read_order(self._state, order_id))
+
+    @requires_login
+    def cancel_crypto_order(self, order_id: str) -> CryptoOrder | None:
+        """Cancel one crypto order by its id.
+
+        The cancel is one POST with no body, sent once and never resent, even after a timeout:
+        when it fails, read the order with ``get_crypto_order_info`` before cancelling again.
+
+        Args:
+            order_id: The order's id, as Robinhood gives it; sent as given.
+
+        Returns:
+            The order Robinhood sends back, or ``None`` when its answer is empty: no body, or an
+            empty object.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or ``..``,
+                which would name another resource than the order; nothing is sent.
+            RequestFailedError: The cancel failed: its kind, such as ``RequestRefusedError`` for
+                a refusal with Robinhood's status and body, ``RequestTimeoutError`` or
+                ``ConnectionFailedError``, says how.
+            UnreadableFieldError: Robinhood's answer isn't an order object, or holds a value a
+                field can't read; raised after the one POST.
+        """
+        return self._run(cancel_order(self._state, order_id))
+
+    @requires_login
+    def cancel_all_crypto_orders(self) -> list[CryptoOrder]:
+        """Cancel every open crypto order, one at a time, in Robinhood's order.
+
+        It reads the whole order history; an order is open when its ``cancel_url`` is set,
+        whatever its ``state``. Every open order's id is checked before the first cancel. Each
+        cancel is the POST ``cancel_crypto_order`` sends for the order's id, never to the
+        received ``cancel_url``, sent once and never resent, even after a timeout. Cancel-all
+        stops at the first failed cancel and raises its failure: the orders cancelled before it
+        stay cancelled, and the later ones are not sent. Call ``get_all_open_crypto_orders`` to
+        see what is left.
+
+        Returns:
+            The open orders, as read before cancelling; ``[]`` when none is open, and then no
+            cancel is sent.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            UnexpectedResponseError: An open order has no id, or one that can't name an order;
+                no cancel is sent.
+            RequestFailedError: The history read or a cancel failed: its kind, such as
+                ``RequestRefusedError`` for an error status or a refused cancel, with Robinhood's
+                status and body, ``RequestTimeoutError`` or ``ConnectionFailedError``, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(cancel_open_orders(self._state))
+
 
 class AsyncMethods(AsyncCore):
     """The crypto methods on ``AsyncClient``, as coroutines."""
@@ -1776,3 +1898,118 @@ class AsyncMethods(AsyncCore):
                 time_in_force=time_in_force,
             )
         )
+
+    @requires_login
+    async def get_all_crypto_orders(self) -> list[CryptoOrder]:
+        """Read every crypto order: the whole order history, from every page.
+
+        Returns:
+            Every order, in Robinhood's order; ``[]`` when there are none, as for a login with no
+            crypto account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed, any page included: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that can't be
+                read, says how. No partial list is returned.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(read_orders(self._state))
+
+    @requires_login
+    async def get_all_open_crypto_orders(self) -> list[CryptoOrder]:
+        """Read the crypto orders that can still be cancelled.
+
+        An order is open when its ``cancel_url`` is set, whatever its ``state``. It reads the
+        whole order history, from every page, and keeps the open orders.
+
+        Returns:
+            The open orders, in Robinhood's order; ``[]`` when there are none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed, any page included: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that can't be
+                read, says how. No partial list is returned.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(read_open_orders(self._state))
+
+    @requires_login
+    async def get_crypto_order_info(self, order_id: str) -> CryptoOrder:
+        """Read one crypto order by its id.
+
+        Args:
+            order_id: The order's id, as Robinhood gives it; sent as given.
+
+        Returns:
+            The order.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or ``..``,
+                which would name another resource than the order; nothing is sent.
+            RequestFailedError: The request failed: its kind, such as ``RequestRefusedError``
+                for an error status (a 404 for an id Robinhood doesn't know),
+                ``RequestTimeoutError``, ``ConnectionFailedError`` or ``UnexpectedResponseError``
+                for a body that can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(read_order(self._state, order_id))
+
+    @requires_login
+    async def cancel_crypto_order(self, order_id: str) -> CryptoOrder | None:
+        """Cancel one crypto order by its id.
+
+        The cancel is one POST with no body, sent once and never resent, even after a timeout:
+        when it fails, read the order with ``get_crypto_order_info`` before cancelling again.
+
+        Args:
+            order_id: The order's id, as Robinhood gives it; sent as given.
+
+        Returns:
+            The order Robinhood sends back, or ``None`` when its answer is empty: no body, or an
+            empty object.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or ``..``,
+                which would name another resource than the order; nothing is sent.
+            RequestFailedError: The cancel failed: its kind, such as ``RequestRefusedError`` for
+                a refusal with Robinhood's status and body, ``RequestTimeoutError`` or
+                ``ConnectionFailedError``, says how.
+            UnreadableFieldError: Robinhood's answer isn't an order object, or holds a value a
+                field can't read; raised after the one POST.
+        """
+        return await self._run(cancel_order(self._state, order_id))
+
+    @requires_login
+    async def cancel_all_crypto_orders(self) -> list[CryptoOrder]:
+        """Cancel every open crypto order, one at a time, in Robinhood's order.
+
+        It reads the whole order history; an order is open when its ``cancel_url`` is set,
+        whatever its ``state``. Every open order's id is checked before the first cancel. Each
+        cancel is the POST ``cancel_crypto_order`` sends for the order's id, never to the
+        received ``cancel_url``, sent once and never resent, even after a timeout. Cancel-all
+        stops at the first failed cancel and raises its failure: the orders cancelled before it
+        stay cancelled, and the later ones are not sent. Call ``get_all_open_crypto_orders`` to
+        see what is left.
+
+        Returns:
+            The open orders, as read before cancelling; ``[]`` when none is open, and then no
+            cancel is sent.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            UnexpectedResponseError: An open order has no id, or one that can't name an order;
+                no cancel is sent.
+            RequestFailedError: The history read or a cancel failed: its kind, such as
+                ``RequestRefusedError`` for an error status or a refused cancel, with Robinhood's
+                status and body, ``RequestTimeoutError`` or ``ConnectionFailedError``, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(cancel_open_orders(self._state))

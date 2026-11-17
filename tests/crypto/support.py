@@ -405,3 +405,42 @@ BRANCHES: list[Any] = [
         )
     ),
 ]
+
+
+# Crypto order history and cancels (CAP-003). The URLs are written out here, apart from
+# history.py's, so a test pins the URL a read or cancel sends to.
+ORDER_ID_A = "a0de0000-0000-4000-8000-00000000000a"
+ORDER_ID_B = "b0de0000-0000-4000-8000-00000000000b"
+ORDER_ID_C = "c0de0000-0000-4000-8000-00000000000c"
+
+
+def order_url(order_id: str) -> str:
+    return f"{NUMMUS}/orders/{order_id}/"
+
+
+def order_cancel_url(order_id: str) -> str:
+    return f"{NUMMUS}/orders/{order_id}/cancel/"
+
+
+def history_order(
+    order_id: str, *, state: str = "filled", cancel_url: str | None = None, **overrides: Any
+) -> dict[str, Any]:
+    """A synthetic history entry: ``order_reply`` with history's fields; ``overrides`` win."""
+    return order_reply(
+        **{
+            "id": order_id,
+            "state": state,
+            "cancel_url": cancel_url,
+            "average_price": "0.055555550000000000",
+            "fees": "0.000000000000000000",
+            "last_transaction_at": "2026-02-03T04:06:07Z",
+            **overrides,
+        }
+    )
+
+
+def open_order(order_id: str, **overrides: Any) -> dict[str, Any]:
+    """A synthetic open order: confirmed, its ``cancel_url`` set to its own cancel URL."""
+    return history_order(
+        order_id, **{"state": "confirmed", "cancel_url": order_cancel_url(order_id), **overrides}
+    )
