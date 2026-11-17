@@ -7,7 +7,9 @@ own files. ``greenrobin_stocks._core.seam`` says how a slot contributes.
 """
 
 import inspect
+import os
 from collections.abc import Iterable
+from typing import Unpack
 
 import httpx2
 
@@ -58,11 +60,13 @@ SLOTS = (
 )
 
 
-def _construct(state: ClientState, timeout: float) -> None:
+def _construct(
+    state: ClientState, timeout: float, **settings: Unpack[_sessions.SessionConstructArgs]
+) -> None:
     # Each hook is read from its slot module when it runs, so a test can observe every call.
     _request.construct(state, timeout)
     _models.construct(state)
-    _sessions.construct(state)
+    _sessions.construct(state, **settings)
     _market_data.construct(state)
     _accounts.construct(state)
     _banking.construct(state)
@@ -106,8 +110,17 @@ class Client(
     {client_doc}
     """
 
-    def __init__(
-        self, *, http_client: httpx2.Client | None = None, timeout: float = OMITTED
+    def __init__(  # noqa: PLR0913 -- every client setting is a constructor keyword (A-3)
+        self,
+        *,
+        http_client: httpx2.Client | None = None,
+        timeout: float = OMITTED,
+        session_path: str | os.PathLike[str] | None = None,
+        session_name: str = "",
+        store_session: bool = True,
+        expires_in: int = 86400,
+        scope: str = "internal",
+        keep_alive_age: float | None = 86400,
     ) -> None:
         """Build a client, not logged in.
 
@@ -119,10 +132,25 @@ class Client(
                 custom transport, used as given and never reconfigured. By default the
                 client builds its own ``httpx2.Client``, which follows redirects.
             timeout: The client's request timeout, in seconds.{timeout_doc}
+            session_path: The directory the session file is kept in.
+            session_name: A suffix added to the session file's name.
+            store_session: Whether the session is stored in that file.
+            expires_in: The token lifetime asked for, in seconds.
+            scope: The token scope asked for.
+            keep_alive_age: The keep-alive age, in seconds.
         """
         self._state = new_sync_state(http_client)
         try:
-            _construct(self._state, timeout)
+            _construct(
+                self._state,
+                timeout,
+                session_path=session_path,
+                session_name=session_name,
+                store_session=store_session,
+                expires_in=expires_in,
+                scope=scope,
+                keep_alive_age=keep_alive_age,
+            )
         except BaseException:
             self.close()
             raise
@@ -158,8 +186,17 @@ class AsyncClient(
     {client_doc}
     """
 
-    def __init__(
-        self, *, http_client: httpx2.AsyncClient | None = None, timeout: float = OMITTED
+    def __init__(  # noqa: PLR0913 -- every client setting is a constructor keyword (A-3)
+        self,
+        *,
+        http_client: httpx2.AsyncClient | None = None,
+        timeout: float = OMITTED,
+        session_path: str | os.PathLike[str] | None = None,
+        session_name: str = "",
+        store_session: bool = True,
+        expires_in: int = 86400,
+        scope: str = "internal",
+        keep_alive_age: float | None = 86400,
     ) -> None:
         """Build a client, not logged in.
 
@@ -171,11 +208,26 @@ class AsyncClient(
                 custom transport, used as given and never reconfigured. By default the
                 client builds its own ``httpx2.AsyncClient``, which follows redirects.
             timeout: The client's request timeout, in seconds.{timeout_doc}
+            session_path: The directory the session file is kept in.
+            session_name: A suffix added to the session file's name.
+            store_session: Whether the session is stored in that file.
+            expires_in: The token lifetime asked for, in seconds.
+            scope: The token scope asked for.
+            keep_alive_age: The keep-alive age, in seconds.
         """
         # An own httpx2.AsyncClient has opened no connection yet, so a failing hook leaves
         # nothing to close (and close() is a coroutine this constructor can't await).
         self._state = new_async_state(http_client)
-        _construct(self._state, timeout)
+        _construct(
+            self._state,
+            timeout,
+            session_path=session_path,
+            session_name=session_name,
+            store_session=store_session,
+            expires_in=expires_in,
+            scope=scope,
+            keep_alive_age=keep_alive_age,
+        )
 
 
 def client_doc(sections: Iterable[str]) -> str:

@@ -521,8 +521,17 @@ def test_both_constructors_take_the_same_parameters():
         return [(p.name, p.kind, p.default) for p in parameters]
 
     assert shape(Client) == shape(AsyncClient)
-    assert [name for name, _, _ in shape(Client)] == ["http_client", "timeout"]
-    assert "timeout: float = <default>)" in str(inspect.signature(Client))
+    assert [name for name, _, _ in shape(Client)] == [
+        "http_client",
+        "timeout",
+        "session_path",
+        "session_name",
+        "store_session",
+        "expires_in",
+        "scope",
+        "keep_alive_age",
+    ]
+    assert "timeout: float = <default>," in str(inspect.signature(Client))
 
 
 # Closing (D-5)

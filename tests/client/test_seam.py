@@ -346,7 +346,7 @@ def test_each_slot_hook_runs_once_in_slot_order(
     calls: list[tuple[str, ClientState, object]] = []
 
     def recorder(slot: ModuleType) -> object:
-        def record(state: ClientState, *args: object) -> None:
+        def record(state: ClientState, *args: object, **settings: object) -> None:
             calls.append((slot.__name__.rsplit(".", 1)[1], state, args))
 
         return record

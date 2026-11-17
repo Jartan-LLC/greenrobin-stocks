@@ -16,7 +16,9 @@ and its ``tests/<slot>/`` tree. A slot fills the same five names, which the comp
   other class a caller names. The root star-imports each slot and merges its ``__all__``,
   in slot order, after the root's own names.
 - ``construct``: the construction hook, called once per new client with its
-  ``ClientState`` (``_request``'s also with ``timeout``), every slot's in slot order. A hook
+  ``ClientState`` (``_request``'s also with ``timeout``, ``_sessions``' also with the six
+  session settings by keyword, every other slot's with the state alone), every slot's in
+  slot order. A hook
   validates the settings it owns, raising ``TypeError`` or ``ValueError`` naming the
   parameter, and registers its slot's state class with its defaults (``state.register``).
   It touches only its own slot's state and sends nothing. A slot with nothing to set leaves
