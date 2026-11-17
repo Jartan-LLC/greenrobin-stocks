@@ -41,7 +41,7 @@ from greenrobin_stocks._core.errors import GreenrobinStocksError
 from greenrobin_stocks._core.headers import DEFAULT_HEADERS
 from greenrobin_stocks._core.marker import OMITTED
 from greenrobin_stocks._core.removed import REMOVED_NAMES, RemovedNameError
-from greenrobin_stocks._core.seam import check_exports
+from greenrobin_stocks._core.seam import check_exports, check_members
 from greenrobin_stocks._core.state import (
     ClientState,
     new_async_state,
@@ -71,6 +71,7 @@ __all__ = [
     "WaitEffect",
     "blocking",
     "check_exports",
+    "check_members",
     "lock",
     "new_async_state",
     "new_sync_state",

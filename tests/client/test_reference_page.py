@@ -10,6 +10,7 @@ proof can't drift from the page.
 import ast
 import importlib.util
 import inspect
+import os
 import re
 import subprocess
 import sys
@@ -28,7 +29,8 @@ pytestmark = [
     ),
 ]
 
-DOCS = Path(__file__).parents[2] / "docs"
+ROOT = Path(__file__).parents[2]
+DOCS = ROOT / "docs"
 PAGE = DOCS / "reference.md"
 DIRECTIVE_BLOCK = re.compile(r"```\{eval-rst\}\n(.*?)```\n", re.DOTALL)
 SETTINGS = ("extensions", "napoleon_google_docstring", "napoleon_numpy_docstring")
@@ -66,6 +68,11 @@ def build_page(tmp_path: Path, module: str) -> str:
         capture_output=True,
         text=True,
         check=False,
+        # The repository root, so a build over the test-side sample package imports it.
+        env={
+            **os.environ,
+            "PYTHONPATH": os.pathsep.join([str(ROOT), os.environ.get("PYTHONPATH", "")]),
+        },
     )
     assert result.returncode == 0, result.stderr
     return out.joinpath("index.txt").read_text(encoding="utf-8")
@@ -138,3 +145,31 @@ def test_the_page_text_describes_the_exports_and_the_clients():
         assert name in text
     assert not re.search(r"greenrobin_stocks\.[a-z_<]", text), "claims a package-level name"
     assert "function" not in text
+
+
+# AC-003-4b: the same directive block over the sample package documents its contributions
+
+
+SAMPLE = "tests.client.sample_package"
+
+
+@pytest.fixture(scope="module")
+def sample(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
+    return sections(build_page(tmp_path_factory.mktemp("sample-reference"), SAMPLE))
+
+
+@pytest.mark.parametrize("name", ["Client", "AsyncClient"])
+def test_the_sample_page_lists_the_sample_methods_under_each_client(
+    sample: dict[str, str], name: str
+):
+    section = sample[f"{SAMPLE}.{name}"]
+    prefix = "async " if name == "AsyncClient" else ""
+
+    for method in ("get_sample_quote", "get_sample_account"):
+        assert re.search(rf"^   {prefix}{method}\(", section, re.MULTILINE), method
+    assert "get_sample_quote(symbol: str) -> " in section
+
+
+def test_the_sample_page_lists_the_sample_model_exception_and_export(sample: dict[str, str]):
+    for name in ("SampleQuote", "SampleNotFoundError", "SampleKind"):
+        assert f"{SAMPLE}.{name}" in sample

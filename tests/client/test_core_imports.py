@@ -69,17 +69,34 @@ def test_the_request_slot_may_import_httpx2_and_its_submodules():
     assert not is_request_allowed("greenrobin_stocks._clients")
 
 
-def test_the_composition_imports_only_core_and_the_request_slot():
+def is_slot(name: str) -> bool:
+    """A slot package: a ``greenrobin_stocks._<slot>`` package other than ``_core``."""
+    parts = name.split(".")
+    return (
+        len(parts) == 2
+        and parts[0] == "greenrobin_stocks"
+        and parts[1].startswith("_")
+        and (PACKAGE / parts[1] / "__init__.py").is_file()
+    )
+
+
+def test_the_composition_imports_only_core_and_the_slots():
     package_imports = [
         name for name in imported(PACKAGE / "_clients.py") if within(name, "greenrobin_stocks")
     ]
-    assert package_imports
+    assert "greenrobin_stocks._request" in package_imports
     assert [
         name
         for name in package_imports
-        if not within(name, "greenrobin_stocks._core")
-        and not within(name, "greenrobin_stocks._request")
+        if not within(name, "greenrobin_stocks._core") and not is_slot(name)
     ] == []
+
+
+def test_the_slot_rule_refuses_interim_modules_and_the_composition():
+    assert is_slot("greenrobin_stocks._ipo")
+    assert not is_slot("greenrobin_stocks.request")
+    assert not is_slot("greenrobin_stocks.globals")
+    assert not is_slot("greenrobin_stocks._clients")
 
 
 def test_the_walk_sees_an_interim_import(tmp_path: Path):
