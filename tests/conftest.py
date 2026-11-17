@@ -20,6 +20,14 @@ from urllib.parse import parse_qsl, urlsplit
 import httpx2
 import pytest
 
+# The harness's fixtures, for every test under tests/: pytest finds a conftest's fixtures
+# among its attributes, and the redundant alias marks each import as a re-export, so pyright
+# doesn't report it unused.
+from tests.harness import client as client  # noqa: PLC0414
+from tests.harness import harness_clients as harness_clients  # noqa: PLC0414
+from tests.harness import harness_run as harness_run  # noqa: PLC0414
+from tests.harness import logged_out_client as logged_out_client  # noqa: PLC0414
+
 API = "https://api.robinhood.com"
 NUMMUS = "https://nummus.robinhood.com"
 

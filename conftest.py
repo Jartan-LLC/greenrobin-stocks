@@ -15,6 +15,9 @@ from greenrobin_stocks import crypto, sessions
 from greenrobin_stocks.globals import SESSION
 from tests.conftest import HttpMock, fail_on_unmatched
 
+# The harness's own tests run inner test sessions in-process.
+pytest_plugins = ["pytester"]
+
 
 def _is_live(request: pytest.FixtureRequest) -> bool:
     return request.node.get_closest_marker("integration") is not None
