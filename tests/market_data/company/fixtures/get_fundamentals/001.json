@@ -1,0 +1,42 @@
+{
+  "results": [
+    {
+      "open": "122.555555",
+      "high": "122.555555",
+      "low": "122.555555",
+      "volume": "12222222.000000",
+      "overnight_volume": "0.000000",
+      "bounds": "regular",
+      "market_date": "2026-01-02",
+      "average_volume_2_weeks": "12222222.555555",
+      "average_volume": "12222222.555555",
+      "average_volume_30_days": "12222222.555555",
+      "high_52_weeks": "122.555555",
+      "high_52_weeks_date": "2026-01-02",
+      "dividend_yield": "0.555555",
+      "float": "12222222222.555555",
+      "low_52_weeks": "122.555555",
+      "low_52_weeks_date": "2026-01-02",
+      "market_cap": "1222222222222",
+      "pb_ratio": "12.555555",
+      "pe_ratio": "12.555555",
+      "shares_outstanding": "12222222222.555555",
+      "description": "XXXXX, XXX. XXXXXXX XX XXX XXXXXX, XXXXXXXXXXX, XXX XXXX XX XXXXXXXXXXX, XXXXXXXX XXXXXXXXX, XXXXXXX, XXXXXXXXX XXX XXXXXXXXXXX, XXX XXXXX XXXXXXXXX XX XXXXXXX XXXXXXXX. XX XXXXXXXX XXXXXXX XXX XXXXXXXXX XXXXXXXXXXXX XXXXXXXX: XXXXXXXX, XXXXXX, XXXXXXX XXXXX, XXXXX, XXX XXXX XX XXXX XXXXXXX. XXX XXXXXXXX XXXXXXX XXXXXXXX XXXXX XXX XXXXX XXXXXXX. XXX XXXXXX XXXXXXX XXXXXXXX XX XXXXXXXX XXXXXXXXX, XX XXXX XX XXXXX, XXX XXXXXX XXXX, XXX XXXXXX. XXX XXXXXXX XXXXX XXXXXXX XXXXXXXXX XXXXX, XXXX XXXX, XXX XXXXXX. XXX XXXX XX XXXX XXXXXXX XXXXXXX XXXXXXXX XXXXXXXXX XXX XXXXX XXXXXXXXX. XXX XXXXXXXX XXX XXXXXXXX XXXXXXX XXXXXX, XXX, XXXX, XXXXXXX, XXXXX XX, XXXXX XXXXX, XXXXX XXXXXXXX, XXXXXXXXX, XXXXXX, XXXXXXX XXXXXXX XXXXXX, XXXXXXXXX, XXX XXXXXXXXX XXXXXXXX. XXX XXXXXXX XXX XXXXXXX XX XXXXXX XXXX XXXX, XXXXXX XXXXXX XXXXX, XXX XXXXXXX X. XXXXXXX XX XXXXX 1111 XXX XX XXXXXXXXXXXXX XX XXXXXXXXX, XX.",
+      "instrument": "https://api.robinhood.com/instruments/e5d2ebed-896c-53a6-8f94-8f4fa9072255/",
+      "ceo": "xxxxxxxxxxx",
+      "headquarters_city": "xxxxxxxxx",
+      "headquarters_state": "xxxxxxxxxx",
+      "sector": "xxxxxxxxxxxxxxxxxxxxx",
+      "industry": "xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "num_employees": 1,
+      "year_founded": 1,
+      "payable_date": "2026-01-02",
+      "ex_dividend_date": "2026-01-02",
+      "dividend_per_share": "0.555555",
+      "distribution_frequency": "xxxxxxxxx",
+      "record_date": "2026-01-02",
+      "financial_status_indicator": "XX1",
+      "financial_status_description": ""
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "results": [
+    {
+      "quote": "https://api.robinhood.com/quotes/e5d2ebed-896c-53a6-8f94-8f4fa9072255/",
+      "symbol": "AAPL",
+      "interval": "hour",
+      "span": "week",
+      "bounds": "regular",
+      "instrument": "https://api.robinhood.com/instruments/e5d2ebed-896c-53a6-8f94-8f4fa9072255/",
+      "historicals": [
+        {
+          "begins_at": "2026-01-02T03:04:05Z",
+          "open_price": "122.555555",
+          "close_price": "122.555555",
+          "high_price": "122.555555",
+          "low_price": "122.555555",
+          "volume": 1,
+          "session": "xxx",
+          "interpolated": false
+        }
+      ],
+      "InstrumentID": "e5d2ebed-896c-53a6-8f94-8f4fa9072255"
+    }
+  ]
+}

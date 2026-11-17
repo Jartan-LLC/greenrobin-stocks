@@ -1,0 +1,13 @@
+{
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "url": "https://api.robinhood.com/instruments/e5d2ebed-896c-53a6-8f94-8f4fa9072255/splits/5a83c71d-242d-5a73-828b-ccd9f17a6bae/",
+      "instrument": "https://api.robinhood.com/instruments/e5d2ebed-896c-53a6-8f94-8f4fa9072255/",
+      "execution_date": "2026-01-02",
+      "multiplier": "1.55555555",
+      "divisor": "1.55555555"
+    }
+  ]
+}

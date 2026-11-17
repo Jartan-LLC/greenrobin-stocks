@@ -1,0 +1,331 @@
+"""ST-002's ``get_stock_historicals`` on both clients: AC-002-1 to AC-002-4.
+
+Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
+fixture and synthetic variants of it, and asserts the exact requests sent: one batched
+request, plus one quotes lookup when an entry has no bars.
+"""
+
+import datetime
+import logging
+from decimal import Decimal
+from typing import Any
+
+import httpx2
+import pytest
+
+import greenrobin_stocks
+from greenrobin_stocks import (
+    Client,
+    IncompleteResponseError,
+    RequestRefusedError,
+    StockHistoricalBar,
+    StockHistoricalSeries,
+    UnknownSymbol,
+)
+from tests.conftest import HttpMock
+from tests.market_data.company.fixtures import (
+    AAPL_ID,
+    AAPL_URL,
+    HISTORICALS,
+    Request,
+    answer_quotes,
+    load,
+    no_log_records,
+    quote,
+    quotes_request,
+    results,
+    sent,
+    series,
+)
+
+pytestmark = pytest.mark.unit
+
+DEFAULTS = {"interval": "hour", "span": "week", "bounds": "regular"}
+INTERVAL_VALUES = "'5minute', '10minute', 'hour', 'day', 'week'"
+SPAN_VALUES = "'day', 'week', 'month', '3month', 'year', '5year'"
+BOUNDS_VALUES = "'regular', 'extended', 'trading'"
+
+
+def query(symbols: str, **options: str) -> dict[str, str]:
+    return {"symbols": symbols, **DEFAULTS, **options}
+
+
+def answer_historicals(
+    http: HttpMock, symbols: str, options: dict[str, str] | None = None, **reply: Any
+) -> None:
+    http.get(HISTORICALS, query=query(symbols, **(options or {})), **reply)
+
+
+def historicals_request(symbols: str, **options: str) -> Request:
+    return ("GET", HISTORICALS, query(symbols, **options))
+
+
+# AC-002-1: the committed fixture, with the defaults
+
+
+def test_one_symbol_reads_one_series_with_its_bars(client: Client, http: HttpMock):
+    answer = load("get_stock_historicals")
+    answer_historicals(http, "AAPL", json=answer)
+
+    [entry] = client.get_stock_historicals(["aapl"])
+
+    assert isinstance(entry, StockHistoricalSeries)
+    assert entry.raw == answer["results"][0]
+    assert (entry.symbol, entry.interval, entry.span, entry.bounds) == (
+        "AAPL",
+        "hour",
+        "week",
+        "regular",
+    )
+    assert entry.instrument == AAPL_URL
+    assert entry.InstrumentID == AAPL_ID
+    assert entry.quote == f"https://api.robinhood.com/quotes/{AAPL_ID}/"
+    assert entry.historicals is not None
+    [bar] = entry.historicals
+    assert isinstance(bar, StockHistoricalBar)
+    assert bar.begins_at == datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.UTC)
+    price = Decimal("122.555555")
+    assert (bar.open_price, bar.close_price, bar.high_price, bar.low_price) == (price,) * 4
+    assert bar.volume == 1
+    assert type(bar.volume) is int
+    assert bar.session == "xxx"
+    assert bar.interpolated is False
+    assert sent(http) == [historicals_request("AAPL")]
+
+
+# AC-002-1b, AC-002-1c: one request for N, entries in the order sent, null in place
+
+
+def test_several_symbols_are_one_request_and_entries_follow_the_order_sent(
+    client: Client, http: HttpMock
+):
+    answer_historicals(
+        http, "AAPL,MSFT,TSLA", json=results(series("TSLA"), series("AAPL"), series("MSFT"))
+    )
+
+    entries = client.get_stock_historicals(["AAPL", "MSFT", "TSLA"])
+
+    assert [entry.symbol for entry in entries] == ["AAPL", "MSFT", "TSLA"]
+    assert sent(http) == [historicals_request("AAPL,MSFT,TSLA")]
+
+
+def test_a_null_entry_marks_that_symbol_unknown(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture
+):
+    caplog.set_level(logging.DEBUG)
+    answer_historicals(http, "AAPL,ZZZZ", json=results(series("AAPL"), None))
+
+    aapl, zzzz = client.get_stock_historicals(["AAPL", "ZZZZ"])
+
+    assert isinstance(aapl, StockHistoricalSeries)
+    assert zzzz == UnknownSymbol("ZZZZ")
+    assert len(http.calls) == 1
+    assert no_log_records(caplog)
+
+
+def test_the_inactive_report_marks_every_symbol_unknown(client: Client, http: HttpMock):
+    answer_historicals(http, "AAPL", status=400, json={"inactive_instruments": [AAPL_ID]})
+
+    assert client.get_stock_historicals("AAPL") == [UnknownSymbol("AAPL")]
+    assert len(http.calls) == 1
+
+
+# AC-002-1d: entries with no bars are looked up together
+
+
+def test_entries_without_bars_are_looked_up_with_one_request(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture
+):
+    caplog.set_level(logging.DEBUG)
+    bare_known = series("AAPL", historicals=[])
+    bare_unknown = series("MSFT")
+    del bare_unknown["historicals"]
+    answer_historicals(
+        http, "AAPL,MSFT,TSLA", json=results(bare_known, bare_unknown, series("TSLA"))
+    )
+    answer_quotes(http, "AAPL,MSFT", json=results(quote("AAPL"), None))
+
+    aapl, msft, tsla = client.get_stock_historicals(["AAPL", "MSFT", "TSLA"])
+
+    assert isinstance(aapl, StockHistoricalSeries)
+    assert aapl.historicals == []
+    assert msft == UnknownSymbol("MSFT")
+    assert isinstance(tsla, StockHistoricalSeries)
+    assert sent(http) == [historicals_request("AAPL,MSFT,TSLA"), quotes_request("AAPL,MSFT")]
+    assert no_log_records(caplog)
+
+
+def test_an_entry_without_bars_inactive_on_quotes_is_unknown(client: Client, http: HttpMock):
+    answer_historicals(http, "AAPL", json=results(series(historicals=[])))
+    answer_quotes(http, "AAPL", status=400, json={"inactive_instruments": [AAPL_ID]})
+
+    assert client.get_stock_historicals("AAPL") == [UnknownSymbol("AAPL")]
+    assert len(http.calls) == 2
+
+
+# AC-002-1e: the input and answer-length rules of get_fundamentals
+
+
+def test_symbols_are_trimmed_upper_cased_and_asked_once(client: Client, http: HttpMock):
+    answer_historicals(http, "AAPL,MSFT", json=results(series("AAPL"), series("MSFT")))
+
+    entries = client.get_stock_historicals([" aapl", "AAPL", "msft "])
+
+    assert [entry.symbol for entry in entries] == ["AAPL", "MSFT"]
+    assert sent(http) == [historicals_request("AAPL,MSFT")]
+
+
+def test_no_symbols_send_nothing(client: Client, http: HttpMock):
+    assert client.get_stock_historicals([]) == []
+    assert http.calls == []
+
+
+@pytest.mark.parametrize(
+    ("symbols", "error", "message"),
+    [
+        (["AAPL", 5], TypeError, "input_symbols[1] must be a str, not int"),
+        (["AAPL", " "], ValueError, "input_symbols[1] is empty after trimming"),
+    ],
+)
+def test_a_bad_symbol_raises_before_any_request(
+    client: Client, http: HttpMock, symbols: Any, error: type[Exception], message: str
+):
+    with pytest.raises(error) as raised:
+        client.get_stock_historicals(symbols)
+
+    assert str(raised.value) == message
+    assert http.calls == []
+
+
+@pytest.mark.parametrize(
+    "records",
+    [[None], [None, None, None], [None, {"symbol": "TSLA"}], [None, {"interval": "hour"}]],
+    ids=["short", "long", "not-sent", "no-symbol"],
+)
+def test_entries_that_dont_match_the_symbols_raise(
+    client: Client, http: HttpMock, records: list[Any]
+):
+    answer_historicals(http, "AAPL,MSFT", json={"results": records})
+
+    with pytest.raises(IncompleteResponseError):
+        client.get_stock_historicals(["AAPL", "MSFT"])
+
+
+# AC-002-2: every accepted value sent as given
+
+
+@pytest.mark.parametrize(
+    "options",
+    [{"interval": value} for value in ("5minute", "10minute", "hour", "day", "week")]
+    + [{"span": value} for value in ("day", "week", "month", "3month", "year", "5year")]
+    + [{"bounds": value, "span": "day"} for value in ("regular", "extended", "trading")],
+    ids=lambda options: "-".join(options.values()),
+)
+def test_each_accepted_value_is_sent_as_given(
+    client: Client, http: HttpMock, options: dict[str, str]
+):
+    answer_historicals(http, "AAPL", options, json=results(series()))
+
+    client.get_stock_historicals("AAPL", **options)  # pyright: ignore[reportArgumentType] -- each accepted literal
+
+    assert sent(http) == [historicals_request("AAPL", **options)]
+
+
+# AC-002-2b, AC-002-2c: refusals before any request, nothing logged
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        ({"interval": "decade"}, f"interval must be one of {INTERVAL_VALUES}, not 'decade'"),
+        ({"interval": "HOUR"}, f"interval must be one of {INTERVAL_VALUES}, not 'HOUR'"),
+        ({"interval": " hour"}, f"interval must be one of {INTERVAL_VALUES}, not ' hour'"),
+        ({"interval": 5}, f"interval must be one of {INTERVAL_VALUES}, not 5"),
+        ({"interval": None}, f"interval must be one of {INTERVAL_VALUES}, not None"),
+        ({"span": "2year"}, f"span must be one of {SPAN_VALUES}, not '2year'"),
+        ({"bounds": "overnight"}, f"bounds must be one of {BOUNDS_VALUES}, not 'overnight'"),
+        ({"bounds": "extended"}, "bounds='extended' needs span='day', not span='week'"),
+        (
+            {"bounds": "trading", "span": "month"},
+            "bounds='trading' needs span='day', not span='month'",
+        ),
+    ],
+)
+def test_a_refused_option_raises_before_any_request(
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    options: dict[str, Any],
+    message: str,
+):
+    caplog.set_level(logging.DEBUG)
+
+    with pytest.raises(ValueError) as raised:  # noqa: PT011 -- the message is checked exactly
+        client.get_stock_historicals("AAPL", **options)
+
+    assert str(raised.value) == message
+    assert len(http.calls) == 0
+    assert no_log_records(caplog)
+
+
+def test_the_symbols_are_checked_before_the_options(client: Client, http: HttpMock):
+    with pytest.raises(TypeError):
+        client.get_stock_historicals([5], interval="decade")  # pyright: ignore[reportArgumentType] -- refused
+    assert http.calls == []
+
+
+# AC-002-3: options are keyword-only
+
+
+def test_an_option_passed_by_position_is_refused(client: Client, http: HttpMock):
+    with pytest.raises(TypeError):
+        client.get_stock_historicals(["AAPL"], "day")  # pyright: ignore[reportCallIssue] -- refused call
+    assert http.calls == []
+
+
+# AC-002-4: a failure on the read or the lookup raises the request path's exception
+
+
+FAILURES: list[tuple[dict[str, Any], type[Exception]]] = [
+    ({"status": 500, "json": {"detail": "x"}}, greenrobin_stocks.RequestRefusedError),
+    ({"status": 404, "json": {"detail": "x"}}, greenrobin_stocks.RequestRefusedError),
+    ({"status": 400, "json": {"detail": "x"}}, greenrobin_stocks.RequestRefusedError),
+    ({"body": httpx2.ReadTimeout("synthetic")}, greenrobin_stocks.RequestTimeoutError),
+    ({"body": "not json"}, greenrobin_stocks.UnexpectedResponseError),
+]
+FAILURE_IDS = ["500", "404", "400", "timeout", "not-json"]
+
+
+@pytest.mark.parametrize(("reply", "error"), FAILURES, ids=FAILURE_IDS)
+@pytest.mark.parametrize("on_lookup", [False, True], ids=["read", "lookup"])
+def test_a_failing_request_raises_for_the_whole_call(
+    client: Client,
+    http: HttpMock,
+    reply: dict[str, Any],
+    error: type[Exception],
+    on_lookup: bool,
+):
+    if on_lookup:
+        answer_historicals(http, "AAPL", json=results(series(historicals=[])))
+        answer_quotes(http, "AAPL", **reply)
+    else:
+        answer_historicals(http, "AAPL", **reply)
+
+    with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly
+        client.get_stock_historicals("AAPL")
+
+    assert type(raised.value) is error
+
+
+def test_a_repeated_call_sends_its_request_again(client: Client, http: HttpMock):
+    answer_historicals(http, "AAPL", json=results(series()))
+    answer_historicals(http, "AAPL", status=500, json={"detail": "x"})
+    answer_historicals(http, "AAPL", json=results(series()))
+
+    first = client.get_stock_historicals("AAPL")
+    with pytest.raises(RequestRefusedError):
+        client.get_stock_historicals("AAPL")
+    again = client.get_stock_historicals("AAPL")
+
+    assert len(http.calls) == 3
+    assert first[0] is not again[0]
