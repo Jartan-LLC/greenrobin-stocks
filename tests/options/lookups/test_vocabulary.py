@@ -206,7 +206,7 @@ def test_the_only_chain_is_picked():
 
 
 def test_two_chains_are_ambiguous_with_no_contract():
-    refs = [ChainRef(TWO_IDS[0], "SPX"), ChainRef(TWO_IDS[1], "SPXW")]
+    refs = [ChainRef(TWO_IDS[0], "SPXW"), ChainRef(TWO_IDS[1], "SPXQ")]
     with pytest.raises(AmbiguousOptionError) as raised:
         pick_chain("SPX", refs)
     error = raised.value
