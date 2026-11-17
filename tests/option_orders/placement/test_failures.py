@@ -1,0 +1,202 @@
+"""Every method against a refused, failed, timed-out or unreadable order POST, on both clients.
+
+CAP-002 ST-002 AC-002-8 and AC-002-8b, ST-003 AC-003-5. Each case serves the lookup and the
+listing, the default listed last, and fails the one POST: the method raises the request path's
+exception after exactly that POST and waits for no retry. A refused POST and an off-tick refusal
+run inside the leak check with the listing's synthetic numbers and URLs planted, and with a given
+account number; no record from placement's own loggers is emitted. Every request is served by
+the suite mock, which fails the run on an unmatched one (PROOF-OFFLINE).
+"""
+
+import logging
+from typing import Any
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    ConnectionFailedError,
+    RequestFailedError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    UnreadableFieldError,
+)
+from tests.client.test_core_imports import within
+from tests.conftest import HttpMock
+from tests.harness import HarnessRun
+from tests.option_orders.placement.support import (
+    ACCOUNT_URLS,
+    COMMITTED_TICKS,
+    LISTING,
+    METHODS,
+    NUMBERS,
+    ORDERS_URL,
+    PRICE_METHODS,
+    SECOND,
+    account_read,
+    answer_account,
+    answer_listing,
+    answer_lookup,
+    answer_placement,
+    answer_post,
+    call,
+    lookup_requests,
+    order_post,
+    place,
+    requests,
+)
+from tests.request.leak_check import leak_check
+
+pytestmark = pytest.mark.unit
+
+PLANTED = (*NUMBERS, *ACCOUNT_URLS)
+
+
+def answer_reads(http: HttpMock, name: str) -> None:
+    answer_lookup(http, name)
+    answer_listing(http)
+
+
+def one_post(http: HttpMock, name: str) -> None:
+    """The lookup's reads, the listing and exactly one POST were sent."""
+    sent = requests(http)
+    assert sent[:-1] == [*lookup_requests(name), LISTING]
+    assert sent[-1] == order_post(sent[-1][3])
+
+
+# AC-002-8: a refusal carries Robinhood's status and body
+
+
+@pytest.mark.parametrize("name", METHODS)
+@pytest.mark.parametrize(
+    ("status", "body"),
+    [
+        pytest.param(400, {"detail": "synthetic: order not accepted"}, id="400"),
+        pytest.param(500, {"detail": "synthetic: server error"}, id="500"),
+    ],
+)
+def test_a_refused_post_raises_its_status_and_body_after_one_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    harness_run: HarnessRun,
+    name: str,
+    status: int,
+    body: dict[str, Any],
+):
+    answer_reads(http, name)
+    answer_post(http, status=status, json=body)
+
+    with pytest.raises(RequestRefusedError) as raised, leak_check(*PLANTED):
+        call(client, name)
+
+    error = raised.value
+    assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, status, body)
+    one_post(http, name)
+    assert harness_run.clock.waits == []
+
+
+# AC-002-8b: a timeout or a failed connection, never resent
+
+
+@pytest.mark.parametrize("name", METHODS)
+@pytest.mark.parametrize(
+    ("failure", "error"),
+    [
+        pytest.param(httpx2.ReadTimeout("synthetic timeout"), RequestTimeoutError, id="timeout"),
+        pytest.param(
+            httpx2.ConnectError("synthetic connect error"), ConnectionFailedError, id="connect"
+        ),
+    ],
+)
+def test_a_post_that_times_out_or_cant_connect_raises_after_one_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    harness_run: HarnessRun,
+    name: str,
+    failure: Exception,
+    error: type[RequestFailedError],
+):
+    answer_reads(http, name)
+    answer_post(http, body=failure)
+
+    with pytest.raises(error) as raised, leak_check(*PLANTED):
+        call(client, name)
+
+    assert (raised.value.method, raised.value.url, raised.value.status) == (
+        "POST",
+        ORDERS_URL,
+        None,
+    )
+    one_post(http, name)
+    assert harness_run.clock.waits == []
+
+
+# PD-7: an answer that isn't an order object
+
+
+@pytest.mark.parametrize("name", METHODS)
+@pytest.mark.parametrize(
+    "reply",
+    [
+        pytest.param({"body": b"", "status": 201}, id="empty"),
+        pytest.param({"json": ["not", "an", "order"]}, id="list"),
+        pytest.param({"json": "an order"}, id="string"),
+    ],
+)
+def test_an_answer_that_isnt_an_order_object_raises_unreadable_after_one_post(
+    client: Client, http: HttpMock, name: str, reply: dict[str, Any]
+):
+    answer_reads(http, name)
+    answer_post(http, **reply)
+
+    with pytest.raises(UnreadableFieldError):
+        call(client, name)
+
+    one_post(http, name)
+
+
+# Leaks: the given account number and the listing's numbers and URLs
+
+
+@pytest.mark.parametrize("name", METHODS)
+def test_a_refused_post_to_a_given_account_leaks_neither_its_number_nor_its_url(
+    client: Client, http: HttpMock, name: str
+):
+    answer_lookup(http, name)
+    answer_account(http, SECOND)
+    answer_post(http, SECOND, status=400, json={"detail": "synthetic: order not accepted"})
+
+    with pytest.raises(RequestRefusedError), leak_check(*PLANTED):
+        place(client, name, account_number=SECOND)
+
+    assert requests(http)[-2] == account_read(SECOND)
+
+
+@pytest.mark.parametrize("name", PRICE_METHODS)
+def test_an_off_tick_refusal_with_a_given_account_leaks_nothing(
+    client: Client, http: HttpMock, name: str
+):
+    answer_lookup(http, name, COMMITTED_TICKS)
+    answer_account(http, SECOND)
+    answer_post(http, SECOND)
+    price = "limit_price" if "_stop_limit" in name else "price"
+
+    with pytest.raises(ValueError, match="tick"), leak_check(*PLANTED):
+        place(client, name, account_number=SECOND, **{price: "0.37"})
+
+    assert requests(http) == lookup_requests(name)
+
+
+@pytest.mark.parametrize("name", METHODS)
+def test_a_placement_and_a_refusal_emit_no_record_of_placements_own(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str
+):
+    caplog.set_level(logging.DEBUG)
+    answer_placement(http, name)
+
+    call(client, name)
+    with pytest.raises(ValueError, match="quantity"):
+        place(client, name, quantity=0)
+
+    assert [r for r in caplog.records if within(r.name, "greenrobin_stocks._option_orders")] == []

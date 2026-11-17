@@ -7,10 +7,9 @@ which imports this package.
 The stages of an option order are package-private names defined in its modules and
 re-imported here: the choices and stage-1 checks (``checks``), the tick rule (``ticks``),
 the request body (``bodies``) and the lookup, send and placement routines (``pipeline``).
-``_spreads`` imports them from here; none is exported from the package.
+``_spreads`` imports them from here; none is exported from the package. The twelve
+single-leg order methods on both clients are the mixins of ``methods``.
 """
-
-from greenrobin_stocks._core import AsyncCore, SyncCore
 
 # Each stage name is re-imported with a redundant alias, the form type checkers and ruff's
 # F401 read as an explicit re-export.
@@ -38,6 +37,8 @@ from greenrobin_stocks._option_orders._placement.checks import (
     check_whole_quantity as check_whole_quantity,
 )
 from greenrobin_stocks._option_orders._placement.checks import single_leg_order as single_leg_order
+from greenrobin_stocks._option_orders._placement.methods import AsyncMethods as AsyncMethods
+from greenrobin_stocks._option_orders._placement.methods import SyncMethods as SyncMethods
 from greenrobin_stocks._option_orders._placement.pipeline import find_option as find_option
 from greenrobin_stocks._option_orders._placement.pipeline import (
     place_single_leg as place_single_leg,
@@ -51,11 +52,3 @@ __all__: list[str] = []
 
 # Added to both clients' docstrings, through the slot.
 CLIENT_DOC = ""
-
-
-class SyncMethods(SyncCore):
-    """The single-leg option placement methods on ``Client``."""
-
-
-class AsyncMethods(AsyncCore):
-    """The single-leg option placement methods on ``AsyncClient``, as coroutines."""

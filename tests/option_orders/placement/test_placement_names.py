@@ -65,6 +65,8 @@ SIZE_NOQA = re.compile(r"noqa:[^\n]*\b(PLR0911|PLR0912|PLR0915|C901)\b")
 PLR0913_NOQA = re.compile(r"noqa: PLR0913(?P<reason>[^\n]*)")
 PLR0913_REASONS = {
     " -- arguments fixed by the convention (A-1, A-4, #59)",
+    # The stop-limit methods' six positional arguments (AC-001-1) also exceed PLR0917's limit.
+    ", PLR0917 -- arguments fixed by the convention (A-1, A-4, #59)",
     " -- one argument per body field OO-5 fixes",
 }
 

@@ -230,3 +230,69 @@ PRICE_NAMES: dict[str, tuple[str, ...]] = {
     "stop_limit": ("limit_price", "stop_price"),
     "market": (),
 }
+
+
+# Per-method helpers (Task 2)
+
+METHODS = [name for name, _, _ in CALLS]
+CALL_BY_NAME: dict[str, Call] = {call[0]: call for call in CALLS}
+CONTRACT_METHODS = [name for name in METHODS if not name.endswith("_by_id")]
+ID_METHODS = [name for name in METHODS if name.endswith("_by_id")]
+PRICE_METHODS = [name for name in METHODS if "_market" not in name]
+MARKET_METHODS = [name for name in METHODS if "_market" in name]
+STOP_LIMIT_METHODS = [name for name in METHODS if "_stop_limit" in name]
+
+
+def is_by_id(name: str) -> bool:
+    """Whether the method names its option by id."""
+    return name.endswith("_by_id")
+
+
+def kind_of(name: str) -> str:
+    """The method's kind: ``limit``, ``stop_limit`` or ``market``."""
+    stem = name.removesuffix("_by_id")
+    return next(kind for kind in ("stop_limit", "market", "limit") if stem.endswith(kind))
+
+
+def contract_twin(name: str) -> str:
+    """The contract method a ``_by_id`` method is the twin of."""
+    return name.removesuffix("_by_id")
+
+
+def answer_lookup(http: HttpMock, name: str, min_ticks: object = ...) -> None:
+    """Answer the lookup the method makes, its option's ``min_ticks`` replaced when given."""
+    if is_by_id(name):
+        answer_id_lookup(http, option_record(min_ticks))
+    else:
+        answer_contract_lookup(http, option_page(min_ticks))
+
+
+def lookup_requests(name: str) -> list[Sent]:
+    """The lookup's requests for the method, in order."""
+    return list(ID_LOOKUP if is_by_id(name) else CONTRACT_LOOKUP)
+
+
+def call(client: Any, name: str) -> Any:
+    """Call ``name`` with its valid call, the leading arguments by position."""
+    _, leading, contract = CALL_BY_NAME[name]
+    return getattr(client, name)(*leading, **contract)
+
+
+def place(client: Any, name: str, **overrides: object) -> Any:
+    """Call ``name`` with its valid call's arguments, all by keyword, ``overrides`` replacing."""
+    _, leading, contract = CALL_BY_NAME[name]
+    arguments = {**dict(zip(leading_names(name), leading, strict=True)), **contract, **overrides}
+    return getattr(client, name)(**arguments)
+
+
+def leading_names(name: str) -> tuple[str, ...]:
+    """The method's positional parameters, in order."""
+    first = "option_id" if is_by_id(name) else "symbol"
+    return (first, "quantity", "position_effect", "credit_or_debit", *PRICE_NAMES[kind_of(name)])
+
+
+def answer_placement(http: HttpMock, name: str, listed: list[dict[str, Any]] | None = None) -> None:
+    """Answer every read of a placement without ``account_number``, and its POST."""
+    answer_lookup(http, name)
+    answer_listing(http, listed)
+    answer_post(http)

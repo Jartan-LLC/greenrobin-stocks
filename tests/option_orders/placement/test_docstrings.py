@@ -1,0 +1,144 @@
+"""Each method's docstring states its rules, equal on both clients and on the reference page.
+
+CAP-002 ST-001 AC-001-8, ST-002 AC-002-10, ST-003 AC-003-7. Each rule is a phrase the docstring
+must hold, compared with whitespace collapsed, so a rewrap doesn't break it.
+"""
+
+import importlib.util
+import inspect
+import re
+
+import pytest
+
+from greenrobin_stocks import AsyncClient, Client
+from tests.client.test_reference_page import build_page, sections, words
+from tests.option_orders.placement.support import (
+    CONTRACT_METHODS,
+    ID_METHODS,
+    MARKET_METHODS,
+    METHODS,
+    PRICE_METHODS,
+    STOP_LIMIT_METHODS,
+)
+
+pytestmark = pytest.mark.unit
+
+METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
+
+EVERY_METHOD = [
+    "Every argument is checked before anything is sent.",
+    "``quantity`` must be a positive whole number of contracts",
+    "a ``float`` or a ``bool`` raises ``TypeError``",
+    '``position_effect`` must be ``"open"`` or ``"close"``',
+    'a buy marked ``"credit"`` or a sell marked ``"debit"`` is refused, since a buy pays a '
+    "premium and a sell receives one",
+    '``time_in_force`` must be ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``',
+    "With no ``account_number``, the order goes to the account Robinhood marks as the default; "
+    "``DefaultAccountError`` is raised when the listing marks none or several.",
+    "An exception raised after the order is sent, such as an unreadable answer or a timeout, "
+    "doesn't mean nothing was placed: read the open orders before trying again.",
+    "The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.",
+    "LoginRequiredError: The client isn't logged in; nothing is sent.",
+    "OptionNotFoundError:",
+    "RequestFailedError:",
+    "UnreadableFieldError:",
+]
+# The rules stated in the Returns and Raises sections, which the page renders differently.
+SECTION_RULES = EVERY_METHOD[8:]
+PRICE_RULES = [
+    "Each price must be a positive whole number of cents and a multiple of the option's tick: of "
+    "its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or "
+    "above it.",
+    "Where the option gives no tick for the price, a whole number of cents is the whole rule.",
+    "The library never rounds a price",
+    "The tick check needs the option's record, so it runs after the lookup's reads",
+]
+STOP_LIMIT_RULES = [
+    "The limit price and the stop price are each checked against the tick of their own band.",
+]
+MARKET_RULES = [
+    "The order is sent as a market order with no price of the library's own",
+    "it fills at the market price",
+    'It defaults to good-for-day (``time_in_force="gfd"``).',
+]
+CONTRACT_RULES = [
+    "The option is the one the option lookup finds for ``symbol``, ``expiration_date``, "
+    "``strike`` and ``option_type``",
+    "(``OptionNotFoundError``, ``AmbiguousOptionError``, ``NoTradableChainError``, "
+    "``UnknownSymbolError``)",
+    '``option_type`` must be ``"call"`` or ``"put"``',
+]
+ID_RULES = [
+    "The option is the one the option lookup reads for ``option_id``",
+]
+
+
+def rules(name: str) -> list[str]:
+    found = list(EVERY_METHOD)
+    found += PRICE_RULES if name in PRICE_METHODS else MARKET_RULES
+    found += STOP_LIMIT_RULES if name in STOP_LIMIT_METHODS else []
+    found += CONTRACT_RULES if name in CONTRACT_METHODS else ID_RULES
+    return found
+
+
+def prose_rules(name: str) -> list[str]:
+    """The rules stated in the docstring's paragraphs, before its sections."""
+    return [rule for rule in rules(name) if rule not in SECTION_RULES]
+
+
+def doc(cls: type, name: str) -> str:
+    return words(inspect.getdoc(getattr(cls, name)) or "")
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_docstring_states_the_rules_that_apply_to_its_method(cls: type, name: str):
+    text = doc(cls, name)
+
+    for rule in rules(name):
+        assert words(rule) in text, rule
+
+
+@pytest.mark.parametrize("name", METHODS)
+def test_the_twins_docstrings_are_equal(name: str):
+    assert getattr(Client, name).__doc__ == getattr(AsyncClient, name).__doc__
+
+
+@pytest.mark.parametrize("name", MARKET_METHODS)
+def test_a_market_docstring_states_no_tick_rule(name: str):
+    assert "below_tick" not in doc(Client, name)
+
+
+@pytest.mark.parametrize("name", ID_METHODS)
+def test_a_by_id_docstring_takes_no_contract_choice(name: str):
+    text = doc(Client, name)
+
+    assert "option_type" not in text
+    assert "AmbiguousOptionError" not in text
+
+
+SPHINX = pytest.mark.skipif(
+    importlib.util.find_spec("sphinx") is None,
+    reason="Sphinx is in the docs dependency group (uv sync --group docs)",
+)
+
+
+@pytest.fixture(scope="module")
+def page(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
+    return sections(build_page(tmp_path_factory.mktemp("option-placement"), "greenrobin_stocks"))
+
+
+@SPHINX
+@pytest.mark.parametrize("client", ["Client", "AsyncClient"])
+def test_the_reference_page_documents_each_method_with_its_rules_under_both_clients(
+    page: dict[str, str], client: str
+):
+    section = page[f"greenrobin_stocks.{client}"]
+    starts = {match.group(1): match.start() for match in METHOD.finditer(section)}
+
+    for name in METHODS:
+        begin = starts[name]
+        end = min((start for start in starts.values() if start > begin), default=len(section))
+        text = words(section[begin:end])
+        for rule in prose_rules(name):
+            assert words(rule) in text, (name, rule)
