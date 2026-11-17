@@ -1,0 +1,111 @@
+"""Stages 2 to 6 of stock placement: the reads, the tick check, the body and the one POST.
+
+A placement sends, in this order and nothing else: the account read (the listing's pages,
+or one account GET), one instrument GET, one quotes GET, and one POST to ``ORDERS_URL``.
+The tick check runs after the instrument read and before the quote read. Nothing is caught:
+each provider's and the request path's exceptions reach the caller as raised, and a POST
+Robinhood refuses or that fails raises after that one POST.
+
+The tax-lot sell calls :func:`prepare_order` for the matching sell's body, extends
+it, and sends it with :func:`send_order`.
+"""
+
+from greenrobin_stocks._accounts import resolve_account
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._market_data import (
+    IncompleteResponseError,
+    instrument_for_symbol,
+    quote_for_symbol,
+)
+from greenrobin_stocks._models.errors import UnreadableFieldError
+from greenrobin_stocks._request import JSONValue, request
+from greenrobin_stocks._stock_orders._history import ORDERS_URL, StockOrder, build_stock_order
+from greenrobin_stocks._stock_orders._placement.bodies import Reads, build_body
+from greenrobin_stocks._stock_orders._placement.checks import (
+    OrderSpec,
+    caller_prices,
+    check_ticks,
+)
+
+
+def prepare_order(
+    state: ClientState, spec: OrderSpec, account_number: str | None
+) -> Routine[dict[str, JSONValue]]:
+    """Read what an order needs and build its body, sending no order.
+
+    Args:
+        state: The client's state.
+        spec: The checked order.
+        account_number: The account to act on, or ``None`` for the marked default.
+
+    Returns:
+        A new body for each call, which the caller may extend before sending it.
+
+    Raises:
+        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits, with nothing sent; a
+            caller price isn't a multiple of the instrument's tick; or a quote price the
+            order is computed from can't be used.
+        DefaultAccountError: Without a number, none or several accounts are marked.
+        UnknownSymbolError: Robinhood doesn't know the symbol.
+        IncompleteResponseError: The instrument has no ``url``, or the quote lacks a price
+            the order needs.
+        UnreadableFieldError: A record holds a value its model can't read.
+        RequestFailedError: A read failed.
+    """
+    account = yield from resolve_account(state, account_number)
+    instrument = yield from instrument_for_symbol(state, spec.symbol)
+    if instrument.url is None:
+        raise IncompleteResponseError("url", subject=spec.symbol)
+    tick = instrument.min_tick_size
+    if tick is not None:
+        check_ticks(caller_prices(spec), tick)
+    quote = yield from quote_for_symbol(state, spec.symbol)
+    if account.url is None:
+        # Unreachable: resolve_account refuses an account without a URL.
+        msg = "Account.url: expected a string"
+        raise UnreadableFieldError(msg)
+    reads = Reads(
+        account_url=account.url,
+        instrument_url=instrument.url,
+        tick=tick,
+        quote=quote,
+        now=state.clock.now(),
+    )
+    return build_body(spec, reads)
+
+
+def send_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[StockOrder]:
+    """Send one order body with one POST and read Robinhood's answer.
+
+    Args:
+        state: The client's state.
+        body: The body to send.
+
+    Returns:
+        The order Robinhood answered with.
+
+    Raises:
+        RequestFailedError: Robinhood refused the order or the POST failed, after that one
+            POST; ``RequestRefusedError`` carries the status and body.
+        UnreadableFieldError: The answer holds a value the model can't read.
+    """
+    answer = yield from request(state, "POST", ORDERS_URL, json=body)
+    return build_stock_order(answer)
+
+
+def place_order(
+    state: ClientState, spec: OrderSpec, account_number: str | None
+) -> Routine[StockOrder]:
+    """Place one checked order: :func:`prepare_order`, then :func:`send_order`.
+
+    Args:
+        state: The client's state.
+        spec: The checked order.
+        account_number: The account to act on, or ``None`` for the marked default.
+
+    Returns:
+        The order Robinhood answered with.
+    """
+    body = yield from prepare_order(state, spec, account_number)
+    return (yield from send_order(state, body))

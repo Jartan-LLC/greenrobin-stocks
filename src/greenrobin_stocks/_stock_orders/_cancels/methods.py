@@ -1,0 +1,209 @@
+"""The stock open-order and cancel methods of ``Client`` and ``AsyncClient``: each guarded, over one routine.
+
+The two mixins hold the same methods with the same docstrings, and nothing else, so the
+clients' member check finds no helper to clash with.
+"""
+
+from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
+from greenrobin_stocks._stock_orders._cancels.routines import (
+    cancel_all,
+    cancel_order,
+    open_orders,
+)
+from greenrobin_stocks._stock_orders._history import StockOrder
+
+
+class SyncMethods(SyncCore):
+    """The stock open-order and cancel methods on ``Client``."""
+
+    @requires_login
+    def get_all_open_stock_orders(self, *, account_number: str | None = None) -> list[StockOrder]:
+        """Read the stock orders still open: those Robinhood still lets you cancel.
+
+        An order is open when it has a ``cancel`` URL. Only the orders updated in the last
+        365 days, counted in US Eastern Time, are read: the read starts 365 days and 12 hours
+        before the call, so a daylight-saving change can't shorten the window. Robinhood
+        documents that a good-til-canceled limit order expires 90 days after it is placed,
+        in its glossary entry "Good-til-canceled (GTC)"
+        (https://robinhood.com/us/en/support/articles/360001215323/) and in its
+        Customer Agreement
+        (https://cdn.robinhood.com/assets/robinhood/legal/Robinhood-Customer-Agreement.pdf).
+        It documents no expiry for GTC stop-loss, stop-limit or trailing-stop orders, so the
+        window covers several times the documented maximum.
+
+        With no ``account_number``, the open orders of every account are read; with one,
+        only that account's.
+
+        Args:
+            account_number: Only this account's open orders.
+
+        Returns:
+            The open orders, in Robinhood's order; ``[]`` when there are none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A page's request failed; no partial list is returned. Its
+                kind, such as ``RequestRefusedError`` for an error status, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(open_orders(self._state, account_number))
+
+    @requires_login
+    def cancel_stock_order(self, order_id: str) -> StockOrder | None:
+        """Cancel one stock order, with one POST that is never resent.
+
+        Args:
+            order_id: The order's id, such as a ``StockOrder``'s ``id``.
+
+        Returns:
+            ``None`` when Robinhood answers with no order, as it does for an accepted cancel;
+            the order as a ``StockOrder`` when it sends one back.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty, or holds ``/``, ``?`` or ``#``; nothing is
+                sent.
+            RequestFailedError: The cancel failed, and isn't resent: a refusal or a server
+                error as ``RequestRefusedError`` with Robinhood's status and body (a 429 or
+                503 as ``RetryLaterError``), a timeout as ``RequestTimeoutError``.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(cancel_order(self._state, order_id))
+
+    @requires_login
+    def cancel_all_stock_orders(self, *, account_number: str | None = None) -> list[StockOrder]:
+        """Cancel every open stock order, one at a time, in the order read.
+
+        The open orders are those Robinhood still lets you cancel, read as
+        ``get_all_open_stock_orders`` reads them. Only the orders updated in the last
+        365 days, counted in US Eastern Time, are read: the read starts 365 days and 12 hours
+        before the call, so a daylight-saving change can't shorten the window. Robinhood
+        documents that a good-til-canceled limit order expires 90 days after it is placed,
+        in its glossary entry "Good-til-canceled (GTC)"
+        (https://robinhood.com/us/en/support/articles/360001215323/) and in its
+        Customer Agreement
+        (https://cdn.robinhood.com/assets/robinhood/legal/Robinhood-Customer-Agreement.pdf).
+        It documents no expiry for GTC stop-loss, stop-limit or trailing-stop orders, so the
+        window covers several times the documented maximum.
+
+        With no ``account_number``, the open orders of every account are cancelled; with
+        one, only that account's. Each order is cancelled by its id, with the POST
+        ``cancel_stock_order`` sends, in the order read. The first cancel that fails raises
+        with Robinhood's status and body: later orders are not cancelled and earlier ones
+        stay cancelled, so re-read the open orders to see what is left.
+
+        Args:
+            account_number: Only this account's open orders.
+
+        Returns:
+            The open orders, as read before cancelling; ``[]`` when there are none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            IncompleteResponseError: An open order has no ``id``; nothing is cancelled.
+            RequestFailedError: The read or a cancel failed; no later cancel is sent. Its
+                kind, such as ``RequestRefusedError`` for an error status, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(cancel_all(self._state, account_number))
+
+
+class AsyncMethods(AsyncCore):
+    """The stock open-order and cancel methods on ``AsyncClient``, as coroutines."""
+
+    @requires_login
+    async def get_all_open_stock_orders(
+        self, *, account_number: str | None = None
+    ) -> list[StockOrder]:
+        """Read the stock orders still open: those Robinhood still lets you cancel.
+
+        An order is open when it has a ``cancel`` URL. Only the orders updated in the last
+        365 days, counted in US Eastern Time, are read: the read starts 365 days and 12 hours
+        before the call, so a daylight-saving change can't shorten the window. Robinhood
+        documents that a good-til-canceled limit order expires 90 days after it is placed,
+        in its glossary entry "Good-til-canceled (GTC)"
+        (https://robinhood.com/us/en/support/articles/360001215323/) and in its
+        Customer Agreement
+        (https://cdn.robinhood.com/assets/robinhood/legal/Robinhood-Customer-Agreement.pdf).
+        It documents no expiry for GTC stop-loss, stop-limit or trailing-stop orders, so the
+        window covers several times the documented maximum.
+
+        With no ``account_number``, the open orders of every account are read; with one,
+        only that account's.
+
+        Args:
+            account_number: Only this account's open orders.
+
+        Returns:
+            The open orders, in Robinhood's order; ``[]`` when there are none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A page's request failed; no partial list is returned. Its
+                kind, such as ``RequestRefusedError`` for an error status, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(open_orders(self._state, account_number))
+
+    @requires_login
+    async def cancel_stock_order(self, order_id: str) -> StockOrder | None:
+        """Cancel one stock order, with one POST that is never resent.
+
+        Args:
+            order_id: The order's id, such as a ``StockOrder``'s ``id``.
+
+        Returns:
+            ``None`` when Robinhood answers with no order, as it does for an accepted cancel;
+            the order as a ``StockOrder`` when it sends one back.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty, or holds ``/``, ``?`` or ``#``; nothing is
+                sent.
+            RequestFailedError: The cancel failed, and isn't resent: a refusal or a server
+                error as ``RequestRefusedError`` with Robinhood's status and body (a 429 or
+                503 as ``RetryLaterError``), a timeout as ``RequestTimeoutError``.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(cancel_order(self._state, order_id))
+
+    @requires_login
+    async def cancel_all_stock_orders(
+        self, *, account_number: str | None = None
+    ) -> list[StockOrder]:
+        """Cancel every open stock order, one at a time, in the order read.
+
+        The open orders are those Robinhood still lets you cancel, read as
+        ``get_all_open_stock_orders`` reads them. Only the orders updated in the last
+        365 days, counted in US Eastern Time, are read: the read starts 365 days and 12 hours
+        before the call, so a daylight-saving change can't shorten the window. Robinhood
+        documents that a good-til-canceled limit order expires 90 days after it is placed,
+        in its glossary entry "Good-til-canceled (GTC)"
+        (https://robinhood.com/us/en/support/articles/360001215323/) and in its
+        Customer Agreement
+        (https://cdn.robinhood.com/assets/robinhood/legal/Robinhood-Customer-Agreement.pdf).
+        It documents no expiry for GTC stop-loss, stop-limit or trailing-stop orders, so the
+        window covers several times the documented maximum.
+
+        With no ``account_number``, the open orders of every account are cancelled; with
+        one, only that account's. Each order is cancelled by its id, with the POST
+        ``cancel_stock_order`` sends, in the order read. The first cancel that fails raises
+        with Robinhood's status and body: later orders are not cancelled and earlier ones
+        stay cancelled, so re-read the open orders to see what is left.
+
+        Args:
+            account_number: Only this account's open orders.
+
+        Returns:
+            The open orders, as read before cancelling; ``[]`` when there are none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            IncompleteResponseError: An open order has no ``id``; nothing is cancelled.
+            RequestFailedError: The read or a cancel failed; no later cancel is sent. Its
+                kind, such as ``RequestRefusedError`` for an error status, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(cancel_all(self._state, account_number))

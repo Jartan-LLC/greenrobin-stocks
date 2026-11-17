@@ -1,0 +1,261 @@
+"""The order history on both clients: every page as ``StockOrder`` models, or raising.
+
+Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
+fixtures and synthetic variants of them, and asserts the exact requests sent.
+"""
+
+import datetime
+from decimal import Decimal
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    RequestRefusedError,
+    RequestTimeoutError,
+    StockOrder,
+    StockOrderExecution,
+    StockOrderNotional,
+    UnreadableFieldError,
+)
+from tests.conftest import HttpMock
+from tests.stock_orders.history.fixtures import (
+    ACCOUNT_1,
+    EMPTY_PAGE,
+    LIST_REQUESTS,
+    ORDERS_URL,
+    PAGE_2_URL,
+    all_orders,
+    first_order,
+    first_page,
+    page,
+    partly_filled_cancelled_order,
+    register_list,
+    requests,
+    unfilled_cancelled_order,
+    unreadable_order,
+)
+
+pytestmark = pytest.mark.unit
+
+ID_FIELDS = ("id", "ref_id", "instrument_id")
+TEXT_FIELDS = (
+    "url",
+    "account",
+    "instrument",
+    "position",
+    "state",
+    "derived_state",
+    "side",
+    "type",
+    "time_in_force",
+    "trigger",
+    "market_hours",
+    "position_effect",
+)
+NUMBER_FIELDS = (
+    "quantity",
+    "cumulative_quantity",
+    "average_price",
+    "fees",
+    "sec_fees",
+    "taf_fees",
+    "cat_fees",
+)
+TIMESTAMP_FIELDS = ("created_at", "updated_at", "last_transaction_at")
+
+
+def test_the_first_order_reads_as_a_model_with_its_fields_kinds(client: Client, http: HttpMock):
+    payload = first_order()
+    http.get(ORDERS_URL, query={}, json=page(first_order()))
+
+    orders = client.get_all_stock_orders()
+
+    assert type(orders) is list
+    assert len(orders) == 1
+    order = orders[0]
+    assert isinstance(order, StockOrder)
+    for name in ID_FIELDS + TEXT_FIELDS:
+        assert getattr(order, name) == payload[name], name
+    assert order.extended_hours is payload["extended_hours"]
+    for name in NUMBER_FIELDS:
+        assert getattr(order, name) == Decimal(payload[name]), name
+        assert str(getattr(order, name)) == payload[name], name
+    for name in TIMESTAMP_FIELDS:
+        value = getattr(order, name)
+        assert isinstance(value, datetime.datetime), name
+        assert value.tzinfo is not None, name
+    assert order.quantity == Decimal("0.05555555")
+    assert order.average_price == Decimal("137.01711110")
+    assert str(order.sec_fees) == "0.00"
+    assert (order.price, order.stop_price, order.cancel, order.reject_reason) == (
+        None,
+        None,
+        None,
+        None,
+    )
+
+
+def test_the_orders_fills_and_notionals_read_as_nested_models(client: Client, http: HttpMock):
+    payload = first_order()
+    http.get(ORDERS_URL, query={}, json=page(first_order()))
+
+    (order,) = client.get_all_stock_orders()
+
+    assert order.executions is not None
+    (execution,) = order.executions
+    sent = payload["executions"][0]
+    assert isinstance(execution, StockOrderExecution)
+    assert execution.id == sent["id"]
+    for name in ("price", "quantity", "rounded_notional", "fees"):
+        assert getattr(execution, name) == Decimal(sent[name]), name
+    assert type(execution.settlement_date) is datetime.date
+    assert isinstance(execution.timestamp, datetime.datetime)
+    assert execution.timestamp.tzinfo is not None
+    notional = order.executed_notional
+    assert isinstance(notional, StockOrderNotional)
+    assert notional.amount == Decimal("14.03")
+    assert notional.currency_code == payload["executed_notional"]["currency_code"]
+    assert notional.currency_id == payload["executed_notional"]["currency_id"]
+    assert order.dollar_based_amount is None
+    if payload["total_notional"] is None:
+        assert order.total_notional is None
+    else:
+        assert isinstance(order.total_notional, StockOrderNotional)
+        assert order.total_notional.amount == Decimal(payload["total_notional"]["amount"])
+
+
+def test_every_record_keeps_its_payload_and_undeclared_keys_stay_in_raw(
+    client: Client, http: HttpMock
+):
+    payload = first_order()
+    http.get(ORDERS_URL, query={}, json=page(first_order()))
+
+    (order,) = client.get_all_stock_orders()
+
+    assert order.raw == payload
+    assert order.executions is not None
+    assert order.executions[0].raw == payload["executions"][0]
+    assert order.executed_notional is not None
+    assert order.executed_notional.raw == payload["executed_notional"]
+    assert order.raw["order_form_type"] == payload["order_form_type"]
+    with pytest.raises(AttributeError):
+        getattr(order, "order_form_type")  # noqa: B009 -- the attribute must not exist
+
+
+def test_both_pages_are_read_in_order_with_only_the_two_page_requests(
+    client: Client, http: HttpMock
+):
+    register_list(http)
+
+    orders = client.get_all_stock_orders()
+
+    assert [order.id for order in orders] == [o["id"] for o in all_orders()]
+    assert len(orders) == 17
+    assert requests(http) == LIST_REQUESTS
+
+
+@pytest.mark.parametrize(
+    ("reply", "error"),
+    [
+        pytest.param(
+            {"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError, id="500"
+        ),
+        pytest.param({"body": httpx2.ReadTimeout("synthetic")}, RequestTimeoutError, id="timeout"),
+    ],
+)
+def test_a_failed_second_page_raises_with_no_partial_list(
+    client: Client, http: HttpMock, reply: dict[str, object], error: type[Exception]
+):
+    http.get(ORDERS_URL, query={}, json=first_page())
+    http.get(PAGE_2_URL, **reply)
+
+    with pytest.raises(error) as raised:
+        client.get_all_stock_orders()
+
+    if isinstance(raised.value, RequestRefusedError):
+        assert raised.value.status == 500
+        assert raised.value.body == {"detail": "synthetic"}
+    assert requests(http) == LIST_REQUESTS
+
+
+def test_an_empty_list_reads_as_no_orders(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, query={}, json=EMPTY_PAGE)
+
+    assert client.get_all_stock_orders() == []
+
+
+def test_an_unreadable_field_raises_naming_the_model_and_field(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, query={}, json=page(unreadable_order()))
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.get_all_stock_orders()
+
+    assert str(raised.value).startswith("StockOrder.average_price:")
+    assert "not-a-number" not in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    ("arguments", "query"),
+    [
+        pytest.param({}, {}, id="no-filter"),
+        pytest.param({"account_number": ACCOUNT_1}, {"account_numbers": ACCOUNT_1}, id="account"),
+        pytest.param(
+            {"start_date": "2026-01-02"}, {"updated_at[gte]": "2026-01-02"}, id="start-date"
+        ),
+        pytest.param(
+            {"account_number": ACCOUNT_1, "start_date": "2026-01-02"},
+            {"account_numbers": ACCOUNT_1, "updated_at[gte]": "2026-01-02"},
+            id="both",
+        ),
+    ],
+)
+def test_the_filters_are_sent_as_given_and_nothing_else(
+    client: Client, http: HttpMock, arguments: dict[str, str], query: dict[str, str]
+):
+    register_list(http, query)
+
+    orders = client.get_all_stock_orders(**arguments)
+
+    assert len(orders) == 17
+    assert requests(http)[0] == ("GET", ORDERS_URL, query)
+    assert requests(http)[1:] == LIST_REQUESTS[1:]
+
+
+def test_completed_orders_give_what_the_export_needs_with_no_further_request(
+    client: Client, http: HttpMock
+):
+    filled, partly, unfilled = (
+        first_order(),
+        partly_filled_cancelled_order(),
+        unfilled_cancelled_order(),
+    )
+    http.get(ORDERS_URL, query={}, json=page(filled, partly, unfilled))
+
+    orders = client.get_all_stock_orders()
+    kept = [o for o in orders if o.state == "filled" or (o.cumulative_quantity or 0) > 0]
+
+    assert [o.id for o in kept] == [filled["id"], partly["id"]]
+    assert [o.state for o in orders] == ["filled", "cancelled", "cancelled"]
+    for order, payload in zip(kept, (filled, partly), strict=True):
+        assert order.side == payload["side"]
+        assert order.quantity == Decimal(payload["quantity"])
+        assert order.cumulative_quantity == Decimal(payload["cumulative_quantity"])
+        assert order.average_price == (
+            None if payload["average_price"] is None else Decimal(payload["average_price"])
+        )
+        assert order.instrument_id == payload["instrument_id"]
+        assert order.instrument == payload["instrument"]
+        assert order.account == payload["account"]
+        assert order.fees == Decimal(payload["fees"])
+        assert order.cancel is None
+        assert order.type == payload["type"]
+        assert isinstance(order.last_transaction_at, datetime.datetime)
+        assert order.executions is not None
+        (execution,) = order.executions
+        sent = payload["executions"][0]
+        assert isinstance(execution.timestamp, datetime.datetime)
+        assert execution.quantity == Decimal(sent["quantity"])
+        assert execution.price == Decimal(sent["price"])
+    assert requests(http) == [("GET", ORDERS_URL, {})]

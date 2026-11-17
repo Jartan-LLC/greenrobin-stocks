@@ -1,0 +1,189 @@
+"""The stock order history methods of ``Client`` and ``AsyncClient``: each guarded, over one routine.
+
+The two mixins hold the same methods with the same docstrings, and nothing else, so the
+clients' member check finds no helper to clash with.
+"""
+
+from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
+from greenrobin_stocks._stock_orders._history.matching import find_orders
+from greenrobin_stocks._stock_orders._history.models import StockOrder
+from greenrobin_stocks._stock_orders._history.vocabulary import (
+    list_stock_orders,
+    read_stock_order,
+)
+
+
+class SyncMethods(SyncCore):
+    """The stock order history methods on ``Client``."""
+
+    @requires_login
+    def get_all_stock_orders(
+        self, *, account_number: str | None = None, start_date: str | None = None
+    ) -> list[StockOrder]:
+        """Read the stock order history, every page of it.
+
+        With no ``account_number``, the history covers every account of the login; with
+        one, only that account's orders. Each order's instrument, position and account are
+        its fields; none of them is read.
+
+        Args:
+            account_number: Only this account's orders.
+            start_date: Only the orders updated at or after this date, written as
+                ``"YYYY-MM-DD"``.
+
+        Returns:
+            Every order, in Robinhood's order; ``[]`` when there are none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A page's request failed; no partial list is returned. Its
+                kind, such as ``RequestRefusedError`` for an error status,
+                ``RequestTimeoutError``, ``ConnectionFailedError`` or
+                ``UnexpectedResponseError`` for a page that can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(
+            list_stock_orders(self._state, account_number=account_number, start_date=start_date)
+        )
+
+    @requires_login
+    def get_stock_order_info(self, order_id: str) -> StockOrder:
+        """Read one stock order, with one request.
+
+        Args:
+            order_id: The order's id, such as a ``StockOrder``'s ``id``.
+
+        Returns:
+            The order.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty, or holds ``/``, ``?`` or ``#``; nothing is
+                sent.
+            RequestFailedError: The request failed, a 404 for an unknown order included.
+                Its kind, such as ``RequestRefusedError`` for an error status, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(read_stock_order(self._state, order_id))
+
+    @requires_login
+    def find_stock_orders(self, **filters: object) -> list[StockOrder]:
+        """Read the stock orders of every account that match every keyword given.
+
+        Each keyword is a ``StockOrder`` field name, matched when the order's field equals
+        the value (``cancel=None`` keeps the orders with no cancel URL), or ``symbol``,
+        matched when the order is for that stock's instrument. A number field's value, such
+        as ``quantity``, is compared as a number: ``1``, ``"1"`` and ``Decimal("1.0")`` all
+        match ``"1.00000000"``, and a ``float`` raises ``TypeError``. A keyword that is
+        neither a field nor ``symbol``, such as one only in ``.raw``, raises ``ValueError``.
+        Both are checked before anything is sent. A ``symbol`` costs one instrument request,
+        sent before the history's pages; with no keyword, every order matches.
+
+        Args:
+            **filters: The fields, or ``symbol``, with the value each must have.
+
+        Returns:
+            The matching orders, in Robinhood's order; ``[]`` when none matches.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            ValueError: A keyword is neither a ``StockOrder`` field nor ``symbol``, or the
+                symbol is empty; nothing is sent.
+            TypeError: A number field's value is a ``float``, a ``bool`` or another type
+                that can't be read exactly, or ``symbol`` isn't a ``str``; nothing is sent.
+            UnknownSymbolError: Robinhood doesn't know the symbol.
+            IncompleteResponseError: The symbol's instrument has no id.
+            RequestFailedError: A request failed; no partial list is returned. Its kind,
+                such as ``RequestRefusedError`` for an error status, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(find_orders(self._state, filters))
+
+
+class AsyncMethods(AsyncCore):
+    """The stock order history methods on ``AsyncClient``, as coroutines."""
+
+    @requires_login
+    async def get_all_stock_orders(
+        self, *, account_number: str | None = None, start_date: str | None = None
+    ) -> list[StockOrder]:
+        """Read the stock order history, every page of it.
+
+        With no ``account_number``, the history covers every account of the login; with
+        one, only that account's orders. Each order's instrument, position and account are
+        its fields; none of them is read.
+
+        Args:
+            account_number: Only this account's orders.
+            start_date: Only the orders updated at or after this date, written as
+                ``"YYYY-MM-DD"``.
+
+        Returns:
+            Every order, in Robinhood's order; ``[]`` when there are none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A page's request failed; no partial list is returned. Its
+                kind, such as ``RequestRefusedError`` for an error status,
+                ``RequestTimeoutError``, ``ConnectionFailedError`` or
+                ``UnexpectedResponseError`` for a page that can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(
+            list_stock_orders(self._state, account_number=account_number, start_date=start_date)
+        )
+
+    @requires_login
+    async def get_stock_order_info(self, order_id: str) -> StockOrder:
+        """Read one stock order, with one request.
+
+        Args:
+            order_id: The order's id, such as a ``StockOrder``'s ``id``.
+
+        Returns:
+            The order.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty, or holds ``/``, ``?`` or ``#``; nothing is
+                sent.
+            RequestFailedError: The request failed, a 404 for an unknown order included.
+                Its kind, such as ``RequestRefusedError`` for an error status, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(read_stock_order(self._state, order_id))
+
+    @requires_login
+    async def find_stock_orders(self, **filters: object) -> list[StockOrder]:
+        """Read the stock orders of every account that match every keyword given.
+
+        Each keyword is a ``StockOrder`` field name, matched when the order's field equals
+        the value (``cancel=None`` keeps the orders with no cancel URL), or ``symbol``,
+        matched when the order is for that stock's instrument. A number field's value, such
+        as ``quantity``, is compared as a number: ``1``, ``"1"`` and ``Decimal("1.0")`` all
+        match ``"1.00000000"``, and a ``float`` raises ``TypeError``. A keyword that is
+        neither a field nor ``symbol``, such as one only in ``.raw``, raises ``ValueError``.
+        Both are checked before anything is sent. A ``symbol`` costs one instrument request,
+        sent before the history's pages; with no keyword, every order matches.
+
+        Args:
+            **filters: The fields, or ``symbol``, with the value each must have.
+
+        Returns:
+            The matching orders, in Robinhood's order; ``[]`` when none matches.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            ValueError: A keyword is neither a ``StockOrder`` field nor ``symbol``, or the
+                symbol is empty; nothing is sent.
+            TypeError: A number field's value is a ``float``, a ``bool`` or another type
+                that can't be read exactly, or ``symbol`` isn't a ``str``; nothing is sent.
+            UnknownSymbolError: Robinhood doesn't know the symbol.
+            IncompleteResponseError: The symbol's instrument has no id.
+            RequestFailedError: A request failed; no partial list is returned. Its kind,
+                such as ``RequestRefusedError`` for an error status, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(find_orders(self._state, filters))

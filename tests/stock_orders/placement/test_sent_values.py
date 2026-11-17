@@ -1,0 +1,427 @@
+"""The values each POST carries: sessions, caller numbers as written, ticks, by-dollar and computed.
+
+The accepted values, the tick refusals after the instrument read, the by-dollar sizing and the
+computed prices.
+"""
+
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from greenrobin_stocks import Client, IncompleteResponseError, RequestRefusedError
+from greenrobin_stocks._stock_orders import _placement
+from tests.conftest import HttpMock, posts
+from tests.stock_orders.placement.support import (
+    CALLS,
+    LISTING_REQUEST,
+    PLACEMENT_REQUESTS,
+    SYMBOL,
+    Call,
+    answer_instrument,
+    answer_listing,
+    answer_placement,
+    answer_post,
+    answer_quote,
+    arguments,
+    call_ids,
+    instrument_request,
+    parameters,
+    posted,
+    quote_request,
+    requests,
+    taking,
+)
+
+pytestmark = pytest.mark.unit
+
+
+def place(client: Client, name: str, **overrides: object) -> object:
+    return getattr(client, name)(**arguments(name, **overrides))
+
+
+# The body field each caller price lands in, for a method taking it.
+PRICE_FIELD = {"limit_price": "price", "stop_price": "stop_price"}
+
+
+def price_cases(values: list[str]) -> list[Any]:
+    return [
+        pytest.param(name, argument, value, id=f"{name}-{argument}-{value}")
+        for argument in ("limit_price", "stop_price")
+        for name in taking(argument)
+        for value in values
+    ]
+
+
+def order_with(argument: str, value: str, name: str, other: str | None = None) -> dict[str, object]:
+    """Keywords putting ``value`` in ``argument``, and ``other`` in a stop-limit's other price."""
+    overrides: dict[str, object] = {argument: value}
+    takes = parameters(name)
+    if other is not None and "limit_price" in takes and "stop_price" in takes and name != "order":
+        overrides["stop_price" if argument == "limit_price" else "limit_price"] = other
+    return overrides
+
+
+# Session fields
+
+
+@pytest.mark.parametrize("call", CALLS, ids=call_ids)
+def test_the_default_session_is_sent_as_regular_hours(client: Client, http: HttpMock, call: Call):
+    answer_placement(http)
+
+    place(client, call[0])
+
+    body = posted(http)
+    assert (body["market_hours"], body["extended_hours"]) == ("regular_hours", False)
+
+
+@pytest.mark.parametrize("session", ["extended_hours", "all_day_hours"])
+def test_a_limit_buy_outside_regular_hours_sends_the_session_and_the_flag(
+    client: Client, http: HttpMock, session: str
+):
+    answer_placement(http)
+
+    place(client, "order_buy_limit", market_hours=session)
+
+    body = posted(http)
+    assert (body["market_hours"], body["extended_hours"]) == (session, True)
+    assert requests(http) == PLACEMENT_REQUESTS
+
+
+# Caller numbers as written
+
+
+def test_caller_numbers_are_sent_as_written_trailing_zeros_kept(client: Client, http: HttpMock):
+    answer_placement(http)
+    place(client, "order_buy_limit", quantity=10, limit_price="0.3800")
+    answer_placement(http)
+    place(client, "order_buy_stop_loss", stop_price=Decimal("0.4"))
+    answer_placement(http)
+    place(client, "order_sell_trailing_stop", trail_amount="0.0500", trail_type="amount")
+
+    limit, stop, trailing = (body for _, _, body in posts(http))
+    assert (limit["quantity"], limit["price"]) == ("10", "0.3800")
+    assert stop["stop_price"] == "0.4"
+    assert trailing["trailing_peg"]["price"]["amount"] == "0.0500"
+
+
+FRACTIONAL_MARKETS: list[tuple[str, dict[str, object]]] = [
+    ("order_buy_market", {}),
+    ("order_sell_market", {}),
+    ("order_buy_fractional_by_quantity", {}),
+    ("order_sell_fractional_by_quantity", {}),
+    ("order", {"side": "buy"}),
+    ("order", {"side": "sell", "time_in_force": "gfd"}),
+]
+
+
+@pytest.mark.parametrize(
+    ("name", "extra"), FRACTIONAL_MARKETS, ids=[f"{n}-{e}" for n, e in FRACTIONAL_MARKETS]
+)
+@pytest.mark.parametrize("value", ["0.5", "0.000001", "1.123456", "0.5000000"])
+def test_a_fractional_quantity_on_a_regular_hours_market_order_is_sent_as_written(
+    client: Client, http: HttpMock, name: str, extra: dict[str, object], value: str
+):
+    answer_placement(http)
+
+    place(client, name, quantity=value, **extra)
+
+    assert posted(http)["quantity"] == value
+    assert requests(http) == PLACEMENT_REQUESTS
+
+
+@pytest.mark.parametrize(("value", "written"), [("10.000", "10.000"), (Decimal("2.0"), "2.0")])
+@pytest.mark.parametrize(
+    "name",
+    ["order_buy_limit", "order_sell_stop_loss", "order_buy_stop_limit", "order_trailing_stop"],
+)
+def test_a_whole_quantity_written_with_decimals_is_whole_and_sent_as_written(
+    client: Client, http: HttpMock, name: str, value: object, written: str
+):
+    answer_placement(http)
+
+    place(client, name, quantity=value)
+
+    assert posted(http)["quantity"] == written
+
+
+# Prices on their band, sent as written
+
+ON_BAND = [
+    "0.3773",
+    "0.0001",
+    "0.005",
+    "0.9999",
+    "1",
+    "1.00",
+    "353.56",
+    "0.38000",
+    "12.500",
+    "1.0000",
+]
+
+
+@pytest.mark.parametrize(("name", "argument", "value"), price_cases(ON_BAND))
+def test_a_price_on_its_band_is_sent_as_written(
+    client: Client, http: HttpMock, name: str, argument: str, value: str
+):
+    answer_placement(http)
+
+    place(client, name, **order_with(argument, value, name))
+
+    assert posted(http)[PRICE_FIELD[argument]] == value
+
+
+@pytest.mark.parametrize(
+    ("name", "extra"),
+    [("order_buy_stop_limit", {}), ("order_sell_stop_limit", {}), ("order", {"side": "buy"})],
+)
+def test_each_stop_limit_price_is_checked_and_sent_in_its_own_band(
+    client: Client, http: HttpMock, name: str, extra: dict[str, object]
+):
+    answer_placement(http)
+
+    place(client, name, limit_price="1.05", stop_price="0.9999", **extra)
+
+    body = posted(http)
+    assert (body["price"], body["stop_price"]) == ("1.05", "0.9999")
+
+
+# The tick, after the instrument read
+
+
+@pytest.mark.parametrize(("name", "argument", "value"), price_cases(["10.05"]))
+def test_a_price_on_the_tick_is_sent(
+    client: Client, http: HttpMock, name: str, argument: str, value: str
+):
+    answer_placement(http, tick="0.05", ask="10.00", bid="9.95", last="10.00")
+
+    place(client, name, **order_with(argument, value, name, other=value))
+
+    assert posted(http)[PRICE_FIELD[argument]] == value
+
+
+@pytest.mark.parametrize(
+    ("name", "argument", "value", "tick", "other"),
+    [
+        pytest.param(name, argument, value, tick, other, id=f"{name}-{argument}-{value}-{tick}")
+        for argument in ("limit_price", "stop_price")
+        for name in taking(argument)
+        for value, tick, other in (("10.07", "0.05", "10.05"), ("0.3801", "0.01", "0.38"))
+    ],
+)
+def test_a_price_off_the_tick_is_refused_after_the_instrument_read_and_before_the_quote(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    client: Client, http: HttpMock, name: str, argument: str, value: str, tick: str, other: str
+):
+    answer_listing(http)
+    answer_instrument(http, tick=tick)
+
+    with pytest.raises(ValueError, match=f"^{argument}") as raised:
+        place(client, name, **order_with(argument, value, name, other=other))
+
+    assert (
+        str(raised.value)
+        == f"{argument} is {value}, not a multiple of the instrument's tick {tick}"
+    )
+    assert requests(http) == [LISTING_REQUEST, instrument_request()]
+    assert posts(http) == []
+
+
+@pytest.mark.parametrize("name", taking("limit_price"))
+def test_a_sub_dollar_price_on_a_one_cent_tick_is_sent(client: Client, http: HttpMock, name: str):
+    answer_placement(http, tick="0.01")
+
+    place(client, name, **order_with("limit_price", "0.38", name, other="0.38"))
+
+    assert posted(http)["price"] == "0.38"
+
+
+def test_no_placement_module_rounds_with_round_price():
+    for path in Path(_placement.__file__).parent.rglob("*.py"):
+        assert "round_price" not in path.read_text(encoding="utf-8"), path
+
+
+# By-dollar sizing
+
+
+@pytest.mark.parametrize(
+    ("name", "amount", "ask", "bid", "quantity"),
+    [
+        ("order_buy_fractional_by_price", "1", "353.56", "1.00", "0.002829"),
+        ("order_buy_fractional_by_price", "10", "2.50", "1.00", "4.000000"),
+        ("order_buy_fractional_by_price", "1", "0.3812", "1.00", "2.623295"),
+        ("order_buy_fractional_by_price", "1.00", "353.56", "1.00", "0.002829"),
+        ("order_sell_fractional_by_price", "1", "1.00", "353.55", "0.002829"),
+        ("order_sell_fractional_by_price", "10", "1.00", "2.50", "4.000000"),
+    ],
+)
+def test_a_by_dollar_quantity_is_the_amount_over_the_ask_or_bid_rounded_up(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    client: Client, http: HttpMock, name: str, amount: str, ask: str, bid: str, quantity: str
+):
+    answer_placement(http, ask=ask, bid=bid)
+
+    place(client, name, amount_in_dollars=amount)
+
+    assert posted(http)["quantity"] == quantity
+    assert requests(http) == PLACEMENT_REQUESTS
+
+
+@pytest.mark.parametrize(
+    ("name", "field"),
+    [
+        ("order_buy_fractional_by_price", "ask_price"),
+        ("order_sell_fractional_by_price", "bid_price"),
+    ],
+)
+@pytest.mark.parametrize("price", ["0.00", "-1"])
+def test_a_zero_or_negative_quote_price_is_refused_after_the_quote_with_no_post(
+    client: Client, http: HttpMock, name: str, field: str, price: str
+):
+    answer_listing(http)
+    answer_instrument(http)
+    answer_quote(http, **{field.removesuffix("_price"): price})
+
+    with pytest.raises(ValueError, match=r"^no usable quote price") as raised:
+        place(client, name)
+
+    assert str(raised.value) == (
+        f"no usable quote price was returned: {field} for {SYMBOL!r} is {price}"
+    )
+    assert requests(http) == [LISTING_REQUEST, instrument_request(), quote_request()]
+    assert posts(http) == []
+
+
+@pytest.mark.parametrize(
+    ("name", "field"),
+    [
+        ("order_buy_fractional_by_price", "ask_price"),
+        ("order_sell_fractional_by_price", "bid_price"),
+    ],
+)
+def test_an_absent_quote_price_raises_the_lookups_error_with_no_post(
+    client: Client, http: HttpMock, name: str, field: str
+):
+    answer_listing(http)
+    answer_instrument(http)
+    answer_quote(http, **{field.removesuffix("_price"): None})
+
+    with pytest.raises(IncompleteResponseError) as raised:
+        place(client, name)
+
+    assert raised.value.field == field
+    assert posts(http) == []
+
+
+def test_a_by_dollar_sell_robinhood_refuses_raises_its_status_and_body_after_one_post(
+    client: Client, http: HttpMock
+):
+    refusal = {"non_field_errors": ["synthetic: not enough shares"]}
+    answer_listing(http)
+    answer_instrument(http)
+    answer_quote(http)
+    answer_post(http, status=400, json=refusal)
+
+    with pytest.raises(RequestRefusedError) as raised:
+        place(client, "order_sell_fractional_by_price")
+
+    assert (raised.value.status, raised.value.body) == (400, refusal)
+    assert requests(http) == PLACEMENT_REQUESTS
+
+
+# Computed prices
+
+MARKET_BUYS: list[tuple[str, dict[str, object]]] = [
+    ("order_buy_market", {}),
+    ("order_buy_fractional_by_quantity", {}),
+    ("order_buy_fractional_by_price", {}),
+    ("order", {"side": "buy"}),
+]
+
+
+@pytest.mark.parametrize(("name", "extra"), MARKET_BUYS, ids=[n for n, _ in MARKET_BUYS])
+@pytest.mark.parametrize(
+    ("ask", "tick", "collar"),
+    [
+        ("0.381234", None, "0.3813"),
+        ("10.005", None, "10.01"),
+        ("0.99995", None, "1.00"),
+        ("0.38", None, "0.3800"),
+        ("10.01", "0.05", "10.05"),
+    ],
+)
+def test_a_market_buys_collar_is_the_ask_rounded_up_to_its_increment(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    client: Client,
+    http: HttpMock,
+    name: str,
+    extra: dict[str, object],
+    ask: str,
+    tick: str | None,
+    collar: str,
+):
+    answer_placement(http, tick=tick, ask=ask)
+
+    place(client, name, **extra)
+
+    assert posted(http)["price"] == collar
+
+
+@pytest.mark.parametrize(
+    ("name", "extra", "sell"),
+    [
+        ("order_buy_trailing_stop", {}, False),
+        ("order_sell_trailing_stop", {}, True),
+        ("order_trailing_stop", {"side": "buy"}, False),
+        ("order_trailing_stop", {"side": "sell"}, True),
+    ],
+)
+@pytest.mark.parametrize(
+    ("last", "tick", "sell_stop", "buy_stop", "buy_limit"),
+    [
+        ("0.3811", None, "0.1906", "0.5716", "0.6002"),
+        ("10.03", "0.05", "5.05", "15.00", "15.75"),
+    ],
+)
+def test_a_trailing_stops_prices_are_rounded_toward_the_market(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    client: Client,
+    http: HttpMock,
+    name: str,
+    extra: dict[str, object],
+    sell: bool,
+    last: str,
+    tick: str | None,
+    sell_stop: str,
+    buy_stop: str,
+    buy_limit: str,
+):
+    answer_placement(http, tick=tick, last=last)
+
+    place(client, name, trail_amount="50", **extra)
+
+    body = posted(http)
+    if sell:
+        assert body["stop_price"] == sell_stop
+        assert "price" not in body
+    else:
+        assert (body["stop_price"], body["price"]) == (buy_stop, buy_limit)
+
+
+@pytest.mark.parametrize("call", [c for c in CALLS if "trailing" not in c[0]], ids=call_ids)
+def test_the_quote_fields_are_on_their_band_rounded_to_the_nearest_half_up(
+    client: Client, http: HttpMock, call: Call
+):
+    answer_placement(http, ask="0.381250", bid="0.381249")
+
+    place(client, call[0])
+
+    body = posted(http)
+    assert (body["ask_price"], body["bid_price"]) == ("0.3813", "0.3812")
+
+
+def test_the_quote_fields_ignore_the_tick(client: Client, http: HttpMock):
+    answer_placement(http, tick="0.05", ask="0.381250", bid="0.381249")
+
+    place(client, "order_buy_market")
+
+    body = posted(http)
+    assert (body["ask_price"], body["bid_price"], body["price"]) == ("0.3813", "0.3812", "0.4000")

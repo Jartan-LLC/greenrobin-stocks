@@ -1,0 +1,166 @@
+"""The history's fixtures, copied byte for byte from scrubbed captures of Robinhood's answers.
+
+The baseline's ``1 limit buy, penny, 50% below/005.json`` is copied as
+``placement_answer/001.json``, so the tree holds no spaces or commas. Each ``load`` parses
+the file afresh, so a case that edits its copy into a synthetic variant never changes
+another case's. Every variant keeps the captured shape and takes synthetic values only.
+"""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import httpx2
+
+from tests.conftest import HttpMock
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+API = "https://api.robinhood.com"
+ORDERS_URL = f"{API}/orders/"
+INSTRUMENTS_URL = f"{API}/instruments/"
+# Two synthetic account numbers.
+ACCOUNT_1 = "900000001"
+ACCOUNT_2 = "900000002"
+
+EMPTY_PAGE: dict[str, Any] = {"next": None, "previous": None, "results": []}
+
+
+def load(name: str, n: int = 1) -> Any:
+    """Parse fixture ``n`` of ``name``, a new object on every call."""
+    return json.loads((FIXTURES / name / f"{n:03}.json").read_text(encoding="utf-8"))
+
+
+def first_page() -> dict[str, Any]:
+    """The committed first page of the orders list."""
+    return load("get_all_stock_orders", 1)
+
+
+def second_page() -> dict[str, Any]:
+    """The committed second, last page of the orders list."""
+    return load("get_all_stock_orders", 2)
+
+
+def all_orders() -> list[dict[str, Any]]:
+    """Both pages' orders, in list order."""
+    return first_page()["results"] + second_page()["results"]
+
+
+def first_order() -> dict[str, Any]:
+    """The committed first order of the list: filled, with one execution."""
+    return first_page()["results"][0]
+
+
+def one_order() -> dict[str, Any]:
+    """The committed one-order read."""
+    return load("get_stock_order_info")
+
+
+def instrument_page() -> dict[str, Any]:
+    """The committed ``instruments/?symbol=AAPL`` page."""
+    return load("get_instruments_by_symbols")
+
+
+def placement_answer() -> dict[str, Any]:
+    """The baseline's answer to a resting limit buy: ``unconfirmed``, ``cancel`` set."""
+    return load("placement_answer")
+
+
+# The link page 1 gives to page 2, read from the fixtures.
+PAGE_2_URL: str = first_page()["next"]
+# The made-up instrument two of the recorded orders are on.
+GOOGL_ID = "beefcafe-0000-4000-8000-000000000002"
+ONE_ORDER_URL = f"{ORDERS_URL}{one_order()['id']}/"
+
+
+def page(*orders: dict[str, Any], link: str | None = None) -> dict[str, Any]:
+    """A page of ``orders`` in the committed page shape."""
+    return {"next": link, "previous": None, "results": list(orders)}
+
+
+# Synthetic variants
+
+
+def quantity_one_order() -> dict[str, Any]:
+    """The first order with a quantity of exactly one share, as Robinhood writes it."""
+    order = first_order()
+    order["quantity"] = "1.00000000"
+    return order
+
+
+def unreadable_order() -> dict[str, Any]:
+    """The first order with an ``average_price`` that isn't a number."""
+    order = first_order()
+    order["average_price"] = "not-a-number"
+    return order
+
+
+def partly_filled_cancelled_order() -> dict[str, Any]:
+    """A committed cancelled order, given one fill before it was cancelled."""
+    order = next(o for o in second_page()["results"] if o["state"] == "cancelled")
+    execution = first_order()["executions"][0]
+    order["cumulative_quantity"] = execution["quantity"]
+    order["executions"] = [execution]
+    return order
+
+
+def unfilled_cancelled_order() -> dict[str, Any]:
+    """A committed cancelled order, with nothing filled."""
+    return next(o for o in first_page()["results"] if o["state"] == "cancelled")
+
+
+def cancellable_order() -> dict[str, Any]:
+    """The first order, with a ``cancel`` URL set as Robinhood sets one."""
+    order = first_order()
+    order["cancel"] = f"{ORDERS_URL}{order['id']}/cancel/"
+    return order
+
+
+def googl_page() -> dict[str, Any]:
+    """The recorded page retold as ``GOOGL``'s, the instrument of ``GOOGL_ID``."""
+    found = instrument_page()
+    found["results"][0].update(
+        id=GOOGL_ID,
+        url=f"{INSTRUMENTS_URL}{GOOGL_ID}/",
+        quote=f"{API}/quotes/GOOGL/",
+        fundamentals=f"{API}/fundamentals/GOOGL/",
+        splits=f"{INSTRUMENTS_URL}{GOOGL_ID}/splits/",
+        symbol="GOOGL",
+        simple_name="Alphabet",
+        name="Alphabet Inc.",
+        bloomberg_unique="XX0000000000000002",
+        tradable_chain_id="beefcafe-0000-4000-8001-000000000002",
+    )
+    return found
+
+
+def instrument_page_without_id() -> dict[str, Any]:
+    """The committed instrument page, its record without an ``id``."""
+    found = instrument_page()
+    del found["results"][0]["id"]
+    return found
+
+
+# Registering replies and reading requests
+
+
+def register_list(http: HttpMock, query: dict[str, str] | None = None) -> None:
+    """Answer the committed two-page list: page 1 at ``query`` (none by default), then page 2."""
+    http.get(ORDERS_URL, query=query or {}, json=first_page())
+    http.get(PAGE_2_URL, json=second_page())
+
+
+def requests(http: HttpMock) -> list[tuple[str, str, dict[str, str]]]:
+    """Each request sent, in order: its method, URL without the query, and query."""
+    return [_request(call.request.method, call.request.url) for call in http.calls]
+
+
+def _request(method: str, url: httpx2.URL) -> tuple[str, str, dict[str, str]]:
+    return method, f"{url.scheme}://{url.host}{url.path}", dict(url.params)
+
+
+# The two page requests of the committed list, with no filter.
+LIST_REQUESTS: list[tuple[str, str, dict[str, str]]] = [
+    ("GET", ORDERS_URL, {}),
+    _request("GET", httpx2.URL(PAGE_2_URL)),
+]
