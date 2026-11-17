@@ -1,0 +1,29 @@
+{
+  "id": "facade01-0000-4000-8000-000000000001",
+  "verification_method": "xxxxxxxxxxxxxx",
+  "bank_account_number": "1222",
+  "bank_account_nickname": "xxxxxxxxxxxxxxx",
+  "verified": true,
+  "state": "approved",
+  "first_created_at": "2026-01-02T03:04:05.000000-04:00",
+  "document_request": null,
+  "url": "https://api.robinhood.com/ach/relationships/facade01-0000-4000-8000-000000000001/",
+  "withdrawal_limit": null,
+  "initial_deposit": "0.00",
+  "account": "https://api.robinhood.com/accounts/xxxx/",
+  "unlink": "https://api.robinhood.com/ach/relationships/facade01-0000-4000-8000-000000000001/unlink/",
+  "verify_micro_deposits": null,
+  "unlinked_at": null,
+  "available_payment_rails": {
+    "is_rtp_eligible": true,
+    "is_rfp_eligible": false
+  },
+  "has_outgoing_wire_details": false,
+  "created_at": "2026-01-02T03:04:05.000000-04:00",
+  "bank_account_type": "xxxxxxx",
+  "bank_routing_number": "122222222",
+  "wire_routing_number": null,
+  "bank_account_holder_name": "xxxxxxxxxxxxxxx",
+  "source_type": "customer_initiated",
+  "verification_workflow_id": null
+}

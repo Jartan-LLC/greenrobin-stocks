@@ -11,6 +11,7 @@ from decimal import Decimal
 
 from greenrobin_stocks._models.base import (
     Model,
+    boolean_field,
     id_field,
     number_field,
     text_field,
@@ -57,9 +58,25 @@ class BankAccount(Model):
         account: The URL of the brokerage account the bank account is linked to.
         state: The relationship's state, as text.
         unlinked_at: When it was unlinked, a timezone-aware ``datetime``.
+        unlink: The URL that unlinks it, as text.
+        verification_method: How the bank account was verified, as text.
+        bank_account_nickname: The bank account's nickname, as text.
+        bank_account_number: The bank account's number as Robinhood sends it, as text, so
+            a leading zero is kept.
+        bank_account_type: The bank account's type, as text.
+        bank_account_holder_name: The name of the bank account's holder, as text.
+        bank_routing_number: The bank's routing number, as text, so a leading zero is
+            kept.
+        source_type: Where the link came from, as text.
+        verified: Whether the bank account is verified, true or false.
+        has_outgoing_wire_details: Whether it holds details for outgoing wires, true or
+            false.
+        initial_deposit: The deposit made when it was linked, a decimal number (an exact
+            ``Decimal``).
+        created_at: When it was linked, a timezone-aware ``datetime``.
+        first_created_at: When it was first linked, a timezone-aware ``datetime``.
 
-    Every other field Robinhood sends is in ``raw``. CAP-008's bank-account reads add
-    fields to it.
+    Every other field Robinhood sends is in ``raw``.
     """
 
     id: str | None = id_field()
@@ -67,6 +84,19 @@ class BankAccount(Model):
     account: str | None = text_field()
     state: str | None = text_field()
     unlinked_at: datetime | None = timestamp_field()
+    unlink: str | None = text_field()
+    verification_method: str | None = text_field()
+    bank_account_nickname: str | None = text_field()
+    bank_account_number: str | None = text_field()
+    bank_account_type: str | None = text_field()
+    bank_account_holder_name: str | None = text_field()
+    bank_routing_number: str | None = text_field()
+    source_type: str | None = text_field()
+    verified: bool | None = boolean_field()
+    has_outgoing_wire_details: bool | None = boolean_field()
+    initial_deposit: Decimal | None = number_field()
+    created_at: datetime | None = timestamp_field()
+    first_created_at: datetime | None = timestamp_field()
 
 
 def check_bank_id(value: object) -> str:
