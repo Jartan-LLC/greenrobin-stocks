@@ -1,0 +1,259 @@
+{
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "campaign": "xxxxxxx",
+      "created_at": "2026-01-02T03:04:05.000000+00:00",
+      "direction": "from",
+      "experiment": "xxxxxxxxxxx",
+      "id": "facade10-0000-4000-8000-000000000001",
+      "reward": {
+        "cash": null,
+        "stocks": [
+          {
+            "instrument_url": "https://api.robinhood.com/instruments/beefcafe-0000-4000-8000-000000000032/",
+            "instrument_uuid": "beefcafe-0000-4000-8000-000000000032",
+            "symbol": "xxxx",
+            "quantity": 1.0,
+            "cost_basis": "1.40000",
+            "state": "granted",
+            "state_description": "xxxxxxxx",
+            "claimable": false,
+            "uuid": "facade11-0000-4000-8000-000000000004",
+            "random": true,
+            "received_at": "2026-01-02T03:04:05.000000+00:00"
+          }
+        ]
+      },
+      "state": "received",
+      "state_description": null,
+      "updated_at": "2026-01-02T03:04:05.000000+00:00",
+      "remind_url": null,
+      "url": "http://api.robinhood.com/stonksgiving/referral/facade10-0000-4000-8000-000000000001/",
+      "other_user": {
+        "first_name": "xxxxxx",
+        "last_initial": "x"
+      },
+      "can_remind": false,
+      "to_state_received_at": "2026-01-02T03:04:05.000000+00:00"
+    },
+    {
+      "campaign": "xxxxxxx",
+      "created_at": "2026-01-02T03:04:05.000000+00:00",
+      "direction": "from",
+      "experiment": "xxxxxxxxxxx",
+      "id": "facade10-0000-4000-8000-000000000004",
+      "reward": {
+        "cash": null,
+        "stocks": [
+          {
+            "instrument_url": "https://api.robinhood.com/instruments/beefcafe-0000-4000-8000-000000000033/",
+            "instrument_uuid": "beefcafe-0000-4000-8000-000000000033",
+            "symbol": "xxxx",
+            "quantity": 1.0,
+            "cost_basis": "1.04689",
+            "state": "granted",
+            "state_description": "xxxxxxxx",
+            "claimable": false,
+            "uuid": "facade11-0000-4000-8000-000000000002",
+            "random": true,
+            "received_at": "2026-01-02T03:04:05.000000+00:00"
+          }
+        ]
+      },
+      "state": "received",
+      "state_description": null,
+      "updated_at": "2026-01-02T03:04:05.000000+00:00",
+      "remind_url": null,
+      "url": "http://api.robinhood.com/stonksgiving/referral/facade10-0000-4000-8000-000000000004/",
+      "other_user": {
+        "first_name": "xxxx",
+        "last_initial": "x"
+      },
+      "can_remind": false,
+      "to_state_received_at": "2026-01-02T03:04:05.000000+00:00"
+    },
+    {
+      "campaign": "xxxxxxx",
+      "created_at": "2026-01-02T03:04:05.000000+00:00",
+      "direction": "from",
+      "experiment": "xxxxxxxxxxx",
+      "id": "facade10-0000-4000-8000-000000000002",
+      "reward": {
+        "cash": null,
+        "stocks": [
+          {
+            "instrument_url": "https://api.robinhood.com/instruments/beefcafe-0000-4000-8000-000000000002/",
+            "instrument_uuid": "beefcafe-0000-4000-8000-000000000002",
+            "symbol": "xxxx",
+            "quantity": 1.0,
+            "cost_basis": "1.73910",
+            "state": "granted",
+            "state_description": "xxxxxxxx",
+            "claimable": false,
+            "uuid": "facade11-0000-4000-8000-000000000003",
+            "random": true,
+            "received_at": "2026-01-02T03:04:05.000000+00:00"
+          }
+        ]
+      },
+      "state": "received",
+      "state_description": null,
+      "updated_at": "2026-01-02T03:04:05.000000+00:00",
+      "remind_url": null,
+      "url": "http://api.robinhood.com/stonksgiving/referral/facade10-0000-4000-8000-000000000002/",
+      "other_user": {
+        "first_name": "xxxxxx",
+        "last_initial": "x"
+      },
+      "can_remind": false,
+      "to_state_received_at": "2026-01-02T03:04:05.000000+00:00"
+    },
+    {
+      "campaign": "xxxxxxx",
+      "created_at": "2026-01-02T03:04:05.000000+00:00",
+      "direction": "from",
+      "experiment": "xxxxxxxxxxx",
+      "id": "facade10-0000-4000-8000-000000000007",
+      "reward": {
+        "cash": null,
+        "stocks": [
+          {
+            "instrument_url": null,
+            "instrument_uuid": null,
+            "symbol": null,
+            "quantity": 1.0,
+            "cost_basis": null,
+            "state": "pending",
+            "state_description": "xxxxxxx",
+            "claimable": false,
+            "uuid": null,
+            "random": true,
+            "received_at": null
+          }
+        ]
+      },
+      "state": "pending",
+      "state_description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "updated_at": "2026-01-02T03:04:05.000000+00:00",
+      "remind_url": "http://api.robinhood.com/stonksgiving/referral/facade10-0000-4000-8000-000000000007/remind/",
+      "url": "http://api.robinhood.com/stonksgiving/referral/facade10-0000-4000-8000-000000000007/",
+      "other_user": {
+        "first_name": "xxxxxxx",
+        "last_initial": "x"
+      },
+      "can_remind": true,
+      "to_state_received_at": null
+    },
+    {
+      "campaign": "xxxxxxx",
+      "created_at": "2026-01-02T03:04:05.000000+00:00",
+      "direction": "from",
+      "experiment": "xxxxxxxxxxx",
+      "id": "facade10-0000-4000-8000-000000000003",
+      "reward": {
+        "cash": null,
+        "stocks": [
+          {
+            "instrument_url": null,
+            "instrument_uuid": null,
+            "symbol": null,
+            "quantity": 1.0,
+            "cost_basis": null,
+            "state": "pending",
+            "state_description": "xxxxxxx",
+            "claimable": false,
+            "uuid": null,
+            "random": true,
+            "received_at": null
+          }
+        ]
+      },
+      "state": "pending",
+      "state_description": "xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "updated_at": "2026-01-02T03:04:05.000000+00:00",
+      "remind_url": "http://api.robinhood.com/stonksgiving/referral/facade10-0000-4000-8000-000000000003/remind/",
+      "url": "http://api.robinhood.com/stonksgiving/referral/facade10-0000-4000-8000-000000000003/",
+      "other_user": {
+        "first_name": "xxxxxxx",
+        "last_initial": "x"
+      },
+      "can_remind": true,
+      "to_state_received_at": null
+    },
+    {
+      "campaign": "xxxxxxx",
+      "created_at": "2026-01-02T03:04:05.000000+00:00",
+      "direction": "from",
+      "experiment": "xxxxxxxxxxx",
+      "id": "facade10-0000-4000-8000-000000000006",
+      "reward": {
+        "cash": null,
+        "stocks": [
+          {
+            "instrument_url": "https://api.robinhood.com/instruments/beefcafe-0000-4000-8000-000000000002/",
+            "instrument_uuid": "beefcafe-0000-4000-8000-000000000002",
+            "symbol": "xxxx",
+            "quantity": 1.0,
+            "cost_basis": "1.73910",
+            "state": "granted",
+            "state_description": "xxxxxxxx",
+            "claimable": false,
+            "uuid": "facade11-0000-4000-8000-000000000001",
+            "random": true,
+            "received_at": "2026-01-02T03:04:05.000000+00:00"
+          }
+        ]
+      },
+      "state": "received",
+      "state_description": null,
+      "updated_at": "2026-01-02T03:04:05.000000+00:00",
+      "remind_url": null,
+      "url": "http://api.robinhood.com/stonksgiving/referral/facade10-0000-4000-8000-000000000006/",
+      "other_user": {
+        "first_name": "xxxxx",
+        "last_initial": "x"
+      },
+      "can_remind": false,
+      "to_state_received_at": "2026-01-02T03:04:05.000000+00:00"
+    },
+    {
+      "campaign": "xxxxxxx",
+      "created_at": "2026-01-02T03:04:05.000000+00:00",
+      "direction": "to",
+      "experiment": "xxxxxxxxxxx",
+      "id": "facade10-0000-4000-8000-000000000005",
+      "reward": {
+        "cash": null,
+        "stocks": [
+          {
+            "instrument_url": "https://api.robinhood.com/instruments/beefcafe-0000-4000-8000-000000000002/",
+            "instrument_uuid": "beefcafe-0000-4000-8000-000000000002",
+            "symbol": "xxxx",
+            "quantity": 1.0,
+            "cost_basis": "1.73910",
+            "state": "granted",
+            "state_description": "xxxxxxxx",
+            "claimable": false,
+            "uuid": "facade11-0000-4000-8000-000000000005",
+            "random": true,
+            "received_at": "2026-01-02T03:04:05.000000+00:00"
+          }
+        ]
+      },
+      "state": "received",
+      "state_description": null,
+      "updated_at": "2026-01-02T03:04:05.000000+00:00",
+      "remind_url": null,
+      "url": "http://api.robinhood.com/stonksgiving/referral/facade10-0000-4000-8000-000000000005/",
+      "other_user": {
+        "first_name": "xxxxxxxxx",
+        "last_initial": "x"
+      },
+      "can_remind": false,
+      "to_state_received_at": "2026-01-02T03:04:05.000000+00:00"
+    }
+  ],
+  "count": 1
+}

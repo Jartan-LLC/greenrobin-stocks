@@ -1,0 +1,22 @@
+{
+  "results": [
+    {
+      "id": "facade09-0000-4000-8000-000000000002",
+      "identifier": "facade0a-0000-4000-8000-000000000001",
+      "token": "1X1X11X1X1X1X11X11X111XXXXX1111XXXXXX1111XXX1111XX1111XXX1X111X1",
+      "type": "ios_release",
+      "url": "https://api.robinhood.com/notifications/devices/facade09-0000-4000-8000-000000000002/",
+      "arn": "XXX:XXX:XXX:XX-XXXX-1:111111111111:XXXXXXXX/XXXX/XXXXXXXXXXXXXXXX/X11111X1-1111-1X1X-X111-1111X1111X1X"
+    },
+    {
+      "id": "facade09-0000-4000-8000-000000000001",
+      "identifier": "facade0a-0000-4000-8000-000000000002",
+      "token": "11XX1X1X1XXX111X111XX111XXXX1111X1X11111XXX11X1X111XX1111X111X1X",
+      "type": "ios_release",
+      "url": "https://api.robinhood.com/notifications/devices/facade09-0000-4000-8000-000000000001/",
+      "arn": "XXX:XXX:XXX:XX-XXXX-1:111111111111:XXXXXXXX/XXXX/XXXXXXXXXXXXXXXX/X11111X1-1XX1-1111-XX1X-XX111X1XX111"
+    }
+  ],
+  "previous": "",
+  "next": ""
+}
