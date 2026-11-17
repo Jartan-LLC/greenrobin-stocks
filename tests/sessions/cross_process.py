@@ -9,8 +9,10 @@ unexpected and answered 404, so a login, verification or approval request shows 
 
 Overlap is shown, not hoped for: the first refresh waits until ``hold_for`` requests were
 answered 401 and ``hold_arrivals`` sharers called ``arrive`` (``arrive_on_renew`` makes each
-renewal call it; a sharer calling ``login()`` calls it as it starts), bounded by
-``HOLD_SECONDS``; ``Counts.hold_timed_out`` says whether it had to give up.
+renewal call it), and after ``hold_checks(count)`` each stored-session check waits until
+``count`` checks have arrived, so every sharer calling ``login()`` has loaded the file before any check is
+answered. Each hold is bounded by ``HOLD_SECONDS``; ``Counts.hold_timed_out`` says whether
+one had to give up.
 
 In-process tests use ``handle`` (a ``MockTransport`` handler for a ``Client``) or
 ``handle_async`` (for an ``AsyncClient``, waiting on the event loop instead of blocking it).
@@ -84,16 +86,18 @@ class Counts:
         refused: Refreshes it refused.
         logins: Token requests that weren't a refresh grant.
         unauthorized: Requests it answered 401.
+        checks_refused: Stored-session checks it answered 401.
         unexpected: Every other request, as ``METHOD URL``.
         sample_authorizations: The ``Authorization`` of each sample GET, in order.
         issued: Every pair it accepted, the initial one first.
-        hold_timed_out: Whether the first refresh gave up waiting for the other sharers.
+        hold_timed_out: Whether a hold gave up waiting for the other sharers.
     """
 
     refreshes: int
     refused: int
     logins: int
     unauthorized: int
+    checks_refused: int
     unexpected: tuple[str, ...]
     sample_authorizations: tuple[str | None, ...]
     issued: tuple[Pair, ...]
@@ -128,6 +132,8 @@ class TokenEndpoint:
         self._refusing = refusing
         self._hold_for = hold_for
         self._hold_arrivals = hold_arrivals
+        self._hold_checks = 0
+        self._checks = 0
         self._held = False
         self._hold_timed_out = False
         self._expires_in = answer_expires_in
@@ -136,6 +142,7 @@ class TokenEndpoint:
         self._refused = 0
         self._logins = 0
         self._unauthorized = 0
+        self._checks_refused = 0
         self._unexpected: list[str] = []
         self._sample_authorizations: list[str | None] = []
         self._issued: list[Pair] = [INITIAL_PAIR]
@@ -159,6 +166,8 @@ class TokenEndpoint:
                 self._logins += 1
             return 400, {"detail": "synthetic: this endpoint answers refreshes only"}
         if method == "GET" and path in (wire.CHECK_URL, SAMPLE_URL):
+            if path == wire.CHECK_URL and may_wait:
+                self._hold_check()
             if not self._accepts(authorization, sample=path == SAMPLE_URL):
                 return 401, REFUSED_TOKEN
             return 200, SAMPLE_ANSWER if path == SAMPLE_URL else CHECK_ANSWER
@@ -171,14 +180,25 @@ class TokenEndpoint:
         return self._answer(request, may_wait=True)
 
     async def handle_async(self, request: httpx2.Request) -> httpx2.Response:
-        """Answer ``request`` as ``handle`` does; a refresh waits for the hold off the loop."""
+        """Answer ``request`` as ``handle`` does; a held request waits off the loop."""
         if request.method == "POST" and str(request.url) == wire.TOKEN_URL:
             await asyncio.to_thread(self._wait_ready)
+        if request.method == "GET" and str(request.url).split("?", 1)[0] == wire.CHECK_URL:
+            await asyncio.to_thread(self._hold_check)
         return self._answer(request, may_wait=False)
 
     def _wait_ready(self) -> None:
         with self._condition:
             self._condition.wait_for(self._ready, HOLD_SECONDS)
+
+    def _hold_check(self) -> None:
+        with self._condition:
+            self._checks += 1
+            self._condition.notify_all()
+            if not self._condition.wait_for(
+                lambda: self._checks >= self._hold_checks, HOLD_SECONDS
+            ):
+                self._hold_timed_out = True
 
     def _answer(self, request: httpx2.Request, *, may_wait: bool) -> httpx2.Response:
         status, body = self._exchange(
@@ -206,6 +226,11 @@ class TokenEndpoint:
         with self._condition:
             self._access = None
 
+    def hold_checks(self, count: int) -> None:
+        """Answer each stored-session check only once ``count`` checks have arrived."""
+        with self._condition:
+            self._hold_checks = count
+
     def set_refusing(self, refusing: bool) -> None:
         """Refuse every refresh, or go back to rotating."""
         with self._condition:
@@ -219,6 +244,7 @@ class TokenEndpoint:
                 refused=self._refused,
                 logins=self._logins,
                 unauthorized=self._unauthorized,
+                checks_refused=self._checks_refused,
                 unexpected=tuple(self._unexpected),
                 sample_authorizations=tuple(self._sample_authorizations),
                 issued=tuple(self._issued),
@@ -235,6 +261,8 @@ class TokenEndpoint:
             if self._access is not None and authorization == bearer(self._access):
                 return True
             self._unauthorized += 1
+            if not sample:
+                self._checks_refused += 1
             self._condition.notify_all()
             return False
 
@@ -243,7 +271,7 @@ class TokenEndpoint:
             if not self._held:
                 self._held = True
                 waited = self._condition.wait_for(self._ready, HOLD_SECONDS if may_wait else 0)
-                self._hold_timed_out = not waited
+                self._hold_timed_out |= not waited
             if self._refusing or refresh_token != self._refresh:
                 self._refused += 1
                 return 400, {"error": "invalid_grant"}
@@ -288,12 +316,12 @@ class EndpointProxy(Protocol):
         """Answer one request: its status and JSON body."""
         ...
 
-    def arrive(self) -> None:
-        """Count one sharer that started, for the hold."""
-        ...
-
     def expire(self) -> None:
         """Refuse the current access token from now on."""
+        ...
+
+    def hold_checks(self, count: int) -> None:
+        """Answer each stored-session check only once ``count`` checks have arrived."""
         ...
 
     def counts(self) -> Counts:
@@ -353,8 +381,8 @@ def run_sharer(
 
     The child waits on ``barrier`` twice, so the parent can change the endpoint between the
     two waits: in the ``"call"`` and ``"rotate"`` modes it first logs in from the stored
-    session; then it calls ``endpoint.arrive()`` and ``login()`` (``"login"``), makes one guarded call (``"call"``)
-    or ``ROTATIONS`` of them (``"rotate"``). It appends one ``SharerResult``.
+    session; then it calls ``login()`` (``"login"``), makes one guarded call (``"call"``) or
+    ``ROTATIONS`` of them (``"rotate"``). It appends one ``SharerResult``.
     """
     client = build_client(
         bound_clients(session_path=session_dir)[0],
@@ -364,23 +392,20 @@ def run_sharer(
     # A real clock: file-lock waits between processes go through the client's clock.
     set_clock(client._state, SystemClock())
     try:
-        results.append(_share(client, endpoint, barrier, mode))
+        results.append(_share(client, barrier, mode))
     except Exception as error:  # reported to the parent, which asserts on every outcome
         results.append(SharerResult(None, f"{type(error).__name__}: {error}", None))
     finally:
         cast("httpx2.Client", client._state.http).close()
 
 
-def _share(
-    client: GuardedClient, endpoint: EndpointProxy, barrier: threading.Barrier, mode: Mode
-) -> SharerResult:
+def _share(client: GuardedClient, barrier: threading.Barrier, mode: Mode) -> SharerResult:
     if mode != "login":
         client.login()
     barrier.wait(WAIT_SECONDS)
     barrier.wait(WAIT_SECONDS)
     outcome = "ok"
     if mode == "login":
-        endpoint.arrive()
         client.login()
     else:
         for _ in range(ROTATIONS if mode == "rotate" else 1):

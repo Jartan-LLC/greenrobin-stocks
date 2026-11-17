@@ -170,19 +170,22 @@ def test_spawned_processes_answered_401_rotate_the_shared_session_once(
 def test_spawned_processes_logging_in_on_a_refused_stored_session_rotate_once(
     manager: EndpointManager, run_sharers: RunSharers, session_file: Path
 ) -> None:
-    # GIVEN a stored session whose check is refused 401, the refresh held until every
-    # process has started its login
-    endpoint = remote_endpoint(manager, expired=True, hold_arrivals=PROCESSES)
+    # GIVEN a stored session whose check is refused 401, each check answered only once
+    # every process's check has arrived, so all loaded the old pair before any 401
+    endpoint = remote_endpoint(manager, expired=True)
+    endpoint.hold_checks(PROCESSES)
     write_session(session_file)
 
     # WHEN every process calls login() at about the same time
     results = run_sharers(endpoint, "login")
 
-    # THEN one refresh, no login, verification or approval request (a prompt would fail
-    # the child's login), and every client logged in from the stored session, new pair
+    # THEN every check was refused, yet one refresh, no login, verification or approval
+    # request (a prompt would fail the child's login), and every client logged in from the
+    # stored session with the new pair: each went from its refused check to the renewal
     counts = endpoint.counts()
     assert results == [SharerResult(NEW, "ok", "stored_session")] * PROCESSES
     assert not counts.hold_timed_out
+    assert counts.checks_refused == PROCESSES
     assert (counts.refreshes, counts.refused, counts.logins) == (1, 0, 0)
     assert counts.unexpected == ()
 

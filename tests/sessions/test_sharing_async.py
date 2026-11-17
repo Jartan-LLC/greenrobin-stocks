@@ -213,31 +213,29 @@ def test_a_refused_refresh_makes_every_concurrent_call_raise_after_one_refresh(
 def test_concurrent_async_logins_on_a_refused_stored_session_rotate_once(
     session_dir: Path, session_file: Path
 ) -> None:
-    # GIVEN a stored session whose check is refused 401, the refresh held until both
-    # clients have started their login
-    endpoint = TokenEndpoint(expired=True, hold_arrivals=2)
+    # GIVEN a stored session whose check is refused 401, each check answered only once
+    # both clients' checks have arrived, so both loaded the old pair before either 401
+    endpoint = TokenEndpoint(expired=True)
+    endpoint.hold_checks(2)
     write_session(session_file)
-
-    async def log_in(client: AsyncGuardedClient) -> None:
-        endpoint.arrive()
-        await client.login()
 
     async def body(clients: list[AsyncGuardedClient]) -> list[object]:
         # WHEN both call login() concurrently
-        logins = await asyncio.gather(*(log_in(client) for client in clients))
+        logins = await asyncio.gather(*(client.login() for client in clients))
         kinds = [(await client.get_login_state()).kind for client in clients]
         return [*logins, *kinds, *(await fetch_all(clients))]
 
     results = run_clients(endpoint, session_dir, 2, body)
 
-    # THEN one refresh, no login, verification or approval request, and both are logged in
-    # from the stored session with the new pair
+    # THEN both checks were refused, yet one refresh, no login, verification or approval
+    # request, and both are logged in from the stored session with the new pair
     counts = endpoint.counts()
     assert (
         results
         == [None, None, LoginKind.STORED_SESSION, LoginKind.STORED_SESSION] + [SAMPLE_ANSWER] * 2
     )
     assert not counts.hold_timed_out
+    assert counts.checks_refused == 2
     assert (counts.refreshes, counts.refused, counts.logins) == (1, 0, 0)
     assert counts.unexpected == ()
     assert counts.sample_authorizations == (NEW, NEW)

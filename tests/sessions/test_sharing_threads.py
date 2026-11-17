@@ -116,16 +116,6 @@ def run_together(calls: Sequence[Callable[[], object]]) -> list[object]:
     return results
 
 
-def logging_in(endpoint: TokenEndpoint, client: GuardedClient) -> Callable[[], None]:
-    """A call to ``client.login()`` that first tells the endpoint's hold it has started."""
-
-    def log_in() -> None:
-        endpoint.arrive()
-        client.login()
-
-    return log_in
-
-
 # AC-003-2: two Clients on two threads, each expired by its own clock
 
 
@@ -291,20 +281,23 @@ def test_a_client_with_a_dead_pair_uses_the_pair_another_sharer_saved(
 def test_concurrent_logins_on_a_refused_stored_session_rotate_once(
     make_client: MakeClient, session_file: Path
 ) -> None:
-    # GIVEN a stored session whose check is refused 401, the refresh held until both
-    # clients have started their login
-    endpoint = TokenEndpoint(expired=True, hold_arrivals=2)
+    # GIVEN a stored session whose check is refused 401, each check answered only once
+    # both clients' checks have arrived, so both loaded the old pair before either 401
+    endpoint = TokenEndpoint(expired=True)
+    endpoint.hold_checks(2)
     write_session(session_file)
     first, second = make_client(endpoint), make_client(endpoint)
 
     # WHEN both call login() at once
-    results = run_together([logging_in(endpoint, first), logging_in(endpoint, second)])
+    results = run_together([first.login, second.login])
 
-    # THEN one refresh, no login, verification or approval request (the prompts would
-    # fail the case), and both are logged in from the stored session with the new pair
+    # THEN both checks were refused, yet one refresh, no login, verification or approval
+    # request (the prompts would fail the case), and both are logged in from the stored
+    # session with the new pair: each went from its refused check to the renewal
     counts = endpoint.counts()
     assert results == [None, None]
     assert not counts.hold_timed_out
+    assert counts.checks_refused == 2
     assert (counts.refreshes, counts.refused, counts.logins) == (1, 0, 0)
     assert counts.unexpected == ()
     for client in (first, second):
