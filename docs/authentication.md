@@ -307,3 +307,47 @@ with the new pair and logs a WARNING naming the session file. The file still hol
 session, whose refresh token Robinhood no longer accepts, so the other clients sharing it will
 need a full login: their next renewal raises `FullLoginRequiredError`. The client that renewed
 saves the file again at its next renewal.
+
+## Refreshing from a scheduled job
+
+Renewal during use acts only when the client makes a call, so it can't save a session nobody
+uses for longer than the session lasts. The only way to keep such a session alive is to renew
+it on a schedule: a short script, run by a scheduled job, logs in from the session file and
+calls `refresh_token()`:
+
+```python
+import greenrobin_stocks
+
+with greenrobin_stocks.Client() as rh:
+    rh.login()
+    rh.refresh_token()
+```
+
+On an `AsyncClient`, the script is the same with `async with` and both calls awaited.
+
+The client uses the default session settings, so it reads the same session file as your other
+clients. `login()` with no username or password logs in from the stored session and asks for
+nothing. When the file holds no usable session, it goes on to a full login, which asks on the
+terminal for your username and password; a job with no one at the terminal can't complete it,
+so log in once yourself before you schedule the job.
+
+`refresh_token()` renews the session once and saves the new pair to the session file, however
+many clients, threads and processes share the file: when another sharer saved a new pair after
+the call started, the call takes that pair and sends nothing. It returns `None`; the new pair
+goes to the client and the file, not to you. Each renewal rotates the pair: Robinhood issues a
+new access token and refresh token, and the old refresh token stops working. So any other
+copy of the old tokens, a session file copied to another machine or kept in a backup, stops
+working too, and its next renewal raises `FullLoginRequiredError`.
+
+What it raises, and what to do:
+
+- `FullLoginRequiredError`: the session can't be renewed, for the reasons in
+  [Refreshing a stored session at login](#refreshing-a-stored-session-at-login). A person must
+  run `login()`, which may need approval in the Robinhood app. Until then, or until another
+  client sharing the file saves a new pair, each call raises it again without sending
+  anything. The job should alert that person.
+- `RetryLaterError`: Robinhood answered the refresh 429 or 503 and didn't act on it. The
+  session and its file are unchanged, so run the job again later.
+
+Scheduling the job is yours: a cron entry, a systemd timer or the Windows Task Scheduler. Run
+it more often than the session lasts.
