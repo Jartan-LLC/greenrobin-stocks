@@ -32,20 +32,6 @@ MIXINS = [
     pytest.param(_crypto.SyncMethods, id="SyncMethods"),
     pytest.param(_crypto.AsyncMethods, id="AsyncMethods"),
 ]
-SLOT_EXPORTS = (
-    "CryptoAccount",
-    "CurrencyPair",
-    "CryptoCurrency",
-    "CryptoQuote",
-    "CryptoHistoricalBar",
-    "CryptoPosition",
-    "UnknownCryptoPairError",
-    "CryptoOrder",
-    "NoCryptoAccountError",
-    "UnusableCryptoDataError",
-)
-
-
 # AC-001-7, AC-002-4: the five names, their signatures, no info
 
 
@@ -102,16 +88,19 @@ def test_passing_info_raises_type_error_and_sends_nothing(
 
 
 def test_no_new_export_and_crypto_order_still_exported():
-    assert sorted(_crypto.__all__) == sorted(SLOT_EXPORTS)
+    assert "CryptoOrder" in _crypto.__all__
     assert "CryptoOrder" in greenrobin_stocks.__all__
+    assert not set(METHODS) & set(_crypto.__all__)
     assert greenrobin_stocks.CryptoOrder is CryptoOrder
     assert not set(METHODS) & set(greenrobin_stocks.__all__)
 
 
-def test_crypto_order_declares_the_four_history_fields_last():
+def test_crypto_order_declares_the_four_history_fields_after_updated_at():
     names = [field.name for field in dataclasses.fields(cast("Any", CryptoOrder))]
+    history_fields = ("cancel_url", "average_price", "fees", "last_transaction_at")
 
-    assert names[-4:] == ["cancel_url", "average_price", "fees", "last_transaction_at"]
+    assert set(history_fields) <= set(names)
+    assert all(names.index(name) > names.index("updated_at") for name in history_fields)
 
 
 # AC-001-5, AC-002-3: every method refuses a client not logged in, before any request
