@@ -1,12 +1,24 @@
-"""Batched assembly: a list answer matched to the values sent, one entry per value."""
+"""Batched assembly: a list answer matched to the values sent, one entry per value.
+
+Also the batched symbol read, one ``?symbols=`` request whose answer is assembled so.
+"""
 
 from collections.abc import Callable, Mapping
+from types import MappingProxyType
 from typing import Any, TypeVar, cast
 
-from greenrobin_stocks._market_data._lookups.vocabulary import IncompleteResponseError
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._market_data._lookups.vocabulary import (
+    IncompleteResponseError,
+    UnknownSymbol,
+)
+from greenrobin_stocks._request import RequestRefusedError, request
 
 _T = TypeVar("_T")
 _M = TypeVar("_M")
+
+_BAD_REQUEST = 400
+_NO_PARAMS: Mapping[str, str] = MappingProxyType({})
 
 
 def assemble(  # noqa: PLR0913 -- the CONTRACT's parameters, plus the error's field
@@ -52,3 +64,64 @@ def assemble(  # noqa: PLR0913 -- the CONTRACT's parameters, plus the error's fi
             raise IncompleteResponseError(field)
         matched[value] = record
     return [build(matched[value]) if value in matched else missing(value) for value in sent]
+
+
+def read_by_symbols(  # noqa: PLR0913 -- the CONTRACT's parameters, plus the field and params
+    state: ClientState,
+    url: str,
+    symbols: list[str],
+    *,
+    key: Callable[[Mapping[str, Any]], str | None],
+    build: Callable[[Mapping[str, Any]], _T],
+    field: str = "symbol",
+    params: Mapping[str, str] = _NO_PARAMS,
+) -> Routine[list[_T | UnknownSymbol]]:
+    """Read several symbols with one ``GET <url>?symbols=``, each answered in place.
+
+    Robinhood answers a ``results`` list with a ``null`` item for a symbol it has no record
+    of, or, when every symbol sent is inactive, a 400 whose body is exactly
+    ``{"inactive_instruments": [...]}``; both are read as ``UnknownSymbol`` entries.
+
+    Args:
+        state: The client's state.
+        url: The batched endpoint.
+        symbols: The distinct symbols to send, normalized.
+        key: Maps a result item to the symbol it answers, or ``None`` when it names none.
+        build: Turns a matched item into its record.
+        field: The item field ``key`` reads, named when an item doesn't match.
+        params: Query entries sent beside ``symbols``.
+
+    Returns:
+        One entry per symbol, in order: its record, or ``UnknownSymbol``. ``[]`` with no
+        request for no symbols.
+
+    Raises:
+        IncompleteResponseError: The answer isn't an object, or its ``results`` don't match
+            the symbols one to one (as ``assemble`` raises it).
+        RequestFailedError: Any other request failure, a 400 with another body included.
+    """
+    if not symbols:
+        return []
+    try:
+        answer = yield from request(
+            state, "GET", url, params={"symbols": ",".join(symbols), **params}
+        )
+    except RequestRefusedError as error:
+        if not _reports_inactive(error):
+            raise
+        return [UnknownSymbol(symbol) for symbol in symbols]
+    if not isinstance(answer, dict):
+        raise IncompleteResponseError("results")
+    return assemble(
+        symbols, answer.get("results"), key=key, build=build, missing=UnknownSymbol, field=field
+    )
+
+
+def _reports_inactive(error: RequestRefusedError) -> bool:
+    body = error.body
+    if error.status != _BAD_REQUEST or not isinstance(body, dict):
+        return False
+    report = cast("dict[str, object]", body)
+    return list(report) == ["inactive_instruments"] and isinstance(
+        report["inactive_instruments"], list
+    )

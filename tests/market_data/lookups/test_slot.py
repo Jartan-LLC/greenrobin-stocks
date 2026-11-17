@@ -25,7 +25,7 @@ pytestmark = pytest.mark.unit
 
 SUBPACKAGES = (_lookups, _company, _markets)
 SLOT_DIR = Path(_market_data.__file__).parent
-# The package-private names of the CONTRACT that Task 1 defines.
+# The package-private names of the CONTRACT.
 PRIVATE_NAMES = (
     "NotFound",
     "InstrumentRef",
@@ -40,8 +40,24 @@ PRIVATE_NAMES = (
     "instrument_id_for_symbol",
     "instruments_for_urls",
     "instruments_for_ids",
+    "read_by_symbols",
+    "instrument_refs_for_symbols",
+    "quotes_for_symbols",
+    "quote_for_symbol",
+    "quotes_for_ids",
+    "latest_price_for_symbol",
+    "select_price",
 )
-EXPORTS = ("StockInstrument", "UnknownSymbol", "UnknownSymbolError", "IncompleteResponseError")
+EXPORTS = (
+    "StockInstrument",
+    "StockQuote",
+    "Pricebook",
+    "PricebookLevel",
+    "PricebookPrice",
+    "UnknownSymbol",
+    "UnknownSymbolError",
+    "IncompleteResponseError",
+)
 
 
 # The slot's shape

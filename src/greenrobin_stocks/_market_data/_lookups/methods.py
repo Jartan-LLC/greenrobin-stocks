@@ -1,5 +1,8 @@
 """The lookup methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine."""
 
+from decimal import Decimal
+from typing import Literal
+
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._market_data._lookups.instruments import (
     instrument_by_url,
@@ -9,7 +12,15 @@ from greenrobin_stocks._market_data._lookups.instruments import (
     search_instruments,
     symbol_by_url,
 )
-from greenrobin_stocks._market_data._lookups.models import StockInstrument
+from greenrobin_stocks._market_data._lookups.models import Pricebook, StockInstrument, StockQuote
+from greenrobin_stocks._market_data._lookups.quotes import (
+    latest_prices,
+    pricebook_by_id,
+    pricebook_by_symbol,
+    quotes_for_symbols,
+    stock_quote_by_id,
+    stock_quote_by_symbol,
+)
 from greenrobin_stocks._market_data._lookups.vocabulary import Symbols, UnknownSymbol
 
 
@@ -125,6 +136,145 @@ class SyncMethods(SyncCore):
         """
         return self._run(search_instruments(self._state, query))
 
+    def get_quotes(self, input_symbols: Symbols) -> list[StockQuote | UnknownSymbol]:
+        """Read the quotes of several symbols, with one request.
+
+        Each symbol is trimmed and upper-cased, and sent once. Quotes are matched to the
+        symbols by their ``symbol``, never by position. Nothing is remembered: every call
+        asks Robinhood.
+
+        Args:
+            input_symbols: One ticker, or an iterable of tickers.
+
+        Returns:
+            One entry per distinct symbol, in the order first asked: its quote, or
+            ``UnknownSymbol`` when Robinhood has no quote for it (inactive or unknown).
+            ``[]`` for no symbols.
+
+        Raises:
+            TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
+            ValueError: A symbol is empty after trimming; nothing is sent.
+            IncompleteResponseError: The quotes don't match the symbols one to one.
+            RequestFailedError: The request failed, a 400 other than Robinhood's report of
+                inactive instruments included.
+        """
+        return self._run(quotes_for_symbols(self._state, input_symbols))
+
+    def get_stock_quote_by_id(self, stock_id: str) -> StockQuote:
+        """Read one stock's quote by its instrument id, with one request.
+
+        Args:
+            stock_id: The instrument id, 8-4-4-4-12 hexadecimal digits in either case.
+
+        Returns:
+            The quote.
+
+        Raises:
+            TypeError: ``stock_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``stock_id`` isn't an instrument id; nothing is sent.
+            RequestFailedError: The request failed, a 404 included.
+        """
+        return self._run(stock_quote_by_id(self._state, stock_id))
+
+    def get_stock_quote_by_symbol(self, symbol: str) -> StockQuote:
+        """Read one stock's quote by its symbol, with two requests.
+
+        The first reads the symbol's instrument id, the second the quote by that id.
+
+        Args:
+            symbol: The ticker; trimmed and upper-cased before it is sent.
+
+        Returns:
+            The quote.
+
+        Raises:
+            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            UnknownSymbolError: Robinhood doesn't know the symbol.
+            IncompleteResponseError: The instrument has no id.
+            RequestFailedError: A request failed.
+        """
+        return self._run(stock_quote_by_symbol(self._state, symbol))
+
+    def get_pricebook_by_id(self, stock_id: str) -> Pricebook:
+        """Read one stock's pricebook (Level II market data) by its instrument id, with one request.
+
+        Args:
+            stock_id: The instrument id, 8-4-4-4-12 hexadecimal digits in either case.
+
+        Returns:
+            The pricebook.
+
+        Raises:
+            TypeError: ``stock_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``stock_id`` isn't an instrument id; nothing is sent.
+            RequestFailedError: The request failed, such as a 403 for an account without
+                Level II access; its ``status`` and ``body`` hold Robinhood's answer.
+        """
+        return self._run(pricebook_by_id(self._state, stock_id))
+
+    def get_pricebook_by_symbol(self, symbol: str) -> Pricebook:
+        """Read one stock's pricebook (Level II market data) by its symbol, with two requests.
+
+        The first reads the symbol's instrument id, the second the pricebook by that id.
+
+        Args:
+            symbol: The ticker; trimmed and upper-cased before it is sent.
+
+        Returns:
+            The pricebook.
+
+        Raises:
+            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            UnknownSymbolError: Robinhood doesn't know the symbol.
+            IncompleteResponseError: The instrument has no id.
+            RequestFailedError: A request failed, such as a 403 for an account without
+                Level II access.
+        """
+        return self._run(pricebook_by_symbol(self._state, symbol))
+
+    def get_latest_price(
+        self,
+        input_symbols: Symbols,
+        *,
+        price_type: Literal["ask_price", "bid_price"] | None = None,
+        include_extended_hours: bool = True,
+    ) -> list[Decimal | UnknownSymbol]:
+        """Read the latest price of several symbols, with one quotes request.
+
+        By default each price is the last trade: the overnight session's when the quote
+        has one, else the extended-hours trade's, else the regular-hours one's. With
+        ``include_extended_hours=False`` it is the regular-hours trade's; with
+        ``price_type`` it is that price.
+
+        Args:
+            input_symbols: One ticker, or an iterable of tickers.
+            price_type: ``"ask_price"`` or ``"bid_price"`` for that price, whatever
+                ``include_extended_hours`` says; ``None`` for the last trade.
+            include_extended_hours: Whether a trade outside regular hours counts.
+
+        Returns:
+            One entry per distinct symbol, in the order first asked: its price, or
+            ``UnknownSymbol`` when Robinhood has no quote for it. ``[]`` for no symbols.
+
+        Raises:
+            ValueError: ``price_type`` isn't one of the values accepted, or a symbol is
+                empty after trimming; nothing is sent.
+            TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
+            IncompleteResponseError: A known symbol's quote has no such price, naming the
+                symbol and the field; or the quotes don't match the symbols one to one.
+            RequestFailedError: The request failed.
+        """
+        return self._run(
+            latest_prices(
+                self._state,
+                input_symbols,
+                price_type=price_type,
+                include_extended_hours=include_extended_hours,
+            )
+        )
+
 
 class AsyncMethods(AsyncCore):
     """The instrument and quote lookups on ``AsyncClient``, as coroutines."""
@@ -233,3 +383,129 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A page's request failed; no partial list is returned.
         """
         return await self._run(search_instruments(self._state, query))
+
+    async def get_quotes(self, input_symbols: Symbols) -> list[StockQuote | UnknownSymbol]:
+        """Read the quotes of several symbols, as ``Client.get_quotes`` does.
+
+        Args:
+            input_symbols: One ticker, or an iterable of tickers.
+
+        Returns:
+            One entry per distinct symbol, in the order first asked: its quote, or
+            ``UnknownSymbol`` when Robinhood has no quote for it (inactive or unknown).
+            ``[]`` for no symbols.
+
+        Raises:
+            TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
+            ValueError: A symbol is empty after trimming; nothing is sent.
+            IncompleteResponseError: The quotes don't match the symbols one to one.
+            RequestFailedError: The request failed, a 400 other than Robinhood's report of
+                inactive instruments included.
+        """
+        return await self._run(quotes_for_symbols(self._state, input_symbols))
+
+    async def get_stock_quote_by_id(self, stock_id: str) -> StockQuote:
+        """Read one stock's quote by its instrument id, as ``Client.get_stock_quote_by_id`` does.
+
+        Args:
+            stock_id: The instrument id, 8-4-4-4-12 hexadecimal digits in either case.
+
+        Returns:
+            The quote.
+
+        Raises:
+            TypeError: ``stock_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``stock_id`` isn't an instrument id; nothing is sent.
+            RequestFailedError: The request failed, a 404 included.
+        """
+        return await self._run(stock_quote_by_id(self._state, stock_id))
+
+    async def get_stock_quote_by_symbol(self, symbol: str) -> StockQuote:
+        """Read one stock's quote by its symbol, as ``Client.get_stock_quote_by_symbol`` does.
+
+        Args:
+            symbol: The ticker; trimmed and upper-cased before it is sent.
+
+        Returns:
+            The quote.
+
+        Raises:
+            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            UnknownSymbolError: Robinhood doesn't know the symbol.
+            IncompleteResponseError: The instrument has no id.
+            RequestFailedError: A request failed.
+        """
+        return await self._run(stock_quote_by_symbol(self._state, symbol))
+
+    async def get_pricebook_by_id(self, stock_id: str) -> Pricebook:
+        """Read one stock's pricebook by its instrument id, as ``Client.get_pricebook_by_id`` does.
+
+        Args:
+            stock_id: The instrument id, 8-4-4-4-12 hexadecimal digits in either case.
+
+        Returns:
+            The pricebook.
+
+        Raises:
+            TypeError: ``stock_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``stock_id`` isn't an instrument id; nothing is sent.
+            RequestFailedError: The request failed, such as a 403 for an account without
+                Level II access; its ``status`` and ``body`` hold Robinhood's answer.
+        """
+        return await self._run(pricebook_by_id(self._state, stock_id))
+
+    async def get_pricebook_by_symbol(self, symbol: str) -> Pricebook:
+        """Read one stock's pricebook by its symbol, as ``Client.get_pricebook_by_symbol`` does.
+
+        Args:
+            symbol: The ticker; trimmed and upper-cased before it is sent.
+
+        Returns:
+            The pricebook.
+
+        Raises:
+            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            UnknownSymbolError: Robinhood doesn't know the symbol.
+            IncompleteResponseError: The instrument has no id.
+            RequestFailedError: A request failed, such as a 403 for an account without
+                Level II access.
+        """
+        return await self._run(pricebook_by_symbol(self._state, symbol))
+
+    async def get_latest_price(
+        self,
+        input_symbols: Symbols,
+        *,
+        price_type: Literal["ask_price", "bid_price"] | None = None,
+        include_extended_hours: bool = True,
+    ) -> list[Decimal | UnknownSymbol]:
+        """Read the latest price of several symbols, as ``Client.get_latest_price`` does.
+
+        Args:
+            input_symbols: One ticker, or an iterable of tickers.
+            price_type: ``"ask_price"`` or ``"bid_price"`` for that price, whatever
+                ``include_extended_hours`` says; ``None`` for the last trade.
+            include_extended_hours: Whether a trade outside regular hours counts.
+
+        Returns:
+            One entry per distinct symbol, in the order first asked: its price, or
+            ``UnknownSymbol`` when Robinhood has no quote for it. ``[]`` for no symbols.
+
+        Raises:
+            ValueError: ``price_type`` isn't one of the values accepted, or a symbol is
+                empty after trimming; nothing is sent.
+            TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
+            IncompleteResponseError: A known symbol's quote has no such price, naming the
+                symbol and the field; or the quotes don't match the symbols one to one.
+            RequestFailedError: The request failed.
+        """
+        return await self._run(
+            latest_prices(
+                self._state,
+                input_symbols,
+                price_type=price_type,
+                include_extended_hours=include_extended_hours,
+            )
+        )

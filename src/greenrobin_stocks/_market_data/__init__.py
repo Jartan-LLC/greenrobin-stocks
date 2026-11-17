@@ -69,6 +69,9 @@ from greenrobin_stocks._market_data._lookups import (
     instrument_id_for_symbol as instrument_id_for_symbol,
 )
 from greenrobin_stocks._market_data._lookups import (
+    instrument_refs_for_symbols as instrument_refs_for_symbols,
+)
+from greenrobin_stocks._market_data._lookups import (
     instruments_for_ids as instruments_for_ids,
 )
 from greenrobin_stocks._market_data._lookups import (
@@ -78,10 +81,28 @@ from greenrobin_stocks._market_data._lookups import (
     is_robinhood_url as is_robinhood_url,
 )
 from greenrobin_stocks._market_data._lookups import (
+    latest_price_for_symbol as latest_price_for_symbol,
+)
+from greenrobin_stocks._market_data._lookups import (
     normalize_symbol as normalize_symbol,
 )
 from greenrobin_stocks._market_data._lookups import (
     normalize_symbols as normalize_symbols,
+)
+from greenrobin_stocks._market_data._lookups import (
+    quote_for_symbol as quote_for_symbol,
+)
+from greenrobin_stocks._market_data._lookups import (
+    quotes_for_ids as quotes_for_ids,
+)
+from greenrobin_stocks._market_data._lookups import (
+    quotes_for_symbols as quotes_for_symbols,
+)
+from greenrobin_stocks._market_data._lookups import (
+    read_by_symbols as read_by_symbols,
+)
+from greenrobin_stocks._market_data._lookups import (
+    select_price as select_price,
 )
 from greenrobin_stocks._market_data._markets import *  # noqa: F403
 

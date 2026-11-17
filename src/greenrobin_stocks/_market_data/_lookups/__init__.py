@@ -15,6 +15,7 @@ from ``greenrobin_stocks._market_data``, which re-imports them. Only the classes
 # read as an explicit re-export.
 
 from greenrobin_stocks._market_data._lookups.assembly import assemble as assemble
+from greenrobin_stocks._market_data._lookups.assembly import read_by_symbols as read_by_symbols
 from greenrobin_stocks._market_data._lookups.checks import (
     check_instrument_id as check_instrument_id,
 )
@@ -36,7 +37,23 @@ from greenrobin_stocks._market_data._lookups.instruments import (
 )
 from greenrobin_stocks._market_data._lookups.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._market_data._lookups.methods import SyncMethods as SyncMethods
+from greenrobin_stocks._market_data._lookups.models import Pricebook as Pricebook
+from greenrobin_stocks._market_data._lookups.models import PricebookLevel as PricebookLevel
+from greenrobin_stocks._market_data._lookups.models import PricebookPrice as PricebookPrice
 from greenrobin_stocks._market_data._lookups.models import StockInstrument as StockInstrument
+from greenrobin_stocks._market_data._lookups.models import StockQuote as StockQuote
+from greenrobin_stocks._market_data._lookups.quotes import (
+    instrument_refs_for_symbols as instrument_refs_for_symbols,
+)
+from greenrobin_stocks._market_data._lookups.quotes import (
+    latest_price_for_symbol as latest_price_for_symbol,
+)
+from greenrobin_stocks._market_data._lookups.quotes import quote_for_symbol as quote_for_symbol
+from greenrobin_stocks._market_data._lookups.quotes import quotes_for_ids as quotes_for_ids
+from greenrobin_stocks._market_data._lookups.quotes import (
+    quotes_for_symbols as quotes_for_symbols,
+)
+from greenrobin_stocks._market_data._lookups.quotes import select_price as select_price
 from greenrobin_stocks._market_data._lookups.vocabulary import (
     IncompleteResponseError as IncompleteResponseError,
 )
@@ -57,6 +74,10 @@ from greenrobin_stocks._market_data._lookups.vocabulary import (
 # Ordered, not sorted: the models, then the marker, then the exceptions.
 __all__: list[str] = [  # noqa: RUF022
     "StockInstrument",
+    "StockQuote",
+    "Pricebook",
+    "PricebookLevel",
+    "PricebookPrice",
     "UnknownSymbol",
     "UnknownSymbolError",
     "IncompleteResponseError",
