@@ -5,6 +5,7 @@ exists, and hold no credential.
 
 import inspect
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -56,10 +57,15 @@ def page_text() -> str:
 
 
 def sections_text() -> str:
-    """The page from this scope's first section on."""
+    """This scope's three sections: from the first to the next heading after the last.
+
+    Later scopes add sections after them, which this text leaves out.
+    """
     text = page_text()
     start = text.index(f"\n## {SECTIONS[0]}\n")
-    return text[start:]
+    last = text.index(f"\n## {SECTIONS[-1]}\n", start)
+    end = text.find("\n## ", last + 1)
+    return text[start:] if end == -1 else text[start:end]
 
 
 def code_spans(text: str) -> set[str]:
@@ -135,6 +141,17 @@ def test_every_code_span_in_the_sections_is_a_checked_name_or_a_value():
 
     assert set(NAMES) <= spans
     assert not unchecked
+
+
+def test_a_section_a_later_scope_adds_is_not_part_of_the_sections(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    shipped = sections_text()
+    shipped_page = page_text()
+    later = "\n## A later section\n\nIt names `keep_alive_age`.\n"
+    monkeypatch.setattr(sys.modules[__name__], "page_text", lambda: shipped_page + later)
+
+    assert sections_text() == shipped
 
 
 def test_the_sections_hold_no_token_shaped_string():
