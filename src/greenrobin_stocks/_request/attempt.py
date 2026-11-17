@@ -27,7 +27,7 @@ from greenrobin_stocks._request.errors import (
 )
 from greenrobin_stocks._request.judge import response_body
 from greenrobin_stocks._request.recordfilter import send_gated
-from greenrobin_stocks._request.redaction import redact_url
+from greenrobin_stocks._request.redaction import redacted_url
 from greenrobin_stocks._request.retry import retry_after_seconds, retry_wait
 from greenrobin_stocks._request.settings import RequestSettings, request_timeout
 from greenrobin_stocks._request.useragent import USER_AGENT
@@ -142,12 +142,12 @@ def send_attempt(request: httpx2.Request, *, method: str, url: str) -> Routine[h
         # httpx2 sets the failed request on the exception; a redirect hop's is another one.
         before_connection = isinstance(exc, _BEFORE_CONNECTION) and exc.request is request
     else:
-        logger.debug(SENT, method, redact_url(url), response.status_code)
+        logger.debug(SENT, method, redacted_url(url), response.status_code)
         return response
     # The kind phrase the exception's message starts with, so the two can't drift. Read
     # private: a public attribute would add to the exported exceptions' API.
     kind = failure._phrase.lower()  # pyright: ignore[reportPrivateUsage]
-    logger.debug(SEND_FAILED, method, redact_url(url), kind)
+    logger.debug(SEND_FAILED, method, redacted_url(url), kind)
     error = failure(method=method, url=url, detail=detail)
     if before_connection:
         mark_unsent(error)
@@ -196,7 +196,7 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         if response.status_code == UNAUTHORIZED and hook is not None and not resent:
             yield from hook.after_unauthorized(state, sent)
             resent = True
-            logger.info(RESENDING, method, redact_url(url))
+            logger.info(RESENDING, method, redacted_url(url))
             continue
         if response.status_code not in RETRY_STATUSES:
             return response
@@ -213,7 +213,7 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
                 body=response_body(response),
                 retry_after=asked,
             )
-        logger.info(RETRYING, method, redact_url(url), response.status_code, pause, sends + 1)
+        logger.info(RETRYING, method, redacted_url(url), response.status_code, pause, sends + 1)
         if pause > 0:
             yield from wait(pause)
         waited += pause

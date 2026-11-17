@@ -29,8 +29,8 @@ from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._request import recordfilter as recordfilter
 
 # The routines an area's methods send through, imported from here; not exported.
+from greenrobin_stocks._request.entries import read_document as read_document
 from greenrobin_stocks._request.entries import request as request
-from greenrobin_stocks._request.entries import request_document as request_document
 from greenrobin_stocks._request.errors import (
     CancelAllError,
     ConnectionFailedError,

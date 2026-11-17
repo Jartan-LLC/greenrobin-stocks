@@ -10,7 +10,7 @@ import pytest
 
 from greenrobin_stocks import Client, ConnectionFailedError, RequestRefusedError
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._request import JSONValue, request, request_document
+from greenrobin_stocks._request import JSONValue, read_document, request
 from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock, sent
@@ -45,7 +45,7 @@ def asking(method: Method, url: str = START):
 
 def document(url: str = START):
     def make(state: ClientState) -> Routine[bytes]:
-        return request_document(state, url)
+        return read_document(state, url)
 
     return make
 

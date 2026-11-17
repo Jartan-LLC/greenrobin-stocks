@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from greenrobin_stocks._request import attempt, errors
-from greenrobin_stocks._request.redaction import redact_url
+from greenrobin_stocks._request.redaction import redacted_url
 
 ROOT = Path(__file__).parents[2]
 DOCS = ROOT / "docs"
@@ -154,7 +154,7 @@ def test_the_redaction_example_is_on_the_page_and_is_what_the_rule_gives():
     before, after = REDACTION_EXAMPLE
     never_logged = section(page_text(), "Never logged")
 
-    assert redact_url(before) == after
+    assert redacted_url(before) == after
     assert f"`{before}`" in never_logged
     assert f"`{after}`" in never_logged
 

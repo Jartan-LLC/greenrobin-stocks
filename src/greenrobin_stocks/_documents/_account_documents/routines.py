@@ -22,7 +22,7 @@ from greenrobin_stocks._documents._account_documents.files import (
 )
 from greenrobin_stocks._documents._account_documents.models import Document
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import paginate, request_document
+from greenrobin_stocks._request import paginate, read_document
 
 DOCUMENTS_URL = "https://api.robinhood.com/documents/"
 
@@ -59,7 +59,7 @@ def download_one(
     _check_name(name)
     _check_dirpath(dirpath)
     file = directory(dirpath) / pdf_name(name if name is not None else name_from_url(url))
-    content = yield from request_document(state, url)
+    content = yield from read_document(state, url)
     return (yield from blocking(saver(file, content)))
 
 
@@ -88,7 +88,7 @@ def download_all(
     listed = yield from list_documents(state, account_number=account_number)
     saved: list[Path] = []
     for item in _saveable(listed, doctype):
-        content = yield from request_document(state, item.download_url)
+        content = yield from read_document(state, item.download_url)
         file = folder / all_documents_name(item.created.date(), item.type, item.id)
         saved.append((yield from blocking(saver(file, content))))
     return saved

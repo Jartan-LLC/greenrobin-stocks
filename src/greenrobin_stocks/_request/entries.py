@@ -126,7 +126,7 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
     return answer.value
 
 
-def request_document(
+def read_document(
     state: ClientState, url: str, *, params: QueryParams | None = None, hooked: bool = True
 ) -> Routine[bytes]:
     """Read a document with a GET and return its bytes, undecoded.

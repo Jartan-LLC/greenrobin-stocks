@@ -1,5 +1,6 @@
 """What the request path adds to the public surface: its exported exceptions, nothing else."""
 
+import ast
 import importlib.util
 import inspect
 import tomllib
@@ -9,7 +10,8 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, _request
-from greenrobin_stocks._request import errors, urls
+from greenrobin_stocks._core import REMOVED_NAMES
+from greenrobin_stocks._request import entries, errors, urls
 from tests.client.test_reference_page import build_page, sections, words
 
 pytestmark = pytest.mark.unit
@@ -70,7 +72,7 @@ def test_the_request_slot_adds_no_public_member_to_either_client():
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])
 def test_neither_client_has_a_public_request_method(cls: type[object]):
-    for name in ("request", "request_document", "paginate", "send"):
+    for name in ("request", "read_document", "paginate", "send"):
         assert not hasattr(cls, name), name
 
 
@@ -85,7 +87,37 @@ def test_the_user_profile_url_is_the_slots_and_exported_nowhere():
     assert not hasattr(greenrobin_stocks, "user_profile_url")
 
 
-# The session hook adds no public parameter, method or export
+def test_the_document_entry_is_the_slots_and_exported_nowhere():
+    assert _request.read_document is entries.read_document
+    assert "read_document" not in _request.__all__
+    assert "read_document" not in greenrobin_stocks.__all__
+    assert not hasattr(greenrobin_stocks, "read_document")
+
+
+# R-35: no request path module binds a 3.4.16 inventory name at its top level
+
+
+def bound_names(path: Path) -> set[str]:
+    """Every name a module binds at its top level by definition, assignment or import."""
+    names: set[str] = set()
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+            names.add(node.name)
+        elif isinstance(node, ast.Assign):
+            names.update(t.id for t in node.targets if isinstance(t, ast.Name))
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names.add(node.target.id)
+        elif isinstance(node, ast.Import | ast.ImportFrom):
+            names.update((alias.asname or alias.name).split(".")[0] for alias in node.names)
+    return names
+
+
+@pytest.mark.parametrize("path", REQUEST_SOURCES, ids=lambda p: p.name)
+def test_no_request_path_module_binds_a_removed_name(path: Path):
+    assert bound_names(path) & REMOVED_NAMES == set()
+
+
+# AC-004-7: the session hook adds no public parameter, method or export
 
 
 HOOK_NAMES = ("SessionHook", "NO_SESSION_HOOK", "install_session_hook")
