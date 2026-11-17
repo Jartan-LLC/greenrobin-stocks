@@ -1,0 +1,506 @@
+"""ST-006 (#73): a stock's open tax lots, and the lots a sell order selected or closed.
+
+Every public case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the
+exact requests sent, in order; ``lot_price`` and ``check_order_id`` are called directly.
+"""
+
+import decimal
+from collections.abc import Callable
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    ClosedTaxLot,
+    DefaultAccountError,
+    IncompleteResponseError,
+    RequestRefusedError,
+    SelectedTaxLot,
+    TaxLot,
+    UnknownSymbolError,
+    UnreadableFieldError,
+)
+from greenrobin_stocks._accounts._records.tax_lots import check_order_id, lot_price
+from tests.accounts.records.lot_support import (
+    INSTRUMENT_ID,
+    INSTRUMENT_REQUEST,
+    ORDER_ID,
+    QUOTE_REQUEST,
+    SYMBOL,
+    answer_instrument,
+    answer_quote,
+    closed_lot,
+    open_lot,
+    open_lots_request,
+    open_lots_url,
+    order_lot_query,
+    order_lots_request,
+    order_lots_url,
+    selected_lot,
+)
+from tests.accounts.records.support import (
+    FIRST,
+    LISTING_REQUEST,
+    SECOND,
+    Request,
+    answer_listing,
+    answer_pages,
+    default_last,
+    get,
+    marked,
+    page,
+    sent,
+)
+from tests.conftest import HttpMock
+from tests.request.leak_check import leak_check
+
+pytestmark = pytest.mark.unit
+
+REFUSED_NUMBERS = [
+    pytest.param("", ValueError, id="empty"),
+    pytest.param("../orders", ValueError, id="path"),
+    pytest.param(12345, TypeError, id="int"),
+]
+REFUSED_ORDER_IDS = [
+    pytest.param("", ValueError, id="empty"),
+    pytest.param("a/b", ValueError, id="slash"),
+    pytest.param("a?b", ValueError, id="question-mark"),
+    pytest.param("a#b", ValueError, id="hash"),
+    pytest.param(None, TypeError, id="none"),
+]
+NO_SINGLE_DEFAULT = [
+    pytest.param((False, False, False), id="none"),
+    pytest.param((True, True, False), id="two"),
+]
+ORDER_READS = [
+    pytest.param(("get_selected_tax_lots", "selected"), id="selected"),
+    pytest.param(("get_closed_tax_lots", "closed"), id="closed"),
+]
+OrderRead = tuple[str, str]
+
+
+def answer_lookups(http: HttpMock, price: str = "12.345678") -> None:
+    answer_instrument(http)
+    answer_quote(http, price)
+
+
+# AC-006-1, AC-006-1c, AC-006-2: the open lots
+
+
+def test_open_lots_resolve_look_up_quote_then_send_the_price(client: Client, http: HttpMock):
+    lots = [open_lot(1), open_lot(2)]
+    answer_listing(http, default_last())
+    answer_lookups(http)
+    answer_pages(http, open_lots_url(FIRST), lots, **open_lots_request(FIRST, "12.35")[2])
+
+    result = client.get_tax_lots(SYMBOL)
+
+    assert all(isinstance(lot, TaxLot) for lot in result)
+    assert [lot.raw for lot in result] == lots
+    assert sent(http) == [
+        LISTING_REQUEST,
+        INSTRUMENT_REQUEST,
+        QUOTE_REQUEST,
+        open_lots_request(FIRST, "12.35"),
+    ]
+
+
+def test_a_given_number_goes_in_the_path_with_no_listing(client: Client, http: HttpMock):
+    answer_lookups(http)
+    answer_pages(
+        http, open_lots_url(SECOND), [open_lot(1, SECOND)], **open_lots_request(SECOND, "12.35")[2]
+    )
+
+    result = client.get_tax_lots(" abcd ", account_number=SECOND)
+
+    assert [lot.account_number for lot in result] == [SECOND]
+    assert sent(http) == [INSTRUMENT_REQUEST, QUOTE_REQUEST, open_lots_request(SECOND, "12.35")]
+
+
+def test_an_open_lot_reads_its_kinds(client: Client, http: HttpMock):
+    entry = open_lot(1)
+    answer_lookups(http)
+    answer_pages(http, open_lots_url(FIRST), [entry], **open_lots_request(FIRST, "12.35")[2])
+
+    [lot] = client.get_tax_lots(SYMBOL, account_number=FIRST)
+
+    for name in (
+        "quantity",
+        "quantity_available",
+        "book_cost_basis",
+        "tax_cost_basis",
+        "book_proceeds",
+        "cost_per_share",
+    ):
+        value = getattr(lot, name)
+        assert isinstance(value, Decimal), name
+        assert value == Decimal(entry[name]), name
+    assert lot.quantity == Decimal("1.50000000")
+    assert lot.instrument_id == INSTRUMENT_ID
+    assert lot.order_id == entry["order_id"]
+    assert lot.is_selectable is True
+    for name in ("open_lot_id", "account_number", "open_tran_type", "term", "open_date"):
+        assert getattr(lot, name) == entry[name], name
+    assert lot.open_date == "2026-01-02"
+    assert lot.raw == entry
+
+
+# AC-006-1b: the price sent, half up to 2 places from $1, else 4
+
+
+@pytest.mark.parametrize(
+    ("latest", "written"),
+    [("0.38125", "0.3813"), ("1", "1.00"), ("0.99995", "1.0000")],
+)
+def test_the_latest_price_is_sent_as_written(
+    client: Client, http: HttpMock, latest: str, written: str
+):
+    answer_lookups(http, latest)
+    answer_pages(http, open_lots_url(SECOND), [], **open_lots_request(SECOND, written)[2])
+
+    assert client.get_tax_lots(SYMBOL, account_number=SECOND) == []
+    assert sent(http)[-1] == open_lots_request(SECOND, written)
+
+
+LOT_PRICES = [
+    ("12.345678", "12.35"),
+    ("0.38125", "0.3813"),
+    ("1", "1.00"),
+    ("0.99995", "1.0000"),
+    ("0.00005", "0.0001"),
+    ("100", "100.00"),
+]
+
+
+@pytest.mark.parametrize(("latest", "written"), LOT_PRICES)
+def test_lot_price_rounds_half_up_by_the_unrounded_price(latest: str, written: str):
+    assert lot_price(Decimal(latest)) == written
+
+
+@pytest.mark.parametrize(("latest", "written"), LOT_PRICES)
+def test_lot_price_ignores_the_callers_decimal_context(latest: str, written: str):
+    with decimal.localcontext(prec=2, rounding=decimal.ROUND_DOWN):
+        assert lot_price(Decimal(latest)) == written
+
+
+# AC-006-1d: every refusal stops before the tax-lot request
+
+
+def test_an_unknown_symbol_raises_with_no_tax_lot_request(client: Client, http: HttpMock):
+    answer_listing(http, default_last())
+    answer_instrument(http, known=False)
+
+    with pytest.raises(UnknownSymbolError) as excinfo:
+        client.get_tax_lots(SYMBOL)
+
+    assert excinfo.value.symbol == SYMBOL
+    assert sent(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST]
+
+
+@pytest.mark.parametrize("markers", NO_SINGLE_DEFAULT)
+def test_no_single_default_raises_with_no_lookup_and_no_tax_lot_request(
+    client: Client, http: HttpMock, markers: tuple[bool, ...]
+):
+    answer_listing(http, marked(*markers))
+
+    with pytest.raises(DefaultAccountError):
+        client.get_tax_lots(SYMBOL)
+
+    assert sent(http) == [LISTING_REQUEST]
+
+
+@pytest.mark.parametrize(("value", "error"), REFUSED_NUMBERS)
+def test_a_refused_number_raises_before_any_request(
+    client: Client, http: HttpMock, value: Any, error: type[Exception]
+):
+    with pytest.raises(error, match=r"^account_number must be "):
+        client.get_tax_lots(SYMBOL, account_number=value)
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize(
+    ("value", "error"),
+    [pytest.param("   ", ValueError, id="whitespace"), pytest.param(5, TypeError, id="int")],
+)
+def test_a_bad_symbol_raises_before_any_request(
+    client: Client, http: HttpMock, value: Any, error: type[Exception]
+):
+    with pytest.raises(error, match=r"^symbol "):
+        client.get_tax_lots(value)
+
+    assert http.calls == []
+
+
+def test_a_quote_with_no_price_raises_with_no_tax_lot_request(client: Client, http: HttpMock):
+    answer_instrument(http)
+    answer_quote(http, None)
+
+    with pytest.raises(IncompleteResponseError, match="last_trade_price"):
+        client.get_tax_lots(SYMBOL, account_number=SECOND)
+
+    assert sent(http) == [INSTRUMENT_REQUEST, QUOTE_REQUEST]
+
+
+# AC-006-3, AC-006-4, AC-006-4b: the lots an order selected or closed
+
+
+@pytest.mark.parametrize("read", ORDER_READS)
+def test_order_lots_resolve_the_default_then_read_the_lots(
+    client: Client, http: HttpMock, read: OrderRead
+):
+    method, kind = read
+    lots = [selected_lot(1), selected_lot(2)] if kind == "selected" else [closed_lot(1)]
+    answer_listing(http, default_last())
+    answer_pages(http, order_lots_url(kind), lots, **order_lot_query(FIRST))
+
+    result = getattr(client, method)(ORDER_ID)
+
+    assert [lot.raw for lot in result] == lots
+    assert sent(http) == [LISTING_REQUEST, order_lots_request(kind, FIRST)]
+
+
+@pytest.mark.parametrize("read", ORDER_READS)
+def test_a_given_number_goes_in_the_query_with_no_listing(
+    client: Client, http: HttpMock, read: OrderRead
+):
+    method, kind = read
+    answer_pages(http, order_lots_url(kind), [], **order_lot_query(SECOND))
+
+    assert getattr(client, method)(ORDER_ID, account_number=SECOND) == []
+    assert sent(http) == [order_lots_request(kind, SECOND)]
+
+
+@pytest.mark.parametrize("read", ORDER_READS)
+@pytest.mark.parametrize("markers", NO_SINGLE_DEFAULT)
+def test_order_lots_with_no_single_default_send_no_tax_lot_request(
+    client: Client, http: HttpMock, read: OrderRead, markers: tuple[bool, ...]
+):
+    answer_listing(http, marked(*markers))
+
+    with pytest.raises(DefaultAccountError):
+        getattr(client, read[0])(ORDER_ID)
+
+    assert sent(http) == [LISTING_REQUEST]
+
+
+def test_a_selected_lot_reads_its_kinds(client: Client, http: HttpMock):
+    entry = selected_lot(1)
+    answer_pages(http, order_lots_url("selected"), [entry], **order_lot_query(SECOND))
+
+    [lot] = client.get_selected_tax_lots(ORDER_ID, account_number=SECOND)
+
+    assert isinstance(lot, SelectedTaxLot)
+    for name in ("original_quantity", "active_quantity", "tax_cost_basis_per_share"):
+        value = getattr(lot, name)
+        assert isinstance(value, Decimal), name
+        assert value == Decimal(entry[name]), name
+    assert lot.instrument_id == INSTRUMENT_ID
+    assert lot.order_id == ORDER_ID
+    for name in ("id", "open_lot_id", "account_number", "term", "tax_lot_open_date"):
+        assert getattr(lot, name) == entry[name], name
+    assert lot.raw == entry
+
+
+def test_a_closed_lot_keeps_its_object_in_raw(client: Client, http: HttpMock):
+    entry = closed_lot(1)
+    answer_pages(http, order_lots_url("closed"), [entry], **order_lot_query(SECOND))
+
+    [lot] = client.get_closed_tax_lots(ORDER_ID, account_number=SECOND)
+
+    assert isinstance(lot, ClosedTaxLot)
+    assert lot.raw == entry
+
+
+# AC-006-5: the order-id rule
+
+
+@pytest.mark.parametrize("read", ORDER_READS)
+@pytest.mark.parametrize(("value", "error"), REFUSED_ORDER_IDS)
+def test_a_refused_order_id_raises_before_any_request(
+    client: Client, http: HttpMock, read: OrderRead, value: Any, error: type[Exception]
+):
+    with pytest.raises(error, match=r"^order_id must be "):
+        getattr(client, read[0])(value)
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("read", ORDER_READS)
+@pytest.mark.parametrize(("value", "error"), REFUSED_NUMBERS)
+def test_order_lots_refuse_a_bad_number_before_any_request(
+    client: Client, http: HttpMock, read: OrderRead, value: Any, error: type[Exception]
+):
+    with pytest.raises(error, match=r"^account_number must be "):
+        getattr(client, read[0])(ORDER_ID, account_number=value)
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize(("value", "error"), REFUSED_ORDER_IDS)
+def test_check_order_id_refuses_without_the_value(value: Any, error: type[Exception]):
+    with pytest.raises(error) as excinfo:
+        check_order_id(value)
+
+    message = str(excinfo.value)
+    assert message.startswith("order_id must be ")
+    if value:
+        assert value not in message
+
+
+# Review Question 2: the shared rule lets dot segments through, as the stock-order rule does.
+@pytest.mark.parametrize("value", [ORDER_ID, "ABC-123", ".", ".."])
+def test_check_order_id_returns_an_accepted_id_unchanged(value: str):
+    assert check_order_id(value) == value
+
+
+# AC-006-6: pages, failures, empty answers and unreadable lots, for each read
+
+
+@dataclass(frozen=True)
+class LotRead:
+    """One of the three reads, called with ``SECOND`` so only its own requests are sent."""
+
+    method: str
+    args: tuple[str, ...]
+    url: str
+    query: dict[str, str]
+    lot: Callable[[int, str], dict[str, Any]]
+    model: type
+    first_requests: tuple[Request, ...] = ()
+
+    def call(self, client: Client) -> list[Any]:
+        return getattr(client, self.method)(*self.args, account_number=SECOND)
+
+    def prepare(self, http: HttpMock) -> None:
+        if self.first_requests:
+            answer_lookups(http)
+
+
+OPEN_QUERY = open_lots_request(SECOND, "12.35")[2]
+LOT_READS = [
+    pytest.param(
+        LotRead(
+            "get_tax_lots",
+            (SYMBOL,),
+            open_lots_url(SECOND),
+            OPEN_QUERY,
+            open_lot,
+            TaxLot,
+            (INSTRUMENT_REQUEST, QUOTE_REQUEST),
+        ),
+        id="open",
+    ),
+    pytest.param(
+        LotRead(
+            "get_selected_tax_lots",
+            (ORDER_ID,),
+            order_lots_url("selected"),
+            order_lot_query(SECOND),
+            selected_lot,
+            SelectedTaxLot,
+        ),
+        id="selected",
+    ),
+    pytest.param(
+        LotRead(
+            "get_closed_tax_lots",
+            (ORDER_ID,),
+            order_lots_url("closed"),
+            order_lot_query(SECOND),
+            closed_lot,
+            ClosedTaxLot,
+        ),
+        id="closed",
+    ),
+]
+
+
+@pytest.mark.parametrize("read", LOT_READS)
+def test_two_pages_give_both_pages_lots_in_order(client: Client, http: HttpMock, read: LotRead):
+    lots = [read.lot(n, SECOND) for n in (1, 2, 3)]
+    read.prepare(http)
+    answer_pages(http, read.url, lots[:2], lots[2:], **read.query)
+
+    result = read.call(client)
+
+    assert all(isinstance(lot, read.model) for lot in result)
+    assert [lot.raw for lot in result] == lots
+    assert sent(http) == [
+        *read.first_requests,
+        get(read.url, **read.query),
+        get(read.url, cursor="page2"),
+    ]
+
+
+@pytest.mark.parametrize("read", LOT_READS)
+def test_a_failed_second_page_raises_with_no_partial_list(
+    client: Client, http: HttpMock, read: LotRead
+):
+    read.prepare(http)
+    http.get(
+        read.url,
+        query=read.query,
+        json=page(read.lot(1, SECOND), link=f"{read.url}?cursor=page2"),
+    )
+    http.get(f"{read.url}?cursor=page2", status=500, json={})
+
+    with pytest.raises(RequestRefusedError):
+        read.call(client)
+
+    assert len(http.calls) == len(read.first_requests) + 2
+
+
+@pytest.mark.parametrize("read", LOT_READS)
+def test_an_empty_results_gives_an_empty_list(client: Client, http: HttpMock, read: LotRead):
+    read.prepare(http)
+    answer_pages(http, read.url, [], **read.query)
+
+    assert read.call(client) == []
+
+
+@pytest.mark.parametrize("read", LOT_READS[:2])
+def test_an_unreadable_quantity_raises_naming_the_model_and_field(
+    client: Client, http: HttpMock, read: LotRead
+):
+    lot = read.lot(1, SECOND)
+    field = "quantity" if "quantity" in lot else "original_quantity"
+    read.prepare(http)
+    answer_pages(http, read.url, [{**lot, field: "abc"}], **read.query)
+
+    with pytest.raises(UnreadableFieldError) as excinfo:
+        read.call(client)
+
+    assert str(excinfo.value).startswith(f"{read.model.__name__}.{field}: ")
+    assert "abc" not in str(excinfo.value)
+
+
+# AC-006-9: the account number stays out of every record and message
+
+
+def test_the_open_lot_read_leaks_no_account_number(client: Client, http: HttpMock):
+    answer_listing(http, default_last())
+    answer_lookups(http)
+    answer_pages(http, open_lots_url(FIRST), [open_lot(1)], **OPEN_QUERY)
+
+    with leak_check(FIRST) as check:
+        client.get_tax_lots(SYMBOL)
+
+    assert len(check.records) >= 4
+
+
+@pytest.mark.parametrize("read", ORDER_READS)
+def test_the_order_lot_reads_leak_no_account_number(
+    client: Client, http: HttpMock, read: OrderRead
+):
+    method, kind = read
+    answer_listing(http, default_last())
+    answer_pages(http, order_lots_url(kind), [], **order_lot_query(FIRST))
+
+    with leak_check(FIRST) as check:
+        getattr(client, method)(ORDER_ID)
+
+    assert len(check.records) >= 2

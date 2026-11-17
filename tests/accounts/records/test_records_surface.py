@@ -32,12 +32,14 @@ from tests.convention import assert_follows_convention
 pytestmark = pytest.mark.unit
 
 RECORDS_DIR = Path(_records.__file__).parent
-# The siblings _records doesn't read, and the market data no Scope 2 story calls.
+# The siblings _records doesn't read, and the market data only the trading-record modules
+# call (test_lots_and_trades_surface.py checks those).
 FORBIDDEN_PACKAGES = (
     "greenrobin_stocks._accounts._holdings",
     "greenrobin_stocks._accounts._history",
     "greenrobin_stocks._market_data",
 )
+LOOKUP_READERS = {"day_trades.py", "margin_calls.py", "tax_lots.py"}
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 EXPORTS = [
     "UserProfile",
@@ -159,7 +161,7 @@ def test_the_classes_are_exported_from_the_package_in_order_after_the_selection(
 
 
 def records_modules() -> list[Path]:
-    return sorted(RECORDS_DIR.rglob("*.py"))
+    return sorted(path for path in RECORDS_DIR.rglob("*.py") if path.name not in LOOKUP_READERS)
 
 
 @pytest.mark.parametrize("path", records_modules(), ids=lambda p: p.name)

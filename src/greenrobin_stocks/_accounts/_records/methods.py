@@ -3,6 +3,7 @@
 from collections.abc import Iterable
 from decimal import Decimal
 
+from greenrobin_stocks._accounts._records.day_trades import DayTradeHistory, read_day_trades
 from greenrobin_stocks._accounts._records.dividends import (
     Dividend,
     DividendSummary,
@@ -10,12 +11,20 @@ from greenrobin_stocks._accounts._records.dividends import (
     account_dividends,
     instrument_summary,
 )
+from greenrobin_stocks._accounts._records.margin_calls import MarginCall, read_margin_calls
 from greenrobin_stocks._accounts._records.positions import (
     StockPosition,
     read_all_positions,
     read_open_positions,
 )
 from greenrobin_stocks._accounts._records.summary import AccountSummary, account_summary
+from greenrobin_stocks._accounts._records.tax_lots import (
+    ClosedTaxLot,
+    SelectedTaxLot,
+    TaxLot,
+    read_open_lots,
+    read_order_lots,
+)
 from greenrobin_stocks._accounts._records.urls import (
     ADDITIONAL_INFO,
     BASIC_INFO,
@@ -255,6 +264,163 @@ class SyncMethods(SyncCore):
         """
         return self._run(account_summary(self._state, account_number))
 
+    @requires_login
+    def get_day_trades(self, *, account_number: str | None = None) -> DayTradeHistory:
+        """Read one account's recent day trades, stocks and options apart.
+
+        With no account_number, the call reads the account Robinhood marks as the default,
+        wherever it is listed, and raises DefaultAccountError when none or several are
+        marked. With one, it reads that account. The account is resolved once, then its
+        day trades are read with one request.
+
+        Args:
+            account_number: The account's number, or ``None`` for the default account.
+
+        Returns:
+            The account's recent day trades.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, none or several accounts are
+                marked as the default; no day-trade request is sent.
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
+                sent.
+            UnreadableFieldError: A value can't be read.
+            RequestFailedError: A request failed, a 404 for an unknown number included.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+        """
+        return self._run(read_day_trades(self._state, account_number))
+
+    @requires_login
+    def get_margin_calls(self, *, symbol: str | None = None) -> list[MarginCall]:
+        """Read every margin call, or one stock's, reading every page.
+
+        It covers every account. With a symbol, the symbol is looked up once, and the call
+        raises UnknownSymbolError for an unknown symbol, sending no margin-call request.
+
+        Args:
+            symbol: The stock's symbol, or ``None`` for every stock; trimmed and
+                upper-cased.
+
+        Returns:
+            Every margin call, in Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            UnknownSymbolError: Robinhood doesn't know ``symbol``; no margin-call request
+                is sent.
+            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            UnreadableFieldError: A margin call isn't an object.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts; no partial list is returned.
+            RequestFailedError: A request failed; no partial list is returned.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+        """
+        return self._run(read_margin_calls(self._state, symbol))
+
+    @requires_login
+    def get_tax_lots(self, symbol: str, *, account_number: str | None = None) -> list[TaxLot]:
+        """Read one stock's open tax lots in one account, reading every page.
+
+        With no account_number, the call reads the account Robinhood marks as the default,
+        wherever it is listed, and raises DefaultAccountError when none or several are
+        marked. With one, it reads that account. It sends the stock's latest price, which
+        Robinhood requires: written with 2 decimal places at or above $1 and 4 below,
+        rounded half up. The account is resolved, then the symbol's instrument and latest
+        price are read, then the lots.
+
+        Args:
+            symbol: The stock's symbol; trimmed and upper-cased.
+            account_number: The account's number, or ``None`` for the default account.
+
+        Returns:
+            Every open lot, in Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, none or several accounts are
+                marked as the default; no tax-lot request is sent.
+            UnknownSymbolError: Robinhood doesn't know ``symbol``; no tax-lot request is
+                sent.
+            IncompleteResponseError: The quote has no price; no tax-lot request is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't
+                ASCII letters and digits only; nothing is sent.
+            UnreadableFieldError: A lot holds a value its model can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts; no partial list is returned.
+            RequestFailedError: A request failed; no partial list is returned.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+        """
+        return self._run(read_open_lots(self._state, symbol, account_number))
+
+    @requires_login
+    def get_selected_tax_lots(
+        self, order_id: str, *, account_number: str | None = None
+    ) -> list[SelectedTaxLot]:
+        """Read the tax lots one sell order selected, reading every page.
+
+        With no account_number, the call reads the account Robinhood marks as the default,
+        wherever it is listed, and raises DefaultAccountError when none or several are
+        marked. With one, it reads that account. The closed lots are empty until the order
+        settles.
+
+        Args:
+            order_id: The order's id.
+            account_number: The account's number, or ``None`` for the default account.
+
+        Returns:
+            Every lot the order selected, in Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, none or several accounts are
+                marked as the default; no tax-lot request is sent.
+            TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty or holds ``/``, ``?`` or ``#``, or
+                ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+            UnreadableFieldError: A lot holds a value its model can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts; no partial list is returned.
+            RequestFailedError: A request failed; no partial list is returned.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+        """
+        return self._run(
+            read_order_lots(self._state, order_id, account_number, "selected", SelectedTaxLot)
+        )
+
+    @requires_login
+    def get_closed_tax_lots(
+        self, order_id: str, *, account_number: str | None = None
+    ) -> list[ClosedTaxLot]:
+        """Read the tax lots one sell order closed, reading every page.
+
+        With no account_number, the call reads the account Robinhood marks as the default,
+        wherever it is listed, and raises DefaultAccountError when none or several are
+        marked. With one, it reads that account. The closed lots are empty until the order
+        settles.
+
+        Args:
+            order_id: The order's id.
+            account_number: The account's number, or ``None`` for the default account.
+
+        Returns:
+            Every lot the order closed, in Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, none or several accounts are
+                marked as the default; no tax-lot request is sent.
+            TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty or holds ``/``, ``?`` or ``#``, or
+                ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+            UnreadableFieldError: A lot holds a value its model can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts; no partial list is returned.
+            RequestFailedError: A request failed; no partial list is returned.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+        """
+        return self._run(
+            read_order_lots(self._state, order_id, account_number, "closed", ClosedTaxLot)
+        )
+
 
 class AsyncMethods(AsyncCore):
     """The account-record methods on ``AsyncClient``, as coroutines."""
@@ -480,3 +646,160 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
         return await self._run(account_summary(self._state, account_number))
+
+    @requires_login
+    async def get_day_trades(self, *, account_number: str | None = None) -> DayTradeHistory:
+        """Read one account's recent day trades, stocks and options apart.
+
+        With no account_number, the call reads the account Robinhood marks as the default,
+        wherever it is listed, and raises DefaultAccountError when none or several are
+        marked. With one, it reads that account. The account is resolved once, then its
+        day trades are read with one request.
+
+        Args:
+            account_number: The account's number, or ``None`` for the default account.
+
+        Returns:
+            The account's recent day trades.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, none or several accounts are
+                marked as the default; no day-trade request is sent.
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
+                sent.
+            UnreadableFieldError: A value can't be read.
+            RequestFailedError: A request failed, a 404 for an unknown number included.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+        """
+        return await self._run(read_day_trades(self._state, account_number))
+
+    @requires_login
+    async def get_margin_calls(self, *, symbol: str | None = None) -> list[MarginCall]:
+        """Read every margin call, or one stock's, reading every page.
+
+        It covers every account. With a symbol, the symbol is looked up once, and the call
+        raises UnknownSymbolError for an unknown symbol, sending no margin-call request.
+
+        Args:
+            symbol: The stock's symbol, or ``None`` for every stock; trimmed and
+                upper-cased.
+
+        Returns:
+            Every margin call, in Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            UnknownSymbolError: Robinhood doesn't know ``symbol``; no margin-call request
+                is sent.
+            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            UnreadableFieldError: A margin call isn't an object.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts; no partial list is returned.
+            RequestFailedError: A request failed; no partial list is returned.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+        """
+        return await self._run(read_margin_calls(self._state, symbol))
+
+    @requires_login
+    async def get_tax_lots(self, symbol: str, *, account_number: str | None = None) -> list[TaxLot]:
+        """Read one stock's open tax lots in one account, reading every page.
+
+        With no account_number, the call reads the account Robinhood marks as the default,
+        wherever it is listed, and raises DefaultAccountError when none or several are
+        marked. With one, it reads that account. It sends the stock's latest price, which
+        Robinhood requires: written with 2 decimal places at or above $1 and 4 below,
+        rounded half up. The account is resolved, then the symbol's instrument and latest
+        price are read, then the lots.
+
+        Args:
+            symbol: The stock's symbol; trimmed and upper-cased.
+            account_number: The account's number, or ``None`` for the default account.
+
+        Returns:
+            Every open lot, in Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, none or several accounts are
+                marked as the default; no tax-lot request is sent.
+            UnknownSymbolError: Robinhood doesn't know ``symbol``; no tax-lot request is
+                sent.
+            IncompleteResponseError: The quote has no price; no tax-lot request is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't
+                ASCII letters and digits only; nothing is sent.
+            UnreadableFieldError: A lot holds a value its model can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts; no partial list is returned.
+            RequestFailedError: A request failed; no partial list is returned.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+        """
+        return await self._run(read_open_lots(self._state, symbol, account_number))
+
+    @requires_login
+    async def get_selected_tax_lots(
+        self, order_id: str, *, account_number: str | None = None
+    ) -> list[SelectedTaxLot]:
+        """Read the tax lots one sell order selected, reading every page.
+
+        With no account_number, the call reads the account Robinhood marks as the default,
+        wherever it is listed, and raises DefaultAccountError when none or several are
+        marked. With one, it reads that account. The closed lots are empty until the order
+        settles.
+
+        Args:
+            order_id: The order's id.
+            account_number: The account's number, or ``None`` for the default account.
+
+        Returns:
+            Every lot the order selected, in Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, none or several accounts are
+                marked as the default; no tax-lot request is sent.
+            TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty or holds ``/``, ``?`` or ``#``, or
+                ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+            UnreadableFieldError: A lot holds a value its model can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts; no partial list is returned.
+            RequestFailedError: A request failed; no partial list is returned.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+        """
+        return await self._run(
+            read_order_lots(self._state, order_id, account_number, "selected", SelectedTaxLot)
+        )
+
+    @requires_login
+    async def get_closed_tax_lots(
+        self, order_id: str, *, account_number: str | None = None
+    ) -> list[ClosedTaxLot]:
+        """Read the tax lots one sell order closed, reading every page.
+
+        With no account_number, the call reads the account Robinhood marks as the default,
+        wherever it is listed, and raises DefaultAccountError when none or several are
+        marked. With one, it reads that account. The closed lots are empty until the order
+        settles.
+
+        Args:
+            order_id: The order's id.
+            account_number: The account's number, or ``None`` for the default account.
+
+        Returns:
+            Every lot the order closed, in Robinhood's order; ``[]`` when there is none.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, none or several accounts are
+                marked as the default; no tax-lot request is sent.
+            TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty or holds ``/``, ``?`` or ``#``, or
+                ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+            UnreadableFieldError: A lot holds a value its model can't read.
+            UnexpectedResponseError: A page isn't a page of results, or links off
+                Robinhood's hosts; no partial list is returned.
+            RequestFailedError: A request failed; no partial list is returned.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+        """
+        return await self._run(
+            read_order_lots(self._state, order_id, account_number, "closed", ClosedTaxLot)
+        )
