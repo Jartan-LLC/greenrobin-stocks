@@ -16,6 +16,15 @@ Include:
 - Steps to reproduce
 - Potential impact
 
+You get a first response within 7 days of your report.
+
 ## Supported Versions
 
-Only the latest release receives security fixes.
+| Version                    | Gets security fixes |
+| -------------------------- | ------------------- |
+| Latest 4.x release         | Yes                 |
+| Earlier 4.x releases       | No                  |
+| Every release before 4.0.0 | No                  |
+
+The [support contract](../docs/support.md#which-versions-get-fixes) gives the policy behind
+this table.
