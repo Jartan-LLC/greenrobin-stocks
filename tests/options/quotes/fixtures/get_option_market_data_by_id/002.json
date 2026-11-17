@@ -1,0 +1,41 @@
+{
+  "results": [
+    {
+      "adjusted_mark_price": "1.555555",
+      "adjusted_mark_price_round_down": "1.555555",
+      "ask_price": "1.555555",
+      "ask_size": 1,
+      "bid_price": "1.555555",
+      "bid_size": 1,
+      "break_even_price": "122.555555",
+      "high_price": "12.555555",
+      "instrument": "https://api.robinhood.com/options/instruments/58ed3651-0ef6-5622-97ba-9152a88f9150/",
+      "instrument_id": "58ed3651-0ef6-5622-97ba-9152a88f9150",
+      "last_trade_price": "12.555555",
+      "last_trade_size": 1,
+      "low_price": "1.555555",
+      "mark_price": "1.555555",
+      "open_interest": 1,
+      "previous_close_date": "2026-01-02",
+      "previous_close_price": "12.555555",
+      "updated_at": "2026-01-02T03:04:05.00000000Z",
+      "volume": 1,
+      "symbol": "AAPL",
+      "occ_symbol": "XXXX  111111X11111111",
+      "state": "active",
+      "chance_of_profit_long": "0.555555",
+      "chance_of_profit_short": "0.555555",
+      "delta": "0.555555",
+      "gamma": "0.055555",
+      "implied_volatility": "0.555555",
+      "rho": "0.005555",
+      "theta": "-0.555555",
+      "vega": "0.005555",
+      "pricing_model": "XXXXXXXXX-XXXXXXXXX 1111",
+      "high_fill_rate_buy_price": "1.555555",
+      "high_fill_rate_sell_price": "1.555555",
+      "low_fill_rate_buy_price": "1.555555",
+      "low_fill_rate_sell_price": "1.555555"
+    }
+  ]
+}

@@ -1,0 +1,491 @@
+"""The option market-data and finder methods of ``Client`` and ``AsyncClient``.
+
+Each is a thin pair over one routine, so the two clients can't differ, and each needs a
+logged-in client, as its 3.4.16 function did.
+"""
+
+from decimal import Decimal
+
+from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
+from greenrobin_stocks._market_data import Symbols, UnknownSymbol
+from greenrobin_stocks._options._quotes.finders import (
+    options_by_expiration,
+    options_by_expiration_and_strike,
+    options_by_strike,
+)
+from greenrobin_stocks._options._quotes.market_data import (
+    market_data_by_id,
+    market_data_for_contract,
+)
+from greenrobin_stocks._options._quotes.models import OptionQuote, QuotedOption
+from greenrobin_stocks._options._quotes.profitability import options_by_profitability
+
+
+class SyncMethods(SyncCore):
+    """The option market data and finders on ``Client``."""
+
+    @requires_login
+    def get_option_market_data_by_id(self, option_id: str) -> OptionQuote:
+        """Read one option's market data by its id, with one request.
+
+        The request names the option by the instrument URL built from the id, so no option
+        record is read first. Nothing is remembered: every call asks Robinhood.
+
+        Args:
+            option_id: The option id, 8-4-4-4-12 hexadecimal digits in either case.
+
+        Returns:
+            The option's market data.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``option_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``option_id`` isn't an id; nothing is sent.
+            OptionNotFoundError: Robinhood has no market data for the option.
+            IncompleteResponseError: The answer isn't an object with a ``results`` list,
+                or holds two entries for the option.
+            UnreadableFieldError: The market data can't be read.
+            RequestFailedError: The request failed.
+        """
+        return self._run(market_data_by_id(self._state, option_id))
+
+    @requires_login
+    def get_option_market_data(
+        self,
+        input_symbols: Symbols,
+        expiration_date: str,
+        strike_price: Decimal | str | int,
+        option_type: str,
+    ) -> list[OptionQuote | UnknownSymbol]:
+        """Read the market data of one contract on each ticker.
+
+        Each ticker's option is looked up as ``get_option_instrument_data`` does, then the
+        market data of every option found is read at most 17 options per request. Each
+        ticker is trimmed, upper-cased and asked once. Nothing is remembered: every call
+        asks Robinhood. Read a field of each result, ``[q.ask_price for q in result]``,
+        where 3.4.16 took ``info=``.
+
+        Args:
+            input_symbols: One ticker, or an iterable of tickers.
+            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
+            option_type: ``"call"`` or ``"put"``, in any case.
+
+        Returns:
+            One quote per distinct ticker, in the order asked; an ``UnknownSymbol`` in the
+            place of a ticker Robinhood doesn't know.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
+                included; nothing is sent.
+            ValueError: A blank ticker, a malformed date, a strike that isn't a finite
+                number, or a type other than call or put; nothing is sent.
+            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            OptionNotFoundError: No option matches on a ticker, or Robinhood has no market
+                data for an option found.
+            AmbiguousOptionError: Several options match on a ticker; no market data is read.
+            IncompleteResponseError: An answer lacks a field the call needs.
+            UnreadableFieldError: A record can't be read.
+            RequestFailedError: A request failed; no partial list is returned.
+        """
+        return self._run(
+            market_data_for_contract(
+                self._state, input_symbols, expiration_date, strike_price, option_type
+            )
+        )
+
+    @requires_login
+    def find_options_by_expiration(
+        self,
+        input_symbols: Symbols,
+        expiration_date: str,
+        *,
+        option_type: str | None = None,
+    ) -> list[QuotedOption | UnknownSymbol]:
+        """Find each ticker's tradable options of one expiration date, with their market data.
+
+        Each ticker's options are searched as ``find_tradable_options`` does; a result of
+        another expiration date is left out. Then the market data of every option kept is
+        read at most 17 options per request. Each ticker is trimmed, upper-cased and asked
+        once. Nothing is remembered: every call asks Robinhood.
+
+        Args:
+            input_symbols: One ticker, or an iterable of tickers.
+            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            option_type: Only ``"call"`` or only ``"put"`` options, in any case.
+
+        Returns:
+            Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
+            in the place of a ticker Robinhood doesn't know; ``[]`` when none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: An argument of the wrong type; nothing is sent.
+            ValueError: A blank ticker, a malformed date or a type other than call or
+                put; nothing is sent.
+            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            OptionNotFoundError: Robinhood has no market data for an option found.
+            IncompleteResponseError: An option found has no ``id``, or an answer lacks
+                its ``results``.
+            UnreadableFieldError: A record can't be read.
+            RequestFailedError: A request failed; no partial list is returned.
+        """
+        return self._run(
+            options_by_expiration(self._state, input_symbols, expiration_date, option_type)
+        )
+
+    @requires_login
+    def find_options_by_strike(
+        self,
+        input_symbols: Symbols,
+        strike_price: Decimal | str | int,
+        *,
+        option_type: str | None = None,
+    ) -> list[QuotedOption | UnknownSymbol]:
+        """Find each ticker's tradable options of one strike, with their market data.
+
+        Each ticker's options are searched as ``find_tradable_options`` does, every
+        expiration date kept. Then the market data of every option found is read at most
+        17 options per request. Each ticker is trimmed, upper-cased and asked once.
+        Nothing is remembered: every call asks Robinhood.
+
+        Args:
+            input_symbols: One ticker, or an iterable of tickers.
+            strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
+            option_type: Only ``"call"`` or only ``"put"`` options, in any case.
+
+        Returns:
+            Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
+            in the place of a ticker Robinhood doesn't know; ``[]`` when none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
+                included; nothing is sent.
+            ValueError: A blank ticker, a strike that isn't a finite number or a type
+                other than call or put; nothing is sent.
+            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            OptionNotFoundError: Robinhood has no market data for an option found.
+            IncompleteResponseError: An option found has no ``id``, or an answer lacks
+                its ``results``.
+            UnreadableFieldError: A record can't be read.
+            RequestFailedError: A request failed; no partial list is returned.
+        """
+        return self._run(options_by_strike(self._state, input_symbols, strike_price, option_type))
+
+    @requires_login
+    def find_options_by_expiration_and_strike(
+        self,
+        input_symbols: Symbols,
+        expiration_date: str,
+        strike_price: Decimal | str | int,
+        *,
+        option_type: str | None = None,
+    ) -> list[QuotedOption | UnknownSymbol]:
+        """Find each ticker's tradable options of one expiration date and strike, with market data.
+
+        Each ticker's options are searched as ``find_tradable_options`` does; a result of
+        another expiration date is left out. Then the market data of every option kept is
+        read at most 17 options per request. Each ticker is trimmed, upper-cased and asked
+        once. Nothing is remembered: every call asks Robinhood.
+
+        Args:
+            input_symbols: One ticker, or an iterable of tickers.
+            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
+            option_type: Only ``"call"`` or only ``"put"`` options, in any case.
+
+        Returns:
+            Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
+            in the place of a ticker Robinhood doesn't know; ``[]`` when none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
+                included; nothing is sent.
+            ValueError: A blank ticker, a malformed date, a strike that isn't a finite
+                number or a type other than call or put; nothing is sent.
+            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            OptionNotFoundError: Robinhood has no market data for an option found.
+            IncompleteResponseError: An option found has no ``id``, or an answer lacks
+                its ``results``.
+            UnreadableFieldError: A record can't be read.
+            RequestFailedError: A request failed; no partial list is returned.
+        """
+        return self._run(
+            options_by_expiration_and_strike(
+                self._state, input_symbols, expiration_date, strike_price, option_type
+            )
+        )
+
+    @requires_login
+    def find_options_by_specific_profitability(
+        self, input_symbols: Symbols, **options: object
+    ) -> list[QuotedOption | UnknownSymbol]:
+        """Find each ticker's tradable options whose chance of profit lies in a range.
+
+        Each ticker's options are searched as ``find_tradable_options`` does, with the
+        filters given; with ``expiration_date``, a result of another date is left out.
+        Then the market data of every option kept is read at most 17 options per request,
+        and a result is kept when its chance of profit, compared as a ``Decimal``, lies
+        between the floor and the ceiling, both included; one whose chance is absent is
+        left out. Each ticker is trimmed, upper-cased and asked once. Nothing is
+        remembered: every call asks Robinhood.
+
+        Args:
+            input_symbols: One ticker, or an iterable of tickers.
+            **options: Only these keywords, each optional; any other raises
+                ``TypeError``:
+
+                - ``expiration_date``: only options expiring on this ``YYYY-MM-DD`` date.
+                - ``strike_price``: only options of this strike, a ``Decimal``, ``str`` or
+                  ``int``.
+                - ``option_type``: only ``"call"`` or only ``"put"`` options.
+                - ``type_profit``: the chance compared, ``"chance_of_profit_short"``
+                  (the default) or ``"chance_of_profit_long"``.
+                - ``profit_floor``: the lowest chance kept, a ``Decimal``, ``str`` or
+                  ``int``; ``0`` by default.
+                - ``profit_ceiling``: the highest chance kept, a ``Decimal``, ``str`` or
+                  ``int``; ``1`` by default.
+
+        Returns:
+            Each ticker's options kept, in search order, ticker by ticker; an
+            ``UnknownSymbol`` in the place of a ticker Robinhood doesn't know; ``[]`` when
+            none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A keyword the finder doesn't take, or an argument of the wrong
+                type, a ``float`` or ``bool`` strike or bound included; nothing is sent.
+            ValueError: A blank ticker, a malformed date, a strike or bound that isn't a
+                finite number, a type other than call or put, or another ``type_profit``;
+                nothing is sent.
+            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            OptionNotFoundError: Robinhood has no market data for an option found.
+            IncompleteResponseError: An option found has no ``id``, or an answer lacks
+                its ``results``.
+            UnreadableFieldError: A record can't be read.
+            RequestFailedError: A request failed; no partial list is returned.
+        """
+        return self._run(options_by_profitability(self._state, input_symbols, options))
+
+
+class AsyncMethods(AsyncCore):
+    """The option market data and finders on ``AsyncClient``, as coroutines."""
+
+    @requires_login
+    async def get_option_market_data_by_id(self, option_id: str) -> OptionQuote:
+        """Read one option's market data, as ``Client.get_option_market_data_by_id`` does.
+
+        Args:
+            option_id: The option id, 8-4-4-4-12 hexadecimal digits in either case.
+
+        Returns:
+            The option's market data.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``option_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``option_id`` isn't an id; nothing is sent.
+            OptionNotFoundError: Robinhood has no market data for the option.
+            IncompleteResponseError: The answer isn't an object with a ``results`` list,
+                or holds two entries for the option.
+            UnreadableFieldError: The market data can't be read.
+            RequestFailedError: The request failed.
+        """
+        return await self._run(market_data_by_id(self._state, option_id))
+
+    @requires_login
+    async def get_option_market_data(
+        self,
+        input_symbols: Symbols,
+        expiration_date: str,
+        strike_price: Decimal | str | int,
+        option_type: str,
+    ) -> list[OptionQuote | UnknownSymbol]:
+        """Read one contract's market data on each ticker, as ``Client.get_option_market_data`` does.
+
+        Args:
+            input_symbols: One ticker, or an iterable of tickers.
+            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
+            option_type: ``"call"`` or ``"put"``, in any case.
+
+        Returns:
+            One quote per distinct ticker, in the order asked; an ``UnknownSymbol`` in the
+            place of a ticker Robinhood doesn't know.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
+                included; nothing is sent.
+            ValueError: A blank ticker, a malformed date, a strike that isn't a finite
+                number, or a type other than call or put; nothing is sent.
+            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            OptionNotFoundError: No option matches on a ticker, or Robinhood has no market
+                data for an option found.
+            AmbiguousOptionError: Several options match on a ticker; no market data is read.
+            IncompleteResponseError: An answer lacks a field the call needs.
+            UnreadableFieldError: A record can't be read.
+            RequestFailedError: A request failed; no partial list is returned.
+        """
+        return await self._run(
+            market_data_for_contract(
+                self._state, input_symbols, expiration_date, strike_price, option_type
+            )
+        )
+
+    @requires_login
+    async def find_options_by_expiration(
+        self,
+        input_symbols: Symbols,
+        expiration_date: str,
+        *,
+        option_type: str | None = None,
+    ) -> list[QuotedOption | UnknownSymbol]:
+        """Find options of one expiration date, as ``Client.find_options_by_expiration`` does.
+
+        Args:
+            input_symbols: One ticker, or an iterable of tickers.
+            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            option_type: Only ``"call"`` or only ``"put"`` options, in any case.
+
+        Returns:
+            Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
+            in the place of a ticker Robinhood doesn't know; ``[]`` when none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: An argument of the wrong type; nothing is sent.
+            ValueError: A blank ticker, a malformed date or a type other than call or
+                put; nothing is sent.
+            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            OptionNotFoundError: Robinhood has no market data for an option found.
+            IncompleteResponseError: An option found has no ``id``, or an answer lacks
+                its ``results``.
+            UnreadableFieldError: A record can't be read.
+            RequestFailedError: A request failed; no partial list is returned.
+        """
+        return await self._run(
+            options_by_expiration(self._state, input_symbols, expiration_date, option_type)
+        )
+
+    @requires_login
+    async def find_options_by_strike(
+        self,
+        input_symbols: Symbols,
+        strike_price: Decimal | str | int,
+        *,
+        option_type: str | None = None,
+    ) -> list[QuotedOption | UnknownSymbol]:
+        """Find options of one strike, as ``Client.find_options_by_strike`` does.
+
+        Args:
+            input_symbols: One ticker, or an iterable of tickers.
+            strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
+            option_type: Only ``"call"`` or only ``"put"`` options, in any case.
+
+        Returns:
+            Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
+            in the place of a ticker Robinhood doesn't know; ``[]`` when none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
+                included; nothing is sent.
+            ValueError: A blank ticker, a strike that isn't a finite number or a type
+                other than call or put; nothing is sent.
+            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            OptionNotFoundError: Robinhood has no market data for an option found.
+            IncompleteResponseError: An option found has no ``id``, or an answer lacks
+                its ``results``.
+            UnreadableFieldError: A record can't be read.
+            RequestFailedError: A request failed; no partial list is returned.
+        """
+        return await self._run(
+            options_by_strike(self._state, input_symbols, strike_price, option_type)
+        )
+
+    @requires_login
+    async def find_options_by_expiration_and_strike(
+        self,
+        input_symbols: Symbols,
+        expiration_date: str,
+        strike_price: Decimal | str | int,
+        *,
+        option_type: str | None = None,
+    ) -> list[QuotedOption | UnknownSymbol]:
+        """Find options of one date and strike, as ``Client.find_options_by_expiration_and_strike``.
+
+        Args:
+            input_symbols: One ticker, or an iterable of tickers.
+            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
+            option_type: Only ``"call"`` or only ``"put"`` options, in any case.
+
+        Returns:
+            Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
+            in the place of a ticker Robinhood doesn't know; ``[]`` when none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
+                included; nothing is sent.
+            ValueError: A blank ticker, a malformed date, a strike that isn't a finite
+                number or a type other than call or put; nothing is sent.
+            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            OptionNotFoundError: Robinhood has no market data for an option found.
+            IncompleteResponseError: An option found has no ``id``, or an answer lacks
+                its ``results``.
+            UnreadableFieldError: A record can't be read.
+            RequestFailedError: A request failed; no partial list is returned.
+        """
+        return await self._run(
+            options_by_expiration_and_strike(
+                self._state, input_symbols, expiration_date, strike_price, option_type
+            )
+        )
+
+    @requires_login
+    async def find_options_by_specific_profitability(
+        self, input_symbols: Symbols, **options: object
+    ) -> list[QuotedOption | UnknownSymbol]:
+        """Find options by chance of profit, as ``Client.find_options_by_specific_profitability``.
+
+        Args:
+            input_symbols: One ticker, or an iterable of tickers.
+            **options: Only these keywords, each optional; any other raises
+                ``TypeError``:
+
+                - ``expiration_date``: only options expiring on this ``YYYY-MM-DD`` date.
+                - ``strike_price``: only options of this strike, a ``Decimal``, ``str`` or
+                  ``int``.
+                - ``option_type``: only ``"call"`` or only ``"put"`` options.
+                - ``type_profit``: the chance compared, ``"chance_of_profit_short"``
+                  (the default) or ``"chance_of_profit_long"``.
+                - ``profit_floor``: the lowest chance kept, a ``Decimal``, ``str`` or
+                  ``int``; ``0`` by default.
+                - ``profit_ceiling``: the highest chance kept, a ``Decimal``, ``str`` or
+                  ``int``; ``1`` by default.
+
+        Returns:
+            Each ticker's options kept, in search order, ticker by ticker; an
+            ``UnknownSymbol`` in the place of a ticker Robinhood doesn't know; ``[]`` when
+            none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: A keyword the finder doesn't take, or an argument of the wrong
+                type, a ``float`` or ``bool`` strike or bound included; nothing is sent.
+            ValueError: A blank ticker, a malformed date, a strike or bound that isn't a
+                finite number, a type other than call or put, or another ``type_profit``;
+                nothing is sent.
+            NoTradableChainError: A ticker has no tradable chain; no market data is read.
+            OptionNotFoundError: Robinhood has no market data for an option found.
+            IncompleteResponseError: An option found has no ``id``, or an answer lacks
+                its ``results``.
+            UnreadableFieldError: A record can't be read.
+            RequestFailedError: A request failed; no partial list is returned.
+        """
+        return await self._run(options_by_profitability(self._state, input_symbols, options))

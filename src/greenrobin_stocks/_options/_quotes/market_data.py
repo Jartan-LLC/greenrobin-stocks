@@ -1,0 +1,92 @@
+"""Option market data by id, and by contract over one or several tickers."""
+
+from contextlib import suppress
+from typing import cast
+
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._market_data import (
+    UnknownSymbol,
+    UnknownSymbolError,
+    check_instrument_id,
+    normalize_symbols,
+)
+from greenrobin_stocks._options._lookups import (
+    OptionInstrument,
+    check_contract,
+    option_for_contract,
+)
+from greenrobin_stocks._options._quotes.batch import quotes_for_options
+from greenrobin_stocks._options._quotes.models import OptionQuote
+
+
+def market_data_by_id(state: ClientState, option_id: object) -> Routine[OptionQuote]:
+    """Read one option's market data by its id, with one request.
+
+    Args:
+        state: The client's state.
+        option_id: The option's id, in either case.
+
+    Returns:
+        The option's market data.
+
+    Raises:
+        TypeError: ``option_id`` isn't a ``str``; nothing is sent.
+        ValueError: ``option_id`` isn't an id; nothing is sent.
+        OptionNotFoundError: The answer has no entry for the option.
+        IncompleteResponseError: As ``quotes_for_options`` raises it.
+        UnreadableFieldError: The entry can't be read.
+        RequestFailedError: The request failed.
+    """
+    checked = check_instrument_id(option_id, argument="option_id")
+    [quote] = yield from quotes_for_options(state, [checked])
+    return quote
+
+
+def market_data_for_contract(
+    state: ClientState,
+    input_symbols: object,
+    expiration_date: object,
+    strike_price: object,
+    option_type: object,
+) -> Routine[list[OptionQuote | UnknownSymbol]]:
+    """Read the market data of one contract on each ticker, in one set of batches.
+
+    Each ticker's option is looked up first, then every option found goes into the same
+    market-data requests.
+
+    Args:
+        state: The client's state.
+        input_symbols: One ticker or several.
+        expiration_date: A ``YYYY-MM-DD`` date.
+        strike_price: A ``Decimal``, ``str`` or integral strike.
+        option_type: ``"call"`` or ``"put"``.
+
+    Returns:
+        Each distinct ticker's quote, in the order asked; an ``UnknownSymbol`` in the place
+        of a ticker Robinhood doesn't know.
+
+    Raises:
+        TypeError: An argument of a type its rule refuses; nothing is sent.
+        ValueError: An argument its rule can't read; nothing is sent.
+        NoTradableChainError: A ticker has no tradable chain; no market data is read.
+        OptionNotFoundError: No option matches on a ticker, or an entry is missing.
+        AmbiguousOptionError: Several options match on a ticker; no market data is read.
+        IncompleteResponseError: An answer lacks a field the call needs.
+        UnreadableFieldError: A record can't be read.
+        RequestFailedError: A request failed.
+    """
+    symbols = normalize_symbols(input_symbols)
+    check_contract(expiration_date, strike_price, option_type)
+    found: list[OptionInstrument | UnknownSymbol] = []
+    for symbol in symbols:
+        option: OptionInstrument | None = None
+        with suppress(UnknownSymbolError):
+            option = yield from option_for_contract(
+                state, symbol, expiration_date, strike_price, option_type
+            )
+        # Built outside the handler, so no later exception carries the lookup's as context.
+        found.append(UnknownSymbol(symbol) if option is None else option)
+    options = [entry for entry in found if isinstance(entry, OptionInstrument)]
+    # option_for_contract returns only a match that has its id.
+    quotes = iter((yield from quotes_for_options(state, [cast("str", o.id) for o in options])))
+    return [next(quotes) if isinstance(entry, OptionInstrument) else entry for entry in found]

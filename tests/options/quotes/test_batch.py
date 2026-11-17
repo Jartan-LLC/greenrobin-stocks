@@ -1,0 +1,243 @@
+"""ST-001 AC-001-3 to AC-001-3d: the batched market-data routine, on both drivers.
+
+The routine runs through the harness client's ``_run``, so each case runs on the sync and
+the async driver, and asserts every market-data request it sends.
+"""
+
+import math
+from typing import Any
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    IncompleteResponseError,
+    OptionNotFoundError,
+    OptionQuote,
+    RequestRefusedError,
+    RequestTimeoutError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+)
+from greenrobin_stocks._options._quotes import MARKET_DATA_BATCH, quotes_for_options
+from tests.conftest import HttpMock
+from tests.options.quotes.fixtures import (
+    answer_market_data,
+    assert_no_option_record_read,
+    batch,
+    entry,
+    instrument_url,
+    market_data_request,
+    market_data_requests,
+    sent,
+    synthetic_id,
+)
+
+pytestmark = pytest.mark.unit
+
+
+def read(client: Client, option_ids: list[str]) -> list[OptionQuote]:
+    return client._run(quotes_for_options(client._state, option_ids))
+
+
+def ids(count: int, start: int = 0) -> list[str]:
+    return [synthetic_id(n) for n in range(start, start + count)]
+
+
+def answer_in_chunks(http: HttpMock, option_ids: list[str]) -> None:
+    for start in range(0, len(option_ids), 17):
+        answer_market_data(http, option_ids[start : start + 17])
+
+
+# AC-001-3
+
+
+@pytest.mark.parametrize(("count", "requests"), [(0, 0), (1, 1), (17, 1), (18, 2), (35, 3)])
+def test_n_options_take_one_request_per_seventeen(
+    client: Client, http: HttpMock, count: int, requests: int
+):
+    asked = ids(count)
+    answer_in_chunks(http, asked)
+
+    quotes = read(client, asked)
+
+    sent_urls = market_data_requests(http)
+    assert len(sent_urls) == requests == math.ceil(count / 17)
+    assert all(len(urls) <= 17 for urls in sent_urls)
+    assert [url for urls in sent_urls for url in urls] == [instrument_url(i) for i in asked]
+    assert len(http.calls) == requests
+    assert [quote.instrument_id for quote in quotes] == asked
+    assert all(isinstance(quote, OptionQuote) for quote in quotes)
+    assert_no_option_record_read(http)
+
+
+def test_the_batch_limit_is_seventeen():
+    assert MARKET_DATA_BATCH == 17
+
+
+def test_a_repeated_or_upper_case_id_is_sent_once_lower_cased(client: Client, http: HttpMock):
+    first, second = ids(2)
+    answer_market_data(http, [first, second])
+
+    quotes = read(client, [first, first.upper(), second, first])
+
+    assert sent(http) == [market_data_request([first, second])]
+    assert [quote.instrument_id for quote in quotes] == [first, first, second, first]
+    assert quotes[0] is quotes[1]
+
+
+# AC-001-3b
+
+
+def test_each_quote_is_the_entry_naming_its_option_whatever_the_order(
+    client: Client, http: HttpMock
+):
+    asked = ids(3)
+    entries = [entry(option_id, ask_price=f"{n}.25") for n, option_id in enumerate(asked)]
+    answer_market_data(http, asked, json=batch(*reversed(entries)))
+
+    quotes = read(client, asked)
+
+    assert [quote.instrument_id for quote in quotes] == asked
+    assert [str(quote.ask_price) for quote in quotes] == ["0.25", "1.25", "2.25"]
+
+
+def test_an_entry_naming_its_option_in_upper_case_matches(client: Client, http: HttpMock):
+    [asked] = ids(1)
+    answer_market_data(http, [asked], json=batch(entry(asked, instrument_id=asked.upper())))
+
+    [quote] = read(client, [asked])
+
+    assert quote.raw["instrument_id"] == asked.upper()
+
+
+# AC-001-3c
+
+
+@pytest.mark.parametrize("hole", ["missing", "null"])
+def test_an_option_without_its_entry_fails_the_whole_call(
+    client: Client, http: HttpMock, hole: str
+):
+    first, second, third = ids(3)
+    filler: list[Any] = [] if hole == "missing" else [None]
+    answer_market_data(
+        http, [first, second, third], json=batch(entry(first), *filler, entry(third))
+    )
+
+    with pytest.raises(OptionNotFoundError) as raised:
+        read(client, [first, second, third])
+
+    assert raised.value.option_id == second
+
+
+def test_the_first_option_without_an_entry_in_asked_order_is_named(client: Client, http: HttpMock):
+    asked = ids(4)
+    answer_market_data(http, asked, json=batch(entry(asked[3]), entry(asked[0])))
+
+    with pytest.raises(OptionNotFoundError) as raised:
+        read(client, asked)
+
+    assert raised.value.option_id == asked[1]
+
+
+def test_a_chunk_missing_an_entry_sends_no_later_chunk(client: Client, http: HttpMock):
+    asked = ids(18)
+    answer_market_data(http, asked[:17], json=batch(*(entry(i) for i in asked[:16])))
+    answer_market_data(http, asked[17:])
+
+    with pytest.raises(OptionNotFoundError) as raised:
+        read(client, asked)
+
+    assert raised.value.option_id == asked[16]
+    assert sent(http) == [market_data_request(asked[:17])]
+
+
+@pytest.mark.parametrize(
+    "stray",
+    [entry(synthetic_id(99)), 5, "text", {"ask_price": "1.00"}, {"instrument_id": 7}],
+    ids=["other-option", "number", "string", "no-instrument-id", "non-string-id"],
+)
+def test_an_item_naming_no_option_asked_is_ignored(client: Client, http: HttpMock, stray: Any):
+    first, second = ids(2)
+    answer_market_data(http, [first, second], json=batch(entry(first), stray, entry(second)))
+
+    quotes = read(client, [first, second])
+
+    assert [quote.instrument_id for quote in quotes] == [first, second]
+
+
+def test_a_later_batchs_entry_for_an_earlier_option_is_ignored(client: Client, http: HttpMock):
+    asked = ids(18)
+    answer_market_data(
+        http, asked[:17], json=batch(*(entry(i, ask_price="1.00") for i in asked[:17]))
+    )
+    answer_market_data(
+        http,
+        asked[17:],
+        json=batch(
+            entry(asked[0], ask_price="9.00"), entry(asked[0], ask_price="8.00"), entry(asked[17])
+        ),
+    )
+
+    quotes = read(client, asked)
+
+    assert str(quotes[0].ask_price) == "1.00"
+
+
+def test_two_entries_for_one_option_fail_naming_it(client: Client, http: HttpMock):
+    first, second = ids(2)
+    answer_market_data(http, [first, second], json=batch(entry(first), entry(second), entry(first)))
+
+    with pytest.raises(IncompleteResponseError) as raised:
+        read(client, [first, second])
+
+    assert (raised.value.field, raised.value.subject) == ("results", first)
+
+
+@pytest.mark.parametrize(
+    "answer", [[], {}, {"results": {}}, {"results": None}], ids=["list", "empty", "dict", "null"]
+)
+def test_an_answer_without_a_results_list_fails(client: Client, http: HttpMock, answer: Any):
+    [asked] = ids(1)
+    answer_market_data(http, [asked], json=answer)
+
+    with pytest.raises(IncompleteResponseError) as raised:
+        read(client, [asked])
+
+    assert (raised.value.field, raised.value.subject) == ("results", None)
+
+
+# AC-001-3d
+
+
+@pytest.mark.parametrize(
+    ("reply", "error"),
+    [
+        ({"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError),
+        ({"body": httpx2.ReadTimeout("synthetic")}, RequestTimeoutError),
+        ({"body": "<html>not json</html>"}, UnexpectedResponseError),
+    ],
+    ids=["500", "timeout", "not-json"],
+)
+def test_a_failed_second_batch_fails_the_whole_call(
+    client: Client, http: HttpMock, reply: dict[str, Any], error: type[Exception]
+):
+    asked = ids(18)
+    answer_market_data(http, asked[:17])
+    answer_market_data(http, asked[17:], **reply)
+
+    with pytest.raises(error):
+        read(client, asked)
+
+    assert sent(http) == [market_data_request(asked[:17]), market_data_request(asked[17:])]
+
+
+def test_an_unreadable_entry_fails_the_whole_call(client: Client, http: HttpMock):
+    first, second = ids(2)
+    answer_market_data(
+        http, [first, second], json=batch(entry(first), entry(second, ask_price="x"))
+    )
+
+    with pytest.raises(UnreadableFieldError, match="ask_price"):
+        read(client, [first, second])
