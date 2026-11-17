@@ -1,0 +1,285 @@
+"""CAP-001's surface: the login guard, signatures, filters, exports, docstrings, records and leaks."""
+
+import dataclasses
+import inspect
+import logging
+import re
+from pathlib import Path
+from typing import Any, cast
+
+import pytest
+
+import greenrobin_stocks
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    LoginRequiredError,
+    OptionOrder,
+    RequestRefusedError,
+)
+from greenrobin_stocks._models.base import Model
+from greenrobin_stocks._option_orders import _history
+from greenrobin_stocks._option_orders._history import models
+from tests.conftest import HttpMock
+from tests.convention import assert_follows_convention
+from tests.option_orders.history.fixtures import (
+    ACCOUNT_1,
+    OPTION_ORDERS_URL,
+    ORDER_CANCEL_URL,
+    ORDER_ID,
+    REFUSAL,
+    list_page,
+    two_pages,
+)
+from tests.request.leak_check import leak_check
+
+pytestmark = pytest.mark.unit
+
+METHODS = (
+    "get_all_option_orders",
+    "get_option_order_info",
+    "get_all_open_option_orders",
+    "cancel_option_order",
+    "cancel_all_option_orders",
+)
+CALLS = [
+    pytest.param("get_all_option_orders", (), id="get_all_option_orders"),
+    pytest.param("get_option_order_info", (ORDER_ID,), id="get_option_order_info"),
+    pytest.param("get_all_open_option_orders", (), id="get_all_open_option_orders"),
+    pytest.param("cancel_option_order", (ORDER_ID,), id="cancel_option_order"),
+    pytest.param("cancel_all_option_orders", (), id="cancel_all_option_orders"),
+]
+ACCOUNT_METHODS = (
+    "get_all_option_orders",
+    "get_all_open_option_orders",
+    "cancel_all_option_orders",
+)
+WINDOW_METHODS = ("get_all_open_option_orders", "cancel_all_option_orders")
+RETURNS: dict[str, object] = {
+    "get_all_option_orders": list[OptionOrder],
+    "get_option_order_info": OptionOrder,
+    "get_all_open_option_orders": list[OptionOrder],
+    "cancel_option_order": OptionOrder | None,
+    "cancel_all_option_orders": list[OptionOrder],
+}
+EXPORTS = ["OptionOrder", "OptionOrderLeg", "OptionOrderExecution"]
+HISTORY_DIR = Path(_history.__file__).parent
+# The slot root and _history only: each sibling sub-package is its owner's to prove (R-37).
+OWN_MODULES = sorted([HISTORY_DIR.parent / "__init__.py", *HISTORY_DIR.rglob("*.py")])
+SIZE_RULE_NOQA = re.compile(r"noqa: .*(PLR0911|PLR0912|PLR0913|PLR0915|C901)")
+
+
+def field_names(model: type[Model]) -> list[str]:
+    """The fields ``model`` declares; the model base makes every model a dataclass."""
+    return [field.name for field in dataclasses.fields(cast("Any", model))]
+
+
+def text_of(doc: str | None) -> str:
+    """A docstring with its line breaks and indents read as single spaces."""
+    return " ".join((doc or "").split())
+
+
+# The login guard (AC-001-6, AC-002-6)
+
+
+@pytest.mark.parametrize(("name", "arguments"), CALLS)
+def test_each_method_raises_on_a_logged_out_client_and_sends_nothing(
+    logged_out_client: Client, http: HttpMock, name: str, arguments: tuple[str, ...]
+):
+    with pytest.raises(LoginRequiredError, match=name):
+        getattr(logged_out_client, name)(*arguments)
+
+    assert http.calls == []
+
+
+# The convention and the signatures (AC-001-4, AC-002-7)
+
+
+@pytest.mark.parametrize("mixin", [_history.SyncMethods, _history.AsyncMethods])
+@pytest.mark.parametrize("name", METHODS)
+def test_each_method_follows_the_convention(mixin: type, name: str):
+    assert_follows_convention(getattr(mixin, name))
+
+
+@pytest.mark.parametrize("name", METHODS)
+def test_each_method_has_one_signature_and_docstring_on_both_clients(name: str):
+    sync_method = getattr(Client, name)
+    async_method = getattr(AsyncClient, name)
+
+    assert inspect.signature(sync_method) == inspect.signature(async_method)
+    assert inspect.iscoroutinefunction(async_method)
+    assert not inspect.iscoroutinefunction(sync_method)
+    assert "info" not in inspect.signature(sync_method).parameters
+    assert inspect.signature(sync_method).return_annotation == RETURNS[name]
+    assert sync_method.__doc__
+    assert sync_method.__doc__ == async_method.__doc__
+
+
+def test_the_history_takes_its_filters_keyword_only_with_default_none():
+    parameters = inspect.signature(Client.get_all_option_orders).parameters
+
+    assert list(parameters) == ["self", "account_number", "start_date"]
+    for name in ("account_number", "start_date"):
+        assert parameters[name].kind is inspect.Parameter.KEYWORD_ONLY
+        assert parameters[name].default is None
+
+
+@pytest.mark.parametrize("name", WINDOW_METHODS)
+def test_the_window_methods_take_the_account_keyword_only_with_default_none(name: str):
+    parameters = inspect.signature(getattr(Client, name)).parameters
+
+    assert list(parameters) == ["self", "account_number"]
+    assert parameters["account_number"].kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameters["account_number"].default is None
+
+
+@pytest.mark.parametrize("name", ["get_all_option_orders", "get_all_open_option_orders"])
+def test_an_account_passed_by_position_raises_before_sending(
+    client: Client, http: HttpMock, name: str
+):
+    with pytest.raises(TypeError):
+        getattr(client, name)(ACCOUNT_1)
+
+    assert http.calls == []
+
+
+def test_no_function_of_history_or_the_slot_root_silences_a_size_rule():
+    for path in OWN_MODULES:
+        assert not SIZE_RULE_NOQA.search(path.read_text(encoding="utf-8")), path
+
+
+# The filters, checked before anything is sent (HD-4)
+
+
+@pytest.mark.parametrize("name", ACCOUNT_METHODS)
+def test_an_empty_account_number_is_refused_and_sends_nothing(
+    client: Client, http: HttpMock, name: str
+):
+    with pytest.raises(ValueError, match=r"^account_number must not be empty"):
+        getattr(client, name)(account_number="")
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("name", ACCOUNT_METHODS)
+def test_an_account_number_that_isnt_a_string_is_refused_and_sends_nothing(
+    client: Client, http: HttpMock, name: str
+):
+    with pytest.raises(TypeError, match=r"^account_number must be a string or None$") as raised:
+        getattr(client, name)(account_number=900000001)
+
+    assert "900000001" not in str(raised.value)
+    assert http.calls == []
+
+
+def test_a_start_date_that_isnt_a_string_is_refused_and_sends_nothing(
+    client: Client, http: HttpMock
+):
+    with pytest.raises(TypeError, match=r"^start_date must be a string or None$"):
+        client.get_all_option_orders(start_date=20260102)  # pyright: ignore[reportArgumentType]
+
+    assert http.calls == []
+
+
+# Exports and docstrings (AC-001-8, AC-001-3, AC-002-1c, AC-002-3)
+
+
+def test_the_models_are_exported_from_the_package_in_order():
+    exported = [name for name in greenrobin_stocks.__all__ if name in EXPORTS]
+
+    assert exported == EXPORTS
+    for name in EXPORTS:
+        assert getattr(greenrobin_stocks, name) is getattr(_history, name)
+
+
+@pytest.mark.parametrize(
+    "model",
+    [models.OptionOrder, models.OptionOrderLeg, models.OptionOrderExecution],
+    ids=EXPORTS,
+)
+def test_each_models_docstring_lists_its_fields_and_raw(model: type[Model]):
+    doc = model.__doc__ or ""
+
+    for name in field_names(model):
+        assert re.search(rf"^\s+{name}: ", doc, re.MULTILINE), name
+    assert ".raw" in doc
+
+
+def test_the_option_order_docstring_names_an_undeclared_key():
+    assert "form_source" in (models.OptionOrder.__doc__ or "")
+    assert "form_source" not in field_names(models.OptionOrder)
+
+
+@pytest.mark.parametrize("name", WINDOW_METHODS)
+def test_the_window_methods_state_the_window_its_source_and_its_reason(name: str):
+    doc = text_of(getattr(Client, name).__doc__)
+
+    assert "since 365 days and 12 hours before the call" in doc
+    assert '"Placing an options trade"' in doc
+    assert "https://robinhood.com/us/en/support/articles/placing-an-options-trade/" in doc
+    assert "90 days" in doc
+    assert "a window too short can leave a resting order that cancel-all neither lists" in doc
+    assert "one too long only costs pages of history" in doc
+
+
+@pytest.mark.parametrize("name", ACCOUNT_METHODS)
+def test_the_account_methods_say_no_account_number_covers_every_account(name: str):
+    doc = text_of(getattr(Client, name).__doc__)
+
+    assert "With no ``account_number``, " in doc
+    assert "every account" in doc
+
+
+def test_the_cancel_docstrings_state_what_they_return_and_where_they_stop():
+    one = text_of(Client.cancel_option_order.__doc__)
+    every = text_of(Client.cancel_all_option_orders.__doc__)
+
+    assert "``None`` when Robinhood's answer is empty" in one
+    assert "by each order's id" in every
+    assert "The first failure stops the run" in every
+    assert "already cancelled stay cancelled" in every
+    assert "IncompleteResponseError" in every
+
+
+# No records of the slot's own, and no leak of an account number or an order id
+
+
+def test_the_slot_logs_nothing_of_its_own(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture
+):
+    caplog.set_level(logging.DEBUG)
+    http.get(OPTION_ORDERS_URL, query={}, json=list_page())
+
+    client.get_all_option_orders()
+    with pytest.raises(ValueError, match="order_id"):
+        client.get_option_order_info("a/b")
+    with pytest.raises(ValueError, match="account_number"):
+        client.get_all_open_option_orders(account_number="")
+
+    own = [r for r in caplog.records if r.name.startswith("greenrobin_stocks._option_orders")]
+    assert own == []
+    assert len(http.calls) == 1
+
+
+def test_a_refused_cancel_leaks_neither_the_order_id_nor_the_account(
+    client: Client, http: HttpMock
+):
+    http.post(ORDER_CANCEL_URL, status=400, json=REFUSAL)
+
+    with pytest.raises(RequestRefusedError), leak_check(ORDER_ID, ACCOUNT_1) as check:
+        client.cancel_option_order(ORDER_ID)
+
+    assert check.records
+    assert len(http.calls) == 1
+
+
+def test_a_failed_page_leaks_neither_the_account_nor_an_order_id(client: Client, http: HttpMock):
+    first, _ = two_pages()
+    http.get(OPTION_ORDERS_URL, query={"account_numbers": ACCOUNT_1}, json=first)
+    http.get(OPTION_ORDERS_URL, query={"cursor": "synthetic-2"}, status=500, json={"detail": "x"})
+
+    with pytest.raises(RequestRefusedError), leak_check(ACCOUNT_1, ORDER_ID) as check:
+        client.get_all_option_orders(account_number=ACCOUNT_1)
+
+    assert check.records
+    assert len(http.calls) == 2

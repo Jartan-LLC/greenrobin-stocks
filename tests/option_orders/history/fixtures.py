@@ -1,0 +1,155 @@
+"""The option order history's fixtures, copied byte for byte from ``specs/public-release/fixtures/``.
+
+Each ``load`` parses the file afresh, so a case that edits its copy into a synthetic variant
+never changes another case's. Every variant keeps the committed shape and takes synthetic
+values only. No committed order is open (each has ``cancel_url`` ``null``), so the open
+orders are variants.
+"""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import httpx2
+
+from tests.conftest import HttpMock
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+# Written out, so no case reads the URL from the code under test.
+OPTION_ORDERS_URL = "https://api.robinhood.com/options/orders/"
+PAGE_2_URL = f"{OPTION_ORDERS_URL}?cursor=synthetic-2"
+# Two synthetic account numbers, and a synthetic order id with digits in it.
+ACCOUNT_1 = "900000001"
+ACCOUNT_2 = "900000002"
+ORDER_ID = "90000000-1111-4222-8333-444444444444"
+ORDER_CANCEL_URL = f"{OPTION_ORDERS_URL}{ORDER_ID}/cancel/"
+
+EMPTY_PAGE: dict[str, Any] = {"next": None, "previous": None, "results": []}
+REFUSAL = {"detail": "This order can't be cancelled."}
+# The rule-breaking ids the order-id check refuses with ValueError, and some it refuses
+# with TypeError.
+REFUSED_IDS = ["", "a/b", "a?b", "a#b"]
+NON_STRING_IDS = [None, 123]
+
+
+def load(name: str, n: int = 1) -> Any:
+    """Parse fixture ``n`` of ``name``, a new object on every call."""
+    return json.loads((FIXTURES / name / f"{n:03}.json").read_text(encoding="utf-8"))
+
+
+def list_page() -> dict[str, Any]:
+    """The committed orders list: one page of eight orders, filled and cancelled."""
+    return load("get_all_option_orders")
+
+
+def all_orders() -> list[dict[str, Any]]:
+    """The committed list's orders, in list order."""
+    return list_page()["results"]
+
+
+def first_order() -> dict[str, Any]:
+    """The committed list's first order: filled, one leg with one execution."""
+    return all_orders()[0]
+
+
+def one_order() -> dict[str, Any]:
+    """The committed one-order read."""
+    return load("get_option_order_info")
+
+
+ONE_ORDER_URL = f"{OPTION_ORDERS_URL}{one_order()['id']}/"
+
+
+def page(*orders: dict[str, Any], link: str | None = None) -> dict[str, Any]:
+    """A page of ``orders`` in the committed page shape."""
+    return {"next": link, "previous": None, "results": list(orders)}
+
+
+# Synthetic variants
+
+
+def two_pages() -> tuple[dict[str, Any], dict[str, Any]]:
+    """The committed list split in two pages, five orders then three, linked by ``next``."""
+    orders = all_orders()
+    return page(*orders[:5], link=PAGE_2_URL), page(*orders[5:])
+
+
+def open_order(n: int = 0) -> dict[str, Any]:
+    """Committed order ``n``, made open: ``queued``, with a ``cancel_url`` for its id."""
+    order = all_orders()[n]
+    order["state"] = "queued"
+    order["cancel_url"] = f"{OPTION_ORDERS_URL}{order['id']}/cancel/"
+    return order
+
+
+def cancel_url_empty_order() -> dict[str, Any]:
+    """An order whose ``cancel_url`` is ``""``, which reads as absent."""
+    order = open_order(1)
+    order["cancel_url"] = ""
+    return order
+
+
+def open_order_without_id(n: int = 1) -> dict[str, Any]:
+    """An open order whose ``id`` Robinhood left out."""
+    order = open_order(n)
+    del order["id"]
+    return order
+
+
+def unreadable_strike_order() -> dict[str, Any]:
+    """The first order with a leg ``strike_price`` that isn't a number."""
+    order = first_order()
+    order["legs"][0]["strike_price"] = "not-a-number"
+    return order
+
+
+def written_ratio_order() -> dict[str, Any]:
+    """The first order with its leg's ``ratio_quantity`` written as a decimal string."""
+    order = first_order()
+    order["legs"][0]["ratio_quantity"] = "1.000000"
+    return order
+
+
+def cancelled_answer() -> dict[str, Any]:
+    """An order object as a cancel's answer: the first order, ``cancelled``."""
+    order = first_order()
+    order["state"] = "cancelled"
+    return order
+
+
+# Registering replies and reading requests
+
+
+def register_two_pages(http: HttpMock, query: dict[str, str] | None = None) -> None:
+    """Answer the two-page list: page 1 at ``query`` (none by default), then page 2."""
+    first, second = two_pages()
+    http.get(OPTION_ORDERS_URL, query=query or {}, json=first)
+    http.get(OPTION_ORDERS_URL, query={"cursor": "synthetic-2"}, json=second)
+
+
+def requests(http: HttpMock) -> list[tuple[str, str, dict[str, str]]]:
+    """Each request sent, in order: its method, URL without the query, and query."""
+    return [_request(call.request.method, call.request.url) for call in http.calls]
+
+
+def bodies(http: HttpMock) -> list[bytes]:
+    """Each request's body, in order."""
+    return [call.request.content for call in http.calls]
+
+
+def _request(method: str, url: httpx2.URL) -> tuple[str, str, dict[str, str]]:
+    return method, f"{url.scheme}://{url.host}{url.path}", dict(url.params)
+
+
+def page_requests(query: dict[str, str] | None = None) -> list[tuple[str, str, dict[str, str]]]:
+    """The two page requests of the two-page list, page 1 at ``query``."""
+    return [
+        ("GET", OPTION_ORDERS_URL, query or {}),
+        ("GET", OPTION_ORDERS_URL, {"cursor": "synthetic-2"}),
+    ]
+
+
+def cancel_request(order_id: str) -> tuple[str, str, dict[str, str]]:
+    """The cancel POST for ``order_id``, as ``requests`` lists it."""
+    return ("POST", f"{OPTION_ORDERS_URL}{order_id}/cancel/", {})

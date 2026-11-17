@@ -1,0 +1,315 @@
+"""The option order history and cancel methods of ``Client`` and ``AsyncClient``: each guarded, over one routine.
+
+The two mixins hold the same methods with the same docstrings, and nothing else, so the
+clients' member check finds no helper to clash with.
+"""
+
+from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
+from greenrobin_stocks._option_orders._history.cancels import (
+    cancel_one_option_order,
+    cancel_open_option_orders,
+    list_open_option_orders,
+)
+from greenrobin_stocks._option_orders._history.models import OptionOrder
+from greenrobin_stocks._option_orders._history.vocabulary import (
+    list_option_orders,
+    read_option_order,
+)
+
+
+class SyncMethods(SyncCore):
+    """The option order history and cancel methods on ``Client``."""
+
+    @requires_login
+    def get_all_option_orders(
+        self, *, account_number: str | None = None, start_date: str | None = None
+    ) -> list[OptionOrder]:
+        """Read the option order history, every page of it.
+
+        With no ``account_number``, the history covers every account of the login; with
+        one, only that account's orders. Each leg carries its contract's expiry, strike and
+        type; no option instrument is read.
+
+        Args:
+            account_number: Only this account's orders; ``""`` is refused.
+            start_date: Only the orders updated at or after it, sent as given, such as
+                ``"2026-01-02"``.
+
+        Returns:
+            Every order, in Robinhood's order; ``[]`` when there are none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``account_number`` or ``start_date`` isn't a ``str``; nothing is
+                sent.
+            ValueError: ``account_number`` is ``""``; nothing is sent.
+            RequestFailedError: A page's request failed; no partial list is returned. Its
+                kind, such as ``RequestRefusedError`` for an error status,
+                ``RequestTimeoutError``, ``ConnectionFailedError`` or
+                ``UnexpectedResponseError`` for a page that can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(
+            list_option_orders(self._state, account_number=account_number, start_date=start_date)
+        )
+
+    @requires_login
+    def get_option_order_info(self, order_id: str) -> OptionOrder:
+        """Read one option order, with one request.
+
+        Args:
+            order_id: The order's id, such as an ``OptionOrder``'s ``id``.
+
+        Returns:
+            The order.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty, or holds ``/``, ``?`` or ``#``; nothing is
+                sent.
+            RequestFailedError: The request failed, a 404 for an unknown order included.
+                Its kind, such as ``RequestRefusedError`` for an error status, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(read_option_order(self._state, order_id))
+
+    @requires_login
+    def get_all_open_option_orders(self, *, account_number: str | None = None) -> list[OptionOrder]:
+        """Read the open option orders: those Robinhood still lets the caller cancel.
+
+        Only the orders updated since 365 days and 12 hours before the call are read, so
+        the read stays short as the history grows. Robinhood's "Placing an options trade"
+        support article
+        (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says a
+        good-til-canceled option order stays open for 90 days. The window is longer because
+        the errors are unequal: a window too short can leave a resting order that cancel-all
+        neither lists nor cancels, while one too long only costs pages of history. With no
+        ``account_number``, every account's open orders are read; with one, only that
+        account's.
+
+        Args:
+            account_number: Only this account's open orders; ``""`` is refused.
+
+        Returns:
+            The orders whose ``cancel_url`` is present, in Robinhood's order; ``[]`` when
+            none is open.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` is ``""``; nothing is sent.
+            RequestFailedError: A page's request failed; no partial list is returned. Its
+                kind, such as ``RequestRefusedError`` for an error status,
+                ``RequestTimeoutError``, ``ConnectionFailedError`` or
+                ``UnexpectedResponseError`` for a page that can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(list_open_option_orders(self._state, account_number=account_number))
+
+    @requires_login
+    def cancel_option_order(self, order_id: str) -> OptionOrder | None:
+        """Cancel one option order, with one POST sent once.
+
+        Args:
+            order_id: The order's id, such as an ``OptionOrder``'s ``id``.
+
+        Returns:
+            ``None`` when Robinhood's answer is empty, else the order it sends back.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty, or holds ``/``, ``?`` or ``#``; nothing is
+                sent.
+            RequestFailedError: The cancel failed and isn't resent. Its kind, such as
+                ``RequestRefusedError`` when Robinhood refused it, with its status and
+                body, or ``RequestTimeoutError``, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(cancel_one_option_order(self._state, order_id))
+
+    @requires_login
+    def cancel_all_option_orders(self, *, account_number: str | None = None) -> list[OptionOrder]:
+        """Cancel every open option order, by each order's id, in the order read.
+
+        The open orders are read as ``get_all_open_option_orders`` reads them: only the
+        orders updated since 365 days and 12 hours before the call. Robinhood's
+        "Placing an options trade" support article
+        (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says a
+        good-til-canceled option order stays open for 90 days. The window is longer because
+        the errors are unequal: a window too short can leave a resting order that cancel-all
+        neither lists nor cancels, while one too long only costs pages of history. With no
+        ``account_number``, every account's open orders are cancelled; with one, only that
+        account's. Each cancel is one POST, sent once. The first failure stops the run and
+        raises; the orders already cancelled stay cancelled.
+
+        Args:
+            account_number: Only this account's open orders; ``""`` is refused.
+
+        Returns:
+            The open orders, as read before cancelling; ``[]`` when none is open.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` is ``""``; nothing is sent.
+            IncompleteResponseError: An open order has no id; nothing is cancelled.
+            RequestFailedError: The read or a cancel failed; no later cancel is sent. Its
+                kind, such as ``RequestRefusedError`` for an error status, with its status
+                and body, or ``RequestTimeoutError``, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(cancel_open_option_orders(self._state, account_number=account_number))
+
+
+class AsyncMethods(AsyncCore):
+    """The option order history and cancel methods on ``AsyncClient``, as coroutines."""
+
+    @requires_login
+    async def get_all_option_orders(
+        self, *, account_number: str | None = None, start_date: str | None = None
+    ) -> list[OptionOrder]:
+        """Read the option order history, every page of it.
+
+        With no ``account_number``, the history covers every account of the login; with
+        one, only that account's orders. Each leg carries its contract's expiry, strike and
+        type; no option instrument is read.
+
+        Args:
+            account_number: Only this account's orders; ``""`` is refused.
+            start_date: Only the orders updated at or after it, sent as given, such as
+                ``"2026-01-02"``.
+
+        Returns:
+            Every order, in Robinhood's order; ``[]`` when there are none.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``account_number`` or ``start_date`` isn't a ``str``; nothing is
+                sent.
+            ValueError: ``account_number`` is ``""``; nothing is sent.
+            RequestFailedError: A page's request failed; no partial list is returned. Its
+                kind, such as ``RequestRefusedError`` for an error status,
+                ``RequestTimeoutError``, ``ConnectionFailedError`` or
+                ``UnexpectedResponseError`` for a page that can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(
+            list_option_orders(self._state, account_number=account_number, start_date=start_date)
+        )
+
+    @requires_login
+    async def get_option_order_info(self, order_id: str) -> OptionOrder:
+        """Read one option order, with one request.
+
+        Args:
+            order_id: The order's id, such as an ``OptionOrder``'s ``id``.
+
+        Returns:
+            The order.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty, or holds ``/``, ``?`` or ``#``; nothing is
+                sent.
+            RequestFailedError: The request failed, a 404 for an unknown order included.
+                Its kind, such as ``RequestRefusedError`` for an error status, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(read_option_order(self._state, order_id))
+
+    @requires_login
+    async def get_all_open_option_orders(
+        self, *, account_number: str | None = None
+    ) -> list[OptionOrder]:
+        """Read the open option orders: those Robinhood still lets the caller cancel.
+
+        Only the orders updated since 365 days and 12 hours before the call are read, so
+        the read stays short as the history grows. Robinhood's "Placing an options trade"
+        support article
+        (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says a
+        good-til-canceled option order stays open for 90 days. The window is longer because
+        the errors are unequal: a window too short can leave a resting order that cancel-all
+        neither lists nor cancels, while one too long only costs pages of history. With no
+        ``account_number``, every account's open orders are read; with one, only that
+        account's.
+
+        Args:
+            account_number: Only this account's open orders; ``""`` is refused.
+
+        Returns:
+            The orders whose ``cancel_url`` is present, in Robinhood's order; ``[]`` when
+            none is open.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` is ``""``; nothing is sent.
+            RequestFailedError: A page's request failed; no partial list is returned. Its
+                kind, such as ``RequestRefusedError`` for an error status,
+                ``RequestTimeoutError``, ``ConnectionFailedError`` or
+                ``UnexpectedResponseError`` for a page that can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(list_open_option_orders(self._state, account_number=account_number))
+
+    @requires_login
+    async def cancel_option_order(self, order_id: str) -> OptionOrder | None:
+        """Cancel one option order, with one POST sent once.
+
+        Args:
+            order_id: The order's id, such as an ``OptionOrder``'s ``id``.
+
+        Returns:
+            ``None`` when Robinhood's answer is empty, else the order it sends back.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty, or holds ``/``, ``?`` or ``#``; nothing is
+                sent.
+            RequestFailedError: The cancel failed and isn't resent. Its kind, such as
+                ``RequestRefusedError`` when Robinhood refused it, with its status and
+                body, or ``RequestTimeoutError``, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(cancel_one_option_order(self._state, order_id))
+
+    @requires_login
+    async def cancel_all_option_orders(
+        self, *, account_number: str | None = None
+    ) -> list[OptionOrder]:
+        """Cancel every open option order, by each order's id, in the order read.
+
+        The open orders are read as ``get_all_open_option_orders`` reads them: only the
+        orders updated since 365 days and 12 hours before the call. Robinhood's
+        "Placing an options trade" support article
+        (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says a
+        good-til-canceled option order stays open for 90 days. The window is longer because
+        the errors are unequal: a window too short can leave a resting order that cancel-all
+        neither lists nor cancels, while one too long only costs pages of history. With no
+        ``account_number``, every account's open orders are cancelled; with one, only that
+        account's. Each cancel is one POST, sent once. The first failure stops the run and
+        raises; the orders already cancelled stay cancelled.
+
+        Args:
+            account_number: Only this account's open orders; ``""`` is refused.
+
+        Returns:
+            The open orders, as read before cancelling; ``[]`` when none is open.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` is ``""``; nothing is sent.
+            IncompleteResponseError: An open order has no id; nothing is cancelled.
+            RequestFailedError: The read or a cancel failed; no later cancel is sent. Its
+                kind, such as ``RequestRefusedError`` for an error status, with its status
+                and body, or ``RequestTimeoutError``, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(
+            cancel_open_option_orders(self._state, account_number=account_number)
+        )
