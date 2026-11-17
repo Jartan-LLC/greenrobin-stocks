@@ -1,0 +1,407 @@
+"""All documents saved (ST-002): every one, or one type or account, or a raise before or between."""
+
+import os
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from greenrobin_stocks import Client, RequestRefusedError
+from tests.conftest import HttpMock
+from tests.documents.account_documents.support import (
+    ACCOUNT_A,
+    ACCOUNT_B,
+    DOCUMENTS_URL,
+    DOWNLOAD_FAILURES,
+    ID_1,
+    ID_2,
+    ID_3,
+    REMOVED,
+    Failure,
+    document,
+    download_url,
+    files_under,
+    pdf,
+    register_pages,
+    sent,
+)
+
+pytestmark = pytest.mark.unit
+
+STATEMENT = "account_statement"
+CONFIRM = "trade_confirm"
+
+
+def three_documents() -> list[dict[str, Any]]:
+    """Three documents of two types; the third's timestamp is late in its own day."""
+    return [
+        document(ID_1, type=STATEMENT, created_at="2026-01-02T03:04:05.000000-05:00"),
+        document(ID_2, type=CONFIRM, created_at="2026-02-03T04:05:06.000000-05:00"),
+        document(ID_3, type=STATEMENT, created_at="2026-03-04T23:30:00.000000-05:00"),
+    ]
+
+
+NAMES = [
+    f"2026-01-02-{STATEMENT}-{ID_1}.pdf",
+    f"2026-02-03-{CONFIRM}-{ID_2}.pdf",
+    f"2026-03-04-{STATEMENT}-{ID_3}.pdf",
+]
+
+
+def register_downloads(http: HttpMock, *ids: str) -> None:
+    for document_id in ids:
+        http.get(download_url(document_id), body=pdf(document_id))
+
+
+# AC-002-1: each saved as <date>-<type>-<id>.pdf, with its own bytes, paths in list order
+
+
+def test_every_document_is_saved_under_its_dated_name(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    folder = tmp_path / "d"
+    register_pages(http, three_documents())
+    register_downloads(http, ID_1, ID_2, ID_3)
+
+    saved = client.download_all_documents(dirpath=folder)
+
+    assert saved == [folder / name for name in NAMES]
+    assert all(isinstance(path, Path) and path.is_absolute() for path in saved)
+    assert [path.read_bytes() for path in saved] == [pdf(ID_1), pdf(ID_2), pdf(ID_3)]
+    assert files_under(tmp_path) == ["d", *(f"d/{name}" for name in sorted(NAMES))]
+    assert sent(http) == [
+        f"GET {DOCUMENTS_URL}",
+        f"GET {download_url(ID_1)}",
+        f"GET {download_url(ID_2)}",
+        f"GET {download_url(ID_3)}",
+    ]
+
+
+# AC-002-1b: the same directory rules as one document
+
+
+def with_separator(path: Path) -> str:
+    return f"{path}{os.sep}"
+
+
+@pytest.mark.parametrize(
+    "form", [with_separator, str, Path], ids=["str-with-separator", "str", "Path"]
+)
+def test_the_files_go_inside_the_directory_however_it_is_given(
+    client: Client, http: HttpMock, tmp_path: Path, form: Callable[[Path], str | Path]
+):
+    folder = tmp_path / "d"
+    folder.mkdir()
+    register_pages(http, three_documents())
+    register_downloads(http, ID_1, ID_2, ID_3)
+
+    saved = client.download_all_documents(dirpath=form(folder))
+
+    assert saved == [folder / name for name in NAMES]
+    assert files_under(tmp_path) == ["d", *(f"d/{name}" for name in sorted(NAMES))]
+
+
+def test_a_missing_nested_directory_is_created(client: Client, http: HttpMock, tmp_path: Path):
+    folder = tmp_path / "a" / "b"
+    register_pages(http, three_documents()[:1])
+    register_downloads(http, ID_1)
+
+    saved = client.download_all_documents(dirpath=folder)
+
+    assert saved == [folder / NAMES[0]]
+    assert saved[0].read_bytes() == pdf(ID_1)
+
+
+def test_with_no_dirpath_the_files_go_in_robin_documents(
+    client: Client, http: HttpMock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.chdir(tmp_path)
+    register_pages(http, three_documents())
+    register_downloads(http, ID_1, ID_2, ID_3)
+
+    saved = client.download_all_documents()
+
+    assert saved == [Path.cwd() / "robin_documents" / name for name in NAMES]
+    assert all(path.is_absolute() for path in saved)
+
+
+# AC-002-2: one type
+
+
+def test_only_the_type_asked_is_saved(client: Client, http: HttpMock, tmp_path: Path):
+    documents = [
+        document(ID_1, type=CONFIRM),
+        document(ID_2, type=STATEMENT),
+        document(ID_3, type=CONFIRM),
+    ]
+    register_pages(http, documents)
+    register_downloads(http, ID_2)
+
+    saved = client.download_all_documents(doctype=STATEMENT, dirpath=tmp_path)
+
+    assert saved == [tmp_path / f"2026-01-02-{STATEMENT}-{ID_2}.pdf"]
+    assert sent(http) == [f"GET {DOCUMENTS_URL}", f"GET {download_url(ID_2)}"]
+
+
+# AC-002-2b: nothing to save sends no download and creates nothing
+
+
+@pytest.mark.parametrize(
+    ("documents", "doctype"),
+    [
+        pytest.param([document(ID_1, type=CONFIRM)], STATEMENT, id="no-match"),
+        pytest.param([document(ID_1, type=CONFIRM)], "", id="empty-doctype"),
+        pytest.param([], None, id="no-documents"),
+    ],
+)
+def test_nothing_to_save_returns_an_empty_list(
+    client: Client,
+    http: HttpMock,
+    tmp_path: Path,
+    documents: list[dict[str, Any]],
+    doctype: str | None,
+):
+    folder = tmp_path / "d"
+    register_pages(http, documents)
+
+    assert client.download_all_documents(doctype=doctype, dirpath=folder) == []
+    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert not folder.exists()
+
+
+# AC-002-3: one account's documents
+
+
+def test_only_the_accounts_documents_are_saved(client: Client, http: HttpMock, tmp_path: Path):
+    documents = [
+        document(ID_1, account=ACCOUNT_B),
+        document(ID_2, account=ACCOUNT_A, type=STATEMENT),
+        document(ID_3, account=ACCOUNT_A, type=CONFIRM),
+    ]
+    register_pages(http, documents)
+    register_downloads(http, ID_2, ID_3)
+
+    saved = client.download_all_documents(dirpath=tmp_path, account_number=ACCOUNT_A)
+
+    assert [path.name for path in saved] == [
+        f"2026-01-02-{STATEMENT}-{ID_2}.pdf",
+        f"2026-01-02-{CONFIRM}-{ID_3}.pdf",
+    ]
+    assert sent(http) == [
+        f"GET {DOCUMENTS_URL}",
+        f"GET {download_url(ID_2)}",
+        f"GET {download_url(ID_3)}",
+    ]
+
+
+def test_the_account_and_the_type_both_filter(client: Client, http: HttpMock, tmp_path: Path):
+    documents = [
+        document(ID_1, account=ACCOUNT_B, type=STATEMENT),
+        document(ID_2, account=ACCOUNT_A, type=STATEMENT),
+        document(ID_3, account=ACCOUNT_A, type=CONFIRM),
+    ]
+    register_pages(http, documents)
+    register_downloads(http, ID_2)
+
+    saved = client.download_all_documents(
+        doctype=STATEMENT, dirpath=tmp_path, account_number=ACCOUNT_A
+    )
+
+    assert [path.name for path in saved] == [f"2026-01-02-{STATEMENT}-{ID_2}.pdf"]
+
+
+@pytest.mark.parametrize("number", ["23456789", "12345678"], ids=["suffix", "prefix"])
+def test_part_of_an_account_number_saves_nothing(
+    client: Client, http: HttpMock, tmp_path: Path, number: str
+):
+    register_pages(http, [document(ID_1, account=ACCOUNT_A)])
+
+    assert client.download_all_documents(dirpath=tmp_path, account_number=number) == []
+    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+
+
+# AC-002-4: a failed download raises; files before it stay, later documents aren't asked
+
+
+@pytest.mark.parametrize("failure", DOWNLOAD_FAILURES)
+def test_a_failed_second_download_raises_and_keeps_the_first_file(
+    client: Client, http: HttpMock, tmp_path: Path, failure: Failure
+):
+    reply, expected = failure
+    folder = tmp_path / "d"
+    register_pages(http, three_documents())
+    http.get(download_url(ID_1), body=pdf(ID_1))
+    http.get(download_url(ID_2), **reply)
+    http.get(download_url(ID_3), body=pdf(ID_3))
+
+    with pytest.raises(expected):
+        client.download_all_documents(dirpath=folder)
+
+    assert files_under(tmp_path) == ["d", f"d/{NAMES[0]}"]
+    assert (folder / NAMES[0]).read_bytes() == pdf(ID_1)
+    requested = sent(http)
+    assert requested[:3] == [
+        f"GET {DOCUMENTS_URL}",
+        f"GET {download_url(ID_1)}",
+        f"GET {download_url(ID_2)}",
+    ]
+    assert f"GET {download_url(ID_3)}" not in requested
+
+
+# AC-002-4b: a failed list read sends no download
+
+
+def test_a_failed_list_read_raises_and_sends_no_download(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    http.get(DOCUMENTS_URL, query={}, status=500, body="synthetic")
+
+    with pytest.raises(RequestRefusedError):
+        client.download_all_documents(dirpath=tmp_path / "d")
+
+    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert files_under(tmp_path) == []
+
+
+# AC-002-5: a document missing a field its file needs raises before any download
+
+
+FIELDS = ["type", "created_at", "download_url"]
+ABSENT = [pytest.param(REMOVED, id="removed"), pytest.param(None, id="null")]
+
+
+@pytest.mark.parametrize("absent", ABSENT)
+@pytest.mark.parametrize("field", FIELDS)
+def test_a_missing_field_is_named_with_the_documents_id(
+    client: Client, http: HttpMock, tmp_path: Path, field: str, absent: object
+):
+    documents = three_documents()
+    overrides: dict[str, Any] = {field: absent}
+    documents[1] = document(ID_2, **overrides)
+    register_pages(http, documents)
+
+    with pytest.raises(ValueError, match=rf"^document {ID_2} has no {field}$"):
+        client.download_all_documents(dirpath=tmp_path / "d")
+
+    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert files_under(tmp_path) == []
+
+
+@pytest.mark.parametrize("absent", [*ABSENT, pytest.param("", id="empty")])
+def test_a_missing_id_is_named_with_the_documents_position(
+    client: Client, http: HttpMock, tmp_path: Path, absent: object
+):
+    documents = three_documents()
+    documents[2] = document(ID_3, id=absent, download_url=REMOVED)
+    register_pages(http, documents)
+
+    with pytest.raises(ValueError, match=r"^documents\[2\] has no id$"):
+        client.download_all_documents(dirpath=tmp_path / "d")
+
+    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert files_under(tmp_path) == []
+
+
+def test_the_position_is_in_the_accounts_list(client: Client, http: HttpMock, tmp_path: Path):
+    documents = [
+        document(ID_1, account=ACCOUNT_B),
+        document(ID_2, account=ACCOUNT_A),
+        document(ID_3, account=ACCOUNT_A, id=None),
+    ]
+    register_pages(http, documents)
+
+    with pytest.raises(ValueError, match=r"^documents\[1\] has no id$"):
+        client.download_all_documents(dirpath=tmp_path, account_number=ACCOUNT_A)
+
+
+def test_the_fields_are_checked_in_order(client: Client, http: HttpMock, tmp_path: Path):
+    register_pages(http, [document(ID_1, type=None, created_at=None, download_url=None)])
+
+    with pytest.raises(ValueError, match=rf"^document {ID_1} has no type$"):
+        client.download_all_documents(dirpath=tmp_path)
+
+
+def test_a_document_of_another_type_is_not_checked(client: Client, http: HttpMock, tmp_path: Path):
+    documents = [document(ID_1, type=CONFIRM, download_url=None), document(ID_2, type=STATEMENT)]
+    register_pages(http, documents)
+    register_downloads(http, ID_2)
+
+    saved = client.download_all_documents(doctype=STATEMENT, dirpath=tmp_path)
+
+    assert [path.name for path in saved] == [f"2026-01-02-{STATEMENT}-{ID_2}.pdf"]
+
+
+# AC-002-5b: a type that would place the file elsewhere raises before any download
+
+
+@pytest.mark.parametrize(
+    "unsafe",
+    ["../escape", "sub/dir", "back\\slash", "..", "a..b"],
+    ids=["parent", "slash", "backslash", "dots", "inner-dots"],
+)
+def test_an_unsafe_type_raises_before_any_download(
+    client: Client, http: HttpMock, tmp_path: Path, unsafe: str
+):
+    documents = three_documents()
+    documents[1] = document(ID_2, type=unsafe)
+    register_pages(http, documents)
+
+    with pytest.raises(ValueError, match=rf"^document {ID_2}: its type field holds "):
+        client.download_all_documents(doctype=None, dirpath=tmp_path / "d")
+
+    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert files_under(tmp_path) == []
+
+
+# PD-4: the inputs are checked before any request
+
+
+@pytest.mark.parametrize(
+    ("arguments", "error", "message"),
+    [
+        pytest.param(
+            {"doctype": 5}, TypeError, r"^doctype must be a str or None, not int$", id="doctype"
+        ),
+        pytest.param(
+            {"account_number": 5},
+            TypeError,
+            r"^account_number must be a str or None, not int$",
+            id="account-number",
+        ),
+        pytest.param(
+            {"dirpath": 5},
+            TypeError,
+            r"^dirpath must be a str or an os\.PathLike of str, not int$",
+            id="dirpath-int",
+        ),
+        pytest.param(
+            {"dirpath": ""}, ValueError, r"^dirpath must not be empty$", id="dirpath-empty"
+        ),
+        pytest.param(
+            {"doctype": 5, "dirpath": 5}, TypeError, r"^doctype must be", id="doctype-first"
+        ),
+        pytest.param(
+            {"dirpath": "", "account_number": 5},
+            ValueError,
+            r"^dirpath must not be empty$",
+            id="dirpath-before-account-number",
+        ),
+    ],
+)
+def test_a_bad_input_raises_before_any_request(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    arguments: dict[str, Any],
+    error: type[Exception],
+    message: str,
+):
+    monkeypatch.chdir(tmp_path)
+
+    with pytest.raises(error, match=message):
+        client.download_all_documents(**arguments)
+
+    assert http.calls == []
+    assert files_under(tmp_path) == []

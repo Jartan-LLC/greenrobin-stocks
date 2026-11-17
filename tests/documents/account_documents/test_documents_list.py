@@ -1,0 +1,268 @@
+"""The document list (ST-001): models, every page, one account's documents, failures raising."""
+
+import datetime
+import logging
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    Document,
+    RequestRefusedError,
+    RequestTimeoutError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+)
+from tests.conftest import HttpMock
+from tests.documents.account_documents.support import (
+    ACCOUNT_A,
+    ACCOUNT_B,
+    ACCOUNT_LETTERS,
+    DOCUMENTS_URL,
+    ID_1,
+    ID_2,
+    ID_3,
+    ID_4,
+    REMOVED,
+    document,
+    fixture_page,
+    page,
+    page_link,
+    register_pages,
+    sent,
+)
+from tests.request.leak_check import leak_check
+
+pytestmark = pytest.mark.unit
+
+OFFSET = datetime.timezone(datetime.timedelta(hours=-5))
+
+
+# AC-001-1: the committed page reads as one Document
+
+
+def test_the_committed_page_reads_as_one_document(client: Client, http: HttpMock):
+    payload = fixture_page()
+    http.get(DOCUMENTS_URL, query={}, json=payload)
+    item = payload["results"][0]
+
+    result = client.get_documents()
+
+    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert len(result) == 1
+    (only,) = result
+    assert isinstance(only, Document)
+    assert only.id == "facade05-0000-4000-8000-000000000001"
+    assert only.date == datetime.date(2026, 1, 2)
+    assert only.created_at == datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=OFFSET)
+    assert only.updated_at == datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=OFFSET)
+    assert only.is_from_rhs is True
+    assert only.type == "trade_confirm"
+    assert only.url == item["url"]
+    assert only.account == item["account"]
+    assert only.download_url == item["download_url"]
+    assert only.filetype == "xxx"
+    inserts = [getattr(only, f"insert_{n}_url") for n in range(1, 7)]
+    assert inserts == [None] * 6
+    assert only.raw == item
+
+
+# AC-001-1b: every page, in page order
+
+
+def test_every_page_is_read_in_order(client: Client, http: HttpMock):
+    register_pages(http, [document(ID_1), document(ID_2)], [document(ID_3)], [document(ID_4)])
+
+    result = client.get_documents()
+
+    assert [d.id for d in result] == [ID_1, ID_2, ID_3, ID_4]
+    assert sent(http) == [
+        f"GET {DOCUMENTS_URL}",
+        f"GET {page_link(2)}",
+        f"GET {page_link(3)}",
+    ]
+
+
+# AC-001-1c: no documents reads []
+
+
+def test_no_documents_reads_an_empty_list(client: Client, http: HttpMock):
+    http.get(DOCUMENTS_URL, query={}, json=page([]))
+
+    assert client.get_documents() == []
+
+
+# AC-001-1d: a failed page raises, no partial list
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        pytest.param({"status": 500, "body": "synthetic"}, RequestRefusedError, id="refused"),
+        pytest.param(
+            {"body": httpx2.ReadTimeout("synthetic timeout")}, RequestTimeoutError, id="timeout"
+        ),
+        pytest.param({"json": {"next": None}}, UnexpectedResponseError, id="no-results"),
+    ],
+)
+def test_a_failed_second_page_raises(
+    client: Client, http: HttpMock, reply: dict[str, object], expected: type[Exception]
+):
+    http.get(DOCUMENTS_URL, query={}, json=page([document(ID_1)], page_link(2)))
+    http.get(DOCUMENTS_URL, query={"cursor": "2"}, **reply)
+
+    with pytest.raises(expected):
+        client.get_documents()
+
+
+def test_an_unreadable_document_raises_naming_the_field(client: Client, http: HttpMock):
+    http.get(
+        DOCUMENTS_URL, query={}, json=page([document(ID_1), document(ID_2, created_at="yesterday")])
+    )
+
+    with pytest.raises(UnreadableFieldError, match=r"^Document\.created_at: "):
+        client.get_documents()
+
+
+# AC-001-2: one account's documents, from the same request
+
+
+def test_one_accounts_documents_are_kept_in_list_order(client: Client, http: HttpMock):
+    register_pages(
+        http,
+        [document(ID_1, account=ACCOUNT_A), document(ID_2, account=ACCOUNT_B)],
+        [document(ID_3, account=ACCOUNT_A), document(ID_4, account=ACCOUNT_B)],
+    )
+
+    result = client.get_documents(account_number=ACCOUNT_A)
+
+    assert [d.id for d in result] == [ID_1, ID_3]
+    assert sent(http) == [f"GET {DOCUMENTS_URL}", f"GET {page_link(2)}"]
+
+
+def test_the_other_accounts_documents_are_kept_for_its_number(client: Client, http: HttpMock):
+    register_pages(http, [document(ID_1, account=ACCOUNT_A), document(ID_2, account=ACCOUNT_B)])
+
+    result = client.get_documents(account_number=ACCOUNT_B)
+
+    assert [d.id for d in result] == [ID_2]
+
+
+# AC-001-2b: a number no document names reads []
+
+
+def test_a_number_no_document_names_reads_an_empty_list(client: Client, http: HttpMock):
+    register_pages(http, [document(ID_1, account=ACCOUNT_A)])
+
+    assert client.get_documents(account_number=ACCOUNT_B) == []
+
+
+def test_an_empty_number_matches_nothing(client: Client, http: HttpMock):
+    register_pages(http, [document(ID_1, account=ACCOUNT_A)])
+
+    assert client.get_documents(account_number="") == []
+
+
+# AC-001-2c: the number is compared exactly
+
+
+@pytest.mark.parametrize("number", ["23456789", "12345678"], ids=["proper-suffix", "proper-prefix"])
+def test_a_part_of_the_number_matches_nothing(client: Client, http: HttpMock, number: str):
+    register_pages(http, [document(ID_1, account=ACCOUNT_A), document(ID_2, account=ACCOUNT_A)])
+
+    assert client.get_documents(account_number=number) == []
+
+
+def test_the_letter_case_of_the_number_counts(client: Client, http: HttpMock):
+    register_pages(http, [document(ID_1, account=ACCOUNT_LETTERS)])
+
+    assert client.get_documents(account_number=ACCOUNT_LETTERS.lower()) == []
+
+
+def test_the_letter_case_of_the_number_matches_as_written(client: Client, http: HttpMock):
+    register_pages(http, [document(ID_1, account=ACCOUNT_LETTERS)])
+
+    assert [d.id for d in client.get_documents(account_number=ACCOUNT_LETTERS)] == [ID_1]
+
+
+@pytest.mark.parametrize("absent", [REMOVED, None, ""], ids=["removed", "null", "empty"])
+def test_a_document_with_no_account_never_matches(client: Client, http: HttpMock, absent: object):
+    item = document(ID_1)
+    if absent is REMOVED:
+        del item["account"]
+    else:
+        item["account"] = absent
+    register_pages(http, [item])
+
+    assert client.get_documents(account_number=ACCOUNT_A) == []
+    assert [d.id for d in client.get_documents()] == [ID_1]
+
+
+def test_an_account_url_with_no_path_never_matches(client: Client, http: HttpMock):
+    item = document(ID_1)
+    item["account"] = "https://api.robinhood.com"
+    register_pages(http, [item])
+
+    assert client.get_documents(account_number="api.robinhood.com") == []
+
+
+@pytest.mark.parametrize("number", [123456789, b"123456789"], ids=["int", "bytes"])
+def test_a_number_that_is_not_a_string_raises_before_any_request(
+    client: Client, http: HttpMock, number: object
+):
+    with pytest.raises(
+        TypeError, match=rf"^account_number must be a str or None, not {type(number).__name__}$"
+    ):
+        client.get_documents(account_number=number)  # pyright: ignore[reportArgumentType]
+
+    assert http.calls == []
+
+
+# AC-001-2d: the account number appears in no record and no message
+
+
+def test_a_filtered_read_leaks_no_account_number(client: Client, http: HttpMock):
+    register_pages(http, [document(ID_1, account=ACCOUNT_A)], [document(ID_2, account=ACCOUNT_B)])
+
+    with leak_check(ACCOUNT_A) as check:
+        result = client.get_documents(account_number=ACCOUNT_A)
+
+    assert [d.id for d in result] == [ID_1]
+    assert check.records
+
+
+def test_a_refused_filtered_read_leaks_no_account_number(client: Client, http: HttpMock):
+    http.get(DOCUMENTS_URL, query={}, json=page([document(ID_1)], page_link(2)))
+    http.get(DOCUMENTS_URL, query={"cursor": "2"}, status=500, body="synthetic")
+
+    with leak_check(ACCOUNT_A) as check:
+        with pytest.raises(RequestRefusedError) as excinfo:
+            client.get_documents(account_number=ACCOUNT_A)
+        check.inspect(excinfo.value)
+
+
+def test_a_refused_number_leaks_no_account_number(client: Client, http: HttpMock):
+    with leak_check(ACCOUNT_A) as check:
+        with pytest.raises(TypeError) as excinfo:
+            client.get_documents(account_number=[ACCOUNT_A])  # pyright: ignore[reportArgumentType]
+        check.inspect(excinfo.value)
+
+
+# NO-RECORDS: the area logs nothing of its own
+
+
+def test_the_area_logs_nothing_of_its_own(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture
+):
+    register_pages(http, [document(ID_1, account=ACCOUNT_A)], [document(ID_2, account=ACCOUNT_B)])
+    http.get(DOCUMENTS_URL, query={}, status=500, body="synthetic")
+
+    with caplog.at_level(logging.DEBUG):
+        client.get_documents(account_number=ACCOUNT_A)
+        with pytest.raises(RequestRefusedError):
+            client.get_documents()
+
+    names = {record.name for record in caplog.records}
+    assert any(name.startswith("greenrobin_stocks._request") for name in names)
+    assert not any(name.startswith("greenrobin_stocks._documents") for name in names)

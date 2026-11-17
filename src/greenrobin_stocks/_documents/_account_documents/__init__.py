@@ -1,0 +1,246 @@
+"""The account documents (CAP-013 Scope 1): the document list and the downloads.
+
+This sub-package holds the ``Document`` model and the three document methods of
+``SyncMethods`` and ``AsyncMethods``, each guarded and one line over a routine of
+``routines.py``. ``files.py`` decides where a file goes and holds the one callable that
+writes it. Only ``Document`` is exported from the package.
+"""
+
+import os
+from pathlib import Path
+
+from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
+from greenrobin_stocks._documents._account_documents.models import Document
+from greenrobin_stocks._documents._account_documents.routines import (
+    download_all,
+    download_one,
+    list_documents,
+)
+
+__all__: list[str] = ["Document"]
+
+
+class SyncMethods(SyncCore):
+    """The document list and downloads on ``Client``."""
+
+    @requires_login
+    def get_documents(self, *, account_number: str | None = None) -> list[Document]:
+        """Read the login's documents, from every page of the list.
+
+        Args:
+            account_number: Keep only the documents of this account: those whose
+                ``account`` URL ends in it, compared exactly. ``None`` keeps every one.
+
+        Returns:
+            Every document, in Robinhood's order; ``[]`` when there is none, or none of
+            ``account_number``'s.
+
+        Raises:
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A page's request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a page that
+                can't be read, says how. No partial list is returned.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return self._run(list_documents(self._state, account_number=account_number))
+
+    @requires_login
+    def download_document(
+        self,
+        url: str,
+        *,
+        name: str | None = None,
+        dirpath: str | os.PathLike[str] | None = None,
+    ) -> Path:
+        """Download one document and save it as ``<name>.pdf`` in ``dirpath``.
+
+        The directory is created if it is missing, and a file already at the path is
+        replaced. Nothing is written when the download fails.
+
+        Args:
+            url: The document's download URL, such as a ``Document``'s ``download_url``.
+            name: The file's name; ``.pdf`` is added unless it already ends in ``.pdf``,
+                in any letter case. ``None`` names it from the path segment after
+                ``documents/`` in ``url``, the document's id.
+            dirpath: The directory to save in, with or without a trailing separator.
+                ``None`` saves in ``robin_documents`` in the current directory.
+
+        Returns:
+            The absolute path of the saved file.
+
+        Raises:
+            TypeError: An argument of the wrong type; nothing is sent.
+            ValueError: ``url``, ``name`` or ``dirpath`` is empty, or ``name`` is
+                ``None`` and ``url`` has no path segment after ``documents/``; nothing is
+                sent.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: The download failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
+                ``ConnectionFailedError``, says how. No file or directory is created.
+            OSError: The directory or the file couldn't be written.
+        """
+        return self._run(download_one(self._state, url, name=name, dirpath=dirpath))
+
+    @requires_login
+    def download_all_documents(
+        self,
+        *,
+        doctype: str | None = None,
+        dirpath: str | os.PathLike[str] | None = None,
+        account_number: str | None = None,
+    ) -> list[Path]:
+        """Download the login's documents and save each as ``<date>-<type>-<id>.pdf``.
+
+        ``<date>`` is the day Robinhood created the document (``created_at``), in its own
+        offset. The documents are read as ``get_documents`` reads them, then downloaded
+        one at a time, in list order. The directory is created if it is missing, and a
+        file already at a path is replaced.
+
+        If a download fails part-way, the call raises: the files saved before it stay on
+        disk, nothing is written for the failed one, and the later ones aren't
+        requested.
+
+        Args:
+            doctype: Save only the documents of this type, such as
+                ``"account_statement"``; ``None`` saves every type.
+            dirpath: The directory to save in, with or without a trailing separator.
+                ``None`` saves in ``robin_documents`` in the current directory.
+            account_number: Save only this account's documents, matched as
+                ``get_documents`` matches them; ``None`` saves every account's.
+
+        Returns:
+            The absolute paths of the saved files, in list order; ``[]`` when no document
+            matches, in which case nothing is created.
+
+        Raises:
+            TypeError: An argument of the wrong type; nothing is sent.
+            ValueError: ``dirpath`` is empty, before any request; or, before any
+                download, a matching document has no ``id``, ``type``, ``created_at`` or
+                ``download_url``, or its ``type`` holds ``/``, a backslash or ``..``.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: The list read or a download failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
+                ``ConnectionFailedError``, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            OSError: A directory or a file couldn't be written.
+        """
+        return self._run(
+            download_all(
+                self._state, doctype=doctype, dirpath=dirpath, account_number=account_number
+            )
+        )
+
+
+class AsyncMethods(AsyncCore):
+    """The document list and downloads on ``AsyncClient``, as coroutines."""
+
+    @requires_login
+    async def get_documents(self, *, account_number: str | None = None) -> list[Document]:
+        """Read the login's documents, from every page of the list.
+
+        Args:
+            account_number: Keep only the documents of this account: those whose
+                ``account`` URL ends in it, compared exactly. ``None`` keeps every one.
+
+        Returns:
+            Every document, in Robinhood's order; ``[]`` when there is none, or none of
+            ``account_number``'s.
+
+        Raises:
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A page's request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a page that
+                can't be read, says how. No partial list is returned.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+        """
+        return await self._run(list_documents(self._state, account_number=account_number))
+
+    @requires_login
+    async def download_document(
+        self,
+        url: str,
+        *,
+        name: str | None = None,
+        dirpath: str | os.PathLike[str] | None = None,
+    ) -> Path:
+        """Download one document and save it as ``<name>.pdf`` in ``dirpath``.
+
+        The directory is created if it is missing, and a file already at the path is
+        replaced. Nothing is written when the download fails.
+
+        Args:
+            url: The document's download URL, such as a ``Document``'s ``download_url``.
+            name: The file's name; ``.pdf`` is added unless it already ends in ``.pdf``,
+                in any letter case. ``None`` names it from the path segment after
+                ``documents/`` in ``url``, the document's id.
+            dirpath: The directory to save in, with or without a trailing separator.
+                ``None`` saves in ``robin_documents`` in the current directory.
+
+        Returns:
+            The absolute path of the saved file.
+
+        Raises:
+            TypeError: An argument of the wrong type; nothing is sent.
+            ValueError: ``url``, ``name`` or ``dirpath`` is empty, or ``name`` is
+                ``None`` and ``url`` has no path segment after ``documents/``; nothing is
+                sent.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: The download failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
+                ``ConnectionFailedError``, says how. No file or directory is created.
+            OSError: The directory or the file couldn't be written.
+        """
+        return await self._run(download_one(self._state, url, name=name, dirpath=dirpath))
+
+    @requires_login
+    async def download_all_documents(
+        self,
+        *,
+        doctype: str | None = None,
+        dirpath: str | os.PathLike[str] | None = None,
+        account_number: str | None = None,
+    ) -> list[Path]:
+        """Download the login's documents and save each as ``<date>-<type>-<id>.pdf``.
+
+        ``<date>`` is the day Robinhood created the document (``created_at``), in its own
+        offset. The documents are read as ``get_documents`` reads them, then downloaded
+        one at a time, in list order. The directory is created if it is missing, and a
+        file already at a path is replaced.
+
+        If a download fails part-way, the call raises: the files saved before it stay on
+        disk, nothing is written for the failed one, and the later ones aren't
+        requested.
+
+        Args:
+            doctype: Save only the documents of this type, such as
+                ``"account_statement"``; ``None`` saves every type.
+            dirpath: The directory to save in, with or without a trailing separator.
+                ``None`` saves in ``robin_documents`` in the current directory.
+            account_number: Save only this account's documents, matched as
+                ``get_documents`` matches them; ``None`` saves every account's.
+
+        Returns:
+            The absolute paths of the saved files, in list order; ``[]`` when no document
+            matches, in which case nothing is created.
+
+        Raises:
+            TypeError: An argument of the wrong type; nothing is sent.
+            ValueError: ``dirpath`` is empty, before any request; or, before any
+                download, a matching document has no ``id``, ``type``, ``created_at`` or
+                ``download_url``, or its ``type`` holds ``/``, a backslash or ``..``.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: The list read or a download failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
+                ``ConnectionFailedError``, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            OSError: A directory or a file couldn't be written.
+        """
+        return await self._run(
+            download_all(
+                self._state, doctype=doctype, dirpath=dirpath, account_number=account_number
+            )
+        )

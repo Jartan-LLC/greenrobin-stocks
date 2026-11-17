@@ -1,8 +1,8 @@
 """The documents package: documents, watchlists and CSV export.
 
-It adds to ``Client``, ``AsyncClient`` and the package exports from this package
-only. It fills the five names every slot has, which the composition
-(``_clients.py``) and the package root read the same way in each slot:
+CAP-013 adds to ``Client``, ``AsyncClient`` and the package exports from this package
+only. It fills the five names every slot has, which the composition (``_clients.py``) and
+the package root read the same way in each slot:
 
 - ``SyncMethods``: ``Client``'s methods from this slot.
 - ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the
@@ -13,21 +13,45 @@ only. It fills the five names every slot has, which the composition
 - ``CLIENT_DOC``: a section added to both clients' docstrings, or ``""``.
 
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
+
+The slot is composed from three sub-packages, each with its own mixins and ``__all__``:
+``_account_documents`` (the document list and downloads, CAP-013 Scope 1),
+``_watchlists`` (watchlist reads and edits, Scopes 2 and 3) and ``_export`` (the CSV
+export, Scope 4). This module is their only composition, and the sub-packages' writers
+don't edit it: the mixins derive from the three sub-packages' in that order, and
+``__all__`` merges theirs in the same order. At import, a member two sub-packages define,
+or one defines beside the core base, and a class two of them export, fail naming it.
 """
 
-from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore
+from greenrobin_stocks._core import (
+    AsyncCore,
+    ClientState,
+    SyncCore,
+    check_exports,
+    check_members,
+)
+from greenrobin_stocks._documents import _account_documents, _export, _watchlists
+
+# Each sub-package's exports, through these star imports (F403) and the merges below:
+# static forms a type checker reads.
+from greenrobin_stocks._documents._account_documents import *  # noqa: F403
+from greenrobin_stocks._documents._export import *  # noqa: F403
+from greenrobin_stocks._documents._watchlists import *  # noqa: F403
 
 __all__: list[str] = []
+__all__ += _account_documents.__all__
+__all__ += _watchlists.__all__
+__all__ += _export.__all__
 
 # Added to both clients' docstrings, in slot order.
 CLIENT_DOC = ""
 
 
-class SyncMethods(SyncCore):
+class SyncMethods(_account_documents.SyncMethods, _watchlists.SyncMethods, _export.SyncMethods):
     """The documents methods on ``Client``."""
 
 
-class AsyncMethods(AsyncCore):
+class AsyncMethods(_account_documents.AsyncMethods, _watchlists.AsyncMethods, _export.AsyncMethods):
     """The documents methods on ``AsyncClient``, as coroutines."""
 
 
@@ -37,3 +61,18 @@ def construct(state: ClientState) -> None:
     Args:
         state: The new client's state.
     """
+
+
+check_members(
+    SyncMethods,
+    SyncCore,
+    [_account_documents.SyncMethods, _watchlists.SyncMethods, _export.SyncMethods],
+)
+check_members(
+    AsyncMethods,
+    AsyncCore,
+    [_account_documents.AsyncMethods, _watchlists.AsyncMethods, _export.AsyncMethods],
+)
+check_exports(
+    (sub.__name__, vars(sub), sub.__all__) for sub in (_account_documents, _watchlists, _export)
+)
