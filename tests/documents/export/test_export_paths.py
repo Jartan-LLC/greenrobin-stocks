@@ -1,0 +1,251 @@
+"""Where each export writes and what it returns (AC-001-1 to AC-001-1f, ST-002's shared rules).
+
+Each case runs the three exports over an empty history, so the file holds the header only.
+"""
+
+import datetime
+import os
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from greenrobin_stocks import Client
+from greenrobin_stocks._core import set_clock
+from tests.conftest import HttpMock
+from tests.documents.export.support import (
+    CRYPTO_HEADER,
+    CRYPTO_ORDERS_URL,
+    OPTION_HEADER,
+    OPTION_ORDERS_URL,
+    ORDERS_URL,
+    STOCK_HEADER,
+    files_under,
+    page,
+    read_csv,
+)
+from tests.harness import FakeClock, HarnessRun
+
+pytestmark = pytest.mark.unit
+
+# Each export: its default name's kind, its method, its history URL and its header.
+EXPORTS = [
+    pytest.param(("stock", "export_completed_stock_orders", ORDERS_URL, STOCK_HEADER), id="stock"),
+    pytest.param(
+        ("option", "export_completed_option_orders", OPTION_ORDERS_URL, OPTION_HEADER), id="option"
+    ),
+    pytest.param(
+        ("crypto", "export_completed_crypto_orders", CRYPTO_ORDERS_URL, CRYPTO_HEADER), id="crypto"
+    ),
+]
+Export = tuple[str, str, str, list[str]]
+
+
+def export(client: Client, kind: Export, dir_path: Any, **options: Any) -> Any:
+    return getattr(client, kind[1])(dir_path, **options)
+
+
+@pytest.fixture
+def empty_history(http: HttpMock) -> None:
+    """Answer each history with one empty page."""
+    for url in (ORDERS_URL, OPTION_ORDERS_URL, CRYPTO_ORDERS_URL):
+        http.get(url, json=page([]))
+
+
+# AC-001-1: the file lands under dir_path, never in the working directory
+
+
+@pytest.mark.parametrize("kind", EXPORTS)
+@pytest.mark.usefixtures("empty_history")
+def test_a_named_file_lands_under_dir_path_and_its_absolute_path_is_returned(
+    client: Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: Export
+):
+    working, target = tmp_path / "working", tmp_path / "target"
+    working.mkdir()
+    target.mkdir()
+    monkeypatch.chdir(working)
+
+    result = export(client, kind, target, file_name="stocks")
+
+    assert isinstance(result, Path)
+    assert result.is_absolute()
+    assert result == (target / "stocks.csv").resolve()
+    assert read_csv(result) == [kind[3]]
+    assert files_under(working) == []
+    assert files_under(target) == ["stocks.csv"]
+
+
+# AC-001-1b: every form of dir_path names the same directory
+
+
+@pytest.mark.parametrize("kind", EXPORTS)
+@pytest.mark.usefixtures("empty_history")
+def test_each_form_of_dir_path_gives_the_same_file(
+    client: Client, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: Export
+):
+    target = tmp_path / "target"
+    target.mkdir()
+    monkeypatch.chdir(tmp_path)
+    forms: list[Any] = [str(target), str(target) + os.sep, target, Path("target"), "target"]
+
+    results = [export(client, kind, form, file_name="out") for form in forms]
+
+    assert results == [(target / "out.csv").resolve()] * len(forms)
+    assert all(path.is_absolute() for path in results)
+    assert files_under(target) == ["out.csv"]
+    assert files_under(tmp_path) == ["target", "target/out.csv"]
+
+
+# AC-001-1c: the name always ends in .csv, replacing the last suffix
+
+
+@pytest.mark.parametrize("kind", EXPORTS)
+@pytest.mark.parametrize(
+    ("file_name", "expected"),
+    [
+        ("stocks", "stocks.csv"),
+        ("stocks.csv", "stocks.csv"),
+        ("stocks.txt", "stocks.csv"),
+        (Path("stocks"), "stocks.csv"),
+        ("report.2026", "report.csv"),
+    ],
+)
+@pytest.mark.usefixtures("empty_history")
+def test_the_name_gets_the_csv_suffix(
+    client: Client, tmp_path: Path, kind: Export, file_name: Any, expected: str
+):
+    result = export(client, kind, tmp_path, file_name=file_name)
+
+    assert result == (tmp_path / expected).resolve()
+    assert files_under(tmp_path) == [expected]
+
+
+@pytest.mark.parametrize("kind", EXPORTS)
+@pytest.mark.usefixtures("empty_history")
+def test_a_name_with_folders_lands_in_them_under_dir_path(
+    client: Client, tmp_path: Path, kind: Export
+):
+    (tmp_path / "2026").mkdir()
+
+    result = export(client, kind, tmp_path, file_name="2026/stocks")
+
+    assert result == (tmp_path / "2026" / "stocks.csv").resolve()
+
+
+# AC-001-1d: no name, or "", is <kind>_orders_<Mon-DD-YYYY>.csv from the client's clock
+
+
+NOON_UTC = datetime.datetime(2026, 11, 17, 12, tzinfo=datetime.UTC).timestamp()
+UNSET_NAMES = [
+    pytest.param({}, id="omitted"),
+    pytest.param({"file_name": None}, id="None"),
+    pytest.param({"file_name": ""}, id="empty"),
+]
+
+
+@pytest.mark.parametrize("kind", EXPORTS)
+@pytest.mark.parametrize("options", UNSET_NAMES)
+@pytest.mark.usefixtures("empty_history")
+def test_without_a_name_the_dated_default_is_used(
+    client: Client,
+    harness_run: HarnessRun,
+    tmp_path: Path,
+    kind: Export,
+    options: dict[str, Any],
+):
+    set_clock(harness_run.client._state, FakeClock(NOON_UTC))
+    day = (
+        datetime.datetime.fromtimestamp(NOON_UTC, tz=datetime.UTC).astimezone().strftime("%b-%d-%Y")
+    )
+
+    result = export(client, kind, tmp_path, **options)
+
+    assert result == (tmp_path / f"{kind[0]}_orders_{day}.csv").resolve()
+    assert files_under(tmp_path) == [f"{kind[0]}_orders_{day}.csv"]
+
+
+def test_the_default_name_reads_the_clock_not_the_system_date(
+    client: Client, http: HttpMock, harness_run: HarnessRun, tmp_path: Path
+):
+    http.get(ORDERS_URL, json=page([]))
+    set_clock(harness_run.client._state, FakeClock(NOON_UTC - 400 * 86_400))
+    day = (
+        datetime.datetime.fromtimestamp(NOON_UTC - 400 * 86_400, tz=datetime.UTC)
+        .astimezone()
+        .strftime("%b-%d-%Y")
+    )
+
+    result = client.export_completed_stock_orders(tmp_path)
+
+    assert result.name == f"stock_orders_{day}.csv"
+    assert day.endswith("2025")
+
+
+# AC-001-1e: a file already at the target ends holding the new CSV only
+
+
+@pytest.mark.parametrize("kind", EXPORTS)
+@pytest.mark.usefixtures("empty_history")
+def test_an_existing_file_is_replaced(client: Client, tmp_path: Path, kind: Export):
+    (tmp_path / "out.csv").write_text("older,content,here\n" * 50)
+
+    result = export(client, kind, tmp_path, file_name="out")
+
+    # csv.writer's default dialect ends each row with \r\n.
+    assert result.read_bytes() == (",".join(kind[3]) + "\r\n").encode()
+
+
+# AC-001-1f: a missing dir_path raises, and nothing is created
+
+
+@pytest.mark.parametrize("kind", EXPORTS)
+@pytest.mark.usefixtures("empty_history")
+def test_a_missing_dir_path_raises_and_creates_nothing(
+    client: Client, tmp_path: Path, kind: Export
+):
+    with pytest.raises(FileNotFoundError):
+        export(client, kind, tmp_path / "missing", file_name="out")
+
+    assert files_under(tmp_path) == []
+
+
+# PD-3: refused inputs raise before any request
+
+
+@pytest.mark.parametrize("kind", EXPORTS)
+@pytest.mark.parametrize(
+    ("options", "error", "named"),
+    [
+        pytest.param({"dir_path": 5}, TypeError, "dir_path", id="dir_path"),
+        pytest.param({"dir_path": b"out"}, TypeError, "dir_path", id="dir_path-bytes"),
+        pytest.param({"file_name": 5}, TypeError, "file_name", id="file_name"),
+        pytest.param({"file_name": "."}, ValueError, "empty name", id="file_name-no-stem"),
+    ],
+)
+def test_a_refused_input_raises_before_any_request(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    tmp_path: Path,
+    kind: Export,
+    options: dict[str, Any],
+    error: type[Exception],
+    named: str,
+):
+    given = {"dir_path": tmp_path, **options}
+
+    with pytest.raises(error, match=named):
+        export(client, kind, **given)
+
+    assert http.calls == []
+    assert files_under(tmp_path) == []
+
+
+@pytest.mark.parametrize("kind", EXPORTS[:2])
+def test_an_account_number_of_the_wrong_type_raises_before_any_request(
+    client: Client, http: HttpMock, tmp_path: Path, kind: Export
+):
+    with pytest.raises(TypeError, match="account_number must be a str or None, not int"):
+        export(client, kind, tmp_path, account_number=5)
+
+    assert http.calls == []
+    assert files_under(tmp_path) == []
