@@ -6,9 +6,9 @@ breaks a rule on purpose carries line-scoped suppressions for the lint it trips.
 
 import functools
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import AsyncIterator, Callable, Generator, Iterator, Sequence
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
 import pytest
 
@@ -44,6 +44,38 @@ def get_quotes(input_symbols: list[str]) -> list[int]:
 class Client:
     def __init__(self, *, timeout: float = 1.0) -> None:
         self.timeout = timeout
+
+
+class QuoteStream(Iterator[int]):
+    def __next__(self) -> int:
+        raise NotImplementedError
+
+    def close(self) -> None:
+        raise NotImplementedError
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *exc_info: object) -> None:
+        self.close()
+
+
+class AsyncQuoteStream(AsyncIterator[int]):
+    async def __anext__(self) -> int:
+        raise NotImplementedError
+
+    async def aclose(self) -> None:
+        raise NotImplementedError
+
+    async def __aenter__(self) -> Self:
+        return self
+
+    async def __aexit__(self, *exc_info: object) -> None:
+        await self.aclose()
+
+
+def subscribe_quotes(input_symbols: list[str]) -> QuoteStream:
+    raise NotImplementedError
 
 
 # Samples that each break one rule
@@ -82,6 +114,10 @@ def get_fundamentals(symbol: str, *, info: str | None = None) -> list[int]:
     raise NotImplementedError
 
 
+def subscribe_trades(input_symbols: list[str]) -> Iterator[int]:
+    raise NotImplementedError
+
+
 # rule ID: (passing sample, failing sample, the part the failing sample breaks)
 PAIRS: dict[str, tuple[Callable[..., object], Callable[..., object], str]] = {
     "N-1": (get_quote, getQuote, "method name"),
@@ -92,6 +128,7 @@ PAIRS: dict[str, tuple[Callable[..., object], Callable[..., object], str]] = {
     "R-2": (get_quote, get_name, "return annotation"),
     "R-3": (get_quotes, get_latest_prices, "return annotation"),
     "R-5": (get_quote, get_fundamentals, "parameter 'info'"),
+    "R-7": (subscribe_quotes, subscribe_trades, "return annotation"),
 }
 
 
@@ -755,3 +792,82 @@ def test_unreadable_signature_fails():
 
     assert len(lines) == 2
     assert lines[1].startswith(f"{get_unreadable!r}: cannot read its signature: ")
+
+
+# R-7: a result that arrives over time, on a plain and on a coroutine method
+
+
+async def subscribe_quotes_async(input_symbols: list[str]) -> AsyncQuoteStream:
+    raise NotImplementedError
+
+
+async def subscribe_quotes_sync_stream(input_symbols: list[str]) -> QuoteStream:
+    raise NotImplementedError
+
+
+def subscribe_quotes_async_stream(input_symbols: list[str]) -> AsyncQuoteStream:
+    raise NotImplementedError
+
+
+async def subscribe_quotes_bare(input_symbols: list[str]) -> AsyncIterator[int]:
+    raise NotImplementedError
+
+
+def subscribe_quotes_generator(input_symbols: list[str]) -> Generator[int, None, None]:
+    raise NotImplementedError
+
+
+class StreamingClient:
+    def subscribe_quotes(self, input_symbols: list[str]) -> QuoteStream:
+        raise NotImplementedError
+
+
+class AsyncStreamingClient:
+    async def subscribe_quotes(self, input_symbols: list[str]) -> AsyncQuoteStream:
+        raise NotImplementedError
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        pytest.param(subscribe_quotes_async, id="coroutine"),
+        pytest.param(StreamingClient.subscribe_quotes, id="method"),
+        pytest.param(StreamingClient().subscribe_quotes, id="bound-method"),
+        pytest.param(AsyncStreamingClient.subscribe_quotes, id="coroutine-method"),
+        pytest.param(AsyncStreamingClient().subscribe_quotes, id="bound-coroutine-method"),
+    ],
+)
+def test_a_stream_of_the_methods_kind_passes(sample: Callable[..., object]):
+    assert assert_follows_convention(sample) is None
+
+
+@pytest.mark.parametrize(
+    ("sample", "detail"),
+    [
+        pytest.param(
+            subscribe_quotes_sync_stream,
+            "is not an asynchronous iterator, and the method is a coroutine function",
+            id="sync-stream-on-coroutine",
+        ),
+        pytest.param(
+            subscribe_quotes_async_stream,
+            "is not an iterator, and the method is not a coroutine function",
+            id="async-stream-on-plain-method",
+        ),
+        pytest.param(
+            subscribe_quotes_bare,
+            "is a stream without aclose(), __aenter__(), __aexit__()",
+            id="bare-async-iterator",
+        ),
+        pytest.param(
+            subscribe_quotes_generator,
+            "is a stream without __enter__(), __exit__()",
+            id="generator",
+        ),
+    ],
+)
+def test_a_stream_the_caller_cannot_close_fails(sample: Callable[..., object], detail: str):
+    message = _failure(sample)
+
+    assert set(RULE_ID.findall(message)) == {"R-7"}
+    assert _has_line(message, _rule_line("R-7", "return annotation") + detail), message
