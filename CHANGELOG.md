@@ -14,27 +14,280 @@ Say what they must do to upgrade, if anything.
 Put a breaking change first under its heading, starting with "Breaking:".
 -->
 
+First release on PyPI. Forked from robin_stocks 3.4.0; versions 3.4.1-3.4.16 were private
+builds. The entries below are the changes from robin_stocks 3.4.0.
+
+If you installed one of those private builds: builds made before the package moved to
+`greenrobin_stocks` installed a top-level `robin_stocks` package, the same files as the public
+`robin-stocks`, and overwrote them when both were installed. 4.0.0 installs only
+`greenrobin_stocks`. Installing 4.0.0 with pip removes the old build's `robin_stocks` files. If
+the same environment also has the public `robin-stocks`, those files were its own, so reinstall
+it after upgrading, for example `pip install --force-reinstall --no-deps robin-stocks==3.4.0`.
+
 ### Added
 
+- `greenrobin_stocks.Client` and `greenrobin_stocks.AsyncClient`. Each client holds its own
+  session, login and settings, so several clients in one process are independent.
+  `AsyncClient` has the same methods, arguments and results as `Client`, as coroutines that
+  don't block the event loop. One `Client` may be used from several threads; one
+  `AsyncClient` from one event loop. Close a client with `close()`, or use it in a `with` (or
+  `async with`) block.
+- `http_client=` on both clients takes your own `httpx2.Client` or `httpx2.AsyncClient`, for
+  proxies, hooks and custom transports; the client never reconfigures it and leaves it open
+  when it closes.
+- `timeout=` on both clients bounds every wait of each request (connect, write, read, pool),
+  30 seconds each by default.
+- Session settings on both clients' constructors: `session_path`, `session_name`,
+  `store_session`, `expires_in`, `scope` and `keep_alive_age`, each checked when the client is
+  built (`TypeError` or `ValueError` naming the setting).
+- Session renewal (#64, #81): `login()` refreshes a stored session Robinhood refuses before
+  asking for a full login; a client renews its session before a request when the token is
+  within 60 seconds of expiry, and once after a 401, then resends the request once; a session
+  older than `keep_alive_age` (24 hours by default, `None` turns it off) is renewed at its
+  next call. Any number of processes, threads, clients and coroutines can share one session
+  file: one renewal rotates the pair and the others pick it up. When a session can't be
+  renewed, the call raises `FullLoginRequiredError`; renewal never logs in with a password.
+- `refresh_token()` on both clients renews the session once for every sharer of its file, for
+  a scheduled job that keeps a stored session alive. It takes no argument and returns `None`.
+- `login_with_tokens(*, access_token=None, refresh_token=None, device_token=None,
+  token_type="Bearer")` logs a client in from tokens you hold, sending nothing, and stores them
+  in the session file when storing is on.
+- `get_login_state()` on both clients returns a `LoginState` with `logged_in`, `kind` (a
+  `LoginKind`) and `session_file`.
+- A GET that Robinhood answers 429 or 503 waits and retries, as `Retry-After` asks, else after
+  1, 2 and 4 seconds: at most 3 retries within 30 seconds of waiting (#71). Past that the call
+  raises `RetryLaterError`, with `retry_after` in seconds when Robinhood gave one.
+- `GreenrobinStocksError`, the base of every exception the library defines, and the exceptions
+  below it, all exported from `greenrobin_stocks`: `RequestFailedError` and its kinds
+  `RequestRefusedError` (with `RetryLaterError` below it), `UnexpectedResponseError`,
+  `RequestTimeoutError` and `ConnectionFailedError`, each carrying `method`, a redacted `url`,
+  `status` and `body`; `UnreadableFieldError`; `LoginRequiredError`, `FullLoginRequiredError`
+  and `VerificationTimeoutError`; `UnknownSymbolError`, `UnknownSymbolsError` and
+  `IncompleteResponseError`; `UnknownMarketError`; `DefaultAccountError`;
+  `NoTradableChainError`, `OptionNotFoundError` and `AmbiguousOptionError`;
+  `NoCryptoAccountError`, `UnknownCryptoPairError` and `UnusableCryptoDataError`;
+  `UnknownWatchlistError` and `AmbiguousWatchlistError`.
+- Methods with no 3.4.0 export, on both clients:
+  - `build_all_holdings(*, with_dividends=False)`: the holdings of every listed account, each
+    holding naming its account (#89).
+  - `create_watchlist(name)`, `rename_watchlist(name, new_name)` and `delete_watchlist(name)`.
+  - `get_all_accounts()`: every account Robinhood lists, several individual accounts and IRAs
+    included (#38).
+  - `get_crypto_id(symbol)` and `get_crypto_info_by_id(crypto_id)`.
+  - `get_open_crypto_positions()`: the crypto positions with a quantity (#74).
+  - `get_tax_lots(symbol)`, `get_selected_tax_lots(order_id)` and
+    `get_closed_tax_lots(order_id)`, and `order_sell_tax_lot(symbol, lots, ...)`, which sells
+    the open lots you choose, as a market sell or, with `limit_price`, a limit sell (#73).
+  - `get_unified_transfers()`: every page of the unified transfer history (#49, #60).
+  - `order_buy_option_market` and `order_sell_option_market`, good for the day by default, and
+    `_by_id` twins of every single-leg option order method, which name the option by its id:
+    `order_buy_option_limit_by_id`, `order_buy_option_market_by_id`,
+    `order_buy_option_stop_limit_by_id`, `order_sell_option_limit_by_id`,
+    `order_sell_option_market_by_id` and `order_sell_option_stop_limit_by_id` (#74).
+  - `order_trailing_stop(symbol, quantity, side, trail_amount, ...)`.
+- `account_number` on `build_holdings`, `deposit_funds_to_robinhood_account`,
+  `download_all_documents`, `export_completed_option_orders`, `get_all_positions`,
+  `get_day_trades`, `get_dividends`, `get_documents`, `get_historical_portfolio`,
+  `get_total_dividends`, `order_buy_trailing_stop`, `order_sell_trailing_stop` and
+  `withdraw_funds_to_bank_account`. A transfer given `account_number` refuses an IRA, an
+  account whose type Robinhood doesn't send and a number the account listing doesn't hold,
+  before anything is sent.
+- `Account.is_ira`: `True` for a Traditional or Roth IRA, `False` for any other account,
+  `None` when Robinhood sends no type (#82).
+- The option methods (`get_chains`, `find_tradable_options`, `get_option_instrument_data`,
+  `get_option_market_data` and the option order methods) accept the index options SPX, NDX,
+  VIX, RUT and XSP (#83).
+- Crypto historicals take `interval="minute"` (#74).
 - The package ships type information (`py.typed`), so type checkers read its annotations.
+- Documentation pages: the public API convention (names, argument order, keyword-only options,
+  return types and errors); the support contract (what counts under semantic versioning,
+  supported Python versions, which versions get fixes, the deprecation rule); the logging
+  standard; an authentication guide covering login, the CAPTCHA token, stored-session and
+  token logins, the session file, renewal, a scheduled `refresh_token()`, `keep_alive_age`,
+  logout and why `mfa_code` is gone (#62); and a page listing what became of each name the
+  private 3.4.16 build exported, with every 4.0.0 method's signature.
+- `SECURITY.md` states a first response to a private report within 7 days, and which versions
+  get security fixes.
 
 ### Changed
 
-- Breaking: the package imports as `greenrobin_stocks`, with its functions at the top
-  level. Replace `import robin_stocks.robinhood as rh` with `import greenrobin_stocks as rh`.
-- Breaking: Python 3.13 or later is required.
-- Breaking: `requests` is the only dependency installed with the package. Install `pyotp`,
-  `python-dotenv` or `cryptography` yourself if your code uses them.
-- Breaking: parameter names are snake_case, and a parameter named `id` says which ID it
+- Breaking: the API is methods of `Client` and `AsyncClient`. Replace
+  `import robin_stocks.robinhood as rh` with `import greenrobin_stocks` and
+  `rh = greenrobin_stocks.Client()`, then call the same names on `rh`, with the renames and
+  removals below; on an `AsyncClient`, await each call. A 3.4.x function name used on the
+  package (`greenrobin_stocks.login`, `from greenrobin_stocks import get_quotes`) raises an
+  `ImportError`, also a `GreenrobinStocksError`, that names `Client` and the migration guide.
+- Breaking: Python 3.11 or later is required.
+- Breaking: requests go through httpx2. The package installs one dependency, `httpx2`;
+  `requests`, `pyotp`, `python-dotenv` and `cryptography` are no longer installed with it, so
+  install them yourself if your code uses them.
+- Breaking: results are models with attribute access instead of dictionaries: read
+  `quote.ask_price`, not `quote["ask_price"]`. Each model keeps the payload as received in
+  `.raw`, fields the model doesn't declare included. A field that is absent, null or `""`
+  reads `None`. Every number is an exact `Decimal` and every count an `int`, never a string or
+  a float; dates, timestamps and booleans read as `datetime.date`, aware `datetime.datetime`
+  and `bool`. A value the library can't read raises `UnreadableFieldError` naming the model
+  and the field, never the value. Totals the library computes, such as `get_total_dividends`,
+  are exact `Decimal`s too.
+- Breaking: every failure raises instead of returning `None`, `[None]`, a partial list or
+  Robinhood's rejection body (#6, #65). A status outside 200 to 299 raises
+  `RequestRefusedError`, with Robinhood's `status` and `body`; a 2xx answer the call can't use
+  raises `UnexpectedResponseError`; a timeout `RequestTimeoutError`; any other transport
+  failure `ConnectionFailedError`. A read over several pages returns every page or raises.
+  Catch `RequestFailedError` for all of them, or `GreenrobinStocksError` for any library
+  error.
+- Breaking: a call that looks up what you name raises when nothing matches:
+  `UnknownSymbolError` for a symbol, `OptionNotFoundError` or `AmbiguousOptionError` for an
+  option, `NoTradableChainError` for a symbol without an option chain,
+  `UnknownCryptoPairError`, `UnknownMarketError`, `UnknownWatchlistError` or
+  `AmbiguousWatchlistError`. A read for several symbols keeps going: each symbol Robinhood
+  doesn't know is an `UnknownSymbol` entry in its place, in the order asked, instead of being
+  dropped. A search that filters, such as the `find_options_*` methods, returns `[]` when
+  nothing matches.
+- Breaking: arguments are checked before anything is sent. A number sent to Robinhood (a
+  price, quantity, amount, strike or trail) takes a `Decimal`, a `str` or an `int`; a `float`
+  or a `bool` raises `TypeError` saying how to pass it, and zero or a negative number raises
+  `ValueError` (#44). A price or quantity off the increment Robinhood accepts is refused,
+  never rounded. A malformed symbol, id, date, account number or choice raises `TypeError` or
+  `ValueError` naming the argument. `get_instrument_by_url`, `get_name_by_url` and
+  `get_symbol_by_url` take only an https instrument URL on a Robinhood host, so the session's
+  token never reaches another host.
+- Breaking: an order, transfer, cancel or other POST, PATCH or DELETE is sent once, never again
+  after a timeout, a dropped connection or an error status; the one resend is after a 401
+  that renewed the session (#45). After a timeout, read the open orders, or the bank
+  transfers, before placing it again.
+- Breaking: `login(username=None, password=None, *, gr_token=None, force_sms=False)` is a
+  method of the client and returns `None`; read the state with `get_login_state()`. It
+  raises on failure, leaving the client logged out with no session file written:
+  `RequestRefusedError` when Robinhood refuses it, `VerificationTimeoutError` (naming the step)
+  when the verification isn't completed in time, or another `RequestFailedError`. The
+  verification is an approval in the Robinhood app, checked every 15 seconds and no longer
+  once approved, then an SMS code when no approval comes within 120 seconds; `force_sms=True`
+  asks for the code from the start. A rejected code is asked for again while 60 seconds last.
+  A failed check or request ends the login instead of being skipped. `logout()` sends nothing,
+  keeps the session file, and raises `LoginRequiredError` when the client isn't logged in.
+- Breaking: the session file is JSON, `robinhood<session_name>.session.json` in
+  `session_path` (`~/.tokens` by default), readable only by you (mode 0600) after every
+  write, in a directory the library creates 0700 (#67). An old `robinhood*.pickle` file is
+  ignored, so the first login after upgrading is a full one; you can delete the old file.
+  `login()` reuses a stored session without approval when Robinhood accepts its token. When
+  that check fails other than by a 401, the login raises instead of asking for your password;
+  with `store_session=False` it deletes an existing session file and writes none.
+- Breaking: a method that acts on one account and is given no `account_number` acts on the
+  account Robinhood marks as the default, wherever it is listed, instead of the first listed
+  account, and raises `DefaultAccountError` when none or several are marked (#38). Positions
+  and dividends read without an `account_number` cover every account; with one, that account
+  only. `build_user_profile` and `build_holdings` measure one account (the given or the
+  default) against its own portfolio, cash and dividends.
+- Breaking: `build_holdings` returns a dict of `Holding` models keyed by symbol, with
+  unrounded `Decimal` values, in a bounded number of requests instead of about two per
+  position (#89). A delisted stock is kept, with `instrument_state` `"inactive"` and no market
+  values, instead of being dropped.
+- Breaking: `load_account_profile` and `load_portfolio_profile` return one `Account` or
+  `Portfolio`; list every account with `get_all_accounts()` where you passed `dataType`.
+  `get_total_dividends` counts paid and reinvested dividends only.
+  `get_dividends_by_instrument` takes the `Dividend` models `get_dividends` returns and sends
+  no request. The investment profile's net-worth and income ranges are text, as sent.
+- Breaking: the open-order reads and cancel-all (`get_all_open_stock_orders`,
+  `get_all_open_option_orders`, `cancel_all_stock_orders`, `cancel_all_option_orders`) read
+  only the orders updated in the last 365 days instead of every order the account ever placed
+  (#72). Cancel-all cancels each open order by its id, stops at the first failed cancel (the
+  orders cancelled before it stay cancelled) and raises before any cancel when an open order
+  has no id. A cancel returns `None` for an empty answer, else the order Robinhood sends back.
+- Breaking: stock orders. `order_sell_market` defaults to `"gfd"`, and `"gtc"` on a market sell
+  is refused (#48). Stop-loss and stop-limit buys no longer carry the market-buy price collar
+  (#47). `market_hours` is the one argument for the session (#46): pass
+  `market_hours="extended_hours"` where you passed `extendedHours=True`; only a limit order
+  may run outside regular hours. A fractional quantity is accepted only on a market order in
+  regular hours; a quantity takes at most 6 decimal places, and a price at most 4 below $1 and
+  2 from $1 up, on the instrument's tick (#80). A by-dollar amount must be at least $1, and
+  its quantity is rounded up to 6 places. Trailing stops are computed from the last
+  regular-hours trade price.
+- Breaking: single-leg option orders take the symbol first: `order_buy_option_limit(symbol,
+  quantity, position_effect, credit_or_debit, price, *, expiration_date, strike,
+  option_type, account_number=None, time_in_force="gtc")`, and the same order for
+  `order_sell_option_limit` and, with `limit_price` and `stop_price` in place of `price`, the
+  stop-limit methods. `option_type` is required, `"call"` or `"put"`; `"both"` is gone. A buy
+  marked credit or a sell marked debit, a fractional or non-positive number of contracts, and a
+  price finer than a cent or off the option's tick are refused before anything is sent.
+- Breaking: option spreads take `symbol, quantity, direction, price` (`symbol, quantity,
+  price` for the credit and debit spreads), with `spread` keyword-only. A leg's keys are
+  `expiration_date`, `strike`, `option_type`, `effect`, `action` and `ratio_quantity`, or
+  `option_id` in place of the contract; `expirationDate` and `optionType` are refused. The net
+  price must be a positive whole number of cents.
+- Breaking: `order_crypto(symbol, quantity_or_price, side, *, amount_in, limit_price,
+  time_in_force)` takes `side` after the amount, so a 3.4.0 positional call fails instead of
+  placing another order.
+- Breaking: crypto orders. A login with no crypto account raises `NoCryptoAccountError` after
+  reading the account, and sends no order (#90). A limit price or quantity off the pair's
+  increment raises `ValueError` instead of being rounded (#70). A market order's price is the
+  ask rounded up (buy) or the bid rounded down (sell) to the pair's price increment, and a
+  by-dollar quantity is rounded up to the pair's quantity step, on sells too, so a by-dollar
+  sell may ask for a little more than you hold. A pair or quote that can't place the order
+  raises `UnusableCryptoDataError` before any order is sent. `load_crypto_profile` returns
+  `None` for a login with no crypto account. Crypto symbols match without regard to case or
+  surrounding spaces, and crypto volumes are `Decimal`.
+- Breaking: deposits and withdrawals take an amount greater than zero with at most two decimal
+  places as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank
+  account's URL (`https://api.robinhood.com/ach/relationships/<id>/`); a bare id raises
+  `ValueError`. They return a `BankTransfer`, or `None` when Robinhood sends no record. A
+  timed-out transfer raises `RequestTimeoutError`, whose message says the transfer may have
+  been made and to read the bank transfers before trying again.
+- Breaking: `get_bank_transfers(direction="received")` takes `direction` by keyword, and any
+  value but `None` or `"received"` raises `ValueError` instead of reading the other list.
+- Breaking: `get_stock_historicals` returns one `StockHistoricalSeries` per symbol, its bars in
+  `.historicals`, instead of one flat list of bars; `[bar for entry in result for bar in
+  entry.historicals]` gives the old shape once the `UnknownSymbol` entries are filtered out.
+  An interval, span or bounds outside the accepted values raises `ValueError` before any
+  request, here and in `get_historical_portfolio`, `get_crypto_historicals` and
+  `get_option_historicals`; so do extended or trading bounds without `span="day"` here and in
+  `get_historical_portfolio`.
+- Breaking: `get_option_market_data` returns a flat list of `OptionQuote`, instead of a list of
+  lists, and `get_option_market_data_by_id` one `OptionQuote`. The `find_options_*` methods
+  return `QuotedOption` results: `.option`, `.quote`, and `.raw`, the option record updated
+  with its market data. `find_options_by_specific_profitability` raises `ValueError` for an unknown
+  `type_profit` and `TypeError` for an unknown keyword.
+- Breaking: `find_stock_orders` refuses a keyword that isn't a field of `StockOrder` with
+  `ValueError` before sending, compares number fields as numbers, and resolves `symbol` with
+  one instrument request.
+- Breaking: `get_all_watchlists()` returns a list of `Watchlist` models; drop the
+  `["results"]`. `get_watchlist_by_name(name)` requires `name` and returns `WatchlistItem`
+  models. `post_symbols_to_watchlist` and `delete_symbols_from_watchlist` resolve the list and
+  every symbol before sending: an unknown symbol raises `UnknownSymbolsError` naming each one,
+  and nothing is sent. They send one request per symbol; a failed one raises, the edits
+  before it stay, and the symbols after it aren't sent.
+- Breaking: `download_document` and `download_all_documents` save `<name>.pdf` inside
+  `dirpath`, with or without a trailing separator, and return the saved files' absolute
+  `pathlib.Path`s. A failed list read or download raises; files saved before it stay.
+- Breaking: the CSV exports return the absolute path of the file they wrote. A given
+  `file_name` lands under `dir_path`, its last suffix replaced by `.csv` (#22); with none, the
+  file is `<kind>_orders_<Mon-DD-YYYY>.csv` there. A failed read raises with no file written.
+  A field Robinhood left out or sent as null writes an empty cell.
+- Breaking: `get_ratings`, `get_events`, `get_splits`, `get_earnings` and `get_news` raise
+  `UnknownSymbolError` for an unknown symbol instead of returning `""`, `None` or an empty
+  list. News, splits, events, margin calls, the markets list and the S&P 500 movers read every
+  page instead of the first. `get_latest_price` raises `IncompleteResponseError` for a quote
+  without the price asked for, and a `price_type` other than `"ask_price"`, `"bid_price"` or
+  `None` raises `ValueError`.
+- Breaking: messages go to the `greenrobin_stocks` logger (Python's `logging`), or a child
+  named after its module, instead of being printed, and the library attaches no handler, sets
+  no level and configures no root logger. Unconfigured, Python writes WARNING and above, such
+  as the app-approval prompt during `login`, to standard error; to see the rest, attach a
+  handler: `logging.basicConfig(level=logging.INFO)`. Each request
+  logs one DEBUG record, and each retry and the resend after a 401 one INFO record. The
+  `find_options_*` methods draw no spinner on the terminal.
+- Breaking: functions renamed, with no alias:
+  - `withdrawl_funds_to_bank_account` to `withdraw_funds_to_bank_account`.
+- Breaking: parameters renamed to snake_case, and a parameter named `id` says which id it
   takes. If you pass these by name, use the new names:
-  - `cancel_crypto_order`, `cancel_option_order`, `cancel_stock_order`,
+  - `cancel_crypto_order`, `cancel_option_order`, `cancel_stock_order` and
     `get_stock_order_info`: `orderID` to `order_id`.
   - `delete_symbols_from_watchlist`, `get_fundamentals`, `get_instruments_by_symbols`,
-    `get_quotes`, `get_stock_historicals`, `post_symbols_to_watchlist`: `inputSymbols` to
+    `get_quotes`, `get_stock_historicals` and `post_symbols_to_watchlist`: `inputSymbols` to
     `input_symbols`.
   - `find_options_by_expiration`: `inputSymbols` to `input_symbols`, `expirationDate` to
     `expiration_date`, `optionType` to `option_type`.
-  - `find_options_by_expiration_and_strike`, `get_option_market_data`: `inputSymbols` to
+  - `find_options_by_expiration_and_strike` and `get_option_market_data`: `inputSymbols` to
     `input_symbols`, `expirationDate` to `expiration_date`, `strikePrice` to `strike_price`,
     `optionType` to `option_type`.
   - `find_options_by_specific_profitability`: `inputSymbols` to `input_symbols`,
@@ -43,114 +296,234 @@ Put a breaking change first under its heading, starting with "Breaking:".
     `profitCeiling` to `profit_ceiling`.
   - `find_options_by_strike`: `inputSymbols` to `input_symbols`, `strikePrice` to
     `strike_price`, `optionType` to `option_type`.
-  - `find_tradable_options`, `get_option_historicals`, `get_option_instrument_data`:
+  - `find_tradable_options`, `get_option_historicals` and `get_option_instrument_data`:
     `expirationDate` to `expiration_date`, `strikePrice` to `strike_price`, `optionType` to
     `option_type`.
-  - `get_bank_account_info`, `unlink_bank_account`: `id` to `bank_id`.
+  - `get_bank_account_info` and `unlink_bank_account`: `id` to `bank_id`.
   - `get_crypto_quote_from_id`: `id` to `crypto_id`.
   - `get_latest_price`: `inputSymbols` to `input_symbols`, `priceType` to `price_type`,
     `includeExtendedHours` to `include_extended_hours`.
-  - `get_option_instrument_data_by_id`, `get_option_market_data_by_id`: `id` to `option_id`.
-  - `load_account_profile`, `request_get`: `dataType` to `data_type`.
-  - `login`: `expiresIn` to `expires_in`.
-  - `order`, `order_buy_stop_limit`, `order_sell_stop_limit`: `limitPrice` to `limit_price`,
-    `stopPrice` to `stop_price`, `timeInForce` to `time_in_force`, `extendedHours` to
-    `extended_hours`.
-  - `order_buy_crypto_by_price`, `order_sell_crypto_by_price`: `amountInDollars` to
-    `amount_in_dollars`, `timeInForce` to `time_in_force`.
-  - `order_buy_crypto_by_quantity`, `order_sell_crypto_by_quantity`,
-    `order_option_credit_spread`, `order_option_debit_spread`, `order_option_spread`:
+  - `get_option_instrument_data_by_id` and `get_option_market_data_by_id`: `id` to `option_id`.
+  - `login`: `expiresIn`, `scope`, `store_session`, `pickle_path` and `pickle_name` are
+    settings of the client now: `Client(expires_in=..., scope=..., store_session=...,
+    session_path=..., session_name=...)`, the same on `AsyncClient`.
+  - `order`, `order_buy_stop_limit` and `order_sell_stop_limit`: `limitPrice` to `limit_price`,
+    `stopPrice` to `stop_price`, `timeInForce` to `time_in_force`.
+  - `order_buy_crypto_by_price`, `order_buy_fractional_by_price`, `order_sell_crypto_by_price`
+    and `order_sell_fractional_by_price`: `amountInDollars` to `amount_in_dollars`,
     `timeInForce` to `time_in_force`.
-  - `order_buy_crypto_limit`, `order_sell_crypto_limit`: `limitPrice` to `limit_price`,
-    `timeInForce` to `time_in_force`.
-  - `order_buy_crypto_limit_by_price`, `order_sell_crypto_limit_by_price`: `amountInDollars`
+  - `order_buy_crypto_by_quantity`, `order_buy_fractional_by_quantity`, `order_buy_market`,
+    `order_option_credit_spread`, `order_option_debit_spread`, `order_option_spread`,
+    `order_sell_crypto_by_quantity`, `order_sell_fractional_by_quantity` and
+    `order_sell_market`: `timeInForce` to `time_in_force`.
+  - `order_buy_crypto_limit`, `order_buy_limit`, `order_sell_crypto_limit` and
+    `order_sell_limit`: `limitPrice` to `limit_price`, `timeInForce` to `time_in_force`.
+  - `order_buy_crypto_limit_by_price` and `order_sell_crypto_limit_by_price`: `amountInDollars`
     to `amount_in_dollars`, `limitPrice` to `limit_price`, `timeInForce` to `time_in_force`.
-  - `order_buy_fractional_by_price`, `order_sell_fractional_by_price`: `amountInDollars` to
-    `amount_in_dollars`, `timeInForce` to `time_in_force`, `extendedHours` to
-    `extended_hours`.
-  - `order_buy_fractional_by_quantity`, `order_sell_fractional_by_quantity`,
-    `order_buy_market`, `order_sell_market`: `timeInForce` to `time_in_force`,
-    `extendedHours` to `extended_hours`.
-  - `order_buy_limit`, `order_sell_limit`: `limitPrice` to `limit_price`, `timeInForce` to
-    `time_in_force`, `extendedHours` to `extended_hours`.
-  - `order_buy_option_limit`, `order_sell_option_limit`: `positionEffect` to
+  - `order_buy_option_limit` and `order_sell_option_limit`: `positionEffect` to
     `position_effect`, `creditOrDebit` to `credit_or_debit`, `expirationDate` to
     `expiration_date`, `optionType` to `option_type`, `timeInForce` to `time_in_force`.
-  - `order_buy_option_stop_limit`, `order_sell_option_stop_limit`: `positionEffect` to
+  - `order_buy_option_stop_limit` and `order_sell_option_stop_limit`: `positionEffect` to
     `position_effect`, `creditOrDebit` to `credit_or_debit`, `limitPrice` to `limit_price`,
     `stopPrice` to `stop_price`, `expirationDate` to `expiration_date`, `optionType` to
     `option_type`, `timeInForce` to `time_in_force`.
-  - `order_buy_stop_loss`, `order_sell_stop_loss`: `stopPrice` to `stop_price`,
-    `timeInForce` to `time_in_force`, `extendedHours` to `extended_hours`.
-  - `order_buy_trailing_stop`, `order_sell_trailing_stop`: `trailAmount` to `trail_amount`,
-    `trailType` to `trail_type`, `timeInForce` to `time_in_force`, `extendedHours` to
-    `extended_hours`.
+  - `order_buy_stop_loss` and `order_sell_stop_loss`: `stopPrice` to `stop_price`,
+    `timeInForce` to `time_in_force`.
+  - `order_buy_trailing_stop` and `order_sell_trailing_stop`: `trailAmount` to `trail_amount`,
+    `trailType` to `trail_type`, `timeInForce` to `time_in_force`.
   - `order_crypto`: `quantityOrPrice` to `quantity_or_price`, `amountIn` to `amount_in`,
     `limitPrice` to `limit_price`, `timeInForce` to `time_in_force`.
-- Breaking: these functions take only their first parameters by position. Pass the rest by
-  name:
-  - `login`: everything after `password`.
-  - `request_post`: everything after `payload`.
-  - `find_options_by_specific_profitability`: everything after `input_symbols`.
-  - `get_option_historicals`: everything after `option_type`.
-  - `order`: everything after `side`.
-  - `order_buy_market`, `order_sell_market`, `order_buy_fractional_by_quantity`,
-    `order_sell_fractional_by_quantity`: everything after `quantity`.
-  - `order_buy_fractional_by_price`, `order_sell_fractional_by_price`: everything after
-    `amount_in_dollars`.
-  - `order_buy_limit`, `order_sell_limit`: everything after `limit_price`.
-  - `order_buy_stop_loss`, `order_sell_stop_loss`, `order_buy_stop_limit`,
-    `order_sell_stop_limit`: everything after `stop_price`.
-  - `order_buy_trailing_stop`, `order_sell_trailing_stop`: everything after `trail_amount`.
-  - `order_buy_option_limit`, `order_sell_option_limit`, `order_buy_option_stop_limit`,
-    `order_sell_option_stop_limit`: everything after `symbol`, including the required
-    `quantity`, `expiration_date` and `strike`.
-  - `order_option_spread`, `order_option_credit_spread`, `order_option_debit_spread`:
-    everything after `spread`.
-  - `order_crypto`: everything after `quantity_or_price`.
-- Breaking: each module, such as `greenrobin_stocks.orders`, holds only its own functions
-  and the ones it uses, and `from greenrobin_stocks import *` imports only the public
-  functions. Import every function from `greenrobin_stocks`.
-- Breaking: messages go to the `greenrobin_stocks` logger (Python's `logging`) instead of
-  being printed, and the package attaches no handler. To see them, for example the
-  app-approval and SMS prompts during `login`, attach one:
-  `logging.basicConfig(level=logging.INFO)`. The `find_options_*` functions no longer draw
-  a spinner on the terminal.
-- Breaking: `login` stores the session as JSON in `robinhood<session_name>.session.json`,
-  readable only by you (mode 0600). It ignores an old `robinhood*.pickle` file, so the first
-  login after upgrading is a fresh one. You can delete the old file.
-- Breaking: `login`'s `pickle_path` and `pickle_name` parameters are now `session_path` and
-  `session_name`.
-- Breaking: `update_session(key, None)` removes the header from the session instead of
-  storing `None` in it. The requests sent are the same.
+- Breaking: every parameter with a default, and some without, is keyword-only: a positional
+  call raises `TypeError`. Pass these by name (the new names above):
+  - `build_holdings`: `with_dividends`.
+  - `build_user_profile`, `cancel_all_option_orders`, `cancel_all_stock_orders`,
+    `get_aggregate_open_positions`, `get_aggregate_positions`, `get_all_open_option_orders`,
+    `get_all_open_stock_orders`, `get_all_option_positions`, `get_open_option_positions`,
+    `get_open_stock_positions`, `load_account_profile` and `load_portfolio_profile`:
+    `account_number`.
+  - `delete_symbols_from_watchlist` and `post_symbols_to_watchlist`: `name`.
+  - `download_all_documents`: `doctype` and `dirpath`.
+  - `download_document`: `name` and `dirpath`.
+  - `export_completed_crypto_orders` and `export_completed_option_orders`: `file_name`.
+  - `export_completed_stock_orders`: `file_name` and `account_number`.
+  - `find_options_by_expiration`, `find_options_by_expiration_and_strike` and
+    `find_options_by_strike`: `option_type`.
+  - `find_options_by_specific_profitability`: `expiration_date`, `strike_price`, `option_type`,
+    `type_profit`, `profit_floor` and `profit_ceiling`.
+  - `find_tradable_options`: `expiration_date`, `strike_price` and `option_type`.
+  - `get_all_option_orders` and `get_all_stock_orders`: `account_number` and `start_date`.
+  - `get_bank_transfers`: `direction`.
+  - `get_crypto_historicals`, `get_historical_portfolio`, `get_option_historicals` and
+    `get_stock_historicals`: `interval`, `span` and `bounds`.
+  - `get_latest_price`: `price_type` and `include_extended_hours`.
+  - `get_margin_calls`: `symbol`.
+  - `login`: `force_sms` and `gr_token`.
+  - `order`: `limit_price`, `stop_price`, `account_number`, `time_in_force` and `market_hours`.
+  - `order_buy_crypto_by_price`, `order_buy_crypto_by_quantity`, `order_buy_crypto_limit`,
+    `order_buy_crypto_limit_by_price`, `order_sell_crypto_by_price`,
+    `order_sell_crypto_by_quantity`, `order_sell_crypto_limit` and
+    `order_sell_crypto_limit_by_price`: `time_in_force`.
+  - `order_buy_fractional_by_price` and `order_sell_fractional_by_quantity`: `account_number`,
+    `time_in_force` and `market_hours`.
+  - `order_buy_fractional_by_quantity`, `order_buy_limit`, `order_buy_market`,
+    `order_buy_stop_limit`, `order_buy_stop_loss`, `order_sell_fractional_by_price`,
+    `order_sell_limit`, `order_sell_market`, `order_sell_stop_limit` and
+    `order_sell_stop_loss`: `account_number` and `time_in_force`.
+  - `order_buy_option_limit`, `order_buy_option_stop_limit`, `order_sell_option_limit` and
+    `order_sell_option_stop_limit`: `expiration_date`, `strike`, `option_type`,
+    `account_number` and `time_in_force`.
+  - `order_buy_trailing_stop` and `order_sell_trailing_stop`: `trail_type` and `time_in_force`.
+  - `order_crypto`: `amount_in`, `limit_price` and `time_in_force`.
+  - `order_option_credit_spread` and `order_option_debit_spread`: `spread`, `time_in_force` and
+    `account_number`.
+  - `order_option_spread`: `spread`, `account_number` and `time_in_force`.
+- Nothing is cached between calls: instrument, quote and crypto pair lookups ask Robinhood each
+  time, after a failure too.
+- Every request carries the User-Agent `greenrobin-stocks/<version>`, and a Content-Type only
+  when it has a body, the type of that body (#52, #58).
+- Batched reads: option market data goes out for up to 17 options per request (#71), quotes
+  and historicals for any number of symbols cost one request, and fundamentals two.
+- `get_latest_price` prefers the overnight session's trade, then the extended-hours trade, then
+  the last trade, unless `include_extended_hours=False` (#74).
 
 ### Removed
 
+- Breaking: functions removed, with what to use instead:
+  - `filter_data`, `request_delete`, `request_document`, `request_get`, `request_post` and
+    `update_session`: now private. Read a model's attributes where you used `filter_data`; a
+    failed request raises with Robinhood's status and body; each client holds its own session,
+    and `http_client=` takes your own headers, proxies and hooks.
+  - `get_all_stocks_from_market_tag`, `get_top_100` and `get_top_movers`: Robinhood's
+    midlands/tags endpoint answers 404, and nothing replaces them (#61).
+  - `get_currency_pairs`: use `get_crypto_currency_pairs`, which reads the same pairs.
+  - `get_latest_notification`: its endpoint answers 404, and nothing replaces it.
+    `get_notifications` lists the devices registered for push notifications.
+  - `get_market_options`: it read the account's option orders; `get_all_option_orders` reads
+    the same orders as `OptionOrder` models (#24).
+  - `get_output` and `set_output`: attach a `logging` handler to the `greenrobin_stocks`
+    logger instead.
+  - `get_wire_transfers`: its endpoint answers 404, and nothing replaces it.
+  - `load_phoenix_account`: its host, phoenix.robinhood.com, no longer answers;
+    `load_account_profile` and `load_portfolio_profile` give buying power, cash and equity
+    (#51).
+- Breaking: the `robin_stocks.robinhood` submodules (`account`, `authentication`, `crypto`,
+  `export`, `globals`, `helper`, `markets`, `options`, `orders`, `profiles`, `stocks` and
+  `urls`). The package has no public submodule, and importing it builds no HTTP client. The
+  helpers only a submodule held are private, among them `id_for_stock`, `id_for_chain`,
+  `id_for_option`, `id_for_group`, `round_price`, `login_required` and
+  `generate_device_token`: read `.id` from the instrument, chain or option a lookup returns.
+  `refresh_token`, `order_trailing_stop`, `get_crypto_id` and `get_unified_transfers` are
+  client methods (see Added).
 - Breaking: the TD Ameritrade (`robin_stocks.tda`) and Gemini (`robin_stocks.gemini`) modules.
 - Breaking: the package's `__author__`, `__email__` and `__license__` attributes. The
   installed distribution's metadata (`importlib.metadata`) holds the author and license.
-- Breaking: the `cardType` parameter of `get_card_transactions` and the `priceType` parameter
-  of `order_sell_fractional_by_quantity`. Neither had any effect.
-- Breaking: `set_output` and `get_output`. Attach a `logging` handler to the
-  `greenrobin_stocks` logger instead.
+- Breaking: parameters removed:
+  - `cardType` of `get_card_transactions` and `priceType` of
+    `order_sell_fractional_by_quantity`: neither had any effect.
+  - `dataType` of `load_account_profile`: list the accounts with `get_all_accounts()`.
+  - `extendedHours` of `order`, `order_buy_fractional_by_price`,
+    `order_buy_fractional_by_quantity`, `order_buy_limit`, `order_buy_market`,
+    `order_buy_stop_limit`, `order_buy_stop_loss`, `order_buy_trailing_stop`,
+    `order_sell_fractional_by_price`, `order_sell_fractional_by_quantity`, `order_sell_limit`,
+    `order_sell_market`, `order_sell_stop_limit`, `order_sell_stop_loss` and
+    `order_sell_trailing_stop`: pass `market_hours="extended_hours"`, which every stock order
+    method takes.
+  - `info` of `deposit_funds_to_robinhood_account`, `find_options_by_expiration`,
+    `find_options_by_expiration_and_strike`, `find_options_by_specific_profitability`,
+    `find_options_by_strike`, `find_tradable_options`, `get_aggregate_open_positions`,
+    `get_aggregate_positions`, `get_all_crypto_orders`, `get_all_open_crypto_orders`,
+    `get_all_open_option_orders`, `get_all_open_stock_orders`, `get_all_option_orders`,
+    `get_all_option_positions`, `get_all_positions`, `get_all_stock_orders`,
+    `get_all_watchlists`, `get_bank_account_info`, `get_bank_transfers`,
+    `get_card_transactions`, `get_chains`, `get_crypto_currency_pairs`,
+    `get_crypto_historicals`, `get_crypto_info`, `get_crypto_positions`, `get_crypto_quote`,
+    `get_crypto_quote_from_id`, `get_day_trades`, `get_dividends`, `get_documents`,
+    `get_earnings`, `get_events`, `get_fundamentals`, `get_historical_portfolio`,
+    `get_instrument_by_url`, `get_instruments_by_symbols`, `get_interest_payments`,
+    `get_linked_bank_accounts`, `get_margin_interest`, `get_market_hours`,
+    `get_market_next_open_hours`, `get_market_next_open_hours_after_date`,
+    `get_market_today_hours`, `get_markets`, `get_news`, `get_notifications`,
+    `get_open_option_positions`, `get_open_stock_positions`, `get_option_historicals`,
+    `get_option_instrument_data`, `get_option_instrument_data_by_id`,
+    `get_option_market_data`, `get_option_market_data_by_id`, `get_pricebook_by_id`,
+    `get_pricebook_by_symbol`, `get_quotes`, `get_ratings`, `get_referrals`, `get_splits`,
+    `get_stock_historicals`, `get_stock_loan_payments`, `get_stock_quote_by_id`,
+    `get_stock_quote_by_symbol`, `get_subscription_fees`, `get_top_movers_sp500`,
+    `get_watchlist_by_name`, `load_account_profile`, `load_basic_profile`,
+    `load_crypto_profile`, `load_investment_profile`, `load_portfolio_profile`,
+    `load_security_profile`, `load_user_profile` and `withdrawl_funds_to_bank_account`: read
+    the field as an attribute of the model returned, such as
+    `rh.get_stock_quote_by_symbol("AAPL").ask_price`, or from its `.raw`.
+  - `jsonify` of every order method (`order`, the `order_buy_*` and `order_sell_*` methods,
+    `order_crypto` and the three spread methods): a refused order raises
+    `RequestRefusedError` with Robinhood's status and body.
+  - `mfa_code` of `login`: Robinhood no longer offers TOTP login; passing it raises
+    `TypeError` and sends nothing.
 
 ### Fixed
 
-- Messages no longer hold account numbers, tokens, cookies, headers, response bodies or
-  verification IDs. A URL in a message has no query string, and each part of its path that
-  holds a digit reads `{id}`.
-- `get_stock_quote_by_symbol` and `get_pricebook_by_symbol` return only the value `info`
-  names. Before, they ignored `info` and returned the whole reply.
+- Log records and exception messages hold no token, password, `Authorization` header, MFA
+  secret, device token or request or response body, and an account number in a logged URL
+  reads `{id}`. 3.4.0 printed account numbers, session headers and response bodies (#9)
 - `order_option_credit_spread` and `order_option_debit_spread` use the `time_in_force` and
-  `account_number` you pass. Before, they looked up account `gtc` and sent no time in force.
-- `login` returns `None` when Robinhood refuses the login with a reply that isn't JSON.
-  Before, it raised `UnboundLocalError`.
-- `filter_data` returns `None` and logs that the key is missing when `info` is set and the
-  data is neither a list nor a dictionary. Before, it raised `UnboundLocalError`.
-- `order_buy_trailing_stop` and `order_sell_trailing_stop` set the stop price from the
-  extended-hours price only when `extended_hours` is True. Before, they used it whenever
-  there was one, and with `extended_hours` True they also logged a warning about `price_type`.
-- `get_margin_calls(symbol=...)` sends the symbol's instrument ID. Before, it raised
-  `ValueError`.
+  `account_number` you pass. Before, they looked up account `gtc` and sent no time in force
+  (#13)
+- `login` raises `RequestRefusedError` with Robinhood's status and body when Robinhood refuses
+  the login with a reply that isn't JSON. Before, it raised `UnboundLocalError` (#16)
+- `download_document` and `download_all_documents` save `<name>.pdf` inside `dirpath`. Before,
+  a statement was saved as `<name> .pdf`, and a `dirpath` without a trailing separator became
+  part of the file name (#17, #92)
+- `get_card_transactions` sends no query string. Before, it sent Python's built-in `type` as
+  the `type` parameter (#18)
+- `get_margin_calls(symbol=...)` sends the symbol's instrument id. Before, it raised
+  `ValueError` (#20)
+- `get_historical_portfolio()` works with its defaults (`interval="hour"`, `span="week"`,
+  `bounds="regular"`), on the `portfolios/historicals/` endpoint. Before, its default interval
+  always failed (#21, #50)
+- The CSV exports write a given `file_name` under `dir_path`. Before, the name was resolved
+  against the working directory (#22)
+- `get_all_watchlists` and `get_watchlist_by_name` read the lists and their items, and a name
+  no list has, or two lists share, raises before anything is sent. Before, they passed
+  `request_get` a data type it doesn't know, a mistyped name read no list's items, and the
+  watchlist edits sent requests keyed by an empty id (#23)
+- `get_market_options`, which read the account's option orders instead of market options, is
+  removed: `get_all_option_orders` reads those orders (#24)
+- `get_option_market_data` returns `OptionQuote` models, so each field is an attribute. Before,
+  it ignored `info` (#27)
+- `order_sell_option_stop_limit` checks that the client is logged in, as the other option
+  order methods do (#28)
+- Invalid prices, quantities, contracts and options are refused before anything is sent. An
+  option order whose option isn't found raises `OptionNotFoundError`; before, it was sent for
+  the URL that lists every option instrument (#44)
+- Every request has a timeout, and an order POST is sent once. Before, GET and DELETE had no
+  timeout and `order_crypto` resent its POST after a timeout (#45)
+- An order with `market_hours="extended_hours"` sends a matching extended-hours flag. Before,
+  `extendedHours=True` orders were rejected for a `market_hours` mismatch (#46)
+- Stop-loss and stop-limit buys are sent without the market-buy price collar (#47)
+- `order_sell_market` defaults to good for the day. Before, it defaulted to `gtc`, which
+  Robinhood rejects (#48)
+- A page without a `results` list raises `UnexpectedResponseError`. Before, a page without
+  `next` or `results` raised `KeyError` (#49)
+- `load_phoenix_account`, which called the retired phoenix.robinhood.com host, is removed (#51)
+- A form-encoded POST is labelled as a form. Before, it could go out labelled
+  `application/json` (#52)
+- `get_top_100`, whose Robinhood tag answers 404, is removed with `get_top_movers` and
+  `get_all_stocks_from_market_tag` (#61)
+- The session file is 0600 after every write, whatever its mode before, and `~/.tokens` is
+  created 0700. Before, an existing file kept its mode and the directory was created 0755
+  (#67)
+- Crypto limit prices and quantities are checked against the pair's increments. Before,
+  crypto orders ignored those increments and rounded the caller's price (#70)
+- Stock prices below $1 are checked against the increments Robinhood accepts, at most 4
+  decimal places. Before, they weren't sent at the increments Robinhood accepts (#80)
+- `build_holdings` sends a bounded number of requests, none of them per position. Before, it
+  sent about 140 requests, and some answered 400 (#89)
+- A crypto order from a login without a crypto account raises `NoCryptoAccountError`. Before,
+  it was sent with `account_id: null` (#90)
+- The app-approval wait stops checking as soon as the approval succeeds. Before, it kept
+  polling (#91)
+- `order_buy_trailing_stop` and `order_sell_trailing_stop` set the stop price from the last
+  regular-hours trade. Before, they used the extended-hours price whenever there was one
+  (pull request #29)
 
 [Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/commits/main
