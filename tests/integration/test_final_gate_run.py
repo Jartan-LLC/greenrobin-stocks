@@ -25,7 +25,9 @@ from tests.integration.conftest import (
     FINAL_GATE_FRACTIONAL,
     FINAL_GATE_OPTION_ID,
     FINAL_GATE_REASON,
+    FINAL_GATE_RESTING_KEYS,
     FINAL_GATE_STOCK,
+    FINAL_GATE_TRIP_KEYS,
     FINAL_GATE_XSP_ID,
     FinalGateAccount,
     FinalGateFactory,
@@ -45,7 +47,7 @@ from tests.integration.final_gate.run import (
     RunArguments,
     run,
 )
-from tests.integration.final_gate.steps import STEPS
+from tests.integration.final_gate.steps import STEPS, Section
 from tests.integration.live_login import SETUP_MESSAGE
 
 API = "https://api.robinhood.com"
@@ -59,6 +61,11 @@ SCREENS_BEFORE_PENNY = 8
 """The approval screens of a default run before the penny buy's: every resting order's."""
 
 RESTING_SELLS = ("limit sell", "stop-loss sell", "trailing-stop sell")
+OWN_SECTIONS = {Section.RESTING, Section.R6, Section.OPTION, Section.ROUND_TRIPS, Section.R7}
+OWN_STEPS = tuple(step.name for step in STEPS if step.section in OWN_SECTIONS)
+"""This task's order steps; later tasks add their own rows, which no test here asserts."""
+OWN_ORDER_KEYS = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS)
+"""The orders of this task's steps, a round trip's buy and sell apart."""
 RESTED = "rested, cancel confirmed"
 NO_LOT = "skipped, no open lot (#73 stays proven offline)"
 
@@ -248,7 +255,7 @@ def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_
     held_id = scenario.instrument_ids[gate.held]
     assert any(f"/tax_lots/open/{gate.number}/{held_id}/" in url for url in urls)
     bodies = orders(http)
-    assert len(bodies) == len(scenario.order_ids)
+    assert len(bodies) == len(OWN_ORDER_KEYS)
     assert all(body["account"] == f"{API}/accounts/{gate.number}/" for body in bodies)
     # AND the sells chose the gate account's own position and lot
     sold = [
@@ -262,10 +269,12 @@ def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_
         {"open_lot_id": f"LOT-{gate.number}-qz", "quantity": gate.lot_quantity}
     ]
     # AND every cancel is of an order this run placed, each once
-    resting = [key for key in scenario.order_ids if "round trip" not in key]
-    assert sorted(cancelled_ids(http)) == sorted(scenario.order_ids[key] for key in resting)
+    cancelled = cancelled_ids(http)
+    assert set(cancelled) <= set(scenario.order_ids.values())
+    for key in FINAL_GATE_RESTING_KEYS:
+        assert cancelled.count(scenario.order_ids[key]) == 1, key
     assert code == 0
-    assert ran_outcomes(setup, [step.name for step in STEPS[1:]])
+    assert ran_outcomes(setup, OWN_STEPS)
 
 
 def ran_outcomes(setup: FinalGateSetup, names: Sequence[str]) -> bool:
@@ -562,7 +571,7 @@ def test_a_far_price_shaped_to_zero_is_too_near_the_market_and_skipped(
     for name in skipped:
         assert ran.outcome(name) == "skipped, too near the market", name
         assert not ran.screened(name)
-    assert len(orders(http)) == len(ran.scenario.order_ids) - len(skipped)
+    assert len(orders(http)) == len(OWN_ORDER_KEYS) - len(skipped)
     assert ran.outcome("R-7 XSP buy limit") == RESTED
     assert ran.code == 0
 
@@ -699,8 +708,9 @@ def test_declining_every_order_sends_nothing_and_exits_zero(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, "")
 
-    for step in STEPS[1:]:
-        assert ran.outcome(step.name) == "declined", step.name
+    assert (OWN_STEPS[0], OWN_STEPS[-1]) == ("limit buy", "R-7 XSP buy limit")
+    for name in OWN_STEPS:
+        assert ran.outcome(name) == "declined", name
     assert non_gets(http) == []
     assert ran.code == 0
 
