@@ -72,3 +72,5 @@ pi.env
 .pypirc
 *.pickle
 *.session.json
+# Saved Crypto Trading API keys: the API key and its Ed25519 private key
+*.crypto-api-keys.json

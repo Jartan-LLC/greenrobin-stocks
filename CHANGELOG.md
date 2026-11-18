@@ -164,6 +164,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   it, and `QuoteStreamTimeoutError` after 150 seconds of silence; both derive from
   `QuoteStreamError`, so one `except` clause catches either. It never reconnects, so subscribe
   again after either.
+- Official Crypto Trading API keys on both clients (#86): `set_crypto_api_keys`, and
+  `save_crypto_api_keys`/`load_crypto_api_keys` with a private key file (0600) beside the
+  session file; `CryptoApiKeysMissingError` when none are held.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,

@@ -11,6 +11,9 @@ rules for every agent, and imports it for Claude Code; Liza agents also enforce 
 - Never commit a stored login session (a `*.session.json` file, kept in `~/.tokens/` by
   default) or `.env`: a session file holds the account's access and refresh tokens, and
   `.env` holds its username and password.
+- Never commit a saved Crypto Trading API key file (a `*.crypto-api-keys.json` file, kept
+  beside the session file by default): it holds the official API's key and its Ed25519
+  private key.
 
 ## Tier 1 (Hard Constraints)
 <!-- Suspended only with explicit waiver. -->

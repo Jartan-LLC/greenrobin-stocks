@@ -363,6 +363,18 @@ Robinhood's stream sent a keepalive every few seconds, and the client asks it fo
 keepalive timeout. Subscribe again
 ([`QuoteStreamTimeoutError`](project:#greenrobin_stocks.QuoteStreamTimeoutError)).
 
+## Official Crypto Trading API
+
+### CryptoApiKeysMissingError
+
+Derives from `GreenrobinStocksError` only. The client holds no keys for Robinhood's official
+Crypto Trading API: `save_crypto_api_keys` was called before any were given, so no file was
+written, or a request to the official API was asked for, so nothing was sent. Give the client
+its keys with
+[`set_crypto_api_keys`](project:#greenrobin_stocks.Client.set_crypto_api_keys), or load them
+with [`load_crypto_api_keys`](project:#greenrobin_stocks.Client.load_crypto_api_keys), first
+([`CryptoApiKeysMissingError`](project:#greenrobin_stocks.CryptoApiKeysMissingError)).
+
 ## Values refused before sending
 
 ### TypeError

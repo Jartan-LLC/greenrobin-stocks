@@ -307,6 +307,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `QuoteStreamError`: exception
 - `QuoteStreamEndedError`: exception
 - `QuoteStreamTimeoutError`: exception
+- `CryptoApiKeysMissingError`: exception
 
 ## Client
 
@@ -434,6 +435,7 @@ Each public method of `Client`, its constructor included.
 - `Client.get_watchlist_by_name(name: str) -> list[WatchlistItem]`
 - `Client.load_account_profile(*, account_number: str | None = None) -> Account`
 - `Client.load_basic_profile() -> BasicProfile`
+- `Client.load_crypto_api_keys(*, path: str | os.PathLike[str] | None = None) -> None`
 - `Client.load_crypto_profile() -> CryptoAccount | None`
 - `Client.load_event_contract_profile() -> EventContractAccount | None`
 - `Client.load_futures_profile() -> FuturesAccount | None`
@@ -488,6 +490,8 @@ Each public method of `Client`, its constructor included.
 - `Client.post_symbols_to_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str = 'My First List') -> list[WatchlistEdit | None]`
 - `Client.refresh_token() -> None`
 - `Client.rename_watchlist(name: str, new_name: str) -> Watchlist | None`
+- `Client.save_crypto_api_keys(*, path: str | os.PathLike[str] | None = None) -> None`
+- `Client.set_crypto_api_keys(api_key: str, private_key: str) -> None`
 - `Client.stream_quotes(input_symbols: str | collections.abc.Iterable[str]) -> QuoteStream`
 - `Client.unlink_bank_account(bank_id: str) -> BankAccount | None`
 - `Client.withdraw_funds_to_bank_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer | None`
@@ -618,6 +622,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_watchlist_by_name(name: str) -> list[WatchlistItem]`
 - `async AsyncClient.load_account_profile(*, account_number: str | None = None) -> Account`
 - `async AsyncClient.load_basic_profile() -> BasicProfile`
+- `async AsyncClient.load_crypto_api_keys(*, path: str | os.PathLike[str] | None = None) -> None`
 - `async AsyncClient.load_crypto_profile() -> CryptoAccount | None`
 - `async AsyncClient.load_event_contract_profile() -> EventContractAccount | None`
 - `async AsyncClient.load_futures_profile() -> FuturesAccount | None`
@@ -672,6 +677,8 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.post_symbols_to_watchlist(input_symbols: str | collections.abc.Iterable[str], *, name: str = 'My First List') -> list[WatchlistEdit | None]`
 - `async AsyncClient.refresh_token() -> None`
 - `async AsyncClient.rename_watchlist(name: str, new_name: str) -> Watchlist | None`
+- `async AsyncClient.save_crypto_api_keys(*, path: str | os.PathLike[str] | None = None) -> None`
+- `async AsyncClient.set_crypto_api_keys(api_key: str, private_key: str) -> None`
 - `async AsyncClient.stream_quotes(input_symbols: str | collections.abc.Iterable[str]) -> AsyncQuoteStream`
 - `async AsyncClient.unlink_bank_account(bank_id: str) -> BankAccount | None`
 - `async AsyncClient.withdraw_funds_to_bank_account(ach_relationship: str, amount: decimal.Decimal | str | int, *, account_number: str | None = None) -> BankTransfer | None`
