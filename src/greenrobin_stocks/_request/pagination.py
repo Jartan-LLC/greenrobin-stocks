@@ -11,34 +11,41 @@ from greenrobin_stocks._request.redaction import link_origin
 from greenrobin_stocks._request.values import JSONValue, QueryParams
 
 
-def paginate(
+def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may pass
     state: ClientState,
     url: str,
     *,
     params: QueryParams | None = None,
     hooked: bool = True,
     headers: Mapping[str, str] | None = None,
+    cursor_param: str | None = None,
 ) -> Routine[list[JSONValue]]:
-    """Read every page from ``url`` on, following each page's ``next`` link.
+    """Read every page from ``url`` on, following each page's ``next`` as a link or a cursor.
 
-    The first request carries ``params``; each later one goes to its link as given. A link
-    is followed only to ``https`` on ``robinhood.com`` or one of its subdomains, and never
-    back to a page already read, whatever the order of its query: the first page is ``url``
-    with ``params`` merged into its query, so a link to ``url`` alone is a different page.
+    By default the first request carries ``params`` and each later one goes to its link as
+    given. A link is followed only to ``https`` on ``robinhood.com`` or one of its
+    subdomains, and never back to a page already read, whatever the order of its query: the
+    first page is ``url`` with ``params`` merged into its query, so a link to ``url`` alone
+    is a different page. In cursor mode no link is followed: each later request goes to
+    ``url`` again, with ``params`` and ``cursor_param`` set to the previous page's ``next``.
+    A cursor that repeats a page is not detected.
 
     Args:
         state: The client's state.
         url: The first page's URL.
-        params: The first page's query parameters.
+        params: The first page's query parameters; in cursor mode, every page's.
         hooked: Whether the session hook runs around each page's request.
         headers: Each page's request's own headers, as ``request`` takes them.
+        cursor_param: The query parameter that sends ``next`` back, for cursor mode; the
+            default ``None`` follows ``next`` as a link.
 
     Returns:
         Every page's ``results`` items, in page order.
 
     Raises:
-        UnexpectedResponseError: A page isn't an object with a ``results`` list, or its
-            ``next`` link is refused or repeats a page; also as ``request`` raises it.
+        UnexpectedResponseError: A page isn't an object with a ``results`` list, its
+            ``next`` link is refused or repeats a page, or in cursor mode its ``next`` is
+            neither ``None`` nor a non-empty string; also as ``request`` raises it.
         RetryLaterError: As ``request`` raises it, for any page.
         RequestRefusedError: As ``request`` raises it, for any page.
         RequestTimeoutError: As ``request`` raises it, for any page.
@@ -62,18 +69,24 @@ def paginate(
             headers=headers,
         )
         read.add(_page(httpx2.URL(page_url).copy_merge_params(page_params or {})))
-        results, link = _read_page(answer, page_url)
-        if link is not None and _page(httpx2.URL(link)) in read:
-            raise UnexpectedResponseError(
-                method="GET",
-                url=page_url,
-                status=answer.status,
-                body=answer.value,
-                detail="next link repeats a page",
-            )
+        results, after = _read_page(answer, page_url)
         items.extend(results)
-        page_url = link
-        page_params = None
+        if cursor_param is None:
+            link = _next_link(after, answer, page_url)
+            if link is not None and _page(httpx2.URL(link)) in read:
+                raise UnexpectedResponseError(
+                    method="GET",
+                    url=page_url,
+                    status=answer.status,
+                    body=answer.value,
+                    detail="next link repeats a page",
+                )
+            page_url = link
+            page_params = None
+        elif (cursor := _next_cursor(after, answer, page_url)) is None:
+            page_url = None
+        else:
+            page_params = {**(params or {}), cursor_param: cursor}
     return items
 
 
@@ -88,8 +101,8 @@ def _page(url: httpx2.URL) -> httpx2.URL:
     )
 
 
-def _read_page(answer: Answer, url: str) -> tuple[list[JSONValue], str | None]:
-    """Return a page's items and the link to follow, if any."""
+def _read_page(answer: Answer, url: str) -> tuple[list[JSONValue], JSONValue]:
+    """Return a page's items and its ``next``, refusing a page without a ``results`` list."""
     page = answer.value
     if not isinstance(page, dict) or not isinstance(results := page.get("results"), list):
         raise UnexpectedResponseError(
@@ -99,13 +112,30 @@ def _read_page(answer: Answer, url: str) -> tuple[list[JSONValue], str | None]:
             body=page,
             detail="page has no results list",
         )
-    link = page.get("next")
+    return results, page.get("next")
+
+
+def _next_link(link: JSONValue, answer: Answer, url: str) -> str | None:
+    """Return the ``next`` link to follow, if any, refusing one off Robinhood."""
     if link is None or link == "":
-        return results, None
+        return None
     if isinstance(link, str) and is_robinhood_link(link):
-        return results, link
+        return link
     raise UnexpectedResponseError(
-        method="GET", url=url, status=answer.status, body=page, detail=_refusal(link)
+        method="GET", url=url, status=answer.status, body=answer.value, detail=_refusal(link)
+    )
+
+
+def _next_cursor(cursor: JSONValue, answer: Answer, url: str) -> str | None:
+    """Return the ``next`` cursor, if any, refusing one that isn't a non-empty string."""
+    if cursor is None or (isinstance(cursor, str) and cursor):
+        return cursor
+    raise UnexpectedResponseError(
+        method="GET",
+        url=url,
+        status=answer.status,
+        body=answer.value,
+        detail="next cursor refused",
     )
 
 
