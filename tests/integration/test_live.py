@@ -18,6 +18,11 @@ the new pair. Run it alone::
 
     make test-integration ARGS='tests/integration/test_live.py::test_refresh'
 
+``test_uncovered`` names each public ``Client`` method with neither a read case nor a
+never-call entry, and fails when it names one. Run it alone::
+
+    make test-integration ARGS='tests/integration/test_live.py::test_uncovered'
+
 When the stored session can't be renewed, the run stops before any case and says to run the
 setup. Run it from the checkout root, with the suite stopped and the owner present to
 approve the login in the Robinhood app::
@@ -32,9 +37,9 @@ import pytest
 from greenrobin_stocks import Client, FullLoginRequiredError
 from greenrobin_stocks._sessions import store
 from greenrobin_stocks._sessions.state import SessionRecord, SessionState
-from tests.integration import live_run
+from tests.integration import live_run, registry
 from tests.integration.live_login import SETUP_MESSAGE
-from tests.integration.live_run import CaseRunner, run_case
+from tests.integration.live_run import CaseRunner, RunConfig, run_case
 from tests.integration.registry import ReadCase
 
 pytestmark = pytest.mark.integration
@@ -96,3 +101,17 @@ def test_refresh(run_client: Client, pytestconfig: pytest.Config) -> None:
         return
     live_run.emit(pytestconfig, "refresh: pair not rotated")
     pytest.fail("refresh: pair not rotated", pytrace=False)
+
+
+def test_uncovered(run_config: RunConfig, pytestconfig: pytest.Config) -> None:
+    """Name each public ``Client`` method with neither a read case nor a never-call entry.
+
+    It takes no client, so it sends no request and logs nothing in.
+    """
+    names = registry.uncovered(Client, run_config.registry)
+    for name in names:
+        live_run.emit(pytestconfig, f"uncovered: {name}")
+    if not names:
+        live_run.emit(pytestconfig, "uncovered: none")
+        return
+    pytest.fail("uncovered", pytrace=False)
