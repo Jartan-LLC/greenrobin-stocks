@@ -3,7 +3,8 @@
 Every request the tool's client sends goes through ``Gate.check`` before the network. A GET
 and the session token request pass. Any other request passes only inside a window the tool
 opens for it: ``armed`` shows the step's one order request on the approval screen and sends
-it only on the typed approval word, ``cancelling`` passes the cancel of one order this run
+it only on the typed approval word (with its identical resend after a 401, unless the step
+refuses that resend, as the deposit does), ``cancelling`` passes the cancel of one order this run
 placed, and ``refusing`` (#90's step) refuses every order request. Outside a window every
 other request is refused. A decline or a refusal raises the gate's own exception, which is
 neither a library nor an httpx2 error, so it leaves the order method unchanged with nothing
@@ -47,6 +48,7 @@ _Sent = tuple[str, str, bytes]
 @dataclass
 class _Armed:
     screen: Screen
+    resend: bool
     approved: _Sent | None = None
 
 
@@ -96,7 +98,7 @@ class Gate:
 
     def _check_armed(self, window: _Armed, request: httpx2.Request) -> None:
         if window.approved is not None:
-            if _sent(request) != window.approved:
+            if not window.resend or _sent(request) != window.approved:
                 raise Refused
             return
         if not self.ask(request_screen(request, window.screen)):
@@ -117,16 +119,19 @@ class Gate:
         return self._stdin.readline().strip() == APPROVAL_WORD
 
     @contextmanager
-    def armed(self, screen: Screen) -> Generator[None, None, None]:
+    def armed(self, screen: Screen, *, resend: bool = True) -> Generator[None, None, None]:
         """Let out one order request on the owner's approval, and its identical resend.
 
         Args:
             screen: The step and the gate account the approval screen shows.
+            resend: Whether the identical resend of the approved request, the request
+                path's after a 401, passes too; ``False`` refuses every request after the
+                approved one.
 
         Yields:
             Nothing; the window closes on exit.
         """
-        with self._open(_Armed(screen)):
+        with self._open(_Armed(screen, resend)):
             yield
 
     @contextmanager

@@ -1,0 +1,581 @@
+"""The final-gate tool's R-57 deposit step, driven offline on the harness client through the gate.
+
+Every run takes ``final_gate_setup``'s collaborators and ``final_gate_scenario``'s answers with
+every order step skipped for want of a quote, so the deposit's approval screen is the run's
+first and only one. "No deposit sent" means ``http.calls`` holds no POST to the transfers URL.
+Each test asserts the deposit's own line, row, requests and screen, and its row's place
+beside its neighbours only.
+"""
+
+import dataclasses
+import io
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any
+from urllib.parse import parse_qsl
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import BankAccount, BankTransfer, Client, FullLoginRequiredError
+from greenrobin_stocks._models.base import build
+from tests.conftest import HttpMock
+from tests.integration.conftest import (
+    FINAL_GATE_ACCOUNTS,
+    FINAL_GATE_BANK_ID,
+    FINAL_GATE_BANK_LINK,
+    FINAL_GATE_FRACTIONAL,
+    FINAL_GATE_OPTION_ID,
+    FINAL_GATE_REASON,
+    FINAL_GATE_STOCK,
+    FINAL_GATE_TRANSFER_ID,
+    FINAL_GATE_TRANSFER_STATE,
+    FINAL_GATE_TRANSFERS,
+    FINAL_GATE_XSP_ID,
+    FinalGateFactory,
+    FinalGateRefusal,
+    FinalGateScenario,
+    FinalGateScenarioFactory,
+    FinalGateSetup,
+)
+from tests.integration.final_gate.deposit import (
+    ACCOUNT_DIFFERS,
+    ACCOUNT_MATCHES,
+    ACCOUNT_NOT_SHOWN,
+    DEPOSIT_AMOUNT,
+    LINKS_NOT_READ,
+    NO_RECORD,
+    NO_SINGLE_LINK,
+    deposit_outcome,
+    usable_link,
+)
+from tests.integration.final_gate.gate import APPROVAL_WORD, Gate, Refused
+from tests.integration.final_gate.output import (
+    CANCEL_NOTE,
+    REASON_PREFIX,
+    SCREEN_CLOSE,
+    SCREEN_OPEN,
+    Screen,
+)
+from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
+from tests.integration.final_gate.safeguards import Session
+from tests.integration.final_gate.steps import STEPS, Section
+from tests.integration.live_login import SETUP_MESSAGE
+
+GATE = FINAL_GATE_ACCOUNTS[1]
+NAMED = FINAL_GATE_ACCOUNTS[2]
+"""A listed account other than the default, for a run that names it."""
+STEP_NAME = "R-57 $1 deposit"
+R7_NAME = "R-7 XSP buy limit"
+R50_NAME = "R-50 product order"
+APPROVE = f"{APPROVAL_WORD}\n"
+NO_QUOTE = (None, None)
+SECOND_ID = "0b000002-0000-4000-8000-0000000000b2"
+SECOND_LINK: Mapping[str, object] = {
+    **FINAL_GATE_BANK_LINK,
+    "id": SECOND_ID,
+    "url": f"https://api.robinhood.com/ach/relationships/{SECOND_ID}/",
+}
+
+
+def link(**changes: object) -> Mapping[str, object]:
+    """The scenario's usable bank link with some of its fields changed."""
+    return {**FINAL_GATE_BANK_LINK, **changes}
+
+
+def refusal(status: int = 400) -> FinalGateRefusal:
+    """A refusal whose body holds the planted reason text and the gate account's number."""
+    return FinalGateRefusal(status, {"detail": [f"{FINAL_GATE_REASON} for {GATE.number}"]})
+
+
+@dataclass(frozen=True)
+class Ran:
+    """One run: its scenario, collaborators, exit code and the deposit calls it made."""
+
+    scenario: FinalGateScenario
+    setup: FinalGateSetup
+    code: int
+    deposit_calls: int
+
+    @property
+    def lines(self) -> list[str]:
+        return self.setup.stdout.getvalue().splitlines()
+
+    @property
+    def outside(self) -> list[str]:
+        """Every line outside the approval screens."""
+        kept: list[str] = []
+        inside = False
+        for line in self.lines:
+            if line == SCREEN_OPEN:
+                inside = True
+            elif line == SCREEN_CLOSE:
+                inside = False
+            elif not inside:
+                kept.append(line)
+        return kept
+
+    def outcome(self, name: str) -> str | None:
+        """The outcome on ``name``'s step line, or ``None`` without one."""
+        found = [line for line in self.outside if line.startswith(f"{name}: ")]
+        assert len(found) <= 1, found
+        return found[0].removeprefix(f"{name}: ") if found else None
+
+    def index_of(self, name: str) -> int:
+        return next(
+            index for index, line in enumerate(self.outside) if line.startswith(f"{name}: ")
+        )
+
+
+def screen_blocks(lines: Sequence[str]) -> list[list[str]]:
+    """Every approval screen's inner lines, in order."""
+    blocks: list[list[str]] = []
+    current: list[str] | None = None
+    for line in lines:
+        if line == SCREEN_OPEN:
+            current = []
+        elif line == SCREEN_CLOSE:
+            if current is not None:
+                blocks.append(current)
+            current = None
+        elif current is not None:
+            current.append(line)
+    return blocks
+
+
+def start(  # noqa: PLR0913 -- the run's knobs a test varies
+    setup_factory: FinalGateFactory,
+    scenario_factory: FinalGateScenarioFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    typed: str = APPROVE,
+    *,
+    terminal: bool = True,
+    account_number: str | None = None,
+    **overrides: Any,
+) -> Ran:
+    """Run a scenario whose order steps all skip unscreened, the deposit's link and reply given."""
+    overrides.setdefault("bank_links", [FINAL_GATE_BANK_LINK])
+    symbols = (
+        FINAL_GATE_STOCK,
+        FINAL_GATE_FRACTIONAL,
+        *(account.held for account in FINAL_GATE_ACCOUNTS),
+    )
+    every_symbol: dict[str, tuple[str | None, str | None]] = dict.fromkeys(symbols, NO_QUOTE)
+    scenario = scenario_factory(
+        positions=[],
+        quotes=every_symbol,
+        option_quotes={FINAL_GATE_OPTION_ID: NO_QUOTE, FINAL_GATE_XSP_ID: NO_QUOTE},
+        **overrides,
+    )
+    setup = setup_factory(typed, terminal=terminal)
+    calls = count_deposits(setup.client, monkeypatch)
+    arguments: RunArguments = dataclasses.replace(scenario.arguments, account_number=account_number)
+    code = run(
+        arguments,
+        client=setup.client,
+        gate=setup.gate,
+        stdin=setup.stdin,
+        stdout=setup.stdout,
+        clock=setup.clock,
+    )
+    return Ran(scenario, setup, code, len(calls))
+
+
+def count_deposits(client: Client, monkeypatch: pytest.MonkeyPatch) -> list[None]:
+    """Record each call of the client's deposit method, which still runs as it is."""
+    calls: list[None] = []
+    original: Callable[..., BankTransfer | None] = client.deposit_funds_to_robinhood_account
+
+    def counted(*args: Any, **kwargs: Any) -> BankTransfer | None:
+        calls.append(None)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(client, "deposit_funds_to_robinhood_account", counted)
+    return calls
+
+
+def deposits(http: HttpMock) -> list[httpx2.Request]:
+    return [
+        call.request
+        for call in http.calls
+        if call.request.method == "POST" and str(call.request.url) == FINAL_GATE_TRANSFERS
+    ]
+
+
+def form_of(request: httpx2.Request) -> dict[str, str]:
+    return dict(parse_qsl(request.content.decode()))
+
+
+# The gate.
+
+
+def deposit_screen() -> Screen:
+    return Screen(STEP_NAME, GATE.type or "", GATE.number, None, cancel_at_once=False)
+
+
+def deposit_post(ref_id: str = "a") -> httpx2.Request:
+    return httpx2.Request("POST", FINAL_GATE_TRANSFERS, data={"amount": "1", "ref_id": ref_id})
+
+
+def test_armed_without_resend_passes_the_approved_request_once_and_refuses_its_resend() -> None:
+    stdout = io.StringIO()
+    gate = Gate(io.StringIO(f"{APPROVE}{APPROVE}"), stdout)
+
+    with gate.armed(deposit_screen(), resend=False):
+        gate.check(deposit_post())
+        with pytest.raises(Refused):
+            gate.check(deposit_post())
+
+    assert stdout.getvalue().splitlines().count(SCREEN_OPEN) == 1
+
+
+def test_armed_keeps_its_identical_resend_by_default() -> None:
+    gate = Gate(io.StringIO(APPROVE), io.StringIO())
+
+    with gate.armed(deposit_screen()):
+        gate.check(deposit_post())
+        gate.check(deposit_post())
+
+
+def test_a_401_resend_of_the_deposit_is_refused_and_nothing_more_is_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    final_gate_scenario(deposit_reply=refusal(401))
+    setup = final_gate_setup(APPROVE)
+    link_url = str(FINAL_GATE_BANK_LINK["url"])
+
+    with (
+        pytest.raises(Refused),
+        setup.gate.armed(deposit_screen(), resend=False),
+    ):
+        setup.client.deposit_funds_to_robinhood_account(
+            link_url, DEPOSIT_AMOUNT, account_number=GATE.number
+        )
+
+    assert len(deposits(http)) == 1
+
+
+# Approved.
+
+
+@pytest.mark.parametrize(
+    ("account_number", "account"), [(None, GATE), (NAMED.number, NAMED)], ids=["default", "named"]
+)
+def test_an_approved_deposit_sends_one_post_to_the_gate_account_as_its_screen_shows(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    account_number: str | None,
+    account: Any,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        monkeypatch,
+        account_number=account_number,
+        deposit_reply={"account_id": account.number},
+    )
+
+    sent = deposits(http)
+    assert len(sent) == 1
+    assert form_of(sent[0]) == {
+        "amount": "1",
+        "direction": "deposit",
+        "ach_relationship": FINAL_GATE_BANK_LINK["url"],
+        "ref_id": form_of(sent[0])["ref_id"],
+        "account_id": account.number,
+    }
+    [screen] = screen_blocks(ran.lines)
+    assert screen[:3] == [
+        f"step: {STEP_NAME}",
+        f"account type: {account.type}",
+        f"request: POST {FINAL_GATE_TRANSFERS}",
+    ]
+    body = screen[3].removeprefix("body: ")
+    assert "account_id={id}" in body
+    assert body.replace("{id}", account.number) == sent[0].content.decode()
+    assert not any(line.startswith("most it can cost") for line in screen)
+    assert CANCEL_NOTE not in screen
+    assert ran.outcome(STEP_NAME) == ACCOUNT_MATCHES
+    assert ran.deposit_calls == 1
+    assert ran.code == 0
+
+
+@pytest.mark.parametrize(
+    ("reply", "outcome"),
+    [
+        pytest.param({}, ACCOUNT_MATCHES, id="matches"),
+        pytest.param({"account_id": NAMED.number}, ACCOUNT_DIFFERS, id="differs"),
+        pytest.param({"account_id": None}, ACCOUNT_NOT_SHOWN, id="null"),
+        pytest.param("", NO_RECORD, id="empty-body"),
+    ],
+)
+def test_the_deposit_record_gives_its_outcome(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    reply: Mapping[str, object] | str,
+    outcome: str,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, monkeypatch, deposit_reply=reply)
+
+    assert ran.outcome(STEP_NAME) == f"{outcome}"
+    assert len(deposits(http)) == 1
+
+
+def test_deposit_outcome_reads_account_id_from_the_record() -> None:
+    def record(**fields: object) -> BankTransfer:
+        return build(BankTransfer, {"id": FINAL_GATE_TRANSFER_ID, **fields})
+
+    assert deposit_outcome(record(account_id=GATE.number), GATE.number) == ACCOUNT_MATCHES
+    assert deposit_outcome(record(account_id=NAMED.number), GATE.number) == ACCOUNT_DIFFERS
+    assert deposit_outcome(record(account_id=None), GATE.number) == ACCOUNT_NOT_SHOWN
+    assert deposit_outcome(record(), GATE.number) == ACCOUNT_NOT_SHOWN
+    assert deposit_outcome(None, GATE.number) == NO_RECORD
+
+
+def test_the_deposit_amount_is_one_dollar() -> None:
+    assert Decimal(1) == DEPOSIT_AMOUNT
+
+
+# Declined.
+
+
+@pytest.mark.parametrize("typed", ["no\n", "\n", f" {APPROVAL_WORD}x\n", ""])
+def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_r7(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    typed: str,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, monkeypatch, typed)
+
+    assert ran.outcome(STEP_NAME) == "declined"
+    assert deposits(http) == []
+    assert ran.outcome(R7_NAME) is not None
+    assert ran.index_of(STEP_NAME) < ran.index_of(R7_NAME)
+    assert ran.code == 0
+
+
+# Not resent.
+
+
+@pytest.mark.parametrize(
+    ("reply", "outcome", "reason"),
+    [
+        pytest.param(
+            refusal(),
+            "rejected, RequestRefusedError, status 400",
+            f"{REASON_PREFIX}detail: {FINAL_GATE_REASON} for {{id}}",
+            id="refused",
+        ),
+        pytest.param(
+            httpx2.ReadTimeout("planted"),
+            "rejected, RequestTimeoutError, no status",
+            None,
+            id="timeout",
+        ),
+        pytest.param(
+            httpx2.ConnectError("planted"),
+            "rejected, ConnectionFailedError, no status",
+            None,
+            id="connection",
+        ),
+        pytest.param(
+            "<html>planted, not json</html>",
+            "rejected, UnexpectedResponseError, status 201",
+            None,
+            id="unreadable",
+        ),
+        pytest.param(refusal(401), "rejected, Refused, no status", None, id="401-resend"),
+    ],
+)
+def test_a_failed_deposit_is_sent_once_never_again_and_the_run_goes_on(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    reply: object,
+    outcome: str,
+    reason: str | None,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, monkeypatch, deposit_reply=reply)
+
+    assert ran.outcome(STEP_NAME) == outcome
+    following = ran.outside[ran.index_of(STEP_NAME) + 1]
+    if reason is None:
+        assert not following.startswith(REASON_PREFIX)
+    else:
+        assert following == reason
+    assert len(deposits(http)) == 1
+    assert ran.deposit_calls == 1
+    assert ran.outcome(R7_NAME) is not None
+    assert ran.index_of(STEP_NAME) < ran.index_of(R7_NAME)
+    assert ran.code == 0
+
+
+def test_a_full_login_needed_at_the_deposit_stops_with_the_setup_message(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ran = start(
+        final_gate_setup, final_gate_scenario, monkeypatch, deposit_reply=FullLoginRequiredError()
+    )
+
+    assert ran.code == STOP_EXIT
+    assert ran.outside[-1] == SETUP_MESSAGE
+    assert ran.outcome(STEP_NAME) is None
+    assert ran.outcome(R7_NAME) is None
+    assert len(deposits(http)) == 1
+
+
+# Skips.
+
+
+@pytest.mark.parametrize(
+    ("links", "reason"),
+    [
+        pytest.param([], NO_SINGLE_LINK, id="none"),
+        pytest.param([FINAL_GATE_BANK_LINK, SECOND_LINK], NO_SINGLE_LINK, id="two-usable"),
+        pytest.param(
+            [link(unlinked_at="2026-01-02T03:04:05Z")], NO_SINGLE_LINK, id="only-unlinked"
+        ),
+        pytest.param([link(verified=False)], NO_SINGLE_LINK, id="unverified"),
+        pytest.param([link(verified=None)], NO_SINGLE_LINK, id="verified-unknown"),
+        pytest.param([link(url=None)], NO_SINGLE_LINK, id="no-url"),
+        pytest.param(FinalGateRefusal(500, "planted"), LINKS_NOT_READ, id="listing-fails"),
+    ],
+)
+def test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    links: object,
+    reason: str,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, monkeypatch, typed=APPROVE, bank_links=links)
+
+    assert ran.outcome(STEP_NAME) == f"skipped, {reason}"
+    assert screen_blocks(ran.lines) == []
+    assert ran.setup.stdin.read() == APPROVE
+    assert deposits(http) == []
+    assert ran.deposit_calls == 0
+    assert ran.code == 0
+
+
+def test_one_usable_link_among_unusable_ones_is_the_one_used(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    unlinked = {**SECOND_LINK, "unlinked_at": "2026-01-02T03:04:05Z"}
+
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        monkeypatch,
+        bank_links=[unlinked, link(verified=False), FINAL_GATE_BANK_LINK],
+    )
+
+    assert ran.outcome(STEP_NAME) == ACCOUNT_MATCHES
+    assert [form_of(request)["ach_relationship"] for request in deposits(http)] == [
+        FINAL_GATE_BANK_LINK["url"]
+    ]
+
+
+def test_usable_link_needs_exactly_one_linked_verified_link_with_a_url() -> None:
+    def bank(**changes: object) -> BankAccount:
+        return build(BankAccount, link(**changes))
+
+    good = bank()
+    assert usable_link([good]) is good
+    assert usable_link([]) is None
+    assert usable_link([good, bank(id=SECOND_ID, url=SECOND_LINK["url"])]) is None
+    assert usable_link([bank(verified=None)]) is None
+    assert usable_link([bank(url=None)]) is None
+
+
+# Its place.
+
+
+def test_steps_hold_the_deposit_row_once_directly_before_r7() -> None:
+    names = [step.name for step in STEPS]
+
+    assert names.count(STEP_NAME) == 1
+    row = STEPS[names.index(STEP_NAME)]
+    assert (row.section, row.session) == (Section.DEPOSIT, Session.NONE)
+    assert names.index(R7_NAME) == names.index(STEP_NAME) + 1
+
+
+def test_the_deposit_line_follows_the_r50_line_and_comes_before_r7s(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, monkeypatch)
+
+    assert ran.index_of(R50_NAME) < ran.index_of(STEP_NAME) < ran.index_of(R7_NAME)
+
+
+# The terminal check.
+
+
+def test_input_that_isnt_a_terminal_stops_before_the_deposits_screen(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, monkeypatch, terminal=False)
+
+    assert ran.code == STOP_EXIT
+    assert f"stopped at {STEP_NAME}: input is not a terminal" in ran.outside
+    assert screen_blocks(ran.lines) == []
+    assert [call for call in http.calls if call.request.method != "GET"] == []
+    assert ran.deposit_calls == 0
+
+
+# Planted values.
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        pytest.param(None, id="sent"),
+        pytest.param(refusal(), id="refused"),
+    ],
+)
+def test_no_planted_value_leaves_the_screen_or_the_reason_line(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    reply: object,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, monkeypatch, deposit_reply=reply)
+
+    assert len(deposits(http)) == 1
+    assert not any(GATE.number in line for line in ran.lines)
+    deposit_plants = (
+        FINAL_GATE_BANK_ID,
+        str(FINAL_GATE_BANK_LINK["url"]),
+        FINAL_GATE_TRANSFER_ID,
+        FINAL_GATE_TRANSFER_STATE,
+        FINAL_GATE_REASON,
+    )
+    assert set(deposit_plants) <= set(ran.scenario.planted) | {FINAL_GATE_REASON}
+    for line in ran.outside:
+        if line.startswith(REASON_PREFIX):
+            continue
+        for value in (*ran.scenario.planted, FINAL_GATE_REASON):
+            assert value not in line, (value, line)

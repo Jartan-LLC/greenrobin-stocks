@@ -31,6 +31,7 @@ from greenrobin_stocks import (
     TaxLot,
 )
 from greenrobin_stocks._core.clock import Clock
+from tests.integration.final_gate.deposit import run_deposit
 from tests.integration.final_gate.gate import Declined, Gate
 from tests.integration.final_gate.output import (
     DECLINED,
@@ -294,6 +295,8 @@ class _Run:
                 continue
             if step.section is Section.PRODUCT:
                 self._run_products(step)
+            elif step.section is Section.DEPOSIT:
+                self._run_deposit(step)
             elif not self._run_step(step, self._runners[step]):
                 return
 
@@ -784,6 +787,20 @@ class _Run:
             order_id,
             lambda: product.cancel(client, order_id),
             lambda: self._await(step, reread, _same, OrderState.CANCELLED, CANCEL_WAIT_SECONDS),
+        )
+
+    # The R-57 deposit.
+
+    def _run_deposit(self, step: Step) -> None:
+        self._write(
+            run_deposit(
+                step,
+                client=self._client,
+                gate=self._gate,
+                account_number=self._number,
+                account_type=self._type,
+                check_terminal=lambda: self._check_terminal(step),
+            )
         )
 
     # The stock round trips.

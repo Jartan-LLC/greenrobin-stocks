@@ -164,6 +164,8 @@ class FinalGateAccount:
         held: The symbol of its one held position.
         available: That position's shares available for sells, as sent.
         lot_quantity: The quantity available of that position's one open lot, as sent.
+        brokerage_account_type: Its brokerage account type, which a transfer's IRA check
+            reads.
     """
 
     number: str
@@ -175,6 +177,7 @@ class FinalGateAccount:
     held: str
     available: str = "5.000000"
     lot_quantity: str = "2.000000"
+    brokerage_account_type: str | None = "individual"
 
 
 @dataclass(frozen=True)
@@ -187,6 +190,9 @@ class FinalGateRefusal:
 
 FinalGateAnswer = Mapping[str, object] | FinalGateRefusal | Exception
 """An order or cancel answer: fields over the default JSON, a refusal, or a raised error."""
+
+FinalGateDepositReply = FinalGateAnswer | str
+"""The deposit's answer: as ``FinalGateAnswer``, or text, a 201 whose raw body it is."""
 
 FINAL_GATE_STOCK = "PENYX"
 FINAL_GATE_FRACTIONAL = "FRACX"
@@ -228,6 +234,21 @@ _FINAL_GATE_QUOTES: dict[str, tuple[str | None, str | None]] = {
     "OTHBX": ("17.26", "17.38"),
 }
 _FINAL_GATE_TICKS = {"above_tick": "0.05", "below_tick": "0.01", "cutoff_price": "3.00"}
+
+FINAL_GATE_TRANSFERS = f"{API}/ach/transfers/"
+_FINAL_GATE_RELATIONSHIPS = f"{API}/ach/relationships/"
+FINAL_GATE_BANK_ID = "0b000001-0000-4000-8000-0000000000b1"
+FINAL_GATE_BANK_LINK: Mapping[str, object] = {
+    "id": FINAL_GATE_BANK_ID,
+    "url": f"{_FINAL_GATE_RELATIONSHIPS}{FINAL_GATE_BANK_ID}/",
+    "account": f"{API}/accounts/{FINAL_GATE_ACCOUNTS[0].number}/",
+    "state": "approved",
+    "unlinked_at": None,
+    "verified": True,
+}
+"""One usable bank link, linked to an account other than the gate account."""
+FINAL_GATE_TRANSFER_ID = "0c000001-0000-4000-8000-0000000000c1"
+FINAL_GATE_TRANSFER_STATE = "pending-qx3"
 
 
 def _final_gate_id(prefix: str, index: int) -> str:
@@ -276,6 +297,8 @@ class FinalGateScenarioFactory(Protocol):
         answers: Mapping[str, FinalGateAnswer] | None = None,
         rereads: Mapping[str, Sequence[Mapping[str, object]]] | None = None,
         cancels: Mapping[str, FinalGateAnswer] | None = None,
+        bank_links: Sequence[Mapping[str, object]] | FinalGateRefusal = (),
+        deposit_reply: FinalGateDepositReply | None = None,
     ) -> FinalGateScenario:
         """Register the scenario."""
         ...
@@ -350,6 +373,7 @@ def _final_gate_accounts(  # noqa: PLR0913 -- the account answers a scenario var
             "url": f"{API}/accounts/{account.number}/",
             "account_number": account.number,
             "type": account.type,
+            "brokerage_account_type": account.brokerage_account_type,
             "is_default": account.is_default,
             "cash": account.cash,
             "unsettled_funds": account.unsettled_funds,
@@ -532,6 +556,38 @@ def _final_gate_hours(
     _final_gate_reply(http, "GET", hours_url, hours or today)
 
 
+def _final_gate_deposit(
+    http: HttpMock,
+    gate_number: str,
+    *,
+    bank_links: Sequence[Mapping[str, object]] | FinalGateRefusal,
+    deposit_reply: FinalGateDepositReply | None,
+) -> list[str]:
+    if isinstance(bank_links, FinalGateRefusal):
+        _final_gate_reply(http, "GET", _FINAL_GATE_RELATIONSHIPS, bank_links)
+        links: Sequence[Mapping[str, object]] = ()
+    else:
+        links = bank_links
+        http.get(_FINAL_GATE_RELATIONSHIPS, json={"results": list(links), "next": None})
+    record = {
+        "id": FINAL_GATE_TRANSFER_ID,
+        "state": FINAL_GATE_TRANSFER_STATE,
+        "amount": "1.00",
+        "direction": "deposit",
+        "ach_relationship": FINAL_GATE_BANK_LINK["url"],
+        "account": f"{API}/accounts/{gate_number}/",
+        "account_id": gate_number,
+    }
+    if isinstance(deposit_reply, str):
+        http.post(FINAL_GATE_TRANSFERS, body=deposit_reply, status=201)
+    elif isinstance(deposit_reply, Mapping):
+        _final_gate_reply(http, "POST", FINAL_GATE_TRANSFERS, {**record, **deposit_reply})
+    else:
+        _final_gate_reply(http, "POST", FINAL_GATE_TRANSFERS, deposit_reply or record)
+    link_values = [str(link[key]) for link in links for key in ("id", "url") if link.get(key)]
+    return [*link_values, FINAL_GATE_TRANSFER_ID, FINAL_GATE_TRANSFER_STATE]
+
+
 def _final_gate_orders(
     http: HttpMock,
     answers_by_key: dict[str, object],
@@ -578,7 +634,10 @@ def final_gate_scenario(
     option contracts their instrument and market data, the market its hours by the fake
     clock's start, and every order its answer, its re-reads and its cancel. Each order POST
     is answered by the step its body names, so a test overrides one step's answer whatever
-    the steps before it did; the request is still recorded in ``http.calls``.
+    the steps before it did; the request is still recorded in ``http.calls``. The linked-bank
+    listing is ``bank_links``, empty by default, so a run skips the deposit unless a test
+    lists a link; the deposit's answer is a record whose ``account_id`` is the gate account's
+    number, unless ``deposit_reply`` replaces it.
     """
     answers_by_key: dict[str, object] = {}
     handle = http.handle
@@ -612,6 +671,8 @@ def final_gate_scenario(
         answers: Mapping[str, FinalGateAnswer] | None = None,
         rereads: Mapping[str, Sequence[Mapping[str, object]]] | None = None,
         cancels: Mapping[str, FinalGateAnswer] | None = None,
+        bank_links: Sequence[Mapping[str, object]] | FinalGateRefusal = (),
+        deposit_reply: FinalGateDepositReply | None = None,
     ) -> FinalGateScenario:
         listed = tuple(accounts)
         symbol_quotes = {**_FINAL_GATE_QUOTES, **(quotes or {})}
@@ -642,6 +703,10 @@ def final_gate_scenario(
             answers=answers or {},
             rereads=rereads or {},
             cancels=cancels or {},
+        )
+        gate_number = next((account.number for account in listed if account.is_default is True), "")
+        planted += _final_gate_deposit(
+            http, gate_number, bank_links=bank_links, deposit_reply=deposit_reply
         )
         arguments = RunArguments(
             stock=FINAL_GATE_STOCK,
