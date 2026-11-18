@@ -1,0 +1,29 @@
+<!-- markdownlint-disable-next-line MD041 -->
+greenrobin-stocks has no sandbox or paper-trading mode. Every order it places is a real order on
+your Robinhood account, and a filled order is a real trade. Try a new script with small orders
+you are willing to have filled.
+
+Affiliation, Robinhood's private API and the risk of account restriction are covered by the
+[notice](project:index.md#disclaimer) on the landing page.
+
+## Not yet proven against Robinhood
+
+The items below are not yet proven against Robinhood. Each says what the library does
+meanwhile.
+
+- **Response fields come from one account's answers.** A field that other accounts receive may
+  be missing from a model. Every model keeps the payload it was read from, unchanged, in its
+  [`.raw`](project:#greenrobin_stocks.StockQuote.raw), so such a field is still reachable there.
+- **Prices at or below $0.01.** Which increments Robinhood accepts for these prices is unknown.
+  Until a live check shows otherwise, a price there takes at most 4 decimal places, the rule for
+  every price below $1; a price with more is refused with `ValueError`, never rounded
+  ([`order_buy_limit`](project:#greenrobin_stocks.Client.order_buy_limit) states the rule).
+- **Crypto orders.** Crypto orders are not yet proven against Robinhood, as of 4.0.0: they have
+  been tested only against recorded and mocked answers. That includes refusing a price or
+  quantity off the pair's increment
+  ([#70](https://github.com/Jartan-LLC/greenrobin-stocks/issues/70)) and raising
+  [`NoCryptoAccountError`](project:#greenrobin_stocks.NoCryptoAccountError) for a login with no
+  crypto account ([#90](https://github.com/Jartan-LLC/greenrobin-stocks/issues/90)).
+- **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.
+  [Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
+  and how to change it or turn the keep-alive off.
