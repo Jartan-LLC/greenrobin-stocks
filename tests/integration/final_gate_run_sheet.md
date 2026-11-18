@@ -258,3 +258,56 @@ stop or with a round trip unfinished, and 0 otherwise, R-7's rejection included.
   method's docstring says: the transfer may have been made.
 - Nothing is retried. Re-run only once everything is unwound, and on a re-run after a deposit
   was sent, decline the deposit's screen.
+
+## Drift check
+
+`make drift-check` is a read-only live check of Robinhood's API against the library's models,
+apart from the order steps above. It logs in from the stored session as `make test-integration`
+does and runs each of the live suite's read cases once. It runs neither the refresh case nor the
+check for read methods without a case, and it places no order and changes nothing on the
+account.
+
+It runs only on the owner's machine, from the checkout, with the owner's stored session, and
+never in CI: no workflow runs it, and `make check` doesn't either. No agent runs it.
+
+It prints one line per read, then a closing line:
+
+- A read that passed: `<method>: <n> items; not declared <k>: <paths>; not received <m>:
+  <paths>`, each list of paths only when its count isn't 0. Not declared are the fields
+  Robinhood sent that the model doesn't declare; not received are the declared fields no item
+  of the answer carried. A field sent as `null` or `""` counts as received. A nested model's
+  fields are named by their path, as `instrument.tradability`. A mapping's line counts its
+  `entries` and never names a key. An answer holding no model, such as an empty list or a count
+  of saved files, gets the live suite's line, with no field lists.
+- A read the live suite skips: `<method>: skipped: <reason>`. A skip isn't a failure.
+- A read that failed: `<method>: <exception type> <status>`, and nothing else. The other reads
+  still run.
+- The closing line, counts only:
+  `drift-check: <p> passed, <s> skipped, <f> failed; <d> with fields listed`.
+
+A field listed as not declared or not received never fails a read. The exit codes:
+
+- `0`: every read passed or was skipped, whatever fields were listed.
+- `1`: a read failed.
+- `2`: the run stopped. The stored session can't be renewed (run
+  `python -m tests.integration.setup_session` with the owner present), or the login failed,
+  which its `login` line reports. pytest gives the same code for an interrupted run or a
+  collection error, so read the message before acting.
+- `5`: no read ran.
+
+Its output holds names and counts only: method names, field names, exception types, statuses
+and counts, never a token, an account number, a price, a quantity, a balance or any other value
+from an answer, so it can be kept in a log. It writes no report file, no cache and no bytecode.
+The only file it may change is the stored session, when it renews it.
+
+To schedule it, add one entry to the owner's crontab (`crontab -e`), with the checkout's path
+for `<checkout>`. This one runs it every day at 07:00 and appends its output to a log in the
+home directory:
+
+```text
+0 7 * * * make -C <checkout> drift-check >> "$HOME/drift-check.log" 2>&1
+```
+
+The target runs with the checkout's `.venv` on its own, so `make` is the only command cron needs
+on its `PATH`. A scheduler that flags a non-zero exit flags only a failed read, a stop or a run
+in which no read ran.
