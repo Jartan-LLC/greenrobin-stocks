@@ -13,6 +13,7 @@ exceptions the path lets through get none, and nothing is logged above INFO: fai
 """
 
 import logging
+from collections.abc import Mapping
 
 import httpx2
 
@@ -46,6 +47,10 @@ MAX_HOPS = 20
 UNAUTHORIZED = 401
 RETRY_STATUSES = frozenset({429, 503})
 
+# The headers a request's own ``headers`` may not set, lower-cased: the client's login and
+# the library's identity.
+_PROTECTED_HEADERS = frozenset({"authorization", "user-agent"})
+
 # First match wins: a timeout is also a transport error.
 _FAILURES: tuple[tuple[type[Exception], type[RequestFailedError]], ...] = (
     (httpx2.TimeoutException, RequestTimeoutError),
@@ -70,26 +75,47 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
     params: QueryParams | None,
     json: JSONValue | None,
     data: FormData | None,
+    headers: Mapping[str, str] | None = None,
 ) -> httpx2.Request:
     """Build one request on the state's httpx2 client.
 
     The query is the URL's own, then ``params``, each key of ``params`` replacing the
     URL's: passed whole as ``params``, it survives a caller-built client's default
     params, which httpx2 would otherwise put in its place. The package headers go without
-    their ``Content-Type``, so httpx2 sets the one matching ``json`` or ``data``, and with
-    the library's ``User-Agent``, which replaces the httpx2 client's own. The request carries
-    its bound (``request_timeout``), so a redirect hop keeps it.
+    their ``Content-Type``, so httpx2 sets the one matching ``json`` or ``data``, then with
+    ``headers`` over them, then with the library's ``User-Agent``, which replaces the httpx2
+    client's own. The request carries its bound (``request_timeout``), so a redirect hop
+    keeps it.
+
+    Args:
+        state: The client's state.
+        method: The HTTP method.
+        url: The URL; its own query is kept.
+        params: Query parameters, each replacing a key of the URL's own query.
+        json: A body sent as JSON.
+        data: A body sent as a form; not with ``json``.
+        headers: This request's own headers, each replacing a package header of that name;
+            not ``Authorization`` or ``User-Agent``, in any letter case.
+
+    Raises:
+        ValueError: ``headers`` names ``Authorization`` or ``User-Agent``.
     """
-    headers = state.headers()
-    headers.pop("Content-Type", None)
-    headers["User-Agent"] = USER_AGENT
+    own = headers or {}
+    if refused := [name for name in own if name.lower() in _PROTECTED_HEADERS]:
+        # Names only: a value may be a token.
+        msg = f"a request's headers= may not set {', '.join(refused)}"
+        raise ValueError(msg)
+    sent = state.headers()
+    sent.pop("Content-Type", None)
+    sent.update(own)
+    sent["User-Agent"] = USER_AGENT
     return state.http.build_request(
         method,
         url,
         params=httpx2.URL(url).params.merge(params or {}),
         json=json,
         data=data,
-        headers=headers,
+        headers=sent,
         timeout=request_timeout(state.get(RequestSettings), state.http),
     )
 
@@ -165,21 +191,35 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
     json: JSONValue | None,
     data: FormData | None,
     hooked: bool,
+    headers: Mapping[str, str] | None = None,
 ) -> Routine[httpx2.Response]:
     """Send one logical request and return its final response, unless a 429 or 503 is left.
 
     A hooked request calls the client's session hook (read once, at the start) before each
     send. A 401 to a hooked request gets the hook's 401 call and is sent once more; a GET
     answered 429 or 503 waits and is sent again within the retry limits. The resend and the
-    retries count apart, and no other answer or failure is sent again.
+    retries count apart, and no other answer or failure is sent again. Each send is built
+    from the same parts, ``headers`` included.
+
+    Args:
+        state: The client's state.
+        method: The HTTP method.
+        url: The URL; its own query is kept.
+        params: Query parameters, each replacing a key of the URL's own query.
+        json: A body sent as JSON.
+        data: A body sent as a form; not with ``json``.
+        hooked: Whether the session hook runs around this request.
+        headers: This request's own headers, as ``build_request`` takes them.
 
     Raises:
+        ValueError: Both ``json`` and ``data`` are given; neither the hook nor a send runs.
+            Or ``headers`` names ``Authorization`` or ``User-Agent``, as ``build_request``
+            raises it, before the first send.
         RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
         UnexpectedResponseError: httpx2 couldn't decode the answer's content encoding.
         httpx2.InvalidURL: ``url`` with ``params`` can't be built into a URL; nothing is sent.
-        ValueError: Both ``json`` and ``data`` are given; neither the hook nor a send runs.
     """
     if json is not None and data is not None:
         msg = "pass the body as json= or as data=, not both: json= and data= were given"
@@ -191,7 +231,9 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         # The hook's calls stay outside every handler, so its exceptions pass unchained.
         if hook is not None:
             yield from hook.before_request(state)
-        sent = build_request(state, method, url, params=params, json=json, data=data)
+        sent = build_request(
+            state, method, url, params=params, json=json, data=data, headers=headers
+        )
         response = yield from send_attempt(sent, method=method, url=url)
         sends += 1
         if response.status_code == UNAUTHORIZED and hook is not None and not resent:

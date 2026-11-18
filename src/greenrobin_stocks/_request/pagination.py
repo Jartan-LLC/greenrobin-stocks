@@ -1,5 +1,7 @@
 """Paginated reads: every page's items, or an exception, never a partial list."""
 
+from collections.abc import Mapping
+
 import httpx2
 
 from greenrobin_stocks._core import ClientState, Routine
@@ -10,7 +12,12 @@ from greenrobin_stocks._request.values import JSONValue, QueryParams
 
 
 def paginate(
-    state: ClientState, url: str, *, params: QueryParams | None = None, hooked: bool = True
+    state: ClientState,
+    url: str,
+    *,
+    params: QueryParams | None = None,
+    hooked: bool = True,
+    headers: Mapping[str, str] | None = None,
 ) -> Routine[list[JSONValue]]:
     """Read every page from ``url`` on, following each page's ``next`` link.
 
@@ -24,6 +31,7 @@ def paginate(
         url: The first page's URL.
         params: The first page's query parameters.
         hooked: Whether the session hook runs around each page's request.
+        headers: Each page's request's own headers, as ``request`` takes them.
 
     Returns:
         Every page's ``results`` items, in page order.
@@ -36,6 +44,7 @@ def paginate(
         RequestTimeoutError: As ``request`` raises it, for any page.
         ConnectionFailedError: As ``request`` raises it, for any page.
         httpx2.InvalidURL: As ``request`` raises it.
+        ValueError: As ``request`` raises it; nothing is sent.
     """
     items: list[JSONValue] = []
     read: set[httpx2.URL] = set()
@@ -43,7 +52,14 @@ def paginate(
     page_params = params
     while page_url is not None:
         answer = yield from exchange(
-            state, "GET", page_url, params=page_params, json=None, data=None, hooked=hooked
+            state,
+            "GET",
+            page_url,
+            params=page_params,
+            json=None,
+            data=None,
+            hooked=hooked,
+            headers=headers,
         )
         read.add(_page(httpx2.URL(page_url).copy_merge_params(page_params or {})))
         results, link = _read_page(answer, page_url)
