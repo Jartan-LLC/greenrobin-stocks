@@ -314,6 +314,15 @@ for the login, so it can't cancel the order; after the futures account read, not
 sent. `product` is `"futures"`. Use a login with a futures account, or open one in Robinhood
 ([`NoContractAccountError`](project:#greenrobin_stocks.NoContractAccountError)).
 
+### UnknownQuoteSymbolsError
+
+Derives from `UnknownSymbolError`, so a caller catching `UnknownSymbolError` catches it too.
+Robinhood doesn't know one or more of the symbols a quote subscription asked for, so no stream
+was opened and nothing was subscribed, not even the symbols it knows. `symbols` lists every
+unknown symbol, trimmed and upper-cased, in the order asked, and `symbol` holds the first.
+Remove them and subscribe again
+([`UnknownQuoteSymbolsError`](project:#greenrobin_stocks.UnknownQuoteSymbolsError)).
+
 ## Values refused before sending
 
 ### TypeError

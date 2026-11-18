@@ -151,6 +151,12 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
     answer; its POST is sent once more after a 401 and never again otherwise. With no futures
     account it raises `NoContractAccountError` and sends no cancel.
   - Not included: futures order placement, a futures cancel-all and an event-contract cancel.
+- Quote streaming on both clients (#85), built from public evidence and not yet confirmed
+  against Robinhood: `stream_quotes(input_symbols)` subscribes to quote updates for a set of
+  stock symbols and returns a `QuoteStream` on `Client`, or an `AsyncQuoteStream` on
+  `AsyncClient`, which gives each update as a `StockQuoteUpdate`, with exact `Decimal`
+  prices, as it arrives, until `close()` or the end of a `with` block. An unknown symbol
+  raises `UnknownQuoteSymbolsError`, and an empty set `ValueError`, before anything is sent.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,

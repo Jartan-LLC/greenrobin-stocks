@@ -1,0 +1,93 @@
+"""Synthetic dxLink messages and Robinhood answers, in the shapes the finding records.
+
+Every value is made up. The message shapes follow "finding-c2"
+(``specs/release-4.0.0/quote-stream.md``, C-2's Stream facts): ``AUTH_STATE`` with its
+``state``, ``CHANNEL_OPENED`` and ``CHANNEL_CLOSED`` on the feed channel, ``FEED_CONFIG``,
+``FEED_DATA`` whose ``data`` lists full-format ``Quote`` events, ``KEEPALIVE`` and
+``ERROR`` with its ``error`` and ``message``; the token read's answer nests ``token`` and
+``wss_url`` under ``data.data``.
+"""
+
+import json
+from typing import Any
+
+from tests.conftest import API
+
+SYMBOLS = ("AAPL", "MSFT")
+STREAM_TOKEN = "strm-Gq4Vz8"  # noqa: S105 -- synthetic
+STREAM_URL = "wss://api.robinhood.com/marketdata/streaming/legend/v2/"
+TOKEN_URL = f"{API}/marketdata/token/v1/"
+QUOTES_URL = f"{API}/quotes/"
+INSTRUMENT_IDS = {
+    "AAPL": "a1a1a1a1-0000-4000-8000-000000000001",
+    "MSFT": "a1a1a1a1-0000-4000-8000-000000000002",
+    "SPY": "a1a1a1a1-0000-4000-8000-000000000003",
+}
+
+
+def text(message: dict[str, Any]) -> str:
+    """One message as the server sends it, a JSON text."""
+    return json.dumps(message)
+
+
+UNAUTHORIZED = text({"type": "AUTH_STATE", "channel": 0, "state": "UNAUTHORIZED"})
+AUTHORIZED = text({"type": "AUTH_STATE", "channel": 0, "state": "AUTHORIZED"})
+SETUP = text({"type": "SETUP", "channel": 0, "keepaliveTimeout": 60, "version": "1.0-synthetic"})
+CHANNEL_OPENED = text({"type": "CHANNEL_OPENED", "channel": 1, "service": "FEED", "parameters": {}})
+FEED_CONFIG = text(
+    {"type": "FEED_CONFIG", "channel": 1, "aggregationPeriod": 0.25, "dataFormat": "FULL"}
+)
+KEEPALIVE = text({"type": "KEEPALIVE", "channel": 0})
+CHANNEL_CLOSED = text({"type": "CHANNEL_CLOSED", "channel": 1})
+# What the server sends before the call returns: its initial state (ASM-004), the
+# authorization, the server's own SETUP and the opened channel.
+HANDSHAKE = (UNAUTHORIZED, SETUP, AUTHORIZED, CHANNEL_OPENED)
+
+
+def quote(symbol: str = "AAPL", **fields: Any) -> dict[str, Any]:
+    """A full-format ``Quote`` event for ``symbol``, with ``fields`` by their event keys."""
+    return {"eventType": "Quote", "eventSymbol": symbol, **fields}
+
+
+def feed_data(*events: Any) -> str:
+    """A ``FEED_DATA`` message on the feed channel carrying ``events``, in order."""
+    return text({"type": "FEED_DATA", "channel": 1, "data": list(events)})
+
+
+def error(kind: str, message: str) -> str:
+    """An ``ERROR`` message: ``kind`` is its ``error``, ``message`` its free text."""
+    return text({"type": "ERROR", "channel": 0, "error": kind, "message": message})
+
+
+def token_answer(token: object = STREAM_TOKEN) -> dict[str, Any]:
+    """The token read's answer holding ``token``."""
+    return {
+        "status": "SUCCESS",
+        "data": {
+            "status": "SUCCESS",
+            "data": {
+                "token": token,
+                "wss_url": STREAM_URL,
+                "dxfeed_id": "synthetic-dxfeed",
+                "expiration": "2026-11-18T23:59:59Z",
+                "ttl_ms": "86400000",
+            },
+        },
+    }
+
+
+def quotes_answer(symbols: tuple[str, ...], unknown: tuple[str, ...] = ()) -> dict[str, Any]:
+    """The quotes read's answer: a quote per symbol, ``null`` for each unknown one."""
+    return {
+        "results": [
+            None
+            if symbol in unknown
+            else {
+                "symbol": symbol,
+                "instrument_id": INSTRUMENT_IDS.get(symbol, INSTRUMENT_IDS["SPY"]),
+                "instrument": f"{API}/instruments/{INSTRUMENT_IDS.get(symbol, INSTRUMENT_IDS['SPY'])}/",
+                "bid_price": "1.000000",
+            }
+            for symbol in symbols
+        ]
+    }

@@ -1,0 +1,226 @@
+"""dxLink's messages on Robinhood's quote stream (finding C-2), the one place their shapes live.
+
+The builders give each message the client sends, as one JSON text. ``read_message``
+decodes a received text, numbers as exact ``Decimal`` and dxLink's bare ``NaN``,
+``Infinity`` and ``-Infinity`` kept as those names, and ``kind_of`` says what a decoded
+message is. ``quote_updates`` turns a ``FEED_DATA`` message into one update per ``Quote``
+event for a subscribed symbol, in order; it logs each other event it drops at DEBUG,
+naming the event's type or symbol only.
+"""
+
+import enum
+import json
+import logging
+from collections.abc import Iterable, Mapping
+from decimal import Decimal
+from typing import Any, Final, cast
+
+from greenrobin_stocks._request.useragent import USER_AGENT
+from greenrobin_stocks._streaming.models import StockQuoteUpdate, update_from_event
+
+logger = logging.getLogger(__name__)
+
+STREAM_URL: Final = "wss://api.robinhood.com/marketdata/streaming/legend/v2/"
+TOKEN_URL: Final = "https://api.robinhood.com/marketdata/token/v1/"  # noqa: S105 -- a URL
+BEARER: Final = "bearer"
+
+# The channel the client opens for quotes; dxLink's feed channels are odd numbers.
+FEED_CHANNEL: Final = 1
+# H: the longest the server may stay silent, the keepaliveTimeout the client's SETUP asks.
+KEEPALIVE_TIMEOUT: Final = 60
+QUOTE_FIELDS: Final = (
+    "eventType",
+    "eventSymbol",
+    "bidPrice",
+    "bidSize",
+    "bidTime",
+    "askPrice",
+    "askSize",
+    "askTime",
+)
+
+DROPPED_KIND = "Quote stream: dropped a message of kind %s"
+DROPPED_EVENT = "Quote stream: dropped an event of type %s"
+DROPPED_SYMBOL = "Quote stream: dropped a quote for %s, which isn't subscribed"
+DROPPED_ITEM = "Quote stream: dropped a data item that isn't an event"
+
+# The message kinds the finding records; any other is a sign of life, logged by kind.
+_RECORDED = frozenset(
+    {
+        "SETUP",
+        "AUTH_STATE",
+        "CHANNEL_OPENED",
+        "CHANNEL_CLOSED",
+        "FEED_CONFIG",
+        "FEED_DATA",
+        "KEEPALIVE",
+        "ERROR",
+    }
+)
+
+
+class Kind(enum.Enum):
+    """What a received message is, for the opening and for the stream."""
+
+    AUTHORIZED = enum.auto()
+    """``AUTH_STATE`` ``AUTHORIZED``."""
+    UNAUTHORIZED = enum.auto()
+    """``AUTH_STATE`` ``UNAUTHORIZED``."""
+    OPENED = enum.auto()
+    """``CHANNEL_OPENED`` on the feed channel."""
+    DATA = enum.auto()
+    """``FEED_DATA`` on the feed channel."""
+    CLOSED = enum.auto()
+    """``CHANNEL_CLOSED`` on the feed channel."""
+    ERROR = enum.auto()
+    """``ERROR``: the server refused a message."""
+    UNREADABLE = enum.auto()
+    """Text that isn't a JSON object with a ``type``, or ``FEED_DATA`` without a ``data`` list."""
+    LIFE = enum.auto()
+    """Any other message: a sign of life only."""
+
+
+_AUTH_STATES = {"AUTHORIZED": Kind.AUTHORIZED, "UNAUTHORIZED": Kind.UNAUTHORIZED}
+_FEED_KINDS = {"CHANNEL_OPENED": Kind.OPENED, "FEED_DATA": Kind.DATA, "CHANNEL_CLOSED": Kind.CLOSED}
+
+
+def _text(message: Mapping[str, object]) -> str:
+    return json.dumps(message, separators=(",", ":"))
+
+
+def setup_message() -> str:
+    """Return ``SETUP``, which asks the server for a sign of life every ``KEEPALIVE_TIMEOUT``."""
+    return _text(
+        {
+            "type": "SETUP",
+            "channel": 0,
+            "keepaliveTimeout": KEEPALIVE_TIMEOUT,
+            "acceptKeepaliveTimeout": KEEPALIVE_TIMEOUT,
+            "version": USER_AGENT,
+        }
+    )
+
+
+def auth_message(stream_token: str) -> str:
+    """Return ``AUTH`` with the stream token."""
+    return _text({"type": "AUTH", "channel": 0, "token": stream_token})
+
+
+def md_setup_message() -> str:
+    """Return ``MD_SETUP`` with its three switches off."""
+    return _text(
+        {
+            "type": "MD_SETUP",
+            "enable_heartbeat_timestamp": False,
+            "enable_logging_raw_incoming_message": False,
+            "enable_subscription_debugging": False,
+        }
+    )
+
+
+def channel_request_message() -> str:
+    """Return ``CHANNEL_REQUEST`` for the feed channel."""
+    return _text(
+        {
+            "type": "CHANNEL_REQUEST",
+            "channel": FEED_CHANNEL,
+            "service": "FEED",
+            "parameters": {"contract": "AUTO"},
+        }
+    )
+
+
+def aggregation_message() -> str:
+    """Return the first ``FEED_SETUP``, its aggregation period."""
+    return _text({"type": "FEED_SETUP", "channel": FEED_CHANNEL, "acceptAggregationPeriod": 0.25})
+
+
+def event_fields_message() -> str:
+    """Return the second ``FEED_SETUP``, the ``Quote`` fields to send."""
+    return _text(
+        {
+            "type": "FEED_SETUP",
+            "channel": FEED_CHANNEL,
+            "acceptEventFields": {"Quote": list(QUOTE_FIELDS)},
+        }
+    )
+
+
+def subscription_message(symbols: Iterable[str]) -> str:
+    """Return the one ``FEED_SUBSCRIPTION`` adding a ``Quote`` for each symbol, in order."""
+    return _text(
+        {
+            "type": "FEED_SUBSCRIPTION",
+            "channel": FEED_CHANNEL,
+            "reset": True,
+            "add": [{"type": "Quote", "symbol": symbol} for symbol in symbols],
+        }
+    )
+
+
+def keepalive_message() -> str:
+    """Return the client's ``KEEPALIVE``."""
+    return _text({"type": "KEEPALIVE", "channel": 0})
+
+
+def read_message(text: str) -> Mapping[str, Any] | None:
+    """Decode a received text: the message, or ``None`` unless it is a JSON object with a type.
+
+    >>> read_message('{"type": "FEED_DATA", "data": [{"bidPrice": 1.50, "askPrice": NaN}]}')
+    {'type': 'FEED_DATA', 'data': [{'bidPrice': Decimal('1.50'), 'askPrice': 'NaN'}]}
+    >>> read_message("[1]") is None
+    True
+    """
+    try:
+        message: object = json.loads(text, parse_float=Decimal, parse_constant=str)
+    except ValueError:
+        return None
+    if not isinstance(message, dict):
+        return None
+    decoded = cast("dict[str, Any]", message)
+    return decoded if isinstance(decoded.get("type"), str) else None
+
+
+def kind_of(message: Mapping[str, Any] | None) -> Kind:
+    """Say what a decoded message is; an unrecorded type is logged at DEBUG by its type."""
+    if message is None:
+        return Kind.UNREADABLE
+    kind = message["type"]
+    if kind == "AUTH_STATE":
+        return _AUTH_STATES.get(str(message.get("state")), Kind.LIFE)
+    if kind == "ERROR":
+        return Kind.ERROR
+    found = _FEED_KINDS.get(kind) if message.get("channel") == FEED_CHANNEL else None
+    if found is Kind.DATA and not isinstance(message.get("data"), list):
+        found = Kind.UNREADABLE
+    if found is None and kind not in _RECORDED:
+        logger.debug(DROPPED_KIND, kind)
+    return found or Kind.LIFE
+
+
+def quote_updates(message: Mapping[str, Any], symbols: frozenset[str]) -> list[StockQuoteUpdate]:
+    """Return one update per ``Quote`` event for a subscribed symbol, in the message's order.
+
+    Args:
+        message: A ``FEED_DATA`` message whose ``data`` is a list (``Kind.DATA``).
+        symbols: The subscribed symbols.
+
+    Returns:
+        The updates; every other event is dropped and logged at DEBUG.
+
+    Raises:
+        UnreadableFieldError: An update's field can't be read.
+    """
+    updates: list[StockQuoteUpdate] = []
+    for item in cast("list[object]", message["data"]):
+        if not isinstance(item, dict):
+            logger.debug(DROPPED_ITEM)
+            continue
+        event = cast("dict[str, Any]", item)
+        if event.get("eventType") != "Quote":
+            logger.debug(DROPPED_EVENT, event.get("eventType"))
+        elif event.get("eventSymbol") not in symbols:
+            logger.debug(DROPPED_SYMBOL, event.get("eventSymbol"))
+        else:
+            updates.append(update_from_event(event))
+    return updates

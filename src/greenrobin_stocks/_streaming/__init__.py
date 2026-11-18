@@ -13,22 +13,30 @@ only. It fills the five names every slot has, which the composition
 - ``CLIENT_DOC``: a section added to both clients' docstrings, or ``""``.
 
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
+
+The slot's one method is ``stream_quotes``, a subscription to quote updates (#85). Its
+modules: ``methods`` (the two mixins), ``opening`` (the checks, lookup, token read, upgrade
+and handshake), ``protocol`` (dxLink's messages), ``streams`` (the two stream classes),
+``models`` (the update model) and ``errors``. Each stream holds its own state; the
+construction hook sets up nothing.
 """
 
-from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore
+from greenrobin_stocks._core import ClientState
+from greenrobin_stocks._streaming.errors import UnknownQuoteSymbolsError
+from greenrobin_stocks._streaming.methods import AsyncMethods as AsyncMethods
+from greenrobin_stocks._streaming.methods import SyncMethods as SyncMethods
+from greenrobin_stocks._streaming.models import StockQuoteUpdate
+from greenrobin_stocks._streaming.streams import AsyncQuoteStream, QuoteStream
 
-__all__: list[str] = []
+__all__: list[str] = [
+    "AsyncQuoteStream",
+    "QuoteStream",
+    "StockQuoteUpdate",
+    "UnknownQuoteSymbolsError",
+]
 
 # Added to both clients' docstrings, in slot order.
 CLIENT_DOC = ""
-
-
-class SyncMethods(SyncCore):
-    """The streaming methods on ``Client``."""
-
-
-class AsyncMethods(AsyncCore):
-    """The streaming methods on ``AsyncClient``, as coroutines."""
 
 
 def construct(state: ClientState) -> None:

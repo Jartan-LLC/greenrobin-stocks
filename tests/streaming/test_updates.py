@@ -1,0 +1,311 @@
+"""The updates a stream gives, on both clients (SD-6's after-the-call data rows, SD-8, ST-001).
+
+Each case scripts the server's messages on the run's ``ScriptedStream`` and reads the
+stream through the scope's ``subscriber``, once on ``Client`` and once on ``AsyncClient``;
+every expected value below is written out by hand.
+"""
+
+import asyncio
+import datetime
+import logging
+import threading
+import typing
+from decimal import Decimal
+
+import pytest
+
+from greenrobin_stocks import StockQuote, StockQuoteUpdate, UnreadableFieldError
+from greenrobin_stocks._models.base import declared_fields
+from tests.streaming import messages
+from tests.streaming.conftest import Subscriber
+
+pytestmark = pytest.mark.unit
+
+UTC = datetime.UTC
+EXACT = (
+    '{"type": "FEED_DATA", "channel": 1, "data": [{"eventType": "Quote", "eventSymbol": "AAPL",'
+    ' "bidPrice": 150.1250, "bidSize": 300.0, "bidTime": 1700000000123,'
+    ' "askPrice": "150.1300", "askSize": 2, "askTime": 1.7000000002E12,'
+    ' "bidExchangeCode": "Q"}]}'
+)
+
+
+def opened(subscriber: Subscriber, *after: str) -> None:
+    """Prepare the opening, script ``after`` to follow it, and subscribe to ``SYMBOLS``."""
+    subscriber.prepare()
+    subscriber.stream.text(*after)
+    subscriber.subscribe()
+
+
+def summary(update: StockQuoteUpdate) -> tuple[object, ...]:
+    return (update.symbol, update.bid_price, update.ask_price)
+
+
+# AC-001-1, AC-001-1b, AC-001-1c: delivery, batches and order, equal on both clients
+
+
+def test_each_update_reaches_the_caller_in_the_order_the_messages_arrived(
+    subscriber: Subscriber,
+):
+    opened(
+        subscriber,
+        messages.feed_data(messages.quote("MSFT", bidPrice=2, askPrice=3)),
+        messages.feed_data(messages.quote("AAPL", bidPrice=4, askPrice=5)),
+        messages.feed_data(messages.quote("MSFT", bidPrice=6, askPrice=7)),
+    )
+
+    updates = subscriber.take(3)
+
+    assert [summary(u) for u in updates] == [
+        ("MSFT", Decimal(2), Decimal(3)),
+        ("AAPL", Decimal(4), Decimal(5)),
+        ("MSFT", Decimal(6), Decimal(7)),
+    ]
+    assert all(type(u) is StockQuoteUpdate for u in updates)
+
+
+def test_a_batch_gives_one_update_per_symbol_in_the_messages_order(subscriber: Subscriber):
+    opened(
+        subscriber,
+        messages.feed_data(
+            messages.quote("MSFT", bidPrice=1),
+            messages.quote("AAPL", bidPrice=2),
+            messages.quote("MSFT", bidPrice=3),
+        ),
+        messages.feed_data(messages.quote("AAPL", bidPrice=4)),
+    )
+
+    updates = subscriber.take(4)
+
+    assert [(u.symbol, u.bid_price) for u in updates] == [
+        ("MSFT", Decimal(1)),
+        ("AAPL", Decimal(2)),
+        ("MSFT", Decimal(3)),
+        ("AAPL", Decimal(4)),
+    ]
+
+
+def test_the_client_caller_receives_updates_in_the_calling_thread(sync_subscriber: Subscriber):
+    opened(sync_subscriber, messages.feed_data(messages.quote("AAPL", bidPrice=1)))
+    quotes = sync_subscriber.sync_quotes()
+
+    received = [(threading.get_ident(), update.symbol) for update in [next(quotes)]]
+
+    assert received == [(threading.get_ident(), "AAPL")]
+
+
+def test_another_task_runs_while_an_async_caller_awaits_the_next_update(
+    async_subscriber: Subscriber,
+):
+    # GIVEN an open stream on a clock whose waits never end on their own, and no update yet
+    opened(async_subscriber)
+    clock = async_subscriber.hold()
+    quotes = async_subscriber.async_quotes()
+    ran: list[str] = []
+
+    async def other_task() -> None:
+        await clock.waiting()
+        ran.append("other task")
+        async_subscriber.stream.text(messages.feed_data(messages.quote("AAPL", bidPrice=1)))
+
+    async def caller() -> StockQuoteUpdate:
+        task = asyncio.ensure_future(other_task())
+        update = await anext(quotes)
+        await task
+        return update
+
+    # WHEN the caller awaits while the other task waits for the wait to begin, then feeds it
+    update = async_subscriber.run(caller())
+
+    # THEN the other task ran during the await, and its message is the update
+    assert ran == ["other task"]
+    assert summary(update) == ("AAPL", Decimal(1), None)
+
+
+# AC-001-5, AC-001-5b: the model
+
+
+def test_prices_are_exact_decimals_sizes_ints_and_times_aware_utc(subscriber: Subscriber):
+    opened(subscriber, EXACT)
+
+    (update,) = subscriber.take(1)
+
+    assert update.symbol == "AAPL"
+    assert (update.bid_price, update.ask_price) == (Decimal("150.1250"), Decimal("150.1300"))
+    assert str(update.bid_price) == "150.1250"
+    assert (update.bid_size, update.ask_size) == (300, 2)
+    assert type(update.bid_size) is int
+    assert update.bid_time == datetime.datetime(2023, 11, 14, 22, 13, 20, 123000, tzinfo=UTC)
+    assert update.ask_time == datetime.datetime(2023, 11, 14, 22, 13, 20, 200000, tzinfo=UTC)
+
+
+def test_raw_is_the_event_as_received_with_the_keys_the_model_does_not_declare(
+    subscriber: Subscriber,
+):
+    opened(subscriber, EXACT)
+
+    (update,) = subscriber.take(1)
+
+    assert update.raw == {
+        "eventType": "Quote",
+        "eventSymbol": "AAPL",
+        "bidPrice": Decimal("150.1250"),
+        "bidSize": Decimal("300.0"),
+        "bidTime": 1700000000123,
+        "askPrice": "150.1300",
+        "askSize": 2,
+        "askTime": Decimal("1.7000000002E12"),
+        "bidExchangeCode": "Q",
+    }
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        pytest.param(messages.quote("AAPL"), id="absent"),
+        pytest.param(
+            messages.quote(
+                "AAPL",
+                bidPrice=None,
+                bidSize=None,
+                bidTime=None,
+                askPrice="",
+                askSize="",
+                askTime="",
+            ),
+            id="null-or-empty",
+        ),
+        pytest.param(
+            messages.quote(
+                "AAPL",
+                bidPrice="NaN",
+                bidSize="NaN",
+                bidTime="NaN",
+                askPrice="NaN",
+                askSize="NaN",
+                askTime="NaN",
+            ),
+            id="nan-text",
+        ),
+    ],
+)
+def test_a_field_the_message_does_not_carry_reads_none(
+    subscriber: Subscriber, event: dict[str, object]
+):
+    opened(subscriber, messages.feed_data(event))
+
+    (update,) = subscriber.take(1)
+
+    assert update.symbol == "AAPL"
+    assert [getattr(update, name) for name in declared_fields(StockQuoteUpdate)[1:]] == [None] * 6
+
+
+def test_dxlinks_bare_nan_reads_none(subscriber: Subscriber):
+    bare = (
+        '{"type": "FEED_DATA", "channel": 1, "data": [{"eventType": "Quote",'
+        ' "eventSymbol": "AAPL", "bidPrice": NaN, "askPrice": 1.5}]}'
+    )
+    opened(subscriber, bare)
+
+    (update,) = subscriber.take(1)
+
+    assert (update.bid_price, update.ask_price) == (None, Decimal("1.5"))
+
+
+def test_an_update_holds_only_what_its_message_carries(subscriber: Subscriber):
+    opened(
+        subscriber,
+        messages.feed_data(messages.quote("AAPL", bidPrice=1, askPrice=2)),
+        messages.feed_data(messages.quote("AAPL", bidPrice=3)),
+    )
+
+    first, second = subscriber.take(2)
+
+    assert summary(first) == ("AAPL", Decimal(1), Decimal(2))
+    assert summary(second) == ("AAPL", Decimal(3), None)
+
+
+def test_the_fields_shared_with_stock_quote_have_its_names_and_number_types():
+    shared = ("symbol", "bid_price", "bid_size", "ask_price", "ask_size")
+    update_hints = typing.get_type_hints(StockQuoteUpdate)
+    quote_hints = typing.get_type_hints(StockQuote)
+
+    assert set(shared) <= set(declared_fields(StockQuote))
+    assert {name: update_hints[name] for name in shared} == {
+        name: quote_hints[name] for name in shared
+    }
+
+
+# AC-001-5c: a field that can't convert ends the subscription
+
+
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        pytest.param(
+            {"bidPrice": "abc"}, "StockQuoteUpdate.bid_price: expected a decimal number", id="price"
+        ),
+        pytest.param(
+            {"askPrice": "Infinity"},
+            "StockQuoteUpdate.ask_price: expected a decimal number",
+            id="infinity",
+        ),
+        pytest.param(
+            {"bidSize": 1.5}, "StockQuoteUpdate.bid_size: expected a whole number", id="size"
+        ),
+        pytest.param(
+            {"askTime": 1.5},
+            "StockQuoteUpdate.ask_time: expected a value read_epoch_milliseconds accepts",
+            id="time-fraction",
+        ),
+        pytest.param(
+            {"bidTime": "soon"},
+            "StockQuoteUpdate.bid_time: expected a value read_epoch_milliseconds accepts",
+            id="time-text",
+        ),
+        pytest.param({"bidTime": True}, "StockQuoteUpdate.bid_time", id="time-bool"),
+    ],
+)
+def test_a_field_that_cannot_convert_raises_naming_it_and_closes_the_connection(
+    subscriber: Subscriber, fields: dict[str, object], message: str
+):
+    opened(subscriber, messages.feed_data(messages.quote("AAPL", **fields)))
+
+    with pytest.raises(UnreadableFieldError, match=f"^{message}"):
+        subscriber.next_update()
+
+    assert subscriber.stream.client_close == (1000, "")
+    assert subscriber.next_update() is None
+
+
+# AC-001-6: other kinds, other event types and unsubscribed symbols are dropped
+
+
+def test_unknown_kinds_and_unsubscribed_symbols_deliver_nothing_and_log_only_at_debug(
+    subscriber: Subscriber, caplog: pytest.LogCaptureFixture
+):
+    caplog.set_level(logging.DEBUG)
+    opened(
+        subscriber,
+        messages.text({"type": "SOMETHING_NEW", "channel": 0, "detail": "x"}),
+        messages.FEED_CONFIG,
+        messages.KEEPALIVE,
+        messages.feed_data(
+            messages.quote("TSLA", bidPrice=9),
+            {"eventType": "Trade", "eventSymbol": "AAPL", "price": 9},
+            ["Quote", ["AAPL", 9]],
+        ),
+        messages.text({"type": "FEED_DATA", "channel": 3, "data": [messages.quote("AAPL")]}),
+        messages.feed_data(messages.quote("AAPL", bidPrice=1)),
+    )
+
+    (update,) = subscriber.take(1)
+
+    assert summary(update) == ("AAPL", Decimal(1), None)
+    streaming = [r for r in caplog.records if r.name == "greenrobin_stocks._streaming.protocol"]
+    assert {(r.levelno, r.getMessage()) for r in streaming} == {
+        (logging.DEBUG, "Quote stream: dropped a message of kind SOMETHING_NEW"),
+        (logging.DEBUG, "Quote stream: dropped a quote for TSLA, which isn't subscribed"),
+        (logging.DEBUG, "Quote stream: dropped an event of type Trade"),
+        (logging.DEBUG, "Quote stream: dropped a data item that isn't an event"),
+    }
