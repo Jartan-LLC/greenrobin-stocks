@@ -3,7 +3,8 @@
 ``run`` takes its collaborators (the client, the approval gate, the owner's input, the
 output stream and a clock) and returns the exit code, so the offline tests drive it on the
 harness client through the real gate. It reads the gate account and its day trades first,
-then runs each step of the table in order. Before each order it takes every safeguard on the
+then runs each step of the table in order; a crypto-section-alone run goes through the account
+reads and the crypto section only. Before each order it takes every safeguard on the
 values it will send; a refusal or a decline skips that step and the run goes on, while
 Robinhood's surprises and the tool's own safety stops end the order section at once.
 
@@ -16,11 +17,12 @@ reason line after a rejection Robinhood answered, and the closing lists, by step
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Final, TextIO, TypeVar
+from typing import Final, NoReturn, TextIO, TypeVar
 
 from greenrobin_stocks import (
     Account,
     Client,
+    CryptoOrder,
     FullLoginRequiredError,
     OptionOrder,
     RequestFailedError,
@@ -31,6 +33,7 @@ from greenrobin_stocks import (
     TaxLot,
 )
 from greenrobin_stocks._core.clock import Clock
+from tests.integration.final_gate.crypto import CryptoSection
 from tests.integration.final_gate.deposit import run_deposit
 from tests.integration.final_gate.gate import Declined, Gate
 from tests.integration.final_gate.output import (
@@ -114,8 +117,11 @@ NO_CONTRACT: Final = "no contract named"
 _ONE: Final = Decimal(1)
 _ROUND_TRIPS: Final = (PENNY_ROUND_TRIP, FRACTIONAL_ROUND_TRIP)
 
+_CRYPTO_ONLY: Final = frozenset({Section.READS, Section.CRYPTO})
+"""The sections a crypto-section-alone run goes through."""
+
 _T = TypeVar("_T")
-_Order = StockOrder | OptionOrder
+_Order = StockOrder | OptionOrder | CryptoOrder
 
 
 @dataclass(frozen=True)
@@ -129,6 +135,9 @@ class RunArguments:
         xsp_option_id: The XSP contract's id, for R-7's order.
         account_number: The gate account's number; ``None`` for the listing's default.
         product_contracts: The contract each R-50 product's order is placed on, by product.
+        crypto_pair: The crypto pair's asset code, for the crypto section.
+        crypto_only: Whether the run goes through the account reads and the crypto section
+            only, placing no stock, option or XSP order and sending no deposit.
     """
 
     stock: str | None = None
@@ -137,6 +146,8 @@ class RunArguments:
     xsp_option_id: str | None = None
     account_number: str | None = None
     product_contracts: Mapping[str, str] = field(default_factory=dict[str, str])
+    crypto_pair: str | None = None
+    crypto_only: bool = False
 
 
 def run(  # noqa: PLR0913 -- the core takes every collaborator (parent AD-5)
@@ -212,9 +223,9 @@ def _no_answer(exc: BaseException) -> bool:
 
 
 def _filled_quantity(order: _Order) -> Decimal | None:
-    if isinstance(order, StockOrder):
-        return order.cumulative_quantity
-    return order.processed_quantity
+    if isinstance(order, OptionOrder):
+        return order.processed_quantity
+    return order.cumulative_quantity
 
 
 def _state(order: _Order) -> OrderState:
@@ -265,12 +276,16 @@ class _Run:
             FRACTIONAL_ROUND_TRIP: self._fractional_round_trip,
             R7_XSP_BUY: self._xsp_buy,
         }
+        # The run stops before any step when the pair isn't named.
+        crypto = CryptoSection(self, client=client, gate=gate, pair=arguments.crypto_pair or "")
+        self._runners.update(crypto.runners())
 
     def run(self) -> int:
         try:
             self._check_roles()
             self._read_account()
-            self._check_xsp_contract()
+            if not self._arguments.crypto_only:
+                self._check_xsp_contract()
             self._run_steps()
         except _Stop as stop:
             self._write(
@@ -290,8 +305,9 @@ class _Run:
         return STOP_EXIT if self._unfinished else 0
 
     def _run_steps(self) -> None:
+        crypto_only = self._arguments.crypto_only
         for step in STEPS:
-            if step.section is Section.READS:
+            if step.section is Section.READS or (crypto_only and step.section not in _CRYPTO_ONLY):
                 continue
             if step.section is Section.PRODUCT:
                 self._run_products(step)
@@ -320,11 +336,17 @@ class _Run:
     # The reads before any order.
 
     def _check_roles(self) -> None:
+        crypto = ("crypto pair", self._arguments.crypto_pair)
         roles = (
-            ("resting and penny stock", self._arguments.stock),
-            ("fractional stock", self._arguments.fractional_stock),
-            ("equity option", self._arguments.option_id),
-            ("XSP option", self._arguments.xsp_option_id),
+            (crypto,)
+            if self._arguments.crypto_only
+            else (
+                ("resting and penny stock", self._arguments.stock),
+                ("fractional stock", self._arguments.fractional_stock),
+                ("equity option", self._arguments.option_id),
+                ("XSP option", self._arguments.xsp_option_id),
+                crypto,
+            )
         )
         missing = [role for role, named in roles if not named]
         if missing:
@@ -462,11 +484,13 @@ class _Run:
         self,
         step: Step,
         screen: Screen,
-        place: Callable[[], _Order],
+        place: Callable[[], _Order | None],
         *,
         rejection_is_result: bool = False,
     ) -> _Order:
         order = self._send(step, screen, place, rejection_is_result=rejection_is_result)
+        if order is None:
+            raise _Stop(step.name, "order answer without a body")
         if order.id is None:
             raise _Stop(step.name, "order answer without an id")
         return order
@@ -528,7 +552,7 @@ class _Run:
         self,
         step: Step,
         most: Decimal | None,
-        place: Callable[[], _Order],
+        place: Callable[[], _Order | None],
         kind: _OrderKind,
         *,
         rejection_is_result: bool = False,
@@ -825,6 +849,7 @@ class _Run:
             lambda quantity: self._client.order_sell_market(
                 symbol, quantity, account_number=self._number
             ),
+            self._client.get_stock_order_info,
         )
 
     def _fractional_round_trip(self, step: Step) -> str:
@@ -846,18 +871,20 @@ class _Run:
             lambda quantity: self._client.order_sell_fractional_by_quantity(
                 symbol, quantity, account_number=self._number
             ),
+            self._client.get_stock_order_info,
         )
 
     def _round_trip(
         self,
         step: Step,
         most: Decimal,
-        buy: Callable[[], StockOrder],
-        sell: Callable[[Decimal], StockOrder],
+        buy: Callable[[], _Order | None],
+        sell: Callable[[Decimal], _Order | None],
+        reread: Callable[[str], _Order],
     ) -> str:
         screen = self._screen(step, most, cancel_at_once=False)
-        bought = self._filled(step, self._place(step, screen, buy))
-        quantity = bought.cumulative_quantity
+        bought = self._filled(step, self._place(step, screen, buy), reread)
+        quantity = _filled_quantity(bought)
         if quantity is None or quantity <= 0:
             raise _Stop(step.name, "filled with no quantity")
         self._unfinished.append(step.name)
@@ -866,19 +893,66 @@ class _Run:
         except _Skip as skip:
             raise _Stop(step.name, skip.reason) from None
         sell_screen = self._screen(step, None, cancel_at_once=False)
-        self._filled(step, self._place(step, sell_screen, lambda: sell(quantity)))
+        self._filled(step, self._place(step, sell_screen, lambda: sell(quantity)), reread)
         self._unfinished.remove(step.name)
         return FILLED
 
-    def _filled(self, step: Step, placed: _Order) -> StockOrder:
+    def _filled(self, step: Step, placed: _Order, reread: Callable[[str], _Order]) -> _Order:
         order_id = self._required(placed.id)
-        order = self._wait_for(
-            step, order_id, self._stock_orders, OrderState.FILLED, FILL_WAIT_SECONDS
+        order = self._await(
+            step, lambda: reread(order_id), _state, OrderState.FILLED, FILL_WAIT_SECONDS
         )
         self._closed(step)
-        if not isinstance(order, StockOrder):
-            raise _Stop(step.name, "unexpected order kind")
         return order
+
+    # The run's tools for the crypto section (crypto.OrderRun).
+
+    @property
+    def account_type(self) -> str:
+        return self._type
+
+    @property
+    def account_number(self) -> str:
+        return self._number
+
+    def skip(self, reason: str) -> NoReturn:
+        raise _Skip(reason)
+
+    def stop(self, step: Step, cause: str) -> NoReturn:
+        raise _Stop(step.name, cause)
+
+    def stop_on(self, step: Step, exc: Exception) -> NoReturn:
+        # The gate refuses every order request in #90's step, so nothing can be left open.
+        raise self._failed(step, exc, possibly_open=False)
+
+    def read(self, read: Callable[[], _T], reason: str) -> _T:
+        return self._read(read, reason)
+
+    def check_cash(self, most: Decimal) -> None:
+        self._check_cash(most)
+
+    def check_terminal(self, step: Step) -> None:
+        self._check_terminal(step)
+
+    def rest(
+        self,
+        step: Step,
+        most: Decimal,
+        place: Callable[[], _Order | None],
+        cancel: Callable[[str], object],
+        reread: Callable[[str], _Order],
+    ) -> str:
+        return self._rest(step, most, place, _OrderKind(cancel, reread))
+
+    def round_trip(
+        self,
+        step: Step,
+        most: Decimal,
+        buy: Callable[[], _Order | None],
+        sell: Callable[[Decimal], _Order | None],
+        reread: Callable[[str], _Order],
+    ) -> str:
+        return self._round_trip(step, most, buy, sell, reread)
 
     @staticmethod
     def _required(value: str | None) -> str:

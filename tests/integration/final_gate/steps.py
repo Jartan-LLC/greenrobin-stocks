@@ -2,10 +2,12 @@
 
 Each step's name is the one its step line uses and the run-sheet lists. The account reads
 come first; then the resting stock orders, R-6's tax-lot sell, the equity option, the stock
-round trips, the R-50 product orders and the R-57 $1 deposit; R-7's XSP buy limit is last,
+round trips, the crypto section (#90's check, or the crypto orders once a crypto account
+exists), the R-50 product orders and the R-57 $1 deposit; R-7's XSP buy limit is last,
 so its expected rejection costs no other order. A step's session is the market session its order needs to rest or fill: resting stock
 orders are good till cancelled and need none, the extended-hours limit needs the extended
-session, and the option orders and the round trips need regular hours.
+session, the option orders and the stock round trips need regular hours, and the crypto steps
+need none.
 """
 
 import enum
@@ -57,6 +59,9 @@ R6_TAX_LOT_SELL: Final = Step("R-6 tax-lot limit sell", Section.R6, Session.NONE
 EQUITY_OPTION_BUY: Final = Step("equity option limit buy", Section.OPTION, Session.REGULAR)
 PENNY_ROUND_TRIP: Final = Step("penny round trip", Section.ROUND_TRIPS, Session.REGULAR)
 FRACTIONAL_ROUND_TRIP: Final = Step("fractional round trip", Section.ROUND_TRIPS, Session.REGULAR)
+NINETY_CHECK: Final = Step("#90", Section.CRYPTO, Session.NONE)
+CRYPTO_LIMIT_BUY: Final = Step("crypto limit buy", Section.CRYPTO, Session.NONE)
+CRYPTO_ROUND_TRIP: Final = Step("crypto round trip", Section.CRYPTO, Session.NONE)
 R50_PRODUCT_ORDER: Final = Step("R-50 product order", Section.PRODUCT, Session.NONE)
 R57_DEPOSIT: Final = Step("R-57 $1 deposit", Section.DEPOSIT, Session.NONE)
 R7_XSP_BUY: Final = Step("R-7 XSP buy limit", Section.R7, Session.REGULAR)
@@ -73,6 +78,9 @@ STEPS: Final[tuple[Step, ...]] = (
     EQUITY_OPTION_BUY,
     PENNY_ROUND_TRIP,
     FRACTIONAL_ROUND_TRIP,
+    NINETY_CHECK,
+    CRYPTO_LIMIT_BUY,
+    CRYPTO_ROUND_TRIP,
     R50_PRODUCT_ORDER,
     R57_DEPOSIT,
     R7_XSP_BUY,

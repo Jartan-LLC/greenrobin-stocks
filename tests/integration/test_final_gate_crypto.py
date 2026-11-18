@@ -1,0 +1,793 @@
+"""The final-gate tool's crypto section, its crypto-only mode and the full runs, driven offline.
+
+Every run takes ``final_gate_setup``'s collaborators, whose client sends each request through
+the gate to the suite mock, and ``final_gate_scenario``'s answers, each value planted. The
+crypto runs go through the account reads and the crypto section only, so "nothing sent" means
+``http.calls`` holds no non-GET request at all. The full runs go through the whole step table,
+which this task completes, with no R-50 product step and the R-57 deposit approved on one
+usable bank link.
+"""
+
+import dataclasses
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any, cast
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import Client, CryptoOrder, RequestRefusedError
+from tests.conftest import HttpMock
+from tests.integration.conftest import (
+    FINAL_GATE_ACCOUNTS,
+    FINAL_GATE_BANK_LINK,
+    FINAL_GATE_CRYPTO_ORDERS,
+    FINAL_GATE_CRYPTO_PAIR,
+    FINAL_GATE_CRYPTO_QUOTE,
+    FINAL_GATE_CRYPTO_SMALLEST,
+    FINAL_GATE_REASON,
+    FINAL_GATE_RESTING_KEYS,
+    FINAL_GATE_TRANSFERS,
+    FINAL_GATE_TRIP_KEYS,
+    FINAL_GATE_XSP_ID,
+    FinalGateAccount,
+    FinalGateFactory,
+    FinalGateRefusal,
+    FinalGateScenario,
+    FinalGateScenarioFactory,
+    FinalGateSetup,
+    final_gate_order_key,
+)
+from tests.integration.final_gate.gate import APPROVAL_WORD
+from tests.integration.final_gate.output import (
+    APPROVAL_PROMPT,
+    CANCEL_NOTE,
+    NO_REQUEST_NOTE,
+    REASON_PREFIX,
+    SCREEN_CLOSE,
+    SCREEN_OPEN,
+)
+from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
+from tests.integration.final_gate.safeguards import Session
+from tests.integration.final_gate.steps import STEPS, Section
+
+API = "https://api.robinhood.com"
+NUMMUS = "https://nummus.robinhood.com"
+ORDERS_URL = f"{API}/orders/"
+OPTION_ORDERS_URL = f"{API}/options/orders/"
+CRYPTO_ACCOUNTS_URL = f"{NUMMUS}/accounts/"
+GATE = FINAL_GATE_ACCOUNTS[1]
+APPROVE = f"{APPROVAL_WORD}\n"
+NINETY = "#90"
+LIMIT = "crypto limit buy"
+TRIP = "crypto round trip"
+R7 = "R-7 XSP buy limit"
+DEPOSIT = "R-57 $1 deposit"
+CRYPTO_ROWS = (NINETY, LIMIT, TRIP)
+RESTED = "rested, cancel confirmed"
+PARKED = "parked"
+FAR_PRICE = "0.040867"
+"""Half the planted bid, 0.081734, on the pair's 0.000001 price increment."""
+NINETY_MOST = "0.50961149"
+"""The far price times the pair's smallest order, 12.47."""
+TRIP_MOST = "1.00083196"
+"""$1 and one 0.01 quantity step at the planted ask, 0.083196."""
+CRYPTO_FILLED = "12.02"
+"""The crypto round trip's filled quantity, as the scenario's re-read reports it."""
+
+
+def refusal(status: int = 400) -> FinalGateRefusal:
+    """A rejection whose body holds the planted reason text and the gate account's number."""
+    return FinalGateRefusal(status, {"account_id": [f"{FINAL_GATE_REASON} for {GATE.number}"]})
+
+
+def masked_reason() -> str:
+    return f"{REASON_PREFIX}account_id: {FINAL_GATE_REASON} for {{id}}"
+
+
+def with_gate(**changes: Any) -> tuple[FinalGateAccount, ...]:
+    """The default listing with the gate account changed."""
+    first, gate, last = FINAL_GATE_ACCOUNTS
+    return (first, dataclasses.replace(gate, **changes), last)
+
+
+@dataclass(frozen=True)
+class Ran:
+    """One run: its scenario, collaborators and exit code."""
+
+    scenario: FinalGateScenario
+    setup: FinalGateSetup
+    code: int
+
+    @property
+    def lines(self) -> list[str]:
+        return self.setup.stdout.getvalue().splitlines()
+
+    @property
+    def outside(self) -> list[str]:
+        """Every line outside the approval screens."""
+        kept: list[str] = []
+        inside = False
+        for line in self.lines:
+            if line == SCREEN_OPEN:
+                inside = True
+            elif line == SCREEN_CLOSE:
+                inside = False
+            elif not inside:
+                kept.append(line)
+        return kept
+
+    @property
+    def screens(self) -> list[list[str]]:
+        """Every approval screen's inner lines, in order."""
+        blocks: list[list[str]] = []
+        current: list[str] | None = None
+        for line in self.lines:
+            if line == SCREEN_OPEN:
+                current = []
+            elif line == SCREEN_CLOSE and current is not None:
+                blocks.append(current)
+                current = None
+            elif current is not None:
+                current.append(line)
+        return blocks
+
+    def outcome(self, name: str) -> str | None:
+        """The outcome on ``name``'s step line, or ``None`` without one."""
+        found = [line for line in self.outside if line.startswith(f"{name}: ")]
+        assert len(found) <= 1, found
+        return found[0].removeprefix(f"{name}: ") if found else None
+
+    def screen_of(self, name: str) -> list[str]:
+        (found,) = [block for block in self.screens if f"step: {name}" in block]
+        return found
+
+
+def start(
+    setup_factory: FinalGateFactory,
+    scenario_factory: FinalGateScenarioFactory,
+    typed: str = APPROVE * 3,
+    *,
+    terminal: bool = True,
+    crypto_only: bool = True,
+    **overrides: Any,
+) -> Ran:
+    """Run a scenario, by default for the crypto section alone, the pair priced."""
+    overrides.setdefault("crypto_quote", FINAL_GATE_CRYPTO_QUOTE)
+    scenario = scenario_factory(**overrides)
+    setup = setup_factory(typed, terminal=terminal)
+    arguments = dataclasses.replace(scenario.arguments, crypto_only=crypto_only)
+    code = run(
+        arguments,
+        client=setup.client,
+        gate=setup.gate,
+        stdin=setup.stdin,
+        stdout=setup.stdout,
+        clock=setup.clock,
+        product_steps=(),
+    )
+    return Ran(scenario, setup, code)
+
+
+def non_gets(http: HttpMock) -> list[httpx2.Request]:
+    return [call.request for call in http.calls if call.request.method != "GET"]
+
+
+def urls(http: HttpMock) -> list[str]:
+    return [str(call.request.url).split("?", 1)[0] for call in http.calls]
+
+
+def crypto_orders(http: HttpMock) -> list[Mapping[str, Any]]:
+    return [
+        json.loads(request.content)
+        for request in non_gets(http)
+        if str(request.url) == FINAL_GATE_CRYPTO_ORDERS
+    ]
+
+
+def placed(http: HttpMock, key: str) -> list[Mapping[str, Any]]:
+    """The bodies of the order requests sent for one order, by its scenario key."""
+    order_urls = {ORDERS_URL, OPTION_ORDERS_URL, FINAL_GATE_CRYPTO_ORDERS}
+    found: list[Mapping[str, Any]] = []
+    for request in non_gets(http):
+        url = str(request.url).split("?", 1)[0]
+        if url in order_urls:
+            body = cast("Mapping[str, Any]", json.loads(request.content))
+            if final_gate_order_key(url, body) == key:
+                found.append(body)
+    return found
+
+
+def cancels(http: HttpMock) -> list[str]:
+    return [str(r.url) for r in non_gets(http) if r.url.path.endswith("/cancel/")]
+
+
+def http_of(client: Client) -> httpx2.Client:
+    return cast("httpx2.Client", client._state.http)
+
+
+# The step table.
+
+
+def test_the_crypto_rows_follow_the_stock_round_trips_and_come_before_r50() -> None:
+    names = [step.name for step in STEPS]
+    first = names.index(NINETY)
+
+    assert names[first - 1 : first + 4] == [
+        "fractional round trip",
+        NINETY,
+        LIMIT,
+        TRIP,
+        "R-50 product order",
+    ]
+    rows = STEPS[first : first + 3]
+    assert all(step.section is Section.CRYPTO for step in rows)
+    assert all(step.session is Session.NONE for step in rows)
+    assert [step.name for step in STEPS if step.section is Section.CRYPTO] == list(CRYPTO_ROWS)
+
+
+# #90's check: no crypto account.
+
+
+def test_an_approved_90_check_raises_before_sending_and_parks_the_crypto_orders(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, APPROVE)
+
+    assert ran.screen_of(NINETY) == [
+        f"step: {NINETY}",
+        f"account type: {GATE.type}",
+        f"call: order_buy_crypto_limit({FINAL_GATE_CRYPTO_PAIR}, quantity "
+        f"{FINAL_GATE_CRYPTO_SMALLEST}, limit price {FAR_PRICE})",
+        NO_REQUEST_NOTE,
+        f"most it can cost: {NINETY_MOST}",
+        APPROVAL_PROMPT,
+    ]
+    assert ran.outcome(NINETY) == "raised before sending"
+    assert ran.outcome(LIMIT) == PARKED
+    assert ran.outcome(TRIP) == PARKED
+    assert non_gets(http) == []
+    # The library made the call: its own crypto account read, after the run's.
+    assert urls(http).count(CRYPTO_ACCOUNTS_URL) == 2
+    assert urls(http)[-1] == CRYPTO_ACCOUNTS_URL
+    assert ran.setup.stdin.read() == ""
+    assert ran.code == 0
+
+
+@pytest.mark.parametrize("typed", ["no\n", "", "\n"], ids=["refused", "end-of-input", "empty"])
+def test_a_declined_90_check_sends_nothing_and_parks_the_crypto_orders(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    typed: str,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, typed)
+
+    assert ran.outcome(NINETY) == "declined"
+    assert ran.outcome(LIMIT) == PARKED
+    assert ran.outcome(TRIP) == PARKED
+    assert non_gets(http) == []
+    # The order method was never called: the run's crypto account read is the only one.
+    assert urls(http).count(CRYPTO_ACCOUNTS_URL) == 1
+    assert ran.code == 0
+
+
+def unfixed_library(client: Client, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Stand in for a library without #90's fix: its crypto limit buy sends the POST."""
+
+    def sends(*_args: Any, **_kwargs: Any) -> CryptoOrder | None:
+        http_of(client).post(FINAL_GATE_CRYPTO_ORDERS, json={"account_id": None})
+        return None
+
+    monkeypatch.setattr(client, "order_buy_crypto_limit", sends)
+
+
+def raising(exc: Exception) -> Any:
+    def call(*_args: Any, **_kwargs: Any) -> CryptoOrder | None:
+        raise exc
+
+    return call
+
+
+def answering(*_args: Any, **_kwargs: Any) -> CryptoOrder | None:
+    return None
+
+
+@pytest.mark.parametrize(
+    ("double", "step_line", "stop_line"),
+    [
+        pytest.param(
+            None,
+            "#90: rejected, Refused, no status",
+            "stopped at #90: Refused, no status",
+            id="sends-its-post",
+        ),
+        pytest.param(
+            raising(ValueError("planted")),
+            "#90: rejected, ValueError, no status",
+            "stopped at #90: ValueError, no status",
+            id="other-exception",
+        ),
+        pytest.param(
+            answering,
+            None,
+            "stopped at #90: order answer from #90's check",
+            id="returns",
+        ),
+    ],
+)
+def test_a_90_check_that_sends_or_raises_anything_else_stops_with_nothing_sent(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    double: Any,
+    step_line: str | None,
+    stop_line: str,
+) -> None:
+    scenario = final_gate_scenario(crypto_quote=FINAL_GATE_CRYPTO_QUOTE)
+    setup = final_gate_setup(APPROVE * 20)
+    if double is None:
+        unfixed_library(setup.client, monkeypatch)
+    else:
+        monkeypatch.setattr(setup.client, "order_buy_crypto_limit", double)
+
+    # WHEN the full run reaches #90's check
+    code = run(
+        scenario.arguments,
+        client=setup.client,
+        gate=setup.gate,
+        stdin=setup.stdin,
+        stdout=setup.stdout,
+        clock=setup.clock,
+        product_steps=(),
+    )
+
+    ran = Ran(scenario, setup, code)
+    assert ran.code == STOP_EXIT
+    if step_line is not None:
+        assert step_line in ran.outside
+        assert ran.outside[ran.outside.index(step_line) + 1] == stop_line
+    assert stop_line in ran.outside
+    assert not any(line.startswith(REASON_PREFIX) for line in ran.outside)
+    # Nothing after the stop: no crypto order, no deposit, no R-7.
+    assert ran.outside[-1] == stop_line
+    for name in (LIMIT, TRIP, DEPOSIT, R7):
+        assert ran.outcome(name) is None
+    assert crypto_orders(http) == []
+    assert placed(http, R7) == []
+
+
+def test_a_90_check_robinhood_refuses_stops_with_its_reason_line(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scenario = final_gate_scenario(crypto_quote=FINAL_GATE_CRYPTO_QUOTE)
+    setup = final_gate_setup(APPROVE)
+    body = {"account_id": [f"{FINAL_GATE_REASON} for {GATE.number}"]}
+    error = RequestRefusedError(method="POST", url=FINAL_GATE_CRYPTO_ORDERS, status=400, body=body)
+    monkeypatch.setattr(setup.client, "order_buy_crypto_limit", raising(error))
+
+    code = run(
+        dataclasses.replace(scenario.arguments, crypto_only=True),
+        client=setup.client,
+        gate=setup.gate,
+        stdin=setup.stdin,
+        stdout=setup.stdout,
+        clock=setup.clock,
+    )
+
+    ran = Ran(scenario, setup, code)
+    line = "#90: rejected, RequestRefusedError, status 400"
+    at = ran.outside.index(line)
+    assert ran.outside[at + 1 : at + 3] == [
+        masked_reason(),
+        "stopped at #90: RequestRefusedError, status 400",
+    ]
+    assert GATE.number not in ran.setup.stdout.getvalue()
+    assert ran.outcome(LIMIT) is None
+    assert non_gets(http) == []
+    assert ran.code == STOP_EXIT
+
+
+@pytest.mark.parametrize(
+    ("overrides", "reason"),
+    [
+        pytest.param(
+            {"crypto_quote": ("0.000001", "0.000002")}, "too near the market", id="too-near"
+        ),
+        pytest.param(
+            {"accounts": with_gate(cash="0.50", unsettled_funds="0.00")},
+            "settled cash short",
+            id="cash-short",
+        ),
+        pytest.param(
+            {"accounts": with_gate(cash="0.60", unsettled_funds="0.10")},
+            "settled cash short",
+            id="cash-short-unsettled",
+        ),
+        pytest.param({"crypto_quote": (None, None)}, "no quote", id="no-quote"),
+        pytest.param({"crypto_quote": (None, "0.083196")}, "no quote", id="no-bid"),
+        pytest.param(
+            {"crypto_quote": FinalGateRefusal(500, "planted")}, "no quote", id="quote-read-fails"
+        ),
+        pytest.param({"crypto_pair": {"min_order_size": None}}, "no quote", id="no-smallest-order"),
+        pytest.param(
+            {"crypto_pair": {"min_order_price_increment": "0"}}, "no quote", id="no-increment"
+        ),
+        pytest.param(
+            {"crypto_account": FinalGateRefusal(500, "planted")},
+            "crypto account not read",
+            id="account-read-fails",
+        ),
+    ],
+)
+def test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_orders(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    overrides: dict[str, Any],
+    reason: str,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, APPROVE, **overrides)
+
+    assert ran.outcome(NINETY) == f"skipped, {reason}"
+    assert ran.outcome(LIMIT) == PARKED
+    assert ran.outcome(TRIP) == PARKED
+    assert ran.screens == []
+    assert ran.setup.stdin.read() == APPROVE
+    assert non_gets(http) == []
+    assert ran.code == 0
+
+
+def test_settled_cash_exactly_covering_90s_buy_lets_it_through(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    accounts = with_gate(cash=NINETY_MOST, unsettled_funds="0.00")
+
+    ran = start(final_gate_setup, final_gate_scenario, APPROVE, accounts=accounts)
+
+    assert ran.outcome(NINETY) == "raised before sending"
+
+
+def test_input_that_isnt_a_terminal_stops_before_90s_screen(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, APPROVE, terminal=False)
+
+    assert ran.outside[-1] == "stopped at #90: input is not a terminal"
+    assert ran.screens == []
+    assert urls(http).count(CRYPTO_ACCOUNTS_URL) == 1
+    assert non_gets(http) == []
+    assert ran.code == STOP_EXIT
+
+
+# With a crypto account.
+
+
+def test_with_a_crypto_account_the_crypto_orders_rest_and_round_trip(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, crypto_account=True)
+
+    assert ran.outcome(NINETY) == "not applicable, crypto account exists"
+    assert ran.outcome(LIMIT) == RESTED
+    assert ran.outcome(TRIP) == "filled"
+    # The limit buy: far below the bid, the smallest order, cancelled once, at once
+    (limit,) = placed(http, LIMIT)
+    assert (limit["type"], limit["side"]) == ("limit", "buy")
+    assert Decimal(limit["price"]) == Decimal(FAR_PRICE)
+    assert Decimal(limit["quantity"]) == Decimal(FINAL_GATE_CRYPTO_SMALLEST)
+    limit_id = ran.scenario.order_ids[LIMIT]
+    assert cancels(http) == [f"{FINAL_GATE_CRYPTO_ORDERS}{limit_id}/cancel/"]
+    screen = ran.screen_of(LIMIT)
+    assert screen[2] == f"request: POST {FINAL_GATE_CRYPTO_ORDERS}"
+    assert f"most it can cost: {NINETY_MOST}" in screen
+    assert CANCEL_NOTE in screen
+    # The round trip: $1 bought at market, then exactly its filled quantity sold
+    (buy,) = placed(http, "crypto round trip buy")
+    (sell,) = placed(http, "crypto round trip sell")
+    assert (buy["type"], buy["side"], sell["side"]) == ("market", "buy", "sell")
+    assert Decimal(sell["quantity"]) == Decimal(CRYPTO_FILLED)
+    trip_screens = [block for block in ran.screens if f"step: {TRIP}" in block]
+    assert len(trip_screens) == 2
+    assert f"most it can cost: {TRIP_MOST}" in trip_screens[0]
+    assert CANCEL_NOTE not in trip_screens[0]
+    assert len(crypto_orders(http)) == 3
+    assert ran.setup.stdin.read() == ""
+    assert ran.code == 0
+
+
+def test_a_rejected_crypto_limit_buy_stops_with_its_reason_line(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup, final_gate_scenario, crypto_account=True, answers={LIMIT: refusal()}
+    )
+
+    line = f"{LIMIT}: rejected, RequestRefusedError, status 400"
+    at = ran.outside.index(line)
+    assert ran.outside[at + 1] == masked_reason()
+    assert ran.outside[at + 2] == f"stopped at {LIMIT}: RequestRefusedError, status 400"
+    assert len(placed(http, LIMIT)) == 1
+    assert ran.outcome(TRIP) is None
+    assert ran.code == STOP_EXIT
+
+
+def test_a_crypto_order_answer_without_a_body_stops_with_the_order_listed_open(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scenario = final_gate_scenario(crypto_account=True, crypto_quote=FINAL_GATE_CRYPTO_QUOTE)
+    setup = final_gate_setup(APPROVE)
+    monkeypatch.setattr(setup.client, "order_buy_crypto_limit", answering)
+
+    code = run(
+        dataclasses.replace(scenario.arguments, crypto_only=True),
+        client=setup.client,
+        gate=setup.gate,
+        stdin=setup.stdin,
+        stdout=setup.stdout,
+        clock=setup.clock,
+    )
+
+    ran = Ran(scenario, setup, code)
+    assert ran.outside[-2:] == [
+        f"stopped at {LIMIT}: order answer without a body",
+        f"still open: {LIMIT}",
+    ]
+    assert code == STOP_EXIT
+
+
+def test_a_crypto_limit_buy_that_fills_stops_and_lists_it(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        crypto_account=True,
+        answers={LIMIT: {"state": "filled", "cumulative_quantity": FINAL_GATE_CRYPTO_SMALLEST}},
+    )
+
+    assert ran.outside[-2:] == [f"stopped at {LIMIT}: filled", f"round trip unfinished: {LIMIT}"]
+    assert ran.code == STOP_EXIT
+
+
+# The crypto-only mode.
+
+
+@pytest.mark.parametrize("has_account", [False, True], ids=["no-crypto-account", "crypto-account"])
+def test_crypto_only_runs_the_reads_and_the_crypto_section_and_needs_only_the_pair(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    has_account: bool,
+) -> None:
+    # GIVEN only the pair named, and a usable bank link the deposit would take
+    scenario = final_gate_scenario(
+        crypto_account=has_account,
+        crypto_quote=FINAL_GATE_CRYPTO_QUOTE,
+        bank_links=[FINAL_GATE_BANK_LINK],
+    )
+    setup = final_gate_setup(APPROVE * 3)
+    arguments = RunArguments(crypto_pair=FINAL_GATE_CRYPTO_PAIR, crypto_only=True)
+
+    code = run(
+        arguments,
+        client=setup.client,
+        gate=setup.gate,
+        stdin=setup.stdin,
+        stdout=setup.stdout,
+        clock=setup.clock,
+    )
+
+    # THEN the lines are the account reads' and the crypto rows' only
+    ran = Ran(scenario, setup, code)
+    assert [line.split(": ", 1)[0] for line in ran.outside] == ["account reads", *CRYPTO_ROWS]
+    assert code == 0
+    # AND no stock, option, XSP, bank or deposit request went out, not even a read
+    sent = urls(http)
+    for part in ("/orders/", "/options/", "/instruments/", "/quotes/?", "/ach/"):
+        assert not any(part in url for url in sent if not url.startswith(NUMMUS)), part
+    assert not any(FINAL_GATE_XSP_ID in url for url in sent)
+    assert not any(url.startswith(f"{API}/ach/") for url in sent)
+    assert all(str(request.url).startswith(NUMMUS) for request in non_gets(http))
+    if not has_account:
+        assert non_gets(http) == []
+
+
+@pytest.mark.parametrize(
+    ("missing", "role"),
+    [
+        pytest.param("stock", "resting and penny stock", id="stock"),
+        pytest.param("fractional_stock", "fractional stock", id="fractional"),
+        pytest.param("option_id", "equity option", id="option"),
+        pytest.param("xsp_option_id", "XSP option", id="xsp"),
+        pytest.param("crypto_pair", "crypto pair", id="crypto-pair"),
+    ],
+)
+def test_each_missing_role_stops_before_any_request_naming_it(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    missing: str,
+    role: str,
+) -> None:
+    scenario = final_gate_scenario()
+    setup = final_gate_setup(APPROVE)
+
+    code = run(
+        dataclasses.replace(scenario.arguments, **{missing: None}),
+        client=setup.client,
+        gate=setup.gate,
+        stdin=setup.stdin,
+        stdout=setup.stdout,
+        clock=setup.clock,
+    )
+
+    assert setup.stdout.getvalue().splitlines()[0] == f"stopped at account reads: missing {role}"
+    assert http.calls == []
+    assert code == STOP_EXIT
+
+
+def test_crypto_only_without_the_pair_stops_naming_it(
+    final_gate_setup: FinalGateFactory, http: HttpMock
+) -> None:
+    setup = final_gate_setup(APPROVE)
+    arguments = RunArguments(stock="PENYX", crypto_only=True)
+
+    code = run(
+        arguments,
+        client=setup.client,
+        gate=setup.gate,
+        stdin=setup.stdin,
+        stdout=setup.stdout,
+        clock=setup.clock,
+    )
+
+    assert setup.stdout.getvalue().splitlines() == ["stopped at account reads: missing crypto pair"]
+    assert http.calls == []
+    assert code == STOP_EXIT
+
+
+# The full runs.
+
+FULL_RUN_APPROVALS = 8 + 4 + 1 + 1 + 1
+"""The full run's screens: the resting orders, the round trips' buys and sells, #90, the
+deposit and R-7."""
+_FILLED_BY_TRIP = {"penny round trip": "1.00000000", "fractional round trip": "0.004709"}
+
+
+def full_run(
+    setup_factory: FinalGateFactory,
+    scenario_factory: FinalGateScenarioFactory,
+    **overrides: Any,
+) -> Ran:
+    """A cash account, no crypto account, every order accepted, the deposit's link usable."""
+    return start(
+        setup_factory,
+        scenario_factory,
+        APPROVE * FULL_RUN_APPROVALS,
+        crypto_only=False,
+        accounts=with_gate(type="cash"),
+        bank_links=[FINAL_GATE_BANK_LINK],
+        **overrides,
+    )
+
+
+def expected_full_run() -> list[str]:
+    outcomes = {
+        "account reads": f"cash, {sum(GATE.day_trades or ())} day trades",
+        "penny round trip": "filled",
+        "fractional round trip": "filled",
+        NINETY: "raised before sending",
+        LIMIT: PARKED,
+        TRIP: PARKED,
+        "R-50 product order": "skipped, no product step",
+        DEPOSIT: "sent, account matches",
+    }
+    return [f"{step.name}: {outcomes.get(step.name, RESTED)}" for step in STEPS]
+
+
+def test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = full_run(final_gate_setup, final_gate_scenario)
+
+    assert ran.outside == expected_full_run()
+    assert ran.code == 0
+    assert ran.setup.stdin.read() == ""
+    # One order request per order, one cancel per resting order, one deposit, nothing else
+    for key in (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS):
+        assert len(placed(http, key)) == 1, key
+    resting_ids = [ran.scenario.order_ids[key] for key in FINAL_GATE_RESTING_KEYS]
+    assert sorted(url.split("/")[-3] for url in cancels(http)) == sorted(resting_ids)
+    deposits = [r for r in non_gets(http) if str(r.url) == FINAL_GATE_TRANSFERS]
+    assert len(deposits) == 1
+    orders = len(FINAL_GATE_RESTING_KEYS) + len(FINAL_GATE_TRIP_KEYS)
+    assert len(non_gets(http)) == orders + len(FINAL_GATE_RESTING_KEYS) + 1
+    assert crypto_orders(http) == []
+    # Each round trip's sell is exactly its buy's filled quantity
+    for trip, filled in _FILLED_BY_TRIP.items():
+        (sell,) = placed(http, f"{trip} sell")
+        assert Decimal(sell["quantity"]) == Decimal(filled), trip
+
+
+def test_the_full_run_with_r7_rejected_ends_on_r7s_result_and_reason_line(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = full_run(final_gate_setup, final_gate_scenario, answers={R7: refusal()})
+
+    assert ran.outside[-2:] == [f"{R7}: rejected, RequestRefusedError, status 400", masked_reason()]
+    assert ran.outside[:-2] == expected_full_run()[:-1]
+    assert ran.outcome(DEPOSIT) == "sent, account matches"
+    assert ran.code == 0
+    # R-7's one order request is the last request of the run
+    assert len(placed(http, R7)) == 1
+    last = http.calls[-1].request
+    assert str(last.url).split("?", 1)[0] == OPTION_ORDERS_URL
+    assert final_gate_order_key(str(last.url), json.loads(last.content)) == R7
+
+
+# Planted values.
+
+PLANTED_RUNS = [
+    pytest.param({}, id="90-raised"),
+    pytest.param({"crypto_account": True}, id="crypto-account"),
+    pytest.param({"crypto_account": True, "answers": {LIMIT: refusal()}}, id="crypto-rejection"),
+    pytest.param({"crypto_only": False, "typed": APPROVE * 20}, id="full-run"),
+    pytest.param(
+        {"crypto_only": False, "typed": APPROVE * 20, "answers": {R7: refusal()}},
+        id="full-run-r7-rejected",
+    ),
+]
+
+
+@pytest.mark.parametrize("overrides", PLANTED_RUNS)
+def test_no_planted_value_appears_outside_the_screens_and_the_reason_line(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    overrides: dict[str, Any],
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        accounts=with_gate(type="cash"),
+        bank_links=[FINAL_GATE_BANK_LINK],
+        **overrides,
+    )
+
+    reasons = [line for line in ran.outside if line.startswith(REASON_PREFIX)]
+    plain = [line for line in ran.outside if not line.startswith(REASON_PREFIX)]
+    planted: Sequence[str] = ran.scenario.planted
+    for value in planted:
+        assert not any(value in line for line in plain), value
+    for value in (*FINAL_GATE_CRYPTO_QUOTE, FAR_PRICE, NINETY_MOST, TRIP_MOST, CRYPTO_FILLED):
+        assert not any(value in line for line in plain), value
+    assert not any(FINAL_GATE_REASON in line for line in plain)
+    assert all(FINAL_GATE_REASON in line for line in reasons)
+    everything = ran.setup.stdout.getvalue()
+    for phrase in ("Robinhood refused", "planted", "Traceback"):
+        assert phrase not in everything
+    for account in ran.scenario.accounts:
+        assert account.number not in everything
+        if account.cash and account.unsettled_funds:
+            settled = Decimal(account.cash) - Decimal(account.unsettled_funds)
+            assert str(settled) not in everything, settled

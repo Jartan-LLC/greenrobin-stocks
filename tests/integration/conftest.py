@@ -223,8 +223,13 @@ FINAL_GATE_TRIP_KEYS = (
     "fractional round trip buy",
     "fractional round trip sell",
 )
+FINAL_GATE_CRYPTO_KEYS = ("crypto limit buy", "crypto round trip buy", "crypto round trip sell")
 _FINAL_GATE_OPTION_KEYS = {"equity option limit buy", "R-7 XSP buy limit"}
-_FINAL_GATE_FILLED = {"penny round trip": "1.00000000", "fractional round trip": "0.004709"}
+_FINAL_GATE_FILLED = {
+    "penny round trip": "1.00000000",
+    "fractional round trip": "0.004709",
+    "crypto round trip": "12.02",
+}
 
 _FINAL_GATE_QUOTES: dict[str, tuple[str | None, str | None]] = {
     FINAL_GATE_STOCK: ("0.4268", "0.4392"),
@@ -249,6 +254,18 @@ FINAL_GATE_BANK_LINK: Mapping[str, object] = {
 """One usable bank link, linked to an account other than the gate account."""
 FINAL_GATE_TRANSFER_ID = "0c000001-0000-4000-8000-0000000000c1"
 FINAL_GATE_TRANSFER_STATE = "pending-qx3"
+
+_FINAL_GATE_NUMMUS = "https://nummus.robinhood.com"
+FINAL_GATE_CRYPTO_ORDERS = f"{_FINAL_GATE_NUMMUS}/orders/"
+FINAL_GATE_CRYPTO_PAIR = "QDOGX"
+FINAL_GATE_CRYPTO_PAIR_ID = "0a000001-0000-4000-8000-0000000000a1"
+FINAL_GATE_CRYPTO_ACCOUNT_ID = "0a000002-0000-4000-8000-0000000000a2"
+FINAL_GATE_CRYPTO_QUOTE = ("0.081734", "0.083196")
+"""The pair's bid and ask a test registers to price the crypto orders."""
+FINAL_GATE_CRYPTO_SMALLEST = "12.47"
+"""The pair's smallest order, the quantity of #90's call and of the crypto limit buy."""
+FINAL_GATE_CRYPTO_PRICE_INCREMENT = "0.000001"
+FINAL_GATE_CRYPTO_QUANTITY_STEP = "0.01"
 
 
 def _final_gate_id(prefix: str, index: int) -> str:
@@ -299,6 +316,9 @@ class FinalGateScenarioFactory(Protocol):
         cancels: Mapping[str, FinalGateAnswer] | None = None,
         bank_links: Sequence[Mapping[str, object]] | FinalGateRefusal = (),
         deposit_reply: FinalGateDepositReply | None = None,
+        crypto_account: bool | FinalGateRefusal = False,
+        crypto_quote: tuple[str | None, str | None] | FinalGateRefusal = (None, None),
+        crypto_pair: Mapping[str, object] | None = None,
     ) -> FinalGateScenario:
         """Register the scenario."""
         ...
@@ -324,7 +344,15 @@ def final_gate_order_key(url: str, body: Mapping[str, Any]) -> str:
     """
     if url.split("?", 1)[0] == _FINAL_GATE_OPTION_ORDERS:
         return _final_gate_option_key(body)
+    if url.split("?", 1)[0] == FINAL_GATE_CRYPTO_ORDERS:
+        return _final_gate_crypto_key(body)
     return _final_gate_stock_key(body)
+
+
+def _final_gate_crypto_key(body: Mapping[str, Any]) -> str:
+    if body.get("side") == "sell":
+        return "crypto round trip sell"
+    return "crypto limit buy" if body.get("type") == "limit" else "crypto round trip buy"
 
 
 def _final_gate_option_key(body: Mapping[str, Any]) -> str:
@@ -588,6 +616,41 @@ def _final_gate_deposit(
     return [*link_values, FINAL_GATE_TRANSFER_ID, FINAL_GATE_TRANSFER_STATE]
 
 
+def _final_gate_crypto(
+    http: HttpMock,
+    *,
+    crypto_account: bool | FinalGateRefusal,
+    crypto_quote: tuple[str | None, str | None] | FinalGateRefusal,
+    crypto_pair: Mapping[str, object],
+) -> list[str]:
+    account = {"id": FINAL_GATE_CRYPTO_ACCOUNT_ID, "status": "active"}
+    accounts = (
+        crypto_account
+        if isinstance(crypto_account, FinalGateRefusal)
+        else {"results": [account] if crypto_account else [], "next": None}
+    )
+    _final_gate_reply(http, "GET", f"{_FINAL_GATE_NUMMUS}/accounts/", accounts)
+    pair = {
+        "id": FINAL_GATE_CRYPTO_PAIR_ID,
+        "symbol": f"{FINAL_GATE_CRYPTO_PAIR}-USD",
+        "asset_currency": {"code": FINAL_GATE_CRYPTO_PAIR},
+        "min_order_price_increment": FINAL_GATE_CRYPTO_PRICE_INCREMENT,
+        "min_order_quantity_increment": FINAL_GATE_CRYPTO_QUANTITY_STEP,
+        "min_order_size": FINAL_GATE_CRYPTO_SMALLEST,
+        **crypto_pair,
+    }
+    http.get(f"{_FINAL_GATE_NUMMUS}/currency_pairs/", json={"results": [pair], "next": None})
+    quote_url = f"{API}/marketdata/forex/quotes/{FINAL_GATE_CRYPTO_PAIR_ID}/"
+    planted = [FINAL_GATE_CRYPTO_ACCOUNT_ID, FINAL_GATE_CRYPTO_PAIR_ID, FINAL_GATE_CRYPTO_SMALLEST]
+    if isinstance(crypto_quote, FinalGateRefusal):
+        _final_gate_reply(http, "GET", quote_url, crypto_quote)
+        return planted
+    bid, ask = crypto_quote
+    quote = {"id": FINAL_GATE_CRYPTO_PAIR_ID, "bid_price": bid, "ask_price": ask}
+    http.get(quote_url, json=quote)
+    return [*planted, *(value for value in (bid, ask) if value)]
+
+
 def _final_gate_orders(
     http: HttpMock,
     answers_by_key: dict[str, object],
@@ -598,26 +661,31 @@ def _final_gate_orders(
 ) -> dict[str, str]:
     order_ids: dict[str, str] = {}
     answers_by_key.clear()
-    for index, key in enumerate((*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS), 1):
+    keys = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *FINAL_GATE_CRYPTO_KEYS)
+    for index, key in enumerate(keys, 1):
         order_id = _final_gate_id("0d", index)
         order_ids[key] = order_id
         is_option = key in _FINAL_GATE_OPTION_KEYS
         filled_field = "processed_quantity" if is_option else "cumulative_quantity"
-        orders_url = _FINAL_GATE_OPTION_ORDERS if is_option else _FINAL_GATE_ORDERS
+        if key in FINAL_GATE_CRYPTO_KEYS:
+            orders_url = FINAL_GATE_CRYPTO_ORDERS
+        else:
+            orders_url = _FINAL_GATE_OPTION_ORDERS if is_option else _FINAL_GATE_ORDERS
         answer = answers.get(key, {})
         answers_by_key[key] = (
             {"id": order_id, "state": "queued", filled_field: "0", **answer}
             if isinstance(answer, Mapping)
             else answer
         )
-        if key in FINAL_GATE_TRIP_KEYS:
+        resting = key in FINAL_GATE_RESTING_KEYS or key == FINAL_GATE_CRYPTO_KEYS[0]
+        if resting:
+            default_reread = {"state": "cancelled", filled_field: "0"}
+        else:
             filled = _FINAL_GATE_FILLED[key.rsplit(" ", 1)[0]]
             default_reread = {"state": "filled", filled_field: filled}
-        else:
-            default_reread = {"state": "cancelled", filled_field: "0"}
         for reread in rereads.get(key, [default_reread]):
             http.get(f"{orders_url}{order_id}/", json={"id": order_id, **reread})
-        if key in FINAL_GATE_RESTING_KEYS:
+        if resting:
             cancel = cancels.get(key, {})
             _final_gate_reply(http, "POST", f"{orders_url}{order_id}/cancel/", cancel)
     return order_ids
@@ -637,7 +705,11 @@ def final_gate_scenario(
     the steps before it did; the request is still recorded in ``http.calls``. The linked-bank
     listing is ``bank_links``, empty by default, so a run skips the deposit unless a test
     lists a link; the deposit's answer is a record whose ``account_id`` is the gate account's
-    number, unless ``deposit_reply`` replaces it.
+    number, unless ``deposit_reply`` replaces it. The login has no crypto account and the
+    crypto pair's quote no bid or ask, so a run's #90 check skips with no screen, unless
+    ``crypto_account`` or ``crypto_quote`` says otherwise; ``crypto_pair`` changes the pair's
+    fields, and a crypto order's answers, re-reads and cancel are keyed by
+    ``FINAL_GATE_CRYPTO_KEYS``.
     """
     answers_by_key: dict[str, object] = {}
     handle = http.handle
@@ -645,7 +717,8 @@ def final_gate_scenario(
     def dispatch(request: httpx2.Request) -> httpx2.Response:
         request.read()
         url = str(request.url).split("?", 1)[0]
-        if request.method == "POST" and url in {_FINAL_GATE_ORDERS, _FINAL_GATE_OPTION_ORDERS}:
+        order_urls = {_FINAL_GATE_ORDERS, _FINAL_GATE_OPTION_ORDERS, FINAL_GATE_CRYPTO_ORDERS}
+        if request.method == "POST" and url in order_urls:
             body = cast("Mapping[str, Any]", json.loads(request.content))
             key = final_gate_order_key(url, body)
             _final_gate_reply(http, "POST", url, answers_by_key[key])
@@ -673,6 +746,9 @@ def final_gate_scenario(
         cancels: Mapping[str, FinalGateAnswer] | None = None,
         bank_links: Sequence[Mapping[str, object]] | FinalGateRefusal = (),
         deposit_reply: FinalGateDepositReply | None = None,
+        crypto_account: bool | FinalGateRefusal = False,
+        crypto_quote: tuple[str | None, str | None] | FinalGateRefusal = (None, None),
+        crypto_pair: Mapping[str, object] | None = None,
     ) -> FinalGateScenario:
         listed = tuple(accounts)
         symbol_quotes = {**_FINAL_GATE_QUOTES, **(quotes or {})}
@@ -708,11 +784,18 @@ def final_gate_scenario(
         planted += _final_gate_deposit(
             http, gate_number, bank_links=bank_links, deposit_reply=deposit_reply
         )
+        planted += _final_gate_crypto(
+            http,
+            crypto_account=crypto_account,
+            crypto_quote=crypto_quote,
+            crypto_pair=crypto_pair or {},
+        )
         arguments = RunArguments(
             stock=FINAL_GATE_STOCK,
             fractional_stock=FINAL_GATE_FRACTIONAL,
             option_id=FINAL_GATE_OPTION_ID,
             xsp_option_id=FINAL_GATE_XSP_ID,
+            crypto_pair=FINAL_GATE_CRYPTO_PAIR,
         )
         planted += order_ids.values()
         return FinalGateScenario(arguments, listed, order_ids, instrument_ids, tuple(planted))
