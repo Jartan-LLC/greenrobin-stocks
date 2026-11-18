@@ -1,0 +1,253 @@
+"""Tests that the unit suite's coverage floor is defined once and applied by `make test` and CI.
+
+The floor (#68) is ``COVERAGE_FLOOR`` in the Makefile. ``make test`` applies it with
+``--cov-fail-under=$(COVERAGE_FLOOR)``, and CI's ``test`` job runs ``make test`` on its
+Python 3.11 and 3.14 legs. A second definition, a literal value beside it or a leg that
+skips ``make test`` would let the suite pass below the floor. The planted cases edit a
+copy of the real files, so they keep holding as later changes extend them.
+"""
+
+import re
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+import workflow_text
+from workflow_text import job_block, workflow_lines
+
+pytestmark = pytest.mark.unit
+
+MAKEFILE = Path(__file__).resolve().parents[2] / "Makefile"
+FLOOR = "COVERAGE_FLOOR"
+FLOOR_REF = f"$({FLOOR})"
+FLOOR_ARG = f"--cov-fail-under={FLOOR_REF}"
+NOT_APPLIED = f"make test's pytest command does not apply {FLOOR_ARG}"
+LEGS = ("3.11", "3.14")
+MAKE_TEST = "run: make test"
+
+# A variable assignment, optionally target-specific (`test: NAME := value`).
+_ASSIGNMENT = re.compile(
+    r"^(?P<target>[^:#=\t]+:\s*)?(?:(?:export|override)\s+)*"
+    r"(?P<name>[A-Za-z_][\w.-]*)\s*(?P<op>::=|:=|\?=|\+=|!=|=)\s*(?P<value>.*)$"
+)
+_REFERENCE = re.compile(r"\$[({]([A-Za-z_][\w.-]*)[)}]")
+_STRAY_FLOOR = re.compile(rf"--cov-fail-under(?!={re.escape(FLOOR_REF)})")
+_MATRIX = re.compile(r"^ +python-version: \[(?P<legs>.*)\]$")
+
+
+def logical_lines(makefile: str) -> list[str]:
+    """Return the Makefile's lines with each backslash continuation joined to its line."""
+    lines: list[str] = []
+    pending = ""
+    for line in makefile.splitlines():
+        if line.endswith("\\"):
+            pending += line[:-1] + " "
+            continue
+        lines.append(pending + line)
+        pending = ""
+    return [*lines, pending] if pending else lines
+
+
+def assignments(makefile: str) -> list[re.Match[str]]:
+    """Return the Makefile's variable assignments, recipe and comment lines left out."""
+    found = (_ASSIGNMENT.match(line) for line in logical_lines(makefile) if line[:1] != "\t")
+    return [match for match in found if match]
+
+
+def expand(text: str, makefile: str) -> str:
+    """Expand the Makefile's own variables in ``text``, leaving ``$(COVERAGE_FLOOR)`` as written."""
+    values: dict[str, str] = {}
+    for match in assignments(makefile):
+        if not match["target"]:
+            name, value = match["name"], match["value"]
+            values[name] = f"{values.get(name, '')} {value}" if match["op"] == "+=" else value
+
+    def substitute(reference: re.Match[str]) -> str:
+        name = reference[1]
+        return reference[0] if name == FLOOR else values.get(name, reference[0])
+
+    # Bounded, so a variable that refers to itself can't loop.
+    for _ in range(len(values) + 1):
+        expanded = _REFERENCE.sub(substitute, text)
+        if expanded == text:
+            break
+        text = expanded
+    return text
+
+
+def recipe(makefile: str, target: str) -> list[str]:
+    """Return a target's recipe lines, its comment lines left out."""
+    lines = logical_lines(makefile)
+    header = re.compile(rf"^{re.escape(target)}\s*:(?!=)")
+    start = next(i for i, line in enumerate(lines) if header.match(line))
+    body: list[str] = []
+    for line in lines[start + 1 :]:
+        if not line.startswith("\t"):
+            break
+        if not line.strip().startswith("#"):
+            body.append(line)
+    return body
+
+
+def stray_floors(text: str, source: str) -> list[str]:
+    """Name each ``--cov-fail-under`` in ``text`` that doesn't apply ``$(COVERAGE_FLOOR)``."""
+    return [f"{source}: {line.strip()}" for line in text.splitlines() if _STRAY_FLOOR.search(line)]
+
+
+def makefile_problems(makefile: str) -> list[str]:
+    """Return what keeps the Makefile from defining the floor once and applying it in make test."""
+    problems: list[str] = []
+    floors = [match for match in assignments(makefile) if match["name"] == FLOOR]
+    if len(floors) != 1:
+        problems.append(f"{FLOOR} is assigned {len(floors)} times")
+    commands = [line for line in recipe(makefile, "test") if "pytest" in line]
+    if not commands or any(FLOOR_ARG not in expand(line, makefile) for line in commands):
+        problems.append(NOT_APPLIED)
+    return problems + stray_floors(makefile, "Makefile")
+
+
+def job_steps(block: list[str]) -> list[list[str]]:
+    """Split a job block's ``steps:`` into one list of lines per step."""
+    steps: list[list[str]] = []
+    for line in block[block.index("    steps:") + 1 :]:
+        if line.startswith("      - "):
+            steps.append([line])
+        elif steps:
+            steps[-1].append(line)
+    return steps
+
+
+def ci_problems() -> list[str]:
+    """Return what keeps ci.yml's test job from running make test on its 3.11 and 3.14 legs."""
+    problems = stray_floors("\n".join(workflow_lines("ci.yml")), "ci.yml")
+    block = job_block("ci.yml", "test")
+    matrix = next((match for line in block if (match := _MATRIX.match(line))), None)
+    legs: set[str] = (
+        {leg.strip().strip("\"'") for leg in matrix["legs"].split(",")} if matrix else set()
+    )
+    problems += [
+        f"the test job's matrix has no Python {leg} leg" for leg in LEGS if leg not in legs
+    ]
+    runs = [
+        step for step in job_steps(block) if any(line.strip(" -") == MAKE_TEST for line in step)
+    ]
+    if not runs:
+        problems.append("the test job runs no make test step")
+    elif all(any(line.startswith("        if:") for line in step) for step in runs):
+        problems.append("the test job's make test step runs only under a condition")
+    return problems
+
+
+@pytest.fixture(scope="module")
+def makefile() -> str:
+    return MAKEFILE.read_text(encoding="utf-8")
+
+
+def test_makefile_defines_and_applies_the_floor_once(makefile: str) -> None:
+    assert makefile_problems(makefile) == []
+
+
+def test_ci_runs_make_test_on_both_legs() -> None:
+    assert ci_problems() == []
+
+
+def replaced(text: str, old: str, new: str) -> str:
+    """Return ``text`` with ``old`` replaced, failing if the real file no longer holds it."""
+    assert old in text, f"planted case needs {old!r} in the real file"
+    return text.replace(old, new)
+
+
+def floor_line(makefile: str) -> str:
+    (match,) = (match for match in assignments(makefile) if match["name"] == FLOOR)
+    return match[0]
+
+
+def test_flags_the_floor_assigned_twice(makefile: str) -> None:
+    planted = f"{makefile}\n{FLOOR} := 80\n"
+    assert makefile_problems(planted) == [f"{FLOOR} is assigned 2 times"]
+
+
+def test_flags_a_target_specific_floor(makefile: str) -> None:
+    planted = f"{makefile}\ntest: {FLOOR} := 0\n"
+    assert makefile_problems(planted) == [f"{FLOOR} is assigned 2 times"]
+
+
+def test_flags_the_floor_not_assigned(makefile: str) -> None:
+    planted = replaced(makefile, floor_line(makefile) + "\n", "")
+    assert makefile_problems(planted) == [f"{FLOOR} is assigned 0 times"]
+
+
+def test_flags_the_carrying_variable_losing_the_argument(makefile: str) -> None:
+    planted = replaced(makefile, FLOOR_ARG, "--cov")
+    assert makefile_problems(planted) == [NOT_APPLIED]
+
+
+def test_flags_make_test_no_longer_reaching_the_argument(makefile: str) -> None:
+    (command,) = (line for line in recipe(makefile, "test") if "pytest" in line)
+    planted = replaced(makefile, command, re.sub(r"\$\(\w+\)", "--cov", command))
+    assert makefile_problems(planted) == [NOT_APPLIED]
+
+
+def test_flags_a_second_pytest_command_without_the_argument(makefile: str) -> None:
+    planted = re.sub(
+        r"^(test\s*:.*)$", "\\1\n\tpytest -m unit", makefile, count=1, flags=re.MULTILINE
+    )
+    assert planted != makefile
+    assert makefile_problems(planted) == [NOT_APPLIED]
+
+
+def test_accepts_the_argument_written_directly(makefile: str) -> None:
+    (command,) = (line for line in recipe(makefile, "test") if "pytest" in line)
+    planted = replaced(makefile, command, f'\tpytest -m "not integration" {FLOOR_ARG}')
+    assert makefile_problems(planted) == []
+
+
+@pytest.mark.parametrize("argument", ["--cov-fail-under=90", "--cov-fail-under 90"])
+def test_flags_a_literal_value_in_the_makefile(makefile: str, argument: str) -> None:
+    planted = f"{makefile}\nSLOW_ARGS = {argument}\n"
+    assert makefile_problems(planted) == [f"Makefile: SLOW_ARGS = {argument}"]
+
+
+@pytest.fixture
+def plant_ci(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
+    """Point ``workflow_text`` at a copy of ci.yml; return a function that edits its test job.
+
+    The function replaces the test job's line whose stripped text is ``old`` with ``new``.
+    """
+    copy = tmp_path / "ci.yml"
+    copy.write_text((workflow_text.WORKFLOWS / "ci.yml").read_text(encoding="utf-8"), "utf-8")
+    monkeypatch.setattr(workflow_text, "WORKFLOWS", tmp_path)
+
+    def plant(old: str, *new: str) -> None:
+        lines = workflow_lines("ci.yml")
+        start = lines.index("  test:", lines.index("jobs:"))
+        end = start + len(job_block("ci.yml", "test"))
+        at = next(i for i in range(start, end) if lines[i].strip() == old)
+        copy.write_text("\n".join([*lines[:at], *new, *lines[at + 1 :]]) + "\n", "utf-8")
+
+    return plant
+
+
+@pytest.mark.parametrize("dropped", LEGS)
+def test_flags_a_dropped_leg(plant_ci: Callable[..., None], dropped: str) -> None:
+    matrix = next(line for line in job_block("ci.yml", "test") if _MATRIX.match(line))
+    kept = ", ".join(f'"{leg}"' for leg in LEGS if leg != dropped)
+    plant_ci(matrix.strip(), f"        python-version: [{kept}]")
+    assert ci_problems() == [f"the test job's matrix has no Python {dropped} leg"]
+
+
+def test_flags_the_test_job_no_longer_running_make_test(plant_ci: Callable[..., None]) -> None:
+    plant_ci(f"- {MAKE_TEST}", '      - run: pytest -m "not integration"')
+    assert ci_problems() == ["the test job runs no make test step"]
+
+
+def test_flags_make_test_on_one_leg_only(plant_ci: Callable[..., None]) -> None:
+    condition = "        if: matrix.python-version == '3.14'"
+    plant_ci(f"- {MAKE_TEST}", f"      - {MAKE_TEST}", condition)
+    assert ci_problems() == ["the test job's make test step runs only under a condition"]
+
+
+def test_flags_a_literal_value_in_the_workflow(plant_ci: Callable[..., None]) -> None:
+    step = "      - run: pytest --cov --cov-fail-under=90"
+    plant_ci(f"- {MAKE_TEST}", f"      - {MAKE_TEST}", step)
+    assert ci_problems() == [f"ci.yml: {step.strip()}"]
