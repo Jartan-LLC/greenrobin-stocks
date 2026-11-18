@@ -1,9 +1,9 @@
 """The final-gate tool's step table: every step it runs, in the order it runs them.
 
 Each step's name is the one its step line uses and the run-sheet lists. The account reads
-come first; then the resting stock orders, R-6's tax-lot sell, the equity option and the
-stock round trips; R-7's XSP buy limit is last, so its expected rejection costs no other
-order. A step's session is the market session its order needs to rest or fill: resting stock
+come first; then the resting stock orders, R-6's tax-lot sell, the equity option, the stock
+round trips and the R-50 product orders; R-7's XSP buy limit is last, so its expected
+rejection costs no other order. A step's session is the market session its order needs to rest or fill: resting stock
 orders are good till cancelled and need none, the extended-hours limit needs the extended
 session, and the option orders and the round trips need regular hours.
 """
@@ -56,6 +56,7 @@ R6_TAX_LOT_SELL: Final = Step("R-6 tax-lot limit sell", Section.R6, Session.NONE
 EQUITY_OPTION_BUY: Final = Step("equity option limit buy", Section.OPTION, Session.REGULAR)
 PENNY_ROUND_TRIP: Final = Step("penny round trip", Section.ROUND_TRIPS, Session.REGULAR)
 FRACTIONAL_ROUND_TRIP: Final = Step("fractional round trip", Section.ROUND_TRIPS, Session.REGULAR)
+R50_PRODUCT_ORDER: Final = Step("R-50 product order", Section.PRODUCT, Session.NONE)
 R7_XSP_BUY: Final = Step("R-7 XSP buy limit", Section.R7, Session.REGULAR)
 
 STEPS: Final[tuple[Step, ...]] = (
@@ -70,6 +71,7 @@ STEPS: Final[tuple[Step, ...]] = (
     EQUITY_OPTION_BUY,
     PENNY_ROUND_TRIP,
     FRACTIONAL_ROUND_TRIP,
+    R50_PRODUCT_ORDER,
     R7_XSP_BUY,
 )
 """Every step, in run order; the run-sheet lists the same names in the same order."""

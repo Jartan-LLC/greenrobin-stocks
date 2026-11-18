@@ -13,8 +13,8 @@ this run recorded. The run prints step lines, the approval screens (through the 
 reason line after a rejection Robinhood answered, and the closing lists, by step name only.
 """
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Final, TextIO, TypeVar
 
@@ -45,6 +45,7 @@ from tests.integration.final_gate.output import (
     step_line,
     stop_lines,
 )
+from tests.integration.final_gate.products import ProductStep
 from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
     STOCK_QUANTITY_STEP,
@@ -66,6 +67,7 @@ from tests.integration.final_gate.safeguards import (
     order_state,
     session_open,
     settled_cash,
+    step_price,
     stock_price,
     stock_round_trips_allowed,
     trail_far_enough,
@@ -104,6 +106,9 @@ NO_POSITION: Final = "no held position fits"
 NO_LOT: Final = "no open lot (#73 stays proven offline)"
 R7_HELD_BACK: Final = "round trip unfinished or order open"
 XSP_SYMBOL: Final = "XSP"
+NO_PRODUCT_STEP: Final = "no product step"
+NOT_ENABLED: Final = "product not enabled"
+NO_CONTRACT: Final = "no contract named"
 
 _ONE: Final = Decimal(1)
 _ROUND_TRIPS: Final = (PENNY_ROUND_TRIP, FRACTIONAL_ROUND_TRIP)
@@ -122,6 +127,7 @@ class RunArguments:
         option_id: The equity option contract's id.
         xsp_option_id: The XSP contract's id, for R-7's order.
         account_number: The gate account's number; ``None`` for the listing's default.
+        product_contracts: The contract each R-50 product's order is placed on, by product.
     """
 
     stock: str | None = None
@@ -129,6 +135,7 @@ class RunArguments:
     option_id: str | None = None
     xsp_option_id: str | None = None
     account_number: str | None = None
+    product_contracts: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
 def run(  # noqa: PLR0913 -- the core takes every collaborator (parent AD-5)
@@ -139,6 +146,7 @@ def run(  # noqa: PLR0913 -- the core takes every collaborator (parent AD-5)
     stdin: TextIO,
     stdout: TextIO,
     clock: Clock,
+    product_steps: Sequence[ProductStep] = (),
 ) -> int:
     """Run the final gate's steps on ``client``, every non-GET request through ``gate``.
 
@@ -149,12 +157,21 @@ def run(  # noqa: PLR0913 -- the core takes every collaborator (parent AD-5)
         stdin: The owner's input; the run stops at its first order unless it is a terminal.
         stdout: Where the step lines and the closing lists go.
         clock: The clock every wait reads and advances.
+        product_steps: The R-50 product steps to run; the run never collects them itself.
 
     Returns:
         0 when the run went through, R-7's rejection included; :data:`STOP_EXIT` when it
         stopped, or ended with a round trip unfinished.
     """
-    return _Run(arguments, client=client, gate=gate, stdin=stdin, stdout=stdout, clock=clock).run()
+    return _Run(
+        arguments,
+        client=client,
+        gate=gate,
+        stdin=stdin,
+        stdout=stdout,
+        clock=clock,
+        product_steps=product_steps,
+    ).run()
 
 
 class _Skip(Exception):  # noqa: N818 -- a refusal by the tool, caught in the run
@@ -203,6 +220,10 @@ def _state(order: _Order) -> OrderState:
     return order_state(order.state, _filled_quantity(order))
 
 
+def _same(state: OrderState) -> OrderState:
+    return state
+
+
 class _Run:
     def __init__(  # noqa: PLR0913 -- run's collaborators, held for its steps
         self,
@@ -213,8 +234,10 @@ class _Run:
         stdin: TextIO,
         stdout: TextIO,
         clock: Clock,
+        product_steps: Sequence[ProductStep],
     ) -> None:
         self._arguments = arguments
+        self._product_steps = tuple(product_steps)
         self._client = client
         self._gate = gate
         self._stdin = stdin
@@ -269,15 +292,23 @@ class _Run:
         for step in STEPS:
             if step.section is Section.READS:
                 continue
-            try:
-                outcome = self._runners[step](step)
-            except _Skip as skip:
-                outcome = skipped(skip.reason)
-            except _Declined:
-                outcome = DECLINED
-            except _SectionEnd:
+            if step.section is Section.PRODUCT:
+                self._run_products(step)
+            elif not self._run_step(step, self._runners[step]):
                 return
-            self._write([step_line(step.name, outcome)])
+
+    def _run_step(self, step: Step, runner: Callable[[Step], str]) -> bool:
+        """Run one step and write its line; ``False`` when the order section ended."""
+        try:
+            outcome = runner(step)
+        except _Skip as skip:
+            outcome = skipped(skip.reason)
+        except _Declined:
+            outcome = DECLINED
+        except _SectionEnd:
+            return False
+        self._write([step_line(step.name, outcome)])
+        return True
 
     def _write(self, lines: Sequence[str]) -> None:
         self._stdout.write("".join(f"{line}\n" for line in lines))
@@ -432,10 +463,23 @@ class _Run:
         *,
         rejection_is_result: bool = False,
     ) -> _Order:
+        order = self._send(step, screen, place, rejection_is_result=rejection_is_result)
+        if order.id is None:
+            raise _Stop(step.name, "order answer without an id")
+        return order
+
+    def _send(
+        self,
+        step: Step,
+        screen: Screen,
+        place: Callable[[], _T],
+        *,
+        rejection_is_result: bool = False,
+    ) -> _T:
         self._check_terminal(step)
         try:
             with self._gate.armed(screen):
-                order = place()
+                answer = place()
         except Declined:
             raise _Declined from None
         except FullLoginRequiredError:
@@ -448,9 +492,7 @@ class _Run:
         except Exception as exc:
             raise self._failed(step, exc, possibly_open=_no_answer(exc)) from None
         self._open(step)
-        if order.id is None:
-            raise _Stop(step.name, "order answer without an id")
-        return order
+        return answer
 
     def _write_rejection(self, step: Step, exc: BaseException) -> None:
         reason = reason_line(exc, self._number)
@@ -494,31 +536,51 @@ class _Run:
         if state is not OrderState.OPEN:
             raise self._surprise(step, state)
         order_id = self._required(order.id)
+        return self._cancel(
+            step,
+            order_id,
+            lambda: kind.cancel(order_id),
+            lambda: self._wait_for(step, order_id, kind, OrderState.CANCELLED, CANCEL_WAIT_SECONDS),
+        )
+
+    def _cancel(
+        self, step: Step, order_id: str, cancel: Callable[[], object], confirm: Callable[[], object]
+    ) -> str:
         try:
             with self._gate.cancelling(order_id):
-                kind.cancel(order_id)
+                cancel()
         except FullLoginRequiredError:
             raise
         except Exception as exc:
             raise self._failed(step, exc, possibly_open=True) from None
-        self._wait_for(step, order_id, kind, OrderState.CANCELLED, CANCEL_WAIT_SECONDS)
+        confirm()
         self._closed(step)
         return RESTED
 
     def _wait_for(
         self, step: Step, order_id: str, kind: _OrderKind, wanted: OrderState, seconds: int
     ) -> _Order:
+        return self._await(step, lambda: kind.reread(order_id), _state, wanted, seconds)
+
+    def _await(
+        self,
+        step: Step,
+        read: Callable[[], _T],
+        state_of: Callable[[_T], OrderState],
+        wanted: OrderState,
+        seconds: int,
+    ) -> _T:
         deadline = self._clock.now() + seconds
         while True:
             try:
-                order = kind.reread(order_id)
+                answer = read()
             except FullLoginRequiredError:
                 raise
             except Exception as exc:
                 raise _Stop(step.name, _cause(exc)) from None
-            state = _state(order)
+            state = state_of(answer)
             if state is wanted:
-                return order
+                return answer
             waiting = state is OrderState.OPEN or (
                 wanted is OrderState.FILLED and state is OrderState.PARTLY_FILLED
             )
@@ -671,6 +733,57 @@ class _Run:
             ),
             self._option_orders,
             rejection_is_result=rejection_is_result,
+        )
+
+    # The R-50 product orders.
+
+    def _run_products(self, step: Step) -> None:
+        if not self._product_steps:
+            self._write([step_line(step.name, skipped(NO_PRODUCT_STEP))])
+            return
+        for product in self._product_steps:
+            row = Step(f"{step.name} ({product.product})", step.section, step.session)
+            self._run_step(row, lambda row, product=product: self._product_order(row, product))
+
+    def _product_order(self, step: Step, product: ProductStep) -> str:
+        client = self._client
+        # An account read that fails can't show the product enabled (R-50 item 2).
+        if self._read(lambda: product.account(client), NOT_ENABLED) is None:
+            raise _Skip(NOT_ENABLED)
+        contract = self._arguments.product_contracts.get(product.product)
+        if contract is None:
+            raise _Skip(NO_CONTRACT)
+        found = self._read(lambda: product.quote(client, contract), NO_QUOTE)
+        if found.tick is None or found.tick <= 0:
+            raise _Skip(NO_QUOTE)
+        quote = Quote(found.bid, found.ask)
+        price = step_price(PriceSide.BELOW, quote, found.tick)
+        if isinstance(price, str):
+            raise _Skip(price)
+        self._check_far(PriceSide.BELOW, price, quote)
+        quantity = self._read(lambda: product.smallest_quantity(client, contract), NO_QUOTE)
+        most = product.most_cost(price, quantity)
+        self._check_cash(most)
+        screen = self._screen(step, most, cancel_at_once=True)
+        order_id = self._send(
+            step,
+            screen,
+            lambda: product.place_buy_limit(client, contract, quantity, price, self._number),
+        )
+        if not order_id:
+            raise _Stop(step.name, "order answer without an id")
+
+        def reread() -> OrderState:
+            return product.order_state(client, order_id)
+
+        state = self._stopping(step.name, reread)
+        if state is not OrderState.OPEN:
+            raise self._surprise(step, state)
+        return self._cancel(
+            step,
+            order_id,
+            lambda: product.cancel(client, order_id),
+            lambda: self._await(step, reread, _same, OrderState.CANCELLED, CANCEL_WAIT_SECONDS),
         )
 
     # The stock round trips.
