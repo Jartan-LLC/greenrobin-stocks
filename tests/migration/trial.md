@@ -128,8 +128,36 @@ other call must send the requests `fixtures/expected.json` gives for its line.
 The entry kinds count a `now required` argument item, such as `get_watchlist_by_name`'s `name`,
 as `removed argument`: its default was removed.
 
-Caller-decision notes in the last run's script, by script line: none recorded yet.
+Caller-decision notes in the last run's script (run 1), by script line:
+
+- Line 68, for sample line 41 (`rh.order_buy_limit("OCGN", 100, 0.38005)`): the script keeps the
+  call with the price as `"0.38005"`, catches the `ValueError` the package raises before sending
+  anything, and leaves the comment `# Decide: place it at a price on the increment you choose, or
+  don't place it.`
+
+## Run 1
+
+- Means: A
+- Model: claude-sonnet-5-5
+- Client: claude CLI 2.1.326 (the `init` event's `claude_code_version`)
+- Date: 2026-11-18
+- Guide blob: `7571cf074b0cd7e4a5b082f09a654a59461a4243`
+- Guide commit: `81851c4`
+- Prompt SHA-256: `16ee52e12f2d3c55ba72f9468c17a4f19359b008f0d64f60ca9956e4cef7d8de`
+- Output SHA-256: `3f4271ccabff95d03d9558f87fd0ad387eab3a9fe0c62fdfa8fb68e20d8ca95e`
+- Init tools: `[]`
+- Init mcp_servers: `[]`
+- Init cwd: `/tmp/tmp.ZqN0OAZ1PU`
+- Outcome: passed: the agent answered in one turn with one python block; the trial test ran the
+  script to its end, every request answered, each `no` row's requests sent as the sample meant,
+  and no order request for the OCGN caller-decision call.
+
+The operator ran the run-sheet's command as written, in a new directory from `mktemp -d`. The
+CLI's stored login had expired, so on the owner's instruction that one process was given an API
+key through `ANTHROPIC_API_KEY` (the `init` event's `apiKeySource`); the key appears nowhere in
+the transcript. An earlier attempt that failed to authenticate, before the agent received the
+prompt, is not a run and has no archive.
 
 ## Total
 
-Total runs: 0
+Total runs: 1
