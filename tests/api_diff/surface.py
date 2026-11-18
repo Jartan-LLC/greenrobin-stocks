@@ -224,6 +224,11 @@ class _Text:
             return f"Unpack[{self.annotation(args[0])}]"
         if origin is typing.Union or origin is types.UnionType:
             return " | ".join(self.annotation(arg) for arg in args)
+        if origin is typing.Annotated:
+            # Before Python 3.13 typing.Annotated is a class, which the generic-class rule
+            # below would take, and its repr isn't the form's name.
+            msg = "form typing.Annotated is not listed"
+            raise _NoStableText(msg)
         if isinstance(origin, type):
             return f"{self.cls(origin)}[{', '.join(self._argument(arg) for arg in args)}]"
         if origin is not None:
