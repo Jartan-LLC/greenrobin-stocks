@@ -33,6 +33,8 @@ _ASSIGNMENT = re.compile(
 _REFERENCE = re.compile(r"\$[({]([A-Za-z_][\w.-]*)[)}]")
 _STRAY_FLOOR = re.compile(rf"--cov-fail-under(?!={re.escape(FLOOR_REF)})")
 _MATRIX = re.compile(r"^ +python-version: \[(?P<legs>.*)\]$")
+# A step's condition, as its first key (`      - if:`) or a later one (`        if:`).
+_STEP_CONDITION = re.compile(r"^(?: {6}- | {8})if:")
 
 
 def logical_lines(makefile: str) -> list[str]:
@@ -128,12 +130,15 @@ def ci_problems() -> list[str]:
     problems += [
         f"the test job's matrix has no Python {leg} leg" for leg in LEGS if leg not in legs
     ]
+    # The matrix has the one axis, so any exclude drops a leg the list above still names.
+    if any(line.strip() == "exclude:" for line in block):
+        problems.append("the test job's matrix excludes a leg")
     runs = [
         step for step in job_steps(block) if any(line.strip(" -") == MAKE_TEST for line in step)
     ]
     if not runs:
         problems.append("the test job runs no make test step")
-    elif all(any(line.startswith("        if:") for line in step) for step in runs):
+    elif all(any(_STEP_CONDITION.match(line) for line in step) for step in runs):
         problems.append("the test job's make test step runs only under a condition")
     return problems
 
@@ -241,10 +246,27 @@ def test_flags_the_test_job_no_longer_running_make_test(plant_ci: Callable[..., 
     assert ci_problems() == ["the test job runs no make test step"]
 
 
-def test_flags_make_test_on_one_leg_only(plant_ci: Callable[..., None]) -> None:
-    condition = "        if: matrix.python-version == '3.14'"
-    plant_ci(f"- {MAKE_TEST}", f"      - {MAKE_TEST}", condition)
+CONDITION = "if: matrix.python-version == '3.14'"
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        pytest.param((f"      - {MAKE_TEST}", f"        {CONDITION}"), id="condition-after-run"),
+        pytest.param((f"      - {CONDITION}", f"        {MAKE_TEST}"), id="condition-first"),
+    ],
+)
+def test_flags_make_test_on_one_leg_only(
+    plant_ci: Callable[..., None], step: tuple[str, str]
+) -> None:
+    plant_ci(f"- {MAKE_TEST}", *step)
     assert ci_problems() == ["the test job's make test step runs only under a condition"]
+
+
+def test_flags_a_leg_excluded_from_the_matrix(plant_ci: Callable[..., None]) -> None:
+    matrix = next(line for line in job_block("ci.yml", "test") if _MATRIX.match(line))
+    plant_ci(matrix.strip(), matrix, "        exclude:", '          - python-version: "3.14"')
+    assert ci_problems() == ["the test job's matrix excludes a leg"]
 
 
 def test_flags_a_literal_value_in_the_workflow(plant_ci: Callable[..., None]) -> None:
