@@ -530,6 +530,11 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - `get_latest_price` returns the last non-regular-hours trade only when it is later than the
   last trade or there is no last trade; otherwise the extended-hours trade when there is one,
   else the last trade. With `include_extended_hours=False`, it returns the last trade (#74).
+- The package is marked `Development Status :: 4 - Beta`, because it uses Robinhood's private
+  API, which can change without notice.
+- The package metadata lists its authors, Joshua M. Fernandes and Jonathan Carter, and its
+  maintainer, Jartan LLC (#57).
+- The package description says it is an unofficial client of Robinhood's private API (#53).
 
 ### Removed
 

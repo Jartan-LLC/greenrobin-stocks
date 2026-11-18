@@ -1,4 +1,4 @@
-"""A Python wrapper around the Robinhood API."""
+"""An unofficial Python client for Robinhood's private API."""
 
 __version__ = "3.4.16"
 
