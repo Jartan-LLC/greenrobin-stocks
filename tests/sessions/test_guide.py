@@ -95,6 +95,18 @@ def headings(text: str, level: int) -> list[str]:
     return re.findall(rf"^{'#' * level} (.+)$", text, re.MULTILINE)
 
 
+def own_sections(text: str) -> str:
+    """This scope's sections, from the first up to the heading after the last.
+
+    Later scopes' sections are checked by their own guide tests.
+    """
+    titles = headings(text, 2)
+    later = titles[titles.index(SECTIONS[-1]) + 1 :]
+    start = text.index(f"\n## {SECTIONS[0]}\n")
+    end = text.index(f"\n## {later[0]}\n") if later else len(text)
+    return text[start:end]
+
+
 def code_blocks(text: str, language: str) -> list[str]:
     return re.findall(rf"^```{language}\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
 
@@ -208,7 +220,7 @@ def test_every_lower_case_name_in_a_code_span_is_one_the_test_checks():
         | set(REMOVED)
     )
     # Built-in names such as ``str`` name Python's own types.
-    spans = {span for span in code_spans(page_text()) if not hasattr(builtins, span)}
+    spans = {span for span in code_spans(own_sections(page_text())) if not hasattr(builtins, span)}
 
     unchecked = {span for span in spans if SNAKE.fullmatch(span)} - known
 
@@ -251,13 +263,7 @@ def test_every_login_kind_the_page_names_is_a_member():
 
 
 def test_every_client_call_in_the_examples_uses_only_checked_names():
-    # Only this scope's sections: later scopes' sections are checked by their own guide tests.
-    text = page_text()
-    titles = headings(text, 2)
-    later = titles[titles.index(SECTIONS[-1]) + 1 :]
-    start = text.index(f"\n## {SECTIONS[0]}\n")
-    end = text.index(f"\n## {later[0]}\n") if later else len(text)
-    own = text[start:end]
+    own = own_sections(page_text())
     calls = [call for block in code_blocks(own, "python") for call in client_calls(block)]
 
     assert {method for method, _ in calls} >= {"__init__", "login", "login_with_tokens", "logout"}
