@@ -65,6 +65,10 @@ class SyncMethods(SyncCore):
         asks Robinhood. Read a field of each result, ``[q.ask_price for q in result]``,
         where 3.4.16 took ``info=``.
 
+        SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers, each looked up
+        on every chain its index record lists; a contract two of those chains list raises
+        ``AmbiguousOptionError`` naming both candidates.
+
         Args:
             input_symbols: One ticker, or an iterable of tickers.
             expiration_date: The ``YYYY-MM-DD`` expiration date.
@@ -84,7 +88,8 @@ class SyncMethods(SyncCore):
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
             OptionNotFoundError: No option matches on a ticker, or Robinhood has no market
                 data for an option found.
-            AmbiguousOptionError: Several options match on a ticker; no market data is read.
+            AmbiguousOptionError: Several options match on a ticker, in one chain or in two;
+                no market data is read.
             IncompleteResponseError: An answer lacks a field the call needs.
             UnreadableFieldError: A record can't be read.
             RequestFailedError: A request failed; no partial list is returned.
@@ -306,6 +311,10 @@ class AsyncMethods(AsyncCore):
     ) -> list[OptionQuote | UnknownSymbol]:
         """Read one contract's market data on each ticker, as ``Client.get_option_market_data`` does.
 
+        SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers, each looked up
+        on every chain its index record lists; a contract two of those chains list raises
+        ``AmbiguousOptionError`` naming both candidates.
+
         Args:
             input_symbols: One ticker, or an iterable of tickers.
             expiration_date: The ``YYYY-MM-DD`` expiration date.
@@ -325,7 +334,8 @@ class AsyncMethods(AsyncCore):
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
             OptionNotFoundError: No option matches on a ticker, or Robinhood has no market
                 data for an option found.
-            AmbiguousOptionError: Several options match on a ticker; no market data is read.
+            AmbiguousOptionError: Several options match on a ticker, in one chain or in two;
+                no market data is read.
             IncompleteResponseError: An answer lacks a field the call needs.
             UnreadableFieldError: A record can't be read.
             RequestFailedError: A request failed; no partial list is returned.

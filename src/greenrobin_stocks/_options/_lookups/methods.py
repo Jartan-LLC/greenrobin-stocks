@@ -27,6 +27,12 @@ class SyncMethods(SyncCore):
     def get_chains(self, symbol: str) -> OptionChain:
         """Read a stock's option chain, with two requests: the instrument, then the chain.
 
+        SPX, NDX, VIX, RUT and XSP are accepted too, read through Robinhood's index record
+        and one request per chain it lists. For an index listing several chains, the chain
+        returned is the one whose symbol is the index's own (SPX's ``SPX`` chain beside
+        ``SPXW``); when none or several are, ``AmbiguousOptionError`` names every listed
+        chain.
+
         The symbol is trimmed and upper-cased. Nothing is remembered: every call asks
         Robinhood.
 
@@ -41,6 +47,8 @@ class SyncMethods(SyncCore):
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain; no chain request is sent.
+            AmbiguousOptionError: An index lists several chains and not exactly one carries
+                its own symbol.
             IncompleteResponseError: The chain answer isn't a record with an ``id``.
             RequestFailedError: A request failed.
         """
@@ -59,6 +67,11 @@ class SyncMethods(SyncCore):
 
         The symbol is trimmed and upper-cased. A filter left ``None`` is not sent. Nothing
         is remembered: every call asks Robinhood.
+
+        SPX, NDX, VIX, RUT and XSP are accepted too: an index's options come from every
+        chain its record lists, in listed order, each with its ``chain_id`` and
+        ``chain_symbol``. Where two of those chains list the same contract, the one-option
+        lookup raises ``AmbiguousOptionError``; this list returns both.
 
         Args:
             symbol: The ticker.
@@ -104,6 +117,10 @@ class SyncMethods(SyncCore):
         equal what was asked. The symbol is trimmed and upper-cased. Nothing is
         remembered: every call asks Robinhood.
 
+        SPX, NDX, VIX, RUT and XSP are accepted too, searched on every chain the index's
+        record lists; a contract two of those chains list raises ``AmbiguousOptionError``
+        naming both candidates.
+
         Args:
             symbol: The ticker.
             expiration_date: The ``YYYY-MM-DD`` expiration date.
@@ -122,7 +139,7 @@ class SyncMethods(SyncCore):
             NoTradableChainError: The symbol has no tradable chain; no option request is
                 sent.
             OptionNotFoundError: No option matches.
-            AmbiguousOptionError: Several options match.
+            AmbiguousOptionError: Several options match, in one chain or in two.
             IncompleteResponseError: The match has no ``id`` or no ``url``.
             RequestFailedError: A request failed.
         """
@@ -177,6 +194,12 @@ class AsyncMethods(AsyncCore):
     async def get_chains(self, symbol: str) -> OptionChain:
         """Read a stock's option chain, as ``Client.get_chains`` does.
 
+        SPX, NDX, VIX, RUT and XSP are accepted too, read through Robinhood's index record
+        and one request per chain it lists. For an index listing several chains, the chain
+        returned is the one whose symbol is the index's own (SPX's ``SPX`` chain beside
+        ``SPXW``); when none or several are, ``AmbiguousOptionError`` names every listed
+        chain.
+
         Args:
             symbol: The ticker.
 
@@ -188,6 +211,8 @@ class AsyncMethods(AsyncCore):
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain; no chain request is sent.
+            AmbiguousOptionError: An index lists several chains and not exactly one carries
+                its own symbol.
             IncompleteResponseError: The chain answer isn't a record with an ``id``.
             RequestFailedError: A request failed.
         """
@@ -203,6 +228,11 @@ class AsyncMethods(AsyncCore):
         option_type: str | None = None,
     ) -> list[OptionInstrument]:
         """List a stock's active options, as ``Client.find_tradable_options`` does.
+
+        SPX, NDX, VIX, RUT and XSP are accepted too: an index's options come from every
+        chain its record lists, in listed order, each with its ``chain_id`` and
+        ``chain_symbol``. Where two of those chains list the same contract, the one-option
+        lookup raises ``AmbiguousOptionError``; this list returns both.
 
         Args:
             symbol: The ticker.
@@ -243,6 +273,10 @@ class AsyncMethods(AsyncCore):
     ) -> OptionInstrument:
         """Read the one active option of a contract, as ``Client.get_option_instrument_data`` does.
 
+        SPX, NDX, VIX, RUT and XSP are accepted too, searched on every chain the index's
+        record lists; a contract two of those chains list raises ``AmbiguousOptionError``
+        naming both candidates.
+
         Args:
             symbol: The ticker.
             expiration_date: The ``YYYY-MM-DD`` expiration date.
@@ -261,7 +295,7 @@ class AsyncMethods(AsyncCore):
             NoTradableChainError: The symbol has no tradable chain; no option request is
                 sent.
             OptionNotFoundError: No option matches.
-            AmbiguousOptionError: Several options match.
+            AmbiguousOptionError: Several options match, in one chain or in two.
             IncompleteResponseError: The match has no ``id`` or no ``url``.
             RequestFailedError: A request failed.
         """

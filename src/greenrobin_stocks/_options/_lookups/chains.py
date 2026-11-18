@@ -15,6 +15,7 @@ from greenrobin_stocks._market_data import (
 )
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._options._lookups.errors import AmbiguousOptionError, NoTradableChainError
+from greenrobin_stocks._options._lookups.indexes import index_chains, is_index_symbol
 from greenrobin_stocks._options._lookups.models import OptionChain
 from greenrobin_stocks._options._lookups.urls import OPTION_CHAINS
 from greenrobin_stocks._request import request
@@ -36,20 +37,29 @@ class ChainRef:
 
 
 def resolve_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
-    """Read the chains a normalized symbol's lookups search, with one instrument request.
+    """Read the chains a normalized symbol's lookups search.
+
+    A stock takes one instrument request. SPX, NDX, VIX, RUT and XSP take their
+    ``indexes/`` record, then one chain read per listed chain, and no instrument request.
 
     Args:
         state: The client's state.
         symbol: The symbol, already trimmed and upper-cased.
 
     Returns:
-        One reference: the instrument's ``tradable_chain_id`` and the symbol, no record.
+        For a stock, one reference: the instrument's ``tradable_chain_id`` and the symbol,
+        no record. For an index, one reference per listed chain, in listed order, each
+        with the chain's symbol and record.
 
     Raises:
-        UnknownSymbolError: Robinhood has no instrument for the symbol.
-        NoTradableChainError: The instrument has no tradable chain; no chain request is sent.
-        IncompleteResponseError: As ``instrument_for_symbol`` raises it.
+        UnknownSymbolError: Robinhood has no instrument, or no index record, for the symbol.
+        NoTradableChainError: The instrument or index record has no tradable chain; no
+            chain request is sent.
+        IncompleteResponseError: As ``instrument_for_symbol`` or ``index_chains`` raises it.
     """
+    if is_index_symbol(symbol):
+        listed = yield from index_chains(state, symbol)
+        return [ChainRef(chain_id, chain_symbol, chain) for chain_id, chain_symbol, chain in listed]
     instrument = yield from instrument_for_symbol(state, symbol)
     if instrument.tradable_chain_id is None:
         raise NoTradableChainError(symbol)
@@ -64,17 +74,21 @@ def pick_chain(symbol: str, refs: Sequence[ChainRef]) -> ChainRef:
         refs: The resolver's references.
 
     Returns:
-        The only reference.
+        The only reference; else the one reference whose chain symbol is ``symbol``.
 
     Raises:
         NoTradableChainError: There is no reference.
-        AmbiguousOptionError: There is more than one, naming each chain.
+        AmbiguousOptionError: There are several and not exactly one carries ``symbol``,
+            naming each chain.
     """
     if not refs:
         raise NoTradableChainError(symbol)
-    if len(refs) > 1:
-        raise AmbiguousOptionError(symbol, [(ref.id, ref.symbol) for ref in refs])
-    return refs[0]
+    if len(refs) == 1:
+        return refs[0]
+    own = [ref for ref in refs if ref.symbol == symbol]
+    if len(own) == 1:
+        return own[0]
+    raise AmbiguousOptionError(symbol, [(ref.id, ref.symbol) for ref in refs])
 
 
 def chain_for_symbol(state: ClientState, symbol: str) -> Routine[OptionChain]:

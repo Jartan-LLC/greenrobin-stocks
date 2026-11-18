@@ -62,6 +62,8 @@ from greenrobin_stocks._options._lookups import (
 from greenrobin_stocks._options._lookups import (
     tradable_options as tradable_options,
 )
+from greenrobin_stocks._options._lookups.indexes import index_chain_ids as index_chain_ids
+from greenrobin_stocks._options._lookups.indexes import is_index_symbol as is_index_symbol
 from greenrobin_stocks._options._positions import *  # noqa: F403
 from greenrobin_stocks._options._quotes import *  # noqa: F403
 
