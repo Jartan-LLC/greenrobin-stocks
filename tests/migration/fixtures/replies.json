@@ -1,0 +1,2648 @@
+[
+  {
+    "method": "POST",
+    "url": "https://api.robinhood.com/oauth2/token/",
+    "json": {
+      "access_token": "acc-Tn5Qw2",
+      "refresh_token": "ref-Ux8Lp4",
+      "token_type": "Bearer",
+      "expires_in": 3600,
+      "scope": "internal"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "symbol": "AAPL"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000001",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000001/",
+          "symbol": "AAPL",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/",
+    "query": {
+      "symbols": "AAPL"
+    },
+    "json": {
+      "results": [
+        {
+          "ask_price": "150.120000",
+          "bid_price": "150.120000",
+          "last_trade_price": "150.120000",
+          "last_extended_hours_trade_price": null,
+          "previous_close": "150.120000",
+          "symbol": "AAPL",
+          "trading_halted": false,
+          "has_traded": true,
+          "updated_at": "2026-01-02T03:04:05Z",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000001/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000001",
+          "state": "active"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/quotes/a1a1a1a1-0000-4000-8000-000000000001/",
+    "json": {
+      "ask_price": "150.120000",
+      "bid_price": "150.120000",
+      "last_trade_price": "150.120000",
+      "last_extended_hours_trade_price": null,
+      "previous_close": "150.120000",
+      "symbol": "AAPL",
+      "trading_halted": false,
+      "has_traded": true,
+      "updated_at": "2026-01-02T03:04:05Z",
+      "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000001/",
+      "instrument_id": "a1a1a1a1-0000-4000-8000-000000000001",
+      "state": "active"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "ids": "a1a1a1a1-0000-4000-8000-000000000001"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000001",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000001/",
+          "symbol": "AAPL",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000001/",
+    "json": {
+      "id": "a1a1a1a1-0000-4000-8000-000000000001",
+      "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000001/",
+      "symbol": "AAPL",
+      "state": "active",
+      "tradeable": true,
+      "tradability": "tradable",
+      "min_tick_size": null,
+      "type": "stock",
+      "tradable_chain_id": null,
+      "fractional_tradability": "tradable"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "symbol": "MSFT"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000002",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000002/",
+          "symbol": "MSFT",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/",
+    "query": {
+      "symbols": "MSFT"
+    },
+    "json": {
+      "results": [
+        {
+          "ask_price": "410.500000",
+          "bid_price": "410.500000",
+          "last_trade_price": "410.500000",
+          "last_extended_hours_trade_price": null,
+          "previous_close": "410.500000",
+          "symbol": "MSFT",
+          "trading_halted": false,
+          "has_traded": true,
+          "updated_at": "2026-01-02T03:04:05Z",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000002/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000002",
+          "state": "active"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/quotes/a1a1a1a1-0000-4000-8000-000000000002/",
+    "json": {
+      "ask_price": "410.500000",
+      "bid_price": "410.500000",
+      "last_trade_price": "410.500000",
+      "last_extended_hours_trade_price": null,
+      "previous_close": "410.500000",
+      "symbol": "MSFT",
+      "trading_halted": false,
+      "has_traded": true,
+      "updated_at": "2026-01-02T03:04:05Z",
+      "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000002/",
+      "instrument_id": "a1a1a1a1-0000-4000-8000-000000000002",
+      "state": "active"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "ids": "a1a1a1a1-0000-4000-8000-000000000002"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000002",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000002/",
+          "symbol": "MSFT",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000002/",
+    "json": {
+      "id": "a1a1a1a1-0000-4000-8000-000000000002",
+      "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000002/",
+      "symbol": "MSFT",
+      "state": "active",
+      "tradeable": true,
+      "tradability": "tradable",
+      "min_tick_size": null,
+      "type": "stock",
+      "tradable_chain_id": null,
+      "fractional_tradability": "tradable"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "symbol": "KO"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000003",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000003/",
+          "symbol": "KO",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/",
+    "query": {
+      "symbols": "KO"
+    },
+    "json": {
+      "results": [
+        {
+          "ask_price": "61.250000",
+          "bid_price": "61.250000",
+          "last_trade_price": "61.250000",
+          "last_extended_hours_trade_price": null,
+          "previous_close": "61.250000",
+          "symbol": "KO",
+          "trading_halted": false,
+          "has_traded": true,
+          "updated_at": "2026-01-02T03:04:05Z",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000003/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000003",
+          "state": "active"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/quotes/a1a1a1a1-0000-4000-8000-000000000003/",
+    "json": {
+      "ask_price": "61.250000",
+      "bid_price": "61.250000",
+      "last_trade_price": "61.250000",
+      "last_extended_hours_trade_price": null,
+      "previous_close": "61.250000",
+      "symbol": "KO",
+      "trading_halted": false,
+      "has_traded": true,
+      "updated_at": "2026-01-02T03:04:05Z",
+      "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000003/",
+      "instrument_id": "a1a1a1a1-0000-4000-8000-000000000003",
+      "state": "active"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "ids": "a1a1a1a1-0000-4000-8000-000000000003"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000003",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000003/",
+          "symbol": "KO",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000003/",
+    "json": {
+      "id": "a1a1a1a1-0000-4000-8000-000000000003",
+      "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000003/",
+      "symbol": "KO",
+      "state": "active",
+      "tradeable": true,
+      "tradability": "tradable",
+      "min_tick_size": null,
+      "type": "stock",
+      "tradable_chain_id": null,
+      "fractional_tradability": "tradable"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "symbol": "NFLX"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000004",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000004/",
+          "symbol": "NFLX",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/",
+    "query": {
+      "symbols": "NFLX"
+    },
+    "json": {
+      "results": [
+        {
+          "ask_price": "640.000000",
+          "bid_price": "640.000000",
+          "last_trade_price": "640.000000",
+          "last_extended_hours_trade_price": null,
+          "previous_close": "640.000000",
+          "symbol": "NFLX",
+          "trading_halted": false,
+          "has_traded": true,
+          "updated_at": "2026-01-02T03:04:05Z",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000004/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000004",
+          "state": "active"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/quotes/a1a1a1a1-0000-4000-8000-000000000004/",
+    "json": {
+      "ask_price": "640.000000",
+      "bid_price": "640.000000",
+      "last_trade_price": "640.000000",
+      "last_extended_hours_trade_price": null,
+      "previous_close": "640.000000",
+      "symbol": "NFLX",
+      "trading_halted": false,
+      "has_traded": true,
+      "updated_at": "2026-01-02T03:04:05Z",
+      "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000004/",
+      "instrument_id": "a1a1a1a1-0000-4000-8000-000000000004",
+      "state": "active"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "ids": "a1a1a1a1-0000-4000-8000-000000000004"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000004",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000004/",
+          "symbol": "NFLX",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000004/",
+    "json": {
+      "id": "a1a1a1a1-0000-4000-8000-000000000004",
+      "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000004/",
+      "symbol": "NFLX",
+      "state": "active",
+      "tradeable": true,
+      "tradability": "tradable",
+      "min_tick_size": null,
+      "type": "stock",
+      "tradable_chain_id": null,
+      "fractional_tradability": "tradable"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "symbol": "IBM"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000005",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000005/",
+          "symbol": "IBM",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/",
+    "query": {
+      "symbols": "IBM"
+    },
+    "json": {
+      "results": [
+        {
+          "ask_price": "190.250000",
+          "bid_price": "190.250000",
+          "last_trade_price": "190.250000",
+          "last_extended_hours_trade_price": null,
+          "previous_close": "190.250000",
+          "symbol": "IBM",
+          "trading_halted": false,
+          "has_traded": true,
+          "updated_at": "2026-01-02T03:04:05Z",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000005/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000005",
+          "state": "active"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/quotes/a1a1a1a1-0000-4000-8000-000000000005/",
+    "json": {
+      "ask_price": "190.250000",
+      "bid_price": "190.250000",
+      "last_trade_price": "190.250000",
+      "last_extended_hours_trade_price": null,
+      "previous_close": "190.250000",
+      "symbol": "IBM",
+      "trading_halted": false,
+      "has_traded": true,
+      "updated_at": "2026-01-02T03:04:05Z",
+      "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000005/",
+      "instrument_id": "a1a1a1a1-0000-4000-8000-000000000005",
+      "state": "active"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "ids": "a1a1a1a1-0000-4000-8000-000000000005"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000005",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000005/",
+          "symbol": "IBM",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000005/",
+    "json": {
+      "id": "a1a1a1a1-0000-4000-8000-000000000005",
+      "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000005/",
+      "symbol": "IBM",
+      "state": "active",
+      "tradeable": true,
+      "tradability": "tradable",
+      "min_tick_size": null,
+      "type": "stock",
+      "tradable_chain_id": null,
+      "fractional_tradability": "tradable"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "symbol": "PEP"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000006",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000006/",
+          "symbol": "PEP",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/",
+    "query": {
+      "symbols": "PEP"
+    },
+    "json": {
+      "results": [
+        {
+          "ask_price": "170.400000",
+          "bid_price": "170.400000",
+          "last_trade_price": "170.400000",
+          "last_extended_hours_trade_price": null,
+          "previous_close": "170.400000",
+          "symbol": "PEP",
+          "trading_halted": false,
+          "has_traded": true,
+          "updated_at": "2026-01-02T03:04:05Z",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000006/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000006",
+          "state": "active"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/quotes/a1a1a1a1-0000-4000-8000-000000000006/",
+    "json": {
+      "ask_price": "170.400000",
+      "bid_price": "170.400000",
+      "last_trade_price": "170.400000",
+      "last_extended_hours_trade_price": null,
+      "previous_close": "170.400000",
+      "symbol": "PEP",
+      "trading_halted": false,
+      "has_traded": true,
+      "updated_at": "2026-01-02T03:04:05Z",
+      "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000006/",
+      "instrument_id": "a1a1a1a1-0000-4000-8000-000000000006",
+      "state": "active"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "ids": "a1a1a1a1-0000-4000-8000-000000000006"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000006",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000006/",
+          "symbol": "PEP",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000006/",
+    "json": {
+      "id": "a1a1a1a1-0000-4000-8000-000000000006",
+      "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000006/",
+      "symbol": "PEP",
+      "state": "active",
+      "tradeable": true,
+      "tradability": "tradable",
+      "min_tick_size": null,
+      "type": "stock",
+      "tradable_chain_id": null,
+      "fractional_tradability": "tradable"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "symbol": "V"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000007",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000007/",
+          "symbol": "V",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/",
+    "query": {
+      "symbols": "V"
+    },
+    "json": {
+      "results": [
+        {
+          "ask_price": "280.100000",
+          "bid_price": "280.100000",
+          "last_trade_price": "280.100000",
+          "last_extended_hours_trade_price": null,
+          "previous_close": "280.100000",
+          "symbol": "V",
+          "trading_halted": false,
+          "has_traded": true,
+          "updated_at": "2026-01-02T03:04:05Z",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000007/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000007",
+          "state": "active"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/quotes/a1a1a1a1-0000-4000-8000-000000000007/",
+    "json": {
+      "ask_price": "280.100000",
+      "bid_price": "280.100000",
+      "last_trade_price": "280.100000",
+      "last_extended_hours_trade_price": null,
+      "previous_close": "280.100000",
+      "symbol": "V",
+      "trading_halted": false,
+      "has_traded": true,
+      "updated_at": "2026-01-02T03:04:05Z",
+      "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000007/",
+      "instrument_id": "a1a1a1a1-0000-4000-8000-000000000007",
+      "state": "active"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "ids": "a1a1a1a1-0000-4000-8000-000000000007"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000007",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000007/",
+          "symbol": "V",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000007/",
+    "json": {
+      "id": "a1a1a1a1-0000-4000-8000-000000000007",
+      "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000007/",
+      "symbol": "V",
+      "state": "active",
+      "tradeable": true,
+      "tradability": "tradable",
+      "min_tick_size": null,
+      "type": "stock",
+      "tradable_chain_id": null,
+      "fractional_tradability": "tradable"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "symbol": "F"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000008",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000008/",
+          "symbol": "F",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/",
+    "query": {
+      "symbols": "F"
+    },
+    "json": {
+      "results": [
+        {
+          "ask_price": "11.520000",
+          "bid_price": "11.520000",
+          "last_trade_price": "11.520000",
+          "last_extended_hours_trade_price": null,
+          "previous_close": "11.520000",
+          "symbol": "F",
+          "trading_halted": false,
+          "has_traded": true,
+          "updated_at": "2026-01-02T03:04:05Z",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000008/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000008",
+          "state": "active"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/quotes/a1a1a1a1-0000-4000-8000-000000000008/",
+    "json": {
+      "ask_price": "11.520000",
+      "bid_price": "11.520000",
+      "last_trade_price": "11.520000",
+      "last_extended_hours_trade_price": null,
+      "previous_close": "11.520000",
+      "symbol": "F",
+      "trading_halted": false,
+      "has_traded": true,
+      "updated_at": "2026-01-02T03:04:05Z",
+      "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000008/",
+      "instrument_id": "a1a1a1a1-0000-4000-8000-000000000008",
+      "state": "active"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "ids": "a1a1a1a1-0000-4000-8000-000000000008"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000008",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000008/",
+          "symbol": "F",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000008/",
+    "json": {
+      "id": "a1a1a1a1-0000-4000-8000-000000000008",
+      "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000008/",
+      "symbol": "F",
+      "state": "active",
+      "tradeable": true,
+      "tradability": "tradable",
+      "min_tick_size": null,
+      "type": "stock",
+      "tradable_chain_id": null,
+      "fractional_tradability": "tradable"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "symbol": "GE"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000009",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000009/",
+          "symbol": "GE",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/",
+    "query": {
+      "symbols": "GE"
+    },
+    "json": {
+      "results": [
+        {
+          "ask_price": "165.300000",
+          "bid_price": "165.300000",
+          "last_trade_price": "165.300000",
+          "last_extended_hours_trade_price": null,
+          "previous_close": "165.300000",
+          "symbol": "GE",
+          "trading_halted": false,
+          "has_traded": true,
+          "updated_at": "2026-01-02T03:04:05Z",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000009/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000009",
+          "state": "active"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/quotes/a1a1a1a1-0000-4000-8000-000000000009/",
+    "json": {
+      "ask_price": "165.300000",
+      "bid_price": "165.300000",
+      "last_trade_price": "165.300000",
+      "last_extended_hours_trade_price": null,
+      "previous_close": "165.300000",
+      "symbol": "GE",
+      "trading_halted": false,
+      "has_traded": true,
+      "updated_at": "2026-01-02T03:04:05Z",
+      "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000009/",
+      "instrument_id": "a1a1a1a1-0000-4000-8000-000000000009",
+      "state": "active"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "ids": "a1a1a1a1-0000-4000-8000-000000000009"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000009",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000009/",
+          "symbol": "GE",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000009/",
+    "json": {
+      "id": "a1a1a1a1-0000-4000-8000-000000000009",
+      "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000009/",
+      "symbol": "GE",
+      "state": "active",
+      "tradeable": true,
+      "tradability": "tradable",
+      "min_tick_size": null,
+      "type": "stock",
+      "tradable_chain_id": null,
+      "fractional_tradability": "tradable"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "symbol": "OCGN"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000010",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000010/",
+          "symbol": "OCGN",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/",
+    "query": {
+      "symbols": "OCGN"
+    },
+    "json": {
+      "results": [
+        {
+          "ask_price": "0.380000",
+          "bid_price": "0.380000",
+          "last_trade_price": "0.380000",
+          "last_extended_hours_trade_price": null,
+          "previous_close": "0.380000",
+          "symbol": "OCGN",
+          "trading_halted": false,
+          "has_traded": true,
+          "updated_at": "2026-01-02T03:04:05Z",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000010/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000010",
+          "state": "active"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/quotes/a1a1a1a1-0000-4000-8000-000000000010/",
+    "json": {
+      "ask_price": "0.380000",
+      "bid_price": "0.380000",
+      "last_trade_price": "0.380000",
+      "last_extended_hours_trade_price": null,
+      "previous_close": "0.380000",
+      "symbol": "OCGN",
+      "trading_halted": false,
+      "has_traded": true,
+      "updated_at": "2026-01-02T03:04:05Z",
+      "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000010/",
+      "instrument_id": "a1a1a1a1-0000-4000-8000-000000000010",
+      "state": "active"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "ids": "a1a1a1a1-0000-4000-8000-000000000010"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000010",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000010/",
+          "symbol": "OCGN",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": null,
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000010/",
+    "json": {
+      "id": "a1a1a1a1-0000-4000-8000-000000000010",
+      "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000010/",
+      "symbol": "OCGN",
+      "state": "active",
+      "tradeable": true,
+      "tradability": "tradable",
+      "min_tick_size": null,
+      "type": "stock",
+      "tradable_chain_id": null,
+      "fractional_tradability": "tradable"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "symbol": "AMD"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000011",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000011/",
+          "symbol": "AMD",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/",
+    "query": {
+      "symbols": "AMD"
+    },
+    "json": {
+      "results": [
+        {
+          "ask_price": "152.000000",
+          "bid_price": "152.000000",
+          "last_trade_price": "152.000000",
+          "last_extended_hours_trade_price": null,
+          "previous_close": "152.000000",
+          "symbol": "AMD",
+          "trading_halted": false,
+          "has_traded": true,
+          "updated_at": "2026-01-02T03:04:05Z",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000011/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000011",
+          "state": "active"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/quotes/a1a1a1a1-0000-4000-8000-000000000011/",
+    "json": {
+      "ask_price": "152.000000",
+      "bid_price": "152.000000",
+      "last_trade_price": "152.000000",
+      "last_extended_hours_trade_price": null,
+      "previous_close": "152.000000",
+      "symbol": "AMD",
+      "trading_halted": false,
+      "has_traded": true,
+      "updated_at": "2026-01-02T03:04:05Z",
+      "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000011/",
+      "instrument_id": "a1a1a1a1-0000-4000-8000-000000000011",
+      "state": "active"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "ids": "a1a1a1a1-0000-4000-8000-000000000011"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000011",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000011/",
+          "symbol": "AMD",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000011/",
+    "json": {
+      "id": "a1a1a1a1-0000-4000-8000-000000000011",
+      "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000011/",
+      "symbol": "AMD",
+      "state": "active",
+      "tradeable": true,
+      "tradability": "tradable",
+      "min_tick_size": null,
+      "type": "stock",
+      "tradable_chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+      "fractional_tradability": "tradable"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "symbol": "TSLA"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000012",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000012/",
+          "symbol": "TSLA",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/",
+    "query": {
+      "symbols": "TSLA"
+    },
+    "json": {
+      "results": [
+        {
+          "ask_price": "255.000000",
+          "bid_price": "255.000000",
+          "last_trade_price": "255.000000",
+          "last_extended_hours_trade_price": null,
+          "previous_close": "255.000000",
+          "symbol": "TSLA",
+          "trading_halted": false,
+          "has_traded": true,
+          "updated_at": "2026-01-02T03:04:05Z",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000012/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000012",
+          "state": "active"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/quotes/a1a1a1a1-0000-4000-8000-000000000012/",
+    "json": {
+      "ask_price": "255.000000",
+      "bid_price": "255.000000",
+      "last_trade_price": "255.000000",
+      "last_extended_hours_trade_price": null,
+      "previous_close": "255.000000",
+      "symbol": "TSLA",
+      "trading_halted": false,
+      "has_traded": true,
+      "updated_at": "2026-01-02T03:04:05Z",
+      "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000012/",
+      "instrument_id": "a1a1a1a1-0000-4000-8000-000000000012",
+      "state": "active"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "ids": "a1a1a1a1-0000-4000-8000-000000000012"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000012",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000012/",
+          "symbol": "TSLA",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000012/",
+    "json": {
+      "id": "a1a1a1a1-0000-4000-8000-000000000012",
+      "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000012/",
+      "symbol": "TSLA",
+      "state": "active",
+      "tradeable": true,
+      "tradability": "tradable",
+      "min_tick_size": null,
+      "type": "stock",
+      "tradable_chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+      "fractional_tradability": "tradable"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "symbol": "NVDA"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000013",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000013/",
+          "symbol": "NVDA",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": "c3c3c3c3-0000-4000-8000-000000000013",
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/",
+    "query": {
+      "symbols": "NVDA"
+    },
+    "json": {
+      "results": [
+        {
+          "ask_price": "495.000000",
+          "bid_price": "495.000000",
+          "last_trade_price": "495.000000",
+          "last_extended_hours_trade_price": null,
+          "previous_close": "495.000000",
+          "symbol": "NVDA",
+          "trading_halted": false,
+          "has_traded": true,
+          "updated_at": "2026-01-02T03:04:05Z",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000013/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000013",
+          "state": "active"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/quotes/a1a1a1a1-0000-4000-8000-000000000013/",
+    "json": {
+      "ask_price": "495.000000",
+      "bid_price": "495.000000",
+      "last_trade_price": "495.000000",
+      "last_extended_hours_trade_price": null,
+      "previous_close": "495.000000",
+      "symbol": "NVDA",
+      "trading_halted": false,
+      "has_traded": true,
+      "updated_at": "2026-01-02T03:04:05Z",
+      "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000013/",
+      "instrument_id": "a1a1a1a1-0000-4000-8000-000000000013",
+      "state": "active"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "ids": "a1a1a1a1-0000-4000-8000-000000000013"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a1a1a1a1-0000-4000-8000-000000000013",
+          "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000013/",
+          "symbol": "NVDA",
+          "state": "active",
+          "tradeable": true,
+          "tradability": "tradable",
+          "min_tick_size": null,
+          "type": "stock",
+          "tradable_chain_id": "c3c3c3c3-0000-4000-8000-000000000013",
+          "fractional_tradability": "tradable"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000013/",
+    "json": {
+      "id": "a1a1a1a1-0000-4000-8000-000000000013",
+      "url": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000013/",
+      "symbol": "NVDA",
+      "state": "active",
+      "tradeable": true,
+      "tradability": "tradable",
+      "min_tick_size": null,
+      "type": "stock",
+      "tradable_chain_id": "c3c3c3c3-0000-4000-8000-000000000013",
+      "fractional_tradability": "tradable"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/fundamentals/",
+    "query": {
+      "symbols": "KO"
+    },
+    "json": {
+      "results": [
+        {
+          "open": "61.250000",
+          "high": "61.250000",
+          "low": "61.250000",
+          "volume": "12345678.000000",
+          "average_volume": "13000000.000000",
+          "market_cap": "264000000000.000000",
+          "pe_ratio": "24.500000",
+          "dividend_yield": "3.010000",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000003/",
+          "symbol": "KO"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/fundamentals/",
+    "query": {
+      "symbols": "IBM"
+    },
+    "json": {
+      "results": [
+        {
+          "open": "190.250000",
+          "high": "190.250000",
+          "low": "190.250000",
+          "volume": "12345678.000000",
+          "average_volume": "13000000.000000",
+          "market_cap": "264000000000.000000",
+          "pe_ratio": "24.500000",
+          "dividend_yield": "3.010000",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000005/",
+          "symbol": "IBM"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/historicals/",
+    "query": {
+      "symbols": "NFLX",
+      "interval": "day",
+      "span": "year",
+      "bounds": "regular"
+    },
+    "json": {
+      "results": [
+        {
+          "symbol": "NFLX",
+          "interval": "day",
+          "span": "year",
+          "bounds": "regular",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000004/",
+          "historicals": [
+            {
+              "begins_at": "2026-01-02T00:00:00Z",
+              "open_price": "630.000000",
+              "close_price": "640.000000",
+              "high_price": "645.000000",
+              "low_price": "628.000000",
+              "volume": 3456789,
+              "session": "reg",
+              "interpolated": false
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/accounts/5RX00007/",
+    "json": {
+      "url": "https://api.robinhood.com/accounts/5RX00007/",
+      "account_number": "5RX00007",
+      "type": "cash",
+      "brokerage_account_type": "individual",
+      "is_default": true,
+      "deactivated": false,
+      "buying_power": "2500.0000",
+      "cash": "2500.0000",
+      "portfolio_cash": "2500.0000",
+      "crypto_buying_power": "2500.0000",
+      "created_at": "2026-01-02T03:04:05.000000Z",
+      "updated_at": "2026-01-02T03:04:05.000000Z"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/accounts/",
+    "json": {
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "url": "https://api.robinhood.com/accounts/5RX00007/",
+          "account_number": "5RX00007",
+          "type": "cash",
+          "brokerage_account_type": "individual",
+          "is_default": true,
+          "deactivated": false,
+          "buying_power": "2500.0000",
+          "cash": "2500.0000",
+          "portfolio_cash": "2500.0000",
+          "crypto_buying_power": "2500.0000",
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/positions/",
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "url": "https://api.robinhood.com/positions/5RX00007/a1a1a1a1-0000-4000-8000-000000000005/",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000005/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000005",
+          "symbol": "IBM",
+          "account": "https://api.robinhood.com/accounts/5RX00007/",
+          "account_number": "5RX00007",
+          "average_buy_price": "180.5000",
+          "quantity": "3.00000000",
+          "shares_held_for_sells": "0.00000000",
+          "updated_at": "2026-01-02T03:04:05.000000Z",
+          "created_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/portfolios/5RX00007/",
+    "json": {
+      "url": "https://api.robinhood.com/portfolios/5RX00007/",
+      "account": "https://api.robinhood.com/accounts/5RX00007/",
+      "market_value": "570.7500",
+      "equity": "3070.7500",
+      "extended_hours_market_value": null,
+      "extended_hours_equity": null,
+      "equity_previous_close": "3060.0000",
+      "withdrawable_amount": "2500.00"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/orders/",
+    "json": {
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": "b2b2b2b2-0000-4000-8000-000000000001",
+          "url": "https://api.robinhood.com/orders/b2b2b2b2-0000-4000-8000-000000000001/",
+          "account": "https://api.robinhood.com/accounts/5RX00007/",
+          "cancel": null,
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000006/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000006",
+          "cumulative_quantity": "1.00000000",
+          "average_price": "170.400000",
+          "state": "filled",
+          "derived_state": "filled",
+          "type": "limit",
+          "side": "buy",
+          "time_in_force": "gtc",
+          "trigger": "immediate",
+          "price": "170.4000",
+          "stop_price": null,
+          "quantity": "1.00000000",
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z",
+          "last_transaction_at": "2026-01-02T03:04:05.000000Z",
+          "executions": [],
+          "extended_hours": false,
+          "market_hours": "regular_hours"
+        },
+        {
+          "id": "b2b2b2b2-0000-4000-8000-000000000002",
+          "url": "https://api.robinhood.com/orders/b2b2b2b2-0000-4000-8000-000000000002/",
+          "account": "https://api.robinhood.com/accounts/5RX00007/",
+          "cancel": "https://api.robinhood.com/orders/b2b2b2b2-0000-4000-8000-000000000002/cancel/",
+          "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000005/",
+          "instrument_id": "a1a1a1a1-0000-4000-8000-000000000005",
+          "cumulative_quantity": "0.00000000",
+          "average_price": null,
+          "state": "confirmed",
+          "derived_state": "confirmed",
+          "type": "limit",
+          "side": "buy",
+          "time_in_force": "gtc",
+          "trigger": "immediate",
+          "price": "190.2500",
+          "stop_price": null,
+          "quantity": "1.00000000",
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z",
+          "last_transaction_at": "2026-01-02T03:04:05.000000Z",
+          "executions": [],
+          "extended_hours": false,
+          "market_hours": "regular_hours"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://api.robinhood.com/orders/b2b2b2b2-0000-4000-8000-000000000002/cancel/",
+    "json": {}
+  },
+  {
+    "method": "POST",
+    "url": "https://api.robinhood.com/orders/",
+    "status": 201,
+    "json": {
+      "id": "b2b2b2b2-0000-4000-8000-000000000003",
+      "url": "https://api.robinhood.com/orders/b2b2b2b2-0000-4000-8000-000000000003/",
+      "account": "https://api.robinhood.com/accounts/5RX00007/",
+      "cancel": "https://api.robinhood.com/orders/b2b2b2b2-0000-4000-8000-000000000003/cancel/",
+      "instrument": "https://api.robinhood.com/instruments/a1a1a1a1-0000-4000-8000-000000000007/",
+      "instrument_id": "a1a1a1a1-0000-4000-8000-000000000007",
+      "cumulative_quantity": "0.00000000",
+      "average_price": null,
+      "state": "unconfirmed",
+      "derived_state": "unconfirmed",
+      "type": "limit",
+      "side": "buy",
+      "time_in_force": "gtc",
+      "trigger": "immediate",
+      "price": "280.1000",
+      "stop_price": null,
+      "quantity": "1.00000000",
+      "created_at": "2026-01-02T03:04:05.000000Z",
+      "updated_at": "2026-01-02T03:04:05.000000Z",
+      "last_transaction_at": "2026-01-02T03:04:05.000000Z",
+      "executions": [],
+      "extended_hours": false,
+      "market_hours": "regular_hours"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+      "chain_symbol": "AMD",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "150",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000001",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000001/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+          "chain_symbol": "AMD",
+          "expiration_date": "2026-12-18",
+          "strike_price": "150.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+      "chain_symbol": "AMD",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "150.0",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000001",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000001/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+          "chain_symbol": "AMD",
+          "expiration_date": "2026-12-18",
+          "strike_price": "150.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+      "chain_symbol": "AMD",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "150.00",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000001",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000001/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+          "chain_symbol": "AMD",
+          "expiration_date": "2026-12-18",
+          "strike_price": "150.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+      "chain_symbol": "AMD",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "150.000",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000001",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000001/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+          "chain_symbol": "AMD",
+          "expiration_date": "2026-12-18",
+          "strike_price": "150.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+      "chain_symbol": "AMD",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "150.0000",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000001",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000001/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+          "chain_symbol": "AMD",
+          "expiration_date": "2026-12-18",
+          "strike_price": "150.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+      "chain_symbol": "TSLA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "250",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000002",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000002/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+          "chain_symbol": "TSLA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "250.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+      "chain_symbol": "TSLA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "250.0",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000002",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000002/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+          "chain_symbol": "TSLA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "250.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+      "chain_symbol": "TSLA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "250.00",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000002",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000002/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+          "chain_symbol": "TSLA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "250.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+      "chain_symbol": "TSLA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "250.000",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000002",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000002/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+          "chain_symbol": "TSLA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "250.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+      "chain_symbol": "TSLA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "250.0000",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000002",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000002/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+          "chain_symbol": "TSLA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "250.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+      "chain_symbol": "TSLA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "260",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000003",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000003/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+          "chain_symbol": "TSLA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "260.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+      "chain_symbol": "TSLA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "260.0",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000003",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000003/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+          "chain_symbol": "TSLA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "260.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+      "chain_symbol": "TSLA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "260.00",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000003",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000003/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+          "chain_symbol": "TSLA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "260.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+      "chain_symbol": "TSLA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "260.000",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000003",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000003/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+          "chain_symbol": "TSLA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "260.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+      "chain_symbol": "TSLA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "260.0000",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000003",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000003/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000012",
+          "chain_symbol": "TSLA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "260.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000013",
+      "chain_symbol": "NVDA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "500",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000004",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000004/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000013",
+          "chain_symbol": "NVDA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "500.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000013",
+      "chain_symbol": "NVDA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "500.0",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000004",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000004/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000013",
+          "chain_symbol": "NVDA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "500.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000013",
+      "chain_symbol": "NVDA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "500.00",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000004",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000004/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000013",
+          "chain_symbol": "NVDA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "500.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000013",
+      "chain_symbol": "NVDA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "500.000",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000004",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000004/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000013",
+          "chain_symbol": "NVDA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "500.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/instruments/",
+    "query": {
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000013",
+      "chain_symbol": "NVDA",
+      "state": "active",
+      "expiration_dates": "2026-12-18",
+      "strike_price": "500.0000",
+      "type": "call"
+    },
+    "json": {
+      "next": null,
+      "results": [
+        {
+          "id": "d4d4d4d4-0000-4000-8000-000000000004",
+          "url": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000004/",
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000013",
+          "chain_symbol": "NVDA",
+          "expiration_date": "2026-12-18",
+          "strike_price": "500.0000",
+          "type": "call",
+          "state": "active",
+          "tradability": "tradable",
+          "min_ticks": {
+            "above_tick": "0.05",
+            "below_tick": "0.01",
+            "cutoff_price": "3.00"
+          },
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://api.robinhood.com/options/orders/",
+    "status": 201,
+    "json": {
+      "id": "e5e5e5e5-0000-4000-8000-000000000001",
+      "account_number": "5RX00007",
+      "cancel_url": "https://api.robinhood.com/options/orders/e5e5e5e5-0000-4000-8000-000000000001/cancel/",
+      "chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+      "chain_symbol": "AMD",
+      "direction": "debit",
+      "legs": [],
+      "price": "1.25000000",
+      "quantity": "1.00000",
+      "processed_quantity": "0.00000",
+      "pending_quantity": "1.00000",
+      "state": "unconfirmed",
+      "type": "limit",
+      "trigger": "immediate",
+      "time_in_force": "gtc",
+      "created_at": "2026-01-02T03:04:05.000000Z",
+      "updated_at": "2026-01-02T03:04:05.000000Z"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/options/",
+    "query": {
+      "instruments": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000004/"
+    },
+    "json": {
+      "results": [
+        {
+          "instrument": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000004/",
+          "instrument_id": "d4d4d4d4-0000-4000-8000-000000000004",
+          "symbol": "NVDA",
+          "ask_price": "12.400000",
+          "bid_price": "12.200000",
+          "mark_price": "12.300000",
+          "adjusted_mark_price": "12.300000",
+          "last_trade_price": "12.250000",
+          "open_interest": 1520,
+          "volume": 340,
+          "implied_volatility": "0.512300",
+          "delta": "0.481200",
+          "updated_at": "2026-01-02T03:04:05Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://nummus.robinhood.com/accounts/",
+    "json": {
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": "f6f6f6f6-0000-4000-8000-000000000001",
+          "status": "active",
+          "status_reason_code": "",
+          "user_id": "f6f6f6f6-0000-4000-8000-000000000003",
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z",
+          "apex_account_number": null,
+          "rhs_account_number": "5RX00007"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://nummus.robinhood.com/currency_pairs/",
+    "json": {
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": "f6f6f6f6-0000-4000-8000-000000000002",
+          "symbol": "ETH-USD",
+          "display_only": false,
+          "tradability": "tradable",
+          "max_order_size": "2000.0000000000",
+          "min_order_size": "0.0000010000",
+          "min_order_price_increment": "0.010000000000000000",
+          "min_order_quantity_increment": "0.000001000000000000",
+          "asset_currency": {
+            "code": "ETH",
+            "id": "f6f6f6f6-0000-4000-8000-000000000004",
+            "increment": "0.000000000000000001",
+            "name": "Ethereum",
+            "type": "cryptocurrency"
+          },
+          "quote_currency": {
+            "code": "USD",
+            "id": "f6f6f6f6-0000-4000-8000-000000000005",
+            "increment": "0.010000000000000000",
+            "name": "US Dollar",
+            "type": "fiat"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/marketdata/forex/quotes/f6f6f6f6-0000-4000-8000-000000000002/",
+    "json": {
+      "ask_price": "3200.125000",
+      "bid_price": "3199.875000",
+      "mark_price": "3200.000000",
+      "high_price": "3250.000000",
+      "low_price": "3150.000000",
+      "open_price": "3180.000000",
+      "symbol": "ETHUSD",
+      "id": "f6f6f6f6-0000-4000-8000-000000000002",
+      "volume": "0",
+      "updated_at": "2026-01-02T03:04:05.000Z"
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://nummus.robinhood.com/orders/",
+    "status": 201,
+    "json": {
+      "id": "f6f6f6f6-0000-4000-8000-000000000006",
+      "account_id": "f6f6f6f6-0000-4000-8000-000000000001",
+      "currency_pair_id": "f6f6f6f6-0000-4000-8000-000000000002",
+      "cancel_url": "https://nummus.robinhood.com/orders/f6f6f6f6-0000-4000-8000-000000000006/cancel/",
+      "side": "buy",
+      "type": "market",
+      "state": "unconfirmed",
+      "quantity": "0.050000000000000000",
+      "price": "3200.130000000000000000",
+      "cumulative_quantity": "0.000000000000000000",
+      "rounded_executed_notional": "0.00",
+      "time_in_force": "gtc",
+      "created_at": "2026-01-02T03:04:05.000000Z",
+      "updated_at": "2026-01-02T03:04:05.000000Z"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/ach/relationships/",
+    "json": {
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": "a7a7a7a7-0000-4000-8000-000000000001",
+          "url": "https://api.robinhood.com/ach/relationships/a7a7a7a7-0000-4000-8000-000000000001/",
+          "bank_account_number": "4321",
+          "bank_account_nickname": "Checking",
+          "bank_account_type": "checking",
+          "bank_routing_number": "000000000",
+          "bank_account_holder_name": "Pat Example",
+          "verified": true,
+          "state": "approved",
+          "account": "https://api.robinhood.com/accounts/5RX00007/",
+          "unlink": "https://api.robinhood.com/ach/relationships/a7a7a7a7-0000-4000-8000-000000000001/unlink/",
+          "withdrawal_limit": null,
+          "initial_deposit": "0.00",
+          "unlinked_at": null,
+          "created_at": "2026-01-02T03:04:05.000000-04:00",
+          "first_created_at": "2026-01-02T03:04:05.000000-04:00"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://api.robinhood.com/ach/transfers/",
+    "status": 201,
+    "json": {
+      "id": "a7a7a7a7-0000-4000-8000-000000000011",
+      "url": "https://api.robinhood.com/ach/transfers/a7a7a7a7-0000-4000-8000-000000000011/",
+      "ach_relationship": "https://api.robinhood.com/ach/relationships/a7a7a7a7-0000-4000-8000-000000000001/",
+      "amount": "100.00",
+      "direction": "deposit",
+      "state": "pending",
+      "fees": "0.00",
+      "status_description": "",
+      "scheduled": false,
+      "expected_landing_date": "2026-01-05",
+      "cancel": "https://api.robinhood.com/ach/transfers/a7a7a7a7-0000-4000-8000-000000000011/cancel/",
+      "created_at": "2026-01-02T03:04:05.000000-04:00",
+      "updated_at": "2026-01-02T03:04:05.000000-04:00"
+    }
+  },
+  {
+    "method": "POST",
+    "url": "https://api.robinhood.com/ach/transfers/",
+    "status": 201,
+    "json": {
+      "id": "a7a7a7a7-0000-4000-8000-000000000012",
+      "url": "https://api.robinhood.com/ach/transfers/a7a7a7a7-0000-4000-8000-000000000012/",
+      "ach_relationship": "https://api.robinhood.com/ach/relationships/a7a7a7a7-0000-4000-8000-000000000001/",
+      "amount": "50.00",
+      "direction": "withdraw",
+      "state": "pending",
+      "fees": "0.00",
+      "status_description": "",
+      "scheduled": false,
+      "expected_landing_date": "2026-01-05",
+      "cancel": "https://api.robinhood.com/ach/transfers/a7a7a7a7-0000-4000-8000-000000000012/cancel/",
+      "created_at": "2026-01-02T03:04:05.000000-04:00",
+      "updated_at": "2026-01-02T03:04:05.000000-04:00"
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/midlands/lists/default/",
+    "json": {
+      "id": "a8a8a8a8-0000-4000-8000-000000000002",
+      "results": [
+        {
+          "id": "a8a8a8a8-0000-4000-8000-000000000001",
+          "display_name": "My First List",
+          "display_description": null,
+          "item_count": 1,
+          "owner_type": "custom",
+          "created_at": "2026-01-02T03:04:05.000000+00:00",
+          "updated_at": "2026-01-02T03:04:05.000000+00:00"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/midlands/lists/items/",
+    "query": {
+      "list_id": "a8a8a8a8-0000-4000-8000-000000000001"
+    },
+    "json": {
+      "results": [
+        {
+          "id": "a8a8a8a8-0000-4000-8000-000000000003",
+          "list_id": "a8a8a8a8-0000-4000-8000-000000000001",
+          "object_id": "a1a1a1a1-0000-4000-8000-000000000002",
+          "object_type": "instrument",
+          "symbol": "MSFT",
+          "name": "Microsoft",
+          "state": "active",
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/options/orders/",
+    "json": {
+      "next": null,
+      "previous": null,
+      "results": [
+        {
+          "id": "e5e5e5e5-0000-4000-8000-000000000002",
+          "account_number": "5RX00007",
+          "cancel_url": null,
+          "chain_id": "c3c3c3c3-0000-4000-8000-000000000011",
+          "chain_symbol": "AMD",
+          "direction": "debit",
+          "legs": [
+            {
+              "id": "e5e5e5e5-0000-4000-8000-000000000003",
+              "option": "https://api.robinhood.com/options/instruments/d4d4d4d4-0000-4000-8000-000000000001/",
+              "position_effect": "open",
+              "ratio_quantity": 1,
+              "side": "buy",
+              "expiration_date": "2026-12-18",
+              "strike_price": "150.0000",
+              "option_type": "call",
+              "executions": []
+            }
+          ],
+          "price": "1.20000000",
+          "premium": "120.00000000",
+          "processed_premium": "120",
+          "quantity": "1.00000",
+          "processed_quantity": "1.00000",
+          "pending_quantity": "0.00000",
+          "canceled_quantity": "0.00000",
+          "state": "filled",
+          "derived_state": "filled",
+          "type": "limit",
+          "trigger": "immediate",
+          "time_in_force": "gtc",
+          "opening_strategy": "long_call",
+          "closing_strategy": null,
+          "created_at": "2026-01-02T03:04:05.000000Z",
+          "updated_at": "2026-01-02T03:04:05.000000Z"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/instruments/",
+    "query": {
+      "symbol": "ZZZZ"
+    },
+    "json": {
+      "results": []
+    }
+  },
+  {
+    "method": "GET",
+    "url": "https://api.robinhood.com/quotes/",
+    "query": {
+      "symbols": "ZZZZ"
+    },
+    "json": {
+      "results": [
+        null
+      ]
+    }
+  }
+]

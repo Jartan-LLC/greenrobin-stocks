@@ -1,0 +1,73 @@
+"""A robin_stocks 3.4.0 script: log in, read market and account data, place orders.
+
+Every username, password, code and account number in it is made up.
+"""
+
+import os
+
+import robin_stocks.robinhood as rh
+
+login = rh.login("user-Qd7Rm3", "pwd-Ws4Tj8", expiresIn=3600, store_session=False, mfa_code="482916")
+if not login or "access_token" not in login:
+    raise SystemExit("login failed")
+rh.set_output(open(os.devnull, "w"))
+
+quote = rh.get_stock_quote_by_symbol("AAPL")
+spread = float(quote["ask_price"]) - float(quote["bid_price"])
+bid = rh.get_stock_quote_by_symbol("MSFT", info="bid_price")
+volume = int(float(rh.get_fundamentals("KO")[0]["volume"]))
+unknown = rh.get_stock_quote_by_symbol("ZZZZ")
+if not unknown:
+    print("unknown symbol")
+bars = rh.get_stock_historicals("NFLX", "day", "year")
+closes = [float(bar["close_price"]) for bar in bars]
+print("AAPL spread", spread, "MSFT bid", bid, "KO volume", volume, "NFLX closes", len(closes))
+
+for symbol, holding in rh.build_holdings().items():
+    print(symbol, float(holding["quantity"]), float(holding["equity"]))
+buying_power = rh.load_account_profile("5RX00007", info="buying_power")
+print("buying power", buying_power)
+
+pep_orders = rh.find_stock_orders(symbol="PEP", quantity="1.00000000")
+cancelled = rh.cancel_all_stock_orders()
+print(len(pep_orders), "PEP orders;", len(cancelled), "orders cancelled")
+
+for attempt in range(3):
+    order = rh.order_buy_market("V", 1, jsonify=True)
+    if order is not None and "id" in order:
+        break
+rh.order_buy_limit("F", 2, 11.5, timeInForce="gfd", extendedHours=True)
+rh.order_sell_market("GE", 1, timeInForce="gtc")
+rh.order_buy_limit("OCGN", 100, 0.38005)
+
+rh.order_buy_option_limit("open", "debit", 1.25, "AMD", 1, "2026-12-18", 150, "call")
+legs = [
+    {
+        "expirationDate": "2026-12-18",
+        "strike": "250",
+        "optionType": "call",
+        "effect": "open",
+        "action": "buy",
+    },
+    {
+        "expirationDate": "2026-12-18",
+        "strike": "260",
+        "optionType": "call",
+        "effect": "open",
+        "action": "sell",
+    },
+]
+rh.order_option_debit_spread(3.10, "TSLA", 1, legs)
+data = rh.get_option_market_data("NVDA", "2026-12-18", "500", "call")
+print("NVDA mark", float(data[0][0]["mark_price"]))
+
+rh.order_crypto("ETH", "buy", 0.05)
+
+bank = rh.get_linked_bank_accounts()[0]
+rh.deposit_funds_to_robinhood_account(bank["url"], 100.0)
+rh.withdrawl_funds_to_bank_account(bank["url"], 50)
+
+items = rh.get_watchlist_by_name()
+print(len(items), "watchlist items")
+os.makedirs("exports", exist_ok=True)
+rh.export_completed_option_orders("exports", "option_orders.csv")
