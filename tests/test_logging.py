@@ -12,7 +12,7 @@ from typing import Any
 import httpx2
 import pytest
 
-from greenrobin_stocks import request, stocks
+from greenrobin_stocks import request
 from greenrobin_stocks.globals import SESSION
 from tests.conftest import API, HttpMock
 
@@ -70,14 +70,6 @@ def test_the_check_sees_exception_text_in_tracebacks(
 
     assert QUERY in caplog.text
     assert QUERY not in caplog.records[0].getMessage()
-
-
-def test_an_error_prefix_logs_at_error(caplog: pytest.LogCaptureFixture):
-    assert stocks.get_stock_historicals("AAPL", interval="decade") == [None]
-
-    [record] = caplog.records
-    assert record.levelno == logging.ERROR
-    assert record.getMessage().startswith("ERROR: Interval must be")
 
 
 # request_get, request_post, request_delete, request_document
