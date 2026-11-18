@@ -31,8 +31,9 @@ class SyncMethods(SyncCore):
     ) -> BankTransfer | None:
         """Deposit money from a linked bank account into the brokerage account.
 
-        This call moves real money. Its request is sent once and never sent twice,
-        whatever happens to it.
+        This call moves real money. Its request is sent once, and never sent twice after a
+        timeout, a lost connection or any answer but a 401; after a 401 it is sent once more
+        with the renewed session.
 
         After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
         result, the transfer may have been made: read the bank transfers before calling
@@ -91,8 +92,9 @@ class SyncMethods(SyncCore):
     ) -> BankTransfer | None:
         """Withdraw money from the brokerage account to a linked bank account.
 
-        This call moves real money. Its request is sent once and never sent twice,
-        whatever happens to it.
+        This call moves real money. Its request is sent once, and never sent twice after a
+        timeout, a lost connection or any answer but a 401; after a 401 it is sent once more
+        with the renewed session.
 
         After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
         result, the transfer may have been made: read the bank transfers before calling
@@ -180,8 +182,9 @@ class AsyncMethods(AsyncCore):
     ) -> BankTransfer | None:
         """Deposit money from a linked bank account into the brokerage account.
 
-        This call moves real money. Its request is sent once and never sent twice,
-        whatever happens to it.
+        This call moves real money. Its request is sent once, and never sent twice after a
+        timeout, a lost connection or any answer but a 401; after a 401 it is sent once more
+        with the renewed session.
 
         After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
         result, the transfer may have been made: read the bank transfers before calling
@@ -240,8 +243,9 @@ class AsyncMethods(AsyncCore):
     ) -> BankTransfer | None:
         """Withdraw money from the brokerage account to a linked bank account.
 
-        This call moves real money. Its request is sent once and never sent twice,
-        whatever happens to it.
+        This call moves real money. Its request is sent once, and never sent twice after a
+        timeout, a lost connection or any answer but a 401; after a 401 it is sent once more
+        with the renewed session.
 
         After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
         result, the transfer may have been made: read the bank transfers before calling
