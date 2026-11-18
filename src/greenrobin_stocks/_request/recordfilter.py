@@ -21,18 +21,22 @@ from greenrobin_stocks._request.redaction import redacted_url
 SENDING: ContextVar[bool] = ContextVar("greenrobin_stocks_sending", default=False)
 
 
-def send_gated(request: httpx2.Request) -> Routine[httpx2.Response]:
+def send_gated(
+    request: httpx2.Request, *, follow_redirects: bool | None = None
+) -> Routine[httpx2.Response]:
     """Send ``request`` with ``SENDING`` set, reset however the send ends.
 
     Args:
         request: The request to send, as the core's ``send`` takes it.
+        follow_redirects: As the core's ``send`` takes it: ``None`` keeps the httpx2
+            client's own setting.
 
     Returns:
         The response, as ``send`` returns it.
     """
     token = SENDING.set(True)
     try:
-        return (yield from send(request))
+        return (yield from send(request, follow_redirects=follow_redirects))
     finally:
         SENDING.reset(token)
 

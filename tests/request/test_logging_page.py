@@ -150,6 +150,13 @@ def test_the_page_lists_every_never_logged_value():
         assert value in never_logged, value
 
 
+def test_the_page_lists_the_signed_headers_as_never_logged():
+    never_logged = section(page_text(), "Never logged")
+
+    assert "`x-api-key`" in never_logged
+    assert "`x-signature`" in never_logged
+
+
 def test_the_redaction_example_is_on_the_page_and_is_what_the_rule_gives():
     before, after = REDACTION_EXAMPLE
     never_logged = section(page_text(), "Never logged")

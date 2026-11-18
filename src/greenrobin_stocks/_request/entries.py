@@ -9,6 +9,7 @@ from greenrobin_stocks._request.attempt import attempt
 from greenrobin_stocks._request.errors import RequestFailedError, unsent
 from greenrobin_stocks._request.judge import document_result, json_result
 from greenrobin_stocks._request.redaction import redacted_url
+from greenrobin_stocks._request.signing import Signer
 from greenrobin_stocks._request.values import FormData, JSONValue, Method, QueryParams
 
 
@@ -30,6 +31,7 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
     data: FormData | None,
     hooked: bool,
     headers: Mapping[str, str] | None = None,
+    signer: Signer | None = None,
 ) -> Routine[Answer]:
     """Do what ``request`` does, keeping the final status beside the value.
 
@@ -42,12 +44,21 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
         data: A body sent as a form; not with ``json``.
         hooked: Whether the session hook runs around this request.
         headers: This request's own headers, as ``request`` takes them.
+        signer: Signs each send, as ``request`` takes it.
 
     Raises:
         ValueError: As ``request`` raises it; nothing is sent.
     """
     response = yield from attempt(
-        state, method, url, params=params, json=json, data=data, hooked=hooked, headers=headers
+        state,
+        method,
+        url,
+        params=params,
+        json=json,
+        data=data,
+        hooked=hooked,
+        headers=headers,
+        signer=signer,
     )
     value = json_result(response, method=method, url=url, empty_ok=method != "GET")
     return Answer(response.status_code, value)
@@ -112,8 +123,20 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
     data: FormData | None = None,
     hooked: bool = True,
     headers: Mapping[str, str] | None = None,
+    signer: Signer | None = None,
 ) -> Routine[JSONValue | None]:
     """Send a GET, POST, PATCH or DELETE and return the decoded JSON answer.
+
+    With ``signer`` (the signed mode, for the official Crypto Trading API) the request
+    carries no ``Authorization`` and calls no session hook, whatever ``hooked`` says, so a
+    401 is refused, not resent. Before each send, retries included, the request path calls
+    ``signer(SigningInput(method, path, body, now))`` with the upper-case method, the path
+    and query as sent (``"/api/v1/...?..."``), the body bytes as sent (``b""`` when none;
+    a JSON body serialized once, when the send is built) and the client's clock's
+    ``now()``, and adds the headers it returns to that send only. A redirect isn't followed:
+    it raises ``RequestRefusedError`` with its 3XX status, and no hop is sent. Everything else
+    is as for any request: the bound, the GET retry on 429 and 503, no POST resend, the
+    ``User-Agent`` and ``headers``.
 
     Args:
         state: The client's state.
@@ -126,13 +149,16 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
         headers: This request's own headers, sent on each of its sends beside the package
             headers, each replacing a package header of that name; not ``Authorization``
             or ``User-Agent``, in any letter case.
+        signer: Signs each send, for the signed mode; ``None``, the default, sends the
+            request with the client's login.
 
     Returns:
         The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body.
 
     Raises:
         RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
-        RequestRefusedError: The final status is outside 200 to 299.
+        RequestRefusedError: The final status is outside 200 to 299, a signed request's
+            401, 403 and redirect included; ``body`` is the decoded JSON, else the text.
         UnexpectedResponseError: A body that isn't JSON, an empty body to a GET included, or
             a content encoding httpx2 can't decode.
         RequestTimeoutError: httpx2 timed out.
@@ -142,7 +168,15 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
             ``Authorization`` or ``User-Agent``; nothing is sent.
     """
     answer = yield from exchange(
-        state, method, url, params=params, json=json, data=data, hooked=hooked, headers=headers
+        state,
+        method,
+        url,
+        params=params,
+        json=json,
+        data=data,
+        hooked=hooked,
+        headers=headers,
+        signer=signer,
     )
     return answer.value
 

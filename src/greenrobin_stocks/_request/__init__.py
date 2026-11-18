@@ -64,6 +64,10 @@ from greenrobin_stocks._request.settings import construct as construct
 from greenrobin_stocks._request.settings import install_session_hook as install_session_hook
 from greenrobin_stocks._request.settings import request_timeout as request_timeout
 
+# The signed mode's types, for the routine that passes ``signer=``; not exported.
+from greenrobin_stocks._request.signing import Signer as Signer
+from greenrobin_stocks._request.signing import SigningInput as SigningInput
+
 # A URL builder for the areas to share, imported from here; not exported.
 from greenrobin_stocks._request.urls import user_profile_url as user_profile_url
 from greenrobin_stocks._request.values import JSONValue as JSONValue

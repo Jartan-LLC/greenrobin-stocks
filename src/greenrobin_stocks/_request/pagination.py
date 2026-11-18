@@ -8,6 +8,7 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._request.errors import UnexpectedResponseError
 from greenrobin_stocks._request.redaction import link_origin
+from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST, Signer
 from greenrobin_stocks._request.values import JSONValue, QueryParams
 
 
@@ -19,6 +20,7 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
     hooked: bool = True,
     headers: Mapping[str, str] | None = None,
     cursor_param: str | None = None,
+    signer: Signer | None = None,
 ) -> Routine[list[JSONValue]]:
     """Read every page from ``url`` on, following each page's ``next`` as a link or a cursor.
 
@@ -31,6 +33,11 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
     and a ``next`` that would ask again for a page already read is refused. The two modes
     run in one loop because they share the set of pages read and its repeat refusal.
 
+    A signed read (``signer`` given) sends each page as ``request`` sends a signed request,
+    each signed over its own path and query; its ``next`` link is followed only to
+    ``https://trading.robinhood.com`` on the default port, and any other is refused before
+    another request is sent.
+
     Args:
         state: The client's state.
         url: The first page's URL.
@@ -39,6 +46,8 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
         headers: Each page's request's own headers, as ``request`` takes them.
         cursor_param: The query parameter that sends ``next`` back, for cursor mode; the
             default ``None`` follows ``next`` as a link.
+        signer: Signs each page's request, as ``request`` takes it; ``None``, the default,
+            reads with the client's login.
 
     Returns:
         Every page's ``results`` items, in page order.
@@ -69,13 +78,14 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
             data=None,
             hooked=hooked,
             headers=headers,
+            signer=signer,
         )
         read.add(_page(page_url, page_params))
         results, after = _read_page(answer, page_url)
         items.extend(results)
         if cursor_param is None:
             kind = "link"
-            following = _next_link(after, answer, page_url)
+            following = _next_link(after, answer, page_url, signed=signer is not None)
             following_params = None
         else:
             kind = "cursor"
@@ -122,11 +132,15 @@ def _read_page(answer: Answer, url: str) -> tuple[list[JSONValue], JSONValue]:
     return results, page.get("next")
 
 
-def _next_link(link: JSONValue, answer: Answer, url: str) -> str | None:
-    """Return the ``next`` link to follow, if any, refusing one off Robinhood."""
+def _next_link(link: JSONValue, answer: Answer, url: str, *, signed: bool) -> str | None:
+    """Return the ``next`` link to follow, if any, refusing one off Robinhood.
+
+    A signed read's link is refused unless it is on the official API's host.
+    """
     if link is None or link == "":
         return None
-    if isinstance(link, str) and is_robinhood_link(link):
+    allowed = _is_signed_page_host if signed else is_robinhood_link
+    if isinstance(link, str) and allowed(link):
         return link
     raise UnexpectedResponseError(
         method="GET", url=url, status=answer.status, body=answer.value, detail=_refusal(link)
@@ -185,6 +199,16 @@ def is_robinhood_link(link: str) -> bool:
     """
     parsed = parsed_url(link)
     return parsed is not None and is_robinhood_url(parsed)
+
+
+def _is_signed_page_host(link: str) -> bool:
+    parsed = parsed_url(link)
+    return (
+        parsed is not None
+        and parsed.scheme == "https"
+        and parsed.host == SIGNED_PAGE_HOST
+        and parsed.port is None
+    )
 
 
 def _refusal(link: JSONValue) -> str:
