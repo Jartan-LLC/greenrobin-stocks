@@ -11,6 +11,16 @@ the blocking driver and ``AsyncClient`` on the awaiting one. A routine sees only
 ``KeyboardInterrupt`` closes the routine, and an effect yielded while it closes raises
 ``RuntimeError`` in place of the interrupt and skips the rest of that ``finally``.
 
+A routine whose results arrive over time, such as a stream of updates, keeps a WebSocket
+open across several routines, each run by the same driver: an opening routine
+(``open_connection``) returns a ``Connection``, and each later routine waits for its next
+message (``receive_message``, bounded on the client's clock), sends one
+(``send_message``) or closes it (``close_connection``). ``Client`` runs each step blocking
+in the calling thread and ``AsyncClient`` awaits it in the calling task; the caller holds
+the connection between steps. ``Connection.stop`` from another thread (``Client``) or task
+(``AsyncClient``) ends a pending wait with no message, and cancelling the task awaiting a
+wait closes the connection.
+
 Concurrency: one ``Client`` may be used from several threads at once, so its state must
 tolerate concurrent method calls. ``ClientState`` changes a header in one step under its lock,
 hands out headers as one snapshot, and changes the login flag by one assignment. Every slot's
@@ -25,18 +35,33 @@ from greenrobin_stocks._core.client import (
     requires_login,
 )
 from greenrobin_stocks._core.clock import Clock, SystemClock
+from greenrobin_stocks._core.connection import (
+    AsyncConnection,
+    Connection,
+    Quiet,
+    Received,
+    SyncConnection,
+)
 from greenrobin_stocks._core.drivers import run_async, run_sync
 from greenrobin_stocks._core.effects import (
     BlockingEffect,
+    CloseEffect,
     Effect,
     LockEffect,
     LockHandle,
+    MessageEffect,
+    OpenEffect,
+    ReceiveEffect,
     Routine,
     SendEffect,
     WaitEffect,
     blocking,
+    close_connection,
     lock,
+    open_connection,
+    receive_message,
     send,
+    send_message,
     wait,
 )
 from greenrobin_stocks._core.errors import GreenrobinStocksError
@@ -56,31 +81,44 @@ __all__ = [
     "DEFAULT_HEADERS",
     "OMITTED",
     "REMOVED_NAMES",
+    "AsyncConnection",
     "AsyncCore",
     "BlockingEffect",
     "ClientState",
     "Clock",
+    "CloseEffect",
+    "Connection",
     "Effect",
     "GreenrobinStocksError",
     "LockEffect",
     "LockHandle",
     "LoginRequiredError",
+    "MessageEffect",
+    "OpenEffect",
+    "Quiet",
+    "ReceiveEffect",
+    "Received",
     "RemovedNameError",
     "Routine",
     "SendEffect",
+    "SyncConnection",
     "SyncCore",
     "SystemClock",
     "WaitEffect",
     "blocking",
     "check_exports",
     "check_members",
+    "close_connection",
     "lock",
     "new_async_state",
     "new_sync_state",
+    "open_connection",
+    "receive_message",
     "requires_login",
     "run_async",
     "run_sync",
     "send",
+    "send_message",
     "set_clock",
     "set_logged_in",
     "wait",

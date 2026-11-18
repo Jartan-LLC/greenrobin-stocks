@@ -3,6 +3,12 @@
 ``run_sync`` performs each effect blocking, in the calling thread; ``run_async`` awaits it in
 the calling task, so a context variable the routine sets around a send is seen during it.
 
+A connection effect is performed on a connection of the driver's own kind:
+``SyncConnection`` blocking in the calling thread, ``AsyncConnection`` awaited in the calling
+task. A routine whose results arrive over time runs one step per routine on the same
+driver: an opening routine returns the connection, and each later routine waits for, sends
+or closes on it, while the caller holds the connection between steps (``_core`` states it).
+
 Failures: an ``Exception`` raised while performing an effect is thrown into the routine at
 its ``yield`` from outside any handler of the driver, so the driver adds no ``__context__`` or
 ``__cause__``; the routine's own exception reaches the caller unchanged. Any other
@@ -22,10 +28,21 @@ from typing import TypeVar, cast
 
 import httpx2
 
+from greenrobin_stocks._core.connection import (
+    AsyncConnection,
+    Connection,
+    SyncConnection,
+    open_async,
+    open_sync,
+)
 from greenrobin_stocks._core.effects import (
     BlockingEffect,
+    CloseEffect,
     Effect,
     LockEffect,
+    MessageEffect,
+    OpenEffect,
+    ReceiveEffect,
     Routine,
     SendEffect,
     WaitEffect,
@@ -66,6 +83,20 @@ def _loop_lock(name: str) -> asyncio.Lock:
         return found
 
 
+def _sync_connection(connection: Connection) -> SyncConnection:
+    if not isinstance(connection, SyncConnection):
+        msg = "the sync driver needs a connection a Client opened"
+        raise TypeError(msg)
+    return connection
+
+
+def _async_connection(connection: Connection) -> AsyncConnection:
+    if not isinstance(connection, AsyncConnection):
+        msg = "the async driver needs a connection an AsyncClient opened"
+        raise TypeError(msg)
+    return connection
+
+
 def _perform_sync(
     http: httpx2.Client, state: ClientState, effect: Effect, unsent: list[threading.Lock]
 ) -> object:
@@ -82,6 +113,25 @@ def _perform_sync(
             held.acquire()
             unsent.append(held)
             return held
+        case OpenEffect() | ReceiveEffect() | MessageEffect() | CloseEffect():
+            return _connect_sync(http, state, effect)
+
+
+def _connect_sync(
+    http: httpx2.Client,
+    state: ClientState,
+    effect: OpenEffect | ReceiveEffect | MessageEffect | CloseEffect,
+) -> object:
+    match effect:
+        case OpenEffect(request, subprotocols):
+            return open_sync(http, request, subprotocols)
+        case ReceiveEffect(connection, seconds):
+            return _sync_connection(connection).receive(seconds, state.clock)
+        case MessageEffect(connection, message):
+            _sync_connection(connection).send(message)
+        case CloseEffect(connection, code, reason):
+            _sync_connection(connection).close(code, reason)
+    return None
 
 
 async def _blocking_to_its_end(call: Callable[[], object]) -> object:
@@ -113,6 +163,25 @@ async def _perform_async(http: httpx2.AsyncClient, state: ClientState, effect: E
             held = _loop_lock(name)
             await held.acquire()
             return held
+        case OpenEffect() | ReceiveEffect() | MessageEffect() | CloseEffect():
+            return await _connect_async(http, state, effect)
+
+
+async def _connect_async(
+    http: httpx2.AsyncClient,
+    state: ClientState,
+    effect: OpenEffect | ReceiveEffect | MessageEffect | CloseEffect,
+) -> object:
+    match effect:
+        case OpenEffect(request, subprotocols):
+            return await open_async(http, request, subprotocols)
+        case ReceiveEffect(connection, seconds):
+            return await _async_connection(connection).receive(seconds, state.clock)
+        case MessageEffect(connection, message):
+            await _async_connection(connection).send(message)
+        case CloseEffect(connection, code, reason):
+            await _async_connection(connection).close(code, reason)
+    return None
 
 
 def _resume(routine: Routine[_T], answer: object, failure: Exception | None) -> Effect:

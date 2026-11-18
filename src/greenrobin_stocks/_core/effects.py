@@ -6,11 +6,13 @@ routine never reads one itself: it calls a sub-routine with ``yield from``, whic
 answer with its precise type.
 """
 
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass
 from typing import Protocol, TypeAlias, TypeVar, cast
 
 import httpx2
+
+from greenrobin_stocks._core.connection import NORMAL_CLOSURE, Connection, Received
 
 _T = TypeVar("_T")
 
@@ -43,7 +45,52 @@ class LockEffect:
     name: str
 
 
-Effect: TypeAlias = SendEffect | WaitEffect | BlockingEffect | LockEffect
+@dataclass(frozen=True, slots=True)
+class OpenEffect:
+    """Open a WebSocket with ``request``, offering ``subprotocols``.
+
+    The answer is the ``Connection``, or the response if the server didn't switch protocols.
+    """
+
+    request: httpx2.Request
+    subprotocols: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class ReceiveEffect:
+    """Wait for ``connection``'s next message, at most ``seconds`` on the client's clock."""
+
+    connection: Connection
+    seconds: float
+
+
+@dataclass(frozen=True, slots=True)
+class MessageEffect:
+    """Send ``message`` on ``connection``, as one text frame; the answer is ``None``."""
+
+    connection: Connection
+    message: str
+
+
+@dataclass(frozen=True, slots=True)
+class CloseEffect:
+    """Close ``connection`` with ``code`` and ``reason``; the answer is ``None``."""
+
+    connection: Connection
+    code: int
+    reason: str
+
+
+Effect: TypeAlias = (
+    SendEffect
+    | WaitEffect
+    | BlockingEffect
+    | LockEffect
+    | OpenEffect
+    | ReceiveEffect
+    | MessageEffect
+    | CloseEffect
+)
 Routine: TypeAlias = Generator[Effect, object, _T]
 
 
@@ -110,3 +157,72 @@ def lock(name: str) -> Routine[LockHandle]:
     """
     handle = yield LockEffect(name)
     return cast("LockHandle", handle)
+
+
+def open_connection(
+    request: httpx2.Request, subprotocols: Sequence[str]
+) -> Routine[Connection | httpx2.Response]:
+    """Open a WebSocket that stays open until closed, with ``request``, on the client's client.
+
+    The driver sets the WebSocket handshake headers over the request's own, ``subprotocols``
+    in ``Sec-WebSocket-Protocol``, and sends it on the client's httpx2 client, with the
+    request's own headers and bound. An httpx2 failure, a timeout among them, is raised
+    into the routine as ``send`` raises it.
+
+    Args:
+        request: A GET built with the client's httpx2 client, as the request path builds it.
+        subprotocols: The subprotocols to offer, in order.
+
+    Returns:
+        On 101, the open ``Connection``, of the client's kind. Otherwise the response, its
+        body read and the response closed, for the routine to judge as it judges an answer.
+    """
+    answer = yield OpenEffect(request, tuple(subprotocols))
+    return cast("Connection | httpx2.Response", answer)
+
+
+def receive_message(connection: Connection, seconds: float) -> Routine[Received]:
+    """Wait for ``connection``'s next text message, at most ``seconds`` on the client's clock.
+
+    Messages come one at a time, in the order received; a negative wait is no wait.
+
+    Args:
+        connection: A connection this client's driver opened.
+        seconds: The bound, measured on the client's clock.
+
+    Returns:
+        The message; ``Quiet.SILENT`` once the bound has passed with none; or
+        ``Quiet.STOPPED`` once the connection is stopped (``Connection.stop``, from
+        another thread or task too) or closed.
+
+    Raises:
+        httpx2.websockets.WebSocketDisconnect: The server closed the connection; ``code``
+            and ``reason`` are its. Each later wait raises it again.
+        httpx2.websockets.WebSocketNetworkError: The transport failed; each later wait
+            raises it again.
+    """
+    answer = yield ReceiveEffect(connection, seconds)
+    return cast("Received", answer)
+
+
+def send_message(connection: Connection, message: str) -> Routine[None]:
+    """Send ``message`` on ``connection`` as one text frame.
+
+    Args:
+        connection: A connection this client's driver opened.
+        message: The text to send.
+    """
+    yield MessageEffect(connection, message)
+
+
+def close_connection(
+    connection: Connection, code: int = NORMAL_CLOSURE, reason: str = ""
+) -> Routine[None]:
+    """Close ``connection``: later waits give ``Quiet.STOPPED``; closing again does nothing.
+
+    Args:
+        connection: A connection this client's driver opened.
+        code: The close frame's code.
+        reason: The close frame's reason.
+    """
+    yield CloseEffect(connection, code, reason)
