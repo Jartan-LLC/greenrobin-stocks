@@ -1,5 +1,5 @@
 # Task runner for the local dev loop. Run `make` or `make help` to list targets.
-.PHONY: help install lint fix typecheck test test-versions test-integration docs check all
+.PHONY: help install lint fix typecheck test test-versions test-integration drift-check docs check all
 
 # Every target uses this checkout's .venv, which `make install` creates. It is put on
 # PATH unconditionally, so a recipe finds the tools the moment the .venv exists, even in
@@ -61,6 +61,9 @@ test-versions:  ## Run the unit suite, coverage floor included, under Python 3.1
 
 test-integration:  ## Run the live tests against a real Robinhood account, by hand only: make test-integration ARGS='-k TestStocks'
 	pytest -m integration $(ARGS)
+
+drift-check:  ## Read-only live check of Robinhood's API against the models, on the owner's machine with the stored session, never in CI; scheduling: tests/integration/final_gate_run_sheet.md
+	PYTHONDONTWRITEBYTECODE=1 python -m pytest -m integration -p no:cacheprovider -p tests.integration.drift_plugin tests/integration/test_live.py::test_read
 
 docs:  ## Build the docs site, warnings-as-errors
 	sphinx-build -W -b html docs docs/_build/html
