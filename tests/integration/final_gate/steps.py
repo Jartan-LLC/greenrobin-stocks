@@ -1,0 +1,75 @@
+"""The final-gate tool's step table: every step it runs, in the order it runs them.
+
+Each step's name is the one its step line uses and the run-sheet lists. The account reads
+come first; then the resting stock orders, R-6's tax-lot sell, the equity option and the
+stock round trips; R-7's XSP buy limit is last, so its expected rejection costs no other
+order. A step's session is the market session its order needs to rest or fill: resting stock
+orders are good till cancelled and need none, the extended-hours limit needs the extended
+session, and the option orders and the round trips need regular hours.
+"""
+
+import enum
+from dataclasses import dataclass
+from typing import Final
+
+from tests.integration.final_gate.safeguards import Session
+
+
+class Section(enum.Enum):
+    """The part of the run a step belongs to."""
+
+    READS = "reads"
+    RESTING = "resting"
+    R6 = "R-6"
+    OPTION = "option"
+    ROUND_TRIPS = "round trips"
+    CRYPTO = "crypto"
+    PRODUCT = "product"
+    R7 = "R-7"
+
+
+@dataclass(frozen=True)
+class Step:
+    """One step of the run.
+
+    Attributes:
+        name: The name its step line and the run-sheet use.
+        section: The part of the run it belongs to.
+        session: The market session its order needs.
+    """
+
+    name: str
+    section: Section
+    session: Session
+
+
+ACCOUNT_READS: Final = Step("account reads", Section.READS, Session.NONE)
+LIMIT_BUY: Final = Step("limit buy", Section.RESTING, Session.NONE)
+LIMIT_SELL: Final = Step("limit sell", Section.RESTING, Session.NONE)
+STOP_LOSS_SELL: Final = Step("stop-loss sell", Section.RESTING, Session.NONE)
+STOP_LIMIT_BUY: Final = Step("stop-limit buy", Section.RESTING, Session.NONE)
+TRAILING_STOP_SELL: Final = Step("trailing-stop sell", Section.RESTING, Session.NONE)
+EXTENDED_HOURS_LIMIT_BUY: Final = Step(
+    "extended-hours limit buy", Section.RESTING, Session.EXTENDED
+)
+R6_TAX_LOT_SELL: Final = Step("R-6 tax-lot limit sell", Section.R6, Session.NONE)
+EQUITY_OPTION_BUY: Final = Step("equity option limit buy", Section.OPTION, Session.REGULAR)
+PENNY_ROUND_TRIP: Final = Step("penny round trip", Section.ROUND_TRIPS, Session.REGULAR)
+FRACTIONAL_ROUND_TRIP: Final = Step("fractional round trip", Section.ROUND_TRIPS, Session.REGULAR)
+R7_XSP_BUY: Final = Step("R-7 XSP buy limit", Section.R7, Session.REGULAR)
+
+STEPS: Final[tuple[Step, ...]] = (
+    ACCOUNT_READS,
+    LIMIT_BUY,
+    LIMIT_SELL,
+    STOP_LOSS_SELL,
+    STOP_LIMIT_BUY,
+    TRAILING_STOP_SELL,
+    EXTENDED_HOURS_LIMIT_BUY,
+    R6_TAX_LOT_SELL,
+    EQUITY_OPTION_BUY,
+    PENNY_ROUND_TRIP,
+    FRACTIONAL_ROUND_TRIP,
+    R7_XSP_BUY,
+)
+"""Every step, in run order; the run-sheet lists the same names in the same order."""

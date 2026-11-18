@@ -1,0 +1,758 @@
+"""The final-gate tool's run core: the steps of the table, every safeguard, decline and stop.
+
+``run`` takes its collaborators (the client, the approval gate, the owner's input, the
+output stream and a clock) and returns the exit code, so the offline tests drive it on the
+harness client through the real gate. It reads the gate account and its day trades first,
+then runs each step of the table in order. Before each order it takes every safeguard on the
+values it will send; a refusal or a decline skips that step and the run goes on, while
+Robinhood's surprises and the tool's own safety stops end the order section at once.
+
+Every read and order that takes an account number gets the gate account's. Each order this
+run places is cancelled, or sold back, before the next step, and a cancel names only an id
+this run recorded. The run prints step lines, the approval screens (through the gate), the
+reason line after a rejection Robinhood answered, and the closing lists, by step name only.
+"""
+
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Final, TextIO, TypeVar
+
+from greenrobin_stocks import (
+    Account,
+    Client,
+    FullLoginRequiredError,
+    OptionOrder,
+    RequestFailedError,
+    RequestRefusedError,
+    StockInstrument,
+    StockOrder,
+    StockPosition,
+    TaxLot,
+)
+from greenrobin_stocks._core.clock import Clock
+from tests.integration.final_gate.gate import Declined, Gate
+from tests.integration.final_gate.output import (
+    DECLINED,
+    FILLED,
+    HELD,
+    RESTED,
+    Screen,
+    closing_lines,
+    reason_line,
+    rejected,
+    skipped,
+    step_line,
+    stop_lines,
+)
+from tests.integration.final_gate.safeguards import (
+    NO_QUOTE,
+    STOCK_QUANTITY_STEP,
+    TRAIL_PERCENT,
+    OrderState,
+    PriceSide,
+    Quote,
+    Session,
+    covers,
+    day_trade_count,
+    far_enough,
+    fitting_lot,
+    fitting_position,
+    most_by_dollar,
+    most_limit,
+    most_market_buy,
+    most_option,
+    option_price,
+    order_state,
+    session_open,
+    settled_cash,
+    stock_price,
+    stock_round_trips_allowed,
+    trail_far_enough,
+)
+from tests.integration.final_gate.steps import (
+    ACCOUNT_READS,
+    EQUITY_OPTION_BUY,
+    EXTENDED_HOURS_LIMIT_BUY,
+    FRACTIONAL_ROUND_TRIP,
+    LIMIT_BUY,
+    LIMIT_SELL,
+    PENNY_ROUND_TRIP,
+    R6_TAX_LOT_SELL,
+    R7_XSP_BUY,
+    STEPS,
+    STOP_LIMIT_BUY,
+    STOP_LOSS_SELL,
+    TRAILING_STOP_SELL,
+    Section,
+    Step,
+)
+from tests.integration.live_login import SETUP_MESSAGE
+
+STOP_EXIT: Final = 1
+"""The exit code of a run that stopped, or ended with a round trip unfinished."""
+
+POLL_SECONDS: Final = 2
+CANCEL_WAIT_SECONDS: Final = 60
+FILL_WAIT_SECONDS: Final = 120
+MARKET: Final = "XNYS"
+"""The market whose hours decide whether a step's session is open."""
+
+OUTSIDE_SESSION: Final = "outside its session"
+CASH_SHORT: Final = "settled cash short"
+NO_POSITION: Final = "no held position fits"
+NO_LOT: Final = "no open lot (#73 stays proven offline)"
+R7_HELD_BACK: Final = "round trip unfinished or order open"
+XSP_SYMBOL: Final = "XSP"
+
+_ONE: Final = Decimal(1)
+_ROUND_TRIPS: Final = (PENNY_ROUND_TRIP, FRACTIONAL_ROUND_TRIP)
+
+_T = TypeVar("_T")
+_Order = StockOrder | OptionOrder
+
+
+@dataclass(frozen=True)
+class RunArguments:
+    """The instruments and the gate account a run is started with, by role.
+
+    Attributes:
+        stock: The stock of the resting buys and the penny round trip.
+        fractional_stock: The stock of the fractional round trip.
+        option_id: The equity option contract's id.
+        xsp_option_id: The XSP contract's id, for R-7's order.
+        account_number: The gate account's number; ``None`` for the listing's default.
+    """
+
+    stock: str | None = None
+    fractional_stock: str | None = None
+    option_id: str | None = None
+    xsp_option_id: str | None = None
+    account_number: str | None = None
+
+
+def run(  # noqa: PLR0913 -- the core takes every collaborator (parent AD-5)
+    arguments: RunArguments,
+    *,
+    client: Client,
+    gate: Gate,
+    stdin: TextIO,
+    stdout: TextIO,
+    clock: Clock,
+) -> int:
+    """Run the final gate's steps on ``client``, every non-GET request through ``gate``.
+
+    Args:
+        arguments: The instruments and the gate account.
+        client: A logged-in client whose HTTP client passes each request to ``gate``.
+        gate: The approval gate, reading the owner's answers and showing its screens.
+        stdin: The owner's input; the run stops at its first order unless it is a terminal.
+        stdout: Where the step lines and the closing lists go.
+        clock: The clock every wait reads and advances.
+
+    Returns:
+        0 when the run went through, R-7's rejection included; :data:`STOP_EXIT` when it
+        stopped, or ended with a round trip unfinished.
+    """
+    return _Run(arguments, client=client, gate=gate, stdin=stdin, stdout=stdout, clock=clock).run()
+
+
+class _Skip(Exception):  # noqa: N818 -- a refusal by the tool, caught in the run
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+class _Declined(Exception):  # noqa: N818 -- the owner's decline, caught in the run
+    pass
+
+
+class _Stop(Exception):  # noqa: N818 -- the end of the order section, caught in the run
+    def __init__(self, step: str, cause: str) -> None:
+        super().__init__(cause)
+        self.step = step
+        self.cause = cause
+
+
+class _SectionEnd(Exception):  # noqa: N818 -- R-7's rejection, the expected result
+    pass
+
+
+@dataclass(frozen=True)
+class _OrderKind:
+    cancel: Callable[[str], object]
+    reread: Callable[[str], _Order]
+
+
+def _cause(exc: BaseException) -> str:
+    return rejected(exc).removeprefix("rejected, ")
+
+
+def _no_answer(exc: BaseException) -> bool:
+    # A request failure without a usable answer may have placed the order.
+    return isinstance(exc, RequestFailedError) and not isinstance(exc, RequestRefusedError)
+
+
+def _filled_quantity(order: _Order) -> Decimal | None:
+    if isinstance(order, StockOrder):
+        return order.cumulative_quantity
+    return order.processed_quantity
+
+
+def _state(order: _Order) -> OrderState:
+    return order_state(order.state, _filled_quantity(order))
+
+
+class _Run:
+    def __init__(  # noqa: PLR0913 -- run's collaborators, held for its steps
+        self,
+        arguments: RunArguments,
+        *,
+        client: Client,
+        gate: Gate,
+        stdin: TextIO,
+        stdout: TextIO,
+        clock: Clock,
+    ) -> None:
+        self._arguments = arguments
+        self._client = client
+        self._gate = gate
+        self._stdin = stdin
+        self._stdout = stdout
+        self._clock = clock
+        self._number = ""
+        self._type = ""
+        self._trips_allowed = 0
+        self._terminal_checked = False
+        self._still_open: list[str] = []
+        self._unfinished: list[str] = []
+        self._stock_orders = _OrderKind(client.cancel_stock_order, client.get_stock_order_info)
+        self._option_orders = _OrderKind(client.cancel_option_order, client.get_option_order_info)
+        self._runners: dict[Step, Callable[[Step], str]] = {
+            LIMIT_BUY: self._limit_buy,
+            LIMIT_SELL: self._limit_sell,
+            STOP_LOSS_SELL: self._stop_loss_sell,
+            STOP_LIMIT_BUY: self._stop_limit_buy,
+            TRAILING_STOP_SELL: self._trailing_stop_sell,
+            EXTENDED_HOURS_LIMIT_BUY: self._extended_hours_buy,
+            R6_TAX_LOT_SELL: self._tax_lot_sell,
+            EQUITY_OPTION_BUY: self._equity_option_buy,
+            PENNY_ROUND_TRIP: self._penny_round_trip,
+            FRACTIONAL_ROUND_TRIP: self._fractional_round_trip,
+            R7_XSP_BUY: self._xsp_buy,
+        }
+
+    def run(self) -> int:
+        try:
+            self._check_roles()
+            self._read_account()
+            self._check_xsp_contract()
+            self._run_steps()
+        except _Stop as stop:
+            self._write(
+                stop_lines(
+                    stop.step,
+                    stop.cause,
+                    reason=None,
+                    still_open=self._still_open,
+                    unfinished=self._unfinished,
+                )
+            )
+            return STOP_EXIT
+        except FullLoginRequiredError:
+            self._write([SETUP_MESSAGE, *closing_lines(self._still_open, self._unfinished)])
+            return STOP_EXIT
+        self._write(closing_lines(self._still_open, self._unfinished))
+        return STOP_EXIT if self._unfinished else 0
+
+    def _run_steps(self) -> None:
+        for step in STEPS:
+            if step.section is Section.READS:
+                continue
+            try:
+                outcome = self._runners[step](step)
+            except _Skip as skip:
+                outcome = skipped(skip.reason)
+            except _Declined:
+                outcome = DECLINED
+            except _SectionEnd:
+                return
+            self._write([step_line(step.name, outcome)])
+
+    def _write(self, lines: Sequence[str]) -> None:
+        self._stdout.write("".join(f"{line}\n" for line in lines))
+        self._stdout.flush()
+
+    # The reads before any order.
+
+    def _check_roles(self) -> None:
+        roles = (
+            ("resting and penny stock", self._arguments.stock),
+            ("fractional stock", self._arguments.fractional_stock),
+            ("equity option", self._arguments.option_id),
+            ("XSP option", self._arguments.xsp_option_id),
+        )
+        missing = [role for role, named in roles if not named]
+        if missing:
+            raise _Stop(ACCOUNT_READS.name, f"missing {', '.join(missing)}")
+
+    def _read_account(self) -> None:
+        name = ACCOUNT_READS.name
+        account = self._gate_account(self._stopping(name, self._client.get_all_accounts))
+        if account.type not in {"cash", "margin"}:
+            raise _Stop(name, "unknown account type")
+        number = account.account_number
+        if number is None:
+            raise _Stop(name, "no single default account")
+        history = self._stopping(name, lambda: self._client.get_day_trades(account_number=number))
+        count = day_trade_count(history)
+        if count is None:
+            raise _Stop(name, "day trades not reported")
+        self._number, self._type = number, account.type
+        self._trips_allowed = stock_round_trips_allowed(account.type, count)
+        self._write([step_line(name, f"{account.type}, {count} day trades")])
+
+    def _gate_account(self, accounts: Sequence[Account]) -> Account:
+        named = self._arguments.account_number
+        if named is not None:
+            found = [account for account in accounts if account.account_number == named]
+            cause = "named account not listed"
+        else:
+            found = [account for account in accounts if account.is_default is True]
+            cause = "no single default account"
+        if len(found) != 1:
+            raise _Stop(ACCOUNT_READS.name, cause)
+        return found[0]
+
+    def _check_xsp_contract(self) -> None:
+        option_id = self._required(self._arguments.xsp_option_id)
+        try:
+            instrument = self._client.get_option_instrument_data_by_id(option_id)
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            raise _Stop(R7_XSP_BUY.name, f"XSP option read failed, {_cause(exc)}") from None
+        if instrument.chain_symbol != XSP_SYMBOL:
+            raise _Stop(R7_XSP_BUY.name, "XSP option is not an option on XSP")
+
+    def _stopping(self, step: str, read: Callable[[], _T]) -> _T:
+        try:
+            return read()
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            raise _Stop(step, _cause(exc)) from None
+
+    # The safeguards: each refusal skips the step with its reason.
+
+    def _read(self, read: Callable[[], _T], reason: str) -> _T:
+        try:
+            return read()
+        except FullLoginRequiredError:
+            raise
+        except Exception:
+            raise _Skip(reason) from None
+
+    def _check_session(self, step: Step) -> None:
+        if step.session is Session.NONE:
+            return
+        try:
+            hours = self._client.get_market_today_hours(MARKET)
+        except FullLoginRequiredError:
+            raise
+        except Exception:
+            hours = None
+        if not session_open(hours, step.session, self._clock.now()):
+            raise _Skip(OUTSIDE_SESSION)
+
+    def _stock_quote(self, symbol: str) -> tuple[Quote, Decimal | None]:
+        found = self._read(lambda: self._client.get_instruments_by_symbols(symbol), NO_QUOTE)
+        instrument = found[0] if found else None
+        if not isinstance(instrument, StockInstrument):
+            raise _Skip(NO_QUOTE)
+        quote = self._read(lambda: self._client.get_stock_quote_by_symbol(symbol), NO_QUOTE)
+        # A stock order's body carries both, so the library raises before sending without one.
+        if quote.bid_price is None or quote.ask_price is None:
+            raise _Skip(NO_QUOTE)
+        return Quote(quote.bid_price, quote.ask_price), instrument.min_tick_size
+
+    def _far_stock_price(self, side: PriceSide, symbol: str) -> Decimal:
+        quote, tick = self._stock_quote(symbol)
+        price = stock_price(side, quote, tick)
+        if isinstance(price, str):
+            raise _Skip(price)
+        self._check_far(side, price, quote)
+        return price
+
+    def _check_far(self, side: PriceSide, price: Decimal, quote: Quote) -> None:
+        refusal = far_enough(side, price, quote)
+        if refusal is not None:
+            raise _Skip(refusal)
+
+    def _check_cash(self, most: Decimal) -> None:
+        try:
+            account = self._client.load_account_profile(account_number=self._number)
+        except FullLoginRequiredError:
+            raise
+        except Exception:
+            settled = None
+        else:
+            settled = settled_cash(account)
+        if not covers(most, settled):
+            raise _Skip(CASH_SHORT)
+
+    def _positions(self, reason: str) -> list[StockPosition]:
+        return self._read(
+            lambda: self._client.get_open_stock_positions(account_number=self._number), reason
+        )
+
+    def _held_symbol(self) -> str:
+        held = fitting_position(self._positions(NO_POSITION))
+        if held is None or held.symbol is None:
+            raise _Skip(NO_POSITION)
+        return held.symbol
+
+    def _check_terminal(self, step: Step) -> None:
+        if self._terminal_checked:
+            return
+        self._terminal_checked = True
+        if not self._stdin.isatty():
+            raise _Stop(step.name, "input is not a terminal")
+
+    # Placing, cancelling and waiting.
+
+    def _screen(self, step: Step, most: Decimal | None, *, cancel_at_once: bool) -> Screen:
+        return Screen(step.name, self._type, self._number, most, cancel_at_once)
+
+    def _place(
+        self,
+        step: Step,
+        screen: Screen,
+        place: Callable[[], _Order],
+        *,
+        rejection_is_result: bool = False,
+    ) -> _Order:
+        self._check_terminal(step)
+        try:
+            with self._gate.armed(screen):
+                order = place()
+        except Declined:
+            raise _Declined from None
+        except FullLoginRequiredError:
+            raise
+        except RequestRefusedError as exc:
+            if rejection_is_result:
+                self._write_rejection(step, exc)
+                raise _SectionEnd from None
+            raise self._failed(step, exc, possibly_open=False) from None
+        except Exception as exc:
+            raise self._failed(step, exc, possibly_open=_no_answer(exc)) from None
+        self._open(step)
+        if order.id is None:
+            raise _Stop(step.name, "order answer without an id")
+        return order
+
+    def _write_rejection(self, step: Step, exc: BaseException) -> None:
+        reason = reason_line(exc, self._number)
+        self._write([step_line(step.name, rejected(exc)), *([reason] if reason else [])])
+
+    def _failed(self, step: Step, exc: BaseException, *, possibly_open: bool) -> _Stop:
+        self._write_rejection(step, exc)
+        if possibly_open:
+            self._open(step)
+        return _Stop(step.name, _cause(exc))
+
+    def _open(self, step: Step) -> None:
+        if step.name not in self._still_open:
+            self._still_open.append(step.name)
+
+    def _closed(self, step: Step) -> None:
+        if step.name in self._still_open:
+            self._still_open.remove(step.name)
+
+    def _surprise(self, step: Step, state: OrderState, *, waited: bool = False) -> _Stop:
+        filled = state in {OrderState.FILLED, OrderState.PARTLY_FILLED}
+        if filled and step.name not in self._unfinished:
+            self._unfinished.append(step.name)
+        if state in {OrderState.FILLED, OrderState.CANCELLED, OrderState.ENDED}:
+            self._closed(step)
+        cause = f"{state.value} when its wait ended" if waited else state.value
+        return _Stop(step.name, cause)
+
+    def _rest(
+        self,
+        step: Step,
+        most: Decimal | None,
+        place: Callable[[], _Order],
+        kind: _OrderKind,
+        *,
+        rejection_is_result: bool = False,
+    ) -> str:
+        screen = self._screen(step, most, cancel_at_once=True)
+        order = self._place(step, screen, place, rejection_is_result=rejection_is_result)
+        state = _state(order)
+        if state is not OrderState.OPEN:
+            raise self._surprise(step, state)
+        order_id = self._required(order.id)
+        try:
+            with self._gate.cancelling(order_id):
+                kind.cancel(order_id)
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            raise self._failed(step, exc, possibly_open=True) from None
+        self._wait_for(step, order_id, kind, OrderState.CANCELLED, CANCEL_WAIT_SECONDS)
+        self._closed(step)
+        return RESTED
+
+    def _wait_for(
+        self, step: Step, order_id: str, kind: _OrderKind, wanted: OrderState, seconds: int
+    ) -> _Order:
+        deadline = self._clock.now() + seconds
+        while True:
+            try:
+                order = kind.reread(order_id)
+            except FullLoginRequiredError:
+                raise
+            except Exception as exc:
+                raise _Stop(step.name, _cause(exc)) from None
+            state = _state(order)
+            if state is wanted:
+                return order
+            waiting = state is OrderState.OPEN or (
+                wanted is OrderState.FILLED and state is OrderState.PARTLY_FILLED
+            )
+            if not waiting:
+                raise self._surprise(step, state)
+            if self._clock.now() >= deadline:
+                raise self._surprise(step, state, waited=True)
+            self._clock.sleep(POLL_SECONDS)
+
+    # The resting stock orders and R-6.
+
+    def _limit_buy(self, step: Step) -> str:
+        symbol = self._required(self._arguments.stock)
+        price = self._far_stock_price(PriceSide.BELOW, symbol)
+        most = most_limit(price, _ONE)
+        self._check_cash(most)
+        return self._rest(
+            step,
+            most,
+            lambda: self._client.order_buy_limit(symbol, 1, price, account_number=self._number),
+            self._stock_orders,
+        )
+
+    def _limit_sell(self, step: Step) -> str:
+        symbol = self._held_symbol()
+        price = self._far_stock_price(PriceSide.ABOVE, symbol)
+        return self._rest(
+            step,
+            None,
+            lambda: self._client.order_sell_limit(symbol, 1, price, account_number=self._number),
+            self._stock_orders,
+        )
+
+    def _stop_loss_sell(self, step: Step) -> str:
+        symbol = self._held_symbol()
+        price = self._far_stock_price(PriceSide.BELOW, symbol)
+        return self._rest(
+            step,
+            None,
+            lambda: self._client.order_sell_stop_loss(
+                symbol, 1, price, account_number=self._number
+            ),
+            self._stock_orders,
+        )
+
+    def _stop_limit_buy(self, step: Step) -> str:
+        symbol = self._required(self._arguments.stock)
+        price = self._far_stock_price(PriceSide.ABOVE, symbol)
+        most = most_limit(price, _ONE)
+        self._check_cash(most)
+        return self._rest(
+            step,
+            most,
+            lambda: self._client.order_buy_stop_limit(
+                symbol, 1, price, price, account_number=self._number
+            ),
+            self._stock_orders,
+        )
+
+    def _trailing_stop_sell(self, step: Step) -> str:
+        symbol = self._held_symbol()
+        self._stock_quote(symbol)
+        refusal = trail_far_enough(TRAIL_PERCENT)
+        if refusal is not None:
+            raise _Skip(refusal)
+        return self._rest(
+            step,
+            None,
+            lambda: self._client.order_sell_trailing_stop(
+                symbol, 1, TRAIL_PERCENT, trail_type="percentage", account_number=self._number
+            ),
+            self._stock_orders,
+        )
+
+    def _extended_hours_buy(self, step: Step) -> str:
+        symbol = self._required(self._arguments.stock)
+        self._check_session(step)
+        price = self._far_stock_price(PriceSide.BELOW, symbol)
+        most = most_limit(price, _ONE)
+        self._check_cash(most)
+        return self._rest(
+            step,
+            most,
+            lambda: self._client.order_buy_limit(
+                symbol, 1, price, account_number=self._number, market_hours="extended_hours"
+            ),
+            self._stock_orders,
+        )
+
+    def _tax_lot_sell(self, step: Step) -> str:
+        symbol, lot = self._open_lot()
+        chosen = [{"open_lot_id": lot.open_lot_id, "quantity": lot.quantity_available}]
+        price = self._far_stock_price(PriceSide.ABOVE, symbol)
+        return self._rest(
+            step,
+            None,
+            lambda: self._client.order_sell_tax_lot(
+                symbol, chosen, limit_price=price, account_number=self._number
+            ),
+            self._stock_orders,
+        )
+
+    def _open_lot(self) -> tuple[str, TaxLot]:
+        for held in self._positions(NO_LOT):
+            available = held.shares_available_for_sells
+            if held.symbol is None or available is None or fitting_position([held]) is None:
+                continue
+            lot = fitting_lot(self._lots(held.symbol), available)
+            if lot is not None:
+                return held.symbol, lot
+        raise _Skip(NO_LOT)
+
+    def _lots(self, symbol: str) -> list[TaxLot]:
+        try:
+            return self._client.get_tax_lots(symbol, account_number=self._number)
+        except FullLoginRequiredError:
+            raise
+        except Exception:
+            return []
+
+    # The option orders.
+
+    def _equity_option_buy(self, step: Step) -> str:
+        return self._option_buy(step, self._required(self._arguments.option_id))
+
+    def _xsp_buy(self, step: Step) -> str:
+        if self._still_open or self._unfinished:
+            raise _Skip(R7_HELD_BACK)
+        option_id = self._required(self._arguments.xsp_option_id)
+        return self._option_buy(step, option_id, rejection_is_result=True)
+
+    def _option_buy(self, step: Step, option_id: str, *, rejection_is_result: bool = False) -> str:
+        self._check_session(step)
+        instrument = self._read(
+            lambda: self._client.get_option_instrument_data_by_id(option_id), NO_QUOTE
+        )
+        market = self._read(lambda: self._client.get_option_market_data_by_id(option_id), NO_QUOTE)
+        quote = Quote(market.bid_price, market.ask_price)
+        price = option_price(quote, instrument.min_ticks)
+        if isinstance(price, str):
+            raise _Skip(price)
+        self._check_far(PriceSide.BELOW, price, quote)
+        most = most_option(price, _ONE, instrument.trade_value_multiplier)
+        self._check_cash(most)
+        return self._rest(
+            step,
+            most,
+            lambda: self._client.order_buy_option_limit_by_id(
+                option_id, 1, "open", "debit", price, account_number=self._number
+            ),
+            self._option_orders,
+            rejection_is_result=rejection_is_result,
+        )
+
+    # The stock round trips.
+
+    def _held_back(self, step: Step) -> bool:
+        return _ROUND_TRIPS.index(step) >= self._trips_allowed
+
+    def _penny_round_trip(self, step: Step) -> str:
+        if self._held_back(step):
+            return HELD
+        symbol = self._required(self._arguments.stock)
+        self._check_session(step)
+        quote, tick = self._stock_quote(symbol)
+        if quote.ask is None:
+            raise _Skip(NO_QUOTE)
+        most = most_market_buy(quote.ask, _ONE, tick)
+        self._check_cash(most)
+        return self._round_trip(
+            step,
+            most,
+            lambda: self._client.order_buy_market(symbol, 1, account_number=self._number),
+            lambda quantity: self._client.order_sell_market(
+                symbol, quantity, account_number=self._number
+            ),
+        )
+
+    def _fractional_round_trip(self, step: Step) -> str:
+        if self._held_back(step):
+            return HELD
+        symbol = self._required(self._arguments.fractional_stock)
+        self._check_session(step)
+        quote, _ = self._stock_quote(symbol)
+        if quote.ask is None:
+            raise _Skip(NO_QUOTE)
+        most = most_by_dollar(_ONE, STOCK_QUANTITY_STEP, quote.ask)
+        self._check_cash(most)
+        return self._round_trip(
+            step,
+            most,
+            lambda: self._client.order_buy_fractional_by_price(
+                symbol, 1, account_number=self._number
+            ),
+            lambda quantity: self._client.order_sell_fractional_by_quantity(
+                symbol, quantity, account_number=self._number
+            ),
+        )
+
+    def _round_trip(
+        self,
+        step: Step,
+        most: Decimal,
+        buy: Callable[[], StockOrder],
+        sell: Callable[[Decimal], StockOrder],
+    ) -> str:
+        screen = self._screen(step, most, cancel_at_once=False)
+        bought = self._filled(step, self._place(step, screen, buy))
+        quantity = bought.cumulative_quantity
+        if quantity is None or quantity <= 0:
+            raise _Stop(step.name, "filled with no quantity")
+        self._unfinished.append(step.name)
+        try:
+            self._check_session(step)
+        except _Skip as skip:
+            raise _Stop(step.name, skip.reason) from None
+        sell_screen = self._screen(step, None, cancel_at_once=False)
+        self._filled(step, self._place(step, sell_screen, lambda: sell(quantity)))
+        self._unfinished.remove(step.name)
+        return FILLED
+
+    def _filled(self, step: Step, placed: _Order) -> StockOrder:
+        order_id = self._required(placed.id)
+        order = self._wait_for(
+            step, order_id, self._stock_orders, OrderState.FILLED, FILL_WAIT_SECONDS
+        )
+        self._closed(step)
+        if not isinstance(order, StockOrder):
+            raise _Stop(step.name, "unexpected order kind")
+        return order
+
+    @staticmethod
+    def _required(value: str | None) -> str:
+        if not value:
+            msg = "a role the run checked at its start is missing"
+            raise RuntimeError(msg)
+        return value

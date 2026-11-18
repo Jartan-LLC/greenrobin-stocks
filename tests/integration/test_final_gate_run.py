@@ -1,0 +1,1211 @@
+"""The final-gate tool's run core, driven offline on the harness client through the real gate.
+
+Every run here takes ``final_gate_setup``'s collaborators, whose client sends each request
+through the gate to the suite mock, and ``final_gate_scenario``'s answers: a three-account
+listing whose default isn't first, every read the run makes and every order's answer,
+re-reads and cancel, each value planted. "Sends nothing" means ``http.calls`` holds no
+non-GET request for it. Each test asserts its own steps' lines and their relative order
+only, never the whole line list, which later steps extend.
+"""
+
+import dataclasses
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Any
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import FullLoginRequiredError
+from tests.conftest import HttpMock
+from tests.integration.conftest import (
+    FINAL_GATE_ACCOUNTS,
+    FINAL_GATE_FRACTIONAL,
+    FINAL_GATE_OPTION_ID,
+    FINAL_GATE_REASON,
+    FINAL_GATE_STOCK,
+    FINAL_GATE_XSP_ID,
+    FinalGateAccount,
+    FinalGateFactory,
+    FinalGateRefusal,
+    FinalGateScenario,
+    FinalGateScenarioFactory,
+    FinalGateSetup,
+    final_gate_order_key,
+)
+from tests.integration.final_gate.gate import APPROVAL_WORD
+from tests.integration.final_gate.output import REASON_PREFIX, SCREEN_CLOSE, SCREEN_OPEN
+from tests.integration.final_gate.run import (
+    CANCEL_WAIT_SECONDS,
+    FILL_WAIT_SECONDS,
+    POLL_SECONDS,
+    STOP_EXIT,
+    RunArguments,
+    run,
+)
+from tests.integration.final_gate.steps import STEPS
+from tests.integration.live_login import SETUP_MESSAGE
+
+API = "https://api.robinhood.com"
+ORDERS_URL = f"{API}/orders/"
+OPTION_ORDERS_URL = f"{API}/options/orders/"
+GATE = FINAL_GATE_ACCOUNTS[1]
+OTHERS = (FINAL_GATE_ACCOUNTS[0], FINAL_GATE_ACCOUNTS[2])
+APPROVE_ALL = f"{APPROVAL_WORD}\n" * 20
+DECLINE = "no\n"
+SCREENS_BEFORE_PENNY = 8
+"""The approval screens of a default run before the penny buy's: every resting order's."""
+
+RESTING_SELLS = ("limit sell", "stop-loss sell", "trailing-stop sell")
+RESTED = "rested, cancel confirmed"
+NO_LOT = "skipped, no open lot (#73 stays proven offline)"
+
+
+def refusal(status: int = 400) -> FinalGateRefusal:
+    """A rejection whose body holds the planted reason text and the gate account's number."""
+    return FinalGateRefusal(status, {"price": [f"{FINAL_GATE_REASON} for {GATE.number}"]})
+
+
+def masked_reason() -> str:
+    return f"{REASON_PREFIX}price: {FINAL_GATE_REASON} for {{id}}"
+
+
+def with_gate(**changes: Any) -> tuple[FinalGateAccount, ...]:
+    """The default listing with the gate account changed."""
+    first, gate, last = FINAL_GATE_ACCOUNTS
+    return (first, dataclasses.replace(gate, **changes), last)
+
+
+@dataclass(frozen=True)
+class Ran:
+    """One run: its scenario, collaborators and exit code."""
+
+    scenario: FinalGateScenario
+    setup: FinalGateSetup
+    code: int
+
+    @property
+    def lines(self) -> list[str]:
+        return self.setup.stdout.getvalue().splitlines()
+
+    @property
+    def outside(self) -> list[str]:
+        """Every line outside the approval screens."""
+        kept: list[str] = []
+        inside = False
+        for line in self.lines:
+            if line == SCREEN_OPEN:
+                inside = True
+            elif line == SCREEN_CLOSE:
+                inside = False
+            elif not inside:
+                kept.append(line)
+        return kept
+
+    def outcome(self, name: str) -> str | None:
+        """The outcome on ``name``'s step line, or ``None`` without one."""
+        found = [line for line in self.outside if line.startswith(f"{name}: ")]
+        assert len(found) <= 1, found
+        return found[0].removeprefix(f"{name}: ") if found else None
+
+    def index(self, line: str) -> int:
+        return self.outside.index(line)
+
+    def screened(self, name: str) -> bool:
+        return f"step: {name}" in self.lines
+
+
+def start(
+    setup_factory: FinalGateFactory,
+    scenario_factory: FinalGateScenarioFactory,
+    typed: str = APPROVE_ALL,
+    *,
+    terminal: bool = True,
+    arguments: RunArguments | None = None,
+    **overrides: Any,
+) -> Ran:
+    scenario = scenario_factory(**overrides)
+    setup = setup_factory(typed, terminal=terminal)
+    code = run(
+        arguments or scenario.arguments,
+        client=setup.client,
+        gate=setup.gate,
+        stdin=setup.stdin,
+        stdout=setup.stdout,
+        clock=setup.clock,
+    )
+    return Ran(scenario, setup, code)
+
+
+def non_gets(http: HttpMock) -> list[httpx2.Request]:
+    return [call.request for call in http.calls if call.request.method != "GET"]
+
+
+def orders(http: HttpMock) -> list[Mapping[str, Any]]:
+    """Every order request's body, in order, cancels left out."""
+    return [
+        json.loads(request.content)
+        for request in non_gets(http)
+        if str(request.url).split("?", 1)[0] in {ORDERS_URL, OPTION_ORDERS_URL}
+    ]
+
+
+def placed(http: HttpMock, key: str) -> list[httpx2.Request]:
+    """The order requests sent for one order, a step's or a round trip's buy or sell."""
+    return [
+        request
+        for request in non_gets(http)
+        if str(request.url).split("?", 1)[0] in {ORDERS_URL, OPTION_ORDERS_URL}
+        and final_gate_order_key(str(request.url), json.loads(request.content)) == key
+    ]
+
+
+def cancelled_ids(http: HttpMock) -> list[str]:
+    return [
+        request.url.path.split("/")[-3]
+        for request in non_gets(http)
+        if request.url.path.endswith("/cancel/")
+    ]
+
+
+# The reads before any order.
+
+
+def test_the_account_reads_line_comes_first_with_the_type_and_count_only(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, accounts=with_gate(day_trades=(1, 1)))
+
+    assert ran.lines[0] == "account reads: margin, 2 day trades"
+    assert ran.code == 0
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        pytest.param({"listing": FinalGateRefusal(500, "planted")}, id="listing-fails"),
+        pytest.param({"accounts": with_gate(type="joint")}, id="unknown-type"),
+        pytest.param({"accounts": with_gate(type=None)}, id="no-type"),
+        pytest.param({"day_trades": FinalGateRefusal(500, "planted")}, id="day-trades-fail"),
+        pytest.param({"accounts": with_gate(day_trades=None)}, id="day-trades-null"),
+    ],
+)
+def test_a_failed_or_unknown_account_read_stops_with_nothing_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    overrides: dict[str, Any],
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, **overrides)
+
+    assert ran.code == STOP_EXIT
+    assert ran.lines[0].startswith("stopped at account reads: ")
+    assert ran.outcome("account reads") is None
+    assert ran.outcome("limit buy") is None
+    assert non_gets(http) == []
+    assert SCREEN_OPEN not in ran.lines
+
+
+@pytest.mark.parametrize(
+    ("named", "gate"),
+    [
+        pytest.param(None, FINAL_GATE_ACCOUNTS[1], id="default"),
+        pytest.param(FINAL_GATE_ACCOUNTS[2].number, FINAL_GATE_ACCOUNTS[2], id="named"),
+    ],
+)
+def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_orders(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    named: str | None,
+    gate: FinalGateAccount,
+) -> None:
+    # GIVEN three accounts, the default listed second, each with its own records
+    scenario = final_gate_scenario()
+    arguments = dataclasses.replace(scenario.arguments, account_number=named)
+    setup = final_gate_setup(APPROVE_ALL)
+
+    # WHEN the run goes through every step
+    code = run(
+        arguments,
+        client=setup.client,
+        gate=setup.gate,
+        stdin=setup.stdin,
+        stdout=setup.stdout,
+        clock=setup.clock,
+    )
+
+    # THEN no request names another account, and each that names one names the gate's
+    others = [account.number for account in FINAL_GATE_ACCOUNTS if account is not gate]
+    for call in http.calls:
+        sent = f"{call.request.url} {call.request.content.decode()}"
+        assert not any(number in sent for number in others), sent
+    urls = [str(call.request.url) for call in http.calls]
+    assert f"{API}/accounts/{gate.number}/recent_day_trades/" in urls
+    assert any(f"account_number={gate.number}" in url for url in urls if "/positions/" in url)
+    held_id = scenario.instrument_ids[gate.held]
+    assert any(f"/tax_lots/open/{gate.number}/{held_id}/" in url for url in urls)
+    bodies = orders(http)
+    assert len(bodies) == len(scenario.order_ids)
+    assert all(body["account"] == f"{API}/accounts/{gate.number}/" for body in bodies)
+    # AND the sells chose the gate account's own position and lot
+    sold = [
+        body for body in bodies if body.get("side") == "sell" and body["symbol"] != FINAL_GATE_STOCK
+    ]
+    assert {body["symbol"] for body in sold if body["symbol"] != FINAL_GATE_FRACTIONAL} == {
+        gate.held
+    }
+    (lot_sell,) = [body for body in bodies if "tax_lots" in body]
+    assert lot_sell["tax_lots"] == [
+        {"open_lot_id": f"LOT-{gate.number}-qz", "quantity": gate.lot_quantity}
+    ]
+    # AND every cancel is of an order this run placed, each once
+    resting = [key for key in scenario.order_ids if "round trip" not in key]
+    assert sorted(cancelled_ids(http)) == sorted(scenario.order_ids[key] for key in resting)
+    assert code == 0
+    assert ran_outcomes(setup, [step.name for step in STEPS[1:]])
+
+
+def ran_outcomes(setup: FinalGateSetup, names: Sequence[str]) -> bool:
+    lines = setup.stdout.getvalue().splitlines()
+    return all(any(line.startswith(f"{name}: ") for line in lines) for name in names)
+
+
+@pytest.mark.parametrize(
+    ("accounts", "named", "cause"),
+    [
+        pytest.param(FINAL_GATE_ACCOUNTS, "5QR00999", "named account not listed", id="not-listed"),
+        pytest.param(with_gate(is_default=None), None, "no single default account", id="none"),
+        pytest.param(
+            (
+                dataclasses.replace(FINAL_GATE_ACCOUNTS[0], is_default=True),
+                *FINAL_GATE_ACCOUNTS[1:],
+            ),
+            None,
+            "no single default account",
+            id="two",
+        ),
+    ],
+)
+def test_no_single_gate_account_stops_before_any_order(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    accounts: Sequence[FinalGateAccount],
+    named: str | None,
+    cause: str,
+) -> None:
+    scenario = final_gate_scenario(accounts=accounts)
+    setup = final_gate_setup(APPROVE_ALL)
+
+    code = run(
+        dataclasses.replace(scenario.arguments, account_number=named),
+        client=setup.client,
+        gate=setup.gate,
+        stdin=setup.stdin,
+        stdout=setup.stdout,
+        clock=setup.clock,
+    )
+
+    assert code == STOP_EXIT
+    assert setup.stdout.getvalue().splitlines()[0] == f"stopped at account reads: {cause}"
+    assert non_gets(http) == []
+    assert [str(call.request.url).split("?")[0] for call in http.calls] == [f"{API}/accounts/"]
+
+
+@pytest.mark.parametrize(
+    ("missing", "role"),
+    [
+        pytest.param("stock", "resting and penny stock", id="stock"),
+        pytest.param("fractional_stock", "fractional stock", id="fractional"),
+        pytest.param("option_id", "equity option", id="option"),
+        pytest.param("xsp_option_id", "XSP option", id="xsp"),
+    ],
+)
+def test_a_missing_instrument_stops_before_any_request_naming_its_role(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    missing: str,
+    role: str,
+) -> None:
+    scenario = final_gate_scenario()
+    arguments = dataclasses.replace(scenario.arguments, **{missing: None})
+    setup = final_gate_setup(APPROVE_ALL)
+
+    code = run(
+        arguments,
+        client=setup.client,
+        gate=setup.gate,
+        stdin=setup.stdin,
+        stdout=setup.stdout,
+        clock=setup.clock,
+    )
+
+    assert code == STOP_EXIT
+    assert setup.stdout.getvalue().splitlines()[0] == f"stopped at account reads: missing {role}"
+    assert http.calls == []
+
+
+def test_an_r7_contract_not_on_xsp_stops_before_any_order_naming_its_role(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        options={FINAL_GATE_XSP_ID: {"chain_symbol": "SPY"}},
+    )
+
+    assert ran.code == STOP_EXIT
+    assert ran.outside[0].startswith("account reads: ")
+    assert ran.outside[1] == "stopped at R-7 XSP buy limit: XSP option is not an option on XSP"
+    assert non_gets(http) == []
+
+
+# The day-trade plan.
+
+
+@pytest.mark.parametrize(
+    ("account_type", "trades", "penny", "fractional"),
+    [
+        pytest.param("margin", (0, 0), "filled", "filled", id="margin-0"),
+        pytest.param("margin", (1, 0), "filled", "filled", id="margin-1"),
+        pytest.param("margin", (1, 1), "filled", "held", id="margin-2"),
+        pytest.param("margin", (2, 1), "held", "held", id="margin-3"),
+        pytest.param("margin", (3, 2), "held", "held", id="margin-5"),
+        pytest.param("cash", (2, 1), "filled", "filled", id="cash-3"),
+    ],
+)
+def test_the_day_trade_plan_holds_the_later_round_trip_first_on_margin_only(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    account_type: str,
+    trades: tuple[int, int],
+    penny: str,
+    fractional: str,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        accounts=with_gate(type=account_type, day_trades=trades),
+    )
+
+    assert ran.outcome("penny round trip") == penny
+    assert ran.outcome("fractional round trip") == fractional
+    assert ran.outcome("R-7 XSP buy limit") == RESTED
+    held = [
+        name
+        for name, outcome in (("penny", penny), ("fractional", fractional))
+        if outcome == "held"
+    ]
+    for name in held:
+        assert placed(http, f"{name} round trip buy") == []
+    assert ran.code == 0
+
+
+# Settled cash.
+
+
+@pytest.mark.parametrize(
+    ("cash", "multiplier", "outcome"),
+    [
+        pytest.param("35.00", "100.0000", RESTED, id="exactly-covered"),
+        pytest.param("34.99", "100.0000", "skipped, settled cash short", id="a-cent-short"),
+        pytest.param("35.00", None, RESTED, id="no-multiplier-covered"),
+        pytest.param("34.99", None, "skipped, settled cash short", id="no-multiplier-short"),
+    ],
+)
+def test_an_option_buy_at_035_needs_35_dollars_of_settled_cash(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    cash: str,
+    multiplier: str | None,
+    outcome: str,
+) -> None:
+    # GIVEN the option's bid at 0.70, so its limit is 0.35, and settled cash at the boundary
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        accounts=with_gate(cash=cash, unsettled_funds="0.00"),
+        options={FINAL_GATE_OPTION_ID: {"trade_value_multiplier": multiplier}},
+    )
+
+    assert ran.outcome("equity option limit buy") == outcome
+    covered = outcome == RESTED
+    assert ran.screened("equity option limit buy") is covered
+    assert len(placed(http, "equity option limit buy")) == (1 if covered else 0)
+    assert ran.outcome("penny round trip") == "filled"
+
+
+@pytest.mark.parametrize(
+    "gate",
+    [
+        pytest.param({"cash": "0.20", "unsettled_funds": "0.00"}, id="short"),
+        pytest.param({"cash": "900.00", "unsettled_funds": "899.80"}, id="short-once-unsettled"),
+        pytest.param({"cash": None}, id="cash-unreported"),
+        pytest.param({"unsettled_funds": None}, id="unsettled-unreported"),
+    ],
+)
+def test_a_buy_settled_cash_doesnt_cover_is_skipped_and_its_round_trip_sell_with_it(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    gate: dict[str, Any],
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, accounts=with_gate(**gate))
+
+    for name in ("limit buy", "stop-limit buy", "penny round trip", "fractional round trip"):
+        assert ran.outcome(name) == "skipped, settled cash short", name
+        assert not ran.screened(name)
+    assert not any(body.get("side") == "buy" for body in orders(http))
+    assert not any(
+        body.get("symbol") in {FINAL_GATE_STOCK, FINAL_GATE_FRACTIONAL} for body in orders(http)
+    )
+    # The sells need no cash, and the run goes on.
+    assert ran.outcome("limit sell") == RESTED
+    assert ran.code == 0
+
+
+# Distance from the market and the session.
+
+
+STOCK_ON_SYMBOL = ("limit buy", "stop-limit buy", "extended-hours limit buy", "penny round trip")
+HELD_ON_SYMBOL = ("limit sell", "stop-loss sell", "trailing-stop sell", "R-6 tax-lot limit sell")
+
+
+@pytest.mark.parametrize(
+    ("overrides", "skipped", "going_on"),
+    [
+        pytest.param(
+            {"quotes": {FINAL_GATE_STOCK: (None, "0.4392")}},
+            STOCK_ON_SYMBOL,
+            "limit sell",
+            id="buy-limit-no-bid",
+        ),
+        pytest.param(
+            {"quotes": {FINAL_GATE_STOCK: ("0.4268", None)}},
+            STOCK_ON_SYMBOL,
+            "limit sell",
+            id="buy-stop-no-ask",
+        ),
+        pytest.param(
+            {"quotes": {GATE.held: (None, "38.62")}},
+            HELD_ON_SYMBOL,
+            "stop-limit buy",
+            id="sell-stop-no-bid",
+        ),
+        pytest.param(
+            {"quotes": {GATE.held: ("38.46", None)}},
+            HELD_ON_SYMBOL,
+            "stop-limit buy",
+            id="sell-limit-no-ask",
+        ),
+        pytest.param(
+            {"option_quotes": {FINAL_GATE_OPTION_ID: (None, "0.84")}},
+            ("equity option limit buy",),
+            "penny round trip",
+            id="option-no-bid",
+        ),
+    ],
+)
+def test_an_order_without_the_quote_its_check_needs_is_skipped_and_the_run_goes_on(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    overrides: dict[str, Any],
+    skipped: tuple[str, ...],
+    going_on: str,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, **overrides)
+
+    for name in skipped:
+        assert ran.outcome(name) == "skipped, no quote", name
+        assert not ran.screened(name)
+        for key in (name, f"{name} buy", f"{name} sell"):
+            if key in ran.scenario.order_ids:
+                assert placed(http, key) == [], key
+    assert ran.outcome(going_on) in {RESTED, "filled"}
+    assert ran.outcome("R-7 XSP buy limit") == RESTED
+    assert ran.code == 0
+
+
+@pytest.mark.parametrize(
+    ("overrides", "skipped"),
+    [
+        pytest.param(
+            {"quotes": {FINAL_GATE_STOCK: ("0.0001", "0.4392")}},
+            ("limit buy", "extended-hours limit buy"),
+            id="half-the-bid-shapes-to-zero",
+        ),
+        pytest.param(
+            {"option_quotes": {FINAL_GATE_OPTION_ID: ("0.01", "0.84")}},
+            ("equity option limit buy",),
+            id="half-the-option-bid-under-its-tick",
+        ),
+    ],
+)
+def test_a_far_price_shaped_to_zero_is_too_near_the_market_and_skipped(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    overrides: dict[str, Any],
+    skipped: tuple[str, ...],
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, **overrides)
+
+    for name in skipped:
+        assert ran.outcome(name) == "skipped, too near the market", name
+        assert not ran.screened(name)
+    assert len(orders(http)) == len(ran.scenario.order_ids) - len(skipped)
+    assert ran.outcome("R-7 XSP buy limit") == RESTED
+    assert ran.code == 0
+
+
+SESSION_STEPS = (
+    "extended-hours limit buy",
+    "equity option limit buy",
+    "penny round trip",
+    "fractional round trip",
+    "R-7 XSP buy limit",
+)
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        pytest.param({"market_open": False}, id="closed-today"),
+        pytest.param({"regular": (-7200, -3600), "extended": (-9000, -3600)}, id="after-hours"),
+        pytest.param({"hours": FinalGateRefusal(503, "planted")}, id="hours-read-fails"),
+    ],
+)
+def test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    overrides: dict[str, Any],
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, **overrides)
+
+    for name in SESSION_STEPS:
+        assert ran.outcome(name) == "skipped, outside its session", name
+        assert not ran.screened(name)
+    # Resting stock orders are good till cancelled and need no session.
+    assert ran.outcome("limit buy") == RESTED
+    assert not any(body.get("symbol") == FINAL_GATE_FRACTIONAL for body in orders(http))
+    assert ran.code == 0
+
+
+def test_the_extended_session_alone_lets_the_extended_hours_limit_rest(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, regular=(3600, 7200))
+
+    assert ran.outcome("extended-hours limit buy") == RESTED
+    assert ran.outcome("equity option limit buy") == "skipped, outside its session"
+
+
+def test_a_round_trip_sell_reached_after_its_session_closes_stops_with_it_unfinished(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    # GIVEN regular hours closing one second in, and the penny buy filling on its second read
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        regular=(-3600, 1),
+        rereads={
+            "penny round trip buy": [
+                {"state": "queued", "cumulative_quantity": "0"},
+                {"state": "filled", "cumulative_quantity": "1.00000000"},
+            ]
+        },
+    )
+
+    assert ran.outcome("equity option limit buy") == RESTED
+    assert ran.outside[-2:] == [
+        "stopped at penny round trip: outside its session",
+        "round trip unfinished: penny round trip",
+    ]
+    assert len(placed(http, "penny round trip buy")) == 1
+    assert placed(http, "penny round trip sell") == []
+    assert ran.outcome("fractional round trip") is None
+    assert ran.code == STOP_EXIT
+
+
+# Declines.
+
+
+def test_a_declined_resting_order_sends_nothing_and_the_run_goes_on(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, DECLINE + APPROVE_ALL)
+
+    assert ran.outcome("limit buy") == "declined"
+    assert placed(http, "limit buy") == []
+    assert ran.scenario.order_ids["limit buy"] not in cancelled_ids(http)
+    assert ran.index("limit buy: declined") < ran.index(f"limit sell: {RESTED}")
+    assert ran.outcome("R-7 XSP buy limit") == RESTED
+    assert ran.code == 0
+
+
+def test_a_declined_round_trip_buy_skips_its_sell(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    answers = f"{APPROVAL_WORD}\n" * SCREENS_BEFORE_PENNY + DECLINE + APPROVE_ALL
+    ran = start(final_gate_setup, final_gate_scenario, answers)
+
+    assert ran.outcome("penny round trip") == "declined"
+    assert placed(http, "penny round trip buy") == []
+    assert placed(http, "penny round trip sell") == []
+    assert ran.lines.count("step: penny round trip") == 1
+    assert ran.outcome("fractional round trip") == "filled"
+    assert ran.outcome("R-7 XSP buy limit") == RESTED
+    assert ran.code == 0
+
+
+def test_a_declined_round_trip_sell_goes_on_without_r7_and_ends_listing_it(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    answers = f"{APPROVAL_WORD}\n" * (SCREENS_BEFORE_PENNY + 1) + DECLINE + APPROVE_ALL
+    ran = start(final_gate_setup, final_gate_scenario, answers)
+
+    assert ran.outcome("penny round trip") == "declined"
+    assert len(placed(http, "penny round trip buy")) == 1
+    assert placed(http, "penny round trip sell") == []
+    assert ran.outcome("fractional round trip") == "filled"
+    assert ran.outcome("R-7 XSP buy limit") == "skipped, round trip unfinished or order open"
+    assert placed(http, "R-7 XSP buy limit") == []
+    assert ran.outside[-1] == "round trip unfinished: penny round trip"
+    assert ran.code == STOP_EXIT
+
+
+def test_declining_every_order_sends_nothing_and_exits_zero(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, "")
+
+    for step in STEPS[1:]:
+        assert ran.outcome(step.name) == "declined", step.name
+    assert non_gets(http) == []
+    assert ran.code == 0
+
+
+# Input that isn't a terminal.
+
+
+def test_input_that_isnt_a_terminal_stops_at_the_first_order_with_nothing_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, terminal=False)
+
+    assert ran.outside[-1] == "stopped at limit buy: input is not a terminal"
+    assert ran.outcome("limit buy") is None
+    assert SCREEN_OPEN not in ran.lines
+    assert non_gets(http) == []
+    assert ran.code == STOP_EXIT
+
+
+def test_input_that_isnt_a_terminal_stops_at_the_first_order_reached(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        terminal=False,
+        accounts=with_gate(cash="0.00", unsettled_funds="0.00"),
+    )
+
+    assert ran.outcome("limit buy") == "skipped, settled cash short"
+    assert ran.outside[-1] == "stopped at limit sell: input is not a terminal"
+    assert non_gets(http) == []
+
+
+# Cancels.
+
+
+def test_a_rested_order_is_cancelled_and_reread_until_cancelled_on_the_fake_clock(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    queued = {"state": "queued", "cumulative_quantity": "0"}
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        rereads={"limit buy": [queued, queued, {"state": "cancelled", "cumulative_quantity": "0"}]},
+    )
+
+    order_id = ran.scenario.order_ids["limit buy"]
+    assert ran.outcome("limit buy") == RESTED
+    assert cancelled_ids(http).count(order_id) == 1
+    rereads = [call for call in http.calls if call.request.url.path == f"/orders/{order_id}/"]
+    assert len(rereads) == 3
+    assert ran.setup.clock.waits == [POLL_SECONDS, POLL_SECONDS]
+    assert ran.index(f"limit buy: {RESTED}") < ran.index(f"limit sell: {RESTED}")
+
+
+@pytest.mark.parametrize(
+    ("cancel", "reason"),
+    [
+        pytest.param(refusal(), True, id="refused"),
+        pytest.param(httpx2.ReadTimeout("planted"), False, id="timeout"),
+    ],
+)
+def test_a_cancel_that_raises_stops_listing_the_order_still_open(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    cancel: object,
+    reason: bool,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, cancels={"limit buy": cancel})
+
+    kind = "RequestRefusedError, status 400" if reason else "RequestTimeoutError, no status"
+    expected = [
+        f"limit buy: rejected, {kind}",
+        *([masked_reason()] if reason else []),
+        f"stopped at limit buy: {kind}",
+        "still open: limit buy",
+    ]
+    assert ran.outside[-len(expected) :] == expected
+    assert non_gets(http)[-1].url.path.endswith("/cancel/")
+    assert ran.code == STOP_EXIT
+
+
+def test_an_order_not_cancelled_when_the_wait_ends_stops_listing_it_still_open(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        rereads={"limit buy": [{"state": "queued", "cumulative_quantity": "0"}]},
+    )
+
+    assert ran.outside[-2:] == [
+        "stopped at limit buy: open when its wait ended",
+        "still open: limit buy",
+    ]
+    assert ran.setup.clock.waits == [POLL_SECONDS] * (CANCEL_WAIT_SECONDS // POLL_SECONDS)
+    assert len(non_gets(http)) == 2
+    assert ran.code == STOP_EXIT
+
+
+# Surprises.
+
+
+def test_a_rejection_prints_its_step_line_then_its_reason_line_and_sends_nothing_more(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, answers={"limit sell": refusal()})
+
+    assert ran.outside[-3:] == [
+        "limit sell: rejected, RequestRefusedError, status 400",
+        masked_reason(),
+        "stopped at limit sell: RequestRefusedError, status 400",
+    ]
+    assert ran.outcome("limit buy") == RESTED
+    assert len(placed(http, "limit sell")) == 1
+    assert non_gets(http)[-1].url.path == "/orders/"
+    assert ran.code == STOP_EXIT
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        pytest.param(httpx2.ReadTimeout("planted"), id="timeout"),
+        pytest.param(httpx2.ConnectError("planted"), id="connection"),
+    ],
+)
+def test_a_failure_without_an_answer_has_no_reason_line_and_lists_the_order_possibly_open(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    error: Exception,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, answers={"limit buy": error})
+
+    (line,) = [line for line in ran.outside if line.startswith("limit buy: rejected, ")]
+    assert line.endswith(", no status")
+    following = ran.outside[ran.index(line) + 1]
+    assert following.startswith("stopped at limit buy: ")
+    assert ran.outside[-1] == "still open: limit buy"
+    assert not any(line.startswith(REASON_PREFIX) for line in ran.lines)
+    assert len(non_gets(http)) == 1
+    assert ran.code == STOP_EXIT
+
+
+@pytest.mark.parametrize(
+    ("answers", "rereads", "cause", "lists"),
+    [
+        pytest.param(
+            {"limit buy": {"state": "filled", "cumulative_quantity": "1"}},
+            {},
+            "filled",
+            ["round trip unfinished: limit buy"],
+            id="filled-in-its-answer",
+        ),
+        pytest.param(
+            {"limit buy": {"state": "partially_filled", "cumulative_quantity": "0.4"}},
+            {},
+            "partly filled",
+            ["still open: limit buy", "round trip unfinished: limit buy"],
+            id="partly-filled-in-its-answer",
+        ),
+        pytest.param(
+            {},
+            {"limit buy": [{"state": "filled", "cumulative_quantity": "1"}]},
+            "filled",
+            ["round trip unfinished: limit buy"],
+            id="filled-on-its-reread",
+        ),
+        pytest.param(
+            {},
+            {"limit buy": [{"state": "cancelled", "cumulative_quantity": "0.4"}]},
+            "partly filled",
+            ["still open: limit buy", "round trip unfinished: limit buy"],
+            id="partly-filled-then-cancelled",
+        ),
+    ],
+)
+def test_a_resting_order_that_fills_stops_listing_its_step(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    answers: dict[str, Any],
+    rereads: dict[str, Any],
+    cause: str,
+    lists: list[str],
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, answers=answers, rereads=rereads)
+
+    assert ran.outside[-1 - len(lists) :] == [f"stopped at limit buy: {cause}", *lists]
+    assert ran.outcome("limit sell") is None
+    assert placed(http, "limit sell") == []
+    assert ran.code == STOP_EXIT
+
+
+def test_a_round_trip_order_unfilled_when_its_wait_ends_stops_listing_it_open(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        rereads={"penny round trip buy": [{"state": "queued", "cumulative_quantity": "0"}]},
+    )
+
+    assert ran.outside[-2:] == [
+        "stopped at penny round trip: open when its wait ended",
+        "still open: penny round trip",
+    ]
+    assert ran.setup.clock.waits == [POLL_SECONDS] * (FILL_WAIT_SECONDS // POLL_SECONDS)
+    assert placed(http, "penny round trip sell") == []
+    assert non_gets(http)[-1].url.path == "/orders/"
+    assert ran.code == STOP_EXIT
+
+
+def test_a_session_that_cant_be_renewed_mid_run_stops_with_the_setup_message(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup, final_gate_scenario, answers={"limit sell": FullLoginRequiredError()}
+    )
+
+    assert ran.outcome("limit buy") == RESTED
+    assert ran.outside[-1] == SETUP_MESSAGE
+    assert ran.outcome("limit sell") is None
+    assert non_gets(http)[-1].url.path == "/orders/"
+    assert ran.code == STOP_EXIT
+
+
+# R-7's order.
+
+
+def test_r7_is_placed_last_on_half_the_bid_with_its_cost_multiplier_included(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario)
+
+    assert ran.outcome("R-7 XSP buy limit") == RESTED
+    assert ran.index("fractional round trip: filled") < ran.index(f"R-7 XSP buy limit: {RESTED}")
+    *_, last = orders(http)
+    assert FINAL_GATE_XSP_ID in last["legs"][0]["option"]
+    assert last["price"] == "0.06"
+    screen = ran.lines[ran.lines.index("step: R-7 XSP buy limit") :]
+    assert "most it can cost: 6.000000" in screen[: screen.index(SCREEN_CLOSE)]
+    assert cancelled_ids(http)[-1] == ran.scenario.order_ids["R-7 XSP buy limit"]
+    assert ran.code == 0
+
+
+def test_r7_rejected_is_the_result_with_its_reason_line_and_exits_zero(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, answers={"R-7 XSP buy limit": refusal(403)})
+
+    assert ran.outside[-2:] == [
+        "R-7 XSP buy limit: rejected, RequestRefusedError, status 403",
+        masked_reason(),
+    ]
+    assert not any(line.startswith("stopped at") for line in ran.outside)
+    assert len(placed(http, "R-7 XSP buy limit")) == 1
+    assert http.calls[-1].request.method == "POST"
+    assert ran.code == 0
+
+
+@pytest.mark.parametrize(
+    ("bid", "outcome"),
+    [
+        pytest.param(None, "skipped, no quote", id="no-bid"),
+        pytest.param("0.01", "skipped, too near the market", id="half-the-bid-under-the-tick"),
+    ],
+)
+def test_r7_without_a_bid_or_with_half_of_it_under_the_tick_sends_nothing(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    bid: str | None,
+    outcome: str,
+) -> None:
+    ran = start(
+        final_gate_setup, final_gate_scenario, option_quotes={FINAL_GATE_XSP_ID: (bid, "0.19")}
+    )
+
+    assert ran.outcome("R-7 XSP buy limit") == outcome
+    assert not ran.screened("R-7 XSP buy limit")
+    assert placed(http, "R-7 XSP buy limit") == []
+    assert ran.code == 0
+
+
+def test_r7_isnt_placed_with_a_bought_quantity_unsold(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    answers = f"{APPROVAL_WORD}\n" * (SCREENS_BEFORE_PENNY + 3) + DECLINE + APPROVE_ALL
+    ran = start(final_gate_setup, final_gate_scenario, answers)
+
+    assert ran.outcome("fractional round trip") == "declined"
+    assert ran.outcome("R-7 XSP buy limit") == "skipped, round trip unfinished or order open"
+    assert not ran.screened("R-7 XSP buy limit")
+    assert placed(http, "R-7 XSP buy limit") == []
+    assert ran.code == STOP_EXIT
+
+
+# The resting sells and R-6.
+
+
+def test_each_resting_sell_sells_one_share_of_the_held_position_and_nothing_is_bought_for_it(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario)
+
+    for name in RESTING_SELLS:
+        (request,) = placed(http, name)
+        body = json.loads(request.content)
+        assert (body["symbol"], body["side"], body["quantity"]) == (GATE.held, "sell", "1"), name
+        assert ran.outcome(name) == RESTED
+    assert not any(
+        body.get("side") == "buy" and body.get("symbol") == GATE.held for body in orders(http)
+    )
+
+
+@pytest.mark.parametrize(
+    "available",
+    [
+        pytest.param("0.500000", id="fractional-only"),
+        pytest.param("0.000000", id="all-held-for-orders"),
+    ],
+)
+def test_no_held_position_that_fits_skips_each_resting_sell_and_r6(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    available: str,
+) -> None:
+    position = {
+        "symbol": GATE.held,
+        "quantity": "5.000000",
+        "shares_available_for_sells": available,
+    }
+    ran = start(final_gate_setup, final_gate_scenario, positions=[position])
+
+    for name in RESTING_SELLS:
+        assert ran.outcome(name) == "skipped, no held position fits", name
+        assert placed(http, name) == []
+    assert ran.outcome("R-6 tax-lot limit sell") == NO_LOT
+    assert ran.code == 0
+
+
+def test_a_position_of_exactly_one_available_share_fits(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    position = {"symbol": GATE.held, "quantity": "3.000000", "shares_available_for_sells": "1"}
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        positions=[position],
+        accounts=with_gate(lot_quantity="1.000000"),
+    )
+
+    for name in (*RESTING_SELLS, "R-6 tax-lot limit sell"):
+        assert ran.outcome(name) == RESTED, name
+
+
+def test_r6_sells_one_open_lot_at_one_and_a_half_times_the_ask(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario)
+
+    (request,) = placed(http, "R-6 tax-lot limit sell")
+    body = json.loads(request.content)
+    assert body["tax_lots"] == [{"open_lot_id": f"LOT-{GATE.number}-qz", "quantity": "2.000000"}]
+    assert (body["symbol"], body["side"], body["price"]) == (GATE.held, "sell", "57.93")
+    assert ran.scenario.order_ids["R-6 tax-lot limit sell"] in cancelled_ids(http)
+    assert ran.outcome("R-6 tax-lot limit sell") == RESTED
+
+
+@pytest.mark.parametrize(
+    "lots",
+    [
+        pytest.param([], id="no-lot"),
+        pytest.param(
+            [{"open_lot_id": "LOT-big", "quantity_available": "6.000000", "is_selectable": True}],
+            id="lot-above-the-shares-available",
+        ),
+        pytest.param(
+            [{"open_lot_id": "LOT-x", "quantity_available": "1.000000", "is_selectable": False}],
+            id="lot-not-selectable",
+        ),
+    ],
+)
+def test_r6_without_an_open_lot_that_fits_is_skipped_with_nothing_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    lots: list[dict[str, object]],
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, lots=lots)
+
+    assert ran.outcome("R-6 tax-lot limit sell") == NO_LOT
+    assert placed(http, "R-6 tax-lot limit sell") == []
+    assert ran.outcome("equity option limit buy") == RESTED
+
+
+# The round trips.
+
+
+def test_each_round_trip_sells_exactly_what_its_buy_filled(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario)
+
+    for name, symbol, filled in (
+        ("penny round trip", FINAL_GATE_STOCK, "1.00000000"),
+        ("fractional round trip", FINAL_GATE_FRACTIONAL, "0.004709"),
+    ):
+        (buy,) = placed(http, f"{name} buy")
+        (sell,) = placed(http, f"{name} sell")
+        bought, sold = json.loads(buy.content), json.loads(sell.content)
+        assert (bought["symbol"], bought["side"]) == (symbol, "buy")
+        assert (sold["symbol"], sold["side"], sold["quantity"]) == (symbol, "sell", filled)
+        assert ran.outcome(name) == "filled"
+    assert ran.index("penny round trip: filled") < ran.index("fractional round trip: filled")
+    penny_buy = json.loads(placed(http, "penny round trip buy")[0].content)
+    assert penny_buy["quantity"] == "1"
+    fractional_buy = placed(http, "fractional round trip buy")[0]
+    assert "preset_percent_limit" in json.loads(fractional_buy.content)
+
+
+# Planted values.
+
+PLANTED_RUNS = [
+    pytest.param({}, APPROVE_ALL, id="full-run"),
+    pytest.param({"answers": {"stop-loss sell": refusal()}}, APPROVE_ALL, id="rejection"),
+    pytest.param({"answers": {"R-7 XSP buy limit": refusal()}}, APPROVE_ALL, id="r7-rejection"),
+    pytest.param(
+        {"answers": {"limit buy": httpx2.ReadTimeout("planted")}}, APPROVE_ALL, id="timeout"
+    ),
+    pytest.param({}, f"{APPROVAL_WORD}\n" * 9 + DECLINE + APPROVE_ALL, id="declined-sell"),
+    pytest.param({"accounts": with_gate(day_trades=None)}, APPROVE_ALL, id="read-stop"),
+]
+
+
+@pytest.mark.parametrize(("overrides", "answers"), PLANTED_RUNS)
+def test_no_planted_value_appears_outside_the_screens_and_the_reason_line(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    overrides: dict[str, Any],
+    answers: str,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, answers, **overrides)
+
+    reasons = [line for line in ran.outside if line.startswith(REASON_PREFIX)]
+    plain = [line for line in ran.outside if not line.startswith(REASON_PREFIX)]
+    for value in ran.scenario.planted:
+        assert not any(value in line for line in plain), value
+    assert not any(FINAL_GATE_REASON in line for line in plain)
+    assert all(FINAL_GATE_REASON in line for line in reasons)
+    everything = ran.setup.stdout.getvalue()
+    # No exception's own message, settled cash nowhere, the gate account's number on no line.
+    for phrase in ("Robinhood refused", "Timed out", "planted", "Traceback"):
+        assert phrase not in everything
+    for account in ran.scenario.accounts:
+        assert account.number not in everything
+        if account.cash and account.unsettled_funds:
+            settled = str(_settled(account))
+            assert settled not in everything, settled
+
+
+def _settled(account: FinalGateAccount) -> Decimal:
+    assert account.cash is not None
+    assert account.unsettled_funds is not None
+    return Decimal(account.cash) - Decimal(account.unsettled_funds)
+
+
+def test_the_reason_line_and_the_screens_mask_the_gate_account_number(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, answers={"limit sell": refusal()})
+
+    (reason,) = [line for line in ran.outside if line.startswith(REASON_PREFIX)]
+    assert reason == masked_reason()
+    assert any("{id}" in line for line in ran.lines if line.startswith("body: "))
+    assert GATE.number not in ran.setup.stdout.getvalue()
