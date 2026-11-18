@@ -17,7 +17,7 @@ from typing import TypeVar, cast
 
 from greenrobin_stocks._futures._reads.event_contract_models import EventContractQuote
 from greenrobin_stocks._futures._reads.futures_models import FuturesContract
-from tests.integration.registry import CaseContext, NeverCall, ReadCase
+from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
 
 FUTURES_SYMBOL = "ESZ26"
 EVENT_CONTRACT_IDS: tuple[str, ...] = ()
@@ -90,4 +90,4 @@ CASES = (
     ),
 )
 
-NEVER_CALL: tuple[NeverCall, ...] = ()
+NEVER_CALL: tuple[NeverCall, ...] = (NeverCall("cancel_futures_order", Kind.ORDER),)

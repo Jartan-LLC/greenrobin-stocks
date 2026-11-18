@@ -299,6 +299,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `EventContractPosition`: model
 - `EventContractOrderLeg`: model
 - `EventContractOrder`: model
+- `NoContractAccountError`: exception
 
 ## Client
 
@@ -312,6 +313,7 @@ Each public method of `Client`, its constructor included.
 - `Client.cancel_all_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
 - `Client.cancel_all_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
 - `Client.cancel_crypto_order(order_id: str) -> CryptoOrder | None`
+- `Client.cancel_futures_order(order_id: str) -> FuturesOrder | None`
 - `Client.cancel_option_order(order_id: str) -> OptionOrder | None`
 - `Client.cancel_stock_order(order_id: str) -> StockOrder | None`
 - `Client.close() -> None`
@@ -494,6 +496,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.cancel_all_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
 - `async AsyncClient.cancel_all_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
 - `async AsyncClient.cancel_crypto_order(order_id: str) -> CryptoOrder | None`
+- `async AsyncClient.cancel_futures_order(order_id: str) -> FuturesOrder | None`
 - `async AsyncClient.cancel_option_order(order_id: str) -> OptionOrder | None`
 - `async AsyncClient.cancel_stock_order(order_id: str) -> StockOrder | None`
 - `async AsyncClient.close() -> None`

@@ -303,6 +303,14 @@ and lower-cased, or `None`. After a 404, Robinhood's answer is the chained `__ca
 `UnknownContract` instead. Check the symbol or id
 ([`UnknownContractError`](project:#greenrobin_stocks.UnknownContractError)).
 
+### NoContractAccountError
+
+Derives from `GreenrobinStocksError` only. The login has no account for the product, so its
+order can't be cancelled; after the product's account read, nothing else is sent, and no
+request names an empty account id. `product` is `"futures"` or `"event contracts"`. Open the
+account in Robinhood before trading the product
+([`NoContractAccountError`](project:#greenrobin_stocks.NoContractAccountError)).
+
 ## Values refused before sending
 
 ### TypeError

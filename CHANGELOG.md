@@ -148,6 +148,14 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `get_all_event_contract_orders()` returns every `EventContractOrder`, with its
   `EventContractOrderLeg` legs. With no event-contract account, the account read returns
   `None` and the positions and orders `[]`.
+- Futures order cancels on both clients (#84), built from public evidence and not yet
+  confirmed against Robinhood: `cancel_futures_order(order_id)` cancels one order of the
+  login's futures account with one POST, never resent, and returns the `FuturesOrder`
+  Robinhood sends back, or `None`. With no futures account it raises
+  `NoContractAccountError`, the exception futures and event-contract orders raise when the
+  login lacks the product's account, and sends no cancel. There is no futures cancel-all and
+  no event-contract cancel: public evidence doesn't show which futures orders are open, or
+  an event-contract cancel request.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,
