@@ -351,3 +351,52 @@ What it raises, and what to do:
 
 Scheduling the job is yours: a cron entry, a systemd timer or the Windows Task Scheduler. Run
 it more often than the session lasts.
+
+## Keeping a session alive
+
+A client also renews its session once the session is older than the client's keep-alive age,
+`keep_alive_age`, in seconds. A session's age is the time since its pair was issued, by the
+client's clock, and every renewal restarts it, whatever made the renewal. When a call needs the
+session and the session is older than the age, the client first renews it, as it does when the
+token nears expiry, and then sends the call with the new access token. So a script that runs
+every few days starts each run by renewing a session that has gone unused for days.
+
+The default age is 24 hours (`86400` seconds). It rests on two grounds: a session is reported
+to last about 5 to 8 days, so 24 hours is a fifth of the shortest report; and the login asks
+for a token lifetime of 86400 s by default (`expires_in`), so a session logged in with the
+default settings renews no more often than it already does when its token expires. Neither
+proves it: the default is unproven, because the tokens don't show how long the session lasts,
+and nobody has measured it.
+
+Set a different age, or turn the keep-alive off with `keep_alive_age=None`, when you build the
+client, on `Client` and `AsyncClient` alike. The first client below renews its session once the
+session is an hour old; the second has no keep-alive, and renews only near expiry and on a 401:
+
+```python
+import greenrobin_stocks
+
+hourly = greenrobin_stocks.Client(keep_alive_age=3600)
+no_keep_alive = greenrobin_stocks.Client(keep_alive_age=None)
+```
+
+The age is a positive number of seconds, or `None`; any other value is refused when the client
+is built, before anything is sent. It stays fixed for the client's life.
+
+The keep-alive acts only when the client makes a call: it runs no timer and no thread, so a
+session nobody uses gets no keep-alive however old it grows. To keep such a session alive, run
+the scheduled `refresh_token()` of
+[Refreshing from a scheduled job](#refreshing-from-a-scheduled-job). `login()` never renews a
+session for its age: from a stored session older than the age, it logs in as it would anyway,
+and the first call after it renews the session. Clients sharing a session file renew it once
+between them, as [Sharing one session file](#sharing-one-session-file) describes.
+
+The keep-alive needs to know when the session's pair was issued. A session of unknown age, from
+a robin_stocks 3.4.16 session file or from a token login (`login_with_tokens`), records no issue
+time, so it gets no keep-alive until its first renewal, on a 401 for example, records when its
+pair was issued; from then on its age counts from that renewal. A session with no refresh token
+or no device token can't be renewed, so the keep-alive leaves it alone.
+
+A keep-alive renewal raises what any renewal before a request raises, and the call's own request
+isn't sent: `FullLoginRequiredError` when the session can't be renewed, and `RetryLaterError`
+when Robinhood answers the refresh 429 or 503. With the default, the first call of a run on a
+session older than 24 hours is where either can be raised.
