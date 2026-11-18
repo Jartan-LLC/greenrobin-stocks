@@ -52,8 +52,9 @@ number and amount in them is made up.
 ### Create a Client and call its methods
 
 Install `greenrobin-stocks` on Python 3.11 or later: `pip install greenrobin-stocks`. It installs
-one dependency, `httpx2`; `requests`, `pyotp`, `python-dotenv` and `cryptography`, which 3.4.0
-installed, are no longer installed with it, so install any of them your own code imports.
+one dependency, `httpx2` with its `ws` extra, which brings `wsproto`; `requests`, `pyotp`,
+`python-dotenv` and `cryptography`, which 3.4.0 installed, are no longer installed with it, so
+install any of them your own code imports.
 
 4.0.0 no longer trusts certifi's certificate bundle or reads `REQUESTS_CA_BUNDLE`. The httpx2 client
 a `Client` or `AsyncClient` builds trusts the certificates in `SSL_CERT_FILE` or `SSL_CERT_DIR` when

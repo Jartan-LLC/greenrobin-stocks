@@ -1,10 +1,13 @@
-"""The package and every module in it import, and report the installed version."""
+"""The package and every module in it import, report the installed version, and bring httpx2's
+WebSocket support."""
 
 import importlib
 import importlib.metadata
 import pkgutil
 
 import pytest
+from packaging.requirements import Requirement
+from packaging.version import Version
 
 import greenrobin_stocks
 
@@ -15,6 +18,17 @@ MODULES = sorted(m.name for m in pkgutil.iter_modules(greenrobin_stocks.__path__
 
 def test_version_matches_the_installed_distribution():
     assert greenrobin_stocks.__version__ == importlib.metadata.version("greenrobin-stocks")
+
+
+def test_httpx2_is_required_with_its_websocket_extra():
+    requires = importlib.metadata.requires("greenrobin-stocks") or []
+    httpx2 = [r for r in map(Requirement, requires) if r.name == "httpx2"]
+
+    assert [(sorted(r.extras), str(r.specifier), r.marker) for r in httpx2] == [
+        (["ws"], ">=2.16.2", None)
+    ]
+    importlib.import_module("wsproto")
+    assert Version(importlib.metadata.version("wsproto")) >= Version("1.2")
 
 
 SLOTS = [
