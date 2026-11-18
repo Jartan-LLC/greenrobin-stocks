@@ -1,4 +1,4 @@
-"""ST-001: every account Robinhood lists, on both clients, as models.
+"""Every account Robinhood lists, on both clients, as models.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied listing
 and synthetic variants of it, and asserts the exact requests sent.
@@ -59,7 +59,7 @@ def written(value: object) -> Decimal | None:
     return None if value is None else Decimal(str(value))
 
 
-# AC-001-1, AC-001-3: the copied listing, in order, with one request
+# The copied listing, in order, with one request
 
 
 def test_every_listed_account_is_returned_in_order_with_one_request(client: Client, http: HttpMock):
@@ -79,7 +79,7 @@ def test_every_listed_account_is_returned_in_order_with_one_request(client: Clie
     assert sent(http) == [LISTING_REQUEST]
 
 
-# AC-001-2: nothing dropped for type, state, deactivation or the marker
+# Nothing dropped for type, state, deactivation or the marker
 
 
 def test_no_account_is_dropped_for_its_type_state_deactivation_or_marker(
@@ -100,7 +100,7 @@ def test_no_account_is_dropped_for_its_type_state_deactivation_or_marker(
     assert [account.deactivated for account in accounts] == [False, False, True, False]
 
 
-# AC-001-4, AC-001-4b, AC-001-4c: pages
+# Pages
 
 
 def test_both_pages_are_read_in_order(client: Client, http: HttpMock):
@@ -140,7 +140,7 @@ def test_an_empty_listing_gives_an_empty_list(client: Client, http: HttpMock):
     assert client.get_all_accounts() == []
 
 
-# AC-001-5, AC-001-5b: the model's kinds
+# The model's kinds
 
 
 def test_the_first_account_reads_its_fields_with_their_kinds(client: Client, http: HttpMock):

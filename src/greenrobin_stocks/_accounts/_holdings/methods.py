@@ -1,0 +1,160 @@
+"""The holdings methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine."""
+
+from greenrobin_stocks._accounts._holdings.models import Holding
+from greenrobin_stocks._accounts._holdings.routines import (
+    holdings_of_account,
+    holdings_of_every_account,
+)
+from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
+
+
+class SyncMethods(SyncCore):
+    """The holdings methods on ``Client``."""
+
+    @requires_login
+    def build_holdings(
+        self, *, account_number: str | None = None, with_dividends: bool = False
+    ) -> dict[str, Holding]:
+        """Build the holdings of one account, in a few requests that don't grow with its positions.
+
+        With no account_number, the call builds the holdings of the account Robinhood marks as the
+        default, wherever it is listed, and raises DefaultAccountError when none or several are
+        marked. With one, it builds that account's holdings. The holdings are those of one account,
+        each measured against that account's own portfolio and cash: the account is resolved once,
+        then its positions, its portfolio, their instruments, one quotes and one fundamentals
+        request are read, and its dividends when asked.
+
+        An inactive holding has no price, equity, equity_change, percent_change,
+        intraday_percent_change, percentage or pe_ratio. A holding whose quote has no trade price
+        lacks the same values but pe_ratio. No value is rounded.
+
+        Args:
+            account_number: The account's number, or ``None`` for the default account.
+            with_dividends: Whether to read the account's dividends, for each holding's
+                ``dividend_rate``, ``total_dividend`` and ``amount_paid_to_date``.
+
+        Returns:
+            The holdings keyed by symbol, in position order, one per open position; a holding
+            with no symbol is keyed by its instrument id. ``{}`` when the account holds no open
+            position.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, none or several accounts are marked
+                as the default; nothing more is sent.
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+            RequestFailedError: A request failed, a 404 for an unknown number included; no
+                holding is returned.
+            IncompleteResponseError: An answer doesn't match what was asked one to one.
+            UnreadableFieldError: A value can't be read, or a position has no instrument id.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+        """
+        return self._run(holdings_of_account(self._state, account_number, with_dividends))
+
+    @requires_login
+    def build_all_holdings(self, *, with_dividends: bool = False) -> list[Holding]:
+        """Build the holdings of every account, in one call.
+
+        Every account the listing returns is covered, deactivated ones included. Each holding
+        names its account in account_number and is measured against that account's own portfolio
+        and cash. No total across accounts is computed. The listing is read, then each account's
+        positions and, for each account holding a position, its portfolio; then their instruments,
+        one quotes and one fundamentals request, and the dividends once when asked.
+
+        An inactive holding has no price, equity, equity_change, percent_change,
+        intraday_percent_change, percentage or pe_ratio. A holding whose quote has no trade price
+        lacks the same values but pe_ratio. No value is rounded.
+
+        Args:
+            with_dividends: Whether to read the dividends, for each holding's ``dividend_rate``,
+                ``total_dividend`` and ``amount_paid_to_date`` from its own account's dividends.
+
+        Returns:
+            Every account's holdings, each account's in position order, accounts in listing
+            order; a stock held in two accounts appears once for each. ``[]`` when no account
+            holds an open position.
+
+        Raises:
+            RequestFailedError: A request failed; no holding is returned.
+            IncompleteResponseError: An answer doesn't match what was asked one to one.
+            UnreadableFieldError: A value can't be read, a listed account has no number, or a
+                position has no instrument id.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+        """
+        return self._run(holdings_of_every_account(self._state, with_dividends))
+
+
+class AsyncMethods(AsyncCore):
+    """The holdings methods on ``AsyncClient``, as coroutines."""
+
+    @requires_login
+    async def build_holdings(
+        self, *, account_number: str | None = None, with_dividends: bool = False
+    ) -> dict[str, Holding]:
+        """Build the holdings of one account, in a few requests that don't grow with its positions.
+
+        With no account_number, the call builds the holdings of the account Robinhood marks as the
+        default, wherever it is listed, and raises DefaultAccountError when none or several are
+        marked. With one, it builds that account's holdings. The holdings are those of one account,
+        each measured against that account's own portfolio and cash: the account is resolved once,
+        then its positions, its portfolio, their instruments, one quotes and one fundamentals
+        request are read, and its dividends when asked.
+
+        An inactive holding has no price, equity, equity_change, percent_change,
+        intraday_percent_change, percentage or pe_ratio. A holding whose quote has no trade price
+        lacks the same values but pe_ratio. No value is rounded.
+
+        Args:
+            account_number: The account's number, or ``None`` for the default account.
+            with_dividends: Whether to read the account's dividends, for each holding's
+                ``dividend_rate``, ``total_dividend`` and ``amount_paid_to_date``.
+
+        Returns:
+            The holdings keyed by symbol, in position order, one per open position; a holding
+            with no symbol is keyed by its instrument id. ``{}`` when the account holds no open
+            position.
+
+        Raises:
+            DefaultAccountError: Without ``account_number``, none or several accounts are marked
+                as the default; nothing more is sent.
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+            RequestFailedError: A request failed, a 404 for an unknown number included; no
+                holding is returned.
+            IncompleteResponseError: An answer doesn't match what was asked one to one.
+            UnreadableFieldError: A value can't be read, or a position has no instrument id.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+        """
+        return await self._run(holdings_of_account(self._state, account_number, with_dividends))
+
+    @requires_login
+    async def build_all_holdings(self, *, with_dividends: bool = False) -> list[Holding]:
+        """Build the holdings of every account, in one call.
+
+        Every account the listing returns is covered, deactivated ones included. Each holding
+        names its account in account_number and is measured against that account's own portfolio
+        and cash. No total across accounts is computed. The listing is read, then each account's
+        positions and, for each account holding a position, its portfolio; then their instruments,
+        one quotes and one fundamentals request, and the dividends once when asked.
+
+        An inactive holding has no price, equity, equity_change, percent_change,
+        intraday_percent_change, percentage or pe_ratio. A holding whose quote has no trade price
+        lacks the same values but pe_ratio. No value is rounded.
+
+        Args:
+            with_dividends: Whether to read the dividends, for each holding's ``dividend_rate``,
+                ``total_dividend`` and ``amount_paid_to_date`` from its own account's dividends.
+
+        Returns:
+            Every account's holdings, each account's in position order, accounts in listing
+            order; a stock held in two accounts appears once for each. ``[]`` when no account
+            holds an open position.
+
+        Raises:
+            RequestFailedError: A request failed; no holding is returned.
+            IncompleteResponseError: An answer doesn't match what was asked one to one.
+            UnreadableFieldError: A value can't be read, a listed account has no number, or a
+                position has no instrument id.
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+        """
+        return await self._run(holdings_of_every_account(self._state, with_dividends))

@@ -1,4 +1,4 @@
-"""``Account.is_ira``'s shape, its docstring and the reference page (AC-001-4)."""
+"""``Account.is_ira``'s shape, its docstring and the reference page."""
 
 import importlib.util
 import inspect
@@ -54,7 +54,7 @@ def test_assigning_is_ira_raises():
     assert account.is_ira is True
 
 
-# AC-001-4: documented by the property, not under the class's Attributes
+# Documented by the property, not under the class's Attributes
 
 
 def test_the_docstring_states_the_three_cases_and_the_default_rule():

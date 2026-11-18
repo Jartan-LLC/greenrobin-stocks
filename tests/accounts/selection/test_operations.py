@@ -1,4 +1,4 @@
-"""The account-selection operations other areas call (I-007-001), run on both drivers.
+"""The account-selection operations other areas call, run on both drivers.
 
 Each operation runs through the harness client's ``_run``, so on the ``AsyncClient`` run
 the awaiting driver runs it.

@@ -1,4 +1,4 @@
-"""ST-001: the four profiles as models, one GET each.
+"""The four profiles as models, one GET each.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
 requests sent.
@@ -71,9 +71,6 @@ def read(client: Client, http: HttpMock, method: str, url: str, payload: Any) ->
     return reader()
 
 
-# AC-001-1
-
-
 def test_the_user_profile_reads_its_kinds_with_one_get(client: Client, http: HttpMock):
     record = load("user_profile")
 
@@ -94,9 +91,6 @@ def test_the_user_profile_reads_its_kinds_with_one_get(client: Client, http: Htt
     assert profile.origin.locality == "xx"
     assert profile.origin.raw == record["origin"]
     assert profile.raw == record
-
-
-# AC-001-2, AC-001-2b
 
 
 def test_the_basic_profile_reads_its_kinds_with_one_get(client: Client, http: HttpMock):
@@ -138,9 +132,6 @@ def test_the_basic_profile_keeps_leading_zeros(client: Client, http: HttpMock):
     assert profile.phone_number == "0123456789"
 
 
-# AC-001-3
-
-
 def test_the_investment_profile_reads_its_kinds_with_one_get(client: Client, http: HttpMock):
     record = load("investment_profile")
 
@@ -172,9 +163,6 @@ def test_the_investment_profile_reads_its_kinds_with_one_get(client: Client, htt
     assert profile.raw == record
 
 
-# AC-001-4
-
-
 def test_the_security_profile_reads_its_kinds_with_one_get(client: Client, http: HttpMock):
     record = load("security_profile")
 
@@ -202,9 +190,6 @@ def test_the_security_profile_reads_its_kinds_with_one_get(client: Client, http:
     assert profile.rhs_stock_loan_consent_status == record["rhs_stock_loan_consent_status"]
     assert profile.updated_at == UPDATED
     assert profile.raw == record
-
-
-# AC-001-5, AC-001-5b, AC-001-5c
 
 
 @pytest.mark.parametrize("profile", PROFILES)

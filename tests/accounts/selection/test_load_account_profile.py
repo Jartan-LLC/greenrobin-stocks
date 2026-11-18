@@ -1,4 +1,4 @@
-"""ST-002: the account Robinhood marks as the default, or the account asked for.
+"""The account Robinhood marks as the default, or the account asked for.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
 requests sent.
@@ -62,7 +62,7 @@ def message(listed: int, count: int) -> str:
     )
 
 
-# AC-002-1, AC-002-1b, AC-002-1c: the marked default, wherever it is listed
+# The marked default, wherever it is listed
 
 
 def test_the_marked_default_listed_first_is_returned(client: Client, http: HttpMock):
@@ -95,7 +95,7 @@ def test_the_marked_default_last_on_the_second_page_is_returned(client: Client, 
     assert sent(http) == [LISTING_REQUEST, PAGE_2_REQUEST]
 
 
-# AC-002-2, AC-002-2b, AC-002-2c: none, two or no account marked
+# None, two or no account marked
 
 
 @pytest.mark.parametrize(("listed", "count_listed", "count_marked"), UNDETERMINABLE)
@@ -117,7 +117,7 @@ def test_no_single_marked_account_raises_with_the_counts_and_sends_nothing_more(
     assert sent(http) == [LISTING_REQUEST]
 
 
-# AC-002-2d: neither the message nor any record carries a listed number or URL
+# Neither the message nor any record carries a listed number or URL
 
 
 @pytest.mark.parametrize(
@@ -138,7 +138,7 @@ def test_the_undeterminable_default_leaks_no_number_or_url(
     assert check.records
 
 
-# AC-002-3, AC-002-3b, AC-002-3c: the account asked for
+# The account asked for
 
 
 def test_a_given_number_reads_that_account_alone(client: Client, http: HttpMock):
@@ -174,7 +174,7 @@ def test_a_refused_number_raises_naming_the_argument_and_sends_nothing(
     assert http.calls == []
 
 
-# AC-002-4: keyword-only
+# Keyword-only
 
 
 def test_the_number_is_keyword_only(client: Client, http: HttpMock):
@@ -184,7 +184,7 @@ def test_the_number_is_keyword_only(client: Client, http: HttpMock):
     assert http.calls == []
 
 
-# AC-002-5: nothing remembered
+# Nothing remembered
 
 
 def test_each_call_reads_the_listing_again_and_follows_a_moved_marker(

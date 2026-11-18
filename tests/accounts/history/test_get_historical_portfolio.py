@@ -1,4 +1,4 @@
-"""ST-001: the portfolio history of the default account, or of the account asked for.
+"""The portfolio history of the default account, or of the account asked for.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the whole
 list of requests sent.
@@ -49,7 +49,7 @@ WITH_AND_WITHOUT_NUMBER = pytest.mark.parametrize(
 )
 
 
-# AC-001-1: the default account's history, after the listing
+# The default account's history, after the listing
 
 
 def test_the_defaults_read_the_listing_then_one_history_request(client: Client, http: HttpMock):
@@ -73,7 +73,7 @@ def test_the_defaults_read_the_listing_then_one_history_request(client: Client, 
     ]
 
 
-# AC-001-1b and the selection's SD-7: no default, no history request
+# No default, no history request
 
 
 @pytest.mark.parametrize(
@@ -106,7 +106,7 @@ def test_a_default_without_a_number_raises_and_sends_no_history_request(
     assert sent(http) == [LISTING_REQUEST]
 
 
-# AC-001-3, AC-001-3b: the account asked for
+# The account asked for
 
 
 def test_a_given_number_sends_its_history_request_and_no_listing(client: Client, http: HttpMock):
@@ -139,7 +139,7 @@ def test_a_refused_number_raises_without_its_value_and_sends_nothing(
     assert http.calls == []
 
 
-# AC-001-4: every accepted value is sent as given
+# Every accepted value is sent as given
 
 
 ACCEPTED = [
@@ -169,7 +169,7 @@ def test_each_accepted_value_is_sent_as_given(
     assert sent(http) == [history_request(OTHER, query)]
 
 
-# AC-001-4b, AC-001-4c: refused values raise before anything is sent
+# Refused values raise before anything is sent
 
 
 REFUSED = [
@@ -262,7 +262,7 @@ def test_the_first_refusal_in_check_order_is_the_one_raised(
     assert http.calls == []
 
 
-# AC-001-5: a failing history request raises the request path's exception, once
+# A failing history request raises the request path's exception, once
 
 
 FAILURES = [
@@ -303,7 +303,7 @@ def test_a_404_after_the_listing_raises_with_nothing_sent_after_it(client: Clien
     assert sent(http) == [LISTING_REQUEST, history_request(DEFAULT)]
 
 
-# AC-001-5b: no planted account number or URL in a record or a message
+# No planted account number or URL in a record or a message
 
 
 def test_the_defaults_case_leaks_no_account_number(client: Client, http: HttpMock):

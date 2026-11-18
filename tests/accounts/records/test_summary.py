@@ -1,4 +1,4 @@
-"""ST-005: the user profile summary of one account, resolved once.
+"""The user profile summary of one account, resolved once.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
 requests sent, in order.
@@ -46,7 +46,7 @@ def portfolio_request(number: str) -> tuple[str, str, dict[str, str]]:
     return get(f"{PORTFOLIOS}{number}/")
 
 
-# AC-005-1, AC-005-2, AC-005-2b, AC-005-4: the default, listed last
+# The default, listed last
 
 
 def test_the_default_listed_last_is_summarized_from_its_own_figures(client: Client, http: HttpMock):
@@ -96,7 +96,7 @@ def test_the_raw_holds_the_figures_as_written(client: Client, http: HttpMock):
     }
 
 
-# AC-005-3: the account asked for
+# The account asked for
 
 
 def test_a_given_number_reads_its_record_portfolio_and_dividends_with_no_listing(
@@ -118,7 +118,7 @@ def test_a_given_number_reads_its_record_portfolio_and_dividends_with_no_listing
     assert summary.dividend_total == Decimal("0.06")
 
 
-# AC-005-3b: failures raise, with no summary
+# Failures raise, with no summary
 
 
 @pytest.mark.parametrize(

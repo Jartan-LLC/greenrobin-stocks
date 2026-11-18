@@ -1,4 +1,4 @@
-"""ST-004: one account's recent day trades, by the default rule or a given number.
+"""One account's recent day trades, by the default rule or a given number.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
 requests sent, in order.
@@ -46,9 +46,6 @@ def record(number: str = FIRST, **lists: list[dict[str, Any]]) -> dict[str, Any]
     return {**load("day_trades"), "account_number": number, **lists}
 
 
-# AC-004-1, AC-004-1b
-
-
 @pytest.mark.parametrize(
     "listing",
     [pytest.param(accounts, id="default-first"), pytest.param(default_last, id="default-last")],
@@ -69,9 +66,6 @@ def test_the_default_accounts_day_trades_are_read_after_the_listing(
     assert sent(http) == [LISTING_REQUEST, get(day_trades_url(FIRST))]
 
 
-# AC-004-1c
-
-
 @pytest.mark.parametrize(
     "markers",
     [pytest.param((False, False, False), id="none"), pytest.param((True, True, False), id="two")],
@@ -85,9 +79,6 @@ def test_no_single_default_raises_and_sends_no_day_trade_request(
         client.get_day_trades()
 
     assert sent(http) == [LISTING_REQUEST]
-
-
-# AC-004-2, AC-004-2b
 
 
 def test_a_given_number_is_read_with_one_request_and_no_listing(client: Client, http: HttpMock):
@@ -117,9 +108,6 @@ def test_a_404_raises_the_request_paths_exception(client: Client, http: HttpMock
 
     assert excinfo.value.status == 404
     assert sent(http) == [get(day_trades_url(THIRD))]
-
-
-# AC-004-3
 
 
 def test_day_trades_read_as_models_in_order(client: Client, http: HttpMock):

@@ -1,4 +1,4 @@
-"""ST-006 (#73): a stock's open tax lots, and the lots a sell order selected or closed.
+"""A stock's open tax lots, and the lots a sell order selected or closed (#73).
 
 Every public case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the
 exact requests sent, in order; ``lot_price`` and ``check_order_id`` are called directly.
@@ -87,7 +87,7 @@ def answer_lookups(http: HttpMock, price: str = "12.345678") -> None:
     answer_quote(http, price)
 
 
-# AC-006-1, AC-006-1c, AC-006-2: the open lots
+# The open lots
 
 
 def test_open_lots_resolve_look_up_quote_then_send_the_price(client: Client, http: HttpMock):
@@ -148,7 +148,7 @@ def test_an_open_lot_reads_its_kinds(client: Client, http: HttpMock):
     assert lot.raw == entry
 
 
-# AC-006-1b: the price sent, half up to 2 places from $1, else 4
+# The price sent, half up to 2 places from $1, else 4
 
 
 @pytest.mark.parametrize(
@@ -186,7 +186,7 @@ def test_lot_price_ignores_the_callers_decimal_context(latest: str, written: str
         assert lot_price(Decimal(latest)) == written
 
 
-# AC-006-1d: every refusal stops before the tax-lot request
+# Every refusal stops before the tax-lot request
 
 
 def test_an_unknown_symbol_raises_with_no_tax_lot_request(client: Client, http: HttpMock):
@@ -245,7 +245,7 @@ def test_a_quote_with_no_price_raises_with_no_tax_lot_request(client: Client, ht
     assert sent(http) == [INSTRUMENT_REQUEST, QUOTE_REQUEST]
 
 
-# AC-006-3, AC-006-4, AC-006-4b: the lots an order selected or closed
+# The lots an order selected or closed
 
 
 @pytest.mark.parametrize("read", ORDER_READS)
@@ -315,7 +315,7 @@ def test_a_closed_lot_keeps_its_object_in_raw(client: Client, http: HttpMock):
     assert lot.raw == entry
 
 
-# AC-006-5: the order-id rule
+# The order-id rule
 
 
 @pytest.mark.parametrize("read", ORDER_READS)
@@ -357,7 +357,7 @@ def test_check_order_id_returns_an_accepted_id_unchanged(value: str):
     assert check_order_id(value) == value
 
 
-# AC-006-6: pages, failures, empty answers and unreadable lots, for each read
+# Pages, failures, empty answers and unreadable lots, for each read
 
 
 @dataclass(frozen=True)
@@ -478,7 +478,7 @@ def test_an_unreadable_quantity_raises_naming_the_model_and_field(
     assert "abc" not in str(excinfo.value)
 
 
-# AC-006-9: the account number stays out of every record and message
+# The account number stays out of every record and message
 
 
 def test_the_open_lot_read_leaks_no_account_number(client: Client, http: HttpMock):

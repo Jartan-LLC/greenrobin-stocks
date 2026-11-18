@@ -1,4 +1,4 @@
-"""ST-001: every ``Account`` says whether it is an IRA, from its ``brokerage_account_type``.
+"""Every ``Account`` says whether it is an IRA, from its ``brokerage_account_type``.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
 requests sent.
@@ -28,7 +28,7 @@ pytestmark = pytest.mark.unit
 TYPES = ("individual", "ira_roth", "ira_traditional")
 
 
-# AC-001-1: the typed listing
+# The typed listing
 
 
 def test_the_individual_account_is_no_ira_and_both_iras_are(client: Client, http: HttpMock):
@@ -42,7 +42,7 @@ def test_the_individual_account_is_no_ira_and_both_iras_are(client: Client, http
     assert sent(http) == [LISTING_REQUEST]
 
 
-# AC-001-1b: no type
+# No type
 
 
 @pytest.mark.parametrize("value", [ABSENT, None, ""], ids=["absent", "null", "empty"])
@@ -62,7 +62,7 @@ def test_an_account_with_no_type_reads_none(client: Client, http: HttpMock, valu
     assert sent(http) == [LISTING_REQUEST]
 
 
-# AC-001-1c and ASM-001-1: only the two known values, matched exactly
+# Only the two known values, matched exactly
 
 
 @pytest.mark.parametrize(
@@ -88,7 +88,7 @@ def test_any_other_type_reads_false_with_its_text_kept(client: Client, http: Htt
     assert sent(http) == [LISTING_REQUEST]
 
 
-# AC-001-1d: the same attribute however the account was obtained
+# The same attribute however the account was obtained
 
 
 def test_an_ira_read_by_its_number_is_an_ira(client: Client, http: HttpMock):
@@ -111,7 +111,7 @@ def test_an_ira_marked_as_the_default_is_an_ira(client: Client, http: HttpMock):
     assert sent(http) == [LISTING_REQUEST]
 
 
-# AC-001-1e: is_ira is neither in .raw nor a declared field
+# is_ira is neither in .raw nor a declared field
 
 
 def test_raw_is_each_entry_as_received_without_is_ira(client: Client, http: HttpMock):

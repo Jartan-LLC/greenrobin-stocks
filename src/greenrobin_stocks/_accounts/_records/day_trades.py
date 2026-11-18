@@ -10,7 +10,7 @@ from greenrobin_stocks._request import request
 class DayTrade(Model):
     """One recent day trade, as Robinhood's day-trade record lists it.
 
-    It declares no field: no committed payload shows a day trade's fields yet, so its data
+    It declares no field: no captured payload shows a day trade's fields yet, so its data
     is in ``.raw`` until a capture does.
     """
 

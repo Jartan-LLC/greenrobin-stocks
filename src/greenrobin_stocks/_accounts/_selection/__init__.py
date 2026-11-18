@@ -1,10 +1,10 @@
-"""Account listing and the default account (CAP-007 Scope 1), and the selection other areas share.
+"""Account listing and the default account, and the selection other areas share.
 
 This sub-package holds ``get_all_accounts``, ``load_account_profile`` and
 ``load_portfolio_profile`` on ``SyncMethods`` and ``AsyncMethods``, the ``Account``,
 ``AccountCashBalance``, ``AccountMarginBalance`` and ``Portfolio`` models, and
-``DefaultAccountError``. It also holds the account selection other areas call
-(I-007-001), package-private: ``check_account_number``, ``default_account``,
+``DefaultAccountError``. It also holds the account selection other areas call,
+package-private: ``check_account_number``, ``default_account``,
 ``list_accounts``, ``read_account``, ``resolve_account``, ``resolve_account_number`` and
 ``read_portfolio``.
 

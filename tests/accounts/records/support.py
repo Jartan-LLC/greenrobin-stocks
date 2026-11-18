@@ -1,6 +1,6 @@
 """The records tests' fixtures, synthetic variants and request helpers.
 
-The fixtures are the committed payloads, copied once: the four profiles as committed, and
+The fixtures are the captured payloads, copied once: the four profiles as captured, and
 the positions, dividends, account listing and portfolio with the scrubbed account number
 replaced by ``800000001`` in every string holding it (``800000002`` and ``800000003`` for the
 listing's other two accounts). The positions and dividends name made-up instruments, and
@@ -47,7 +47,7 @@ def account_url(number: str) -> str:
 
 
 def page(*items: dict[str, Any], link: str | None = None) -> dict[str, Any]:
-    """A page of ``items`` in the committed shape."""
+    """A page of ``items`` in the captured shape."""
     return {"next": link, "previous": None, "results": list(items)}
 
 

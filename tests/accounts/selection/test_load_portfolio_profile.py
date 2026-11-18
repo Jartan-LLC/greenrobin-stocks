@@ -1,4 +1,4 @@
-"""ST-003: the portfolio profile of the default account, or of the account asked for.
+"""The portfolio profile of the default account, or of the account asked for.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
 requests sent.
@@ -74,7 +74,7 @@ def answer_portfolio(http: HttpMock, number: str, **reply: Any) -> None:
     http.get(f"{PORTFOLIOS}{number}/", **reply)
 
 
-# AC-003-1, AC-003-1b: the default's portfolio, after the listing
+# The default's portfolio, after the listing
 
 
 def test_the_default_listed_last_gets_its_portfolio_after_the_listing(
@@ -108,7 +108,7 @@ def test_an_undeterminable_default_raises_and_sends_no_portfolio_request(
     assert sent(http) == [LISTING_REQUEST]
 
 
-# AC-003-2, AC-003-2b: the model's kinds
+# The model's kinds
 
 
 def test_the_portfolio_reads_its_fields_with_their_kinds(client: Client, http: HttpMock):
@@ -144,7 +144,7 @@ def test_an_unconvertible_amount_raises_naming_portfolio_and_the_field(
     assert str(raised.value) == "Portfolio.equity: expected a decimal number"
 
 
-# AC-003-3, AC-003-3b: the account asked for
+# The account asked for
 
 
 def test_a_given_number_reads_that_portfolio_alone(client: Client, http: HttpMock):

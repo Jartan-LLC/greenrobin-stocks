@@ -1,4 +1,4 @@
-"""The account-selection operations other areas call (I-007-001), and their URLs.
+"""The account-selection operations other areas call, and their URLs.
 
 Each operation checks its input before its first request and remembers nothing: a call
 without an account number reads the listing again. Requests go through the request path,

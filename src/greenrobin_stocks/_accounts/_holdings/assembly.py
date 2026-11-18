@@ -1,0 +1,197 @@
+"""Joining positions, instruments and market data into holdings, with no request.
+
+Each position is held with its own account's records and its instrument's entry, so every
+value of a holding comes from that one account. A ``NotFound`` entry, or an instrument
+whose ``state`` is ``"inactive"``, is an inactive instrument: its symbol is asked for no
+quote and no fundamentals, and its holding has no market values.
+"""
+
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+
+from greenrobin_stocks._accounts._holdings import figures
+from greenrobin_stocks._accounts._holdings.models import Holding
+from greenrobin_stocks._accounts._records import Dividend, StockPosition, summarize_dividends
+from greenrobin_stocks._accounts._selection import Account, Portfolio
+from greenrobin_stocks._market_data import (
+    IncompleteResponseError,
+    InstrumentRef,
+    NotFound,
+    StockInstrument,
+    StockQuote,
+    UnknownSymbol,
+    normalize_symbol,
+    select_price,
+)
+from greenrobin_stocks._market_data._company import Fundamentals
+from greenrobin_stocks._models.base import build
+
+INACTIVE = "inactive"
+
+
+@dataclass(frozen=True)
+class AccountRecords:
+    """One account's records a holding is measured against: its number, account, portfolio."""
+
+    number: str
+    account: Account
+    portfolio: Portfolio
+
+
+@dataclass(frozen=True)
+class HeldPosition:
+    """One position, with its account's records and its instrument's entry.
+
+    ``instrument_id`` is the position's, lower-cased: the form the instruments read sends.
+    """
+
+    position: StockPosition
+    instrument_id: str
+    records: AccountRecords
+    entry: StockInstrument | NotFound
+
+
+def is_inactive(entry: StockInstrument | NotFound) -> bool:
+    """Whether an instruments-read entry is an inactive instrument."""
+    return isinstance(entry, NotFound) or entry.state == INACTIVE
+
+
+def _record(held: HeldPosition) -> StockInstrument | None:
+    return held.entry if isinstance(held.entry, StockInstrument) else None
+
+
+def symbol_of(held: HeldPosition) -> str | None:
+    """The position's symbol, else its instrument record's, as received."""
+    if held.position.symbol is not None:
+        return held.position.symbol
+    record = _record(held)
+    return None if record is None else record.symbol
+
+
+def key_of(held: HeldPosition) -> str:
+    """The holding's key in ``build_holdings``' result: its symbol, else its instrument id."""
+    symbol = symbol_of(held)
+    return held.instrument_id if symbol is None else symbol
+
+
+def _asked_symbol(held: HeldPosition) -> str | None:
+    """The normalized symbol the holding is asked for its quote with, or ``None``."""
+    symbol = symbol_of(held)
+    if symbol is None or is_inactive(held.entry):
+        return None
+    return normalize_symbol(symbol)
+
+
+def symbols_sent(helds: Iterable[HeldPosition]) -> list[str]:
+    """The distinct normalized symbols of the non-inactive holdings, first seen first."""
+    found: dict[str, None] = {}
+    for held in helds:
+        symbol = _asked_symbol(held)
+        if symbol is not None:
+            found.setdefault(symbol)
+    return list(found)
+
+
+def refs_for(helds: Iterable[HeldPosition], symbols: Sequence[str]) -> list[InstrumentRef]:
+    """One instrument ref per symbol sent, from the first holding asked with it."""
+    first: dict[str, HeldPosition] = {}
+    for held in helds:
+        symbol = _asked_symbol(held)
+        if symbol is not None:
+            first.setdefault(symbol, held)
+    return [_ref(symbol, first[symbol]) for symbol in symbols]
+
+
+def _ref(symbol: str, held: HeldPosition) -> InstrumentRef:
+    record = _record(held)
+    url = None if record is None else record.url
+    # Fundamentals are matched by id, never by URL, so an absent URL changes no match.
+    return InstrumentRef(
+        symbol=symbol, id=held.instrument_id, url=url or held.position.instrument or ""
+    )
+
+
+def _price(quote: StockQuote | UnknownSymbol | None) -> Decimal | None:
+    if not isinstance(quote, StockQuote):
+        return None
+    try:
+        return select_price(quote)
+    except IncompleteResponseError:
+        # The quote has no trade price: the call sends nothing, so no request failure hides.
+        return None
+
+
+def holding(
+    held: HeldPosition,
+    *,
+    quotes: Mapping[str, StockQuote | UnknownSymbol],
+    fundamentals: Mapping[str, Fundamentals | UnknownSymbol],
+    dividends: Mapping[str, Sequence[Dividend]] | None,
+) -> Holding:
+    """Compose one holding's values into a mapping and build the ``Holding`` from it.
+
+    Args:
+        held: The position, its account's records and its instrument's entry.
+        quotes: The quotes answer's entries, by the normalized symbol sent.
+        fundamentals: The fundamentals answer's entries, by the same symbols.
+        dividends: Each account's dividends, by its number; ``None`` without
+            ``with_dividends``.
+
+    Returns:
+        The holding, whose ``.raw`` is the composed mapping.
+    """
+    asked = _asked_symbol(held)
+    quote = None if asked is None else quotes.get(asked)
+    answer = None if asked is None else fundamentals.get(asked)
+    account_dividends = None if dividends is None else dividends[held.records.number]
+    position, account, portfolio = held.position, held.records.account, held.records.portfolio
+    record = _record(held)
+    price = _price(quote)
+    quantity = position.quantity
+    total = figures.total_equity(portfolio.equity, portfolio.extended_hours_equity)
+    cash = figures.account_cash(account.cash, account.uncleared_deposits)
+    text: dict[str, str | None] = {
+        "symbol": symbol_of(held),
+        "account_number": held.records.number,
+        "instrument_state": INACTIVE if record is None else record.state,
+        "name": None if record is None else record.simple_name or record.name,
+        "type": None if record is None else record.type,
+        "id": position.instrument_id,
+    }
+    numbers: dict[str, Decimal | None] = {
+        "quantity": quantity,
+        "average_buy_price": position.average_buy_price,
+        "price": price,
+        "equity": figures.equity(quantity, price),
+        "equity_change": figures.equity_change(quantity, price, position.average_buy_price),
+        "percent_change": figures.percent_change(price, position.average_buy_price),
+        "intraday_percent_change": figures.percent_change(
+            price, position.intraday_average_buy_price
+        ),
+        "percentage": figures.percentage(quantity, price, total, cash),
+        "pe_ratio": answer.pe_ratio if isinstance(answer, Fundamentals) else None,
+        **_dividend_figures(held, account_dividends),
+    }
+    mapping: dict[str, str] = {name: value for name, value in text.items() if value is not None}
+    mapping |= {
+        name: figures.written(value) for name, value in numbers.items() if value is not None
+    }
+    return build(Holding, mapping)
+
+
+def _dividend_figures(
+    held: HeldPosition, dividends: Sequence[Dividend] | None
+) -> dict[str, Decimal | None]:
+    record = _record(held)
+    instrument = held.position.instrument or (None if record is None else record.url)
+    if dividends is None or instrument is None:
+        return {}
+    summary = summarize_dividends(instrument, dividends)
+    if summary is None:
+        return {}
+    return {
+        "dividend_rate": summary.dividend_rate,
+        "total_dividend": summary.total_dividend,
+        "amount_paid_to_date": summary.amount_paid_to_date,
+    }

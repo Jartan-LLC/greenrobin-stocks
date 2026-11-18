@@ -1,6 +1,6 @@
 """The records' surface: sub-package, exports, imports, signatures, docs and login guard.
 
-Each test asserts this sub-package's own names only: a later scope adds its own beside them.
+Each test asserts this sub-package's own names only: other sub-packages add their own beside them.
 """
 
 import importlib.util
@@ -126,7 +126,6 @@ def test_the_sub_package_has_no_hook_and_an_empty_docstring_section():
     assert not hasattr(_records, "construct")
     assert _records.CLIENT_DOC == ""
     assert _records.__doc__
-    assert "CAP-007 Scope 2" in _records.__doc__
 
 
 def test_the_sub_package_exports_its_classes_in_contract_order():
@@ -174,7 +173,7 @@ def test_no_module_imports_what_records_must_not(path: Path):
         assert not [name for name in names if within(name, package)], package
 
 
-# Convention and signatures (AC-001-6, AC-002-6, AC-003-6, AC-005-5)
+# Convention and signatures
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])
@@ -226,7 +225,7 @@ def test_the_instrument_summary_takes_its_two_arguments_by_position():
         assert parameters[name].default is inspect.Parameter.empty
 
 
-# RD-2: a logged-out client sends nothing
+# A logged-out client sends nothing
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -239,7 +238,7 @@ def test_a_logged_out_client_raises_and_sends_nothing(
     assert http.calls == []
 
 
-# The docstrings and the reference page (AC-001-7, AC-002-7, AC-003-7, AC-005-6)
+# The docstrings and the reference page
 
 
 def rules() -> dict[str, list[str]]:

@@ -1,10 +1,10 @@
 """The portfolio-history tests' fixture, synthetic payloads and request helpers.
 
-``fixtures/accounts.json`` is the committed ``load_account_profile`` listing with each
+``fixtures/accounts.json`` is the captured ``load_account_profile`` listing with each
 account's scrubbed number replaced, in every string it appears in, by a distinct synthetic
 number, and its entries reordered so the marked default is listed last. The history
-payloads are synthetic, in the shape the story assumes (ASM-000-1). Each helper builds a
-fresh copy, so a case that edits its copy never changes another case's.
+payloads are synthetic, in an assumed shape. Each helper builds a fresh copy, so a case
+that edits its copy never changes another case's.
 """
 
 import json

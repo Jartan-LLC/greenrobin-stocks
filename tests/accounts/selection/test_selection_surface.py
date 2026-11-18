@@ -49,7 +49,7 @@ DEFAULT_RULE = {
 }
 
 
-# AC-002-2e and the exports
+# The exports, and the exception's base
 
 
 def test_the_classes_are_exported_in_order_after_the_earlier_slots():
@@ -72,7 +72,7 @@ def test_the_exception_derives_from_the_library_base():
     assert DefaultAccountError.__mro__[1] is GreenrobinStocksError
 
 
-# AC-001-6, AC-002-4, AC-003-4: convention and signatures
+# Convention and signatures
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])
@@ -106,7 +106,7 @@ def test_the_account_number_is_keyword_only_and_defaults_to_none(name: str):
     assert parameters["account_number"].default is None
 
 
-# SD-3: a logged-out client sends nothing
+# A logged-out client sends nothing
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -119,7 +119,7 @@ def test_a_logged_out_client_raises_and_sends_nothing(
     assert http.calls == []
 
 
-# AC-001-7, AC-002-2e, AC-002-7, AC-003-5: the reference page
+# The reference page
 
 
 @pytest.fixture(scope="module")

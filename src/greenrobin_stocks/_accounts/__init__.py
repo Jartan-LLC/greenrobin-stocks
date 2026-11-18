@@ -1,8 +1,8 @@
 """The accounts package: profiles, positions, portfolio, holdings and the other account reads.
 
-CAP-007 adds to ``Client``, ``AsyncClient`` and the package exports from this package
-only. It fills the five names every slot has, which the composition (``_clients.py``) and
-the package root read the same way in each slot:
+The accounts area adds to ``Client``, ``AsyncClient`` and the package exports from this
+package only. It fills the five names every slot has, which the composition
+(``_clients.py``) and the package root read the same way in each slot:
 
 - ``SyncMethods``: ``Client``'s methods from this slot.
 - ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the
@@ -15,18 +15,18 @@ the package root read the same way in each slot:
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 
 The slot is composed from four sub-packages, each with its own mixins, ``__all__`` and
-``CLIENT_DOC``: ``_selection`` (account listing and the default account, CAP-007 Scope 1),
-``_records`` (account records, Scope 2), ``_holdings`` (holdings, Scope 3) and
-``_history`` (portfolio history, Scope 4). This module is their only composition: the
-mixins derive from the four sub-packages' in that order, ``__all__`` merges theirs and
-``CLIENT_DOC`` joins theirs in the same order. At import, a member two sub-packages define,
-or one defines beside the core base, and a class two of them export, fail naming it.
+``CLIENT_DOC``: ``_selection`` (account listing and the default account), ``_records``
+(account records), ``_holdings`` (holdings) and ``_history`` (portfolio history). This
+module is their only composition: the mixins derive from the four sub-packages' in that
+order, ``__all__`` merges theirs and ``CLIENT_DOC`` joins theirs in the same order. At
+import, a member two sub-packages define, or one defines beside the core base, and a class
+two of them export, fail naming it.
 
 Nothing is remembered: the construction hook is empty and the slot has no state.
 
-Other slots import the account selection (I-007-001) from here, where it is re-imported
-from ``_selection``. The sub-packages import it from
-``greenrobin_stocks._accounts._selection`` instead, since this module imports them.
+Other slots import the account selection from here, where it is re-imported from
+``_selection``. The sub-packages import it from ``greenrobin_stocks._accounts._selection``
+instead, since this module imports them.
 """
 
 # The package-private names are re-imported with a redundant alias, the form type checkers

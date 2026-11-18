@@ -1,0 +1,263 @@
+"""The holdings of one account, in a bounded number of requests, as models.
+
+Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the whole
+list of requests sent: their number, order, URLs and queries.
+"""
+
+from decimal import Decimal
+
+import pytest
+
+from greenrobin_stocks import Client, Holding, RequestRefusedError
+from tests.accounts.holdings.support import (
+    ABSENT,
+    ACCOUNTS,
+    DIVIDENDS_READ,
+    FUNDAMENTALS,
+    INSTRUMENTS,
+    LISTING,
+    QUOTES,
+    A,
+    B,
+    account,
+    account_url,
+    accounts,
+    answer_account,
+    answer_dividends,
+    answer_fundamentals,
+    answer_instruments,
+    answer_listing,
+    answer_market,
+    answer_portfolio,
+    answer_positions,
+    answer_quotes,
+    assert_no_error_reply,
+    by_state,
+    default_last,
+    edited,
+    fundamentals_for,
+    get,
+    ids_query,
+    instruments,
+    link,
+    marked,
+    market_reads,
+    page,
+    portfolio_read,
+    positions,
+    positions_reads,
+    sent,
+)
+from tests.conftest import HttpMock
+
+pytestmark = pytest.mark.unit
+
+
+def three() -> list[dict[str, object]]:
+    """One active, one unlisted and one inactive copied record."""
+    return [by_state("active")[0], by_state("unlisted")[0], by_state("inactive")[0]]
+
+
+# The requests don't grow with the positions
+
+
+def test_38_positions_send_exactly_r25s_seven_requests(client: Client, http: HttpMock):
+    records = instruments()
+    answer_listing(http, default_last())
+    answer_account(http, A, records, split=27)
+
+    client.build_holdings()
+
+    expected = [
+        LISTING,
+        *positions_reads(A, pages=2),
+        portfolio_read(A),
+        *market_reads(records),
+    ]
+    assert sent(http) == expected
+    assert len(expected) == 7
+    (_, instruments_url, ids), quotes, fundamentals = (request for request in sent(http)[4:])
+    assert instruments_url == INSTRUMENTS
+    assert ids["ids"].split(",") == [record["id"] for record in records]
+    inactive = {record["symbol"] for record in by_state("inactive")}
+    for _, url, query in (quotes, fundamentals):
+        symbols = query["symbols"].split(",")
+        assert symbols == [
+            record["symbol"] for record in records if record["symbol"] not in inactive
+        ]
+        assert len(symbols) == 34
+        assert url in (QUOTES, FUNDAMENTALS)
+    assert_no_error_reply(http)
+
+
+def test_3_positions_send_the_same_kinds_one_page_fewer(client: Client, http: HttpMock):
+    records = three()
+    answer_listing(http, default_last())
+    answer_account(http, A, records)
+
+    client.build_holdings()
+
+    assert sent(http) == [LISTING, *positions_reads(A), portfolio_read(A), *market_reads(records)]
+    assert len(sent(http)) == 7 - 1
+    assert_no_error_reply(http)
+
+
+# The instruments read follows its pages
+
+
+def test_a_second_instruments_page_is_read_and_its_holdings_built(client: Client, http: HttpMock):
+    records = instruments()[:6]
+    answer_listing(http, accounts())
+    answer_positions(http, A, positions(records))
+    answer_portfolio(http, A)
+    answer_instruments(http, records, split=4)
+    answer_quotes(http, records)
+    answer_fundamentals(http, records)
+
+    result = client.build_holdings()
+
+    query = ids_query(record["id"] for record in records)
+    assert sent(http)[3:5] == [get(INSTRUMENTS, **query), get(INSTRUMENTS, **query, cursor="page2")]
+    assert list(result) == [record["symbol"] for record in records]
+    assert result[records[5]["symbol"]].name == (
+        records[5].get("simple_name") or records[5]["name"]
+    )
+
+
+def test_a_failed_instruments_page_raises_with_no_quotes_request(client: Client, http: HttpMock):
+    records = instruments()[:6]
+    query = ids_query(record["id"] for record in records)
+    answer_listing(http, accounts())
+    answer_positions(http, A, positions(records))
+    answer_portfolio(http, A)
+    http.get(INSTRUMENTS, query=query, json=page(records[:4], link(INSTRUMENTS, **query)))
+    http.get(INSTRUMENTS, query={**query, "cursor": "page2"}, status=500, json={})
+
+    with pytest.raises(RequestRefusedError):
+        client.build_holdings()
+
+    assert sent(http)[-1] == get(INSTRUMENTS, **query, cursor="page2")
+
+
+# A given number reads that account's record, not the listing
+
+
+def test_a_given_number_reads_the_account_record_once_and_no_listing(
+    client: Client, http: HttpMock
+):
+    records = instruments()
+    http.get(account_url(A), query={}, json=account(A))
+    answer_account(http, A, records, split=27)
+
+    client.build_holdings(account_number=A)
+
+    assert sent(http) == [
+        get(account_url(A)),
+        *positions_reads(A, pages=2),
+        portfolio_read(A),
+        *market_reads(records),
+    ]
+
+
+# A dict of models keyed by symbol, one per position
+
+
+def test_the_result_is_a_dict_of_holdings_keyed_by_symbol(client: Client, http: HttpMock):
+    records = instruments()
+    held = positions(records)
+    answer_listing(http, default_last())
+    answer_account(http, A, records, split=27)
+
+    result = client.build_holdings()
+
+    assert isinstance(result, dict)
+    assert list(result) == [record["symbol"] for record in records]
+    for (symbol, one), entry in zip(result.items(), held, strict=True):
+        assert isinstance(one, Holding)
+        assert one.account_number == A
+        assert one.symbol == symbol
+        assert one.id == entry["instrument_id"]
+        assert one.quantity == Decimal(entry["quantity"])
+        assert one.average_buy_price == Decimal(entry["average_buy_price"])
+        assert isinstance(one.quantity, Decimal)
+
+
+# Name, type and P/E from the records already read
+
+
+def test_name_type_and_pe_ratio_come_from_the_records_read(client: Client, http: HttpMock):
+    first, second = by_state("active")[:2]
+    unnamed = edited(second, simple_name=None)
+    records = [first, unnamed]
+    answer_listing(http, accounts())
+    answer_positions(http, A, positions(records))
+    answer_portfolio(http, A)
+    answer_instruments(http, records)
+    answer_quotes(http, records)
+    answer_fundamentals(
+        http,
+        records,
+        [
+            edited(fundamentals_for(first), pe_ratio="12.50"),
+            edited(fundamentals_for(second), pe_ratio=ABSENT),
+        ],
+    )
+
+    result = client.build_holdings()
+
+    named, fallback = result[first["symbol"]], result[second["symbol"]]
+    assert named.name == first["simple_name"]
+    assert fallback.name == second["name"]
+    assert named.type == first["type"] == "stock"
+    assert named.pe_ratio == Decimal("12.50")
+    assert fallback.pe_ratio is None
+    assert sent(http) == [LISTING, *positions_reads(A), portfolio_read(A), *market_reads(records)]
+
+
+# No position, no further request
+
+
+@pytest.mark.parametrize("with_dividends", [False, True])
+def test_no_open_position_gives_an_empty_dict_and_nothing_after_the_positions(
+    client: Client, http: HttpMock, with_dividends: bool
+):
+    answer_listing(http, accounts())
+    answer_positions(http, A, [])
+
+    assert client.build_holdings(with_dividends=with_dividends) == {}
+    assert sent(http) == [LISTING, *positions_reads(A)]
+
+
+# Nothing remembered between calls
+
+
+def test_each_call_reads_the_listing_and_acts_on_its_own_default(client: Client, http: HttpMock):
+    first, second = by_state("active")[:2]
+    answer_listing(http, accounts())
+    answer_listing(http, marked(False, True, False))
+    answer_positions(http, A, positions([first], A))
+    answer_positions(http, B, positions([second], B))
+    answer_portfolio(http, A)
+    answer_portfolio(http, B)
+    answer_market(http, [first])
+    answer_market(http, [second])
+
+    one = client.build_holdings()
+    other = client.build_holdings()
+
+    assert [holding.account_number for holding in one.values()] == [A]
+    assert [holding.account_number for holding in other.values()] == [B]
+    assert [request for request in sent(http) if request[1] == ACCOUNTS] == [LISTING, LISTING]
+    assert portfolio_read(A) in sent(http)
+    assert portfolio_read(B) in sent(http)
+
+
+def test_dividends_are_not_read_without_with_dividends(client: Client, http: HttpMock):
+    records = three()
+    answer_listing(http, accounts())
+    answer_account(http, A, records)
+    answer_dividends(http, [])
+
+    client.build_holdings()
+
+    assert DIVIDENDS_READ not in sent(http)

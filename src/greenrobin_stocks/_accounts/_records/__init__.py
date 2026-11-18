@@ -1,4 +1,4 @@
-"""Account records (CAP-007 Scope 2): profiles, positions, dividends, trades and tax lots.
+"""Account records: profiles, positions, dividends, trades and tax lots.
 
 This sub-package holds ``load_user_profile``, ``load_basic_profile``,
 ``load_investment_profile``, ``load_security_profile``, ``get_all_positions``,
@@ -6,9 +6,9 @@ This sub-package holds ``load_user_profile``, ``load_basic_profile``,
 ``get_dividends_by_instrument``, ``get_day_trades``, ``get_margin_calls``,
 ``build_user_profile``, ``get_tax_lots``, ``get_selected_tax_lots`` and
 ``get_closed_tax_lots`` on ``SyncMethods`` and ``AsyncMethods``, and their models. It reads
-symbols through the stock lookups of ``greenrobin_stocks._market_data``. It imports the account selection (I-007-001) from
-``greenrobin_stocks._accounts._selection``, never from ``greenrobin_stocks._accounts``,
-which imports this package.
+symbols through the stock lookups of ``greenrobin_stocks._market_data``. It imports the
+account selection from ``greenrobin_stocks._accounts._selection``, never from
+``greenrobin_stocks._accounts``, which imports this package.
 
 It also binds the routines ``_holdings`` reads holdings with, package-private:
 ``read_open_positions``, ``read_dividends``, ``dividends_of_account``,

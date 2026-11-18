@@ -1,10 +1,17 @@
 """The IRA tests' fixture, its variants and request helpers.
 
-``fixtures/accounts.json`` is the committed ``load_account_profile`` listing with the
+``fixtures/accounts.json`` is the captured ``load_account_profile`` listing with the
 scrubbed account number replaced by a distinct synthetic number per account, in every string
 holding it, and the scrubbed ``brokerage_account_type`` values replaced by ``individual``,
-``ira_roth`` and ``ira_traditional`` in listed order. Each loader parses the file afresh, so a
-case that edits its copy never changes another case's.
+``ira_roth`` and ``ira_traditional`` in listed order.
+
+The per-IRA read fixtures are the Roth IRA's ``account``, ``portfolio``, ``positions``,
+``open_positions`` and ``day_trades`` replies. Their keys, and each position's, are the
+field names a read-only capture of both IRAs recorded; their values are synthetic, copied
+from the listing's Roth entry and the records tests' fixtures, renumbered to ``ROTH``.
+``ira_reply`` renumbers one to either IRA.
+
+Each loader parses the file afresh, so a case that edits its copy never changes another case's.
 """
 
 import json
@@ -17,11 +24,16 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 API = "https://api.robinhood.com"
 ACCOUNTS = f"{API}/accounts/"
+PORTFOLIOS = f"{API}/portfolios/"
+POSITIONS = f"{API}/positions/"
 # The query every listing request must carry; a request without it matches no reply.
 LISTING_QUERY = {"default_to_all_accounts": "true", "include_multiple_individual": "true"}
 
 # The listed accounts' numbers, in listed order; the individual account is the marked default.
 INDIVIDUAL, ROTH, TRADITIONAL = NUMBERS = ("920000001", "920000002", "920000003")
+
+# Each IRA's brokerage_account_type.
+IRA_TYPES = {ROTH: "ira_roth", TRADITIONAL: "ira_traditional"}
 
 # Marks a key to remove, for an absent field.
 ABSENT = object()
@@ -30,6 +42,16 @@ ABSENT = object()
 def listing() -> dict[str, Any]:
     """The typed listing: an individual account marked as the default, then two IRAs."""
     return json.loads((FIXTURES / "accounts.json").read_text(encoding="utf-8"))
+
+
+def ira_reply(name: str, number: str) -> Any:
+    """``fixtures/<name>.json``, the Roth IRA's reply, as the reply for the IRA numbered ``number``.
+
+    The number and the ``ira_roth`` type are replaced in the file's text, so every string
+    holding them, the URLs included, names that IRA.
+    """
+    text = (FIXTURES / f"{name}.json").read_text(encoding="utf-8")
+    return json.loads(text.replace(ROTH, number).replace('"ira_roth"', f'"{IRA_TYPES[number]}"'))
 
 
 def entries() -> list[dict[str, Any]]:

@@ -1,4 +1,4 @@
-"""The portfolio history's surface: the sub-package root, imports, exports, signature, docs and ST-002's removal."""
+"""The history's surface: sub-package root, imports, exports, signature, docs and a removal."""
 
 import dataclasses
 import importlib.util
@@ -59,7 +59,7 @@ DEFAULT_RULE = (
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
 
-# The sub-package root (HD-1)
+# The sub-package root
 
 
 def test_the_root_binds_the_mixins_the_exports_and_an_empty_client_doc():
@@ -85,7 +85,7 @@ def test_the_modules_import_only_the_core_the_request_path_the_model_base_and_th
                 assert any(within(name, allowed) for allowed in ALLOWED_IMPORTS), (path.name, name)
 
 
-# AC-001-7: the exports
+# The exports
 
 
 def test_the_models_are_exported_adjacent_in_order():
@@ -97,7 +97,7 @@ def test_the_models_are_exported_adjacent_in_order():
     assert greenrobin_stocks.PortfolioHistoricalBar is _history.PortfolioHistoricalBar
 
 
-# AC-001-6: the convention and the signature
+# The convention and the signature
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])
@@ -167,7 +167,7 @@ def test_each_model_docstring_has_an_attribute_entry_per_field(model: type):
     assert "None" in doc
 
 
-# AC-001-7: the reference page
+# The reference page
 
 SPHINX = pytest.mark.skipif(
     importlib.util.find_spec("sphinx") is None,
@@ -210,7 +210,7 @@ def test_the_page_states_the_rule_the_values_and_the_raise(page: dict[str, str],
         assert re.search(rf"(?<![\w]){re.escape(value)}(?![\w])", text), value
 
 
-# ST-002 AC-002-1: load_phoenix_account is on neither client
+# load_phoenix_account is on neither client
 
 
 def test_neither_client_class_nor_instance_has_load_phoenix_account(

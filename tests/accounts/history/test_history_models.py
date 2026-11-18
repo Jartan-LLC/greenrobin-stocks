@@ -1,4 +1,4 @@
-"""ST-001: the history and its bars read as models, with exact amounts and ``.raw``.
+"""The history and its bars read as models, with exact amounts and ``.raw``.
 
 Each case reads the model through the method, with ``account_number`` given, on
 ``Client`` and ``AsyncClient``.
@@ -45,7 +45,7 @@ def edited(record: dict[str, Any], name: str, value: object) -> dict[str, Any]:
     return record
 
 
-# AC-001-2: kinds and .raw at both levels
+# Kinds and .raw at both levels
 
 
 def test_the_amounts_are_decimals_equal_to_their_written_values(client: Client, http: HttpMock):
@@ -92,7 +92,7 @@ def test_raw_holds_each_levels_payload(client: Client, http: HttpMock):
     assert [bar.raw for bar in series.equity_historicals] == payload["equity_historicals"]
 
 
-# AC-001-2b: extra keys, an empty list, absent values
+# Extra keys, an empty list, absent values
 
 
 def test_extra_keys_stay_in_raw_and_are_not_attributes(client: Client, http: HttpMock):
@@ -146,7 +146,7 @@ def test_an_absent_bar_field_reads_none(client: Client, http: HttpMock, name: st
     assert getattr(series.equity_historicals[1], name) is not None
 
 
-# AC-001-2c: an unreadable value raises for the whole call, naming the field only
+# An unreadable value raises for the whole call, naming the field only
 
 
 @pytest.mark.parametrize("name", BAR_NUMBER_FIELDS)

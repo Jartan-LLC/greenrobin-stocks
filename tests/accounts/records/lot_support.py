@@ -1,10 +1,10 @@
 """The trading-record tests' lookups, URLs and synthetic tax lots.
 
-The instrument and quote answers are the committed ones, copied once and reduced to one
+The instrument and quote answers are the captured ones, copied once and reduced to one
 synthetic symbol, ``ABCD``, and one synthetic instrument id; the quote's two extended-hours
 prices are null, so the latest price is its ``last_trade_price``, which each case sets.
-No tax-lot payload is committed, so the lots are synthetic, with #73's keys and the
-committed pages' encodings: decimal strings for amounts and quantities, JSON booleans,
+No tax-lot payload was captured, so the lots are synthetic, with #73's keys and the
+captured pages' encodings: decimal strings for amounts and quantities, JSON booleans,
 UUIDs for the instrument and order ids, and the lot ids and dates as strings.
 """
 

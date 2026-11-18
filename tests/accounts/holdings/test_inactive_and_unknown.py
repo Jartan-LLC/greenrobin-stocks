@@ -1,0 +1,308 @@
+"""Inactive, unlisted and symbol-less instruments, and the absorbed markers.
+
+An inactive instrument is kept without market values and asked for no quote or
+fundamentals; an unknown quote or fundamentals entry, or a quote with no trade price,
+leaves only that holding without the values it gives. Every case runs on both clients.
+"""
+
+from decimal import Decimal
+
+import pytest
+
+from greenrobin_stocks import Client, Holding
+from tests.accounts.holdings.support import (
+    ABSENT,
+    FUNDAMENTALS,
+    QUOTES,
+    A,
+    B,
+    Record,
+    accounts,
+    answer_fundamentals,
+    answer_instruments,
+    answer_listing,
+    answer_portfolio,
+    answer_positions,
+    answer_quotes,
+    by_state,
+    edited,
+    fundamentals_for,
+    inactive_400,
+    portfolio,
+    position,
+    positions,
+    quote_for,
+    sent,
+    symbols_of,
+    symbols_query,
+)
+from tests.conftest import HttpMock
+
+pytestmark = pytest.mark.unit
+
+MARKET_VALUES = (
+    "price",
+    "equity",
+    "equity_change",
+    "percent_change",
+    "intraday_percent_change",
+    "percentage",
+)
+INACTIVE_ABSENT = (*MARKET_VALUES, "pe_ratio", "name", "type")
+
+
+def answer_one(  # noqa: PLR0913 -- the mock and records, then the answers a case varies
+    http: HttpMock,
+    records: list[Record],
+    *,
+    held: list[Record] | None = None,
+    null_inactive: bool = True,
+    quotes: list[Record | None] | None = None,
+    fundamentals: list[Record | None] | None = None,
+) -> None:
+    """``A``'s positions over ``records``, its portfolio with equity to measure against."""
+    answer_listing(http, accounts())
+    answer_positions(http, A, positions(records) if held is None else held)
+    answer_portfolio(http, A, portfolio(A, equity="1000.00", extended_hours_equity=None))
+    answer_instruments(http, records, null_inactive=null_inactive)
+    if any(record["state"] != "inactive" for record in records):
+        answer_quotes(http, records, quotes)
+        answer_fundamentals(http, records, fundamentals)
+
+
+def symbols_asked(http: HttpMock, url: str) -> list[str]:
+    [query] = [query for _, sent_url, query in sent(http) if sent_url == url]
+    return query["symbols"].split(",")
+
+
+def assert_inactive(holding: Holding, entry: Record, number: str = A) -> None:
+    assert holding.instrument_state == "inactive"
+    assert holding.id == entry["instrument_id"]
+    assert holding.account_number == number
+    assert holding.quantity == Decimal(entry["quantity"])
+    assert holding.average_buy_price == Decimal(entry["average_buy_price"])
+    for name in (*MARKET_VALUES, "pe_ratio"):
+        assert getattr(holding, name) is None, name
+
+
+def assert_priced(holding: Holding) -> None:
+    for name in MARKET_VALUES:
+        assert getattr(holding, name) is not None, name
+
+
+# A null instruments item is an inactive holding, kept
+
+
+def test_a_null_instruments_item_is_kept_without_market_values(client: Client, http: HttpMock):
+    active, inactive = by_state("active")[0], by_state("inactive")[0]
+    held = positions([active, inactive])
+    answer_one(http, [active, inactive], held=held)
+
+    result = client.build_holdings()
+
+    assert list(result) == [active["symbol"], inactive["symbol"]]
+    holding = result[inactive["symbol"]]
+    assert_inactive(holding, held[1])
+    assert holding.name is None
+    assert holding.type is None
+    assert_priced(result[active["symbol"]])
+    for url in (QUOTES, FUNDAMENTALS):
+        assert symbols_asked(http, url) == [active["symbol"]]
+
+
+# An inactive record is inactive too, named from its record
+
+
+def test_an_inactive_record_is_asked_for_nothing_and_named_from_its_record(
+    client: Client, http: HttpMock
+):
+    active, inactive = by_state("active")[0], by_state("inactive")[0]
+    held = positions([active, inactive])
+    answer_one(http, [active, inactive], held=held, null_inactive=False)
+
+    holding = client.build_holdings()[inactive["symbol"]]
+
+    assert_inactive(holding, held[1])
+    assert holding.name == (inactive.get("simple_name") or inactive["name"])
+    assert holding.type == inactive["type"]
+    for url in (QUOTES, FUNDAMENTALS):
+        assert inactive["symbol"] not in symbols_asked(http, url)
+
+
+# An unlisted instrument is priced like an active one
+
+
+def test_an_unlisted_instrument_is_asked_for_and_priced(client: Client, http: HttpMock):
+    unlisted = by_state("unlisted")[0]
+    answer_one(http, [unlisted])
+
+    holding = client.build_holdings()[unlisted["symbol"]]
+
+    assert holding.instrument_state == "unlisted"
+    assert_priced(holding)
+    for url in (QUOTES, FUNDAMENTALS):
+        assert symbols_asked(http, url) == [unlisted["symbol"]]
+
+
+# All inactive, no quotes or fundamentals request
+
+
+@pytest.mark.parametrize("null_inactive", [True, False])
+def test_all_inactive_sends_no_quotes_or_fundamentals_request(
+    client: Client, http: HttpMock, null_inactive: bool
+):
+    records = by_state("inactive")
+    held = positions(records)
+    answer_one(http, records, held=held, null_inactive=null_inactive)
+
+    result = client.build_holdings()
+
+    assert [url for _, url, _ in sent(http)][-1] == "https://api.robinhood.com/instruments/"
+    assert list(result) == [record["symbol"] for record in records]
+    for holding, entry in zip(result.values(), held, strict=True):
+        assert_inactive(holding, entry)
+
+
+# A holding with no symbol is keyed by its instrument id and kept
+
+
+def test_a_symbol_less_holding_is_keyed_by_its_instrument_id(client: Client, http: HttpMock):
+    active, nameless, delisted = (
+        by_state("active")[0],
+        edited(by_state("active")[1], symbol=None),
+        by_state("inactive")[0],
+    )
+    held = [
+        position(active),
+        position(nameless, symbol=ABSENT),
+        position(delisted, symbol=None),
+    ]
+    answer_one(http, [active, nameless, delisted], held=held)
+
+    result = client.build_holdings()
+
+    assert list(result) == [active["symbol"], nameless["id"], delisted["id"]]
+    assert result[nameless["id"]].symbol is None
+    assert result[nameless["id"]].instrument_state == "active"
+    assert result[nameless["id"]].price is None
+    assert result[delisted["id"]].instrument_state == "inactive"
+    for url in (QUOTES, FUNDAMENTALS):
+        assert symbols_asked(http, url) == [active["symbol"]]
+
+
+# An unknown symbol in quotes or fundamentals is absorbed on that holding only
+
+
+def test_an_unknown_quote_leaves_that_holding_without_market_values(client: Client, http: HttpMock):
+    first, second = by_state("active")[:2]
+    answer_one(http, [first, second], quotes=[None, quote_for(second)])
+
+    result = client.build_holdings()
+
+    unknown, known = result[first["symbol"]], result[second["symbol"]]
+    for name in MARKET_VALUES:
+        assert getattr(unknown, name) is None, name
+    assert unknown.quantity is not None
+    assert_priced(known)
+
+
+def test_unknown_fundamentals_leave_that_holding_without_pe_ratio_only(
+    client: Client, http: HttpMock
+):
+    first, second = by_state("active")[:2]
+    priced = edited(fundamentals_for(second), pe_ratio="8.25")
+    answer_one(http, [first, second], fundamentals=[None, priced])
+
+    result = client.build_holdings()
+
+    unknown, known = result[first["symbol"]], result[second["symbol"]]
+    assert unknown.pe_ratio is None
+    assert_priced(unknown)
+    assert known.pe_ratio == Decimal("8.25")
+
+
+def test_the_inactive_instruments_400_on_quotes_is_absorbed_as_unknown(
+    client: Client, http: HttpMock
+):
+    first, second = by_state("active")[:2]
+    answer_listing(http, accounts())
+    answer_positions(http, A, positions([first, second]))
+    answer_portfolio(http, A, portfolio(A, equity="1000.00", extended_hours_equity=None))
+    answer_instruments(http, [first, second])
+    http.get(
+        QUOTES, query=symbols_query(symbols_of([first, second])), status=400, json=inactive_400()
+    )
+    answer_fundamentals(http, [first, second])
+
+    result = client.build_holdings()
+
+    for holding in result.values():
+        for name in MARKET_VALUES:
+            assert getattr(holding, name) is None, name
+        assert holding.quantity is not None
+    assert [url for _, url, _ in sent(http)][-1] == FUNDAMENTALS
+
+
+# A quote with no trade price is absorbed; otherwise the latest-price rule picks
+
+
+def test_a_quote_without_a_trade_price_leaves_that_holding_unpriced(client: Client, http: HttpMock):
+    first, second = by_state("active")[:2]
+    unpriced = edited(
+        quote_for(first),
+        last_trade_price=None,
+        last_extended_hours_trade_price=None,
+        last_non_reg_trade_price=None,
+    )
+    overnight = edited(
+        quote_for(second),
+        last_trade_price="1.00",
+        last_extended_hours_trade_price="2.00",
+        last_non_reg_trade_price="3.00",
+    )
+    answer_one(http, [first, second], quotes=[unpriced, overnight])
+
+    result = client.build_holdings()
+
+    for name in MARKET_VALUES:
+        assert getattr(result[first["symbol"]], name) is None, name
+    assert result[second["symbol"]].price == Decimal("3.00")
+
+
+def test_without_an_overnight_trade_the_extended_hours_trade_is_the_price(
+    client: Client, http: HttpMock
+):
+    record = by_state("active")[0]
+    quote = edited(
+        quote_for(record),
+        last_trade_price="1.00",
+        last_extended_hours_trade_price="2.00",
+        last_non_reg_trade_price=None,
+    )
+    answer_one(http, [record], quotes=[quote])
+
+    assert client.build_holdings()[record["symbol"]].price == Decimal("2.00")
+
+
+# An inactive instrument held in B, across every account
+
+
+def test_an_inactive_holding_of_b_is_kept_under_build_all_holdings(client: Client, http: HttpMock):
+    active, inactive = by_state("active")[0], by_state("inactive")[0]
+    held = position(inactive, B)
+    answer_listing(http, accounts())
+    answer_positions(http, A, positions([active], A))
+    answer_positions(http, B, [held])
+    answer_positions(http, "700000003", [])
+    answer_portfolio(http, A)
+    answer_portfolio(http, B)
+    answer_instruments(http, [active, inactive])
+    answer_quotes(http, [active])
+    answer_fundamentals(http, [active])
+
+    result = client.build_all_holdings()
+
+    assert [holding.account_number for holding in result] == [A, B]
+    assert_inactive(result[1], held, B)
+    for url in (QUOTES, FUNDAMENTALS):
+        assert inactive["symbol"] not in symbols_asked(http, url)

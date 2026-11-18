@@ -1,8 +1,7 @@
-"""ST-002 (HD-6): no 4.0.0 code reaches the dead unified-account hosts.
+"""No 4.0.0 code reaches the dead unified-account hosts.
 
 The scan reads every ``.py`` file under the package whose first path component below it
-starts with ``_``: the package root, ``_clients.py`` and every slot. The 3.4.16 interim
-modules (``account.py`` and the others) are outside that set until CAP-023 deletes them.
+starts with ``_``: the package root, ``_clients.py`` and every slot.
 """
 
 from pathlib import Path

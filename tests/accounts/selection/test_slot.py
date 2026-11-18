@@ -1,7 +1,7 @@
 """The accounts slot composed from ``_selection``, ``_records``, ``_holdings`` and ``_history``.
 
-Covers the composition (AD-1), the two import paths of the selection (SD-2) and the clash
-checks inside the slot and across every slot (SD-1).
+Covers the composition, the two import paths of the selection and the clash checks inside
+the slot and across every slot.
 """
 
 import subprocess
@@ -73,7 +73,7 @@ def test_each_private_name_is_one_object_on_both_import_paths_and_never_exported
         assert name not in namespace.__all__
 
 
-# Imports (seam Task 2's slot imports rule, AD-1's direction)
+# Imports: the seam's slot import rule, and no sub-package imports the slot
 
 
 def slot_modules() -> list[Path]:
@@ -106,7 +106,7 @@ def test_selection_imports_no_sibling_sub_package(path: Path):
         )
 
 
-# SD-1, inside the slot: a clash between two sub-packages fails the import naming it
+# Inside the slot: a clash between two sub-packages fails the import naming it
 
 TAMPER = """
 import importlib.abc
@@ -186,7 +186,7 @@ def test_the_untampered_child_import_succeeds():
     assert result.returncode == 0, result.stderr
 
 
-# SD-1, across every slot: each slot mixin expanded to its MRO classes below the core base
+# Across every slot: each slot mixin expanded to its MRO classes below the core base
 
 
 def expanded(client: type, core: type) -> list[type]:

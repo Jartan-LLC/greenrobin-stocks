@@ -1,4 +1,4 @@
-"""ST-001: IRAs in the listing never change which account is the default.
+"""IRAs in the listing never change which account is the default.
 
 These pin the default rule as it stands, whatever the listed accounts' types and order.
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts that the
@@ -27,7 +27,7 @@ from tests.conftest import HttpMock
 pytestmark = pytest.mark.unit
 
 
-# AC-001-2: the marked individual account, with the IRAs listed after, before or absent
+# The marked individual account, with the IRAs listed after, before or absent
 
 
 @pytest.mark.parametrize(
@@ -50,7 +50,7 @@ def test_the_marked_individual_account_is_the_default_wherever_the_iras_are(
     assert sent(http) == [LISTING_REQUEST]
 
 
-# AC-001-2b, AC-001-2c: none or two marked raise; no fallback to the account that isn't an IRA
+# None or two marked raise; no fallback to the account that isn't an IRA
 
 
 @pytest.mark.parametrize(
@@ -73,7 +73,7 @@ def test_no_single_marked_account_raises_whatever_the_types(
     assert sent(http) == [LISTING_REQUEST]
 
 
-# AC-001-2d: a marked IRA is the default
+# A marked IRA is the default
 
 
 def test_a_marked_ira_is_the_default(client: Client, http: HttpMock):

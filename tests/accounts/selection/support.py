@@ -1,7 +1,7 @@
 """The selection tests' fixtures, synthetic variants and request helpers.
 
-``fixtures/accounts.json`` is the committed ``load_account_profile`` listing and
-``fixtures/portfolio.json`` the one record of the committed ``load_portfolio_profile``
+``fixtures/accounts.json`` is the captured ``load_account_profile`` listing and
+``fixtures/portfolio.json`` the one record of the captured ``load_portfolio_profile``
 listing, with the scrubbed account number replaced by a distinct synthetic number per
 account, in every string it appears in. Each loader parses the file afresh, so a case that
 edits its copy into a variant never changes another case's.
@@ -48,7 +48,7 @@ def portfolio() -> dict[str, Any]:
 
 
 def page(*items: dict[str, Any], link: str | None = None) -> dict[str, Any]:
-    """A page of ``items`` in the committed listing's shape."""
+    """A page of ``items`` in the captured listing's shape."""
     return {"next": link, "previous": None, "results": list(items)}
 
 
@@ -85,7 +85,7 @@ def renumbered(entry: dict[str, Any], number: str) -> dict[str, Any]:
 
 
 def mixed() -> list[dict[str, Any]]:
-    """AC-001-2's listing: two individual accounts, a deactivated IRA and a Roth IRA."""
+    """A mixed listing: two individual accounts, a deactivated IRA and a Roth IRA."""
     first, second, third = entries()
     return [
         edited(first, brokerage_account_type="individual"),

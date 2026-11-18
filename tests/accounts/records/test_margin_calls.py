@@ -1,4 +1,4 @@
-"""ST-004: every margin call, every page, or one stock's after one lookup.
+"""Every margin call, every page, or one stock's after one lookup.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
 requests sent, in order.
@@ -29,10 +29,7 @@ pytestmark = pytest.mark.unit
 CALLS = [{"id": f"MC-{n}", "amount": f"{n}.25", "state": "open"} for n in (1, 2, 3)]
 
 
-# AC-004-4, AC-004-4b
-
-
-def test_the_committed_answer_gives_no_margin_call(client: Client, http: HttpMock):
+def test_the_captured_answer_gives_no_margin_call(client: Client, http: HttpMock):
     http.get(MARGIN_CALLS, query={}, json=load("margin_calls"))
 
     assert client.get_margin_calls() == []
@@ -57,9 +54,6 @@ def test_a_failed_second_page_raises_with_no_partial_list(client: Client, http: 
         client.get_margin_calls()
 
     assert len(http.calls) == 2
-
-
-# AC-004-5, AC-004-5b, AC-004-5c
 
 
 def test_a_symbol_is_looked_up_once_then_its_calls_are_read(client: Client, http: HttpMock):

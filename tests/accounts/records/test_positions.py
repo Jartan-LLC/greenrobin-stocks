@@ -1,4 +1,4 @@
-"""ST-002: positions as models, every account or one; and ``read_open_positions`` for holdings.
+"""Positions as models, every account or one; and ``read_open_positions`` for holdings.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
 requests sent; ``read_open_positions`` runs through each client's ``_run``, so both drivers
@@ -66,9 +66,6 @@ def ids(result: list[StockPosition]) -> list[str | None]:
     return [position.instrument_id for position in result]
 
 
-# AC-002-1, AC-002-2
-
-
 def test_all_positions_read_every_position_with_no_query(client: Client, http: HttpMock):
     entries = positions()
     answer_pages(http, POSITIONS, positions())
@@ -93,9 +90,6 @@ def test_open_positions_send_nonzero_only(client: Client, http: HttpMock):
     assert len(result) == 1
     assert result[0].quantity == Decimal("1.55555555")
     assert sent(http) == [get(POSITIONS, **OPEN)]
-
-
-# AC-002-3, AC-002-3b
 
 
 @pytest.mark.parametrize("read", READS)
@@ -132,9 +126,6 @@ def test_a_refused_number_raises_and_sends_nothing(
     assert http.calls == []
 
 
-# AC-002-4
-
-
 def test_the_non_zero_position_reads_its_kinds(client: Client, http: HttpMock):
     entry = positions()[1]
     answer_pages(http, POSITIONS, positions())
@@ -167,9 +158,6 @@ def test_the_non_zero_position_reads_its_kinds(client: Client, http: HttpMock):
     assert position.clearing_intraday_realized_gain_loss is None
     assert position.avg_cost_affected_reason is None
     assert position.raw == entry
-
-
-# AC-002-5, AC-002-5b, AC-002-5c
 
 
 @pytest.mark.parametrize("read", READS)

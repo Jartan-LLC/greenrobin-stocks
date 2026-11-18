@@ -1,4 +1,4 @@
-"""ST-003: dividends with exact totals; and ``read_dividends`` for holdings.
+"""Dividends with exact totals; and ``read_dividends`` for holdings.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
 requests sent; ``read_dividends`` runs through each client's ``_run``, so both drivers run
@@ -64,15 +64,12 @@ TYPE_ERROR = (
 
 
 def shared_instrument() -> str:
-    """The instrument URL the committed second and third dividends share."""
+    """The instrument URL the captured second and third dividends share."""
     return dividends()[1]["instrument"]
 
 
 def models(entries: list[dict[str, Any]]) -> list[Dividend]:
     return [build(Dividend, entry) for entry in entries]
-
-
-# AC-003-1, AC-003-1b
 
 
 def test_dividends_read_every_dividend_with_their_kinds(client: Client, http: HttpMock):
@@ -113,9 +110,6 @@ def test_any_state_reads_as_text(client: Client, http: HttpMock, state: str):
     [dividend] = client.get_dividends()
 
     assert dividend.state == state
-
-
-# AC-003-2, AC-003-2b, AC-003-2c, AC-003-2d
 
 
 def test_the_total_is_the_exact_decimal_sum(client: Client, http: HttpMock):
@@ -173,9 +167,6 @@ def test_a_pending_dividend_with_no_amount_is_not_read(client: Client, http: Htt
     assert client.get_total_dividends() == Decimal("0.05")
 
 
-# AC-003-3, AC-003-3b
-
-
 def test_a_given_number_keeps_and_sums_that_accounts_dividends(client: Client, http: HttpMock):
     first, second, _ = two_account_dividends()
     answer_pages(http, DIVIDENDS, two_account_dividends())
@@ -213,9 +204,6 @@ def test_a_refused_number_raises_and_sends_nothing(
         getattr(client, method)(account_number=value)
 
     assert http.calls == []
-
-
-# AC-003-4 to AC-003-4e
 
 
 def test_the_summary_of_what_get_dividends_returned_sends_no_request(
@@ -300,9 +288,6 @@ def test_the_summary_raw_holds_the_three_written_figures(client: Client, http: H
         "total_dividend": "0.06",
         "amount_paid_to_date": "0.12",
     }
-
-
-# AC-003-5
 
 
 @pytest.mark.parametrize("method", ["get_dividends", "get_total_dividends"])

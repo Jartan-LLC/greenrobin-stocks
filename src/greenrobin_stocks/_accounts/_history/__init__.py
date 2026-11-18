@@ -1,8 +1,8 @@
-"""Portfolio history (CAP-007 Scope 4): an account's historical portfolio values.
+"""Portfolio history: an account's historical portfolio values.
 
 This sub-package holds ``get_historical_portfolio`` on ``SyncMethods`` and
 ``AsyncMethods``, and the ``PortfolioHistoricalSeries`` and ``PortfolioHistoricalBar``
-models it returns, which it exports. It imports the account selection (I-007-001) from
+models it returns, which it exports. It imports the account selection from
 ``greenrobin_stocks._accounts._selection``, never from ``greenrobin_stocks._accounts``,
 which imports this package. No other package imports from it.
 """

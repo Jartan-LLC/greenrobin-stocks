@@ -1,4 +1,4 @@
-"""RD-5 and RD-6: the pure dividend rules holdings calls, and exact figures in any context.
+"""The pure dividend rules holdings calls, and exact figures in any context.
 
 The pure routines run directly on built models. The public cases set the caller's decimal
 precision to 2 and prove, with a control routine run through each client's ``_run``, that
@@ -135,7 +135,7 @@ def test_written_never_uses_exponent_form():
     assert written(Decimal("1.5E+3")) == "1500"
 
 
-# RD-6: a hostile caller context changes no figure
+# A hostile caller context changes no figure
 
 
 def test_the_pure_figures_are_exact_under_a_precision_of_2():

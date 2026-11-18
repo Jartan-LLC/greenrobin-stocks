@@ -2,7 +2,7 @@
 
 The day-trade, margin-call and tax-lot reads complete the records' fifteen methods. Each
 test asserts these five methods and six classes, or the records' exports by a subset check,
-so a later scope can add its own beside them.
+so other code can add its own beside them.
 """
 
 import inspect
@@ -124,7 +124,7 @@ def test_the_lookups_are_read_through_the_slot_package():
         assert MARKET_DATA in imported(RECORDS_DIR / name), name
 
 
-# Convention and signatures (AC-004-6, AC-006-7)
+# Convention and signatures
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])
@@ -195,7 +195,7 @@ def test_the_return_annotation(name: str):
     assert inspect.signature(getattr(Client, name)).return_annotation == RETURNS[name]
 
 
-# RD-2: a logged-out client sends nothing
+# A logged-out client sends nothing
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -208,7 +208,7 @@ def test_a_logged_out_client_raises_and_sends_nothing(
     assert http.calls == []
 
 
-# The docstrings and the reference page (AC-004-7, AC-006-8)
+# The docstrings and the reference page
 
 
 def rules() -> dict[str, list[str]]:
