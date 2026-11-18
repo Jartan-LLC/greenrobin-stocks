@@ -1,0 +1,446 @@
+"""The final-gate tool's safeguards: pure checks on prices, costs, cash, sessions and holdings.
+
+Nothing here reads the network. The run reads the quote, account, day trades, market hours,
+positions and lots, and these functions decide from what it read: how far a price must be
+from the market, the far price itself on the instrument's increment, the most a buy can cost
+and whether settled cash covers it, how many stock round trips the day-trade count allows,
+whether a step's session is open, which held position or lot a sell may use, and what kind
+of state an order is in.
+
+A far price comes from the library's own shaping (``shape_price`` for stocks, ``band_tick``
+for an option's tick), so the tool rounds no price by a rule of its own. A function that
+can refuse returns the price or the refusal's words, :data:`NO_QUOTE` or :data:`TOO_NEAR`.
+Every product, floor and ceiling is exact: it runs in a decimal context that raises rather
+than round.
+"""
+
+import datetime
+import enum
+from collections.abc import Iterable
+from dataclasses import dataclass
+from decimal import (
+    MAX_EMAX,
+    MIN_EMIN,
+    ROUND_HALF_EVEN,
+    Context,
+    Decimal,
+    DivisionByZero,
+    Inexact,
+    InvalidOperation,
+    Overflow,
+    localcontext,
+)
+from typing import Final
+
+from greenrobin_stocks import (
+    Account,
+    DayTradeHistory,
+    MarketHours,
+    OptionTickSchedule,
+    StockPosition,
+    TaxLot,
+)
+from greenrobin_stocks._option_orders._placement.ticks import band_tick
+from greenrobin_stocks._stock_orders._placement.increments import QUANTITY_PLACES, shape_price
+
+NO_QUOTE: Final = "no quote"
+TOO_NEAR: Final = "too near the market"
+TRAIL_PERCENT: Final = Decimal(50)
+"""The trailing stop's trail, in percent, and the least the safeguard allows."""
+
+STOCK_QUANTITY_STEP: Final = Decimal(1).scaleb(-QUANTITY_PLACES)
+"""The one quantity step a stock by-dollar buy may exceed its amount by."""
+
+_HALF: Final = Decimal("0.5")
+_ONE_AND_A_HALF: Final = Decimal("1.5")
+_DEFAULT_MULTIPLIER: Final = Decimal(100)
+_MARGIN_DAY_TRADE_LIMIT: Final = 3
+_STOCK_ROUND_TRIPS: Final = 2
+
+
+@dataclass(frozen=True)
+class Quote:
+    """The market an order's distance is measured from, read just before the order.
+
+    Attributes:
+        bid: The bid, or ``None`` when the quote read gives none.
+        ask: The ask, or ``None`` when the quote read gives none.
+    """
+
+    bid: Decimal | None
+    ask: Decimal | None
+
+
+class PriceSide(enum.Enum):
+    """Which side of the market an order's price must be on to stay far from it."""
+
+    BELOW = "below"
+    """A buy limit or a sell stop: at most half the bid."""
+    ABOVE = "above"
+    """A sell limit or a buy stop: at least one and a half times the ask."""
+
+
+class Session(enum.Enum):
+    """The market session a step's order needs to rest or fill."""
+
+    REGULAR = "regular"
+    EXTENDED = "extended"
+    NONE = "none"
+
+
+class OrderState(enum.Enum):
+    """What an order's re-read says it is, as far as the safeguards care."""
+
+    OPEN = "open"
+    FILLED = "filled"
+    PARTLY_FILLED = "partly filled"
+    CANCELLED = "cancelled"
+    ENDED = "ended"
+
+
+def far_enough(side: PriceSide, price: Decimal, quote: Quote) -> str | None:
+    """Check that a price is far enough from the market to neither fill nor trigger.
+
+    Args:
+        side: The side of the market the price must be on.
+        price: The price the order sends; for a stop-limit, its stop price.
+        quote: The quote read just before the order.
+
+    Returns:
+        ``None`` when the price is at most half the bid (``BELOW``) or at least one and a
+        half times the ask (``ABOVE``), the boundary itself passing; :data:`NO_QUOTE`
+        when the bid or ask that check needs is absent; :data:`TOO_NEAR` otherwise.
+    """
+    with localcontext(_exact()):
+        if side is PriceSide.BELOW:
+            if quote.bid is None:
+                return NO_QUOTE
+            return None if price <= quote.bid * _HALF else TOO_NEAR
+        if quote.ask is None:
+            return NO_QUOTE
+        return None if price >= quote.ask * _ONE_AND_A_HALF else TOO_NEAR
+
+
+def trail_far_enough(percent: Decimal) -> str | None:
+    """Check that a trailing stop's percentage trail is far enough from the market.
+
+    Args:
+        percent: The trail, in percent.
+
+    Returns:
+        ``None`` at :data:`TRAIL_PERCENT` and above, else :data:`TOO_NEAR`.
+    """
+    return None if percent >= TRAIL_PERCENT else TOO_NEAR
+
+
+def stock_price(side: PriceSide, quote: Quote, tick: Decimal | None) -> Decimal | str:
+    """Choose a stock order's far price, on the increment the library accepts.
+
+    Args:
+        side: The side of the market the price must be on.
+        quote: The stock's quote.
+        tick: The instrument's ``min_tick_size``, or ``None``.
+
+    Returns:
+        Half the bid shaped down (``BELOW``) or one and a half times the ask shaped up
+        (``ABOVE``) by the library's ``shape_price``; :data:`NO_QUOTE` without the bid or
+        ask needed; :data:`TOO_NEAR` when the shaped price is zero.
+    """
+    if side is PriceSide.BELOW:
+        if quote.bid is None:
+            return NO_QUOTE
+        price = shape_price(_product(quote.bid, _HALF), "down", tick=tick)
+    else:
+        if quote.ask is None:
+            return NO_QUOTE
+        price = shape_price(_product(quote.ask, _ONE_AND_A_HALF), "up", tick=tick)
+    return price or TOO_NEAR
+
+
+def option_price(quote: Quote, ticks: OptionTickSchedule | None) -> Decimal | str:
+    """Choose an option buy limit's far price: half the bid, floored to the option's tick.
+
+    Args:
+        quote: The option's market data, read as a quote.
+        ticks: The option's ``min_ticks``, or ``None``.
+
+    Returns:
+        Half the bid floored to the tick the library's ``band_tick`` picks for it;
+        :data:`NO_QUOTE` without a bid, without a schedule, or with a schedule that gives
+        no tick for that price; :data:`TOO_NEAR` when half the bid is below its tick, so
+        the floored price is zero.
+    """
+    if quote.bid is None:
+        return NO_QUOTE
+    half = _product(quote.bid, _HALF)
+    chosen = band_tick(half, ticks)
+    if chosen is None:
+        return NO_QUOTE
+    price = _on_step(half, chosen[0], up=False)
+    return price or TOO_NEAR
+
+
+def step_price(side: PriceSide, quote: Quote, step: Decimal) -> Decimal | str:
+    """Choose a far price on a given increment, for a crypto pair or a product.
+
+    Args:
+        side: The side of the market the price must be on.
+        quote: The instrument's quote.
+        step: The price increment, greater than zero.
+
+    Returns:
+        Half the bid floored to ``step`` (``BELOW``) or one and a half times the ask
+        ceiled to it (``ABOVE``); :data:`NO_QUOTE` without the bid or ask needed;
+        :data:`TOO_NEAR` when the price is zero.
+    """
+    if side is PriceSide.BELOW:
+        if quote.bid is None:
+            return NO_QUOTE
+        price = _on_step(_product(quote.bid, _HALF), step, up=False)
+    else:
+        if quote.ask is None:
+            return NO_QUOTE
+        price = _on_step(_product(quote.ask, _ONE_AND_A_HALF), step, up=True)
+    return price or TOO_NEAR
+
+
+def most_limit(price: Decimal, quantity: Decimal) -> Decimal:
+    """Give the most a limit buy can cost.
+
+    Args:
+        price: The limit price.
+        quantity: The quantity.
+
+    Returns:
+        ``price`` times ``quantity``.
+    """
+    return _product(price, quantity)
+
+
+def most_option(price: Decimal, quantity: Decimal, multiplier: Decimal | None) -> Decimal:
+    """Give the most an option limit buy can cost.
+
+    Args:
+        price: The limit price per share.
+        quantity: The number of contracts.
+        multiplier: The contract's multiplier as Robinhood reports it, or ``None``, which
+            counts as 100.
+
+    Returns:
+        ``price`` times ``quantity`` times the multiplier: 35 for 0.35 on one contract.
+    """
+    shares = _DEFAULT_MULTIPLIER if multiplier is None else multiplier
+    return _product(_product(price, quantity), shares)
+
+
+def most_market_buy(ask: Decimal, quantity: Decimal, tick: Decimal | None) -> Decimal:
+    """Give the most a stock market buy can cost: its collar times its quantity.
+
+    Args:
+        ask: The ask the library builds the collar from.
+        quantity: The quantity.
+        tick: The instrument's ``min_tick_size``, or ``None``.
+
+    Returns:
+        The ask shaped up by the library's ``shape_price``, as the library builds the
+        collar, times ``quantity``.
+    """
+    return _product(shape_price(ask, "up", tick=tick), quantity)
+
+
+def most_by_dollar(amount: Decimal, step: Decimal, ask: Decimal) -> Decimal:
+    """Give the most a by-dollar buy can cost: the amount and one quantity step at the ask.
+
+    Args:
+        amount: The dollar amount asked.
+        step: The quantity step the buy may exceed the amount by:
+            :data:`STOCK_QUANTITY_STEP` for a stock, the pair's increment for crypto.
+        ask: The ask.
+
+    Returns:
+        ``amount`` plus ``step`` times ``ask``.
+    """
+    with localcontext(_exact()):
+        return amount + step * ask
+
+
+def settled_cash(account: Account) -> Decimal | None:
+    """Read an account's settled cash: its cash less its funds not yet settled.
+
+    Args:
+        account: The gate account, read just before the buy.
+
+    Returns:
+        ``cash`` minus ``unsettled_funds``, or ``None`` when either is ``None``.
+    """
+    if account.cash is None or account.unsettled_funds is None:
+        return None
+    with localcontext(_exact()):
+        return account.cash - account.unsettled_funds
+
+
+def covers(most: Decimal, settled: Decimal | None) -> bool:
+    """Tell whether settled cash covers the most a buy can cost.
+
+    Args:
+        most: The most the buy can cost.
+        settled: The settled cash, or ``None`` when the read doesn't report it.
+
+    Returns:
+        ``True`` when ``settled`` is known and at least ``most``.
+    """
+    return settled is not None and most <= settled
+
+
+def day_trade_count(history: DayTradeHistory) -> int | None:
+    """Count an account's recent day trades, stock and option together.
+
+    Args:
+        history: The gate account's day-trade read.
+
+    Returns:
+        The number of equity and option day trades, or ``None`` when either list is
+        ``None``, which the run treats as a failed read.
+    """
+    if history.equity_day_trades is None or history.option_day_trades is None:
+        return None
+    return len(history.equity_day_trades) + len(history.option_day_trades)
+
+
+def stock_round_trips_allowed(account_type: str, count: int) -> int:
+    """Give how many of the two stock round trips may run without a fourth day trade.
+
+    Each stock round trip is one day trade. The four-day-trade rule binds margin accounts
+    only; every type other than ``cash`` takes the margin rule.
+
+    Args:
+        account_type: The gate account's type.
+        count: The recent day-trade count.
+
+    Returns:
+        2 for a cash account; for a margin account, as many as keep the count below four:
+        2 at a count of 0 or 1, 1 at 2, 0 from 3 up.
+    """
+    if account_type == "cash":
+        return _STOCK_ROUND_TRIPS
+    return max(0, min(_STOCK_ROUND_TRIPS, _MARGIN_DAY_TRADE_LIMIT - count))
+
+
+def session_open(hours: MarketHours | None, session: Session, now: float) -> bool:
+    """Tell whether a step's session is open.
+
+    Args:
+        hours: The market's hours today, or ``None`` when the read gave none.
+        session: The session the step needs.
+        now: The clock's time, in seconds since the epoch.
+
+    Returns:
+        ``True`` for :attr:`Session.NONE`; else ``True`` only when the market opens today
+        and ``now`` is at or after the session's opening and before its closing (the
+        extended session runs from ``extended_opens_at`` to ``extended_closes_at``). A
+        missing bound, or no hours, is closed.
+    """
+    if session is Session.NONE:
+        return True
+    if hours is None or hours.is_open is not True:
+        return False
+    if session is Session.REGULAR:
+        opens, closes = hours.opens_at, hours.closes_at
+    else:
+        opens, closes = hours.extended_opens_at, hours.extended_closes_at
+    if opens is None or closes is None:
+        return False
+    return opens <= datetime.datetime.fromtimestamp(now, datetime.UTC) < closes
+
+
+def fitting_position(positions: Iterable[StockPosition]) -> StockPosition | None:
+    """Choose the held position a resting sell may sell one whole share of.
+
+    Args:
+        positions: The gate account's stock positions, in the read's order.
+
+    Returns:
+        The first with a symbol and at least one share available for sells, or ``None``.
+    """
+    for held in positions:
+        available = held.shares_available_for_sells
+        if held.symbol and available is not None and available >= 1:
+            return held
+    return None
+
+
+def fitting_lot(lots: Iterable[TaxLot], available: Decimal) -> TaxLot | None:
+    """Choose the open lot R-6's sell may sell whole.
+
+    Args:
+        lots: The position's tax lots, in the read's order.
+        available: The position's shares available for sells.
+
+    Returns:
+        The first lot that is selectable, has an id, and has a quantity available above
+        zero and no more than ``available``; ``None`` when none does.
+    """
+    for candidate in lots:
+        quantity = candidate.quantity_available
+        if (
+            candidate.is_selectable is True
+            and candidate.open_lot_id
+            and quantity is not None
+            and 0 < quantity <= available
+        ):
+            return candidate
+    return None
+
+
+def order_state(state: str | None, filled_quantity: Decimal | None) -> OrderState:
+    """Classify an order's re-read.
+
+    Args:
+        state: The order's ``state`` as Robinhood sent it.
+        filled_quantity: The quantity filled so far, or ``None``.
+
+    Returns:
+        :attr:`OrderState.FILLED` for ``filled``; :attr:`OrderState.PARTLY_FILLED` for any
+        other state with a filled quantity above zero, a cancelled one included;
+        :attr:`OrderState.CANCELLED` for ``cancelled`` or ``canceled``;
+        :attr:`OrderState.ENDED` for ``rejected`` or ``failed``; :attr:`OrderState.OPEN`
+        for anything else, ``None`` included.
+    """
+    if state == "filled":
+        return OrderState.FILLED
+    if filled_quantity is not None and filled_quantity > 0:
+        return OrderState.PARTLY_FILLED
+    if state in {"cancelled", "canceled"}:
+        return OrderState.CANCELLED
+    if state in {"rejected", "failed"}:
+        return OrderState.ENDED
+    return OrderState.OPEN
+
+
+def _product(left: Decimal, right: Decimal) -> Decimal:
+    with localcontext(_exact()):
+        return left * right
+
+
+def _on_step(value: Decimal, step: Decimal, *, up: bool) -> Decimal:
+    with localcontext(_exact()):
+        quotient, remainder = divmod(value, step)
+        if up and remainder:
+            quotient += 1
+        return quotient * step
+
+
+def _exact() -> Context:
+    # Far more digits than any price or quantity holds; Inexact traps, so a step that
+    # couldn't be exact raises instead of rounding. Every field is set, so the caller's
+    # context isn't read.
+    return Context(
+        prec=100,
+        rounding=ROUND_HALF_EVEN,
+        Emin=MIN_EMIN,
+        Emax=MAX_EMAX,
+        capitals=1,
+        clamp=0,
+        flags=[],
+        traps=[Inexact, InvalidOperation, DivisionByZero, Overflow],
+    )
