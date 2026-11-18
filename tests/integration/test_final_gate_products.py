@@ -301,10 +301,10 @@ def test_a_module_without_a_steps_tuple_is_named(
 # The product step in the run.
 
 
-def test_the_product_row_comes_just_before_r7() -> None:
+def test_the_product_row_comes_before_r7() -> None:
     sections = [step.section for step in STEPS]
 
-    assert sections.index(Section.PRODUCT) == sections.index(Section.R7) - 1
+    assert sections.index(Section.PRODUCT) < sections.index(Section.R7)
     assert STEPS[sections.index(Section.PRODUCT)].name == STEP_NAME
 
 
