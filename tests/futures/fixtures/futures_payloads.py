@@ -99,3 +99,97 @@ def quotes_answer(*items: Any) -> dict[str, Any]:
 def item(payload: Any) -> dict[str, Any]:
     """One ``data`` item wrapping ``payload``, ``None`` for Robinhood's ``null`` quote."""
     return {"status": "SUCCESS", "data": payload}
+
+
+# ST-002: the account, positions, orders and P&L entries.
+
+ACCOUNTS_URL = f"{API}/ceres/v1/accounts/"
+ACCOUNT_ID = "f0f0f0f0-0000-4000-8000-0000000000c1"
+SECOND_ACCOUNT_ID = "f0f0f0f0-0000-4000-8000-0000000000c2"
+SWAP_ACCOUNT_ID = "f0f0f0f0-0000-4000-8000-0000000000c3"
+BROKERAGE_NUMBER = "5SYN00001"
+FUTURES_NUMBER = "9SYN00001"
+ORDER_ID = "f0f0f0f0-0000-4000-8000-0000000000d1"
+SECOND_ORDER_ID = "f0f0f0f0-0000-4000-8000-0000000000d2"
+LEG_ID = "f0f0f0f0-0000-4000-8000-0000000000e1"
+
+
+def positions_url(account_id: str = ACCOUNT_ID) -> str:
+    return f"{API}/ceres/v1/accounts/{account_id}/positions/"
+
+
+def orders_url(account_id: str = ACCOUNT_ID) -> str:
+    return f"{API}/ceres/v1/accounts/{account_id}/orders"
+
+
+def pnl_url(account_id: str = ACCOUNT_ID) -> str:
+    return f"{API}/ceres/v1/accounts/{account_id}/pnl_cost_basis"
+
+
+def account(account_type: str = "FUTURES", **fields: Any) -> dict[str, Any]:
+    """An entry of ``#### account``'s ``results`` list."""
+    return _apply(
+        {
+            "id": ACCOUNT_ID,
+            "accountType": account_type,
+            "rhsAccountNumber": BROKERAGE_NUMBER,
+            "rhfAccountNumber": FUTURES_NUMBER,
+            "syntheticExtra": "kept in raw",
+        },
+        fields,
+    )
+
+
+def page(*results: dict[str, Any], next_value: str | None = None) -> dict[str, Any]:
+    """A ``results`` page with its ``next``: a link for accounts and positions, a cursor for orders."""
+    return {"next": next_value, "results": list(results)}
+
+
+def position(**fields: Any) -> dict[str, Any]:
+    """A ``#### positions`` record: no field is shown, so these keys are made up and stay raw."""
+    return _apply({"contractId": CONTRACT_ID, "syntheticQuantity": "-2"}, fields)
+
+
+def amount(value: str, currency: str = "USD") -> dict[str, Any]:
+    """An ``amount`` decimal string and its ``currency``, as ``#### orders`` nests them."""
+    return {"amount": value, "currency": currency}
+
+
+def order(order_id: str = ORDER_ID, **fields: Any) -> dict[str, Any]:
+    """An order, in ``#### orders``'s camelCase response keys."""
+    return _apply(
+        {
+            "orderId": order_id,
+            "orderState": "FILLED",
+            "quantity": "2",
+            "filledQuantity": "2",
+            "averagePrice": "6012.250000",
+            "orderLegs": [
+                {
+                    "legId": LEG_ID,
+                    "contractId": CONTRACT_ID,
+                    "orderSide": "SELL",
+                    "contractType": "OUTRIGHT",
+                    "ratioQuantity": 1,
+                    "averagePrice": "6012.250000",
+                }
+            ],
+            "realizedPnl": {
+                "realizedPnl": amount("-12.500000"),
+                "realizedPnlWithoutFees": amount("-10.000000"),
+            },
+            "totalFee": amount("2.500000"),
+            "totalCommission": amount("1.250000"),
+            "totalGoldSavings": amount("0.000000"),
+            "positionEffectAtPlacementTime": "CLOSING",
+            "createdAt": "2026-11-18T14:30:00Z",
+            "updatedAt": "2026-11-18T14:30:01.250Z",
+            "syntheticExtra": "kept in raw",
+        },
+        fields,
+    )
+
+
+def pnl(**fields: Any) -> dict[str, Any]:
+    """A ``#### P&L`` answer: its response isn't shown, so these keys are made up and stay raw."""
+    return _apply({"syntheticTotal": "-12.50"}, fields)

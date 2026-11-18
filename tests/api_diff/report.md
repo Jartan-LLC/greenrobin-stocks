@@ -287,7 +287,18 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `UnknownContractError`: exception
 - `FuturesContract`: model
 - `FuturesQuote`: model
+- `FuturesAccount`: model
+- `FuturesPosition`: model
+- `FuturesAmount`: model
+- `FuturesRealizedPnl`: model
+- `FuturesOrderLeg`: model
+- `FuturesOrder`: model
+- `FuturesPnl`: model
 - `EventContractQuote`: model
+- `EventContractAccount`: model
+- `EventContractPosition`: model
+- `EventContractOrderLeg`: model
+- `EventContractOrder`: model
 
 ## Client
 
@@ -324,6 +335,8 @@ Each public method of `Client`, its constructor included.
 - `Client.get_aggregate_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
 - `Client.get_all_accounts() -> list[Account]`
 - `Client.get_all_crypto_orders() -> list[CryptoOrder]`
+- `Client.get_all_event_contract_orders() -> list[EventContractOrder]`
+- `Client.get_all_futures_orders() -> list[FuturesOrder]`
 - `Client.get_all_open_crypto_orders() -> list[CryptoOrder]`
 - `Client.get_all_open_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
 - `Client.get_all_open_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
@@ -358,6 +371,7 @@ Each public method of `Client`, its constructor included.
 - `Client.get_futures_contract(symbol: str) -> FuturesContract`
 - `Client.get_futures_contract_by_id(contract_id: str) -> FuturesContract`
 - `Client.get_futures_contracts(*, contract_ids: str | collections.abc.Iterable[str] | None = None, product_ids: str | collections.abc.Iterable[str] | None = None) -> list[FuturesContract]`
+- `Client.get_futures_pnl() -> FuturesPnl | None`
 - `Client.get_futures_quote(symbol: str) -> FuturesQuote`
 - `Client.get_futures_quote_by_id(contract_id: str) -> FuturesQuote`
 - `Client.get_futures_quotes_by_id(contract_ids: str | collections.abc.Iterable[str]) -> list[FuturesQuote | UnknownContract]`
@@ -380,6 +394,8 @@ Each public method of `Client`, its constructor included.
 - `Client.get_news(symbol: str) -> list[NewsArticle]`
 - `Client.get_notifications() -> list[NotificationDevice]`
 - `Client.get_open_crypto_positions() -> list[CryptoPosition]`
+- `Client.get_open_event_contract_positions() -> list[EventContractPosition]`
+- `Client.get_open_futures_positions() -> list[FuturesPosition]`
 - `Client.get_open_option_positions(*, account_number: str | None = None) -> list[OptionPosition]`
 - `Client.get_open_stock_positions(*, account_number: str | None = None) -> list[StockPosition]`
 - `Client.get_option_historicals(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str, **options: Unpack[OptionHistoricalsKeywords]) -> list[OptionHistoricalBar]`
@@ -410,6 +426,8 @@ Each public method of `Client`, its constructor included.
 - `Client.load_account_profile(*, account_number: str | None = None) -> Account`
 - `Client.load_basic_profile() -> BasicProfile`
 - `Client.load_crypto_profile() -> CryptoAccount | None`
+- `Client.load_event_contract_profile() -> EventContractAccount | None`
+- `Client.load_futures_profile() -> FuturesAccount | None`
 - `Client.load_investment_profile() -> InvestmentProfile`
 - `Client.load_portfolio_profile(*, account_number: str | None = None) -> Portfolio`
 - `Client.load_security_profile() -> SecurityProfile`
@@ -499,6 +517,8 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_aggregate_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
 - `async AsyncClient.get_all_accounts() -> list[Account]`
 - `async AsyncClient.get_all_crypto_orders() -> list[CryptoOrder]`
+- `async AsyncClient.get_all_event_contract_orders() -> list[EventContractOrder]`
+- `async AsyncClient.get_all_futures_orders() -> list[FuturesOrder]`
 - `async AsyncClient.get_all_open_crypto_orders() -> list[CryptoOrder]`
 - `async AsyncClient.get_all_open_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
 - `async AsyncClient.get_all_open_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
@@ -533,6 +553,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_futures_contract(symbol: str) -> FuturesContract`
 - `async AsyncClient.get_futures_contract_by_id(contract_id: str) -> FuturesContract`
 - `async AsyncClient.get_futures_contracts(*, contract_ids: str | collections.abc.Iterable[str] | None = None, product_ids: str | collections.abc.Iterable[str] | None = None) -> list[FuturesContract]`
+- `async AsyncClient.get_futures_pnl() -> FuturesPnl | None`
 - `async AsyncClient.get_futures_quote(symbol: str) -> FuturesQuote`
 - `async AsyncClient.get_futures_quote_by_id(contract_id: str) -> FuturesQuote`
 - `async AsyncClient.get_futures_quotes_by_id(contract_ids: str | collections.abc.Iterable[str]) -> list[FuturesQuote | UnknownContract]`
@@ -555,6 +576,8 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_news(symbol: str) -> list[NewsArticle]`
 - `async AsyncClient.get_notifications() -> list[NotificationDevice]`
 - `async AsyncClient.get_open_crypto_positions() -> list[CryptoPosition]`
+- `async AsyncClient.get_open_event_contract_positions() -> list[EventContractPosition]`
+- `async AsyncClient.get_open_futures_positions() -> list[FuturesPosition]`
 - `async AsyncClient.get_open_option_positions(*, account_number: str | None = None) -> list[OptionPosition]`
 - `async AsyncClient.get_open_stock_positions(*, account_number: str | None = None) -> list[StockPosition]`
 - `async AsyncClient.get_option_historicals(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str, **options: Unpack[OptionHistoricalsKeywords]) -> list[OptionHistoricalBar]`
@@ -585,6 +608,8 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.load_account_profile(*, account_number: str | None = None) -> Account`
 - `async AsyncClient.load_basic_profile() -> BasicProfile`
 - `async AsyncClient.load_crypto_profile() -> CryptoAccount | None`
+- `async AsyncClient.load_event_contract_profile() -> EventContractAccount | None`
+- `async AsyncClient.load_futures_profile() -> FuturesAccount | None`
 - `async AsyncClient.load_investment_profile() -> InvestmentProfile`
 - `async AsyncClient.load_portfolio_profile(*, account_number: str | None = None) -> Portfolio`
 - `async AsyncClient.load_security_profile() -> SecurityProfile`

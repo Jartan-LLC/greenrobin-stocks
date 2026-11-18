@@ -133,6 +133,21 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `EventContractQuote`, its Yes ask price exact, and `get_event_contract_quotes_by_id(contract_ids)`
   reads several event-contract quotes in one request, a contract with no quote reported as an
   `UnknownContract`; an unknown event contract raises `UnknownContractError`.
+- Futures account reads on both clients (#84), built from public evidence and not yet
+  confirmed against Robinhood: `load_futures_profile()` returns the login's
+  `FuturesAccount`; `get_open_futures_positions()` returns a `FuturesPosition` per position,
+  read through `.raw` because no position field is public; `get_all_futures_orders()`
+  returns every `FuturesOrder`, with its `FuturesOrderLeg` legs, `FuturesAmount` fees and
+  `FuturesRealizedPnl`, exact; and `get_futures_pnl()` returns a `FuturesPnl`, read through
+  `.raw`. With no futures account, `load_futures_profile()` and `get_futures_pnl()` return
+  `None` and the positions and orders `[]`.
+- Event-contract account reads on both clients (#84), built from public evidence and not yet
+  confirmed against Robinhood: `load_event_contract_profile()` returns the login's
+  `EventContractAccount`; `get_open_event_contract_positions()` returns an
+  `EventContractPosition` per position, with its contract id; and
+  `get_all_event_contract_orders()` returns every `EventContractOrder`, with its
+  `EventContractOrderLeg` legs. With no event-contract account, the account read returns
+  `None` and the positions and orders `[]`.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,

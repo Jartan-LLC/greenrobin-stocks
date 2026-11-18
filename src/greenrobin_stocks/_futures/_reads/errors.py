@@ -1,8 +1,9 @@
 """The futures slot's shared read vocabulary: its exception, the batch report and the checks.
 
 ``UnknownContractError`` and ``UnknownContract`` are product-neutral, so one ``except``
-covers both products and the ``product`` attribute tells them apart. The checks and the
-batch matching serve both products' routines; nothing here sends a request.
+covers both products and the ``product`` attribute tells them apart. The checks, the batch
+matching and the choice of a product's entry in the one Ceres accounts list serve both
+products' routines; nothing here sends a request.
 """
 
 from collections.abc import Iterable, Sequence
@@ -13,6 +14,10 @@ from greenrobin_stocks._core import GreenrobinStocksError
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
 
 __all__: list[str] = ["UnknownContract", "UnknownContractError"]
+
+# The one list of a login's Ceres accounts, futures and event contracts alike (the
+# finding's ``#### account`` entries).
+ACCOUNTS_URL = "https://api.robinhood.com/ceres/v1/accounts/"
 
 # One contract id, or several, as a batched quote read's ``contract_ids`` takes them.
 ContractIds: TypeAlias = str | Iterable[str]
@@ -231,3 +236,50 @@ def quote_payloads(answer: JSONValue, *, url: str, bare: bool = False) -> list[J
             )
         quotes.append(cast("JSONValue", inner))
     return quotes
+
+
+def product_account(
+    entries: Iterable[JSONValue], *, account_type: str, account_number: str | None
+) -> JSONValue:
+    """Return the first accounts-list entry of ``account_type``, tied to ``account_number``.
+
+    With ``account_number`` ``None``, the first entry of the type, in Robinhood's order, is
+    the login's. A number, already checked by ``check_account_number``, ties to an entry
+    whose ``rhsAccountNumber`` (the brokerage account's) or ``rhfAccountNumber`` equals it,
+    the two link fields the finding shows.
+
+    Args:
+        entries: Every page's entries of the accounts list.
+        account_type: The ``accountType`` marking the product's account, compared exactly.
+        account_number: The caller's checked account number, or ``None``.
+
+    Returns:
+        The entry, or ``None`` when no entry of the type has the tie.
+
+    Raises:
+        UnexpectedResponseError: An entry read before the one found isn't an object.
+    """
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise UnexpectedResponseError(
+                method="GET", url=ACCOUNTS_URL, body=entry, detail="an account is not an object"
+            )
+        if entry.get("accountType") != account_type:
+            continue
+        links = (entry.get("rhsAccountNumber"), entry.get("rhfAccountNumber"))
+        if account_number is None or account_number in links:
+            return entry
+    return None
+
+
+def account_path_id(account_id: str | None, *, product: str) -> str:
+    """Return a resolved account's id, as an account-scoped URL's path takes it.
+
+    Raises:
+        UnexpectedResponseError: The account has no id, or one holding ``/``, ``?``, ``#``
+            or ``,``; nothing further is sent.
+    """
+    if account_id is None or any(character in account_id for character in _REFUSED):
+        detail = f"the {product} account has no id" if account_id is None else "account id refused"
+        raise UnexpectedResponseError(method="GET", url=ACCOUNTS_URL, detail=detail)
+    return account_id

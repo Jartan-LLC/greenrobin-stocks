@@ -28,3 +28,54 @@ def quote(contract_id: str = CONTRACT_ID, **fields: Any) -> dict[str, Any]:
 def quotes_answer(*items: Any) -> dict[str, Any]:
     """A ``#### quote`` answer: a ``data`` list."""
     return {"data": list(items)}
+
+
+# ST-002: the account, positions and orders entries.
+
+API = "https://api.robinhood.com"
+ACCOUNTS_URL = f"{API}/ceres/v1/accounts/"
+ACCOUNT_ID = "e0e0e0e0-0000-4000-8000-0000000000c1"
+FUTURES_ACCOUNT_ID = "e0e0e0e0-0000-4000-8000-0000000000c2"
+BROKERAGE_NUMBER = "5SYN00002"
+ORDER_ID = "e0e0e0e0-0000-4000-8000-0000000000d1"
+
+
+def positions_url(account_id: str = ACCOUNT_ID) -> str:
+    return f"{API}/ceres/v1/accounts/{account_id}/positions"
+
+
+def orders_url(account_id: str = ACCOUNT_ID) -> str:
+    return f"{API}/ceres/v1/accounts/{account_id}/orders"
+
+
+def account(account_type: str = "SWAP", **fields: Any) -> dict[str, Any]:
+    """An entry of ``#### account``'s ``results`` list."""
+    entry: dict[str, Any] = {
+        "id": ACCOUNT_ID,
+        "accountType": account_type,
+        "rhsAccountNumber": BROKERAGE_NUMBER,
+        "syntheticExtra": "kept in raw",
+    }
+    entry.update(fields)
+    return entry
+
+
+def page(*results: dict[str, Any], next_value: str | None = None) -> dict[str, Any]:
+    """A ``results`` page; the finding shows no ``next`` for event contracts' reads."""
+    return {"next": next_value, "results": list(results)}
+
+
+def position(**fields: Any) -> dict[str, Any]:
+    """A ``#### positions`` record: ``contractId`` is the one field shown."""
+    return {"contractId": CONTRACT_ID, "syntheticExtra": "kept in raw", **fields}
+
+
+def order(**fields: Any) -> dict[str, Any]:
+    """A ``#### orders`` record: ``orderId``, its legs and the position effect."""
+    return {
+        "orderId": ORDER_ID,
+        "orderLegs": [{"contractId": CONTRACT_ID, "orderSide": "BUY"}],
+        "positionEffectAtPlacementTime": "OPENING",
+        "syntheticExtra": "kept in raw",
+        **fields,
+    }

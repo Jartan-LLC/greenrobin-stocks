@@ -43,6 +43,14 @@ EXPECTED: dict[str, tuple[object, Any]] = {
         _EVENT_QUOTES,
         call.get_event_contract_quote_by_id(_EVENT_ID),
     ),
+    # ST-002's account reads take no input and no source.
+    "load_futures_profile": (None, call.load_futures_profile()),
+    "get_open_futures_positions": (None, call.get_open_futures_positions()),
+    "get_all_futures_orders": (None, call.get_all_futures_orders()),
+    "get_futures_pnl": (None, call.get_futures_pnl()),
+    "load_event_contract_profile": (None, call.load_event_contract_profile()),
+    "get_open_event_contract_positions": (None, call.get_open_event_contract_positions()),
+    "get_all_event_contract_orders": (None, call.get_all_event_contract_orders()),
 }
 SOURCES = {
     "get_futures_contract_by_id": "get_futures_contract",
@@ -52,7 +60,7 @@ SOURCES = {
     "get_event_contract_quote_by_id": "get_event_contract_quotes_by_id",
 }
 BUILT_READS = tuple(EXPECTED)
-# This story's cases; the account story and the orders scope add to the same module.
+# The reads' cases; the orders scope adds to the same module.
 OWN_CASES = [c for c in futures.CASES if c.method in EXPECTED]
 
 

@@ -7,10 +7,18 @@ from collections.abc import Iterable
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._futures._reads.errors import UnknownContract
-from greenrobin_stocks._futures._reads.event_contract_models import EventContractQuote
+from greenrobin_stocks._futures._reads.event_contract_models import (
+    EventContractAccount,
+    EventContractOrder,
+    EventContractPosition,
+    EventContractQuote,
+)
 from greenrobin_stocks._futures._reads.event_contract_routines import (
     read_event_contract_quote_by_id,
     read_event_contract_quotes_by_id,
+    read_login_event_contract_orders,
+    read_login_event_contract_positions,
+    resolve_event_contract_account,
 )
 
 
@@ -78,6 +86,75 @@ class SyncMethods(SyncCore):
         """
         return self._run(read_event_contract_quotes_by_id(self._state, contract_ids))
 
+    @requires_login
+    def load_event_contract_profile(self) -> EventContractAccount | None:
+        """Read the login's event-contract account.
+
+        It reads Robinhood's list of the login's Ceres accounts, every page, and takes the first
+        ``SWAP`` entry; a futures account isn't taken for one. Every call reads it again;
+        nothing is remembered.
+
+        Returns:
+            The event-contract account, or ``None`` when the login has no event-contract account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. A page that fails fails the whole read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when an account entry isn't an object.
+        """
+        return self._run(resolve_event_contract_account(self._state))
+
+    @requires_login
+    def get_open_event_contract_positions(self) -> list[EventContractPosition]:
+        """Read the positions of the login's event-contract account.
+
+        It reads the event-contract account, then its positions. No quantity field is shown by
+        public evidence, so no position is left out. Every call reads them again.
+
+        Returns:
+            Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
+            nothing sent after the accounts read, when the login has no event-contract
+            account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. A page that fails fails the whole read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when the event-contract account has no id;
+                nothing further is sent.
+        """
+        return self._run(read_login_event_contract_positions(self._state))
+
+    @requires_login
+    def get_all_event_contract_orders(self) -> list[EventContractOrder]:
+        """Read every order of the login's event-contract account.
+
+        It reads the event-contract account, then its orders. Every call reads them again.
+
+        Returns:
+            Every order, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
+            nothing sent after the accounts read, when the login has no event-contract
+            account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. A page that fails fails the whole read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when the event-contract account has no id;
+                nothing further is sent.
+        """
+        return self._run(read_login_event_contract_orders(self._state))
+
 
 class AsyncMethods(AsyncCore):
     """The event-contract read methods on ``AsyncClient``, as coroutines."""
@@ -142,3 +219,72 @@ class AsyncMethods(AsyncCore):
                 nothing is sent.
         """
         return await self._run(read_event_contract_quotes_by_id(self._state, contract_ids))
+
+    @requires_login
+    async def load_event_contract_profile(self) -> EventContractAccount | None:
+        """Read the login's event-contract account.
+
+        It reads Robinhood's list of the login's Ceres accounts, every page, and takes the first
+        ``SWAP`` entry; a futures account isn't taken for one. Every call reads it again;
+        nothing is remembered.
+
+        Returns:
+            The event-contract account, or ``None`` when the login has no event-contract account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. A page that fails fails the whole read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when an account entry isn't an object.
+        """
+        return await self._run(resolve_event_contract_account(self._state))
+
+    @requires_login
+    async def get_open_event_contract_positions(self) -> list[EventContractPosition]:
+        """Read the positions of the login's event-contract account.
+
+        It reads the event-contract account, then its positions. No quantity field is shown by
+        public evidence, so no position is left out. Every call reads them again.
+
+        Returns:
+            Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
+            nothing sent after the accounts read, when the login has no event-contract
+            account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. A page that fails fails the whole read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when the event-contract account has no id;
+                nothing further is sent.
+        """
+        return await self._run(read_login_event_contract_positions(self._state))
+
+    @requires_login
+    async def get_all_event_contract_orders(self) -> list[EventContractOrder]:
+        """Read every order of the login's event-contract account.
+
+        It reads the event-contract account, then its orders. Every call reads them again.
+
+        Returns:
+            Every order, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
+            nothing sent after the accounts read, when the login has no event-contract
+            account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. A page that fails fails the whole read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when the event-contract account has no id;
+                nothing further is sent.
+        """
+        return await self._run(read_login_event_contract_orders(self._state))

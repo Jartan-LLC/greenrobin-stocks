@@ -1,4 +1,4 @@
-"""The futures read routines, their URLs, and the tick and step functions (LI-002).
+"""The futures read routines, their URLs, the tick and step functions and the account (LI-002).
 
 Each read is a routine over a client's ``ClientState``, so the futures methods and the
 futures order routines compose them with ``yield from``. Every request carries
@@ -12,18 +12,29 @@ Each URL and answer shape rests on its ``#### <surface>`` entry under ``## Futur
 
 from decimal import Decimal
 
+from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._futures._reads.errors import (
+    ACCOUNTS_URL,
     ContractIds,
     UnknownContract,
     UnknownContractError,
+    account_path_id,
     checked_contract_id,
     checked_contract_ids,
     checked_symbol,
     matched_by_id,
+    product_account,
     quote_payloads,
 )
-from greenrobin_stocks._futures._reads.futures_models import FuturesContract, FuturesQuote
+from greenrobin_stocks._futures._reads.futures_models import (
+    FuturesAccount,
+    FuturesContract,
+    FuturesOrder,
+    FuturesPnl,
+    FuturesPosition,
+    FuturesQuote,
+)
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
     JSONValue,
@@ -248,3 +259,98 @@ def futures_quantity_step(contract: FuturesContract) -> Decimal | None:  # noqa:
         ``None``.
     """
     return None
+
+
+def _account_url(account: FuturesAccount, tail: str) -> str:
+    """Return an account-scoped URL; an account without a usable id raises, sending nothing."""
+    account_id = account_path_id(account.id, product=PRODUCT)
+    return f"https://api.robinhood.com/ceres/v1/accounts/{account_id}/{tail}"
+
+
+def resolve_futures_account(
+    state: ClientState, account_number: str | None = None
+) -> Routine[FuturesAccount | None]:
+    """Resolve the login's futures account, or the one tied to ``account_number`` (LD-4).
+
+    It reads every page of the Ceres accounts list. With no number, the first ``FUTURES``
+    entry, in Robinhood's order, is the login's; a given number is checked before anything
+    is sent and resolves to the ``FUTURES`` entry whose brokerage or futures account number
+    it is. ``None`` when there is no such entry: an empty list, or one without it, is how
+    Robinhood answers a login without a futures account.
+
+    Raises:
+        TypeError: ``account_number`` isn't ``None`` or a ``str``; nothing is sent.
+        ValueError: ``account_number`` holds anything but ASCII letters and digits; nothing
+            is sent.
+        UnexpectedResponseError: A page or an entry can't be read; also as ``paginate``
+            raises it.
+    """
+    number = None if account_number is None else check_account_number(account_number)
+    entries = yield from paginate(state, ACCOUNTS_URL, headers=HEADERS)
+    entry = product_account(entries, account_type="FUTURES", account_number=number)
+    return None if entry is None else build(FuturesAccount, entry)
+
+
+def read_futures_positions(
+    state: ClientState, account: FuturesAccount
+) -> Routine[list[FuturesPosition]]:
+    """Read every page of ``account``'s positions, each as Robinhood sends it.
+
+    No quantity field is shown, so none is filtered on (operator ruling R-69 item 2).
+
+    Raises:
+        UnexpectedResponseError: ``account`` has no id, sending nothing; also as
+            ``paginate`` raises it.
+    """
+    url = _account_url(account, "positions/")
+    items = yield from paginate(state, url, headers=HEADERS)
+    return [build(FuturesPosition, item) for item in items]
+
+
+def read_futures_orders(state: ClientState, account: FuturesAccount) -> Routine[list[FuturesOrder]]:
+    """Read every order of ``account``, complete or raising, in Robinhood's order.
+
+    Each page after the first sends the previous page's ``next`` cursor back as ``cursor``,
+    beside ``contractType=OUTRIGHT``. There is no open-only flag: the finding shows the
+    ``orderState`` filter but not which states are open (operator ruling R-69 item 3).
+
+    Raises:
+        UnexpectedResponseError: ``account`` has no id, sending nothing; a page can't be
+            read, or its ``next`` isn't a cursor; also as ``paginate`` raises it.
+    """
+    url = _account_url(account, "orders")
+    items = yield from paginate(
+        state, url, params={"contractType": "OUTRIGHT"}, headers=HEADERS, cursor_param="cursor"
+    )
+    return [build(FuturesOrder, item) for item in items]
+
+
+def read_futures_pnl(state: ClientState, account: FuturesAccount) -> Routine[FuturesPnl]:
+    """Read ``account``'s profit, loss and cost basis, as Robinhood sends it.
+
+    Raises:
+        UnexpectedResponseError: ``account`` has no id, sending nothing; also as
+            ``request`` raises it.
+        UnreadableFieldError: The answer isn't an object.
+    """
+    url = _account_url(account, "pnl_cost_basis")
+    answer = yield from request(state, "GET", url, headers=HEADERS)
+    return build(FuturesPnl, answer)
+
+
+def read_login_futures_positions(state: ClientState) -> Routine[list[FuturesPosition]]:
+    """Read the login's futures positions; ``[]``, after the accounts read alone, with no account."""
+    account = yield from resolve_futures_account(state)
+    return [] if account is None else (yield from read_futures_positions(state, account))
+
+
+def read_login_futures_orders(state: ClientState) -> Routine[list[FuturesOrder]]:
+    """Read the login's futures orders; ``[]``, after the accounts read alone, with no account."""
+    account = yield from resolve_futures_account(state)
+    return [] if account is None else (yield from read_futures_orders(state, account))
+
+
+def read_login_futures_pnl(state: ClientState) -> Routine[FuturesPnl | None]:
+    """Read the login's futures P&L; ``None``, after the accounts read alone, with no account."""
+    account = yield from resolve_futures_account(state)
+    return None if account is None else (yield from read_futures_pnl(state, account))

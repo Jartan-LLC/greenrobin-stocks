@@ -7,7 +7,14 @@ from collections.abc import Iterable
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._futures._reads.errors import UnknownContract
-from greenrobin_stocks._futures._reads.futures_models import FuturesContract, FuturesQuote
+from greenrobin_stocks._futures._reads.futures_models import (
+    FuturesAccount,
+    FuturesContract,
+    FuturesOrder,
+    FuturesPnl,
+    FuturesPosition,
+    FuturesQuote,
+)
 from greenrobin_stocks._futures._reads.futures_routines import (
     read_futures_contract,
     read_futures_contract_by_id,
@@ -15,6 +22,10 @@ from greenrobin_stocks._futures._reads.futures_routines import (
     read_futures_quote_by_id,
     read_futures_quote_by_symbol,
     read_futures_quotes_by_id,
+    read_login_futures_orders,
+    read_login_futures_pnl,
+    read_login_futures_positions,
+    resolve_futures_account,
 )
 
 
@@ -202,6 +213,97 @@ class SyncMethods(SyncCore):
         """
         return self._run(read_futures_quotes_by_id(self._state, contract_ids))
 
+    @requires_login
+    def load_futures_profile(self) -> FuturesAccount | None:
+        """Read the login's futures account.
+
+        It reads Robinhood's list of the login's Ceres accounts, every page, and takes the first
+        ``FUTURES`` entry. Every call reads it again; nothing is remembered.
+
+        Returns:
+            The futures account, or ``None`` when the login has no futures account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. A page that fails fails the whole read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when an account entry isn't an object.
+        """
+        return self._run(resolve_futures_account(self._state))
+
+    @requires_login
+    def get_open_futures_positions(self) -> list[FuturesPosition]:
+        """Read the positions of the login's futures account.
+
+        It reads the futures account, then every page of its positions. No position field is
+        shown by public evidence, quantity included, so no position is left out: read each
+        through ``.raw``. Every call reads them again.
+
+        Returns:
+            Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
+            nothing sent after the accounts read, when the login has no futures account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. A page that fails fails the whole read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when the futures account has no id; nothing
+                further is sent.
+        """
+        return self._run(read_login_futures_positions(self._state))
+
+    @requires_login
+    def get_all_futures_orders(self) -> list[FuturesOrder]:
+        """Read every order of the login's futures account.
+
+        It reads the futures account, then every page of its orders, each page after the
+        first by Robinhood's cursor. Every call reads them again.
+
+        Returns:
+            Every order, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
+            nothing sent after the accounts read, when the login has no futures account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. A page that fails fails the whole read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when the futures account has no id; nothing
+                further is sent.
+        """
+        return self._run(read_login_futures_orders(self._state))
+
+    @requires_login
+    def get_futures_pnl(self) -> FuturesPnl | None:
+        """Read the profit, loss and cost basis of the login's futures account.
+
+        It reads the futures account, then its P&L. No field of the answer is shown by public
+        evidence, so read it through ``.raw``. Every call reads it again.
+
+        Returns:
+            The P&L, or ``None``, with nothing sent after the accounts read, when the login has
+            no futures account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. A page that fails fails the whole read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when the futures account has no id; nothing
+                further is sent.
+        """
+        return self._run(read_login_futures_pnl(self._state))
+
 
 class AsyncMethods(AsyncCore):
     """The futures read methods on ``AsyncClient``, as coroutines."""
@@ -386,3 +488,94 @@ class AsyncMethods(AsyncCore):
                 nothing is sent.
         """
         return await self._run(read_futures_quotes_by_id(self._state, contract_ids))
+
+    @requires_login
+    async def load_futures_profile(self) -> FuturesAccount | None:
+        """Read the login's futures account.
+
+        It reads Robinhood's list of the login's Ceres accounts, every page, and takes the first
+        ``FUTURES`` entry. Every call reads it again; nothing is remembered.
+
+        Returns:
+            The futures account, or ``None`` when the login has no futures account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. A page that fails fails the whole read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when an account entry isn't an object.
+        """
+        return await self._run(resolve_futures_account(self._state))
+
+    @requires_login
+    async def get_open_futures_positions(self) -> list[FuturesPosition]:
+        """Read the positions of the login's futures account.
+
+        It reads the futures account, then every page of its positions. No position field is
+        shown by public evidence, quantity included, so no position is left out: read each
+        through ``.raw``. Every call reads them again.
+
+        Returns:
+            Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
+            nothing sent after the accounts read, when the login has no futures account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. A page that fails fails the whole read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when the futures account has no id; nothing
+                further is sent.
+        """
+        return await self._run(read_login_futures_positions(self._state))
+
+    @requires_login
+    async def get_all_futures_orders(self) -> list[FuturesOrder]:
+        """Read every order of the login's futures account.
+
+        It reads the futures account, then every page of its orders, each page after the
+        first by Robinhood's cursor. Every call reads them again.
+
+        Returns:
+            Every order, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
+            nothing sent after the accounts read, when the login has no futures account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. A page that fails fails the whole read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when the futures account has no id; nothing
+                further is sent.
+        """
+        return await self._run(read_login_futures_orders(self._state))
+
+    @requires_login
+    async def get_futures_pnl(self) -> FuturesPnl | None:
+        """Read the profit, loss and cost basis of the login's futures account.
+
+        It reads the futures account, then its P&L. No field of the answer is shown by public
+        evidence, so read it through ``.raw``. Every call reads it again.
+
+        Returns:
+            The P&L, or ``None``, with nothing sent after the accounts read, when the login has
+            no futures account.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. A page that fails fails the whole read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when the futures account has no id; nothing
+                further is sent.
+        """
+        return await self._run(read_login_futures_pnl(self._state))

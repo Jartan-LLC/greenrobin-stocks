@@ -1,4 +1,4 @@
-"""The futures reads' public surface (ST-001): names, parameters, exports and the guard.
+"""The futures reads' public surface (ST-001, ST-002): names, parameters, exports, the guard.
 
 Every assertion is about this story's own names, or a subset check (R-37 item 3). The
 whole-surface test (``tests/client/test_surface.py``) also checks every method and exported
@@ -45,12 +45,34 @@ METHODS = {
     "get_event_contract_quote_by_id": "contract_id",
     "get_event_contract_quotes_by_id": "contract_ids",
 }
+# ST-002's built rows: each method takes no parameter, and the product its docstring names
+# as missing when it says what the method returns with no account (AC-002-7).
+ACCOUNT_METHODS = {
+    "load_futures_profile": "futures",
+    "get_open_futures_positions": "futures",
+    "get_all_futures_orders": "futures",
+    "get_futures_pnl": "futures",
+    "load_event_contract_profile": "event-contract",
+    "get_open_event_contract_positions": "event-contract",
+    "get_all_event_contract_orders": "event-contract",
+}
 EXPORTS = {
     "UnknownContractError": "exception",
     "UnknownContract": "type",
     "FuturesContract": "model",
     "FuturesQuote": "model",
     "EventContractQuote": "model",
+    "FuturesAccount": "model",
+    "FuturesPosition": "model",
+    "FuturesAmount": "model",
+    "FuturesRealizedPnl": "model",
+    "FuturesOrderLeg": "model",
+    "FuturesOrder": "model",
+    "FuturesPnl": "model",
+    "EventContractAccount": "model",
+    "EventContractPosition": "model",
+    "EventContractOrderLeg": "model",
+    "EventContractOrder": "model",
 }
 # LD-2 and PD-3 names of rows the finding doesn't show for ST-001: no futures lookup of
 # several symbols; for event contracts no lookup, listing or symbol form (R-67 item 2).
@@ -61,10 +83,24 @@ ABSENT_METHODS = (
     "get_event_contract_contracts",
     "get_event_contract_quote",
     "get_event_contract_quotes",
+    # ST-002: one order isn't shown for either product, P&L not for event contracts; no
+    # open-orders read: the event-contract filter isn't shown, and which futures states are
+    # open isn't (operator ruling R-69 item 3).
+    "get_futures_order_info",
+    "get_event_contract_order_info",
+    "get_event_contract_pnl",
+    "get_all_open_futures_orders",
+    "get_all_open_event_contract_orders",
 )
-ABSENT_EXPORTS = ("EventContract", "EventContractTickRange", "FuturesTickRange")
+ABSENT_EXPORTS = (
+    "EventContract",
+    "EventContractTickRange",
+    "FuturesTickRange",
+    "UnknownContractOrderError",
+    "EventContractPnl",
+)
 ABSENT_ROUTINES = {
-    futures_routines: ("read_futures_quotes",),
+    futures_routines: ("read_futures_quotes", "read_futures_order"),
     event_contract_routines: (
         "read_event_contract_contract",
         "read_event_contract_contract_by_id",
@@ -73,6 +109,8 @@ ABSENT_ROUTINES = {
         "read_event_contract_quotes",
         "event_contract_price_ticks",
         "event_contract_quantity_step",
+        "read_event_contract_order",
+        "read_event_contract_pnl",
     ),
 }
 LI_002 = {
@@ -82,7 +120,10 @@ LI_002 = {
         "futures_price_ticks",
         "futures_quantity_step",
         "read_futures_quote",
+        "resolve_futures_account",
+        "read_futures_orders",
     ),
+    event_contract_routines: ("resolve_event_contract_account", "read_event_contract_orders"),
 }
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 
@@ -131,6 +172,50 @@ def test_each_method_documents_what_it_raises(cls: type, name: str):
     assert "\nRaises:\n" in doc
     for raised in ("LoginRequiredError", "RequestFailedError", "TypeError", "ValueError"):
         assert raised in doc
+
+
+@pytest.mark.parametrize("name", ACCOUNT_METHODS)
+def test_each_account_method_is_on_both_clients_with_no_parameter(name: str):
+    sync, coroutine = getattr(Client, name), getattr(AsyncClient, name)
+
+    assert not inspect.iscoroutinefunction(sync)
+    assert inspect.iscoroutinefunction(coroutine)
+    assert list(inspect.signature(sync).parameters) == ["self"]
+    assert list(inspect.signature(coroutine).parameters) == ["self"]
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", ACCOUNT_METHODS)
+def test_each_account_method_says_what_it_returns_with_no_account(cls: type, name: str):
+    doc = " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
+
+    assert f"the login has no {ACCOUNT_METHODS[name]} account" in doc
+    assert "LoginRequiredError" in doc
+    assert "RequestFailedError" in doc
+
+
+@pytest.mark.parametrize(
+    "routine",
+    [futures_routines.read_futures_orders, event_contract_routines.read_event_contract_orders],
+)
+def test_the_orders_routines_take_the_account_and_no_open_only_flag(routine: Callable[..., Any]):
+    assert list(inspect.signature(routine).parameters) == ["state", "account"]
+
+
+@pytest.mark.parametrize(
+    "routine",
+    [
+        futures_routines.resolve_futures_account,
+        event_contract_routines.resolve_event_contract_account,
+    ],
+)
+def test_the_account_resolutions_take_an_optional_account_number(routine: Callable[..., Any]):
+    parameters = list(inspect.signature(routine).parameters.values())
+
+    assert [(p.name, p.default) for p in parameters] == [
+        ("state", inspect.Parameter.empty),
+        ("account_number", None),
+    ]
 
 
 # AC-001-6, AC-001-12: own classes exported; unshown rows' names absent
@@ -198,7 +283,7 @@ def test_no_module_level_name_under_the_slot_is_a_removed_name():
     defined: set[str] = {name for module in _futures_modules() for name in vars(module)}
 
     assert defined & set(REMOVED_NAMES) == set()
-    assert {*METHODS, *EXPORTS} & set(REMOVED_NAMES) == set()
+    assert {*METHODS, *ACCOUNT_METHODS, *EXPORTS} & set(REMOVED_NAMES) == set()
 
 
 # The guard: every method refuses a client not logged in, before any request
@@ -224,11 +309,15 @@ CALLS: list[Any] = [
         on_client(lambda c: c.get_event_contract_quotes_by_id([ID])),
         id="get_event_contract_quotes_by_id",
     ),
+    *(
+        pytest.param(on_client(lambda c, n=name: getattr(c, n)()), id=name)
+        for name in ACCOUNT_METHODS
+    ),
 ]
 
 
 def test_the_guard_covers_every_method():
-    assert [param.id for param in CALLS] == list(METHODS)
+    assert [param.id for param in CALLS] == [*METHODS, *ACCOUNT_METHODS]
 
 
 @pytest.mark.parametrize("call", CALLS)

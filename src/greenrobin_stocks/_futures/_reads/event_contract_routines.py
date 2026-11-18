@@ -1,27 +1,37 @@
-"""The event-contract read routines and their URL.
+"""The event-contract read routines, their URLs, and the account (LI-002).
 
 The quote reads take contract ids only: the finding shows no lookup, listing or symbol
 form for event contracts, so no routine reads a contract (operator ruling R-67 item 2).
 Each read is a routine over a client's ``ClientState``; the argument checks run before its
 first request, and no routine logs, retries or remembers an answer.
 
-The URL and answer shape rest on the ``#### quote`` entry under ``## Event contracts`` of
-``specs/release-4.0.0/futures-and-event-contracts.md``.
+Each URL and answer shape rests on its ``#### <surface>`` entry under ``## Event contracts``
+of ``specs/release-4.0.0/futures-and-event-contracts.md``. The finding shows the
+``Rh-Contract-Protected`` header on futures requests only, so these send none.
 """
 
+from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._futures._reads.errors import (
+    ACCOUNTS_URL,
     ContractIds,
     UnknownContract,
     UnknownContractError,
+    account_path_id,
     checked_contract_id,
     checked_contract_ids,
     matched_by_id,
+    product_account,
     quote_payloads,
 )
-from greenrobin_stocks._futures._reads.event_contract_models import EventContractQuote
+from greenrobin_stocks._futures._reads.event_contract_models import (
+    EventContractAccount,
+    EventContractOrder,
+    EventContractPosition,
+    EventContractQuote,
+)
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import RequestRefusedError, request
+from greenrobin_stocks._request import RequestRefusedError, paginate, request
 
 PRODUCT = "event contracts"
 QUOTES_URL = "https://api.robinhood.com/marketdata/event/contract/quotes/v1/"
@@ -89,3 +99,81 @@ def read_event_contract_quotes_by_id(
     if not ids:
         return []
     return (yield from _read_quotes(state, ids))
+
+
+def _account_url(account: EventContractAccount, tail: str) -> str:
+    """Return an account-scoped URL; an account without a usable id raises, sending nothing."""
+    account_id = account_path_id(account.id, product=PRODUCT)
+    return f"https://api.robinhood.com/ceres/v1/accounts/{account_id}/{tail}"
+
+
+def resolve_event_contract_account(
+    state: ClientState, account_number: str | None = None
+) -> Routine[EventContractAccount | None]:
+    """Resolve the login's event-contract account, or the one tied to ``account_number`` (LD-4).
+
+    As ``resolve_futures_account``, for the ``SWAP`` entry of the same accounts list; a
+    ``FUTURES`` entry isn't taken for it, since the finding doesn't show event contracts
+    trading from a futures account. ``None`` when there is no such entry.
+
+    Raises:
+        TypeError: ``account_number`` isn't ``None`` or a ``str``; nothing is sent.
+        ValueError: ``account_number`` holds anything but ASCII letters and digits; nothing
+            is sent.
+        UnexpectedResponseError: A page or an entry can't be read; also as ``paginate``
+            raises it.
+    """
+    number = None if account_number is None else check_account_number(account_number)
+    entries = yield from paginate(state, ACCOUNTS_URL)
+    entry = product_account(entries, account_type="SWAP", account_number=number)
+    return None if entry is None else build(EventContractAccount, entry)
+
+
+def read_event_contract_positions(
+    state: ClientState, account: EventContractAccount
+) -> Routine[list[EventContractPosition]]:
+    """Read ``account``'s event-contract positions, sending the finding's parameters.
+
+    The finding shows no pagination: a ``next`` link is followed as the request path
+    follows one, and any other ``next`` raises rather than leave pages unread.
+
+    Raises:
+        UnexpectedResponseError: ``account`` has no id, sending nothing; also as
+            ``paginate`` raises it.
+    """
+    url = _account_url(account, "positions")
+    params = {"contract_type": "EVENT_CONTRACT", "page_size": "200"}
+    items = yield from paginate(state, url, params=params)
+    return [build(EventContractPosition, item) for item in items]
+
+
+def read_event_contract_orders(
+    state: ClientState, account: EventContractAccount
+) -> Routine[list[EventContractOrder]]:
+    """Read every order of ``account``, complete or raising, in Robinhood's order.
+
+    The finding shows no open-order filter, so there is no open-only flag, and no
+    pagination: paged as ``read_event_contract_positions`` is.
+
+    Raises:
+        UnexpectedResponseError: ``account`` has no id, sending nothing; also as
+            ``paginate`` raises it.
+    """
+    url = _account_url(account, "orders")
+    params = {"contract_type": "EVENT_CONTRACT", "page_size": "100"}
+    items = yield from paginate(state, url, params=params)
+    return [build(EventContractOrder, item) for item in items]
+
+
+def read_login_event_contract_positions(
+    state: ClientState,
+) -> Routine[list[EventContractPosition]]:
+    """Read the login's event-contract positions; ``[]``, after the accounts read alone, with no account."""
+    account = yield from resolve_event_contract_account(state)
+    return [] if account is None else (yield from read_event_contract_positions(state, account))
+
+
+def read_login_event_contract_orders(state: ClientState) -> Routine[list[EventContractOrder]]:
+    """Read the login's event-contract orders; ``[]``, after the accounts read alone, with no account."""
+    account = yield from resolve_event_contract_account(state)
+    return [] if account is None else (yield from read_event_contract_orders(state, account))

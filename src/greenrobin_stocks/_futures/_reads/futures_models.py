@@ -1,10 +1,10 @@
 # ruff: noqa: N815 -- a model's fields are named as their payload keys, which are camelCase here
-"""The futures models: a futures contract and its quote.
+"""The futures models: a contract and its quote; the account, its positions, orders and P&L.
 
 Each model rests on its entry of the reachability finding
-(``specs/release-4.0.0/futures-and-event-contracts.md``, ``## Futures``). The contract
-read's keys are camelCase and the quote read's snake_case, so the fields are too: the model
-base names each field as its payload key.
+(``specs/release-4.0.0/futures-and-event-contracts.md``, ``## Futures``). The quote read's
+keys are snake_case and every other read's camelCase, so the fields are too: the model base
+names each field as its payload key.
 """
 
 import datetime
@@ -16,12 +16,24 @@ from greenrobin_stocks._models.base import (
     count_field,
     date_field,
     id_field,
+    model_field,
+    model_list_field,
     number_field,
     text_field,
     timestamp_field,
 )
 
-__all__: list[str] = ["FuturesContract", "FuturesQuote"]
+__all__: list[str] = [
+    "FuturesAccount",
+    "FuturesAmount",
+    "FuturesContract",
+    "FuturesOrder",
+    "FuturesOrderLeg",
+    "FuturesPnl",
+    "FuturesPosition",
+    "FuturesQuote",
+    "FuturesRealizedPnl",
+]
 
 
 class FuturesContract(Model):
@@ -103,3 +115,126 @@ class FuturesQuote(Model):
     bid_venue_timestamp: datetime.datetime | None = timestamp_field()
     ask_venue_timestamp: datetime.datetime | None = timestamp_field()
     last_trade_venue_timestamp: datetime.datetime | None = timestamp_field()
+
+
+class FuturesAccount(Model):
+    """The login's futures account: its entry of Robinhood's Ceres accounts list.
+
+    The finding shows no balance or margin field on the list, so none is declared; every
+    key Robinhood sends stays in ``.raw``. Every field is ``None`` when Robinhood leaves it
+    out, sends ``null`` or sends ``""``.
+
+    Attributes:
+        id: The account's id, a hyphenated UUID: the one the account's positions, orders
+            and P&L are read under.
+        accountType: The kind of account, as text: ``"FUTURES"``.
+        rhsAccountNumber: The number of the Robinhood brokerage account it is tied to, as
+            text.
+        rhfAccountNumber: The account's own futures account number, as text.
+    """
+
+    id: str | None = id_field()
+    accountType: str | None = text_field()
+    rhsAccountNumber: str | None = text_field()
+    rhfAccountNumber: str | None = text_field()
+
+
+class FuturesPosition(Model):
+    """One position of the futures account, as Robinhood sends it.
+
+    No public source shows a position's fields, so the model declares none: read them
+    through ``.raw``.
+    """
+
+
+class FuturesAmount(Model):
+    """An amount of money on a futures order, with its currency.
+
+    Attributes:
+        amount: The amount, an exact ``Decimal``; a loss or a cost keeps its sign.
+        currency: The currency, as text, such as ``"USD"``.
+    """
+
+    amount: Decimal | None = number_field()
+    currency: str | None = text_field()
+
+
+class FuturesRealizedPnl(Model):
+    """The profit or loss a futures order realized, with and without its fees.
+
+    Attributes:
+        realizedPnl: The realized profit or loss, fees counted.
+        realizedPnlWithoutFees: The realized profit or loss before fees.
+    """
+
+    realizedPnl: FuturesAmount | None = model_field(FuturesAmount)
+    realizedPnlWithoutFees: FuturesAmount | None = model_field(FuturesAmount)
+
+
+class FuturesOrderLeg(Model):
+    """One leg of a futures order: a contract bought or sold.
+
+    Attributes:
+        legId: The leg's id, a hyphenated UUID.
+        contractId: The id of the leg's contract, a hyphenated UUID: a
+            ``FuturesContract``'s ``id``.
+        orderSide: The leg's side, as text, such as ``"BUY"`` or ``"SELL"``.
+        contractType: The kind of contract, as text, such as ``"OUTRIGHT"``.
+        ratioQuantity: The leg's quantity for each unit of the order, an exact ``Decimal``.
+        averagePrice: The average price the leg filled at, an exact ``Decimal``.
+    """
+
+    legId: str | None = id_field()
+    contractId: str | None = id_field()
+    orderSide: str | None = text_field()
+    contractType: str | None = text_field()
+    ratioQuantity: Decimal | None = number_field()
+    averagePrice: Decimal | None = number_field()
+
+
+class FuturesOrder(Model):
+    """One futures order, as ``get_all_futures_orders`` reads it.
+
+    The order's side is its legs'; the finding shows no order type field. Every field is
+    ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``; every other key
+    stays in ``.raw``.
+
+    Attributes:
+        orderId: The order's id, a hyphenated UUID.
+        orderState: The order's state, as text, such as ``"QUEUED"``, ``"FILLED"`` or
+            ``"CANCELLED"``.
+        quantity: The quantity ordered, an exact ``Decimal``.
+        filledQuantity: The quantity filled so far, an exact ``Decimal``.
+        averagePrice: The average price the order filled at, an exact ``Decimal``.
+        orderLegs: The order's legs.
+        realizedPnl: The profit or loss the order realized.
+        totalFee: The fees the order cost.
+        totalCommission: The commission the order cost.
+        totalGoldSavings: What Robinhood Gold saved on the order.
+        positionEffectAtPlacementTime: Whether the order opened or closed a position when
+            placed, as text: ``"OPENING"`` or ``"CLOSING"``.
+        createdAt: When the order was placed, a timezone-aware timestamp.
+        updatedAt: When the order last changed, a timezone-aware timestamp.
+    """
+
+    orderId: str | None = id_field()
+    orderState: str | None = text_field()
+    quantity: Decimal | None = number_field()
+    filledQuantity: Decimal | None = number_field()
+    averagePrice: Decimal | None = number_field()
+    orderLegs: list[FuturesOrderLeg] | None = model_list_field(FuturesOrderLeg)
+    realizedPnl: FuturesRealizedPnl | None = model_field(FuturesRealizedPnl)
+    totalFee: FuturesAmount | None = model_field(FuturesAmount)
+    totalCommission: FuturesAmount | None = model_field(FuturesAmount)
+    totalGoldSavings: FuturesAmount | None = model_field(FuturesAmount)
+    positionEffectAtPlacementTime: str | None = text_field()
+    createdAt: datetime.datetime | None = timestamp_field()
+    updatedAt: datetime.datetime | None = timestamp_field()
+
+
+class FuturesPnl(Model):
+    """The futures account's profit, loss and cost basis, as Robinhood sends it.
+
+    No public source shows the answer's fields, so the model declares none: read them
+    through ``.raw``.
+    """

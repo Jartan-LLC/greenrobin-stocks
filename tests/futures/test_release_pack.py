@@ -1,6 +1,6 @@
-"""The changelog's ``[Unreleased]`` names each class this story exports, its product and #84.
+"""The changelog's ``[Unreleased]`` names each class the reads export, its product and #84.
 
-The check reads only the items that name this story's classes, so other writers' lines
+The check reads only the items that name the reads' classes, so other writers' lines
 never affect it.
 """
 
@@ -20,6 +20,17 @@ PRODUCTS = {
     "EventContractQuote": ("event-contract",),
     "UnknownContract": ("futures", "event-contract"),
     "UnknownContractError": ("futures", "event-contract"),
+    "FuturesAccount": ("futures",),
+    "FuturesPosition": ("futures",),
+    "FuturesAmount": ("futures",),
+    "FuturesRealizedPnl": ("futures",),
+    "FuturesOrderLeg": ("futures",),
+    "FuturesOrder": ("futures",),
+    "FuturesPnl": ("futures",),
+    "EventContractAccount": ("event-contract",),
+    "EventContractPosition": ("event-contract",),
+    "EventContractOrderLeg": ("event-contract",),
+    "EventContractOrder": ("event-contract",),
 }
 
 
