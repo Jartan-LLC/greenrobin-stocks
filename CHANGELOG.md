@@ -194,14 +194,15 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `ImportError`, also a `GreenrobinStocksError`, that names `Client` and the migration guide;
   any other missing name, such as `set_output`, raises an `AttributeError`.
 - Breaking: Python 3.11 or later is required.
-- Breaking: requests go through httpx2. The package installs `httpx2` with its `ws` extra, and
-  `httpcore2` and `wsproto`, which httpx2 and that extra require anyway; `requests`, `pyotp`,
-  `python-dotenv` and `cryptography` are no longer installed with it, so install them yourself if
-  your code uses them. 4.0.0 no longer trusts certifi's certificate bundle or reads
-  `REQUESTS_CA_BUNDLE`: the httpx2 client a `Client` or `AsyncClient` builds trusts the
-  certificates in `SSL_CERT_FILE` or `SSL_CERT_DIR` when either is set, and otherwise the system's
-  certificate store. Set `SSL_CERT_FILE` where you set `REQUESTS_CA_BUNDLE`, or pass an
-  `http_client` built with `verify=` set to an `ssl.SSLContext`.
+- Breaking: requests go through httpx2. The package installs `httpx2` with its `ws` extra,
+  `httpcore2` and `wsproto`, which httpx2 and that extra require anyway, and `PyNaCl`, which signs
+  requests to the official Crypto Trading API; `requests`, `pyotp`, `python-dotenv` and
+  `cryptography` are no longer installed with it, so install them yourself if your code uses them.
+  4.0.0 no longer trusts certifi's certificate bundle or reads `REQUESTS_CA_BUNDLE`: the httpx2
+  client a `Client` or `AsyncClient` builds trusts the certificates in `SSL_CERT_FILE` or
+  `SSL_CERT_DIR` when either is set, and otherwise the system's certificate store. Set
+  `SSL_CERT_FILE` where you set `REQUESTS_CA_BUNDLE`, or pass an `http_client` built with `verify=`
+  set to an `ssl.SSLContext`.
 - Breaking: results are models with attribute access instead of dictionaries: read
   `quote.ask_price`, not `quote["ask_price"]`. Each model keeps the payload as received in
   `.raw`, fields the model doesn't declare included. A field that is absent, null or `""`
