@@ -15,6 +15,11 @@ httpx2's ``WebSocketDisconnect`` (the server closed it, with its code and reason
 come from another thread (``SyncConnection``) or task (``AsyncConnection``). A
 ``BaseException`` that isn't an ``Exception``, such as a cancellation, raised during a
 wait closes the connection before it propagates. Nothing here logs.
+
+The bound starts only once the wire is quiet: httpx2's session is reading its network
+stream with every message it read before handed on. So whatever the server sent before
+the wait began, a message, a close or a failure, ends the wait before the bound does, even
+on a clock whose waits end at once.
 """
 
 import asyncio
@@ -24,7 +29,7 @@ import enum
 import secrets
 import threading
 from collections.abc import Sequence
-from typing import TypeAlias
+from typing import Any, Protocol, TypeAlias, cast
 
 import httpx2
 from httpx2.websockets import AsyncWebSocketSession, HTTPXWSException, WebSocketSession
@@ -38,9 +43,9 @@ NORMAL_CLOSURE = 1000
 # can't be interrupted, so a wait that a message or a stop ended frees its timer thread
 # within one step rather than at the bound.
 _TIMER_STEP = 1.0
-# How long the sync pump waits on the session before checking that the connection is
-# still open: before Python 3.13 httpx2's close doesn't wake a waiting receive.
-_PUMP_POLL = 0.5
+# How often the sync pump looks at httpx2's queue while the session isn't reading: a
+# server close or a failure reaches the queue with no read after it to wake the pump.
+_PUMP_POLL = 0.05
 
 
 class Quiet(enum.Enum):
@@ -53,7 +58,7 @@ class Quiet(enum.Enum):
 
 
 Received: TypeAlias = str | Quiet
-_Item: TypeAlias = str | HTTPXWSException
+_Item: TypeAlias = str | Exception
 
 
 def handshake_headers(subprotocols: Sequence[str]) -> dict[str, str]:
@@ -77,9 +82,82 @@ def handshake_headers(subprotocols: Sequence[str]) -> dict[str, str]:
 
 
 def _take(item: _Item) -> str:
-    if isinstance(item, HTTPXWSException):
+    if isinstance(item, Exception):
         raise item
     return item
+
+
+class _SyncStream(Protocol):
+    def read(self, max_bytes: int, timeout: float | None = None) -> bytes: ...
+    def write(self, buffer: bytes, timeout: float | None = None) -> None: ...
+    def close(self) -> None: ...
+
+
+class _AsyncStream(Protocol):
+    async def read(self, max_bytes: int, timeout: float | None = None) -> bytes: ...  # noqa: ASYNC109 -- httpcore2's network stream signature
+    async def write(self, buffer: bytes, timeout: float | None = None) -> None: ...  # noqa: ASYNC109 -- httpcore2's network stream signature
+    async def aclose(self) -> None: ...
+
+
+class _SyncReads:
+    """The network stream as httpx2's session reads it, counting each read under ``changed``."""
+
+    def __init__(self, stream: _SyncStream) -> None:
+        self.changed = threading.Condition()
+        self.reading = False
+        self.reads = 0
+        self._stream = stream
+
+    def _mark(self, *, reading: bool) -> None:
+        with self.changed:
+            self.reading = reading
+            self.reads += reading
+            self.changed.notify_all()
+
+    def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
+        """Read from the stream, marked as reading while it waits."""
+        self._mark(reading=True)
+        try:
+            return self._stream.read(max_bytes, timeout)
+        finally:
+            self._mark(reading=False)
+
+    def write(self, buffer: bytes, timeout: float | None = None) -> None:
+        """Write to the stream."""
+        self._stream.write(buffer, timeout)
+
+    def close(self) -> None:
+        """Close the stream."""
+        self._stream.close()
+
+
+class _AsyncReads:
+    """The network stream as httpx2's session reads it, counting each change of reading."""
+
+    def __init__(self, stream: _AsyncStream) -> None:
+        self.reading = False
+        self.changes = 0
+        self._stream = stream
+
+    def _mark(self, *, reading: bool) -> None:
+        self.reading = reading
+        self.changes += 1
+
+    async def read(self, max_bytes: int, timeout: float | None = None) -> bytes:  # noqa: ASYNC109 -- httpcore2's network stream signature
+        """Read from the stream, marked as reading while it waits."""
+        self._mark(reading=True)
+        try:
+            return await self._stream.read(max_bytes, timeout)
+        finally:
+            self._mark(reading=False)
+
+    async def write(self, buffer: bytes, timeout: float | None = None) -> None:  # noqa: ASYNC109 -- httpcore2's network stream signature
+        """Write to the stream."""
+        await self._stream.write(buffer, timeout)
+
+    async def aclose(self) -> None:
+        """Close the stream."""
+        await self._stream.aclose()
 
 
 class _Timer:
@@ -114,19 +192,26 @@ class SyncConnection:
     """An open WebSocket on a ``Client``; any thread may ``stop`` or close it.
 
     A pump thread moves each received message from httpx2's session to the connection,
-    one ahead of the waits, so httpx2's queue keeps bounding what is held.
+    one ahead of the waits, so httpx2's queue keeps bounding what is held. The pump empties
+    that queue while the session waits on a read, which is when the wire is quiet.
     """
 
-    def __init__(self, session: WebSocketSession, response: httpx2.Response) -> None:
-        """Start ``session``, the 101 ``response``'s, and pump its messages."""
-        self._session = session
+    def __init__(self, stream: _SyncStream, response: httpx2.Response) -> None:
+        """Start a session on ``stream``, the 101 ``response``'s, and pump its messages."""
+        self._reads = _SyncReads(stream)
+        self._changed = self._reads.changed
         self._response = response
-        self._changed = threading.Condition()
         self._inbox: collections.deque[_Item] = collections.deque()
-        self._failure: HTTPXWSException | None = None
+        self._failure: Exception | None = None
         self._stopped = False
         self._closed = False
-        session.__enter__()
+        # The read under which the pump last found httpx2's queue empty.
+        self._drained = -1
+        # httpx2 types the stream as httpcore2's class, which ``_core`` doesn't import.
+        self._session = WebSocketSession(
+            cast("Any", self._reads), response=response, keepalive_ping_interval_seconds=None
+        )
+        self._session.__enter__()
         threading.Thread(target=self._pump, name="greenrobin-stocks-pump", daemon=True).start()
 
     def _pump(self) -> None:
@@ -135,18 +220,39 @@ class SyncConnection:
                 self._changed.wait_for(lambda: self._closed or not self._inbox)
                 if self._closed:
                     return
+                reads, reading = self._reads.reads, self._reads.reading
             item: _Item
             try:
-                item = self._session.receive_text(timeout=_PUMP_POLL)
+                item = self._session.receive_text(timeout=0)
             except TimeoutError:
+                self._await_reader(reads, reading=reading)
                 continue
-            except HTTPXWSException as exc:
+            except Exception as exc:
                 item = exc
             with self._changed:
                 self._inbox.append(item)
                 self._changed.notify_all()
-            if isinstance(item, HTTPXWSException):
+            if isinstance(item, Exception):
                 return
+
+    def _await_reader(self, reads: int, *, reading: bool) -> None:
+        def moved() -> bool:
+            return self._closed or self._reads.reads != reads or self._reads.reading != reading
+
+        with self._changed:
+            if moved():
+                return
+            if reading:
+                # Every message read before this read began is in httpx2's queue, which
+                # was empty: the wire is quiet until this read returns.
+                self._drained = reads
+                self._changed.notify_all()
+                self._changed.wait_for(moved)
+            else:
+                self._changed.wait_for(moved, timeout=_PUMP_POLL)
+
+    def _quiet(self) -> bool:
+        return self._reads.reading and self._drained == self._reads.reads
 
     def _ready(self) -> Received | None:
         if self._stopped:
@@ -157,25 +263,29 @@ class SyncConnection:
             return None
         item = self._inbox.popleft()
         self._changed.notify_all()
-        if isinstance(item, HTTPXWSException):
+        if isinstance(item, Exception):
             self._failure = item
         return _take(item)
 
     def _wait(self, seconds: float, clock: Clock) -> Received:
         with self._changed:
-            ready = self._ready()
-            if ready is not None:
-                return ready
-            timer = _Timer(clock, seconds, self._changed)
+            timer: _Timer | None = None
             try:
-                self._changed.wait_for(lambda: timer.fired or self._stopped or bool(self._inbox))
+                while True:
+                    ready = self._ready()
+                    if ready is not None:
+                        return ready
+                    if timer is None and self._quiet():
+                        timer = _Timer(clock, seconds, self._changed)
+                    elif timer is not None and timer.fired:
+                        return Quiet.SILENT
+                    self._changed.wait()
             finally:
-                timer.cancel()
-            ready = self._ready()
-            return Quiet.SILENT if ready is None else ready
+                if timer is not None:
+                    timer.cancel()
 
     def receive(self, seconds: float, clock: Clock) -> Received:
-        """Wait for the next message, at most ``seconds`` on ``clock``.
+        """Wait for the next message, at most ``seconds`` on ``clock`` once the wire is quiet.
 
         Raises:
             WebSocketDisconnect: The server closed the connection.
@@ -211,9 +321,11 @@ class SyncConnection:
             self._changed.notify_all()
         try:
             self._session.close(code, reason)
-            self._session.__exit__(None, None, None)
         finally:
-            self._response.close()
+            try:
+                self._session.__exit__(None, None, None)
+            finally:
+                self._response.close()
 
 
 class AsyncConnection:
@@ -224,23 +336,42 @@ class AsyncConnection:
     of the waits.
     """
 
-    def __init__(self, session: AsyncWebSocketSession, response: httpx2.Response) -> None:
-        """Hold ``session``, the 101 ``response``'s, open in a task that pumps its messages."""
-        self._session = session
+    def __init__(self, stream: _AsyncStream, response: httpx2.Response) -> None:
+        """Hold a session on ``stream``, the 101 ``response``'s, open in a task that pumps it."""
+        self._reads = _AsyncReads(stream)
         self._response = response
+        # httpx2 types the stream as httpcore2's class, which ``_core`` doesn't import.
+        self._session = AsyncWebSocketSession(
+            cast("Any", self._reads), response=response, keepalive_ping_interval_seconds=None
+        )
         self._inbox: asyncio.Queue[_Item] = asyncio.Queue(maxsize=1)
         self._stopped = asyncio.Event()
-        self._failure: HTTPXWSException | None = None
+        self._failure: Exception | None = None
         self._closed = False
+        self._holding = False
         self._holder = asyncio.get_running_loop().create_task(self._hold())
 
     async def _hold(self) -> None:
-        async with self._session:
-            try:
-                while True:
-                    await self._inbox.put(await self._session.receive_text())
-            except HTTPXWSException as exc:
-                await self._inbox.put(exc)
+        try:
+            async with self._session:
+                try:
+                    while True:
+                        await self._inbox.put(await self._next())
+                except HTTPXWSException as exc:
+                    await self._inbox.put(exc)
+        except Exception as exc:
+            await self._inbox.put(exc)
+
+    async def _next(self) -> str:
+        self._holding = True
+        try:
+            return await self._session.receive_text()
+        finally:
+            self._holding = False
+            self._reads.changes += 1
+
+    def _quiet(self) -> bool:
+        return self._reads.reading and self._holding
 
     def _ready(self) -> Received | None:
         if self._stopped.is_set():
@@ -252,12 +383,24 @@ class AsyncConnection:
         return self._accept(self._inbox.get_nowait())
 
     def _accept(self, item: _Item) -> str:
-        if isinstance(item, HTTPXWSException):
+        if isinstance(item, Exception):
             self._failure = item
         return _take(item)
 
+    async def _settle(self) -> Received | None:
+        # Each loop pass runs every task made ready before it, the holder handed a message
+        # included, so a pass in which nothing moved while the session read and the holder
+        # waited on it means nothing is on its way.
+        last = -1
+        while True:
+            ready = self._ready()
+            if ready is not None or (self._quiet() and self._reads.changes == last):
+                return ready
+            last = self._reads.changes
+            await asyncio.sleep(0)
+
     async def _wait(self, seconds: float, clock: Clock) -> Received:
-        ready = self._ready()
+        ready = await self._settle()
         if ready is not None:
             return ready
         getter = asyncio.ensure_future(self._inbox.get())
@@ -276,7 +419,9 @@ class AsyncConnection:
         return Quiet.SILENT
 
     async def receive(self, seconds: float, clock: Clock) -> Received:
-        """Wait for the next message, at most ``seconds`` on ``clock``, without blocking the loop.
+        """Wait for the next message, at most ``seconds`` on ``clock`` once the wire is quiet.
+
+        It never blocks the event loop.
 
         Raises:
             WebSocketDisconnect: The server closed the connection.
@@ -309,21 +454,35 @@ class AsyncConnection:
         self._stopped.set()
         try:
             await self._session.close(code, reason)
-            self._holder.cancel()
-            # Waits without raising the holder's end, so the caller's own cancellation
-            # still propagates from here.
-            await asyncio.wait({self._holder})
         finally:
-            await self._response.aclose()
+            self._holder.cancel()
+            try:
+                # Waits without raising the holder's end, so the caller's own cancellation
+                # still propagates from here.
+                await asyncio.wait({self._holder})
+            finally:
+                await self._response.aclose()
 
 
 Connection: TypeAlias = SyncConnection | AsyncConnection
 
 
+def _network_stream(response: httpx2.Response, request: httpx2.Request) -> object:
+    stream = response.extensions.get("network_stream")
+    if stream is None:
+        msg = "the 101 answer has no network stream to carry the WebSocket"
+        raise httpx2.ProtocolError(msg, request=request)
+    return stream
+
+
 def open_sync(
     http: httpx2.Client, request: httpx2.Request, subprotocols: Sequence[str]
 ) -> SyncConnection | httpx2.Response:
-    """Open a WebSocket for ``Client``: see the module for the answer."""
+    """Open a WebSocket for ``Client``: see the module for the answer.
+
+    Raises:
+        httpx2.ProtocolError: The 101 answer carries no network stream.
+    """
     request.headers.update(handshake_headers(subprotocols))
     response = http.send(request, stream=True)
     if response.status_code != SWITCHING_PROTOCOLS:
@@ -332,18 +491,22 @@ def open_sync(
         finally:
             response.close()
         return response
-    session = WebSocketSession(
-        response.extensions["network_stream"],
-        response=response,
-        keepalive_ping_interval_seconds=None,
-    )
-    return SyncConnection(session, response)
+    try:
+        stream = _network_stream(response, request)
+    except BaseException:
+        response.close()
+        raise
+    return SyncConnection(cast("_SyncStream", stream), response)
 
 
 async def open_async(
     http: httpx2.AsyncClient, request: httpx2.Request, subprotocols: Sequence[str]
 ) -> AsyncConnection | httpx2.Response:
-    """Open a WebSocket for ``AsyncClient``: see the module for the answer."""
+    """Open a WebSocket for ``AsyncClient``: see the module for the answer.
+
+    Raises:
+        httpx2.ProtocolError: The 101 answer carries no network stream.
+    """
     request.headers.update(handshake_headers(subprotocols))
     response = await http.send(request, stream=True)
     if response.status_code != SWITCHING_PROTOCOLS:
@@ -352,9 +515,9 @@ async def open_async(
         finally:
             await response.aclose()
         return response
-    session = AsyncWebSocketSession(
-        response.extensions["network_stream"],
-        response=response,
-        keepalive_ping_interval_seconds=None,
-    )
-    return AsyncConnection(session, response)
+    try:
+        stream = _network_stream(response, request)
+    except BaseException:
+        await response.aclose()
+        raise
+    return AsyncConnection(cast("_AsyncStream", stream), response)

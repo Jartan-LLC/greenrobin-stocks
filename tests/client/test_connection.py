@@ -143,18 +143,23 @@ class AsyncStream(Script):
 
 
 class HeldClock:
-    """A clock whose waits never end on their own; ``entered`` is set once one has started."""
+    """A clock whose waits never end on their own; ``entered`` is set once one has started.
+
+    Its time moves only by the waits that returned, which ``finished`` lists.
+    """
 
     def __init__(self) -> None:
         self.entered = threading.Event()
+        self.finished: list[float] = []
         self._released = threading.Event()
 
     def now(self) -> float:
-        return 1_700_000_000.0
+        return 1_700_000_000.0 + sum(self.finished)
 
     def sleep(self, seconds: float) -> None:
         self.entered.set()
         self._released.wait()
+        self.finished.append(seconds)
 
     async def asleep(self, seconds: float) -> None:
         self.entered.set()
@@ -275,6 +280,27 @@ def test_an_opening_that_fails_in_transport_raises_httpx2s_failure_into_the_rout
     assert run(kind, state, routine()) == "ConnectError"
 
 
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_101_without_a_network_stream_raises_httpx2s_protocol_error_into_the_routine(
+    kind: Kind,
+):
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(101)
+
+    state = build_client(Client if kind == "sync" else AsyncClient, handler=handler)._state
+
+    def routine() -> Routine[str]:
+        try:
+            yield from opened(state)
+        except httpx2.ProtocolError as exc:
+            return str(exc)
+        return "opened"
+
+    assert run(kind, state, routine()) == (
+        "the 101 answer has no network stream to carry the WebSocket"
+    )
+
+
 # Messages
 
 
@@ -343,6 +369,70 @@ def test_a_periodic_send_is_a_send_after_each_silent_wait(kind: Kind):
 
     assert side.stream.received()[:2] == [TextMessage(data="KEEPALIVE")] * 2
     assert clock.now() - start == pytest.approx(2 * BOUND)
+
+
+# What the server sent before a wait ends it before the bound, on a clock that waits not at all
+
+# The case runs this many times on each driver: the bound and the message race, so a
+# wait that let the bound win could still pass once by luck.
+RUNS = 25
+
+
+def _waits_until_silent(state: ClientState, count: int) -> Routine[list[object]]:
+    """Open, then wait ``count`` times; each answer or raised failure's class is listed."""
+    connection = yield from opened(state)
+    got: list[object] = []
+    for _ in range(count):
+        try:
+            got.append((yield from receive_message(connection, BOUND)))
+        except (WebSocketDisconnect, WebSocketNetworkError) as exc:
+            got.append(type(exc))
+    yield from close_connection(connection, 1000, "")
+    return got
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_on_fake_clock_messages_sent_before_the_waits_come_in_order_then_silence(kind: Kind):
+    for _ in range(RUNS):
+        clock = FakeClock()
+        side = peer(kind, clock=clock)
+        side.stream.text("first", "second", "third")
+        start = clock.now()
+
+        got = run(kind, side.state, _waits_until_silent(side.state, 4))
+
+        assert got == ["first", "second", "third", Quiet.SILENT]
+        assert clock.now() - start == pytest.approx(BOUND)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_on_fake_clock_a_close_sent_before_the_wait_raises_rather_than_falls_silent(
+    kind: Kind,
+):
+    for _ in range(RUNS):
+        clock = FakeClock()
+        side = peer(kind, clock=clock)
+        side.stream.text("last")
+        side.stream.close_frame(4001, "session revoked")
+
+        got = run(kind, side.state, _waits_until_silent(side.state, 2))
+
+        assert got == ["last", WebSocketDisconnect]
+        assert clock.waits == []
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_on_fake_clock_a_failure_before_the_wait_raises_rather_than_falls_silent(kind: Kind):
+    for _ in range(RUNS):
+        clock = FakeClock()
+        side = peer(kind, clock=clock)
+        side.stream.text("last")
+        side.stream.fail()
+
+        got = run(kind, side.state, _waits_until_silent(side.state, 2))
+
+        assert got == ["last", WebSocketNetworkError]
+        assert clock.waits == []
 
 
 # Ends
@@ -428,7 +518,7 @@ def test_a_stop_from_another_thread_ends_a_pending_wait_with_no_message_and_no_c
     waiter.join(LIMIT)
 
     assert answers == [Quiet.STOPPED]
-    assert held_clock.now() == start
+    assert (held_clock.finished, held_clock.now()) == ([], start)
     assert run_sync(side.state, receive_message(connection, BOUND)) is Quiet.STOPPED
     run_sync(side.state, close_connection(connection, 1000, ""))
 
@@ -457,7 +547,7 @@ def test_a_stop_from_another_task_ends_a_pending_wait_with_no_message_and_no_clo
         return stopped, later
 
     assert asyncio.run(scenario()) == (Quiet.STOPPED, Quiet.STOPPED)
-    assert held_clock.now() == start
+    assert (held_clock.finished, held_clock.now()) == ([], start)
 
 
 def test_cancelling_the_awaiting_task_closes_the_connection_and_propagates(
