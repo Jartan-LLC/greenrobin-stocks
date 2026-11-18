@@ -19,7 +19,7 @@ The `python` job runs pyright, builds and checks the package, and runs pip-audit
 advisory: its failure doesn't fail the job, and adds a warning annotation naming pip-audit
 to the `python` check.
 
-The `test` job runs the unit suite, docstring examples included, on Python 3.13 and 3.14.
+The `test` job runs the unit suite, docstring examples included, on Python 3.11 and 3.14.
 No CI job runs the integration tests: they log in to a real Robinhood account.
 
 The `docs` job builds the docs site with Sphinx, warnings as errors, as `make docs` does.

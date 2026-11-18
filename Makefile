@@ -9,6 +9,12 @@ export VIRTUAL_ENV := $(CURDIR)/.venv
 export PATH := $(VIRTUAL_ENV)/bin:$(PATH)
 unexport UV_SYSTEM_PYTHON
 
+# The unit suite's coverage floor (#68): the total `make test` measured when the floor was
+# set, rounded down to a whole percent. It never rises on its own; raise it by hand.
+COVERAGE_FLOOR := 99
+# Precision 2 compares the total to the hundredth: at the default 0, 90.6 rounds up and passes 91.
+COVERAGE_ARGS = --cov --cov-report=term:skip-covered --cov-precision=2 --cov-fail-under=$(COVERAGE_FLOOR)
+
 help:  ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-17s %s\n", $$1, $$2}'
 
@@ -33,8 +39,8 @@ fix:  ## Apply ruff's safe fixes and formatting via its pre-commit hooks (git-tr
 typecheck:  ## Static type check (pyright, strict)
 	pyright
 
-test:  ## Run the unit suite (matches CI: excludes integration-marked tests)
-	pytest -m "not integration"
+test:  ## Run the unit suite (matches CI: excludes integration-marked tests) and fail below the coverage floor
+	pytest -m "not integration" $(COVERAGE_ARGS)
 
 test-integration:  ## Run the live tests against a real Robinhood account, by hand only: make test-integration ARGS='-k TestStocks'
 	pytest -m integration $(ARGS)
