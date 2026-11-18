@@ -1,0 +1,254 @@
+<!-- markdownlint-disable-next-line MD041 -->
+greenrobin-stocks raises an exception when a call fails. Each entry below says when the
+exception is raised, what it carries and what to do, and links its reference entry.
+
+Every exception class the library defines derives from
+[`GreenrobinStocksError`](project:#greenrobin_stocks.GreenrobinStocksError), so
+`except GreenrobinStocksError` catches every library exception and none from your own code.
+Every failed request raises a kind of
+[`RequestFailedError`](project:#greenrobin_stocks.RequestFailedError), so
+`except RequestFailedError` catches every request failure. The built-in `TypeError` and
+`ValueError` the library raises for an argument it can't accept derive from neither.
+
+A caller-built `http_client` runs its own event hooks and transport: an exception they raise
+that isn't an httpx2 timeout, transport, redirect or decoding error reaches you as raised, such
+as the `HTTPStatusError` of a hook that calls `raise_for_status()`, and
+[httpx2](https://github.com/pydantic/httpx2)'s documentation describes it.
+
+## The base exception
+
+### GreenrobinStocksError
+
+Derives from `Exception`. It is raised only through the classes below, never on its own.
+Catch it to handle any failure the library raises on purpose, without catching errors from
+your own code; it doesn't catch `TypeError` or `ValueError`
+([`GreenrobinStocksError`](project:#greenrobin_stocks.GreenrobinStocksError)).
+
+## Request failures
+
+### RequestFailedError
+
+Derives from `GreenrobinStocksError`. A request to Robinhood failed; each failure raises one of
+its four kinds below. It carries `method`, the redacted `url`, `status` (the HTTP status, or
+`None` without an answer) and `body` (Robinhood's answer, or `None` without one). The message
+names the kind, the method, the redacted URL, the status when Robinhood answered and a short
+reason; it never holds the response body, a header value or a query value, so it is safe to
+log. [Never logged](project:logging.md#never-logged) gives the redaction rule. Read the answer
+from `body`. Catch it to handle every request failure in one place
+([`RequestFailedError`](project:#greenrobin_stocks.RequestFailedError)).
+
+### RequestRefusedError
+
+Derives from `RequestFailedError`. Robinhood answered with a status outside 200 to 299, such as
+a rejected order or a wrong password at login; an unfollowed redirect raises it too. `status`
+and `body` hold Robinhood's answer: for a rejection, its reason. A refused order was not
+placed. Read `body` for the reason, fix the request, and send it again if you still want it
+([`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError)).
+
+### RetryLaterError
+
+Derives from `RequestRefusedError`. Robinhood answered 429 or 503 (too many requests, or
+unavailable) and the client's retries can't wait it out: for a GET, the retries or the total
+wait are used up, or a POST, PATCH or DELETE was answered so and is never sent again. `status` and
+`body` hold the last answer, and
+[`retry_after`](project:#greenrobin_stocks.RetryLaterError.retry_after) the seconds Robinhood
+asked to wait, or `None`; the message ends with the wait. Wait before calling again, at least
+`retry_after` when it is set; for a POST, check first that it didn't take effect.
+[Robinhood is rate-limiting requests](project:troubleshooting.md#robinhood-is-rate-limiting-requests)
+says which requests are retried
+([`RetryLaterError`](project:#greenrobin_stocks.RetryLaterError)).
+
+### UnexpectedResponseError
+
+Derives from `RequestFailedError`. Robinhood answered with a success status and a body the call
+can't use: not JSON where JSON is expected, a page without a `results` list, or a `next` link
+off Robinhood's HTTPS hosts; `status` and `body` hold that answer. An answer whose content
+encoding can't be decoded raises it with no status or body. It points to a change on
+Robinhood's side: report it with the method and URL from the message
+([`UnexpectedResponseError`](project:#greenrobin_stocks.UnexpectedResponseError)).
+
+### RequestTimeoutError
+
+Derives from `RequestFailedError`. The request timed out connecting, sending, or waiting for
+the answer or a connection; the client's `timeout` bounds each wait. There is no answer, so
+`status` and `body` are `None`; the message ends with the httpx2 timeout's class name. An order
+or other request that changes something may still have reached Robinhood: the library never
+sends a POST, PATCH or DELETE again. Look it up before sending it again; for an order, among
+the [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders)
+([`RequestTimeoutError`](project:#greenrobin_stocks.RequestTimeoutError)).
+
+### ConnectionFailedError
+
+Derives from `RequestFailedError`. The request got no answer for another reason: a refused or
+broken connection, a host name that doesn't resolve, a protocol error, or too many redirects.
+`status` and `body` are `None`; the message ends with the httpx2 error's class name. As after a
+timeout, a request that changes something may have reached Robinhood and is never sent again:
+look it up before sending it again; for an order, among the
+[open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders)
+([`ConnectionFailedError`](project:#greenrobin_stocks.ConnectionFailedError)).
+
+## Login and session
+
+### LoginRequiredError
+
+Derives from `GreenrobinStocksError`. A method that needs a logged-in client was called on one
+that isn't logged in; nothing is sent. Call `login()` first
+([`LoginRequiredError`](project:#greenrobin_stocks.LoginRequiredError)).
+
+### FullLoginRequiredError
+
+Derives from `GreenrobinStocksError`. The session can't be renewed, so only a full login will
+do: Robinhood refused the refresh, its answer was lost, it held no new pair, the session has no
+refresh or device token, or an earlier failure already marked the pair dead. The library doesn't
+retry the refresh and never falls back to a password login. The fix is to log in again with
+`login()`, which may need approval in the Robinhood app; until then each call that needs the
+session raises it again without sending anything. The message is fixed text and holds no token
+([Never logged](project:logging.md#never-logged)); when Robinhood's answer, or the lack of one,
+is the reason, the request's exception is its `__cause__`.
+[The session can no longer be renewed](project:troubleshooting.md#the-session-can-no-longer-be-renewed)
+gives the steps, and [Renewal during use](project:authentication.md#renewal-during-use) when it
+happens ([`FullLoginRequiredError`](project:#greenrobin_stocks.FullLoginRequiredError)).
+
+### VerificationTimeoutError
+
+Derives from `GreenrobinStocksError`. Robinhood asked to verify a login and one step of the
+verification ran out of time. `step` names that step, such as `"app approval"`, and so does the
+message. The client stays logged out: log in again to start a new verification
+([`VerificationTimeoutError`](project:#greenrobin_stocks.VerificationTimeoutError)).
+
+## Lookups and other area errors
+
+### UnreadableFieldError
+
+Derives from `GreenrobinStocksError`. A response holds a value the library can't read; it is
+raised before the call returns, so a model you receive has every field readable. The message
+names the model, the path to the field and the kind of value expected, such as
+`StockOrder.executions[1].price: expected a decimal number`. It leaves out the value, which may
+be account data, and chains no other exception, so a logged traceback carries none either
+([Never logged](project:logging.md#never-logged)). It points to a change on Robinhood's side:
+report the message
+([`UnreadableFieldError`](project:#greenrobin_stocks.UnreadableFieldError)).
+
+### IncompleteResponseError
+
+Derives from `GreenrobinStocksError`. Robinhood's answer lacks a field or link the lookup needs
+(a name, symbol, id or price), or a list answer doesn't match the values sent one to one.
+`field` names what is missing and `subject` what was asked about, or `None`; the message never
+holds a value from the answer. An order call that raises it sent no order
+([`IncompleteResponseError`](project:#greenrobin_stocks.IncompleteResponseError)).
+
+### UnknownSymbolError
+
+Derives from `GreenrobinStocksError`. Robinhood doesn't know the symbol a single-symbol lookup
+asked for; an order call that raises it sent no order. `symbol` holds the symbol as sent,
+trimmed and upper-cased. Check the symbol
+([`UnknownSymbolError`](project:#greenrobin_stocks.UnknownSymbolError)).
+
+### UnknownMarketError
+
+Derives from `GreenrobinStocksError`. No market in Robinhood's markets list has the MIC asked
+for; no hours request is sent. `market` holds the MIC as looked up, and the message points to
+`get_markets` for the valid ones
+([`UnknownMarketError`](project:#greenrobin_stocks.UnknownMarketError)).
+
+### DefaultAccountError
+
+Derives from `GreenrobinStocksError`. A call given no `account_number` found no single account
+marked as the default in Robinhood's listing, so it acted on no account. `listed` and `marked`
+give how many accounts were listed and marked; the message never says which. Pass
+`account_number` to choose one
+([`DefaultAccountError`](project:#greenrobin_stocks.DefaultAccountError)).
+
+### NoTradableChainError
+
+Derives from `GreenrobinStocksError`. The symbol has no tradable option chain, so no option of
+it can be looked up; no chain or option request is sent. `symbol` holds the symbol as sent
+([`NoTradableChainError`](project:#greenrobin_stocks.NoTradableChainError)).
+
+### OptionNotFoundError
+
+Derives from `GreenrobinStocksError`. No option matches the contract asked for, or Robinhood
+has no option of the id asked. A lookup by contract sets `symbol`, `expiration_date`,
+`strike_price` and `option_type`; a lookup by id sets `option_id`; the others are `None`. Check
+the contract against the symbol's chain
+([`OptionNotFoundError`](project:#greenrobin_stocks.OptionNotFoundError)).
+
+### AmbiguousOptionError
+
+Derives from `GreenrobinStocksError`. Several options, or several chains of one symbol, match
+what was asked, and the lookup won't pick one, so no order is built on an option you didn't
+name. `candidate_ids` lists the matches, beside the values asked for. Narrow the lookup
+([`AmbiguousOptionError`](project:#greenrobin_stocks.AmbiguousOptionError)).
+
+### NoCryptoAccountError
+
+Derives from `GreenrobinStocksError` only. The login has no crypto account, so a crypto order
+can't be placed; after the crypto account read, nothing else is sent. Open a crypto account in
+Robinhood before trading crypto
+([`NoCryptoAccountError`](project:#greenrobin_stocks.NoCryptoAccountError)).
+
+### UnknownCryptoPairError
+
+Derives from `GreenrobinStocksError`. No crypto currency pair has the asset symbol or the pair
+id asked for. `symbol` holds the symbol as given, or `None` for a lookup by id, and `crypto_id`
+the id, or `None` for a lookup by symbol. Check the symbol or id
+([`UnknownCryptoPairError`](project:#greenrobin_stocks.UnknownCryptoPairError)).
+
+### UnusableCryptoDataError
+
+Derives from `GreenrobinStocksError` only. Robinhood's account, pair or quote data can't place
+the crypto order asked for, such as a pair with no price increment or a quote with no price; it
+is raised before the order is sent, and nothing is sent after it. `symbol`, `pair_id`, `field`
+and `reason` say what can't be used; the message never holds a value Robinhood sent
+([`UnusableCryptoDataError`](project:#greenrobin_stocks.UnusableCryptoDataError)).
+
+### UnknownWatchlistError
+
+Derives from `GreenrobinStocksError`. No watchlist of the login's has the name asked for; names
+match a list's `display_name` exactly. `name` holds the name asked for. Nothing is sent after
+the lists are read ([`UnknownWatchlistError`](project:#greenrobin_stocks.UnknownWatchlistError)).
+
+### AmbiguousWatchlistError
+
+Derives from `GreenrobinStocksError`. Several of the login's watchlists have the name asked
+for, so none is picked and nothing is sent after the lists are read. `name` holds the name.
+Rename one of them in Robinhood
+([`AmbiguousWatchlistError`](project:#greenrobin_stocks.AmbiguousWatchlistError)).
+
+### UnknownSymbolsError
+
+Derives from `GreenrobinStocksError`. Robinhood doesn't know some of the symbols a watchlist
+edit asked for, so the watchlist was not changed, not even for the symbols it knows. `symbols`
+lists every unknown symbol. Remove them and edit again
+([`UnknownSymbolsError`](project:#greenrobin_stocks.UnknownSymbolsError)).
+
+## Values refused before sending
+
+### TypeError
+
+The built-in `TypeError`, which doesn't derive from `GreenrobinStocksError`. A public method
+raises it for an argument of a type it doesn't take, such as a `float` or `bool` price or
+quantity, where it accepts a `Decimal`, a `str` or an `int`; nothing is sent. The message names
+the argument, the types it takes and, for a `float`, how to pass the number exactly. Each
+method's `Raises:` section lists its cases, as
+[`order_buy_limit`](project:#greenrobin_stocks.Client.order_buy_limit)'s does.
+
+### ValueError
+
+The built-in `ValueError`, which doesn't derive from `GreenrobinStocksError`. A public method
+raises it for a value it refuses, such as an empty symbol, a number that isn't greater than
+zero, or a price or quantity off the increment Robinhood accepts, which is never rounded;
+nothing is sent. The message says what is wrong, so fix the value and call again. Each method's
+`Raises:` section lists its cases, as
+[`order_buy_limit`](project:#greenrobin_stocks.Client.order_buy_limit)'s does.
+
+## Removed names
+
+### RemovedNameError
+
+Derives from `GreenrobinStocksError` and `ImportError`. A package-level name that 3.4.16
+exported, such as `greenrobin_stocks.login`, was used; 4.0.0 has it on `Client` instead. The
+message names the removed name and points to `Client` and the migration guide. Build a client
+(`rh = greenrobin_stocks.Client()`) and call the method on it;
+[Renamed and removed names](project:migrating.md#renamed-and-removed-names) lists each name's
+replacement.
