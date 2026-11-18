@@ -1,0 +1,92 @@
+{
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": "facade02-0000-4000-8000-000000000001",
+      "chain": "https://api.robinhood.com/options/chains/beefcafe-0000-4000-8001-000000000057/",
+      "account": "https://api.robinhood.com/accounts/122222222/",
+      "account_number": "122222222",
+      "account_number_rhs": "122222222",
+      "symbol": "xxxx",
+      "strategy": "xxxxxxxx",
+      "average_open_price": "0.0000",
+      "legs": [
+        {
+          "id": "facade0c-0000-4000-8000-000000000005",
+          "ratio_quantity": 1,
+          "position": "https://api.robinhood.com/options/positions/facade0e-0000-4000-8000-000000000004/",
+          "position_type": "long",
+          "option": "https://api.robinhood.com/options/instruments/beefcafe-0000-4000-8002-000000000002/",
+          "option_id": "beefcafe-0000-4000-8002-000000000002",
+          "expiration_date": "2026-01-02",
+          "strike_price": "178.8085",
+          "option_type": "put",
+          "settle_on_open": false,
+          "clearing_cost_basis_in_strategy": "0.0000",
+          "clearing_direction": "debit"
+        }
+      ],
+      "quantity": "0.0000",
+      "intraday_average_open_price": "0.0000",
+      "intraday_quantity": "0",
+      "direction": "debit",
+      "intraday_direction": "debit",
+      "trade_value_multiplier": "122.5555",
+      "created_at": "2026-01-02T03:04:05.000000Z",
+      "updated_at": "2026-01-02T03:04:05.000000Z",
+      "strategy_code": "1111XX11-XXX1-111X-1X11-1XX111X1X111_X1",
+      "clearing_running_quantity": "0.0000",
+      "clearing_cost_basis": "0.0000",
+      "clearing_intraday_running_quantity": "0",
+      "clearing_intraday_cost_basis": "0.0000",
+      "clearing_direction": "debit",
+      "clearing_intraday_direction": "debit",
+      "underlying_type": "equity",
+      "detail_display_name": "$111 XXX 11/1/11"
+    },
+    {
+      "id": "facade02-0000-4000-8000-000000000002",
+      "chain": "https://api.robinhood.com/options/chains/beefcafe-0000-4000-8001-000000000057/",
+      "account": "https://api.robinhood.com/accounts/122222222/",
+      "account_number": "122222222",
+      "account_number_rhs": "122222222",
+      "symbol": "xxxx",
+      "strategy": "xxxxxxxxx",
+      "average_open_price": "0.0000",
+      "legs": [
+        {
+          "id": "facade0c-0000-4000-8000-000000000004",
+          "ratio_quantity": 1,
+          "position": "https://api.robinhood.com/options/positions/facade0e-0000-4000-8000-000000000001/",
+          "position_type": "long",
+          "option": "https://api.robinhood.com/options/instruments/beefcafe-0000-4000-8002-000000000001/",
+          "option_id": "beefcafe-0000-4000-8002-000000000001",
+          "expiration_date": "2026-01-02",
+          "strike_price": "178.8085",
+          "option_type": "call",
+          "settle_on_open": false,
+          "clearing_cost_basis_in_strategy": "0.0000",
+          "clearing_direction": "debit"
+        }
+      ],
+      "quantity": "0.0000",
+      "intraday_average_open_price": "0.0000",
+      "intraday_quantity": "0",
+      "direction": "debit",
+      "intraday_direction": "debit",
+      "trade_value_multiplier": "122.5555",
+      "created_at": "2026-01-02T03:04:05.000000Z",
+      "updated_at": "2026-01-02T03:04:05.000000Z",
+      "strategy_code": "X11X1111-1X11-1111-1X11-XXX111XXX111_X1",
+      "clearing_running_quantity": "0.0000",
+      "clearing_cost_basis": "0.0000",
+      "clearing_intraday_running_quantity": "0",
+      "clearing_intraday_cost_basis": "0.0000",
+      "clearing_direction": "debit",
+      "clearing_intraday_direction": "debit",
+      "underlying_type": "equity",
+      "detail_display_name": "$111 XXXX 11/1/11"
+    }
+  ]
+}
