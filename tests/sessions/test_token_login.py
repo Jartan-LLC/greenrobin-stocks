@@ -92,13 +92,13 @@ def caller_record(
     device_token: str | None = None,
     token_type: str = "Bearer",  # noqa: S107 -- a token type, not a secret
 ) -> SessionRecord:
-    """The record a token login builds: the caller's tokens, issued now, lifetime unknown."""
+    """The record a token login builds: the caller's tokens, age and lifetime unknown."""
     return SessionRecord(
         token_type=token_type,
         access_token=access_token,
         refresh_token=refresh_token,
         device_token=device_token,
-        issued_at=run.clock.now(),
+        issued_at=None,
         expires_in=None,
         scope=None,
     )

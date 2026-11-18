@@ -1,0 +1,717 @@
+"""The keep-alive age on one client at a time, on both clients (CAP-003 ST-002).
+
+Each case logs the guarded client in through a ``_sessions`` login (a stored-session login
+from a file the test writes, or ``login_with_tokens``), which installs the session hook, then
+drives the run's fake clock and the suite mock. The mock's records are cleared after the
+login, so ``http.calls`` holds only what the calls under test sent. Unless a case says
+otherwise the age is ``AGE`` and a session's ``expires_in`` is longer than the age plus
+renewal's margin, so expiry alone doesn't renew it. No case may ask on the terminal. Every
+token is synthetic (``support``, ``renewal_support``).
+"""
+
+import asyncio
+import inspect
+import json
+from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
+from typing import Any, cast
+
+import httpx2
+import pytest
+
+import greenrobin_stocks
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    FullLoginRequiredError,
+    LoginKind,
+    RetryLaterError,
+)
+from greenrobin_stocks._sessions import CLIENT_DOC
+from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
+from tests.conftest import HttpMock, sent
+from tests.convention import assert_follows_convention
+from tests.harness import FakeClock, HarnessRun, build_client
+from tests.sessions import renewal_support, support
+from tests.sessions.renewal_support import (
+    NEW_ACCESS_TOKEN,
+    NEW_REFRESH_TOKEN,
+    OTHER_ACCESS_TOKEN,
+    OTHER_REFRESH_TOKEN,
+    SAMPLE_URL,
+    GuardedClient,
+    refresh_answer,
+    refresh_posts,
+)
+from tests.sessions.support import (
+    CHECK_URL,
+    PLANTED_ACCESS_TOKEN,
+    PLANTED_DEVICE_TOKEN,
+    PLANTED_REFRESH_TOKEN,
+    TOKEN_URL,
+)
+from tests.sessions.test_keep_alive_rule import NOT_A_NUMBER, NOT_POSITIVE_OR_FINITE
+
+pytestmark = pytest.mark.unit
+
+AGE = 3600
+EXPIRES_IN = 86400
+DEFAULT_AGE = 86400
+# A lifetime longer than the default age plus renewal's margin.
+WEEK = 604800
+SAMPLE_GET = ("GET", SAMPLE_URL)
+TOKEN_POST = ("POST", TOKEN_URL)
+CHECK = ("GET", f"{CHECK_URL}?nonzero=true")
+OLD_AUTHORIZATION = f"Bearer {PLANTED_ACCESS_TOKEN}"
+NEW_AUTHORIZATION = f"Bearer {NEW_ACCESS_TOKEN}"
+OTHER_AUTHORIZATION = f"Bearer {OTHER_ACCESS_TOKEN}"
+SAMPLE_ANSWER = {"ok": True}
+REFUSED = {"detail": "synthetic: token refused"}
+
+
+@pytest.fixture
+def keep_alive_age() -> object:
+    """The clients' ``keep_alive_age``; ``"default"`` builds them without it."""
+    return AGE
+
+
+@pytest.fixture
+def session_dir(tmp_path: Path) -> Path:
+    return tmp_path / "sessions"
+
+
+@pytest.fixture
+def session_file(session_dir: Path) -> Path:
+    return session_dir / "robinhood.session.json"
+
+
+@pytest.fixture
+def harness_clients(
+    session_dir: Path, keep_alive_age: object
+) -> tuple[type[Client], type[AsyncClient]]:
+    if keep_alive_age == "default":
+        return renewal_support.bound_clients(session_path=session_dir)
+    return renewal_support.bound_clients(session_path=session_dir, keep_alive_age=keep_alive_age)
+
+
+@pytest.fixture(autouse=True)
+def _no_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
+    support.refuse_prompts(monkeypatch)
+
+
+def requests_sent(http: HttpMock) -> list[tuple[str, str]]:
+    return [(call.request.method, str(call.request.url)) for call in http.calls]
+
+
+def authorizations(http: HttpMock) -> list[str | None]:
+    return [
+        call.request.headers.get("Authorization")
+        for call in http.calls
+        if str(call.request.url) == SAMPLE_URL
+    ]
+
+
+def aged(issued_at: float, expires_in: int = EXPIRES_IN) -> SessionRecord:
+    """The planted pair, issued at ``issued_at`` for ``expires_in`` seconds."""
+    return support.saved_record(issued_at=issued_at, expires_in=expires_in)
+
+
+def log_in_from_file(
+    client: GuardedClient, http: HttpMock, session_file: Path, record: SessionRecord
+) -> None:
+    """A stored-session login of ``record``, written to the session file; the mock is cleared."""
+    support.write_session_file(session_file, record)
+    support.accept_check(http)
+    client.login()
+    assert client.get_login_state().kind is LoginKind.STORED_SESSION
+    http.reset()
+
+
+def log_in_from_tokens(client: GuardedClient) -> None:
+    client.login_with_tokens(
+        access_token=PLANTED_ACCESS_TOKEN,
+        refresh_token=PLANTED_REFRESH_TOKEN,
+        device_token=PLANTED_DEVICE_TOKEN,
+    )
+
+
+def log_in_from_3_4_16_file(client: GuardedClient, http: HttpMock, session_file: Path) -> None:
+    support.write_legacy_session_file(session_file)
+    support.accept_check(http)
+    client.login()
+    http.reset()
+
+
+def current(harness_run: HarnessRun) -> Session:
+    session = harness_run.client._state.get(SessionState).current
+    assert session is not None
+    return session
+
+
+def answer_sample(http: HttpMock) -> None:
+    http.get(SAMPLE_URL, json=SAMPLE_ANSWER)
+
+
+def renew_by_401(client: GuardedClient, http: HttpMock) -> None:
+    """A call answered 401, renewed once and resent; the mock is cleared after it."""
+    http.get(SAMPLE_URL, status=401, json=REFUSED)
+    http.post(TOKEN_URL, json=refresh_answer())
+    answer_sample(http)
+    assert client.fetch_sample() == SAMPLE_ANSWER
+    assert requests_sent(http) == [SAMPLE_GET, TOKEN_POST, SAMPLE_GET]
+    http.reset()
+
+
+# AC-002-1: past T + A, one refresh before the call, which carries the new token
+
+
+def test_a_call_past_the_age_refreshes_once_then_sends_with_the_new_token(
+    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # GIVEN a session issued at T, and the clock past T + A
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
+    harness_run.clock.sleep(AGE + 1)
+    http.post(TOKEN_URL, json=refresh_answer())
+    answer_sample(http)
+
+    # WHEN a guarded call is made
+    result = logged_out_client.fetch_sample()
+
+    # THEN one refresh of the stored pair, then the call with the new token: two requests
+    assert result == SAMPLE_ANSWER
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
+    assert sent(http.calls[0])[2]["refresh_token"] == PLANTED_REFRESH_TOKEN
+    assert authorizations(http) == [NEW_AUTHORIZATION]
+
+
+# AC-002-1b: before T + A, no refresh
+
+
+def test_a_call_before_the_age_sends_no_refresh(
+    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
+    harness_run.clock.sleep(AGE - 1)
+    answer_sample(http)
+
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+
+    assert requests_sent(http) == [SAMPLE_GET]
+    assert authorizations(http) == [OLD_AUTHORIZATION]
+
+
+# AC-002-1c: the age restarts at every renewal, whatever made it
+
+
+def _renewed_by_the_keep_alive(
+    harness_run: HarnessRun, client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    log_in_from_file(client, http, session_file, aged(harness_run.clock.now()))
+    harness_run.clock.sleep(AGE + 1)
+    http.post(TOKEN_URL, json=refresh_answer())
+    answer_sample(http)
+    client.fetch_sample()
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
+    http.reset()
+
+
+def _renewed_by_expiry(
+    harness_run: HarnessRun, client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # Expired well before the age: the expiry renewal comes first, at T + AGE / 2.
+    log_in_from_file(client, http, session_file, aged(harness_run.clock.now(), AGE // 2))
+    harness_run.clock.sleep(AGE // 2)
+    http.post(TOKEN_URL, json=refresh_answer())
+    answer_sample(http)
+    client.fetch_sample()
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
+    http.reset()
+
+
+def _renewed_by_a_401(
+    harness_run: HarnessRun, client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    log_in_from_file(client, http, session_file, aged(harness_run.clock.now()))
+    harness_run.clock.sleep(AGE // 2)
+    renew_by_401(client, http)
+
+
+def _renewed_by_login(
+    harness_run: HarnessRun, client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # A stored session far older than the age, refused at the check and refreshed by login().
+    support.write_session_file(
+        session_file,
+        support.saved_record(issued_at=harness_run.clock.now() - 10 * AGE, expires_in=EXPIRES_IN),
+    )
+    support.refuse_check(http)
+    http.post(TOKEN_URL, json=refresh_answer())
+    client.login()
+    assert requests_sent(http) == [CHECK, TOKEN_POST]
+    http.reset()
+
+
+@pytest.mark.parametrize(
+    "renew",
+    [_renewed_by_the_keep_alive, _renewed_by_expiry, _renewed_by_a_401, _renewed_by_login],
+    ids=["keep-alive", "expiry", "401", "login"],
+)
+def test_a_call_within_the_age_of_any_renewal_sends_no_refresh(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    renew: Callable[[HarnessRun, GuardedClient, HttpMock, Path], None],
+) -> None:
+    # GIVEN a session renewed at T2
+    renew(harness_run, logged_out_client, http, session_file)
+
+    # WHEN a call is made before T2 + A (and, but for the restart, long past the first T + A)
+    harness_run.clock.sleep(AGE - 1)
+    answer_sample(http)
+    logged_out_client.fetch_sample()
+
+    # THEN no refresh: the call carries the renewed token
+    assert requests_sent(http) == [SAMPLE_GET]
+    assert authorizations(http) == [NEW_AUTHORIZATION]
+
+
+# AC-002-1d: older than A and expired, one refresh
+
+
+def test_a_session_both_older_than_the_age_and_expired_refreshes_once(
+    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now(), AGE))
+    harness_run.clock.sleep(AGE + 1)
+    http.post(TOKEN_URL, json=refresh_answer())
+    answer_sample(http)
+
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
+    assert authorizations(http) == [NEW_AUTHORIZATION]
+
+
+# AC-002-1e: a session of unknown age gets no keep-alive until a renewal records its age
+
+
+def _log_in_from_tokens(client: GuardedClient, http: HttpMock, session_file: Path) -> None:
+    log_in_from_tokens(client)
+
+
+@pytest.mark.parametrize("keep_alive_age", ["default"])
+@pytest.mark.parametrize(
+    "log_in", [log_in_from_3_4_16_file, _log_in_from_tokens], ids=["3.4.16-file", "token-login"]
+)
+def test_a_session_of_unknown_age_is_renewed_by_age_only_after_a_renewal(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    log_in: Callable[[GuardedClient, HttpMock, Path], None],
+) -> None:
+    # GIVEN a session of unknown age, with a refresh and a device token, and the default age
+    log_in(logged_out_client, http, session_file)
+    answer_sample(http)
+
+    # WHEN calls are made as the clock moves on, ten times the default age in all
+    for advance in (DEFAULT_AGE + 1, 4 * DEFAULT_AGE, 5 * DEFAULT_AGE - 1):
+        harness_run.clock.sleep(advance)
+        assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+
+    # THEN the keep-alive sent no refresh
+    assert requests_sent(http) == [SAMPLE_GET] * 3
+    assert authorizations(http) == [OLD_AUTHORIZATION] * 3
+    http.reset()
+
+    # AND once a 401 renews it, a call past that renewal + the age renews as AC-002-1
+    renew_by_401(logged_out_client, http)
+    harness_run.clock.sleep(DEFAULT_AGE + 1)
+    http.post(
+        TOKEN_URL,
+        json=refresh_answer(access_token=OTHER_ACCESS_TOKEN, refresh_token=OTHER_REFRESH_TOKEN),
+    )
+    answer_sample(http)
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
+    assert sent(http.calls[0])[2]["refresh_token"] == NEW_REFRESH_TOKEN
+    assert authorizations(http) == [OTHER_AUTHORIZATION]
+
+
+# AC-002-1h: a client the harness marks logged in sends no keep-alive request
+
+
+@pytest.mark.parametrize("kind", ["Client", "AsyncClient"])
+def test_a_client_the_harness_marks_logged_in_sends_no_keep_alive_request(kind: str) -> None:
+    # GIVEN the shipped guarded pair, default age, built logged in by the harness's builder
+    mock, clock = HttpMock(), FakeClock()
+    cls = renewal_support.GuardedClient if kind == "Client" else renewal_support.AsyncGuardedClient
+    client = build_client(cls, handler=mock.handle, logged_in=True, clock=clock)
+    answer_sample(mock)
+    try:
+        # WHEN calls are made with the clock ten times the default age on
+        for _ in range(2):
+            clock.sleep(5 * DEFAULT_AGE)
+            assert support.call(client, "fetch_sample") == SAMPLE_ANSWER
+
+        # THEN only the calls' own requests went out: none to a token or login URL
+        assert requests_sent(mock) == [SAMPLE_GET] * 2
+    finally:
+        http = client._state.http
+        if isinstance(http, httpx2.Client):
+            http.close()
+        else:
+            asyncio.run(http.aclose())
+
+
+# AC-002-1f: a session the keep-alive can't refresh goes out with its access token
+
+
+@pytest.mark.parametrize("missing", ["refresh_token", "device_token"])
+def test_an_old_session_without_a_refresh_or_device_token_sends_no_keep_alive_refresh(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    missing: str,
+) -> None:
+    # GIVEN a session older than the age that has no refresh token, or no device token
+    record = replace(
+        support.saved_record(issued_at=harness_run.clock.now(), expires_in=EXPIRES_IN),
+        **{missing: None},
+    )
+    log_in_from_file(logged_out_client, http, session_file, record)
+    harness_run.clock.sleep(AGE + 1)
+    answer_sample(http)
+
+    # WHEN a guarded call is made
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+
+    # THEN no refresh: the call carries the current access token
+    assert requests_sent(http) == [SAMPLE_GET]
+    assert authorizations(http) == [OLD_AUTHORIZATION]
+
+
+@pytest.mark.parametrize("missing", ["refresh_token", "device_token"])
+@pytest.mark.parametrize("rule", ["expiry", "401"])
+def test_renewal_s_expiry_and_401_rules_still_apply_to_a_session_the_keep_alive_leaves(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    missing: str,
+    rule: str,
+) -> None:
+    # GIVEN the same session; then expired by the clock, or answered 401
+    record = replace(
+        support.saved_record(issued_at=harness_run.clock.now(), expires_in=EXPIRES_IN),
+        **{missing: None},
+    )
+    log_in_from_file(logged_out_client, http, session_file, record)
+    if rule == "expiry":
+        harness_run.clock.sleep(EXPIRES_IN)
+    else:
+        harness_run.clock.sleep(AGE + 1)
+        http.get(SAMPLE_URL, status=401, json=REFUSED)
+
+    # WHEN a guarded call is made, THEN renewal applies its rule: it can't refresh, so it raises
+    with pytest.raises(FullLoginRequiredError):
+        logged_out_client.fetch_sample()
+
+    assert refresh_posts(http.calls) == []
+    assert requests_sent(http) == ([] if rule == "expiry" else [SAMPLE_GET])
+
+
+# AC-002-1g: login() sends no refresh because of the age; the next call renews
+
+
+def test_login_sends_no_refresh_for_an_old_stored_session_and_the_next_call_renews(
+    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # GIVEN a stored session older than the age
+    support.write_session_file(
+        session_file,
+        support.saved_record(issued_at=harness_run.clock.now() - (AGE + 1), expires_in=EXPIRES_IN),
+    )
+    support.accept_check(http)
+
+    # WHEN the caller logs in
+    logged_out_client.login()
+
+    # THEN only the stored session's check went out
+    assert requests_sent(http) == [CHECK]
+    http.reset()
+
+    # AND the first guarded call renews as AC-002-1
+    http.post(TOKEN_URL, json=refresh_answer())
+    answer_sample(http)
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
+    assert authorizations(http) == [NEW_AUTHORIZATION]
+
+
+# AC-002-2: the default age is 24 hours
+
+
+@pytest.mark.parametrize("keep_alive_age", ["default"])
+@pytest.mark.parametrize(
+    ("age", "refreshes"), [(DEFAULT_AGE + 1, 1), (DEFAULT_AGE - 1, 0)], ids=["older", "younger"]
+)
+def test_with_the_default_a_session_older_than_24_hours_refreshes_and_a_younger_one_doesn_t(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    age: int,
+    refreshes: int,
+) -> None:
+    log_in_from_file(
+        logged_out_client,
+        http,
+        session_file,
+        aged(harness_run.clock.now() - age, WEEK),
+    )
+    http.post(TOKEN_URL, json=refresh_answer())
+    answer_sample(http)
+
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+
+    assert requests_sent(http) == [TOKEN_POST] * refreshes + [SAMPLE_GET]
+
+
+# AC-002-2b: None turns the keep-alive off; expiry and 401 renewals still apply
+
+
+@pytest.mark.parametrize("keep_alive_age", [None])
+def test_with_the_keep_alive_off_age_never_refreshes_but_expiry_and_401_still_do(
+    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # GIVEN a session good for a week, and the keep-alive off
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now(), WEEK))
+    answer_sample(http)
+
+    # WHEN calls are made at ages far past the default, short of expiry: no refresh
+    for _ in range(3):
+        harness_run.clock.sleep(2 * DEFAULT_AGE)
+        logged_out_client.fetch_sample()
+    assert requests_sent(http) == [SAMPLE_GET] * 3
+    http.reset()
+
+    # A 401 still renews once
+    renew_by_401(logged_out_client, http)
+
+    # And so does expiry, past the renewed token's lifetime
+    harness_run.clock.sleep(renewal_support.ANSWER_EXPIRES_IN)
+    http.post(
+        TOKEN_URL,
+        json=refresh_answer(access_token=OTHER_ACCESS_TOKEN, refresh_token=OTHER_REFRESH_TOKEN),
+    )
+    answer_sample(http)
+    logged_out_client.fetch_sample()
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
+    assert authorizations(http) == [OTHER_AUTHORIZATION]
+
+
+# AC-002-2c: refused values raise at construction, naming the setting, with nothing sent
+
+
+def _build(cls: type[Client] | type[AsyncClient], http: HttpMock, value: object) -> None:
+    transport = httpx2.MockTransport(http.handle)
+    if issubclass(cls, AsyncClient):
+        cls(http_client=httpx2.AsyncClient(transport=transport), keep_alive_age=value)  # pyright: ignore[reportArgumentType]
+    else:
+        cls(http_client=httpx2.Client(transport=transport), keep_alive_age=value)  # pyright: ignore[reportArgumentType]
+
+
+@pytest.mark.parametrize("cls", [greenrobin_stocks.Client, greenrobin_stocks.AsyncClient])
+@pytest.mark.parametrize(
+    ("value", "error"),
+    [(value, ValueError) for value in NOT_POSITIVE_OR_FINITE]
+    + [(value, TypeError) for value in NOT_A_NUMBER],
+    ids=repr,
+)
+def test_a_refused_age_raises_when_the_client_is_built_and_sends_nothing(
+    http: HttpMock, cls: type[Client] | type[AsyncClient], value: object, error: type[Exception]
+) -> None:
+    with pytest.raises(error, match=r"^keep_alive_age must be a positive number"):
+        _build(cls, http, value)
+
+    assert http.calls == []
+
+
+def test_both_constructors_store_the_validated_age() -> None:
+    for cls in (greenrobin_stocks.Client, greenrobin_stocks.AsyncClient):
+        for given, kept in ((86400, 86400.0), (3600.5, 3600.5), (None, None)):
+            client = cls(keep_alive_age=given)
+            assert client._state.get(SessionState).keep_alive_age == kept
+            assert type(client._state.get(SessionState).keep_alive_age) is type(kept)
+            support.call(client, "close")
+
+
+# AC-002-2d: two clients with different ages, only the one with the shorter age refreshes
+
+
+@pytest.mark.parametrize("kind", ["Client", "AsyncClient"])
+def test_of_two_clients_only_the_one_with_the_shorter_age_refreshes(
+    tmp_path: Path, kind: str
+) -> None:
+    def make(age: int) -> tuple[GuardedClient, HttpMock]:
+        mock, clock = HttpMock(), FakeClock()
+        session_dir = tmp_path / str(age)
+        sync_cls, async_cls = renewal_support.bound_clients(
+            session_path=session_dir, keep_alive_age=age
+        )
+        built = build_client(
+            sync_cls if kind == "Client" else async_cls,
+            handler=mock.handle,
+            logged_in=False,
+            clock=clock,
+        )
+        # Both sessions were issued 5400 s ago: between the two ages.
+        support.write_session_file(
+            session_dir / "robinhood.session.json",
+            support.saved_record(issued_at=clock.now() - 5400, expires_in=EXPIRES_IN),
+        )
+        support.accept_check(mock)
+        support.call(built, "login")
+        mock.reset()
+        mock.post(TOKEN_URL, json=refresh_answer())
+        answer_sample(mock)
+        return cast("GuardedClient", built), mock
+
+    shorter, shorter_http = make(3600)
+    longer, longer_http = make(7200)
+
+    support.call(shorter, "fetch_sample")
+    support.call(longer, "fetch_sample")
+
+    assert requests_sent(shorter_http) == [TOKEN_POST, SAMPLE_GET]
+    assert requests_sent(longer_http) == [SAMPLE_GET]
+
+
+# AC-002-3: a keep-alive renewal that can't be made raises the full-login exception
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"status": 400, "json": {"error": "invalid_grant"}},
+        {"status": 401, "json": {"detail": "synthetic: refused"}},
+        {"body": httpx2.ReadTimeout("synthetic")},
+        {"body": httpx2.ConnectError("synthetic")},
+        {"json": {"refresh_token": NEW_REFRESH_TOKEN, "token_type": "Bearer"}},
+    ],
+    ids=["400", "401", "timeout", "transport", "pairless"],
+)
+def test_a_keep_alive_renewal_that_fails_raises_full_login_and_sends_nothing_more(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    reply: dict[str, Any],
+) -> None:
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
+    harness_run.clock.sleep(AGE + 1)
+    http.post(TOKEN_URL, **reply)
+    answer_sample(http)
+
+    with pytest.raises(FullLoginRequiredError):
+        logged_out_client.fetch_sample()
+
+    # The refresh went out once; the call's request, a resend and any login request didn't.
+    assert requests_sent(http) == [TOKEN_POST]
+
+
+# AC-002-3b: 429 and 503 raise retry-later, the session and its file unchanged
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_a_keep_alive_renewal_answered_retry_later_leaves_the_session_and_its_file(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    status: int,
+) -> None:
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
+    before, file_bytes = current(harness_run), session_file.read_bytes()
+    harness_run.clock.sleep(AGE + 1)
+    http.post(TOKEN_URL, status=status, json={"detail": "synthetic: busy"})
+    answer_sample(http)
+
+    with pytest.raises(RetryLaterError):
+        logged_out_client.fetch_sample()
+
+    assert requests_sent(http) == [TOKEN_POST]
+    assert current(harness_run) == before
+    assert session_file.read_bytes() == file_bytes
+
+
+# keep-st-001 AC-001-1b, keep-alive case: refresh_token() on an old session sends one request
+
+
+def test_refresh_token_on_a_session_older_than_the_age_sends_one_refresh_and_no_keep_alive(
+    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # GIVEN a session older than the age, not expired
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
+    harness_run.clock.sleep(AGE + 1)
+    http.post(TOKEN_URL, json=refresh_answer())
+    answer_sample(http)
+
+    # WHEN refresh_token() is called, then a guarded call
+    assert logged_out_client.refresh_token() is None
+    assert requests_sent(http) == [TOKEN_POST]
+    logged_out_client.fetch_sample()
+
+    # THEN exactly one refresh in all: the call after it sends only its own request
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
+    assert authorizations(http) == [NEW_AUTHORIZATION]
+
+
+# D-K3: a token login records no issue time, in memory or in its file
+
+
+def test_a_token_login_records_no_issue_time(
+    harness_run: HarnessRun, logged_out_client: GuardedClient, session_file: Path
+) -> None:
+    log_in_from_tokens(logged_out_client)
+
+    assert current(harness_run).record.issued_at is None
+    assert "issued_at" not in json.loads(session_file.read_text(encoding="utf-8"))
+
+
+# AC-002-6: the same keyword-only parameter and default on both constructors
+
+
+def test_both_constructors_take_keep_alive_age_keyword_only_with_one_default() -> None:
+    parameters = [
+        inspect.signature(cls).parameters["keep_alive_age"]
+        for cls in (greenrobin_stocks.Client, greenrobin_stocks.AsyncClient)
+    ]
+
+    assert {parameter.kind for parameter in parameters} == {inspect.Parameter.KEYWORD_ONLY}
+    assert parameters[0].default == parameters[1].default == DEFAULT_AGE
+    for cls in (greenrobin_stocks.Client, greenrobin_stocks.AsyncClient):
+        assert_follows_convention(cls.__init__)
+
+
+# CLIENT_DOC states the default the constructors take, that it is unproven, and None
+
+
+def test_client_doc_states_the_constructors_default_as_unproven_and_none_to_turn_it_off() -> None:
+    defaults = {
+        inspect.signature(cls).parameters["keep_alive_age"].default
+        for cls in (greenrobin_stocks.Client, greenrobin_stocks.AsyncClient)
+    }
+    (default,) = defaults
+
+    assert f"``{default}`` (24 hours)" in CLIENT_DOC
+    assert "unproven" in CLIENT_DOC
+    assert "``None`` turns the keep-alive off" in CLIENT_DOC
+    assert "``ValueError``" in CLIENT_DOC
+    assert "``TypeError``" in CLIENT_DOC
+    for cls in (greenrobin_stocks.Client, greenrobin_stocks.AsyncClient):
+        assert CLIENT_DOC in (cls.__doc__ or "")

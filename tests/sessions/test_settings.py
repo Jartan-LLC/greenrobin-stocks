@@ -158,9 +158,13 @@ def test_each_other_setting_is_kept_as_passed(cls: ClientClass, tmp_path: Path):
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("age", [86400, 3600.5, None, -5, "x"])
-def test_keep_alive_age_is_kept_as_given(cls: ClientClass, age: object):
-    assert built(cls, keep_alive_age=age).keep_alive_age is age
+@pytest.mark.parametrize(("age", "kept"), [(86400, 86400.0), (3600.5, 3600.5), (None, None)])
+def test_keep_alive_age_is_kept_as_validated(cls: ClientClass, age: object, kept: float | None):
+    # The refused values (-5, "x", ...) are test_keep_alive_rule's and test_keep_alive's.
+    stored = built(cls, keep_alive_age=age).keep_alive_age
+
+    assert stored == kept
+    assert type(stored) is type(kept)
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

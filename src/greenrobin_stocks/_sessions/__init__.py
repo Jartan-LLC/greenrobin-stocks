@@ -25,6 +25,7 @@ from typing import TypedDict, Unpack
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore, requires_login
 from greenrobin_stocks._sessions.errors import FullLoginRequiredError, VerificationTimeoutError
+from greenrobin_stocks._sessions.keepalive import check_keep_alive_age
 from greenrobin_stocks._sessions.login import (
     BEARER,
     LoginOptions,
@@ -59,7 +60,15 @@ existing session file and writes none.
 
 ``expires_in``, an ``int`` of at least 1 second, and ``scope``, a ``str``, are sent with the
 login as the token lifetime and scope asked for; they default to ``86400`` and
-``"internal"``. ``keep_alive_age`` is described with the keep-alive."""
+``"internal"``.
+
+``keep_alive_age``, in seconds, a positive finite number or ``None``, is the keep-alive: a
+session older than it whose issue time is known is renewed before the client's next call. Its
+default, ``86400`` (24 hours), is unproven: Robinhood doesn't state a session's lifetime, and
+the authentication guide gives the grounds for it. ``None`` turns the keep-alive off. Zero, a
+negative number, NaN or infinity raise ``ValueError``, and another type ``TypeError``, each
+naming the setting. A session of unknown age, from a 3.4.16 session file or a token login,
+gets no keep-alive until its first renewal."""
 
 
 class SessionConstructArgs(TypedDict):
@@ -340,9 +349,11 @@ def construct(state: ClientState, **settings: Unpack[SessionConstructArgs]) -> N
             them.
 
     Raises:
-        TypeError: A setting has a type it doesn't accept; the message names it.
-        ValueError: ``expires_in`` is below 1; the message names it.
+        TypeError: A setting has a type it doesn't accept, ``keep_alive_age`` included; the
+            message names it.
+        ValueError: ``expires_in`` is below 1, or ``keep_alive_age`` is zero, negative, NaN or
+            infinite; the message names it.
     """
-    state.register(
-        SessionState(settings=resolve_settings(settings), keep_alive_age=settings["keep_alive_age"])
-    )
+    resolved = resolve_settings(settings)
+    keep_alive_age = check_keep_alive_age(settings["keep_alive_age"])
+    state.register(SessionState(settings=resolved, keep_alive_age=keep_alive_age))

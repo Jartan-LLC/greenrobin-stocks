@@ -122,7 +122,7 @@ class SessionState:
 
         Args:
             settings: The validated session settings.
-            keep_alive_age: The keep-alive age, as the caller gave it, unvalidated.
+            keep_alive_age: The validated keep-alive age in seconds, or ``None`` when it is off.
         """
         self.settings = settings
         self.keep_alive_age = keep_alive_age

@@ -309,7 +309,8 @@ def token_login(
         access_token=access,
         refresh_token=refresh,
         device_token=device,
-        issued_at=state.clock.now(),
+        # The caller's tokens were issued at a time the library doesn't know.
+        issued_at=None,
         expires_in=None,
         scope=None,
     )

@@ -1,8 +1,8 @@
 """``refresh_session``'s adopt rule (D-P1) and its no-session case (D-P2), at routine level.
 
-Each case logs the harness's client in from tokens, which records an issue time from the
-run's clock and sends nothing, then runs ``refresh_session`` through the client's driver with
-``renew`` replaced by a recording stub. Each stub call leaves the current session as one of
+Each case logs the harness's client in from tokens, which sends nothing, and gives the pair
+an issue time from the run's clock, then runs ``refresh_session`` through the client's driver
+with ``renew`` replaced by a recording stub. Each stub call leaves the current session as one of
 D-P1's rows leaves it, so a case reads how many ``renew`` calls the routine made, with which
 record and trigger, from the stub alone. The last case reads ``refresh.py`` with ``ast``.
 """
@@ -52,7 +52,10 @@ def log_in(client: GuardedClient) -> SessionRecord:
         refresh_token=PLANTED_REFRESH_TOKEN,
         device_token=PLANTED_DEVICE_TOKEN,
     )
-    return current(client._state).record
+    # A token login records no issue time: give the pair the clock's now, the call's start.
+    state = client._state
+    make_current(state, replace(current(state).record, issued_at=state.clock.now()))
+    return current(state).record
 
 
 def current(state: ClientState) -> Session:

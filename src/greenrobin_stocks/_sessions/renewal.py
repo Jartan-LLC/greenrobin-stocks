@@ -1,9 +1,9 @@
 """Session renewal: the one routine that sends the refresh grant, single-flight however shared.
 
-Every trigger (``login``'s refused point, the session hook's two calls, and later the public
-refresh and the keep-alive) calls ``renew`` with the record it found stale; the trigger decides
-whether to renew, and ``renew`` decides how. Under the session file's locks (storing off: a
-lock name of the client's own), in this order:
+Every trigger (``login``'s refused point, the session hook's two calls, the keep-alive inside
+the first of them, and the public refresh) calls ``renew`` with the record it found stale; the
+trigger decides whether to renew, and ``renew`` decides how. Under the session file's locks
+(storing off: a lock name of the client's own), in this order:
 
 1. The client's current pair differs from ``stale``: another user of this client renewed, so
    there is nothing to do.
@@ -49,6 +49,7 @@ from greenrobin_stocks._request import (
 )
 from greenrobin_stocks._sessions import wire
 from greenrobin_stocks._sessions.errors import FULL_LOGIN_MESSAGE, FullLoginRequiredError
+from greenrobin_stocks._sessions.keepalive import keep_alive_due
 from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
 from greenrobin_stocks._sessions.store import load, locked, save
 
@@ -57,6 +58,8 @@ logger = logging.getLogger(__name__)
 AUTHORIZATION: Final = "Authorization"
 # How long before the end of its ``expires_in`` a token counts as expired, in seconds.
 RENEW_MARGIN_SECONDS: Final = 60
+# The trigger the keep-alive's renewals name in the records.
+KEEP_ALIVE_TRIGGER: Final = "keep_alive"
 
 ROTATED: Final = "The session was renewed (%s): Robinhood rotated the pair"
 ADOPTED: Final = "The session was renewed (%s) from the pair another sharer saved in %s"
@@ -67,11 +70,17 @@ SAVE_FAILED: Final = (
 
 
 def before_request(state: ClientState) -> Routine[None]:
-    """The session hook's call before each send: renew a session that is stale.
+    """The session hook's call before each send: renew a session that is stale or too old.
 
     The current session is stale when its pair is dead, when it has no access token, or when
     its token's ``issued_at + expires_in`` is at most ``RENEW_MARGIN_SECONDS`` away. A session
     that records no ``expires_in`` is never stale by the clock: it renews only on a 401.
+
+    Otherwise, when the session is due by the client's keep-alive age (``keep_alive_due``,
+    judged at one clock reading), it is renewed for the keep-alive. When that renewal adopted
+    a pair another sharer saved which is itself due, the adopted pair is renewed once more. So
+    one call makes at most two ``renew`` calls, and at most one refresh: the first sent none
+    when the second is made.
 
     Args:
         state: The state of the client whose request it is.
@@ -80,9 +89,21 @@ def before_request(state: ClientState) -> Routine[None]:
         FullLoginRequiredError: The session can't be renewed.
         RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
     """
-    current = state.get(SessionState).current
-    if current is not None and _stale(state, current):
+    sessions = state.get(SessionState)
+    current = sessions.current
+    if current is None:
+        return
+    if _stale(state, current):
         yield from renew(state, current.record, "before_request")
+        return
+    age = sessions.keep_alive_age
+    now = state.clock.now()
+    if not keep_alive_due(current.record, age, now):
+        return
+    yield from renew(state, current.record, KEEP_ALIVE_TRIGGER)
+    adopted = sessions.current
+    if adopted is not None and keep_alive_due(adopted.record, age, now):
+        yield from renew(state, adopted.record, KEEP_ALIVE_TRIGGER)
 
 
 def after_unauthorized(state: ClientState, request: httpx2.Request) -> Routine[None]:
