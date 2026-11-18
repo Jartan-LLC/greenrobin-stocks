@@ -1,0 +1,384 @@
+"""The final-gate tool's output kinds: step lines, the approval screen and the reason line.
+
+The fixed lines are written out here as PD-3 words them, not read from the module, so a
+changed word fails. The account number, token and message are planted values: the screen
+and the reason line must show the account number only as ``{id}``, and nothing may show
+the token or an exception's own message.
+"""
+
+from decimal import Decimal
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import (
+    ConnectionFailedError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    RetryLaterError,
+    UnexpectedResponseError,
+)
+from tests.integration.final_gate.output import (
+    DECLINED,
+    FILLED,
+    HELD,
+    NO_REASON_TEXT,
+    PARKED,
+    REASON_PREFIX,
+    RESTED,
+    SCREEN_CLOSE,
+    SCREEN_OPEN,
+    OrderCall,
+    Screen,
+    call_screen,
+    closing_lines,
+    mask_account,
+    reason_line,
+    reason_text,
+    rejected,
+    request_screen,
+    skipped,
+    step_line,
+    stop_lines,
+)
+
+ACCOUNT = "7KX93021"
+TOKEN = "tok-Hq4Zs"  # noqa: S105 -- synthetic
+MESSAGE = "msg-Rb8Ny"
+ORDERS_URL = "https://api.robinhood.com/orders/"
+ACCOUNT_URL = f"https://api.robinhood.com/accounts/{ACCOUNT}/"
+
+OPEN = "----- approval screen -----"
+CLOSE = "----- end of approval screen -----"
+PROMPT = "type approve to send it; anything else declines it"
+CANCEL_NOTE = "it is cancelled at once after it rests"
+NO_REQUEST_NOTE = "the library is expected to raise before sending: it builds no request"
+
+
+def refused(body: object, *, status: int = 400) -> RequestRefusedError:
+    return RequestRefusedError(method="POST", url=ORDERS_URL, status=status, body=body)
+
+
+def order_request(url: str = ORDERS_URL) -> httpx2.Request:
+    return httpx2.Request(
+        "POST",
+        url,
+        json={"account": ACCOUNT_URL, "symbol": "AAPL", "price": "0.50", "quantity": "1"},
+        headers={"Authorization": f"Bearer {TOKEN}"},
+    )
+
+
+def screen(*, most_cost: Decimal | None = None, cancel_at_once: bool = False) -> Screen:
+    return Screen(
+        step="limit buy",
+        account_type="margin",
+        account_number=ACCOUNT,
+        most_cost=most_cost,
+        cancel_at_once=cancel_at_once,
+    )
+
+
+def test_fixed_lines_are_the_plans_words() -> None:
+    assert (SCREEN_OPEN, SCREEN_CLOSE) == (OPEN, CLOSE)
+    assert REASON_PREFIX == "reason: "
+    assert NO_REASON_TEXT == "no reason text"
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        (
+            {"price": ["Prices can't be more than 4 decimal places."]},
+            "price: Prices can't be more than 4 decimal places.",
+        ),
+        ({"non_field_errors": ["Invalid limit order."]}, "non_field_errors: Invalid limit order."),
+        (
+            {
+                "account_id": ["This field may not be null."],
+                "quantity": ["Too small.", "Off step."],
+            },
+            "account_id: This field may not be null.; quantity: Too small.; Off step.",
+        ),
+        ({"zeta": "first", "alpha": "second"}, "zeta: first; alpha: second"),
+        (
+            {"code": 400, "detail": "Bad order.", "nested": {"x": "y"}, "items": [1, "kept"]},
+            "detail: Bad order.; items: kept",
+        ),
+        (["first reason", "second reason"], "first reason; second reason"),
+        (["kept", 3, None, {"x": "y"}], "kept"),
+        ("Service unavailable", "Service unavailable"),
+        ({"detail": "line one\nline two"}, "detail: line one line two"),
+        ("line one\r\nline two", "line one line two"),
+    ],
+    ids=[
+        "field-keyed-list",
+        "non-field-errors",
+        "several-keys-and-items",
+        "key-order-kept",
+        "non-text-values-skipped",
+        "list",
+        "list-non-text-skipped",
+        "text",
+        "line-break-in-mapping",
+        "line-break-in-text",
+    ],
+)
+def test_reason_text_reads_each_body_shape(body: object, expected: str) -> None:
+    assert reason_text(body) == expected
+
+
+@pytest.mark.parametrize(
+    "body",
+    ["", "   ", None, {}, [], {"code": 500}, {"detail": ""}, [1, 2], {"errors": [None, 4]}],
+    ids=["empty", "blank", "none", "empty-map", "empty-list", "no-text-value", "empty-value",
+         "list-no-text", "list-value-no-text"],
+)  # fmt: skip
+def test_reason_text_without_text_is_the_fixed_text(body: object) -> None:
+    assert reason_text(body) == "no reason text"
+
+
+def test_reason_line_masks_the_account_number() -> None:
+    exc = refused({"account": [f"Account {ACCOUNT} can't trade; see {ACCOUNT_URL}"]})
+
+    line = reason_line(exc, ACCOUNT)
+
+    assert line == (
+        "reason: account: Account {id} can't trade; see https://api.robinhood.com/accounts/{id}/"
+    )
+
+
+def test_reason_line_for_retry_later_reads_its_body() -> None:
+    exc = RetryLaterError(method="POST", url=ORDERS_URL, status=429, body={"detail": "Slow down."})
+
+    assert reason_line(exc, ACCOUNT) == "reason: detail: Slow down."
+
+
+def test_reason_line_for_an_empty_body_is_the_fixed_text() -> None:
+    assert reason_line(refused(""), ACCOUNT) == "reason: no reason text"
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [
+        RequestTimeoutError(method="POST", url=ORDERS_URL),
+        ConnectionFailedError(method="POST", url=ORDERS_URL),
+        UnexpectedResponseError(method="POST", url=ORDERS_URL, status=200, body={"detail": "x"}),
+        ValueError(f"{MESSAGE} {ACCOUNT}"),
+    ],
+    ids=["timeout", "connection", "unexpected-answer", "not-a-request-error"],
+)
+def test_reason_line_is_none_without_robinhoods_refusal(exc: BaseException) -> None:
+    assert reason_line(exc, ACCOUNT) is None
+
+
+class MessageRefusedError(RequestRefusedError):
+    def __str__(self) -> str:
+        return MESSAGE
+
+
+def test_reason_line_never_holds_the_exceptions_message() -> None:
+    exc = MessageRefusedError(method="POST", url=ORDERS_URL, status=400, body={"price": ["Off."]})
+    exc.args = (MESSAGE,)
+
+    line = reason_line(exc, ACCOUNT)
+
+    assert line == "reason: price: Off."
+    assert MESSAGE not in str(line)
+
+
+def test_reason_line_holds_no_part_of_the_real_message() -> None:
+    exc = refused({"price": ["Off."]})
+
+    line = str(reason_line(exc, ACCOUNT))
+
+    assert str(exc) not in line
+    assert "Robinhood refused" not in line
+
+
+def test_mask_account_replaces_every_occurrence_and_nothing_else() -> None:
+    text = f"accounts/{ACCOUNT}/ positions/123/ {ACCOUNT}9 x{ACCOUNT}"
+
+    assert mask_account(text, ACCOUNT) == "accounts/{id}/ positions/123/ {id}9 x{id}"
+
+
+def test_mask_account_with_an_empty_number_changes_nothing() -> None:
+    assert mask_account("accounts/123/", "") == "accounts/123/"
+
+
+def test_request_screen_shows_the_request_as_sent_with_the_account_masked() -> None:
+    request = order_request()
+
+    lines = request_screen(request, screen(most_cost=Decimal("0.50"), cancel_at_once=True))
+
+    assert lines == [
+        OPEN,
+        "step: limit buy",
+        "account type: margin",
+        "request: POST https://api.robinhood.com/orders/",
+        'body: {"account":"https://api.robinhood.com/accounts/{id}/","symbol":"AAPL",'
+        '"price":"0.50","quantity":"1"}',
+        "most it can cost: 0.50",
+        CANCEL_NOTE,
+        PROMPT,
+        CLOSE,
+    ]
+    assert lines[4].removeprefix("body: ").replace("{id}", ACCOUNT) == request.content.decode()
+
+
+def test_request_screen_shows_no_header_and_no_account_number() -> None:
+    lines = request_screen(order_request(), screen(most_cost=Decimal(1), cancel_at_once=True))
+
+    shown = "\n".join(lines)
+    assert TOKEN not in shown
+    assert "Bearer" not in shown
+    assert "Authorization" not in shown
+    assert ACCOUNT not in shown
+
+
+def test_request_screen_masks_the_account_number_in_the_url() -> None:
+    url = f"https://api.robinhood.com/accounts/{ACCOUNT}/orders/?ref={ACCOUNT}"
+
+    lines = request_screen(order_request(url), screen())
+
+    assert lines[3] == "request: POST https://api.robinhood.com/accounts/{id}/orders/?ref={id}"
+
+
+def test_request_screen_without_cost_or_cancel_has_neither_line() -> None:
+    lines = request_screen(order_request(), screen())
+
+    assert lines[:4] == [
+        OPEN,
+        "step: limit buy",
+        "account type: margin",
+        f"request: POST {ORDERS_URL}",
+    ]
+    assert lines[4].startswith("body: ")
+    assert lines[5:] == [PROMPT, CLOSE]
+
+
+def test_request_screen_shows_the_cost_without_the_cancel_note() -> None:
+    lines = request_screen(order_request(), screen(most_cost=Decimal("35.00")))
+
+    assert lines[5:] == ["most it can cost: 35.00", PROMPT, CLOSE]
+
+
+def test_call_screen_shows_the_call_and_says_no_request_is_built() -> None:
+    call = OrderCall(
+        method="order_buy_crypto_limit",
+        pair="BTC-USD",
+        quantity=Decimal("1E-7"),
+        limit_price=Decimal("15000.00"),
+    )
+    gate_screen = Screen(
+        step="#90",
+        account_type="cash",
+        account_number=ACCOUNT,
+        most_cost=Decimal("0.0015"),
+        cancel_at_once=False,
+    )
+
+    lines = call_screen(call, gate_screen)
+
+    assert lines == [
+        OPEN,
+        "step: #90",
+        "account type: cash",
+        "call: order_buy_crypto_limit(BTC-USD, quantity 0.0000001, limit price 15000.00)",
+        NO_REQUEST_NOTE,
+        "most it can cost: 0.0015",
+        PROMPT,
+        CLOSE,
+    ]
+
+
+def test_call_screen_with_the_cancel_note_and_no_cost() -> None:
+    call = OrderCall(method="m", pair="P", quantity=Decimal(1), limit_price=Decimal(2))
+    gate_screen = Screen(
+        step="s", account_type="cash", account_number=ACCOUNT, most_cost=None, cancel_at_once=True
+    )
+
+    assert call_screen(call, gate_screen)[4:] == [NO_REQUEST_NOTE, CANCEL_NOTE, PROMPT, CLOSE]
+
+
+@pytest.mark.parametrize(
+    ("outcome", "expected"),
+    [
+        (RESTED, "limit buy: rested, cancel confirmed"),
+        (FILLED, "limit buy: filled"),
+        (HELD, "limit buy: held"),
+        (PARKED, "limit buy: parked"),
+        (DECLINED, "limit buy: declined"),
+        (skipped("settled cash short"), "limit buy: skipped, settled cash short"),
+    ],
+)
+def test_step_line_names_the_step_and_its_outcome(outcome: str, expected: str) -> None:
+    assert step_line("limit buy", outcome) == expected
+
+
+class StatusError(Exception):
+    def __init__(self, status: object) -> None:
+        super().__init__(MESSAGE)
+        self.status = status
+
+
+@pytest.mark.parametrize(
+    ("exc", "expected"),
+    [
+        (refused({"price": ["Off."]}), "rejected, RequestRefusedError, status 400"),
+        (StatusError(503), "rejected, StatusError, status 503"),
+        (StatusError(True), "rejected, StatusError, no status"),
+        (StatusError("400"), "rejected, StatusError, no status"),
+        (
+            RequestTimeoutError(method="POST", url=ORDERS_URL),
+            "rejected, RequestTimeoutError, no status",
+        ),
+        (ValueError(MESSAGE), "rejected, ValueError, no status"),
+    ],
+    ids=["int-status", "other-int-status", "bool-status", "text-status", "no-answer", "no-status"],
+)
+def test_rejected_gives_class_and_status_by_the_report_rule(
+    exc: BaseException, expected: str
+) -> None:
+    outcome = rejected(exc)
+
+    assert outcome == expected
+    assert MESSAGE not in outcome
+
+
+def test_stop_lines_give_cause_reason_and_the_lists_by_step_name() -> None:
+    lines = stop_lines(
+        "stop-limit buy",
+        "RequestRefusedError, status 400",
+        reason="reason: non_field_errors: Invalid limit order.",
+        still_open=["limit buy", "limit sell"],
+        unfinished=["penny round trip"],
+    )
+
+    assert lines == [
+        "stopped at stop-limit buy: RequestRefusedError, status 400",
+        "reason: non_field_errors: Invalid limit order.",
+        "still open: limit buy, limit sell",
+        "round trip unfinished: penny round trip",
+    ]
+
+
+def test_stop_lines_without_reason_or_lists_is_one_line() -> None:
+    lines = stop_lines("limit buy", "filled", reason=None, still_open=[], unfinished=[])
+
+    assert lines == ["stopped at limit buy: filled"]
+
+
+@pytest.mark.parametrize(
+    ("still_open", "unfinished", "expected"),
+    [
+        (["limit buy"], ["fractional round trip"], ["still open: limit buy", "round trip unfinished: fractional round trip"]),
+        (["limit buy", "R-7 XSP buy limit"], [], ["still open: limit buy, R-7 XSP buy limit"]),
+        ([], ["penny round trip"], ["round trip unfinished: penny round trip"]),
+        ([], [], []),
+    ],
+    ids=["both", "open-only", "unfinished-only", "neither"],
+)  # fmt: skip
+def test_closing_lines_list_only_what_is_left(
+    still_open: list[str], unfinished: list[str], expected: list[str]
+) -> None:
+    assert closing_lines(still_open, unfinished) == expected

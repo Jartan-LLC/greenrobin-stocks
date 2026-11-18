@@ -1,0 +1,270 @@
+"""Everything the final-gate tool prints: step lines, the approval screen and the reason line.
+
+A step line holds a step's name and its outcome in the live suite's report terms: kinds,
+exception class names and HTTP statuses. The approval screen and the reason line are the
+only places a request or Robinhood's message appears, and both show the gate account's
+number as ``{id}``. Nothing here reads an exception's own message or a request's headers.
+"""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Final, cast
+
+import httpx2
+
+from greenrobin_stocks import RequestRefusedError
+from tests.integration.report import NO_STATUS
+
+SCREEN_OPEN: Final = "----- approval screen -----"
+SCREEN_CLOSE: Final = "----- end of approval screen -----"
+REASON_PREFIX: Final = "reason: "
+NO_REASON_TEXT: Final = "no reason text"
+ACCOUNT_MASK: Final = "{id}"
+
+RESTED: Final = "rested, cancel confirmed"
+FILLED: Final = "filled"
+HELD: Final = "held"
+PARKED: Final = "parked"
+DECLINED: Final = "declined"
+
+APPROVAL_PROMPT: Final = "type approve to send it; anything else declines it"
+CANCEL_NOTE: Final = "it is cancelled at once after it rests"
+NO_REQUEST_NOTE: Final = "the library is expected to raise before sending: it builds no request"
+
+_SEPARATOR: Final = "; "
+
+
+@dataclass(frozen=True)
+class Screen:
+    """What the approval screen shows beside the request: the step and the gate account.
+
+    Attributes:
+        step: The step's name, as its step line names it.
+        account_type: The gate account's type, ``cash`` or ``margin``.
+        account_number: The gate account's number, which the screen masks as ``{id}``.
+        most_cost: The most the buy can cost, or ``None`` for a sell.
+        cancel_at_once: Whether the order is cancelled at once after it rests.
+    """
+
+    step: str
+    account_type: str
+    account_number: str
+    most_cost: Decimal | None
+    cancel_at_once: bool
+
+
+@dataclass(frozen=True)
+class OrderCall:
+    """An order method call shown in place of a request, for #90's check.
+
+    Attributes:
+        method: The ``Client`` method's name.
+        pair: The crypto pair it is called with.
+        quantity: The quantity it is called with.
+        limit_price: The limit price it is called with.
+    """
+
+    method: str
+    pair: str
+    quantity: Decimal
+    limit_price: Decimal
+
+
+def mask_account(text: str, account_number: str) -> str:
+    """Show the gate account's number as ``{id}``.
+
+    Args:
+        text: The text to mask.
+        account_number: The gate account's number.
+
+    Returns:
+        ``text`` with every occurrence of the number replaced by ``{id}``, nothing else
+        changed; unchanged when the number is empty.
+    """
+    if not account_number:
+        return text
+    return text.replace(account_number, ACCOUNT_MASK)
+
+
+def step_line(name: str, outcome: str) -> str:
+    """Word a step's line.
+
+    Args:
+        name: The step's name.
+        outcome: The step's outcome, one of this module's outcome words or builders.
+
+    Returns:
+        ``<name>: <outcome>``.
+    """
+    return f"{name}: {outcome}"
+
+
+def skipped(reason: str) -> str:
+    """Word the outcome of a step the tool skipped.
+
+    Args:
+        reason: Why, by kind, such as ``settled cash short``.
+
+    Returns:
+        ``skipped, <reason>``.
+    """
+    return f"skipped, {reason}"
+
+
+def rejected(exc: BaseException) -> str:
+    """Word the outcome of an order call that raised, by class and status only.
+
+    Args:
+        exc: What the call raised.
+
+    Returns:
+        ``rejected, <class name>, status <n>`` when ``exc.status`` is an ``int`` (not a
+        ``bool``), else ``rejected, <class name>, no status``.
+    """
+    status = getattr(exc, "status", None)
+    shown = (
+        f"status {status}"
+        if isinstance(status, int) and not isinstance(status, bool)
+        else NO_STATUS
+    )
+    return f"rejected, {type(exc).__name__}, {shown}"
+
+
+def reason_text(body: object) -> str:
+    """Read Robinhood's reason from a refusal's body, on one line.
+
+    Args:
+        body: The refusal's body: decoded JSON, text, or ``""`` when empty.
+
+    Returns:
+        For a mapping, ``<key>: <text>`` for each key whose value is text or a list of
+        text, in the body's order; for a list, its text items; for text, itself. Parts
+        and a key's items are joined by a semicolon and a space, and line breaks become
+        spaces. ``no reason text`` when the body holds no text.
+    """
+    if isinstance(body, Mapping):
+        parts = [
+            f"{key}: {text}"
+            for key, value in cast("Mapping[object, object]", body).items()
+            if (text := _text_of(value))
+        ]
+        found = _SEPARATOR.join(parts)
+    else:
+        found = _text_of(body)
+    return " ".join(found.splitlines()) if found else NO_REASON_TEXT
+
+
+def _text_of(value: object) -> str:
+    if isinstance(value, str):
+        return value if value.strip() else ""
+    if isinstance(value, list):
+        items = cast("list[object]", value)
+        return _SEPARATOR.join(item for item in items if isinstance(item, str) and item.strip())
+    return ""
+
+
+def reason_line(exc: BaseException, account_number: str) -> str | None:
+    """Give the reason line that follows a rejection's step line, when Robinhood answered.
+
+    Args:
+        exc: What the order call raised.
+        account_number: The gate account's number, masked as ``{id}``.
+
+    Returns:
+        ``reason: <reason text>`` for a ``RequestRefusedError``, read from its body and
+        never from its message; ``None`` for anything else.
+    """
+    if not isinstance(exc, RequestRefusedError):
+        return None
+    return REASON_PREFIX + mask_account(reason_text(exc.body), account_number)
+
+
+def request_screen(request: httpx2.Request, screen: Screen) -> list[str]:
+    """Build the approval screen for an order request, as it will be sent.
+
+    Args:
+        request: The request the gate holds; its headers are never shown.
+        screen: The step and the gate account.
+
+    Returns:
+        The screen's lines, opening and closing with the fixed lines: the method, the URL
+        and the body as sent, with the gate account's number as ``{id}``.
+    """
+    masked_url = mask_account(str(request.url), screen.account_number)
+    masked_body = mask_account(request.content.decode("utf-8"), screen.account_number)
+    return _screen_lines(
+        screen, [f"request: {request.method} {masked_url}", f"body: {masked_body}"]
+    )
+
+
+def call_screen(call: OrderCall, screen: Screen) -> list[str]:
+    """Build the approval screen for #90's call, for which the library builds no request.
+
+    Args:
+        call: The order method and its arguments.
+        screen: The step and the gate account.
+
+    Returns:
+        The screen's lines, opening and closing with the fixed lines.
+    """
+    shown = (
+        f"call: {call.method}({call.pair}, quantity {call.quantity:f}, "
+        f"limit price {call.limit_price:f})"
+    )
+    return _screen_lines(screen, [shown, NO_REQUEST_NOTE])
+
+
+def _screen_lines(screen: Screen, shown: list[str]) -> list[str]:
+    lines = [SCREEN_OPEN, f"step: {screen.step}", f"account type: {screen.account_type}", *shown]
+    if screen.most_cost is not None:
+        lines.append(f"most it can cost: {screen.most_cost:f}")
+    if screen.cancel_at_once:
+        lines.append(CANCEL_NOTE)
+    return [*lines, APPROVAL_PROMPT, SCREEN_CLOSE]
+
+
+def stop_lines(
+    step: str,
+    cause: str,
+    *,
+    reason: str | None,
+    still_open: Sequence[str],
+    unfinished: Sequence[str],
+) -> list[str]:
+    """Word a stop: where and why, then what is left, by step name only.
+
+    Args:
+        step: The step that stopped the run.
+        cause: An exception class name and status, or the unexpected state's kind.
+        reason: The reason line, when Robinhood answered.
+        still_open: The steps whose orders may still be open.
+        unfinished: The round trips whose bought quantity isn't sold.
+
+    Returns:
+        ``stopped at <step>: <cause>``, the reason line when there is one, then the
+        closing lines.
+    """
+    lines = [f"stopped at {step}: {cause}"]
+    if reason is not None:
+        lines.append(reason)
+    return [*lines, *closing_lines(still_open, unfinished)]
+
+
+def closing_lines(still_open: Sequence[str], unfinished: Sequence[str]) -> list[str]:
+    """List what a run leaves for the owner to unwind, by step name only.
+
+    Args:
+        still_open: The steps whose orders may still be open.
+        unfinished: The round trips whose bought quantity isn't sold.
+
+    Returns:
+        ``still open: <steps>`` and ``round trip unfinished: <steps>``, each only when it
+        has a step.
+    """
+    lines: list[str] = []
+    if still_open:
+        lines.append(f"still open: {', '.join(still_open)}")
+    if unfinished:
+        lines.append(f"round trip unfinished: {', '.join(unfinished)}")
+    return lines
