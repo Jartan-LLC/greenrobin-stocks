@@ -1,0 +1,76 @@
+<!-- markdownlint-disable-next-line MD041 -->
+## Install
+
+greenrobin-stocks is on PyPI and requires Python 3.11 or later:
+
+```console
+pip install greenrobin-stocks
+```
+
+## A first program on Client
+
+The program below takes four steps, in order:
+
+1. It configures logging, so you see the library's messages: progress, errors, and a request
+   to approve the login in the Robinhood app. The library logs on the `greenrobin_stocks`
+   logger; [Logging](project:logging.md) lists its records.
+2. It builds a `Client` and logs in with your Robinhood username and password. If Robinhood
+   asks to verify the login, approve it in the app, or enter the code it sends by SMS or
+   email; [Logging in](project:authentication.md#logging-in) describes each. The client keeps
+   the session in a file and reuses it on the next login, as
+   [The session file](project:authentication.md#the-session-file) says.
+3. It reads the latest price of one stock.
+4. It places a limit order to buy one share and prints the order's id and state. The order is
+   real: it is placed in your account and buys the share if it fills. Optional arguments,
+   such as `time_in_force`, are keyword-only.
+
+```python
+import logging
+
+import greenrobin_stocks
+
+logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
+logging.getLogger("greenrobin_stocks").setLevel(logging.INFO)
+
+rh = greenrobin_stocks.Client()
+rh.login("username", "password")
+
+print(rh.get_latest_price("AAPL"))
+
+order = rh.order_buy_limit("AAPL", 1, "150.00", time_in_force="gfd")
+print(order.id, order.state)
+```
+
+## The same program on AsyncClient
+
+`AsyncClient` has the same methods, with the same names and arguments, as coroutines: await
+each call inside a coroutine and run it with `asyncio.run`. Used with `async with`, the client
+closes its connections when the block ends.
+
+```python
+import asyncio
+import logging
+
+import greenrobin_stocks
+
+
+async def main() -> None:
+    async with greenrobin_stocks.AsyncClient() as rh:
+        await rh.login("username", "password")
+        print(await rh.get_latest_price("AAPL"))
+        order = await rh.order_buy_limit("AAPL", 1, "150.00", time_in_force="gfd")
+        print(order.id, order.state)
+
+
+logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
+logging.getLogger("greenrobin_stocks").setLevel(logging.INFO)
+asyncio.run(main())
+```
+
+## Next steps
+
+- [Authentication](project:authentication.md): logging in without approval, stored sessions
+  and keeping a session alive.
+- [Migrating from robin_stocks 3.4.0](project:migrating.md): for robin_stocks users, the
+  changes to make to an existing program.
+- [Reference](project:reference.md): every method of `Client` and `AsyncClient`.

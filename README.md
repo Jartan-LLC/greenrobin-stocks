@@ -22,30 +22,56 @@ greenrobin-stocks began as a fork of [robin_stocks](https://github.com/jmfernand
 
 ## Installation
 
-Install greenrobin-stocks from the private `greenseed` index, as
-[Getting started](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/getting-started.md) describes. Never run a bare
-`pip install greenrobin-stocks`: the name is unregistered on public PyPI.
+```console
+pip install greenrobin-stocks
+```
 
-Requires Python 3.13 or later.
+Requires Python 3.11 or later.
+[Getting started](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/getting-started.md)
+walks through a first program.
 
-## Usage
+## Quick start
+
+The program below logs in, prints a stock's latest price and places a limit order. The order is
+real: it buys one share in your account if it fills.
 
 ```python
 import logging
 
-import greenrobin_stocks as rh
+import greenrobin_stocks
 
 # Show the library's messages, such as a request to approve the login in the app.
 logging.basicConfig(level=logging.INFO)
 
-# Saves the session to ~/.tokens/robinhood.session.json and reuses it on the next login.
+rh = greenrobin_stocks.Client()
 rh.login("username", "password")
 
 print(rh.get_latest_price("AAPL"))
 
 # Places a real order. Optional arguments are keyword-only.
-order = rh.order_buy_limit("AAPL", 1, 150.00, time_in_force="gfd")
-print(order["id"], order["state"])
+order = rh.order_buy_limit("AAPL", 1, "150.00", time_in_force="gfd")
+print(order.id, order.state)
+```
+
+The same calls on an `AsyncClient` are coroutines, awaited:
+
+```python
+import asyncio
+import logging
+
+import greenrobin_stocks
+
+
+async def main() -> None:
+    async with greenrobin_stocks.AsyncClient() as rh:
+        await rh.login("username", "password")
+        print(await rh.get_latest_price("AAPL"))
+        order = await rh.order_buy_limit("AAPL", 1, "150.00", time_in_force="gfd")
+        print(order.id, order.state)
+
+
+logging.basicConfig(level=logging.INFO)
+asyncio.run(main())
 ```
 
 ## Documentation

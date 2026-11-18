@@ -1,0 +1,162 @@
+"""Run every Python block of the README and of each canonical docs page against mocked replies.
+
+A runnable block is a fenced block whose info string's first word is ``python``, in
+``README.md`` or in a page under ``tests/examples/pages/``. Each one is a test named
+``<path>-block-<N>``, ``N`` its ordinal among its file's runnable blocks, and runs as
+written in a fresh namespace. Its replies come from ``tests.examples.replies.<module>``'s
+``REPLIES[N]``, when there is one. The files are found from this file's location, so the
+same tests run in the checkout and in the unpacked sdist.
+"""
+
+import asyncio
+import importlib
+import logging
+import os
+import re
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
+from typing import cast
+
+import pytest
+
+from tests.conftest import HttpMock
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PAGES = "tests/examples/pages"
+REPLIES_PACKAGE = "tests.examples.replies"
+LIBRARY_LOGGER = "greenrobin_stocks"
+
+Registration = Callable[[HttpMock], None]
+
+_OPENING_FENCE = re.compile(r"^( *)(`{3,}|~{3,})(.*)$")
+
+
+@dataclass(frozen=True)
+class Block:
+    """One runnable block: its file's path from the project root, its ordinal and its body."""
+
+    path: str
+    number: int
+    text: str
+
+    @property
+    def test_id(self) -> str:
+        """The block's test id, ``<path>-block-<N>``."""
+        return f"{self.path}-block-{self.number}"
+
+    @property
+    def filename(self) -> str:
+        """The file name the block is compiled under, so a traceback names file and block."""
+        return f"<{self.path} block {self.number}>"
+
+
+def _closes(line: str, run: str) -> bool:
+    stripped = line.strip()
+    return len(stripped) >= len(run) and stripped == run[0] * len(stripped)
+
+
+def _dedent(line: str, indent: int) -> str:
+    leading = len(line) - len(line.lstrip(" "))
+    return line[min(indent, leading) :]
+
+
+def python_blocks(markdown: str) -> list[str]:
+    """Return the body of every runnable block in ``markdown``, in file order."""
+    lines = markdown.splitlines()
+    blocks: list[str] = []
+    index = 0
+    while index < len(lines):
+        opening = _OPENING_FENCE.match(lines[index])
+        index += 1
+        if opening is None:
+            continue
+        indent, run, info = len(opening[1]), opening[2], opening[3]
+        if run[0] == "`" and "`" in info:
+            continue
+        body: list[str] = []
+        while index < len(lines) and not _closes(lines[index], run):
+            body.append(_dedent(lines[index], indent) + "\n")
+            index += 1
+        index += 1
+        words = info.split()
+        if words and words[0] == "python":
+            blocks.append("".join(body))
+    return blocks
+
+
+def collect(root: Path) -> list[Block]:
+    """Every runnable block under ``root``: ``README.md``'s, then each page's in sorted order."""
+    files = [root / "README.md", *sorted((root / PAGES).glob("*.md"))]
+    blocks: list[Block] = []
+    for file in files:
+        if not file.is_file():
+            continue
+        path = file.relative_to(root).as_posix()
+        texts = python_blocks(file.read_text(encoding="utf-8"))
+        blocks.extend(Block(path, number, text) for number, text in enumerate(texts, start=1))
+    return blocks
+
+
+def replies_module(path: str) -> str:
+    """The dotted name of the module holding the replies for the file at ``path``."""
+    stem = "readme" if path == "README.md" else PurePosixPath(path).stem.replace("-", "_")
+    return f"{REPLIES_PACKAGE}.{stem}"
+
+
+def replies_for(module: str, number: int) -> Registration | None:
+    """Block ``number``'s registration in ``module``, or None if the module or key is absent."""
+    try:
+        replies = importlib.import_module(module)
+    except ModuleNotFoundError as error:
+        if error.name != module:
+            raise
+        return None
+    return cast("Mapping[int, Registration]", replies.REPLIES).get(number)
+
+
+def _restore_handlers(logger: logging.Logger, saved: list[logging.Handler]) -> None:
+    for handler in logger.handlers:
+        if handler not in saved:
+            handler.close()
+    logger.handlers[:] = saved
+
+
+def run_block(block: Block, http: HttpMock) -> None:
+    """Register the block's replies on ``http``, run it, then put back the state it changed."""
+    root = logging.getLogger()
+    library = logging.getLogger(LIBRARY_LOGGER)
+    root_handlers, root_level = list(root.handlers), root.level
+    library_handlers = list(library.handlers)
+    library_level, library_propagate, library_disabled = (
+        library.level,
+        library.propagate,
+        library.disabled,
+    )
+    disable = logging.root.manager.disable
+    try:
+        registration = replies_for(replies_module(block.path), block.number)
+        if registration is not None:
+            registration(http)
+        code = compile(block.text, block.filename, "exec")
+        exec(code, {"__name__": "__main__"})  # noqa: S102 -- runs a published example exactly as written
+    finally:
+        _restore_handlers(root, root_handlers)
+        _restore_handlers(library, library_handlers)
+        root.setLevel(root_level)
+        library.setLevel(library_level)
+        library.propagate = library_propagate
+        library.disabled = library_disabled
+        logging.disable(disable)
+        asyncio.set_event_loop(None)
+
+
+BLOCKS = collect(PROJECT_ROOT)
+
+
+@pytest.mark.parametrize("block", BLOCKS, ids=[block.test_id for block in BLOCKS])
+def test_example(block: Block, http: HttpMock, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Windows' Path.home() reads USERPROFILE, not the HOME the root conftest points at a
+    # temporary directory, and a block that logs in writes its session file there.
+    monkeypatch.setenv("USERPROFILE", os.environ["HOME"])
+    run_block(block, http)
