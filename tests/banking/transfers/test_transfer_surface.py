@@ -23,15 +23,26 @@ from tests.convention import assert_follows_convention
 pytestmark = pytest.mark.unit
 
 CLASSES = [Client, AsyncClient]
-SIGNATURES = {
+# Each method's positional parameters, its keyword-only ones (AC-005-1) and its return.
+SIGNATURES: dict[str, tuple[list[str], list[str], object]] = {
     "deposit_funds_to_robinhood_account": (
         ["ach_relationship", "amount"],
+        ["account_number"],
         BankTransfer | None,
     ),
-    "withdraw_funds_to_bank_account": (["ach_relationship", "amount"], BankTransfer | None),
-    "unlink_bank_account": (["bank_id"], BankAccount | None),
+    "withdraw_funds_to_bank_account": (
+        ["ach_relationship", "amount"],
+        ["account_number"],
+        BankTransfer | None,
+    ),
+    "unlink_bank_account": (["bank_id"], [], BankAccount | None),
 }
-ANNOTATIONS = {"ach_relationship": str, "amount": Decimal | str | int, "bank_id": str}
+ANNOTATIONS = {
+    "ach_relationship": str,
+    "amount": Decimal | str | int,
+    "bank_id": str,
+    "account_number": str | None,
+}
 
 TRANSFER_PHRASES = [
     "moves real money",
@@ -76,15 +87,18 @@ def test_the_misspelt_withdrawal_name_raises_the_removed_name_error_from_the_pac
 @pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
 def test_each_method_takes_its_positional_arguments_and_declares_its_return(cls: type, name: str):
     method = getattr(cls, name)
-    parameters, returns = SIGNATURES[name]
+    positional, keyword_only, returns = SIGNATURES[name]
 
     signature = inspect.signature(method)
-    assert list(signature.parameters) == ["self", *parameters]
-    for parameter in list(signature.parameters.values())[1:]:
-        assert parameter.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
-        assert parameter.default is inspect.Parameter.empty
+    assert list(signature.parameters) == ["self", *positional, *keyword_only]
+    for p in positional:
+        assert signature.parameters[p].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+        assert signature.parameters[p].default is inspect.Parameter.empty
+    for p in keyword_only:
+        assert signature.parameters[p].kind is inspect.Parameter.KEYWORD_ONLY
+        assert signature.parameters[p].default is None
     hints = typing.get_type_hints(method)
-    assert hints == {**{p: ANNOTATIONS[p] for p in parameters}, "return": returns}
+    assert hints == {**{p: ANNOTATIONS[p] for p in [*positional, *keyword_only]}, "return": returns}
     assert inspect.iscoroutinefunction(method) is (cls is AsyncClient)
     assert_follows_convention(method)
 

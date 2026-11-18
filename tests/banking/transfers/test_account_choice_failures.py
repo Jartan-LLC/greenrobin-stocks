@@ -1,0 +1,247 @@
+"""Scope 1's amount and failure cases again, with an account number given (ST-005 AC-005-5).
+
+With the listed individual account's number, an accepted amount is sent after the listing,
+a refused one sends nothing, not even the listing, and a POST that fails raises Scope 1's
+exception after exactly one POST, the timeout with its warning. A listing that fails raises
+the request path's own exception, without the transfer warning, and nothing is POSTed.
+"""
+
+import decimal
+import re
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    ConnectionFailedError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+)
+from greenrobin_stocks._banking._transfers.routines import TIMEOUT_DETAIL
+from tests.banking.transfers.listing import (
+    INDIVIDUAL_NUMBER,
+    LISTING_GET,
+    register_listing,
+    requests_sent,
+    transfer_with_account,
+)
+from tests.banking.transfers.support import (
+    PLACES_MESSAGE,
+    RELATIONSHIP_URL,
+    TRANSFER_NAMES,
+    TRANSFERS_URL,
+    ZERO_MESSAGE,
+    assert_no_banking_record,
+    form,
+    transfer_reply,
+    watch_logs,
+)
+from tests.banking.transfers.test_transfer_checks import NOT_POSITIVE, TOO_PRECISE
+from tests.banking.transfers.test_transfer_failures import assert_not_sent_again
+from tests.banking.transfers.test_transfer_requests import ACCEPTED
+from tests.conftest import HttpMock
+from tests.harness import HarnessRun
+
+pytestmark = pytest.mark.unit
+
+POST = ("POST", TRANSFERS_URL)
+
+
+def send(client: Client, name: str, amount: object = "100") -> object:
+    """The transfer ``name`` with the listed individual account's number."""
+    return transfer_with_account(client, name, RELATIONSHIP_URL, amount, INDIVIDUAL_NUMBER)
+
+
+# AC-002-1: accepted amounts, sent after the listing
+
+
+@pytest.mark.parametrize(("amount", "expected"), ACCEPTED, ids=[e for _, e in ACCEPTED])
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_an_accepted_amount_is_sent_as_its_plain_string_after_the_listing(
+    client: Client, http: HttpMock, name: str, amount: object, expected: str
+):
+    register_listing(http)
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    send(client, name, amount)
+
+    assert requests_sent(http) == [LISTING_GET, POST]
+    body = form(http.calls[1])
+    assert (body["amount"], body["account_id"]) == (expected, INDIVIDUAL_NUMBER)
+
+
+# AC-002-2 to 5: refused amounts send nothing, not even the listing
+
+
+@pytest.mark.parametrize(
+    ("amount", "error", "message"),
+    [
+        (100.0, TypeError, r"^amount "),
+        (True, TypeError, r"^amount "),
+        ("abc", ValueError, r"^amount must be a finite decimal number"),
+        ("NaN", ValueError, r"^amount must be a finite decimal number"),
+        *((a, ValueError, f"^{re.escape(ZERO_MESSAGE)}$") for a in NOT_POSITIVE),
+        *((a, ValueError, f"^{re.escape(PLACES_MESSAGE)}$") for a in TOO_PRECISE),
+    ],
+    ids=repr,
+)
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_refused_amount_sends_nothing_with_an_account_given(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    name: str,
+    amount: object,
+    error: type[Exception],
+    message: str,
+):
+    register_listing(http)
+
+    with pytest.raises(error, match=message):
+        send(client, name, amount)
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("amount", TOO_PRECISE + NOT_POSITIVE, ids=repr)
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_the_amount_checks_answer_the_same_under_a_small_caller_context_with_an_account(
+    client: Client, http: HttpMock, name: str, amount: object
+):
+    caller = decimal.Context(prec=3, rounding=decimal.ROUND_UP, traps=[decimal.Inexact])
+    caller.traps[decimal.InvalidOperation] = False
+    expected = (PLACES_MESSAGE,) if amount in TOO_PRECISE else (ZERO_MESSAGE,)
+
+    with decimal.localcontext(caller), pytest.raises(ValueError) as raised:  # noqa: PT011
+        send(client, name, amount)
+
+    assert raised.value.args == expected
+    assert http.calls == []
+
+
+# AC-004-1 to 3d: a failed POST raises after exactly one POST, after the listing
+
+POST_FAILURES = [
+    ("400", {"status": 400, "json": {"detail": "synthetic refusal"}}, RequestRefusedError),
+    ("403", {"status": 403, "json": {"detail": "synthetic refusal"}}, RequestRefusedError),
+    ("500", {"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError),
+    (
+        "503",
+        {"status": 503, "json": {"detail": "synthetic"}, "headers": {"Retry-After": "1"}},
+        RequestRefusedError,
+    ),
+    (
+        "429",
+        {"status": 429, "json": {"detail": "synthetic"}, "headers": {"Retry-After": "1"}},
+        RequestRefusedError,
+    ),
+    ("dropped", {"body": httpx2.RemoteProtocolError("synthetic")}, ConnectionFailedError),
+    ("text-201", {"status": 201, "body": "not json"}, UnexpectedResponseError),
+    ("list-201", {"status": 201, "json": [1]}, UnreadableFieldError),
+]
+
+
+@pytest.mark.parametrize(
+    ("reply", "error"), [(r, e) for _, r, e in POST_FAILURES], ids=[i for i, _, _ in POST_FAILURES]
+)
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_failed_post_raises_after_the_listing_and_one_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    harness_run: HarnessRun,
+    caplog: pytest.LogCaptureFixture,
+    name: str,
+    reply: dict[str, object],
+    error: type[Exception],
+):
+    watch_logs(caplog)
+    register_listing(http)
+    http.post(TRANSFERS_URL, **reply)
+
+    with pytest.raises(error) as raised:
+        send(client, name)
+
+    if isinstance(raised.value, RequestRefusedError):
+        assert raised.value.status == reply["status"]
+        assert raised.value.body == reply["json"]
+    assert TIMEOUT_DETAIL not in str(raised.value)
+    assert harness_run.clock.waits == []
+    assert requests_sent(http) == [LISTING_GET, POST]
+    assert_no_banking_record(caplog)
+    assert_not_sent_again(client, http)
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_timed_out_post_raises_the_warning_after_the_listing_and_one_post(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str
+):
+    watch_logs(caplog)
+    register_listing(http)
+    http.post(TRANSFERS_URL, body=httpx2.ReadTimeout("synthetic timeout"))
+
+    with pytest.raises(RequestTimeoutError) as raised:
+        send(client, name)
+
+    error = raised.value
+    assert (error.method, error.url, error.status, error.body) == (
+        "POST",
+        TRANSFERS_URL,
+        None,
+        None,
+    )
+    assert str(error) == f"Timed out: POST {TRANSFERS_URL}: {TIMEOUT_DETAIL}"
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    assert requests_sent(http) == [LISTING_GET, POST]
+    assert_no_banking_record(caplog)
+    assert_not_sent_again(client, http)
+
+
+# D-2: a listing that fails raises the request path's own exception, and nothing is POSTed
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_listing_answered_500_raises_unchanged_and_nothing_is_posted(
+    client: Client, http: HttpMock, name: str
+):
+    register_listing(http, status=500, json={"detail": "synthetic"})
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    with pytest.raises(RequestRefusedError) as raised:
+        send(client, name)
+
+    assert (raised.value.status, raised.value.method) == (500, "GET")
+    assert TIMEOUT_DETAIL not in str(raised.value)
+    assert requests_sent(http) == [LISTING_GET]
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_timed_out_listing_raises_without_the_transfer_warning_and_nothing_is_posted(
+    client: Client, http: HttpMock, name: str
+):
+    register_listing(http, body=httpx2.ReadTimeout("synthetic timeout"))
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    with pytest.raises(RequestTimeoutError) as raised:
+        send(client, name)
+
+    assert raised.value.method == "GET"
+    assert TIMEOUT_DETAIL not in str(raised.value)
+    assert "transfer" not in str(raised.value)
+    assert requests_sent(http) == [LISTING_GET]
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_dropped_listing_raises_unchanged_and_nothing_is_posted(
+    client: Client, http: HttpMock, name: str
+):
+    register_listing(http, body=httpx2.RemoteProtocolError("synthetic"))
+    http.post(TRANSFERS_URL, json=transfer_reply())
+
+    with pytest.raises(ConnectionFailedError) as raised:
+        send(client, name)
+
+    assert raised.value.method == "GET"
+    assert requests_sent(http) == [LISTING_GET]

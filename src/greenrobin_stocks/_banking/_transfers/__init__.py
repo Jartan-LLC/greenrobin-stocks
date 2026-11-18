@@ -23,7 +23,11 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def deposit_funds_to_robinhood_account(
-        self, ach_relationship: str, amount: Decimal | str | int
+        self,
+        ach_relationship: str,
+        amount: Decimal | str | int,
+        *,
+        account_number: str | None = None,
     ) -> BankTransfer | None:
         """Deposit money from a linked bank account into the brokerage account.
 
@@ -40,6 +44,12 @@ class SyncMethods(SyncCore):
             amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
                 zero and with at most two decimal places as written. It is sent as
                 written and never rounded; ``"10.500"`` is refused.
+            account_number: The brokerage account the money goes into, its
+                ``Account.account_number``. Omitted or ``None``, the transfer acts on the
+                account the bank relationship is linked to, as in 3.4.16. Given, the call
+                reads the account listing first, and refuses an IRA, an account whose type
+                Robinhood didn't send and a number the listing doesn't hold before the
+                transfer is sent; the number then goes into the request as ``account_id``.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -47,23 +57,37 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``ach_relationship`` isn't a ``str``, or ``amount`` is a ``float``,
-                a ``bool`` or another type the amount can't be; nothing is sent.
-            ValueError: ``ach_relationship`` isn't a linked bank account's ``url``, or
+            TypeError: ``ach_relationship`` or ``account_number`` isn't a ``str``, or
+                ``amount`` is a ``float``, a ``bool`` or another type the amount can't be;
+                nothing is sent.
+            ValueError: ``ach_relationship`` isn't a linked bank account's ``url``,
                 ``amount`` isn't a finite number greater than zero with at most two
-                decimal places; nothing is sent.
+                decimal places, or ``account_number`` is empty or holds anything but
+                ASCII letters and digits; nothing is sent. Or ``account_number`` names an
+                IRA, an account whose type Robinhood didn't send or a number the listing
+                doesn't hold; only the listing was read.
             RequestTimeoutError: Robinhood didn't answer in time; its message says the
                 transfer may have been made.
             RequestFailedError: The request failed otherwise: its kind, such as
                 ``RequestRefusedError`` for an error status, ``ConnectionFailedError`` or
-                ``UnexpectedResponseError`` for a body that can't be read, says how.
+                ``UnexpectedResponseError`` for a body that can't be read, says how. A
+                failure of the account listing's read, a timeout included, raises before
+                any money moves.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
-        return self._run(transfer(self._state, ach_relationship, amount, "deposit"))
+        return self._run(
+            transfer(
+                self._state, ach_relationship, amount, "deposit", account_number=account_number
+            )
+        )
 
     @requires_login
     def withdraw_funds_to_bank_account(
-        self, ach_relationship: str, amount: Decimal | str | int
+        self,
+        ach_relationship: str,
+        amount: Decimal | str | int,
+        *,
+        account_number: str | None = None,
     ) -> BankTransfer | None:
         """Withdraw money from the brokerage account to a linked bank account.
 
@@ -80,6 +104,12 @@ class SyncMethods(SyncCore):
             amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
                 zero and with at most two decimal places as written. It is sent as
                 written and never rounded; ``"10.500"`` is refused.
+            account_number: The brokerage account the money comes from, its
+                ``Account.account_number``. Omitted or ``None``, the transfer acts on the
+                account the bank relationship is linked to, as in 3.4.16. Given, the call
+                reads the account listing first, and refuses an IRA, an account whose type
+                Robinhood didn't send and a number the listing doesn't hold before the
+                transfer is sent; the number then goes into the request as ``account_id``.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -87,19 +117,29 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``ach_relationship`` isn't a ``str``, or ``amount`` is a ``float``,
-                a ``bool`` or another type the amount can't be; nothing is sent.
-            ValueError: ``ach_relationship`` isn't a linked bank account's ``url``, or
+            TypeError: ``ach_relationship`` or ``account_number`` isn't a ``str``, or
+                ``amount`` is a ``float``, a ``bool`` or another type the amount can't be;
+                nothing is sent.
+            ValueError: ``ach_relationship`` isn't a linked bank account's ``url``,
                 ``amount`` isn't a finite number greater than zero with at most two
-                decimal places; nothing is sent.
+                decimal places, or ``account_number`` is empty or holds anything but
+                ASCII letters and digits; nothing is sent. Or ``account_number`` names an
+                IRA, an account whose type Robinhood didn't send or a number the listing
+                doesn't hold; only the listing was read.
             RequestTimeoutError: Robinhood didn't answer in time; its message says the
                 transfer may have been made.
             RequestFailedError: The request failed otherwise: its kind, such as
                 ``RequestRefusedError`` for an error status, ``ConnectionFailedError`` or
-                ``UnexpectedResponseError`` for a body that can't be read, says how.
+                ``UnexpectedResponseError`` for a body that can't be read, says how. A
+                failure of the account listing's read, a timeout included, raises before
+                any money moves.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
-        return self._run(transfer(self._state, ach_relationship, amount, "withdraw"))
+        return self._run(
+            transfer(
+                self._state, ach_relationship, amount, "withdraw", account_number=account_number
+            )
+        )
 
     @requires_login
     def unlink_bank_account(self, bank_id: str) -> BankAccount | None:
@@ -132,7 +172,11 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def deposit_funds_to_robinhood_account(
-        self, ach_relationship: str, amount: Decimal | str | int
+        self,
+        ach_relationship: str,
+        amount: Decimal | str | int,
+        *,
+        account_number: str | None = None,
     ) -> BankTransfer | None:
         """Deposit money from a linked bank account into the brokerage account.
 
@@ -149,6 +193,12 @@ class AsyncMethods(AsyncCore):
             amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
                 zero and with at most two decimal places as written. It is sent as
                 written and never rounded; ``"10.500"`` is refused.
+            account_number: The brokerage account the money goes into, its
+                ``Account.account_number``. Omitted or ``None``, the transfer acts on the
+                account the bank relationship is linked to, as in 3.4.16. Given, the call
+                reads the account listing first, and refuses an IRA, an account whose type
+                Robinhood didn't send and a number the listing doesn't hold before the
+                transfer is sent; the number then goes into the request as ``account_id``.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -156,23 +206,37 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``ach_relationship`` isn't a ``str``, or ``amount`` is a ``float``,
-                a ``bool`` or another type the amount can't be; nothing is sent.
-            ValueError: ``ach_relationship`` isn't a linked bank account's ``url``, or
+            TypeError: ``ach_relationship`` or ``account_number`` isn't a ``str``, or
+                ``amount`` is a ``float``, a ``bool`` or another type the amount can't be;
+                nothing is sent.
+            ValueError: ``ach_relationship`` isn't a linked bank account's ``url``,
                 ``amount`` isn't a finite number greater than zero with at most two
-                decimal places; nothing is sent.
+                decimal places, or ``account_number`` is empty or holds anything but
+                ASCII letters and digits; nothing is sent. Or ``account_number`` names an
+                IRA, an account whose type Robinhood didn't send or a number the listing
+                doesn't hold; only the listing was read.
             RequestTimeoutError: Robinhood didn't answer in time; its message says the
                 transfer may have been made.
             RequestFailedError: The request failed otherwise: its kind, such as
                 ``RequestRefusedError`` for an error status, ``ConnectionFailedError`` or
-                ``UnexpectedResponseError`` for a body that can't be read, says how.
+                ``UnexpectedResponseError`` for a body that can't be read, says how. A
+                failure of the account listing's read, a timeout included, raises before
+                any money moves.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
-        return await self._run(transfer(self._state, ach_relationship, amount, "deposit"))
+        return await self._run(
+            transfer(
+                self._state, ach_relationship, amount, "deposit", account_number=account_number
+            )
+        )
 
     @requires_login
     async def withdraw_funds_to_bank_account(
-        self, ach_relationship: str, amount: Decimal | str | int
+        self,
+        ach_relationship: str,
+        amount: Decimal | str | int,
+        *,
+        account_number: str | None = None,
     ) -> BankTransfer | None:
         """Withdraw money from the brokerage account to a linked bank account.
 
@@ -189,6 +253,12 @@ class AsyncMethods(AsyncCore):
             amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
                 zero and with at most two decimal places as written. It is sent as
                 written and never rounded; ``"10.500"`` is refused.
+            account_number: The brokerage account the money comes from, its
+                ``Account.account_number``. Omitted or ``None``, the transfer acts on the
+                account the bank relationship is linked to, as in 3.4.16. Given, the call
+                reads the account listing first, and refuses an IRA, an account whose type
+                Robinhood didn't send and a number the listing doesn't hold before the
+                transfer is sent; the number then goes into the request as ``account_id``.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -196,19 +266,29 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``ach_relationship`` isn't a ``str``, or ``amount`` is a ``float``,
-                a ``bool`` or another type the amount can't be; nothing is sent.
-            ValueError: ``ach_relationship`` isn't a linked bank account's ``url``, or
+            TypeError: ``ach_relationship`` or ``account_number`` isn't a ``str``, or
+                ``amount`` is a ``float``, a ``bool`` or another type the amount can't be;
+                nothing is sent.
+            ValueError: ``ach_relationship`` isn't a linked bank account's ``url``,
                 ``amount`` isn't a finite number greater than zero with at most two
-                decimal places; nothing is sent.
+                decimal places, or ``account_number`` is empty or holds anything but
+                ASCII letters and digits; nothing is sent. Or ``account_number`` names an
+                IRA, an account whose type Robinhood didn't send or a number the listing
+                doesn't hold; only the listing was read.
             RequestTimeoutError: Robinhood didn't answer in time; its message says the
                 transfer may have been made.
             RequestFailedError: The request failed otherwise: its kind, such as
                 ``RequestRefusedError`` for an error status, ``ConnectionFailedError`` or
-                ``UnexpectedResponseError`` for a body that can't be read, says how.
+                ``UnexpectedResponseError`` for a body that can't be read, says how. A
+                failure of the account listing's read, a timeout included, raises before
+                any money moves.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
-        return await self._run(transfer(self._state, ach_relationship, amount, "withdraw"))
+        return await self._run(
+            transfer(
+                self._state, ach_relationship, amount, "withdraw", account_number=account_number
+            )
+        )
 
     @requires_login
     async def unlink_bank_account(self, bank_id: str) -> BankAccount | None:
