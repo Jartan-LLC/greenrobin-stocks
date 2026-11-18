@@ -18,17 +18,25 @@ The slot reaches Robinhood's official Crypto Trading API (#86), which signs each
 with the caller's API key and Ed25519 private key instead of the app session. Its modules:
 ``methods`` (the two mixins: ``set_crypto_api_keys``, ``save_crypto_api_keys`` and
 ``load_crypto_api_keys``), ``keys`` (the checked keys and the per-client holder the
-construction hook registers), ``keyfile`` (the private key file beside the session file)
-and ``errors``.
+construction hook registers), ``keyfile`` (the private key file beside the session file),
+``signed`` and ``errors``.
+
+``signed`` holds LI-002, the routines later scopes' reads and orders send through, in no
+``__all__``: ``OFFICIAL_HOST``, ``signed_request`` and ``signed_pages``, each refusing
+before any effect when the client holds no keys, and raising ``CryptoApiKeysRefusedError``
+on a 401.
 """
 
 from greenrobin_stocks._core import ClientState
-from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysMissingError
+from greenrobin_stocks._crypto_trading_api.errors import (
+    CryptoApiKeysMissingError,
+    CryptoApiKeysRefusedError,
+)
 from greenrobin_stocks._crypto_trading_api.keys import CryptoTradingApiState
 from greenrobin_stocks._crypto_trading_api.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._crypto_trading_api.methods import SyncMethods as SyncMethods
 
-__all__: list[str] = ["CryptoApiKeysMissingError"]
+__all__: list[str] = ["CryptoApiKeysMissingError", "CryptoApiKeysRefusedError"]
 
 # Added to both clients' docstrings, in slot order.
 CLIENT_DOC = ""

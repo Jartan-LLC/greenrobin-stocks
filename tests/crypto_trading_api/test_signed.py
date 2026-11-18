@@ -1,0 +1,340 @@
+"""Signed requests to the official API (ST-003 AC-003-1 to AC-003-6, SD-5) on both clients.
+
+Each case runs on ``Client`` and ``AsyncClient`` through the harness, on its ``FakeClock``,
+and checks each send's headers with the support module's ``assert_signed``, which verifies
+the signature with the fake key's verify key over what the mock received.
+"""
+
+import json
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    ConnectionFailedError,
+    CryptoApiKeysMissingError,
+    CryptoApiKeysRefusedError,
+    GreenrobinStocksError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    UnexpectedResponseError,
+)
+from greenrobin_stocks._crypto_trading_api.signed import (
+    OFFICIAL_HOST,
+    signed_pages,
+    signed_request,
+)
+from greenrobin_stocks._request import JSONValue, install_session_hook
+from greenrobin_stocks._request.redaction import redacted_url
+from greenrobin_stocks._request.values import Method
+from tests.conftest import HttpMock
+from tests.crypto_trading_api.support import (
+    FAKE_API_KEY,
+    FAKE_PRIVATE_KEY,
+    FAKE_VERIFY_KEY,
+    assert_signed,
+)
+from tests.harness import HarnessRun
+from tests.request.support import RecordingHook
+
+pytestmark = pytest.mark.unit
+
+ACCOUNTS_PATH = "/api/v1/crypto/trading/accounts/"
+HOLDINGS_PATH = "/api/v2/crypto/trading/holdings/"
+ORDERS_PATH = "/api/v2/crypto/trading/orders/"
+ACCOUNTS = OFFICIAL_HOST + ACCOUNTS_PATH
+HOLDINGS = OFFICIAL_HOST + HOLDINGS_PATH
+ORDERS = OFFICIAL_HOST + ORDERS_PATH
+ORDER: dict[str, JSONValue] = {"symbol": "BTC-USD", "side": "buy", "quantity": "0.0001"}
+DATA: dict[str, JSONValue] = {"account_number": "synthetic-1", "status": "active"}
+# R-73's probe: a refused key is answered 401 with a text/plain body.
+REFUSED_TEXT = "An API credential matching the passed in api key was not found."
+REFUSED_JSON: dict[str, JSONValue] = {"type": "client_error", "errors": [{"detail": "refused"}]}
+PHRASE = "Robinhood refused the API key or the signature"
+DETAIL = "check the keys and the machine's clock: the signature carries a timestamp"
+
+
+def keyed(client: Client) -> Client:
+    client.set_crypto_api_keys(FAKE_API_KEY, FAKE_PRIVATE_KEY)
+    return client
+
+
+def send(client: Client, method: Method, path: str, **parts: object) -> JSONValue | None:
+    return client._run(signed_request(client._state, method, path, **parts))  # pyright: ignore[reportArgumentType]
+
+
+def pages(client: Client, path: str, **parts: object) -> list[JSONValue]:
+    return client._run(signed_pages(client._state, path, **parts))  # pyright: ignore[reportArgumentType]
+
+
+# AC-003-1, AC-003-1b: the host and the exact signed headers
+
+
+def check_exact_headers(client: Client, run: HarnessRun, http: HttpMock) -> None:
+    http.get(ACCOUNTS, query={"limit": "2"}, json=DATA)
+
+    assert send(client, "GET", ACCOUNTS_PATH, params={"limit": "2"}) == DATA
+
+    (call,) = http.calls
+    assert str(call.request.url) == f"{ACCOUNTS}?limit=2"
+    assert call.request.content == b""
+    assert_signed(
+        call.request, api_key=FAKE_API_KEY, verify_key=FAKE_VERIFY_KEY, now=run.clock.now()
+    )
+    assert call.request.headers["x-timestamp"] == "1700000000"
+
+
+def test_a_signed_request_goes_to_the_official_host_with_exact_headers(
+    client: Client, harness_run: HarnessRun, http: HttpMock
+):
+    check_exact_headers(keyed(client), harness_run, http)
+
+
+def test_a_client_never_logged_in_sends_a_signed_request(
+    logged_out_client: Client, harness_run: HarnessRun, http: HttpMock
+):
+    check_exact_headers(keyed(logged_out_client), harness_run, http)
+
+
+@pytest.mark.parametrize("method", ["POST", "PATCH"])
+def test_a_json_body_is_signed_as_the_bytes_sent(
+    client: Client, harness_run: HarnessRun, http: HttpMock, method: Method
+):
+    http.add(method, ORDERS, status=201, json=DATA)
+
+    assert send(keyed(client), method, ORDERS_PATH, json=ORDER) == DATA
+
+    (call,) = http.calls
+    assert json.loads(call.request.content) == ORDER
+    assert_signed(
+        call.request, api_key=FAKE_API_KEY, verify_key=FAKE_VERIFY_KEY, now=harness_run.clock.now()
+    )
+
+
+# AC-003-1c: each retry signed with its own timestamp
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_each_retry_is_signed_with_its_own_timestamp(
+    client: Client, harness_run: HarnessRun, http: HttpMock, status: int
+):
+    http.get(ACCOUNTS, status=status, headers={"Retry-After": "2"})
+    http.get(ACCOUNTS, json=DATA)
+    start = harness_run.clock.now()
+
+    assert send(keyed(client), "GET", ACCOUNTS_PATH) == DATA
+
+    first, second = http.calls
+    assert_signed(first.request, api_key=FAKE_API_KEY, verify_key=FAKE_VERIFY_KEY, now=start)
+    assert_signed(second.request, api_key=FAKE_API_KEY, verify_key=FAKE_VERIFY_KEY, now=start + 2)
+    assert first.request.headers["x-signature"] != second.request.headers["x-signature"]
+
+
+# AC-003-1d: each page signed over its own path and query; off-host links refused
+
+
+def test_each_page_is_signed_over_its_own_path_and_query(
+    client: Client, harness_run: HarnessRun, http: HttpMock
+):
+    later = f"{HOLDINGS}?cursor=c2&limit=1"
+    http.get(HOLDINGS, query={"limit": "1"}, json={"results": [1], "next": later})
+    http.get(later, json={"results": [2], "next": None})
+
+    assert pages(keyed(client), HOLDINGS_PATH, params={"limit": "1"}) == [1, 2]
+
+    assert [c.request.url.raw_path for c in http.calls] == [
+        b"/api/v2/crypto/trading/holdings/?limit=1",
+        b"/api/v2/crypto/trading/holdings/?cursor=c2&limit=1",
+    ]
+    for call in http.calls:
+        assert_signed(
+            call.request,
+            api_key=FAKE_API_KEY,
+            verify_key=FAKE_VERIFY_KEY,
+            now=harness_run.clock.now(),
+        )
+
+
+@pytest.mark.parametrize(
+    "link",
+    [
+        "https://api.robinhood.com/api/v2/crypto/trading/holdings/?cursor=c2",
+        "https://trading.robinhood.com.example.com/api/v2/crypto/trading/holdings/?cursor=c2",
+    ],
+)
+def test_a_next_link_off_the_official_host_raises_before_it_is_sent(
+    client: Client, http: HttpMock, link: str
+):
+    http.get(HOLDINGS, json={"results": [1], "next": link})
+
+    with pytest.raises(UnexpectedResponseError, match="next link"):
+        pages(keyed(client), HOLDINGS_PATH)
+
+    assert len(http.calls) == 1
+
+
+# AC-003-2: no session Authorization, no hook call, no refresh or login request
+
+
+@pytest.mark.parametrize("status", [200, 401])
+def test_a_signed_request_carries_no_authorization_and_calls_no_hook(
+    client: Client, harness_run: HarnessRun, http: HttpMock, status: int
+):
+    http.get(ACCOUNTS, status=status, json=DATA)
+    hook = RecordingHook(http)
+    install_session_hook(harness_run.client._state, hook)
+
+    if status == 401:
+        with pytest.raises(CryptoApiKeysRefusedError):
+            send(keyed(client), "GET", ACCOUNTS_PATH)
+    else:
+        assert send(keyed(client), "GET", ACCOUNTS_PATH) == DATA
+
+    (call,) = http.calls
+    assert "Authorization" not in call.request.headers
+    assert hook.records == []
+    assert harness_run.client._state.logged_in
+
+
+# AC-003-3: a 401 raises the keys-refused error with status and body, sent once
+
+
+@pytest.mark.parametrize(
+    ("reply", "body"),
+    [({"body": REFUSED_TEXT}, REFUSED_TEXT), ({"json": REFUSED_JSON}, REFUSED_JSON)],
+    ids=["text", "json"],
+)
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_a_401_raises_the_keys_refused_error_with_status_and_body(
+    client: Client, http: HttpMock, method: Method, reply: dict[str, object], body: object
+):
+    http.add(method, ORDERS, status=401, **reply)  # pyright: ignore[reportArgumentType]
+
+    with pytest.raises(CryptoApiKeysRefusedError) as excinfo:
+        send(keyed(client), method, ORDERS_PATH, json=ORDER if method == "POST" else None)
+
+    error = excinfo.value
+    assert isinstance(error, RequestRefusedError)
+    assert isinstance(error, GreenrobinStocksError)
+    assert (error.method, error.url, error.status, error.body) == (
+        method,
+        redacted_url(ORDERS),
+        401,
+        body,
+    )
+    assert str(error) == f"{PHRASE}: {method} {error.url}, status 401: {DETAIL}"
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    assert len(http.calls) == 1
+
+
+def test_a_401_on_a_page_raises_the_keys_refused_error(client: Client, http: HttpMock):
+    http.get(HOLDINGS, status=401, body=REFUSED_TEXT)
+
+    with pytest.raises(CryptoApiKeysRefusedError) as excinfo:
+        pages(keyed(client), HOLDINGS_PATH)
+
+    assert (excinfo.value.status, excinfo.value.body) == (401, REFUSED_TEXT)
+    assert excinfo.value.__context__ is None
+    assert len(http.calls) == 1
+
+
+# AC-003-4: no keys, nothing sent
+
+
+def test_without_keys_the_missing_error_is_raised_and_nothing_is_sent(
+    client: Client, http: HttpMock
+):
+    with pytest.raises(CryptoApiKeysMissingError):
+        send(client, "GET", ACCOUNTS_PATH)
+    with pytest.raises(CryptoApiKeysMissingError):
+        pages(client, HOLDINGS_PATH)
+
+    assert http.calls == []
+
+
+# AC-003-5: a redirect raises and its target receives nothing; a 403 stays the general error
+
+
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_a_redirect_raises_and_its_target_receives_nothing(
+    client: Client, http: HttpMock, method: Method
+):
+    target = "https://elsewhere.example.com/api/v1/crypto/trading/accounts/"
+    http.add(method, ACCOUNTS, status=302, headers={"Location": target})
+    http.add(method, target, json=DATA)
+
+    with pytest.raises(RequestRefusedError) as excinfo:
+        send(keyed(client), method, ACCOUNTS_PATH)
+
+    assert type(excinfo.value) is RequestRefusedError
+    assert excinfo.value.status == 302
+    assert [str(c.request.url) for c in http.calls] == [ACCOUNTS]
+
+
+def test_a_403_raises_the_general_refused_error(client: Client, http: HttpMock):
+    http.get(ACCOUNTS, status=403, json=REFUSED_JSON)
+
+    with pytest.raises(RequestRefusedError) as excinfo:
+        send(keyed(client), "GET", ACCOUNTS_PATH)
+
+    assert type(excinfo.value) is RequestRefusedError
+    assert (excinfo.value.status, excinfo.value.body) == (403, REFUSED_JSON)
+    assert len(http.calls) == 1
+
+
+# AC-003-6: every other failure as the request path raises it
+
+
+@pytest.mark.parametrize(
+    ("reply", "raised"),
+    [
+        ({"body": httpx2.ReadTimeout("synthetic")}, RequestTimeoutError),
+        ({"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError),
+        ({"status": 500, "json": REFUSED_JSON}, RequestRefusedError),
+        ({"body": "not json"}, UnexpectedResponseError),
+    ],
+    ids=["timeout", "transport", "500", "not-json"],
+)
+def test_other_failures_raise_as_the_request_path_raises_them(
+    client: Client, http: HttpMock, reply: dict[str, object], raised: type[Exception]
+):
+    http.get(ACCOUNTS, **reply)  # pyright: ignore[reportArgumentType]
+
+    with pytest.raises(raised) as excinfo:
+        send(keyed(client), "GET", ACCOUNTS_PATH)
+
+    assert type(excinfo.value) is raised
+    for call in http.calls:
+        assert call.request.headers["User-Agent"].startswith("greenrobin-stocks/")
+
+
+@pytest.mark.parametrize("status", [500, 503])
+def test_a_post_answered_500_is_sent_once(client: Client, http: HttpMock, status: int):
+    http.post(ORDERS, status=status, json=REFUSED_JSON)
+
+    with pytest.raises(RequestRefusedError):
+        send(keyed(client), "POST", ORDERS_PATH, json=ORDER)
+
+    (call,) = http.calls
+    assert call.request.headers["User-Agent"].startswith("greenrobin-stocks/")
+
+
+# PD-5: the path guard, before the keys are read
+
+
+@pytest.mark.parametrize(
+    "path", ["api/v1/crypto/trading/accounts/", "/v1/crypto/", ".evil.example.com/api/", ""]
+)
+@pytest.mark.parametrize("routine", ["request", "pages"])
+def test_a_path_not_under_api_is_refused_before_anything_is_sent(
+    client: Client, http: HttpMock, path: str, routine: str
+):
+    def call() -> object:
+        return send(client, "GET", path) if routine == "request" else pages(client, path)
+
+    with pytest.raises(ValueError, match=r"^path must be the official API's path, starting /api/"):
+        call()
+
+    assert http.calls == []

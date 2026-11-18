@@ -375,6 +375,16 @@ its keys with
 with [`load_crypto_api_keys`](project:#greenrobin_stocks.Client.load_crypto_api_keys), first
 ([`CryptoApiKeysMissingError`](project:#greenrobin_stocks.CryptoApiKeysMissingError)).
 
+### CryptoApiKeysRefusedError
+
+Derives from `RequestRefusedError`, so `except RequestRefusedError` catches it too. Robinhood
+answered an official Crypto Trading API request 401: it doesn't know the API key, the key is
+disabled, or the signature doesn't match it or carries a timestamp too old, as a machine clock
+that is off makes it. `status` and `body` hold Robinhood's answer; neither the message nor an
+attribute holds a key or the signature. Nothing is sent again. Check the keys you gave the
+client and the machine's clock, then call again
+([`CryptoApiKeysRefusedError`](project:#greenrobin_stocks.CryptoApiKeysRefusedError)).
+
 ## Values refused before sending
 
 ### TypeError

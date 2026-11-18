@@ -4,26 +4,41 @@ The test half of LI-002: the later scopes' tests import it too. The API key is `
 and an all-zero UUID, and the private key is the standard base64 text of a fixed 32-byte
 seed that spells out it is fake; neither was ever a Robinhood key. The leak check matches
 planted values as substrings, so plant ``FAKE_API_KEY`` and ``PLANTED_PRIVATE_KEY`` (the
-private key without its ``=`` padding): both are letters, digits and ``-`` only.
+private key without its ``=`` padding): both are letters, digits and ``-`` only. A sent
+signature's base64 may hold ``+`` and ``/``, so plant its ``signature_segments``.
+
+``build_keyed_client`` builds a harness client holding the fake keys, and ``assert_signed``
+checks one request the mock received against the record's signing rule.
 """
 
 import asyncio
+import base64
 import contextlib
 import inspect
 import os
+import re
 import stat
 import sys
 from collections.abc import Generator
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any, TypeVar, overload
 
+import httpx2
 import pytest
+from nacl.exceptions import BadSignatureError
 from nacl.signing import SigningKey, VerifyKey
 
 from greenrobin_stocks import AsyncClient, Client
-from greenrobin_stocks._crypto_trading_api.keys import CryptoApiKeys, CryptoTradingApiState
+from greenrobin_stocks._crypto_trading_api.keys import (
+    CryptoApiKeys,
+    CryptoTradingApiState,
+    set_keys,
+)
+from tests.harness import FakeClock, Handler, build_client
 
 _T = TypeVar("_T")
+_SyncT = TypeVar("_SyncT", bound=Client)
+_AsyncT = TypeVar("_AsyncT", bound=AsyncClient)
 
 FAKE_API_KEY = "rh-api-00000000-0000-0000-0000-000000000000"
 FAKE_SEED = b"greenrobin-stocks-fake-seed-0001"
@@ -78,3 +93,72 @@ def umask(value: int) -> Generator[None, None, None]:
         yield
     finally:
         os.umask(previous)
+
+
+@overload
+def build_keyed_client(
+    cls: type[_SyncT], *, handler: Handler, logged_in: bool = True, clock: FakeClock | None = None
+) -> _SyncT: ...
+
+
+@overload
+def build_keyed_client(
+    cls: type[_AsyncT], *, handler: Handler, logged_in: bool = True, clock: FakeClock | None = None
+) -> _AsyncT: ...
+
+
+def build_keyed_client(
+    cls: type[Client] | type[AsyncClient],
+    *,
+    handler: Handler,
+    logged_in: bool = True,
+    clock: FakeClock | None = None,
+) -> Client | AsyncClient:
+    """Build a harness client of ``cls``, as ``build_client`` does, holding the fake keys.
+
+    Its caller closes its httpx2 client (``client._state.http``), as for ``build_client``.
+
+    Args:
+        cls: ``Client``, ``AsyncClient`` or a subclass of either.
+        handler: Answers each request, as an ``httpx2.MockTransport`` handler.
+        logged_in: Mark the client logged in, with the harness's synthetic login.
+        clock: The client's clock; a new ``FakeClock`` by default.
+
+    Returns:
+        The new client, holding ``FAKE_API_KEY`` and ``FAKE_PRIVATE_KEY``.
+    """
+    client = build_client(cls, handler=handler, logged_in=logged_in, clock=clock)
+    set_keys(client._state, FAKE_API_KEY, FAKE_PRIVATE_KEY)
+    return client
+
+
+def signature_segments(value: str) -> tuple[str, ...]:
+    """The runs of 12 or more letters and digits in a sent ``x-signature``, to plant."""
+    return tuple(re.findall(r"[A-Za-z0-9]{12,}", value))
+
+
+def assert_signed(
+    request: httpx2.Request, *, api_key: str, verify_key: VerifyKey, now: float
+) -> None:
+    """Check one request the mock received carries the official API's exact signed headers.
+
+    ``x-api-key`` must be ``api_key``, ``x-timestamp`` the whole seconds of ``now``, and
+    ``x-signature`` the standard base64 of an Ed25519 signature that ``verify_key`` verifies
+    over the API key, the timestamp, the path and query as received, the method and the
+    body bytes as received, joined with no separator.
+
+    Raises:
+        AssertionError: A header is missing or differs, or the signature doesn't verify.
+    """
+    timestamp = str(int(now))
+    headers = request.headers
+    assert headers.get_list("x-api-key") == [api_key]
+    assert headers.get_list("x-timestamp") == [timestamp]
+    (signature,) = headers.get_list("x-signature")
+    path = request.url.raw_path.decode("ascii")
+    message = (api_key + timestamp + path + request.method).encode("utf-8") + request.content
+    try:
+        verify_key.verify(message, base64.b64decode(signature, validate=True))
+    except BadSignatureError:
+        msg = f"x-signature doesn't verify over {request.method} {path} and its body"
+        raise AssertionError(msg) from None

@@ -17,7 +17,9 @@ from greenrobin_stocks import (
     AsyncClient,
     Client,
     CryptoApiKeysMissingError,
+    CryptoApiKeysRefusedError,
     GreenrobinStocksError,
+    RequestRefusedError,
     _crypto_trading_api,
 )
 from greenrobin_stocks._core import REMOVED_NAMES
@@ -28,7 +30,12 @@ from tests.harness import HarnessRun
 pytestmark = pytest.mark.unit
 
 METHODS = ("set_crypto_api_keys", "save_crypto_api_keys", "load_crypto_api_keys")
-EXPORTS = {"CryptoApiKeysMissingError": GreenrobinStocksError}
+EXPORTS = {
+    "CryptoApiKeysMissingError": GreenrobinStocksError,
+    "CryptoApiKeysRefusedError": RequestRefusedError,
+}
+# LI-002: package-private, for later scopes' reads and orders.
+ROUTINES = ("OFFICIAL_HOST", "signed_request", "signed_pages")
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 PATH = str | os.PathLike[str] | None
 
@@ -115,6 +122,32 @@ def test_the_missing_error_derives_from_the_library_base_only():
     assert CryptoApiKeysMissingError.__bases__ == (GreenrobinStocksError,)
 
 
+def test_the_refused_error_is_a_refused_request():
+    assert CryptoApiKeysRefusedError.__bases__ == (RequestRefusedError,)
+
+
+def test_the_refused_error_takes_a_detail_in_place_of_its_own():
+    error = CryptoApiKeysRefusedError(
+        method="get", url="https://trading.robinhood.com/api/", status=401, detail="synthetic"
+    )
+
+    assert str(error) == (
+        "Robinhood refused the API key or the signature: GET https://trading.robinhood.com/api/, "
+        "status 401: synthetic"
+    )
+
+
+def test_the_official_api_routines_are_in_no_all():
+    signed = importlib.import_module(f"{_crypto_trading_api.__name__}.signed")
+
+    assert signed.OFFICIAL_HOST == "https://trading.robinhood.com"
+    for name in ROUTINES:
+        assert hasattr(signed, name)
+        assert name not in greenrobin_stocks.__all__
+        assert name not in _crypto_trading_api.__all__
+        assert name not in getattr(signed, "__all__", ())
+
+
 # R-35 item 3: no 3.4.16 inventory name at module level under the slot
 
 
@@ -128,4 +161,4 @@ def test_no_module_level_name_under_the_slot_is_a_removed_name(module: str):
     }
 
     assert defined.isdisjoint(REMOVED_NAMES)
-    assert {*METHODS, *EXPORTS}.isdisjoint(REMOVED_NAMES)
+    assert {*METHODS, *EXPORTS, *ROUTINES}.isdisjoint(REMOVED_NAMES)

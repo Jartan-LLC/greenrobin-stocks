@@ -36,3 +36,10 @@ def test_one_line_gives_saves_and_loads_keys_on_both_clients():
     assert "`load_crypto_api_keys`" in item
     assert "private key file (0600) beside the session file" in item
     assert "`CryptoApiKeysMissingError` when none are held" in item
+
+
+def test_one_line_says_requests_are_signed_and_need_no_app_login():
+    item = _item_naming("CryptoApiKeysRefusedError")
+
+    assert "requests are signed with those keys and need no app login" in item
+    assert "when Robinhood refuses the keys or the signature" in item

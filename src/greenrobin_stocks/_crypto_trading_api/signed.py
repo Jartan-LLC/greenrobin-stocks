@@ -1,0 +1,158 @@
+"""Signed requests to the official Crypto Trading API: the routines later scopes send through.
+
+``signed_request`` and ``signed_pages`` (LI-002) send through the request path's signed
+mode, which builds each send without the session's ``Authorization``, calls no session
+hook and follows no redirect, and calls the signer once per send, retries and pages
+included. The signer here adds the three headers the record gives: ``x-api-key``,
+``x-timestamp`` (whole Unix seconds from the send's ``now``) and ``x-signature`` (the
+standard base64 of the Ed25519 signature over the API key, the timestamp, the path with
+its query, the method and the body bytes, joined with no separator). It reads no clock
+and keeps nothing between sends.
+
+Package-private: in no ``__all__``.
+"""
+
+import base64
+from collections.abc import Mapping
+
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._crypto_trading_api.errors import (
+    CryptoApiKeysMissingError,
+    CryptoApiKeysRefusedError,
+)
+from greenrobin_stocks._crypto_trading_api.keys import CryptoApiKeys, CryptoTradingApiState
+from greenrobin_stocks._request import (
+    JSONValue,
+    RequestRefusedError,
+    Signer,
+    SigningInput,
+    paginate,
+    request,
+)
+from greenrobin_stocks._request.values import Method, QueryParams
+
+OFFICIAL_HOST = "https://trading.robinhood.com"
+
+# Without its leading slash a path would join onto the host name, sending the keys elsewhere.
+_PATH_PREFIX = "/api/"
+_UNAUTHORIZED = 401
+
+
+def _signer(state: ClientState, path: str) -> Signer:
+    """Check ``path``, read the client's keys once, and return the signer for this call.
+
+    Raises:
+        ValueError: ``path`` doesn't start with ``/api/``.
+        CryptoApiKeysMissingError: The client holds no keys.
+    """
+    if not path.startswith(_PATH_PREFIX):
+        msg = "path must be the official API's path, starting /api/"
+        raise ValueError(msg)
+    keys = state.get(CryptoTradingApiState).keys
+    if keys is None:
+        raise CryptoApiKeysMissingError
+    return lambda signing: _signed_headers(keys, signing)
+
+
+def _signed_headers(keys: CryptoApiKeys, signing: SigningInput) -> Mapping[str, str]:
+    timestamp = str(int(signing.now))
+    message = (keys.api_key + timestamp + signing.path + signing.method).encode("utf-8")
+    signature = keys.signing_key.sign(message + signing.body).signature
+    return {
+        "x-api-key": keys.api_key,
+        "x-timestamp": timestamp,
+        "x-signature": base64.b64encode(signature).decode("ascii"),
+    }
+
+
+def _keys_refused(refused: RequestRefusedError) -> CryptoApiKeysRefusedError:
+    return CryptoApiKeysRefusedError(
+        method=refused.method, url=refused.url, status=refused.status, body=refused.body
+    )
+
+
+def signed_request(
+    state: ClientState,
+    method: Method,
+    path: str,
+    *,
+    params: QueryParams | None = None,
+    json: JSONValue | None = None,
+) -> Routine[JSONValue | None]:
+    """Send one signed request to ``OFFICIAL_HOST + path`` and return its decoded answer.
+
+    The keys are read once, before anything is sent, and sign every send of the call,
+    retries included. Everything else is as ``request`` does it: the bound, the GET retry
+    on 429 and 503, no resend of a POST, the ``User-Agent``.
+
+    Args:
+        state: The client's state.
+        method: The HTTP method.
+        path: The operation's path, starting ``/api/``; its own query is kept.
+        params: Query parameters, each replacing a key of the path's own query.
+        json: A body sent as JSON.
+
+    Returns:
+        The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body.
+
+    Raises:
+        ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
+        CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+        CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
+        RequestRefusedError: Any other status outside 200 to 299, a 403 and a redirect's
+            3XX included.
+        UnexpectedResponseError: As ``request`` raises it.
+        RequestTimeoutError: As ``request`` raises it.
+        ConnectionFailedError: As ``request`` raises it.
+    """
+    signer = _signer(state, path)
+    try:
+        answer = yield from request(
+            state, method, OFFICIAL_HOST + path, params=params, json=json, signer=signer
+        )
+    except RequestRefusedError as error:
+        if error.status != _UNAUTHORIZED:
+            raise
+        refused = error
+    else:
+        return answer
+    # Raised once the handler has exited, so the refusal chains nothing.
+    raise _keys_refused(refused)
+
+
+def signed_pages(
+    state: ClientState, path: str, *, params: QueryParams | None = None
+) -> Routine[list[JSONValue]]:
+    """Read every page from ``OFFICIAL_HOST + path`` on, signed, following ``next`` links.
+
+    Each page's request is signed over its own path and query; a ``next`` link is followed
+    only to the official host on its default port, and any other is refused before another
+    request is sent. The keys are read once, before anything is sent.
+
+    Args:
+        state: The client's state.
+        path: The first page's path, starting ``/api/``.
+        params: The first page's query parameters.
+
+    Returns:
+        Every page's ``results`` items, in page order.
+
+    Raises:
+        ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
+        CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+        CryptoApiKeysRefusedError: Robinhood answered a page 401; nothing is resent.
+        RequestRefusedError: Any other status outside 200 to 299, for any page.
+        UnexpectedResponseError: As ``paginate`` raises it, an off-host ``next`` included.
+        RequestTimeoutError: As ``paginate`` raises it.
+        ConnectionFailedError: As ``paginate`` raises it.
+    """
+    signer = _signer(state, path)
+    try:
+        items = yield from paginate(state, OFFICIAL_HOST + path, params=params, signer=signer)
+    except RequestRefusedError as error:
+        if error.status != _UNAUTHORIZED:
+            raise
+        refused = error
+    else:
+        return items
+    raise _keys_refused(refused)

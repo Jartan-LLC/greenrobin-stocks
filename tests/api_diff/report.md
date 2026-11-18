@@ -308,6 +308,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `QuoteStreamEndedError`: exception
 - `QuoteStreamTimeoutError`: exception
 - `CryptoApiKeysMissingError`: exception
+- `CryptoApiKeysRefusedError`: exception
 
 ## Client
 

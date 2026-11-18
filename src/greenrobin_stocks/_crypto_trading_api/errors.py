@@ -1,6 +1,9 @@
 """The exceptions the official Crypto Trading API slot raises."""
 
+from typing import ClassVar
+
 from greenrobin_stocks._core import GreenrobinStocksError
+from greenrobin_stocks._request import RequestRefusedError
 
 
 class CryptoApiKeysMissingError(GreenrobinStocksError):
@@ -16,4 +19,47 @@ class CryptoApiKeysMissingError(GreenrobinStocksError):
         super().__init__(
             "This client holds no Crypto Trading API keys: call set_crypto_api_keys or "
             "load_crypto_api_keys first"
+        )
+
+
+class CryptoApiKeysRefusedError(RequestRefusedError):
+    """Robinhood refused the API key or the signature of an official Crypto Trading API request.
+
+    Robinhood answered 401: it doesn't know the API key, the key is disabled, the signature
+    doesn't match the key, or the signature's timestamp is too old, which a machine clock
+    that is off causes. The request is not sent again. ``status`` and ``body`` hold
+    Robinhood's answer, as for any ``RequestRefusedError``, so a caller catching that
+    catches this too. Neither the message nor an attribute holds a key or the signature.
+    """
+
+    _phrase: ClassVar[str] = "Robinhood refused the API key or the signature"
+
+    def __init__(
+        self,
+        *,
+        method: str,
+        url: str,
+        status: int | None = None,
+        body: object | None = None,
+        detail: str | None = None,
+    ) -> None:
+        """Build the exception; its message ends by saying to check the keys and the clock.
+
+        Args:
+            method: The request's method, in any case.
+            url: The URL the call requested, redacted here if it isn't already.
+            status: The HTTP status of the answer.
+            body: The answer's body.
+            detail: A short fixed reason, in place of the keys-and-clock one.
+        """
+        super().__init__(
+            method=method,
+            url=url,
+            status=status,
+            body=body,
+            detail=(
+                "check the keys and the machine's clock: the signature carries a timestamp"
+                if detail is None
+                else detail
+            ),
         )
