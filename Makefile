@@ -1,5 +1,5 @@
 # Task runner for the local dev loop. Run `make` or `make help` to list targets.
-.PHONY: help install lint fix typecheck test test-integration docs check all
+.PHONY: help install lint fix typecheck test test-versions test-integration docs check all
 
 # Every target uses this checkout's .venv, which `make install` creates. It is put on
 # PATH unconditionally, so a recipe finds the tools the moment the .venv exists, even in
@@ -14,6 +14,7 @@ unexport UV_SYSTEM_PYTHON
 COVERAGE_FLOOR := 99
 # Precision 2 compares the total to the hundredth: at the default 0, 90.6 rounds up and passes 91.
 COVERAGE_ARGS = --cov --cov-report=term:skip-covered --cov-precision=2 --cov-fail-under=$(COVERAGE_FLOOR)
+PYTHON_VERSIONS := 3.11 3.12 3.13 3.14
 
 help:  ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  %-17s %s\n", $$1, $$2}'
@@ -41,6 +42,22 @@ typecheck:  ## Static type check (pyright, strict)
 
 test:  ## Run the unit suite (matches CI: excludes integration-marked tests) and fail below the coverage floor
 	pytest -m "not integration" $(COVERAGE_ARGS)
+
+# Each version gets its own environment outside the checkout and runs through it: the
+# exported VIRTUAL_ENV and PATH point at .venv, which must stay as it is.
+test-versions:  ## Run the unit suite, coverage floor included, under Python 3.11, 3.12, 3.13 and 3.14 (uv fetches a missing one)
+	@tmp=$$(mktemp -d) || exit 1; trap 'rm -rf "$$tmp"' EXIT; trap 'exit 130' INT TERM; failed=; \
+	for v in $(PYTHON_VERSIONS); do \
+	  env="$$tmp/$$v"; echo "=== Python $$v"; \
+	  if UV_PROJECT_ENVIRONMENT="$$env" uv sync --locked --python "$$v" --quiet \
+	    && "$$env/bin/python" -VV \
+	    && VIRTUAL_ENV="$$env" PATH="$$env/bin:$$PATH" COVERAGE_FILE="$$tmp/$$v.coverage" \
+	       "$$env/bin/python" -m pytest -m "not integration" $(COVERAGE_ARGS); \
+	  then echo "=== Python $$v: passed"; \
+	  else echo "=== Python $$v: FAILED"; failed="$$failed $$v"; fi; \
+	done; \
+	if [ -n "$$failed" ]; then echo "Failed under Python:$$failed"; exit 1; fi; \
+	echo "Passed under Python: $(PYTHON_VERSIONS)"
 
 test-integration:  ## Run the live tests against a real Robinhood account, by hand only: make test-integration ARGS='-k TestStocks'
 	pytest -m integration $(ARGS)
