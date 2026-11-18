@@ -1,0 +1,432 @@
+"""The final-gate tool's approval gate, driven through real order methods on the harness client.
+
+Every client here is the harness client on the suite mock, its handler wrapped by the gate
+(``final_gate_setup``), so ``http.calls`` holds exactly what the gate let out. The account
+number is the suite's synthetic one; the order body carries it, so the screen must show it
+only as ``{id}``.
+"""
+
+import io
+from decimal import Decimal
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import GreenrobinStocksError
+from greenrobin_stocks._sessions.wire import TOKEN_URL
+from tests.conftest import (
+    ACCOUNT_NUMBER,
+    ACCOUNT_URL,
+    API,
+    CHAIN_ID,
+    INSTRUMENT_ID,
+    INSTRUMENT_URL,
+    QUOTE,
+    SYMBOL,
+    HttpMock,
+)
+from tests.integration.conftest import FinalGateFactory, FinalGateSetup
+from tests.integration.final_gate.gate import (
+    APPROVAL_WORD,
+    Declined,
+    Gate,
+    GatedTransport,
+    Refused,
+    gated_http_client,
+)
+from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN, Screen
+
+ORDERS_URL = f"{API}/orders/"
+ORDER_ID = "77777777-7777-4777-8777-777777777777"
+OTHER_ORDER_ID = "88888888-8888-4888-8888-888888888888"
+LIMIT_PRICE = "0.5"
+MOST_COST = Decimal("0.50")
+
+
+def cancel_url(order_id: str) -> str:
+    return f"{ORDERS_URL}{order_id}/cancel/"
+
+
+def stock_reads(http: HttpMock) -> None:
+    """The reads ``order_buy_limit`` makes before its POST, and the order's answer."""
+    http.get(f"{API}/quotes/", query={"symbols": SYMBOL}, json={"results": [QUOTE]})
+    http.get(
+        f"{API}/instruments/",
+        query={"symbol": SYMBOL},
+        json={
+            "results": [
+                {
+                    "id": INSTRUMENT_ID,
+                    "url": INSTRUMENT_URL,
+                    "symbol": SYMBOL,
+                    "tradable_chain_id": CHAIN_ID,
+                }
+            ]
+        },
+    )
+    http.get(ACCOUNT_URL, json={"url": ACCOUNT_URL, "account_number": ACCOUNT_NUMBER})
+    http.post(ORDERS_URL, json={"id": ORDER_ID, "state": "queued"})
+
+
+def screen() -> Screen:
+    return Screen(
+        step="limit buy",
+        account_type="margin",
+        account_number=ACCOUNT_NUMBER,
+        most_cost=MOST_COST,
+        cancel_at_once=True,
+    )
+
+
+def limit_buy(setup: FinalGateSetup) -> object:
+    return setup.client.order_buy_limit(SYMBOL, 1, LIMIT_PRICE, account_number=ACCOUNT_NUMBER)
+
+
+def non_gets(http: HttpMock) -> list[httpx2.Request]:
+    return [call.request for call in http.calls if call.request.method != "GET"]
+
+
+def output(setup: FinalGateSetup) -> list[str]:
+    return setup.stdout.getvalue().splitlines()
+
+
+def shown(lines: list[str], prefix: str) -> str:
+    (line,) = [line for line in lines if line.startswith(prefix)]
+    return line.removeprefix(prefix)
+
+
+def test_an_approved_order_is_sent_once_exactly_as_the_screen_shows_it(
+    final_gate_setup: FinalGateFactory, http: HttpMock
+) -> None:
+    # GIVEN a limit buy armed with its screen and the owner's approval scripted
+    setup = final_gate_setup(f"{APPROVAL_WORD}\n")
+    stock_reads(http)
+
+    # WHEN the real order method runs through the gate
+    with setup.gate.armed(screen()):
+        limit_buy(setup)
+
+    # THEN one POST went out, equal to the screen's request with {id} restored
+    (sent,) = non_gets(http)
+    lines = output(setup)
+    method, url = shown(lines, "request: ").split(" ", 1)
+    body = shown(lines, "body: ")
+    assert (method, url.replace("{id}", ACCOUNT_NUMBER)) == (sent.method, str(sent.url))
+    assert body.replace("{id}", ACCOUNT_NUMBER) == sent.content.decode("utf-8")
+    assert ACCOUNT_NUMBER in sent.content.decode("utf-8")
+    assert ACCOUNT_NUMBER not in setup.stdout.getvalue()
+    assert lines[0] == SCREEN_OPEN
+    assert lines[-1] == SCREEN_CLOSE
+    assert "account type: margin" in lines
+    assert "most it can cost: 0.50" in lines
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        pytest.param("no\n", id="refusal"),
+        pytest.param("\n", id="empty-line"),
+        pytest.param("", id="end-of-input"),
+        pytest.param(f"{APPROVAL_WORD}d\n", id="another-word"),
+    ],
+)
+def test_anything_but_the_approval_raises_declined_out_of_the_order_method_unchanged(
+    final_gate_setup: FinalGateFactory, http: HttpMock, answers: str
+) -> None:
+    setup = final_gate_setup(answers)
+    stock_reads(http)
+
+    with setup.gate.armed(screen()), pytest.raises(Declined) as caught:
+        limit_buy(setup)
+
+    assert caught.value.__cause__ is None
+    assert caught.value.__context__ is None
+    assert non_gets(http) == []
+    assert output(setup)[0] == SCREEN_OPEN
+    assert ACCOUNT_NUMBER not in str(caught.value)
+    assert SYMBOL not in str(caught.value)
+
+
+def test_the_approval_line_is_read_with_its_surrounding_spaces_stripped(
+    final_gate_setup: FinalGateFactory, http: HttpMock
+) -> None:
+    setup = final_gate_setup(f"  {APPROVAL_WORD} \n")
+    stock_reads(http)
+
+    with setup.gate.armed(screen()):
+        limit_buy(setup)
+
+    assert len(non_gets(http)) == 1
+
+
+def test_the_gates_exceptions_are_neither_library_nor_httpx2_errors() -> None:
+    for exc in (Declined(), Refused()):
+        assert not isinstance(exc, GreenrobinStocksError)
+        assert not isinstance(exc, httpx2.HTTPError)
+
+
+def test_a_disarmed_order_is_refused_with_nothing_sent_and_nothing_shown(
+    final_gate_setup: FinalGateFactory, http: HttpMock
+) -> None:
+    setup = final_gate_setup(f"{APPROVAL_WORD}\n")
+    stock_reads(http)
+
+    with pytest.raises(Refused) as caught:
+        limit_buy(setup)
+
+    assert caught.value.__cause__ is None
+    assert caught.value.__context__ is None
+    assert non_gets(http) == []
+    assert setup.stdout.getvalue() == ""
+
+
+def test_a_disarmed_cancel_is_refused(final_gate_setup: FinalGateFactory, http: HttpMock) -> None:
+    setup = final_gate_setup()
+    http.post(cancel_url(ORDER_ID), json={})
+
+    with pytest.raises(Refused):
+        setup.client.cancel_stock_order(ORDER_ID)
+
+    assert non_gets(http) == []
+
+
+def test_a_second_order_in_an_approved_step_is_refused(
+    final_gate_setup: FinalGateFactory, http: HttpMock
+) -> None:
+    # Each build gets its own ref_id, so a second order's request differs from the first.
+    setup = final_gate_setup(f"{APPROVAL_WORD}\n{APPROVAL_WORD}\n")
+    stock_reads(http)
+    http.post(ORDERS_URL, json={"id": OTHER_ORDER_ID, "state": "queued"})
+
+    with setup.gate.armed(screen()):
+        limit_buy(setup)
+        with pytest.raises(Refused):
+            limit_buy(setup)
+
+    assert len(non_gets(http)) == 1
+    assert output(setup).count(SCREEN_OPEN) == 1
+
+
+def test_a_cancel_in_an_approved_order_step_is_refused(
+    final_gate_setup: FinalGateFactory, http: HttpMock
+) -> None:
+    setup = final_gate_setup(f"{APPROVAL_WORD}\n")
+    stock_reads(http)
+    http.post(cancel_url(ORDER_ID), json={})
+
+    with setup.gate.armed(screen()):
+        limit_buy(setup)
+        with pytest.raises(Refused):
+            setup.client.cancel_stock_order(ORDER_ID)
+
+    assert [str(request.url) for request in non_gets(http)] == [ORDERS_URL]
+
+
+def order_post(content: bytes) -> httpx2.Request:
+    return httpx2.Request("POST", ORDERS_URL, content=content)
+
+
+def test_an_identical_resend_of_the_approved_request_passes_without_a_second_prompt() -> None:
+    stdout = io.StringIO()
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), stdout)
+
+    with gate.armed(screen()):
+        gate.check(order_post(b'{"ref_id":"a"}'))
+        gate.check(order_post(b'{"ref_id":"a"}'))
+
+    assert stdout.getvalue().splitlines().count(SCREEN_OPEN) == 1
+
+
+@pytest.mark.parametrize(
+    "resend",
+    [
+        pytest.param(httpx2.Request("POST", ORDERS_URL, content=b'{"ref_id":"b"}'), id="body"),
+        pytest.param(
+            httpx2.Request("POST", f"{ORDERS_URL}?x=1", content=b'{"ref_id":"a"}'), id="url"
+        ),
+        pytest.param(httpx2.Request("PUT", ORDERS_URL, content=b'{"ref_id":"a"}'), id="method"),
+    ],
+)
+def test_a_resend_that_differs_from_the_approved_request_is_refused(
+    resend: httpx2.Request,
+) -> None:
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n{APPROVAL_WORD}\n"), io.StringIO())
+
+    with gate.armed(screen()):
+        gate.check(order_post(b'{"ref_id":"a"}'))
+        with pytest.raises(Refused):
+            gate.check(resend)
+
+
+def test_gets_and_the_token_request_pass_disarmed(
+    final_gate_setup: FinalGateFactory, http: HttpMock
+) -> None:
+    setup = final_gate_setup()
+    stock_reads(http)
+
+    assert len(setup.client.get_instruments_by_symbols(SYMBOL)) == 1
+    setup.gate.check(httpx2.Request("POST", TOKEN_URL, data={"grant_type": "refresh_token"}))
+
+    assert http.calls
+    assert non_gets(http) == []
+    assert setup.stdout.getvalue() == ""
+
+
+def test_a_post_to_another_session_url_is_refused_disarmed() -> None:
+    gate = Gate(io.StringIO(), io.StringIO())
+
+    with pytest.raises(Refused):
+        gate.check(httpx2.Request("POST", f"{API}/oauth2/revoke_token/"))
+
+
+def test_cancelling_passes_that_orders_cancel_with_no_prompt(
+    final_gate_setup: FinalGateFactory, http: HttpMock
+) -> None:
+    setup = final_gate_setup()
+    http.post(cancel_url(ORDER_ID), json={})
+
+    with setup.gate.cancelling(ORDER_ID):
+        setup.client.cancel_stock_order(ORDER_ID)
+
+    assert [str(request.url) for request in non_gets(http)] == [cancel_url(ORDER_ID)]
+    assert setup.stdout.getvalue() == ""
+
+
+@pytest.mark.parametrize(
+    "cancelled",
+    [
+        pytest.param(OTHER_ORDER_ID, id="another-id"),
+        pytest.param(ORDER_ID[:8], id="part-of-the-id"),
+    ],
+)
+def test_cancelling_refuses_any_other_orders_cancel(
+    final_gate_setup: FinalGateFactory, http: HttpMock, cancelled: str
+) -> None:
+    setup = final_gate_setup()
+    http.post(cancel_url(ORDER_ID), json={})
+
+    with setup.gate.cancelling(cancelled), pytest.raises(Refused):
+        setup.client.cancel_stock_order(ORDER_ID)
+
+    assert non_gets(http) == []
+
+
+def test_cancelling_refuses_an_order_request(
+    final_gate_setup: FinalGateFactory, http: HttpMock
+) -> None:
+    setup = final_gate_setup(f"{APPROVAL_WORD}\n")
+    stock_reads(http)
+
+    with setup.gate.cancelling(ORDER_ID), pytest.raises(Refused):
+        limit_buy(setup)
+
+    assert non_gets(http) == []
+    assert setup.stdout.getvalue() == ""
+
+
+def test_refusing_refuses_any_order_request_with_reads_still_passing(
+    final_gate_setup: FinalGateFactory, http: HttpMock
+) -> None:
+    setup = final_gate_setup(f"{APPROVAL_WORD}\n")
+    stock_reads(http)
+    http.post(cancel_url(ORDER_ID), json={})
+
+    with setup.gate.refusing("#90"):
+        with pytest.raises(Refused):
+            limit_buy(setup)
+        with pytest.raises(Refused):
+            setup.client.cancel_stock_order(ORDER_ID)
+
+    assert non_gets(http) == []
+    assert http.calls
+    assert setup.stdout.getvalue() == ""
+
+
+@pytest.mark.parametrize("inner", ["armed", "cancelling", "refusing"])
+def test_a_window_inside_another_raises(inner: str) -> None:
+    gate = Gate(io.StringIO(), io.StringIO())
+    windows = {
+        "armed": lambda: gate.armed(screen()),
+        "cancelling": lambda: gate.cancelling(ORDER_ID),
+        "refusing": lambda: gate.refusing("#90"),
+    }
+
+    with gate.armed(screen()), pytest.raises(RuntimeError), windows[inner]():
+        pass
+
+
+def test_leaving_a_window_disarms_the_gate(
+    final_gate_setup: FinalGateFactory, http: HttpMock
+) -> None:
+    setup = final_gate_setup()
+    http.post(cancel_url(ORDER_ID), json={})
+
+    with setup.gate.cancelling(ORDER_ID):
+        pass
+    with pytest.raises(Refused):
+        setup.client.cancel_stock_order(ORDER_ID)
+    with setup.gate.refusing("#90"):
+        pass
+
+    assert non_gets(http) == []
+
+
+@pytest.mark.parametrize(
+    ("answers", "approved"),
+    [
+        pytest.param(f"{APPROVAL_WORD}\n", True, id="approval"),
+        pytest.param("yes\n", False, id="refusal"),
+        pytest.param("", False, id="end-of-input"),
+    ],
+)
+def test_ask_shows_the_lines_and_approves_only_on_the_approval(
+    answers: str, approved: bool
+) -> None:
+    stdout = io.StringIO()
+    gate = Gate(io.StringIO(answers), stdout)
+
+    assert gate.ask([SCREEN_OPEN, "call: x", SCREEN_CLOSE]) is approved
+
+    assert stdout.getvalue().splitlines() == [SCREEN_OPEN, "call: x", SCREEN_CLOSE]
+
+
+def test_the_gated_transport_asks_the_gate_before_its_inner_transport() -> None:
+    stdout = io.StringIO()
+    gate = Gate(io.StringIO(f"{APPROVAL_WORD}\n"), stdout)
+    seen: list[tuple[str, bool]] = []
+
+    def inner(request: httpx2.Request) -> httpx2.Response:
+        seen.append((request.method, SCREEN_OPEN in stdout.getvalue()))
+        return httpx2.Response(200, json={})
+
+    with httpx2.Client(transport=GatedTransport(gate, httpx2.MockTransport(inner))) as http_client:
+        http_client.get(f"{API}/quotes/")
+        with pytest.raises(Refused):
+            http_client.post(ORDERS_URL, json={"a": 1})
+        with gate.armed(screen()):
+            http_client.post(ORDERS_URL, json={"a": 1})
+
+    assert seen == [("GET", False), ("POST", True)]
+
+
+def test_the_gated_http_client_follows_redirects_sets_no_timeout_and_gates_every_request(
+    http: HttpMock,
+) -> None:
+    gate = Gate(io.StringIO(), io.StringIO())
+    http.get(f"{API}/quotes/", json={})
+
+    with gated_http_client(gate) as http_client:
+        assert http_client.follow_redirects is True
+        assert http_client.timeout == httpx2.Timeout(None)
+        http_client.get(f"{API}/quotes/")
+        with pytest.raises(Refused):
+            http_client.post(ORDERS_URL, json={"a": 1})
+
+    assert [call.request.method for call in http.calls] == ["GET"]
+
+
+def test_the_setup_input_is_a_terminal_unless_told_not(
+    final_gate_setup: FinalGateFactory,
+) -> None:
+    assert final_gate_setup().stdin.isatty() is True
+    assert final_gate_setup(terminal=False).stdin.isatty() is False

@@ -1,0 +1,220 @@
+"""The final-gate tool's approval gate: the one place a request that isn't a read leaves its client.
+
+Every request the tool's client sends goes through ``Gate.check`` before the network. A GET
+and the session token request pass. Any other request passes only inside a window the tool
+opens for it: ``armed`` shows the step's one order request on the approval screen and sends
+it only on the typed approval word, ``cancelling`` passes the cancel of one order this run
+placed, and ``refusing`` (#90's step) refuses every order request. Outside a window every
+other request is refused. A decline or a refusal raises the gate's own exception, which is
+neither a library nor an httpx2 error, so it leaves the order method unchanged with nothing
+sent.
+"""
+
+from collections.abc import Callable, Generator, Sequence
+from contextlib import contextmanager
+from dataclasses import dataclass
+from typing import Final, TextIO
+
+import httpx2
+
+from greenrobin_stocks._sessions.wire import TOKEN_URL
+from tests.integration.final_gate.output import Screen, request_screen
+
+APPROVAL_WORD: Final = "approve"
+
+Handler = Callable[[httpx2.Request], httpx2.Response]
+
+
+class Declined(Exception):  # noqa: N818 -- an answer, named by the plan (PD-5)
+    """The owner answered the approval screen with anything but the approval word."""
+
+    def __init__(self) -> None:
+        """Hold fixed text only, nothing of the request."""
+        super().__init__("the owner declined the order; nothing was sent")
+
+
+class Refused(Exception):  # noqa: N818 -- an answer, named by the plan (PD-5)
+    """The gate refused a request it wasn't armed for."""
+
+    def __init__(self) -> None:
+        """Hold fixed text only, nothing of the request."""
+        super().__init__("the gate refused a request it was not armed for; nothing was sent")
+
+
+_Sent = tuple[str, str, bytes]
+
+
+@dataclass
+class _Armed:
+    screen: Screen
+    approved: _Sent | None = None
+
+
+@dataclass(frozen=True)
+class _Cancelling:
+    order_id: str
+
+
+@dataclass(frozen=True)
+class _Refusing:
+    step: str
+
+
+def _sent(request: httpx2.Request) -> _Sent:
+    return request.method, str(request.url), request.content
+
+
+class Gate:
+    """Lets out reads and, one window at a time, the requests the tool's current step needs."""
+
+    def __init__(self, stdin: TextIO, stdout: TextIO) -> None:
+        """Read the owner's answers from ``stdin`` and show approval screens on ``stdout``."""
+        self._stdin = stdin
+        self._stdout = stdout
+        self._window: _Armed | _Cancelling | _Refusing | None = None
+
+    def check(self, request: httpx2.Request) -> None:
+        """Pass ``request``, or raise before anything is sent.
+
+        Args:
+            request: The request the client is about to send.
+
+        Raises:
+            Declined: The approval screen was answered with anything but the approval word.
+            Refused: The request isn't one the current window lets out.
+        """
+        request.read()
+        if request.method == "GET" or (request.method == "POST" and str(request.url) == TOKEN_URL):
+            return
+        window = self._window
+        if isinstance(window, _Armed):
+            self._check_armed(window, request)
+            return
+        if isinstance(window, _Cancelling) and window.order_id in request.url.path.split("/"):
+            return
+        raise Refused
+
+    def _check_armed(self, window: _Armed, request: httpx2.Request) -> None:
+        if window.approved is not None:
+            if _sent(request) != window.approved:
+                raise Refused
+            return
+        if not self.ask(request_screen(request, window.screen)):
+            raise Declined
+        window.approved = _sent(request)
+
+    def ask(self, lines: Sequence[str]) -> bool:
+        """Show ``lines`` and read one answer.
+
+        Args:
+            lines: The approval screen.
+
+        Returns:
+            Whether the answer, stripped, is the approval word; end of input is not.
+        """
+        self._stdout.write("".join(f"{line}\n" for line in lines))
+        self._stdout.flush()
+        return self._stdin.readline().strip() == APPROVAL_WORD
+
+    @contextmanager
+    def armed(self, screen: Screen) -> Generator[None, None, None]:
+        """Let out one order request on the owner's approval, and its identical resend.
+
+        Args:
+            screen: The step and the gate account the approval screen shows.
+
+        Yields:
+            Nothing; the window closes on exit.
+        """
+        with self._open(_Armed(screen)):
+            yield
+
+    @contextmanager
+    def cancelling(self, order_id: str) -> Generator[None, None, None]:
+        """Let out, with no prompt, the requests whose URL path names ``order_id``.
+
+        Args:
+            order_id: The id of an order this run placed, as a whole path segment.
+
+        Yields:
+            Nothing; the window closes on exit.
+        """
+        with self._open(_Cancelling(order_id)):
+            yield
+
+    @contextmanager
+    def refusing(self, step: str) -> Generator[None, None, None]:
+        """Refuse every order request during ``step``, as when the gate is disarmed.
+
+        Args:
+            step: The step's name (#90's check).
+
+        Yields:
+            Nothing; the window closes on exit.
+        """
+        with self._open(_Refusing(step)):
+            yield
+
+    @contextmanager
+    def _open(self, window: _Armed | _Cancelling | _Refusing) -> Generator[None, None, None]:
+        if self._window is not None:
+            msg = "a gate window is already open"
+            raise RuntimeError(msg)
+        self._window = window
+        try:
+            yield
+        finally:
+            self._window = None
+
+    def guard(self, handler: Handler) -> Handler:
+        """Wrap a transport handler so the gate checks each request first.
+
+        Args:
+            handler: Answers the requests the gate lets out (offline, ``http.handle``).
+
+        Returns:
+            A handler that calls ``check`` and then ``handler``.
+        """
+
+        def guarded(request: httpx2.Request) -> httpx2.Response:
+            self.check(request)
+            return handler(request)
+
+        return guarded
+
+
+class GatedTransport(httpx2.BaseTransport):
+    """A transport that hands each request to the gate before its inner transport."""
+
+    def __init__(self, gate: Gate, inner: httpx2.BaseTransport) -> None:
+        """Check each request with ``gate``, then send it through ``inner``."""
+        self._gate = gate
+        self._inner = inner
+
+    def handle_request(self, request: httpx2.Request) -> httpx2.Response:
+        """Send ``request`` through the inner transport once the gate passes it."""
+        self._gate.check(request)
+        return self._inner.handle_request(request)
+
+    def close(self) -> None:
+        """Close the inner transport."""
+        self._inner.close()
+
+
+def gated_http_client(gate: Gate) -> httpx2.Client:
+    """Build the live tool's HTTP client: the network transport behind ``gate``.
+
+    It follows redirects and sets no timeout, as a library client's own does, so waiting for
+    the owner's answer inside the transport runs no request timeout.
+
+    Args:
+        gate: The gate every request passes first.
+
+    Returns:
+        The HTTP client for ``Client(http_client=...)``.
+    """
+    return httpx2.Client(
+        transport=GatedTransport(gate, httpx2.HTTPTransport()),
+        follow_redirects=True,
+        timeout=None,
+    )

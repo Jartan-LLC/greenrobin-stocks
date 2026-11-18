@@ -9,12 +9,19 @@ pytest's own report. This file adds no option and no hook spec; run configuratio
 from ``-p`` plugins (``tests.integration.live_run``).
 """
 
+import io
 from collections.abc import Generator, Iterator
+from dataclasses import dataclass
+from typing import Protocol, cast
 
+import httpx2
 import pytest
 
 from greenrobin_stocks import Client, FullLoginRequiredError
+from tests.conftest import HttpMock
+from tests.harness import FakeClock, build_client
 from tests.integration import live_run
+from tests.integration.final_gate.gate import Gate
 from tests.integration.live_login import SETUP_MESSAGE, SessionStop
 from tests.integration.live_run import CaseRunner, RunConfig
 from tests.integration.report import failure_line
@@ -78,3 +85,54 @@ def pytest_runtest_makereport(
     report = yield
     live_run.scrub_report(item, call, report)
     return report
+
+
+class TerminalInput(io.StringIO):
+    """Scripted input that reports itself a terminal, as the owner's would be."""
+
+    def isatty(self) -> bool:
+        """Report a terminal."""
+        return True
+
+
+@dataclass(frozen=True)
+class FinalGateSetup:
+    """The final-gate tool's collaborators offline: its gate, client, input, output and clock."""
+
+    gate: Gate
+    client: Client
+    stdin: io.StringIO
+    stdout: io.StringIO
+    clock: FakeClock
+
+
+class FinalGateFactory(Protocol):
+    """Builds a ``FinalGateSetup`` whose input holds ``answers``, a terminal unless told not."""
+
+    def __call__(self, answers: str = "", *, terminal: bool = True) -> FinalGateSetup:
+        """Build the collaborators."""
+        ...
+
+
+@pytest.fixture
+def final_gate_setup(http: HttpMock) -> Iterator[FinalGateFactory]:
+    """Build the tool's collaborators on the suite mock, every request through the gate.
+
+    The factory takes the scripted answer lines and whether the input reports itself a
+    terminal; the client is the harness client whose handler is ``gate.guard(http.handle)``,
+    so ``http`` records only what the gate let out.
+    """
+    clients: list[Client] = []
+
+    def make(answers: str = "", *, terminal: bool = True) -> FinalGateSetup:
+        stdin = TerminalInput(answers) if terminal else io.StringIO(answers)
+        stdout = io.StringIO()
+        gate = Gate(stdin, stdout)
+        clock = FakeClock()
+        client = build_client(Client, handler=gate.guard(http.handle), clock=clock)
+        clients.append(client)
+        return FinalGateSetup(gate, client, stdin, stdout, clock)
+
+    yield make
+    for client in clients:
+        cast("httpx2.Client", client._state.http).close()
