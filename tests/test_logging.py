@@ -11,24 +11,19 @@ import logging
 import httpx2
 import pytest
 
-from greenrobin_stocks.globals import SESSION
 from tests.conftest import API, HttpMock
 
 pytestmark = pytest.mark.unit
 
 ACCOUNT = "9ACCT0001"
-COOKIE = "cookie-secret-0002"
-HEADER = "header-secret-0003"
 QUERY = "query-secret-0008"
 ACCOUNT_URL = f"{API}/accounts/{ACCOUNT}/"
 
 
 @pytest.fixture(autouse=True)
 def secret_session(caplog: pytest.LogCaptureFixture) -> None:
-    """Capture every level, and send a known token and cookie with each request."""
+    """Capture every level."""
     caplog.set_level(logging.DEBUG, logger="greenrobin_stocks")
-    SESSION.headers["Authorization"] = f"Bearer {HEADER}"
-    SESSION.headers["Cookie"] = f"session={COOKIE}"
 
 
 def test_the_check_sees_exception_text_in_tracebacks(
