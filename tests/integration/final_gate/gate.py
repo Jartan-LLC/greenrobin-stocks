@@ -138,7 +138,13 @@ class Gate:
 
         Yields:
             Nothing; the window closes on exit.
+
+        Raises:
+            ValueError: ``order_id`` is empty, which every path's empty segments would match.
         """
+        if not order_id:
+            msg = "a cancel window needs the order's id"
+            raise ValueError(msg)
         with self._open(_Cancelling(order_id)):
             yield
 

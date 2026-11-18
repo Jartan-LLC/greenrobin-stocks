@@ -311,6 +311,25 @@ def test_cancelling_refuses_any_other_orders_cancel(
     assert non_gets(http) == []
 
 
+def test_a_cancel_window_for_an_empty_id_does_not_open(
+    final_gate_setup: FinalGateFactory, http: HttpMock
+) -> None:
+    # An empty id would match the empty segments every path has ("/orders/").
+    setup = final_gate_setup(f"{APPROVAL_WORD}\n")
+    stock_reads(http)
+    http.post(cancel_url(ORDER_ID), json={})
+
+    with pytest.raises(ValueError, match="needs the order's id"), setup.gate.cancelling(""):
+        pass
+    with pytest.raises(Refused):
+        limit_buy(setup)
+    with pytest.raises(Refused):
+        setup.client.cancel_stock_order(ORDER_ID)
+
+    assert non_gets(http) == []
+    assert setup.stdout.getvalue() == ""
+
+
 def test_cancelling_refuses_an_order_request(
     final_gate_setup: FinalGateFactory, http: HttpMock
 ) -> None:
