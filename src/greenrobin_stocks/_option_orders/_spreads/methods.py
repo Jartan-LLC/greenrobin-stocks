@@ -41,6 +41,12 @@ class SyncMethods(SyncCore):
         by id, and a leg named by id must be an option of ``symbol``. Without
         ``account_number``, the order goes to the account Robinhood marks as the default.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too. On an index spread, a leg by id
+        is accepted when its option is on one of the chains the index lists, whatever its
+        chain symbol (an SPX spread takes an SPXW option), at the cost of one ``indexes/`` read;
+        a contract leg two of the index's chains list raises ``AmbiguousOptionError``. The net
+        price keeps the rule below: a whole number of cents.
+
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
 
@@ -74,7 +80,8 @@ class SyncMethods(SyncCore):
                 naming the same option; a leg's ``expiration_date``, ``strike`` or ``option_id`` the
                 lookup refuses; a refused ``account_number``. After the lookups, with no account
                 read and no order sent: two legs whose lookups found the same option, or a leg by
-                id whose option is of another symbol.
+                id whose option is of another symbol (on an index spread, not on a chain the
+                index lists).
             OptionNotFoundError: No option matches a leg; no order is sent. Every lookup error
                 reaches the caller unchanged.
             AmbiguousOptionError: Several options match a leg; no order is sent.
@@ -129,6 +136,12 @@ class SyncMethods(SyncCore):
         by id, and a leg named by id must be an option of ``symbol``. Without
         ``account_number``, the order goes to the account Robinhood marks as the default.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too. On an index spread, a leg by id
+        is accepted when its option is on one of the chains the index lists, whatever its
+        chain symbol (an SPX spread takes an SPXW option), at the cost of one ``indexes/`` read;
+        a contract leg two of the index's chains list raises ``AmbiguousOptionError``. The net
+        price keeps the rule below: a whole number of cents.
+
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
 
@@ -161,7 +174,8 @@ class SyncMethods(SyncCore):
                 naming the same option; a leg's ``expiration_date``, ``strike`` or ``option_id`` the
                 lookup refuses; a refused ``account_number``. After the lookups, with no account
                 read and no order sent: two legs whose lookups found the same option, or a leg by
-                id whose option is of another symbol.
+                id whose option is of another symbol (on an index spread, not on a chain the
+                index lists).
             OptionNotFoundError: No option matches a leg; no order is sent. Every lookup error
                 reaches the caller unchanged.
             AmbiguousOptionError: Several options match a leg; no order is sent.
@@ -216,6 +230,12 @@ class SyncMethods(SyncCore):
         by id, and a leg named by id must be an option of ``symbol``. Without
         ``account_number``, the order goes to the account Robinhood marks as the default.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too. On an index spread, a leg by id
+        is accepted when its option is on one of the chains the index lists, whatever its
+        chain symbol (an SPX spread takes an SPXW option), at the cost of one ``indexes/`` read;
+        a contract leg two of the index's chains list raises ``AmbiguousOptionError``. The net
+        price keeps the rule below: a whole number of cents.
+
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
 
@@ -248,7 +268,8 @@ class SyncMethods(SyncCore):
                 naming the same option; a leg's ``expiration_date``, ``strike`` or ``option_id`` the
                 lookup refuses; a refused ``account_number``. After the lookups, with no account
                 read and no order sent: two legs whose lookups found the same option, or a leg by
-                id whose option is of another symbol.
+                id whose option is of another symbol (on an index spread, not on a chain the
+                index lists).
             OptionNotFoundError: No option matches a leg; no order is sent. Every lookup error
                 reaches the caller unchanged.
             AmbiguousOptionError: Several options match a leg; no order is sent.
@@ -306,6 +327,12 @@ class AsyncMethods(AsyncCore):
         by id, and a leg named by id must be an option of ``symbol``. Without
         ``account_number``, the order goes to the account Robinhood marks as the default.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too. On an index spread, a leg by id
+        is accepted when its option is on one of the chains the index lists, whatever its
+        chain symbol (an SPX spread takes an SPXW option), at the cost of one ``indexes/`` read;
+        a contract leg two of the index's chains list raises ``AmbiguousOptionError``. The net
+        price keeps the rule below: a whole number of cents.
+
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
 
@@ -339,7 +366,8 @@ class AsyncMethods(AsyncCore):
                 naming the same option; a leg's ``expiration_date``, ``strike`` or ``option_id`` the
                 lookup refuses; a refused ``account_number``. After the lookups, with no account
                 read and no order sent: two legs whose lookups found the same option, or a leg by
-                id whose option is of another symbol.
+                id whose option is of another symbol (on an index spread, not on a chain the
+                index lists).
             OptionNotFoundError: No option matches a leg; no order is sent. Every lookup error
                 reaches the caller unchanged.
             AmbiguousOptionError: Several options match a leg; no order is sent.
@@ -394,6 +422,12 @@ class AsyncMethods(AsyncCore):
         by id, and a leg named by id must be an option of ``symbol``. Without
         ``account_number``, the order goes to the account Robinhood marks as the default.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too. On an index spread, a leg by id
+        is accepted when its option is on one of the chains the index lists, whatever its
+        chain symbol (an SPX spread takes an SPXW option), at the cost of one ``indexes/`` read;
+        a contract leg two of the index's chains list raises ``AmbiguousOptionError``. The net
+        price keeps the rule below: a whole number of cents.
+
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
 
@@ -426,7 +460,8 @@ class AsyncMethods(AsyncCore):
                 naming the same option; a leg's ``expiration_date``, ``strike`` or ``option_id`` the
                 lookup refuses; a refused ``account_number``. After the lookups, with no account
                 read and no order sent: two legs whose lookups found the same option, or a leg by
-                id whose option is of another symbol.
+                id whose option is of another symbol (on an index spread, not on a chain the
+                index lists).
             OptionNotFoundError: No option matches a leg; no order is sent. Every lookup error
                 reaches the caller unchanged.
             AmbiguousOptionError: Several options match a leg; no order is sent.
@@ -481,6 +516,12 @@ class AsyncMethods(AsyncCore):
         by id, and a leg named by id must be an option of ``symbol``. Without
         ``account_number``, the order goes to the account Robinhood marks as the default.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too. On an index spread, a leg by id
+        is accepted when its option is on one of the chains the index lists, whatever its
+        chain symbol (an SPX spread takes an SPXW option), at the cost of one ``indexes/`` read;
+        a contract leg two of the index's chains list raises ``AmbiguousOptionError``. The net
+        price keeps the rule below: a whole number of cents.
+
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
 
@@ -513,7 +554,8 @@ class AsyncMethods(AsyncCore):
                 naming the same option; a leg's ``expiration_date``, ``strike`` or ``option_id`` the
                 lookup refuses; a refused ``account_number``. After the lookups, with no account
                 read and no order sent: two legs whose lookups found the same option, or a leg by
-                id whose option is of another symbol.
+                id whose option is of another symbol (on an index spread, not on a chain the
+                index lists).
             OptionNotFoundError: No option matches a leg; no order is sent. Every lookup error
                 reaches the caller unchanged.
             AmbiguousOptionError: Several options match a leg; no order is sent.

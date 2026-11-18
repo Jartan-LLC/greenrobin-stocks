@@ -1,7 +1,8 @@
 """Spread placement: the legs' options, the checks they allow, the account, then one POST.
 
-A spread sends, in this order, each leg's lookup requests in leg order, the account read
-and one POST, and nothing else. The account, the body and the send step are placement's.
+A spread sends, in this order, each leg's lookup requests in leg order, for an index
+spread with a leg by id one ``indexes/`` read, the account read and one POST, and nothing
+else. The account, the body and the send step are placement's.
 No exception is caught: any raised after the POST may follow an order Robinhood accepted,
 so a caller reads the open orders before trying again.
 """
@@ -36,8 +37,9 @@ def place_spread(state: ClientState, spec: SpreadSpec) -> Routine[OptionOrder]:
         The order Robinhood sends back, with ``.raw``.
 
     Raises:
-        ValueError: Two legs found the same option, or a leg by id is of another symbol;
-            no account read and no POST follow.
+        ValueError: Two legs found the same option, or a leg by id is of another symbol (on
+            an index spread, not on a chain the index lists); no account read and no POST
+            follow.
         IncompleteResponseError: A found option or the account has no ``id`` or ``url``.
         DefaultAccountError: Without an account number, no single default is marked.
         UnreadableFieldError: The answer is empty or isn't an order object.

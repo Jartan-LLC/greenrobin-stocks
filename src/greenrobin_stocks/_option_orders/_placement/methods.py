@@ -45,6 +45,12 @@ class SyncMethods(SyncCore):
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
+        lookup finds its option on the chains the index's record lists. A contract two of an index's
+        chains list raises ``AmbiguousOptionError``; order it by its id with
+        ``order_buy_option_limit_by_id`` instead. An index option's price is checked on that
+        option's own ticks, as any option's is.
+
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
         above it. Where the option gives no tick for the price, a whole number of cents is the whole
@@ -145,6 +151,12 @@ class SyncMethods(SyncCore):
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
+        lookup finds its option on the chains the index's record lists. A contract two of an index's
+        chains list raises ``AmbiguousOptionError``; order it by its id with
+        ``order_sell_option_limit_by_id`` instead. An index option's price is checked on that
+        option's own ticks, as any option's is.
 
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
@@ -247,6 +259,12 @@ class SyncMethods(SyncCore):
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
+        lookup finds its option on the chains the index's record lists. A contract two of an index's
+        chains list raises ``AmbiguousOptionError``; order it by its id with
+        ``order_buy_option_stop_limit_by_id`` instead. An index option's price is checked on that
+        option's own ticks, as any option's is.
 
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
@@ -352,6 +370,12 @@ class SyncMethods(SyncCore):
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
+        lookup finds its option on the chains the index's record lists. A contract two of an index's
+        chains list raises ``AmbiguousOptionError``; order it by its id with
+        ``order_sell_option_stop_limit_by_id`` instead. An index option's price is checked on that
+        option's own ticks, as any option's is.
+
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
         above it. Where the option gives no tick for the price, a whole number of cents is the whole
@@ -454,6 +478,11 @@ class SyncMethods(SyncCore):
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
+        lookup finds its option on the chains the index's record lists. A contract two of an index's
+        chains list raises ``AmbiguousOptionError``; order it by its id with
+        ``order_buy_option_market_by_id`` instead.
+
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
         (``time_in_force="gfd"``).
@@ -550,6 +579,11 @@ class SyncMethods(SyncCore):
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
+        lookup finds its option on the chains the index's record lists. A contract two of an index's
+        chains list raises ``AmbiguousOptionError``; order it by its id with
+        ``order_sell_option_market_by_id`` instead.
+
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
         (``time_in_force="gfd"``).
@@ -642,6 +676,10 @@ class SyncMethods(SyncCore):
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
         and no order is sent.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
+        id, read by id like any other option's, with no index request. An index option's price is
+        checked on that option's own ticks, as any option's is.
+
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
         above it. Where the option gives no tick for the price, a whole number of cents is the whole
@@ -731,6 +769,10 @@ class SyncMethods(SyncCore):
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
         and no order is sent.
+
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
+        id, read by id like any other option's, with no index request. An index option's price is
+        checked on that option's own ticks, as any option's is.
 
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
@@ -822,6 +864,10 @@ class SyncMethods(SyncCore):
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
         and no order is sent.
+
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
+        id, read by id like any other option's, with no index request. An index option's price is
+        checked on that option's own ticks, as any option's is.
 
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
@@ -916,6 +962,10 @@ class SyncMethods(SyncCore):
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
         and no order is sent.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
+        id, read by id like any other option's, with no index request. An index option's price is
+        checked on that option's own ticks, as any option's is.
+
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
         above it. Where the option gives no tick for the price, a whole number of cents is the whole
@@ -1007,6 +1057,9 @@ class SyncMethods(SyncCore):
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
         and no order is sent.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
+        id, read by id like any other option's, with no index request.
+
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
         (``time_in_force="gfd"``).
@@ -1090,6 +1143,9 @@ class SyncMethods(SyncCore):
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
         and no order is sent.
+
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
+        id, read by id like any other option's, with no index request.
 
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
@@ -1184,6 +1240,12 @@ class AsyncMethods(AsyncCore):
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
+        lookup finds its option on the chains the index's record lists. A contract two of an index's
+        chains list raises ``AmbiguousOptionError``; order it by its id with
+        ``order_buy_option_limit_by_id`` instead. An index option's price is checked on that
+        option's own ticks, as any option's is.
 
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
@@ -1286,6 +1348,12 @@ class AsyncMethods(AsyncCore):
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
+        lookup finds its option on the chains the index's record lists. A contract two of an index's
+        chains list raises ``AmbiguousOptionError``; order it by its id with
+        ``order_sell_option_limit_by_id`` instead. An index option's price is checked on that
+        option's own ticks, as any option's is.
+
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
         above it. Where the option gives no tick for the price, a whole number of cents is the whole
@@ -1387,6 +1455,12 @@ class AsyncMethods(AsyncCore):
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
+        lookup finds its option on the chains the index's record lists. A contract two of an index's
+        chains list raises ``AmbiguousOptionError``; order it by its id with
+        ``order_buy_option_stop_limit_by_id`` instead. An index option's price is checked on that
+        option's own ticks, as any option's is.
 
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
@@ -1492,6 +1566,12 @@ class AsyncMethods(AsyncCore):
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
+        lookup finds its option on the chains the index's record lists. A contract two of an index's
+        chains list raises ``AmbiguousOptionError``; order it by its id with
+        ``order_sell_option_stop_limit_by_id`` instead. An index option's price is checked on that
+        option's own ticks, as any option's is.
+
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
         above it. Where the option gives no tick for the price, a whole number of cents is the whole
@@ -1594,6 +1674,11 @@ class AsyncMethods(AsyncCore):
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
+        lookup finds its option on the chains the index's record lists. A contract two of an index's
+        chains list raises ``AmbiguousOptionError``; order it by its id with
+        ``order_buy_option_market_by_id`` instead.
+
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
         (``time_in_force="gfd"``).
@@ -1690,6 +1775,11 @@ class AsyncMethods(AsyncCore):
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
+        lookup finds its option on the chains the index's record lists. A contract two of an index's
+        chains list raises ``AmbiguousOptionError``; order it by its id with
+        ``order_sell_option_market_by_id`` instead.
+
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
         (``time_in_force="gfd"``).
@@ -1782,6 +1872,10 @@ class AsyncMethods(AsyncCore):
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
         and no order is sent.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
+        id, read by id like any other option's, with no index request. An index option's price is
+        checked on that option's own ticks, as any option's is.
+
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
         above it. Where the option gives no tick for the price, a whole number of cents is the whole
@@ -1871,6 +1965,10 @@ class AsyncMethods(AsyncCore):
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
         and no order is sent.
+
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
+        id, read by id like any other option's, with no index request. An index option's price is
+        checked on that option's own ticks, as any option's is.
 
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
@@ -1962,6 +2060,10 @@ class AsyncMethods(AsyncCore):
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
         and no order is sent.
+
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
+        id, read by id like any other option's, with no index request. An index option's price is
+        checked on that option's own ticks, as any option's is.
 
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
@@ -2056,6 +2158,10 @@ class AsyncMethods(AsyncCore):
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
         and no order is sent.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
+        id, read by id like any other option's, with no index request. An index option's price is
+        checked on that option's own ticks, as any option's is.
+
         Each price must be a positive whole number of cents and a multiple of the option's tick: of
         its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or
         above it. Where the option gives no tick for the price, a whole number of cents is the whole
@@ -2147,6 +2253,9 @@ class AsyncMethods(AsyncCore):
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
         and no order is sent.
 
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
+        id, read by id like any other option's, with no index request.
+
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
         (``time_in_force="gfd"``).
@@ -2230,6 +2339,9 @@ class AsyncMethods(AsyncCore):
         The option is the one the option lookup reads for ``option_id``, which it checks before its
         first request; when Robinhood knows no option by that id, ``OptionNotFoundError`` is raised
         and no order is sent.
+
+        The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``option_id`` may be an index option's
+        id, read by id like any other option's, with no index request.
 
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
