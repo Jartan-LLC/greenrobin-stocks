@@ -251,7 +251,14 @@ def test_every_login_kind_the_page_names_is_a_member():
 
 
 def test_every_client_call_in_the_examples_uses_only_checked_names():
-    calls = [call for block in code_blocks(page_text(), "python") for call in client_calls(block)]
+    # Only this scope's sections: later scopes' sections are checked by their own guide tests.
+    text = page_text()
+    titles = headings(text, 2)
+    later = titles[titles.index(SECTIONS[-1]) + 1 :]
+    start = text.index(f"\n## {SECTIONS[0]}\n")
+    end = text.index(f"\n## {later[0]}\n") if later else len(text)
+    own = text[start:end]
+    calls = [call for block in code_blocks(own, "python") for call in client_calls(block)]
 
     assert {method for method, _ in calls} >= {"__init__", "login", "login_with_tokens", "logout"}
     for method, keywords in calls:
