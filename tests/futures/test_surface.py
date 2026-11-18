@@ -1,0 +1,268 @@
+"""The futures reads' public surface (ST-001): names, parameters, exports and the guard.
+
+Every assertion is about this story's own names, or a subset check (R-37 item 3). The
+whole-surface test (``tests/client/test_surface.py``) also checks every method and exported
+class here against the convention, and the two clients' parity, with no edit.
+"""
+
+import dataclasses
+import importlib
+import inspect
+import pkgutil
+from collections.abc import Callable
+from types import ModuleType
+from typing import Any
+
+import pytest
+
+import greenrobin_stocks
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    GreenrobinStocksError,
+    LoginRequiredError,
+    UnknownContract,
+    UnknownContractError,
+    _futures,
+)
+from greenrobin_stocks._core import REMOVED_NAMES
+from greenrobin_stocks._futures._reads import event_contract_routines, futures_routines
+from tests.conftest import HttpMock
+from tests.futures.support import on_client
+
+pytestmark = pytest.mark.unit
+
+ID = "f0f0f0f0-0000-4000-8000-000000000001"
+
+# Each built row's method (the finding shows it), with its leading parameter.
+METHODS = {
+    "get_futures_contract": "symbol",
+    "get_futures_contract_by_id": "contract_id",
+    "get_futures_contracts": None,
+    "get_futures_quote": "symbol",
+    "get_futures_quote_by_id": "contract_id",
+    "get_futures_quotes_by_id": "contract_ids",
+    "get_event_contract_quote_by_id": "contract_id",
+    "get_event_contract_quotes_by_id": "contract_ids",
+}
+EXPORTS = {
+    "UnknownContractError": "exception",
+    "UnknownContract": "type",
+    "FuturesContract": "model",
+    "FuturesQuote": "model",
+    "EventContractQuote": "model",
+}
+# LD-2 and PD-3 names of rows the finding doesn't show for ST-001: no futures lookup of
+# several symbols; for event contracts no lookup, listing or symbol form (R-67 item 2).
+ABSENT_METHODS = (
+    "get_futures_quotes",
+    "get_event_contract_contract",
+    "get_event_contract_contract_by_id",
+    "get_event_contract_contracts",
+    "get_event_contract_quote",
+    "get_event_contract_quotes",
+)
+ABSENT_EXPORTS = ("EventContract", "EventContractTickRange", "FuturesTickRange")
+ABSENT_ROUTINES = {
+    futures_routines: ("read_futures_quotes",),
+    event_contract_routines: (
+        "read_event_contract_contract",
+        "read_event_contract_contract_by_id",
+        "read_event_contract_contracts",
+        "read_event_contract_quote",
+        "read_event_contract_quotes",
+        "event_contract_price_ticks",
+        "event_contract_quantity_step",
+    ),
+}
+LI_002 = {
+    futures_routines: (
+        "read_futures_contract",
+        "read_futures_contract_by_id",
+        "futures_price_ticks",
+        "futures_quantity_step",
+        "read_futures_quote",
+    ),
+}
+CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
+
+
+# AC-001-6: names and parameters, the same on both clients
+
+
+@pytest.mark.parametrize("name", METHODS)
+def test_each_method_is_on_both_clients_with_the_same_parameters(name: str):
+    sync, coroutine = getattr(Client, name), getattr(AsyncClient, name)
+
+    assert not inspect.iscoroutinefunction(sync)
+    assert inspect.iscoroutinefunction(coroutine)
+    assert inspect.signature(sync).parameters == inspect.signature(coroutine).parameters
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_each_method_takes_its_leading_parameter_and_no_info(cls: type, name: str):
+    parameters = list(inspect.signature(getattr(cls, name)).parameters.values())[1:]
+
+    leading = METHODS[name]
+    if leading is not None:
+        assert parameters[0].name == leading
+        assert parameters[0].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
+        assert parameters[0].default is inspect.Parameter.empty
+    assert "info" not in {p.name for p in parameters}
+    assert "account_number" not in {p.name for p in parameters}
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_the_listing_criteria_are_keyword_only_and_optional(cls: type[Client] | type[AsyncClient]):
+    parameters = list(inspect.signature(cls.get_futures_contracts).parameters.values())[1:]
+
+    assert [(p.name, p.kind, p.default) for p in parameters] == [
+        ("contract_ids", inspect.Parameter.KEYWORD_ONLY, None),
+        ("product_ids", inspect.Parameter.KEYWORD_ONLY, None),
+    ]
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_each_method_documents_what_it_raises(cls: type, name: str):
+    doc = inspect.getdoc(getattr(cls, name)) or ""
+
+    assert "\nRaises:\n" in doc
+    for raised in ("LoginRequiredError", "RequestFailedError", "TypeError", "ValueError"):
+        assert raised in doc
+
+
+# AC-001-6, AC-001-12: own classes exported; unshown rows' names absent
+
+
+@pytest.mark.parametrize("name", EXPORTS)
+def test_each_class_is_exported_from_the_slot_and_the_package(name: str):
+    assert name in greenrobin_stocks.__all__
+    assert name in _futures.__all__
+    value = getattr(greenrobin_stocks, name)
+    assert isinstance(value, type)
+    assert value is getattr(_futures, name)
+    assert inspect.getdoc(value)
+
+
+def test_the_exception_derives_from_the_base_only():
+    assert UnknownContractError.__bases__ == (GreenrobinStocksError,)
+
+
+def test_the_report_is_a_frozen_dataclass():
+    assert dataclasses.is_dataclass(UnknownContract)
+    assert [f.name for f in dataclasses.fields(UnknownContract)] == [
+        "product",
+        "symbol",
+        "contract_id",
+    ]
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        UnknownContract("futures", contract_id=ID).product = "x"  # type: ignore[misc]
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", ABSENT_METHODS)
+def test_an_unshown_rows_method_is_absent(cls: type, name: str):
+    assert not hasattr(cls, name)
+
+
+@pytest.mark.parametrize("name", ABSENT_EXPORTS)
+def test_an_unshown_rows_class_is_absent(name: str):
+    assert name not in greenrobin_stocks.__all__
+    assert not hasattr(greenrobin_stocks, name)
+
+
+@pytest.mark.parametrize(
+    ("module", "name"), [(m, n) for m, names in ABSENT_ROUTINES.items() for n in names]
+)
+def test_an_unshown_rows_routine_is_absent(module: Any, name: str):
+    assert not hasattr(module, name)
+
+
+@pytest.mark.parametrize(("module", "name"), [(m, n) for m, names in LI_002.items() for n in names])
+def test_each_li_002_function_exists_and_is_private(module: Any, name: str):
+    assert inspect.isfunction(getattr(module, name))
+    assert name not in greenrobin_stocks.__all__
+
+
+# R-35 item 3: no own name is a 3.4.16 inventory name
+
+
+def _futures_modules() -> list[ModuleType]:
+    names = [m.name for m in pkgutil.walk_packages(_futures.__path__, f"{_futures.__name__}.")]
+    return [_futures, *(importlib.import_module(name) for name in names)]
+
+
+def test_no_module_level_name_under_the_slot_is_a_removed_name():
+    defined: set[str] = {name for module in _futures_modules() for name in vars(module)}
+
+    assert defined & set(REMOVED_NAMES) == set()
+    assert {*METHODS, *EXPORTS} & set(REMOVED_NAMES) == set()
+
+
+# The guard: every method refuses a client not logged in, before any request
+
+CALLS: list[Any] = [
+    pytest.param(on_client(lambda c: c.get_futures_contract("ESZ26")), id="get_futures_contract"),
+    pytest.param(
+        on_client(lambda c: c.get_futures_contract_by_id(ID)), id="get_futures_contract_by_id"
+    ),
+    pytest.param(
+        on_client(lambda c: c.get_futures_contracts(contract_ids=ID)), id="get_futures_contracts"
+    ),
+    pytest.param(on_client(lambda c: c.get_futures_quote("ESZ26")), id="get_futures_quote"),
+    pytest.param(on_client(lambda c: c.get_futures_quote_by_id(ID)), id="get_futures_quote_by_id"),
+    pytest.param(
+        on_client(lambda c: c.get_futures_quotes_by_id([ID])), id="get_futures_quotes_by_id"
+    ),
+    pytest.param(
+        on_client(lambda c: c.get_event_contract_quote_by_id(ID)),
+        id="get_event_contract_quote_by_id",
+    ),
+    pytest.param(
+        on_client(lambda c: c.get_event_contract_quotes_by_id([ID])),
+        id="get_event_contract_quotes_by_id",
+    ),
+]
+
+
+def test_the_guard_covers_every_method():
+    assert [param.id for param in CALLS] == list(METHODS)
+
+
+@pytest.mark.parametrize("call", CALLS)
+def test_each_method_needs_a_logged_in_client(
+    logged_out_client: Client, http: HttpMock, call: Callable[[Client], object]
+):
+    with pytest.raises(LoginRequiredError, match=r"can only be called when logged in$"):
+        call(logged_out_client)
+
+    assert http.calls == []
+
+
+# LD-5: the exception and the report name what was asked
+
+
+def test_the_exception_for_a_symbol():
+    error = UnknownContractError(product="futures", symbol="ESZ26")
+
+    assert (error.product, error.symbol, error.contract_id) == ("futures", "ESZ26", None)
+    assert error.args == ("no futures contract has the symbol 'ESZ26'",)
+
+
+def test_the_exception_for_an_id():
+    error = UnknownContractError(product="event contracts", contract_id=ID)
+
+    assert (error.product, error.symbol, error.contract_id) == ("event contracts", None, ID)
+    assert error.args == (f"no event contract has the id {ID!r}",)
+
+
+@pytest.mark.parametrize(
+    "arguments", [{}, {"symbol": "ESZ26", "contract_id": ID}], ids=["neither", "both"]
+)
+def test_the_exception_and_the_report_take_exactly_one_value(arguments: dict[str, str]):
+    with pytest.raises(TypeError, match=r"^give exactly one of symbol and contract_id$"):
+        UnknownContractError(product="futures", **arguments)
+    with pytest.raises(TypeError, match=r"^give exactly one of symbol and contract_id$"):
+        UnknownContract("futures", **arguments)

@@ -120,6 +120,19 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `get_option_market_data` and the option order methods) accept the index options SPX, NDX,
   VIX, RUT and XSP (#83).
 - Crypto historicals take `interval="minute"` (#74).
+- Futures reads on both clients (#84), built from public evidence and not yet confirmed
+  against Robinhood: `get_futures_contract(symbol)` and `get_futures_contract_by_id(contract_id)`
+  return a `FuturesContract`; `get_futures_contracts(*, contract_ids=None, product_ids=None)`
+  lists the futures contracts with those ids or of those products; `get_futures_quote(symbol)`
+  and `get_futures_quote_by_id(contract_id)` return a `FuturesQuote`, with exact prices; and
+  `get_futures_quotes_by_id(contract_ids)` reads several futures quotes in one request, a
+  contract Robinhood has no quote for reported as an `UnknownContract`. A futures contract
+  that doesn't exist raises `UnknownContractError`.
+- Event-contract quotes on both clients (#84), built from public evidence and not yet
+  confirmed against Robinhood: `get_event_contract_quote_by_id(contract_id)` returns an
+  `EventContractQuote`, its Yes ask price exact, and `get_event_contract_quotes_by_id(contract_ids)`
+  reads several event-contract quotes in one request, a contract with no quote reported as an
+  `UnknownContract`; an unknown event contract raises `UnknownContractError`.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,

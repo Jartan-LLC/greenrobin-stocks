@@ -1,0 +1,388 @@
+"""The futures read methods of ``Client`` and ``AsyncClient``: each guarded, over one routine.
+
+The two mixins hold the same methods with the same docstrings, and nothing else.
+"""
+
+from collections.abc import Iterable
+
+from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
+from greenrobin_stocks._futures._reads.errors import UnknownContract
+from greenrobin_stocks._futures._reads.futures_models import FuturesContract, FuturesQuote
+from greenrobin_stocks._futures._reads.futures_routines import (
+    read_futures_contract,
+    read_futures_contract_by_id,
+    read_futures_contracts,
+    read_futures_quote_by_id,
+    read_futures_quote_by_symbol,
+    read_futures_quotes_by_id,
+)
+
+
+class SyncMethods(SyncCore):
+    """The futures read methods on ``Client``."""
+
+    @requires_login
+    def get_futures_contract(self, symbol: str) -> FuturesContract:
+        """Read the futures contract with one symbol.
+
+        Every call reads it again; nothing is remembered.
+
+        Args:
+            symbol: The contract's symbol: its root, month code and two-digit year, such as
+                ``"ESZ26"``, in any case, surrounding spaces ignored, without the leading
+                ``/`` or the exchange code.
+
+        Returns:
+            The contract.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnknownContractError: No futures contract has the symbol: Robinhood answers
+                404, or with no contract.
+            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
+            ValueError: ``symbol`` is empty once trimmed, or holds ``/``, ``?``, ``#`` or
+                ``,``; nothing is sent.
+        """
+        return self._run(read_futures_contract(self._state, symbol))
+
+    @requires_login
+    def get_futures_contract_by_id(self, contract_id: str) -> FuturesContract:
+        """Read the futures contract with one id.
+
+        Every call reads it again; nothing is remembered.
+
+        Args:
+            contract_id: The contract's id, as a contract's ``id`` gives it.
+
+        Returns:
+            The contract.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnknownContractError: No futures contract has the id: Robinhood answers 404,
+                or with no contract.
+            TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``contract_id`` is empty once trimmed, or holds ``/``, ``?``, ``#``
+                or ``,``; nothing is sent.
+        """
+        return self._run(read_futures_contract_by_id(self._state, contract_id))
+
+    @requires_login
+    def get_futures_contracts(
+        self,
+        *,
+        contract_ids: str | Iterable[str] | None = None,
+        product_ids: str | Iterable[str] | None = None,
+    ) -> list[FuturesContract]:
+        """List the futures contracts with any of some ids, or of any of some products.
+
+        Give either criterion or both; each is one id or several, sent in one request.
+        Every page is read.
+
+        Args:
+            contract_ids: Contract ids, as a contract's ``id`` gives them.
+            product_ids: Product ids, as a contract's ``productId`` gives them.
+
+        Returns:
+            The contracts matching, in Robinhood's order, from every page; ``[]`` when none
+            matches, or when each criterion given holds no id, in which case nothing is sent.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            TypeError: Neither criterion is given, or one isn't a ``str`` or an iterable of
+                ``str``; nothing is sent.
+            ValueError: An id is empty once trimmed, or holds ``/``, ``?``, ``#`` or ``,``;
+                nothing is sent.
+        """
+        return self._run(
+            read_futures_contracts(self._state, contract_ids=contract_ids, product_ids=product_ids)
+        )
+
+    @requires_login
+    def get_futures_quote(self, symbol: str) -> FuturesQuote:
+        """Read the quote of the futures contract with one symbol.
+
+        It looks the contract up by its symbol, then reads its quote by its id: two
+        requests. Every call sends both again.
+
+        Args:
+            symbol: The contract's symbol, as ``get_futures_contract`` takes it.
+
+        Returns:
+            The quote.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnknownContractError: No futures contract has the symbol, or Robinhood has no
+                quote for it.
+            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
+            ValueError: ``symbol`` is empty once trimmed, or holds ``/``, ``?``, ``#`` or
+                ``,``; nothing is sent.
+        """
+        return self._run(read_futures_quote_by_symbol(self._state, symbol))
+
+    @requires_login
+    def get_futures_quote_by_id(self, contract_id: str) -> FuturesQuote:
+        """Read the quote of the futures contract with one id, in one request.
+
+        Every call reads it again; nothing is remembered.
+
+        Args:
+            contract_id: The contract's id, as a contract's ``id`` gives it.
+
+        Returns:
+            The quote.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when the answer holds a quote for an id not
+                asked, or two quotes for one id.
+            UnknownContractError: Robinhood answers 404, or with no quote for the id.
+            TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``contract_id`` is empty once trimmed, or holds ``/``, ``?``, ``#``
+                or ``,``; nothing is sent.
+        """
+        return self._run(read_futures_quote_by_id(self._state, contract_id))
+
+    @requires_login
+    def get_futures_quotes_by_id(
+        self, contract_ids: str | Iterable[str]
+    ) -> list[FuturesQuote | UnknownContract]:
+        """Read the quotes of several futures contracts by id, in one request.
+
+        Each distinct id is sent once, lower-cased, and each quote is matched to its id by
+        the quote's ``instrument_id``, not by its place in the answer. A contract Robinhood
+        leaves out, or answers with ``null``, is reported, not raised for.
+
+        Args:
+            contract_ids: One contract id, or several.
+
+        Returns:
+            One entry per distinct id, in the order first asked: its ``FuturesQuote``, or an
+            ``UnknownContract`` naming the id; ``[]`` for no ids, with nothing sent.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when the answer holds a quote for an id not
+                asked, or two quotes for one id.
+            TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing
+                is sent.
+            ValueError: An id is empty once trimmed, or holds ``/``, ``?``, ``#`` or ``,``;
+                nothing is sent.
+        """
+        return self._run(read_futures_quotes_by_id(self._state, contract_ids))
+
+
+class AsyncMethods(AsyncCore):
+    """The futures read methods on ``AsyncClient``, as coroutines."""
+
+    @requires_login
+    async def get_futures_contract(self, symbol: str) -> FuturesContract:
+        """Read the futures contract with one symbol.
+
+        Every call reads it again; nothing is remembered.
+
+        Args:
+            symbol: The contract's symbol: its root, month code and two-digit year, such as
+                ``"ESZ26"``, in any case, surrounding spaces ignored, without the leading
+                ``/`` or the exchange code.
+
+        Returns:
+            The contract.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnknownContractError: No futures contract has the symbol: Robinhood answers
+                404, or with no contract.
+            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
+            ValueError: ``symbol`` is empty once trimmed, or holds ``/``, ``?``, ``#`` or
+                ``,``; nothing is sent.
+        """
+        return await self._run(read_futures_contract(self._state, symbol))
+
+    @requires_login
+    async def get_futures_contract_by_id(self, contract_id: str) -> FuturesContract:
+        """Read the futures contract with one id.
+
+        Every call reads it again; nothing is remembered.
+
+        Args:
+            contract_id: The contract's id, as a contract's ``id`` gives it.
+
+        Returns:
+            The contract.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnknownContractError: No futures contract has the id: Robinhood answers 404,
+                or with no contract.
+            TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``contract_id`` is empty once trimmed, or holds ``/``, ``?``, ``#``
+                or ``,``; nothing is sent.
+        """
+        return await self._run(read_futures_contract_by_id(self._state, contract_id))
+
+    @requires_login
+    async def get_futures_contracts(
+        self,
+        *,
+        contract_ids: str | Iterable[str] | None = None,
+        product_ids: str | Iterable[str] | None = None,
+    ) -> list[FuturesContract]:
+        """List the futures contracts with any of some ids, or of any of some products.
+
+        Give either criterion or both; each is one id or several, sent in one request.
+        Every page is read.
+
+        Args:
+            contract_ids: Contract ids, as a contract's ``id`` gives them.
+            product_ids: Product ids, as a contract's ``productId`` gives them.
+
+        Returns:
+            The contracts matching, in Robinhood's order, from every page; ``[]`` when none
+            matches, or when each criterion given holds no id, in which case nothing is sent.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            TypeError: Neither criterion is given, or one isn't a ``str`` or an iterable of
+                ``str``; nothing is sent.
+            ValueError: An id is empty once trimmed, or holds ``/``, ``?``, ``#`` or ``,``;
+                nothing is sent.
+        """
+        return await self._run(
+            read_futures_contracts(self._state, contract_ids=contract_ids, product_ids=product_ids)
+        )
+
+    @requires_login
+    async def get_futures_quote(self, symbol: str) -> FuturesQuote:
+        """Read the quote of the futures contract with one symbol.
+
+        It looks the contract up by its symbol, then reads its quote by its id: two
+        requests. Every call sends both again.
+
+        Args:
+            symbol: The contract's symbol, as ``get_futures_contract`` takes it.
+
+        Returns:
+            The quote.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnknownContractError: No futures contract has the symbol, or Robinhood has no
+                quote for it.
+            TypeError: ``symbol`` isn't a ``str``; nothing is sent.
+            ValueError: ``symbol`` is empty once trimmed, or holds ``/``, ``?``, ``#`` or
+                ``,``; nothing is sent.
+        """
+        return await self._run(read_futures_quote_by_symbol(self._state, symbol))
+
+    @requires_login
+    async def get_futures_quote_by_id(self, contract_id: str) -> FuturesQuote:
+        """Read the quote of the futures contract with one id, in one request.
+
+        Every call reads it again; nothing is remembered.
+
+        Args:
+            contract_id: The contract's id, as a contract's ``id`` gives it.
+
+        Returns:
+            The quote.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when the answer holds a quote for an id not
+                asked, or two quotes for one id.
+            UnknownContractError: Robinhood answers 404, or with no quote for the id.
+            TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``contract_id`` is empty once trimmed, or holds ``/``, ``?``, ``#``
+                or ``,``; nothing is sent.
+        """
+        return await self._run(read_futures_quote_by_id(self._state, contract_id))
+
+    @requires_login
+    async def get_futures_quotes_by_id(
+        self, contract_ids: str | Iterable[str]
+    ) -> list[FuturesQuote | UnknownContract]:
+        """Read the quotes of several futures contracts by id, in one request.
+
+        Each distinct id is sent once, lower-cased, and each quote is matched to its id by
+        the quote's ``instrument_id``, not by its place in the answer. A contract Robinhood
+        leaves out, or answers with ``null``, is reported, not raised for.
+
+        Args:
+            contract_ids: One contract id, or several.
+
+        Returns:
+            One entry per distinct id, in the order first asked: its ``FuturesQuote``, or an
+            ``UnknownContract`` naming the id; ``[]`` for no ids, with nothing sent.
+
+        Raises:
+            LoginRequiredError: The client isn't logged in; nothing is sent.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnexpectedResponseError: Also when the answer holds a quote for an id not
+                asked, or two quotes for one id.
+            TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing
+                is sent.
+            ValueError: An id is empty once trimmed, or holds ``/``, ``?``, ``#`` or ``,``;
+                nothing is sent.
+        """
+        return await self._run(read_futures_quotes_by_id(self._state, contract_ids))

@@ -283,6 +283,11 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `UnknownWatchlistError`: exception
 - `AmbiguousWatchlistError`: exception
 - `UnknownSymbolsError`: exception
+- `UnknownContract`: type
+- `UnknownContractError`: exception
+- `FuturesContract`: model
+- `FuturesQuote`: model
+- `EventContractQuote`: model
 
 ## Client
 
@@ -346,8 +351,16 @@ Each public method of `Client`, its constructor included.
 - `Client.get_dividends_by_instrument(instrument: str, dividend_data: collections.abc.Iterable[Dividend]) -> DividendSummary | None`
 - `Client.get_documents(*, account_number: str | None = None) -> list[Document]`
 - `Client.get_earnings(symbol: str) -> list[Earnings]`
+- `Client.get_event_contract_quote_by_id(contract_id: str) -> EventContractQuote`
+- `Client.get_event_contract_quotes_by_id(contract_ids: str | collections.abc.Iterable[str]) -> list[EventContractQuote | UnknownContract]`
 - `Client.get_events(symbol: str) -> list[OptionEvent]`
 - `Client.get_fundamentals(input_symbols: str | collections.abc.Iterable[str]) -> list[Fundamentals | UnknownSymbol]`
+- `Client.get_futures_contract(symbol: str) -> FuturesContract`
+- `Client.get_futures_contract_by_id(contract_id: str) -> FuturesContract`
+- `Client.get_futures_contracts(*, contract_ids: str | collections.abc.Iterable[str] | None = None, product_ids: str | collections.abc.Iterable[str] | None = None) -> list[FuturesContract]`
+- `Client.get_futures_quote(symbol: str) -> FuturesQuote`
+- `Client.get_futures_quote_by_id(contract_id: str) -> FuturesQuote`
+- `Client.get_futures_quotes_by_id(contract_ids: str | collections.abc.Iterable[str]) -> list[FuturesQuote | UnknownContract]`
 - `Client.get_historical_portfolio(*, interval: Literal['5minute', '10minute', 'hour', 'day', 'week'] = 'hour', span: Literal['day', 'week', 'month', '3month', 'year', '5year', 'all'] = 'week', bounds: Literal['regular', 'extended', 'trading'] = 'regular', account_number: str | None = None) -> PortfolioHistoricalSeries`
 - `Client.get_instrument_by_url(url: str) -> StockInstrument`
 - `Client.get_instruments_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[StockInstrument | UnknownSymbol]`
@@ -513,8 +526,16 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_dividends_by_instrument(instrument: str, dividend_data: collections.abc.Iterable[Dividend]) -> DividendSummary | None`
 - `async AsyncClient.get_documents(*, account_number: str | None = None) -> list[Document]`
 - `async AsyncClient.get_earnings(symbol: str) -> list[Earnings]`
+- `async AsyncClient.get_event_contract_quote_by_id(contract_id: str) -> EventContractQuote`
+- `async AsyncClient.get_event_contract_quotes_by_id(contract_ids: str | collections.abc.Iterable[str]) -> list[EventContractQuote | UnknownContract]`
 - `async AsyncClient.get_events(symbol: str) -> list[OptionEvent]`
 - `async AsyncClient.get_fundamentals(input_symbols: str | collections.abc.Iterable[str]) -> list[Fundamentals | UnknownSymbol]`
+- `async AsyncClient.get_futures_contract(symbol: str) -> FuturesContract`
+- `async AsyncClient.get_futures_contract_by_id(contract_id: str) -> FuturesContract`
+- `async AsyncClient.get_futures_contracts(*, contract_ids: str | collections.abc.Iterable[str] | None = None, product_ids: str | collections.abc.Iterable[str] | None = None) -> list[FuturesContract]`
+- `async AsyncClient.get_futures_quote(symbol: str) -> FuturesQuote`
+- `async AsyncClient.get_futures_quote_by_id(contract_id: str) -> FuturesQuote`
+- `async AsyncClient.get_futures_quotes_by_id(contract_ids: str | collections.abc.Iterable[str]) -> list[FuturesQuote | UnknownContract]`
 - `async AsyncClient.get_historical_portfolio(*, interval: Literal['5minute', '10minute', 'hour', 'day', 'week'] = 'hour', span: Literal['day', 'week', 'month', '3month', 'year', '5year', 'all'] = 'week', bounds: Literal['regular', 'extended', 'trading'] = 'regular', account_number: str | None = None) -> PortfolioHistoricalSeries`
 - `async AsyncClient.get_instrument_by_url(url: str) -> StockInstrument`
 - `async AsyncClient.get_instruments_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[StockInstrument | UnknownSymbol]`
