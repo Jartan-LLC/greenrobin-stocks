@@ -126,6 +126,50 @@ def test_send_keeps_the_httpx2_clients_own_redirect_setting(kind: Kind, follow: 
     )
 
 
+def redirecting_from_to(sent: list[str]) -> Handler:
+    """A handler redirecting ``/from/`` to ``/to/``, recording each path the transport got."""
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request.url.path)
+        if request.url.path == "/from/":
+            return httpx2.Response(302, headers={"Location": "/to/"})
+        return httpx2.Response(200)
+
+    return handler
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_send_that_refuses_redirects_returns_the_302_on_a_client_that_follows_them(kind: Kind):
+    sent: list[str] = []
+    state = state_for(kind, redirecting_from_to(sent), follow_redirects=True)
+
+    def routine() -> Routine[httpx2.Response]:
+        request = state.http.build_request("GET", "https://h.test/from/")
+        return (yield from send(request, follow_redirects=False))
+
+    response = run(kind, state, routine())
+
+    assert (response.status_code, response.url.path) == (302, "/from/")
+    assert response.next_request is not None
+    assert response.next_request.url == "https://h.test/to/"
+    assert sent == ["/from/"]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_send_that_follows_redirects_follows_them_on_a_client_that_does_not(kind: Kind):
+    sent: list[str] = []
+    state = state_for(kind, redirecting_from_to(sent), follow_redirects=False)
+
+    def routine() -> Routine[httpx2.Response]:
+        request = state.http.build_request("GET", "https://h.test/from/")
+        return (yield from send(request, follow_redirects=True))
+
+    response = run(kind, state, routine())
+
+    assert (response.status_code, response.url.path) == (200, "/to/")
+    assert sent == ["/from/", "/to/"]
+
+
 def test_the_sync_driver_sends_in_the_calling_thread_with_the_routines_context():
     seen: list[tuple[int, str]] = []
 

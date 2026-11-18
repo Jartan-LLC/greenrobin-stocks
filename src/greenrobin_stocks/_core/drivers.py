@@ -101,8 +101,10 @@ def _perform_sync(
     http: httpx2.Client, state: ClientState, effect: Effect, unsent: list[threading.Lock]
 ) -> object:
     match effect:
-        case SendEffect(request):
-            return http.send(request)
+        case SendEffect(request, follow_redirects):
+            if follow_redirects is None:
+                return http.send(request)
+            return http.send(request, follow_redirects=follow_redirects)
         case WaitEffect(seconds):
             state.clock.sleep(seconds)
             return None
@@ -152,8 +154,10 @@ async def _blocking_to_its_end(call: Callable[[], object]) -> object:
 
 async def _perform_async(http: httpx2.AsyncClient, state: ClientState, effect: Effect) -> object:
     match effect:
-        case SendEffect(request):
-            return await http.send(request)
+        case SendEffect(request, follow_redirects):
+            if follow_redirects is None:
+                return await http.send(request)
+            return await http.send(request, follow_redirects=follow_redirects)
         case WaitEffect(seconds):
             await state.clock.asleep(seconds)
             return None
