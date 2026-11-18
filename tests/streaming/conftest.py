@@ -40,8 +40,8 @@ class HeldClock(FakeClock):
     A released wait returns without moving the clock.
     """
 
-    def __init__(self) -> None:
-        super().__init__()
+    def __init__(self, now: float) -> None:
+        super().__init__(now)
         self.entered = threading.Event()
         self._released = threading.Event()
         self._aentered: asyncio.Event | None = None
@@ -78,6 +78,60 @@ class HeldClock(FakeClock):
             self._areleased.set()
 
 
+class HeartbeatClock(FakeClock):
+    """A fake clock on which the server sends scripted messages at scripted times.
+
+    A wait whose bound would pass a message's time moves the clock to that time, has the
+    stream send the message, and is then held, so only the message ends it; the next wait
+    to start, or ``release``, lets it return without moving the clock. Every other wait
+    returns at once, moving the clock by its bound, as ``FakeClock``'s do.
+    """
+
+    def __init__(
+        self, stream: ScriptedStream, schedule: list[tuple[float, str]], now: float
+    ) -> None:
+        """Start at ``now``; send each ``(seconds after now, message)`` of ``schedule``."""
+        super().__init__(now)
+        self._stream = stream
+        self._schedule = [(self.now() + offset, message) for offset, message in schedule]
+        self._holds: list[threading.Event] = []
+
+    def _due(self, seconds: float) -> str | None:
+        for held in self._holds:
+            held.set()
+        if not self._schedule or self._schedule[0][0] > self.now() + max(seconds, 0.0):
+            return None
+        at, message = self._schedule.pop(0)
+        self._advance(at - self.now())
+        return message
+
+    def sleep(self, seconds: float) -> None:
+        message = self._due(seconds)
+        if message is None:
+            self._advance(seconds)
+            return
+        held = threading.Event()
+        self._holds.append(held)
+        self._stream.text(message)
+        if not held.wait(LIMIT):
+            raise AssertionError("a held wait was never released")
+
+    async def asleep(self, seconds: float) -> None:
+        message = self._due(seconds)
+        if message is None:
+            self._advance(seconds)
+            return
+        self._stream.text(message)
+        # Held until the message ends the wait, which cancels this sleep.
+        await asyncio.sleep(LIMIT)
+        raise AssertionError("a held wait was never released")
+
+    def release(self) -> None:
+        """Let every held wait return."""
+        for held in self._holds:
+            held.set()
+
+
 @dataclass
 class Subscriber:
     """One run's client, its mock, clock and stream, and the subscription a case opened."""
@@ -89,7 +143,7 @@ class Subscriber:
     client: Client | AsyncClient
     runner: asyncio.Runner
     quotes: QuoteStream | AsyncQuoteStream | None = None
-    held: list[HeldClock] = field(default_factory=list[HeldClock])
+    held: list[HeldClock | HeartbeatClock] = field(default_factory=list[HeldClock | HeartbeatClock])
 
     @property
     def state(self) -> ClientState:
@@ -102,7 +156,15 @@ class Subscriber:
 
     def hold(self) -> HeldClock:
         """Give the client a ``HeldClock`` from now on, released when the case ends."""
-        clock = HeldClock()
+        clock = HeldClock(self.clock.now())
+        self.held.append(clock)
+        set_clock(self.state, clock)
+        self.clock = clock
+        return clock
+
+    def beat(self, *schedule: tuple[float, str]) -> HeartbeatClock:
+        """Give the client a ``HeartbeatClock`` sending ``schedule`` from now on."""
+        clock = HeartbeatClock(self.stream, list(schedule), self.clock.now())
         self.held.append(clock)
         set_clock(self.state, clock)
         self.clock = clock

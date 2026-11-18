@@ -22,7 +22,11 @@ construction hook sets up nothing.
 """
 
 from greenrobin_stocks._core import ClientState
-from greenrobin_stocks._streaming.errors import UnknownQuoteSymbolsError
+from greenrobin_stocks._streaming.errors import (
+    QuoteStreamEndedError,
+    QuoteStreamTimeoutError,
+    UnknownQuoteSymbolsError,
+)
 from greenrobin_stocks._streaming.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._streaming.methods import SyncMethods as SyncMethods
 from greenrobin_stocks._streaming.models import StockQuoteUpdate
@@ -31,6 +35,8 @@ from greenrobin_stocks._streaming.streams import AsyncQuoteStream, QuoteStream
 __all__: list[str] = [
     "AsyncQuoteStream",
     "QuoteStream",
+    "QuoteStreamEndedError",
+    "QuoteStreamTimeoutError",
     "StockQuoteUpdate",
     "UnknownQuoteSymbolsError",
 ]

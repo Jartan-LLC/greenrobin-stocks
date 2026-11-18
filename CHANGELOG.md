@@ -157,6 +157,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `AsyncClient`, which gives each update as a `StockQuoteUpdate`, with exact `Decimal`
   prices, as it arrives, until `close()` or the end of a `with` block. An unknown symbol
   raises `UnknownQuoteSymbolsError`, and an empty set `ValueError`, before anything is sent.
+  The stream raises `QuoteStreamEndedError` when the stream ends without the caller stopping
+  it, and `QuoteStreamTimeoutError` after 150 seconds of silence; it never reconnects, so
+  subscribe again after either.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,

@@ -12,7 +12,14 @@ pytestmark = pytest.mark.unit
 
 CHANGELOG = Path(__file__).parents[2] / "CHANGELOG.md"
 
-EXPORTED = ("QuoteStream", "AsyncQuoteStream", "StockQuoteUpdate", "UnknownQuoteSymbolsError")
+EXPORTED = (
+    "QuoteStream",
+    "AsyncQuoteStream",
+    "StockQuoteUpdate",
+    "UnknownQuoteSymbolsError",
+    "QuoteStreamEndedError",
+    "QuoteStreamTimeoutError",
+)
 
 
 def _items_naming_85() -> list[str]:
@@ -39,3 +46,11 @@ def test_the_line_names_each_exported_class(name: str):
     (item,) = _items_naming_85()
 
     assert f"`{name}`" in item
+
+
+def test_the_line_says_it_raises_when_the_stream_ends_or_goes_silent():
+    (item,) = _items_naming_85()
+
+    assert "raises `QuoteStreamEndedError` when the stream ends" in item
+    assert "`QuoteStreamTimeoutError` after 150 seconds of silence" in item
+    assert "never reconnects" in item

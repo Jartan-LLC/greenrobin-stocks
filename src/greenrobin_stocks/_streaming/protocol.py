@@ -5,7 +5,8 @@ decodes a received text, numbers as exact ``Decimal`` and dxLink's bare ``NaN``,
 ``Infinity`` and ``-Infinity`` kept as those names, and ``kind_of`` says what a decoded
 message is. ``quote_updates`` turns a ``FEED_DATA`` message into one update per ``Quote``
 event for a subscribed symbol, in order; it logs each other event it drops at DEBUG,
-naming the event's type or symbol only.
+naming the event's type or symbol only. ``ended_by`` and ``disconnected`` give the
+``QuoteStreamEndedError`` an end calls for, Robinhood's own text masked (``masked``).
 """
 
 import enum
@@ -15,7 +16,10 @@ from collections.abc import Iterable, Mapping
 from decimal import Decimal
 from typing import Any, Final, cast
 
+from httpx2.websockets import WebSocketDisconnect
+
 from greenrobin_stocks._request.useragent import USER_AGENT
+from greenrobin_stocks._streaming.errors import QuoteStreamEndedError
 from greenrobin_stocks._streaming.models import StockQuoteUpdate, update_from_event
 
 logger = logging.getLogger(__name__)
@@ -28,6 +32,11 @@ BEARER: Final = "bearer"
 FEED_CHANNEL: Final = 1
 # H: the longest the server may stay silent, the keepaliveTimeout the client's SETUP asks.
 KEEPALIVE_TIMEOUT: Final = 60
+# The silent-stream bound, 2.5 x H: one interval, one missed heartbeat, half an interval more.
+SILENT_SECONDS: Final = KEEPALIVE_TIMEOUT * 5 // 2
+# The client sends a KEEPALIVE once this long has passed since its last send.
+KEEPALIVE_EVERY: Final = 30
+REDACTED: Final = "***REDACTED***"
 QUOTE_FIELDS: Final = (
     "eventType",
     "eventSymbol",
@@ -224,3 +233,39 @@ def quote_updates(message: Mapping[str, Any], symbols: frozenset[str]) -> list[S
         else:
             updates.append(update_from_event(event))
     return updates
+
+
+def masked(text: str, secrets: Iterable[str]) -> str:
+    """Return Robinhood's ``text`` with each of ``secrets`` replaced by ``***REDACTED***``."""
+    for secret in secrets:
+        if secret:
+            text = text.replace(secret, REDACTED)
+    return text
+
+
+def ended_by(
+    kind: Kind, message: Mapping[str, Any] | None, secrets: Iterable[str]
+) -> QuoteStreamEndedError | None:
+    """Return the end a message of ``kind`` means at any time, or ``None`` for no end.
+
+    A closed feed channel is Robinhood's end, an ``ERROR`` a refused message (its type and
+    masked message kept in ``reason``) and unreadable text an unreadable message. An
+    ``UNAUTHORIZED`` state is the caller's to judge: during the opening it is the initial
+    state, after it the session's end.
+    """
+    if kind is Kind.CLOSED:
+        return QuoteStreamEndedError("robinhood")
+    if kind is Kind.UNREADABLE:
+        return QuoteStreamEndedError("unreadable")
+    if kind is not Kind.ERROR or message is None:
+        return None
+    error, text = str(message.get("error")), message.get("message")
+    reason = error if not isinstance(text, str) or not text else f"{error}: {text}"
+    return QuoteStreamEndedError("refused", reason=masked(reason, secrets), error=error)
+
+
+def disconnected(failure: WebSocketDisconnect, secrets: Iterable[str]) -> QuoteStreamEndedError:
+    """Return Robinhood's end for a close it sent, its code kept and its reason masked."""
+    return QuoteStreamEndedError(
+        "robinhood", code=failure.code, reason=masked(failure.reason or "", secrets)
+    )

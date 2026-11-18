@@ -8,10 +8,17 @@ also shows the planted values did travel, so the check had something to find.
 """
 
 import logging
+from collections.abc import Callable
 
 import pytest
 
-from greenrobin_stocks import RequestRefusedError, UnreadableFieldError
+from greenrobin_stocks import (
+    QuoteStreamEndedError,
+    QuoteStreamTimeoutError,
+    RequestRefusedError,
+    UnreadableFieldError,
+)
+from greenrobin_stocks._streaming import protocol
 from tests.request.leak_check import leak_check
 from tests.request.support import (
     PLANTED,
@@ -78,3 +85,84 @@ def test_a_refused_opening_carrying_planted_values_leaks_nothing(subscriber: Sub
         check.inspect(excinfo.value)
 
     assert subscriber.stream.subprotocols == [("bearer", PLANTED_ACCESS_TOKEN)]
+
+
+# AC-002-5: every end and the timeout, credentials planted in a close reason and an ERROR
+
+
+def close_reason_ending(subscriber: Subscriber) -> None:
+    subscriber.stream.close(1011, f"bye {PLANTED_ACCESS_TOKEN} {PLANTED_STREAM_TOKEN}")
+
+
+def error_ending(subscriber: Subscriber) -> None:
+    subscriber.stream.text(
+        messages.error("UNAUTHORIZED", f"token {PLANTED_STREAM_TOKEN} for {PLANTED_ACCOUNT_NUMBER}")
+    )
+
+
+def other_endings(message: str) -> Callable[[Subscriber], None]:
+    def script(subscriber: Subscriber) -> None:
+        subscriber.stream.text(message)
+
+    return script
+
+
+def lost_ending(subscriber: Subscriber) -> None:
+    subscriber.stream.fail()
+
+
+def silent_ending(subscriber: Subscriber) -> None:
+    """Nothing more: the silent-stream bound passes on the fake clock."""
+
+
+ENDINGS = [
+    pytest.param(close_reason_ending, QuoteStreamEndedError, id="close-reason"),
+    pytest.param(error_ending, QuoteStreamEndedError, id="error-message"),
+    pytest.param(
+        other_endings(messages.CHANNEL_CLOSED), QuoteStreamEndedError, id="channel-closed"
+    ),
+    pytest.param(other_endings(messages.UNAUTHORIZED), QuoteStreamEndedError, id="session"),
+    pytest.param(other_endings(f"{{{PLANTED_PASSWORD}"), QuoteStreamEndedError, id="unreadable"),
+    pytest.param(lost_ending, QuoteStreamEndedError, id="lost"),
+    pytest.param(silent_ending, QuoteStreamTimeoutError, id="silent"),
+]
+
+
+@pytest.mark.parametrize(("ending", "error"), ENDINGS)
+def test_every_end_and_the_timeout_leak_nothing(
+    subscriber: Subscriber, ending: Callable[[Subscriber], None], error: type[Exception]
+):
+    plant_session(subscriber)
+    subscriber.stream.text(*messages.HANDSHAKE)
+
+    with leak_check(*ALL_PLANTED) as check:
+        subscriber.subscribe()
+        ending(subscriber)
+        with pytest.raises(error) as excinfo:
+            subscriber.next_update()
+        check.inspect(excinfo.value)
+
+    assert_credentials_travelled(subscriber)
+    assert all(record.levelno <= logging.INFO for record in check.records)
+
+
+def test_the_close_reason_keeps_robinhoods_text_with_the_credentials_masked(
+    subscriber: Subscriber,
+):
+    plant_session(subscriber)
+    subscriber.stream.text(*messages.HANDSHAKE)
+    subscriber.subscribe()
+    close_reason_ending(subscriber)
+
+    with pytest.raises(QuoteStreamEndedError) as excinfo:
+        subscriber.next_update()
+
+    assert excinfo.value.reason == "bye ***REDACTED*** ***REDACTED***"
+
+
+def test_masking_replaces_each_secret_and_skips_an_empty_one():
+    text = f"a {PLANTED_ACCESS_TOKEN} b {PLANTED_STREAM_TOKEN}"
+
+    assert protocol.masked(text, ("", PLANTED_ACCESS_TOKEN, PLANTED_STREAM_TOKEN)) == (
+        "a ***REDACTED*** b ***REDACTED***"
+    )

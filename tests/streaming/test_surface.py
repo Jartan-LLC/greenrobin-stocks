@@ -20,6 +20,8 @@ from greenrobin_stocks import (
     Client,
     GreenrobinStocksError,
     QuoteStream,
+    QuoteStreamEndedError,
+    QuoteStreamTimeoutError,
     StockQuoteUpdate,
     UnknownQuoteSymbolsError,
     UnknownSymbolError,
@@ -37,6 +39,8 @@ EXPORTS = {
     "AsyncQuoteStream": "type",
     "StockQuoteUpdate": "model",
     "UnknownQuoteSymbolsError": "exception",
+    "QuoteStreamEndedError": "exception",
+    "QuoteStreamTimeoutError": "exception",
 }
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 
@@ -116,6 +120,18 @@ def test_the_unknown_symbols_exception_is_caught_as_unknown_symbol_error():
     assert issubclass(UnknownQuoteSymbolsError, UnknownSymbolError)
 
 
+def test_the_timeout_is_caught_apart_from_the_ended_exception():
+    assert not issubclass(QuoteStreamTimeoutError, QuoteStreamEndedError)
+    assert not issubclass(QuoteStreamEndedError, QuoteStreamTimeoutError)
+
+
+def test_the_ended_exception_carries_sd1s_attributes():
+    error = QuoteStreamEndedError("session")
+
+    assert (error.how, error.code, error.reason) == ("session", None, "")
+    assert QuoteStreamTimeoutError(150).seconds == 150
+
+
 def test_the_update_is_a_model_with_sd8s_fields():
     assert issubclass(StockQuoteUpdate, Model)
     assert declared_fields(StockQuoteUpdate) == (
@@ -158,21 +174,45 @@ def test_no_module_level_name_under_the_slot_is_a_removed_name(module: str):
 # AC-001-9 and AC-002-4: what the docstring tells the caller
 
 
-SYNC_DOC_STATEMENTS = (
+DOC_STATEMENTS = (
     "There is no limit on how many symbols one subscription takes.",
     "TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.",
     "ValueError: A symbol is empty after trimming, or the set is empty; nothing is",
     "UnknownQuoteSymbolsError: Robinhood doesn't know one or more of the symbols;",
     "holds only what its message carries",
     "The library never reconnects or resubscribes: after a stream ends, subscribe again.",
+    "A quiet market isn't an error",
+    "``QuoteStreamEndedError`` when",
+    "``QuoteStreamTimeoutError`` when no message of any kind arrives for 150 seconds",
+    "``UnreadableFieldError`` for an update whose field can't be read",
+)
+SYNC_STOP_STATEMENTS = (
+    "Stop the stream with ``close()``, from any thread, or by leaving the ``with`` block",
+    "A bare ``for`` loop left early, with ``break`` or an exception, doesn't close the stream",
+)
+ASYNC_STOP_STATEMENTS = (
+    "Stop the stream with ``aclose()``, from any task, or by leaving the ``async with`` block",
+    "cancelling the task awaiting the next update closes the connection",
+    "An ``async for`` loop left early doesn't close the stream",
 )
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-@pytest.mark.parametrize("statement", SYNC_DOC_STATEMENTS)
+@pytest.mark.parametrize("statement", DOC_STATEMENTS)
 def test_the_docstring_states_the_subscriptions_rules(
     cls: type[Client] | type[AsyncClient], statement: str
 ):
+    doc = inspect.getdoc(cls.stream_quotes) or ""
+
+    assert " ".join(statement.split()) in " ".join(doc.split())
+
+
+@pytest.mark.parametrize(
+    ("cls", "statement"),
+    [(Client, statement) for statement in SYNC_STOP_STATEMENTS]
+    + [(AsyncClient, statement) for statement in ASYNC_STOP_STATEMENTS],
+)
+def test_the_docstring_says_how_to_stop(cls: type[Client] | type[AsyncClient], statement: str):
     doc = inspect.getdoc(cls.stream_quotes) or ""
 
     assert " ".join(statement.split()) in " ".join(doc.split())

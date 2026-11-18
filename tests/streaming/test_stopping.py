@@ -1,16 +1,18 @@
-"""Stopping a stream, on both clients (SD-7, ST-001 AC-002-1 groundwork and ST-002 AC-002-1).
+"""Stopping a stream, on both clients (SD-7; ST-002 AC-002-1, AC-002-1b and AC-002-1c).
 
 A stop closes the connection with 1000; the iteration then ends with no exception and no
 further update, a buffered one included, and stopping again does nothing.
 """
 
+import asyncio
+import threading
 from decimal import Decimal
 
 import pytest
 
-from greenrobin_stocks import AsyncQuoteStream
+from greenrobin_stocks import AsyncQuoteStream, StockQuoteUpdate
 from tests.streaming import messages
-from tests.streaming.conftest import Subscriber
+from tests.streaming.conftest import LIMIT, Subscriber
 
 pytestmark = pytest.mark.unit
 
@@ -73,3 +75,146 @@ def test_leaving_the_with_block_closes_the_stream(subscriber: Subscriber):
     assert getattr(update, "symbol", None) == "AAPL"
     assert subscriber.stream.client_close == (1000, "")
     assert subscriber.next_update() is None
+
+
+# AC-002-1b: a stop from another thread or task ends a pending wait at once
+
+
+def test_a_stop_from_another_thread_ends_the_clients_wait_at_once(sync_subscriber: Subscriber):
+    # GIVEN a Client caller waiting for the next update on a clock that never ends a wait
+    opened(sync_subscriber)
+    clock = sync_subscriber.hold()
+    quotes = sync_subscriber.sync_quotes()
+    started = clock.now()
+
+    def stop_once_waiting() -> None:
+        assert clock.entered.wait(LIMIT)
+        quotes.close()
+
+    stopper = threading.Thread(target=stop_once_waiting)
+    stopper.start()
+
+    # WHEN another thread stops the stream while this one waits
+    update = next(quotes, None)
+    stopper.join(LIMIT)
+
+    # THEN the wait ended with no update, no message and no clock advance; it is closed
+    assert update is None
+    assert clock.now() == started
+    assert sync_subscriber.stream.client_close == (1000, "")
+
+
+def test_a_stop_from_another_task_ends_the_async_wait_at_once(async_subscriber: Subscriber):
+    opened(async_subscriber)
+    clock = async_subscriber.hold()
+    quotes = async_subscriber.async_quotes()
+    started = clock.now()
+
+    async def stop_once_waiting() -> None:
+        await clock.waiting()
+        await quotes.aclose()
+
+    async def caller() -> list[StockQuoteUpdate]:
+        stopper = asyncio.ensure_future(stop_once_waiting())
+        updates = [update async for update in quotes]
+        await stopper
+        return updates
+
+    assert async_subscriber.run(caller()) == []
+    assert clock.now() == started
+    assert async_subscriber.stream.client_close == (1000, "")
+
+
+def test_cancelling_the_awaiting_task_closes_and_propagates(async_subscriber: Subscriber):
+    opened(async_subscriber)
+    clock = async_subscriber.hold()
+    quotes = async_subscriber.async_quotes()
+
+    async def cancel_while_waiting() -> None:
+        waiter = asyncio.ensure_future(anext(quotes))
+        await clock.waiting()
+        waiter.cancel()
+        await waiter
+
+    with pytest.raises(asyncio.CancelledError):
+        async_subscriber.run(cancel_while_waiting())
+
+    assert async_subscriber.stream.client_close == (1000, "")
+    assert async_subscriber.next_update() is None
+
+
+# AC-002-1c: the caller's own exception, or leaving the block, closes the stream
+
+
+def test_an_exception_inside_the_block_closes_and_the_callers_exception_is_seen(
+    subscriber: Subscriber,
+):
+    opened(subscriber, messages.feed_data(messages.quote("AAPL", bidPrice=1)))
+
+    class CallersError(Exception):
+        pass
+
+    def consume() -> None:
+        if subscriber.kind == "AsyncClient":
+            async_quotes = subscriber.async_quotes()
+
+            async def consume_async() -> None:
+                async with async_quotes:
+                    async for _ in async_quotes:
+                        raise CallersError
+
+            subscriber.run(consume_async())
+            return
+        sync_quotes = subscriber.sync_quotes()
+        with sync_quotes:
+            for _ in sync_quotes:
+                raise CallersError
+
+    with pytest.raises(CallersError):
+        consume()
+
+    assert subscriber.stream.client_close == (1000, "")
+    assert subscriber.next_update() is None
+
+
+def test_a_break_inside_the_block_closes_the_stream(subscriber: Subscriber):
+    opened(
+        subscriber,
+        messages.feed_data(messages.quote("AAPL", bidPrice=1), messages.quote("MSFT", bidPrice=2)),
+    )
+    quotes = subscriber.quotes
+    assert quotes is not None
+    seen: list[str | None] = []
+
+    if isinstance(quotes, AsyncQuoteStream):
+
+        async def consume() -> None:
+            async with quotes:
+                async for update in quotes:
+                    seen.append(update.symbol)
+                    break
+
+        subscriber.run(consume())
+    else:
+        with quotes:
+            for update in quotes:
+                seen.append(update.symbol)
+                break
+
+    assert seen == ["AAPL"]
+    assert subscriber.stream.client_close == (1000, "")
+    assert subscriber.next_update() is None
+
+
+def test_a_bare_loop_left_early_leaves_the_stream_open_until_close(subscriber: Subscriber):
+    # SD-7: no finalizer; the docstring says to close or use with
+    opened(
+        subscriber,
+        messages.feed_data(messages.quote("AAPL", bidPrice=1), messages.quote("MSFT", bidPrice=2)),
+    )
+    (first,) = subscriber.take(1)
+
+    assert first.symbol == "AAPL"
+    assert subscriber.stream.client_close is None
+    (second,) = subscriber.take(1)
+    assert second.symbol == "MSFT"

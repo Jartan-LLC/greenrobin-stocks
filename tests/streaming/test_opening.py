@@ -17,6 +17,7 @@ from greenrobin_stocks import (
     ConnectionFailedError,
     IncompleteResponseError,
     LoginRequiredError,
+    QuoteStreamEndedError,
     RequestRefusedError,
     RequestTimeoutError,
     RetryLaterError,
@@ -648,3 +649,86 @@ def test_an_opening_retry_and_a_failed_upgrade_are_logged(
         (logging.DEBUG, f"Sent GET {url}: status 503"),
     ]
     assert max(r.levelno for r in caplog.records) <= logging.INFO
+
+
+# SD-6's opening column: an end during the handshake raises and closes, nothing subscribed
+
+
+@pytest.mark.parametrize(
+    ("script", "how"),
+    [
+        pytest.param(
+            (messages.UNAUTHORIZED, messages.error("UNAUTHORIZED", "synthetic")),
+            "refused",
+            id="error",
+        ),
+        pytest.param(
+            (messages.AUTHORIZED, messages.CHANNEL_CLOSED), "robinhood", id="channel-closed"
+        ),
+        pytest.param((messages.UNAUTHORIZED, "not json"), "unreadable", id="unreadable"),
+    ],
+)
+def test_an_end_during_the_opening_raises_and_closes(
+    subscriber: Subscriber, script: tuple[str, ...], how: str
+):
+    subscriber.http.get(messages.QUOTES_URL, json=messages.quotes_answer(messages.SYMBOLS))
+    subscriber.http.get(messages.TOKEN_URL, json=messages.token_answer())
+    subscriber.stream.text(*script)
+
+    with pytest.raises(QuoteStreamEndedError) as excinfo:
+        subscriber.subscribe()
+
+    assert excinfo.value.how == how
+    assert subscriber.stream.client_close == (1000, "")
+    assert subscriptions(subscriber) == []
+    assert subscriber.quotes is None
+
+
+def test_a_server_close_during_the_opening_raises_ended_with_its_code(subscriber: Subscriber):
+    subscriber.http.get(messages.QUOTES_URL, json=messages.quotes_answer(messages.SYMBOLS))
+    subscriber.http.get(messages.TOKEN_URL, json=messages.token_answer())
+    subscriber.stream.text(messages.UNAUTHORIZED)
+    subscriber.stream.close(1008, f"policy: {messages.STREAM_TOKEN}")
+
+    with pytest.raises(QuoteStreamEndedError) as excinfo:
+        subscriber.subscribe()
+
+    error = excinfo.value
+    assert (error.how, error.code, error.reason) == ("robinhood", 1008, "policy: ***REDACTED***")
+    assert error.__context__ is None
+    assert subscriptions(subscriber) == []
+
+
+@pytest.mark.parametrize(
+    ("end", "at_opening", "after"),
+    [
+        pytest.param("close", QuoteStreamEndedError, QuoteStreamEndedError, id="closed"),
+        pytest.param("fail", ConnectionFailedError, QuoteStreamEndedError, id="lost"),
+    ],
+)
+def test_an_end_met_while_the_client_still_sends_its_subscription_raises_that_end(
+    subscriber: Subscriber, end: str, at_opening: type[Exception], after: type[Exception]
+):
+    # GIVEN a server that ends the connection right after opening the channel, while the
+    # client still sends its FEED_SETUPs and subscription
+    subscriber.prepare()
+    if end == "close":
+        subscriber.stream.close(1001, "going away")
+    else:
+        subscriber.stream.fail()
+
+    # WHEN the client subscribes: a send that meets the end fails, and the end is raised;
+    # a Client's reader thread may see the end only after the sends, so its stream raises it
+    try:
+        subscriber.subscribe()
+    except at_opening:
+        raised_by_the_call = True
+    else:
+        raised_by_the_call = False
+        with pytest.raises(after):
+            subscriber.next_update()
+
+    # THEN an AsyncClient, whose reader runs between its sends, always meets it in the call
+    if subscriber.kind == "AsyncClient":
+        assert raised_by_the_call
+    assert len(subscriber.stream.openings) == 1

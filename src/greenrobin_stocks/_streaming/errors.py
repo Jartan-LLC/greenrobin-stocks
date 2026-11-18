@@ -1,6 +1,7 @@
 """The exceptions a quote subscription raises."""
 
 from collections.abc import Sequence
+from typing import Literal, TypeAlias
 
 from greenrobin_stocks._core import GreenrobinStocksError
 from greenrobin_stocks._market_data import UnknownSymbolError
@@ -39,3 +40,95 @@ class UnknownQuoteSymbolsError(UnknownSymbolError):
             "Robinhood doesn't know these symbols, so nothing was subscribed: "
             + ", ".join(self.symbols),
         )
+
+
+How: TypeAlias = Literal["robinhood", "lost", "session", "refused", "unreadable"]
+
+_PHRASES: dict[How, str] = {
+    "robinhood": "Robinhood ended it",
+    "lost": "the connection was lost",
+    "session": "the session ended the stream; a new subscription renews the session first",
+    "refused": "Robinhood refused a message",
+    "unreadable": "Robinhood sent a message the library can't read",
+}
+# dxLink's ERROR types; the message names any other as UNKNOWN.
+_ERROR_TYPES = frozenset(
+    {"UNSUPPORTED_PROTOCOL", "TIMEOUT", "UNAUTHORIZED", "INVALID_MESSAGE", "BAD_ACTION", "UNKNOWN"}
+)
+
+
+class QuoteStreamEndedError(GreenrobinStocksError):
+    """A quote stream ended without the caller stopping it; its connection is closed.
+
+    The library never reconnects or resubscribes: subscribe again to keep receiving
+    updates. The message says how the stream ended, with the close code and, for a refused
+    message, dxLink's error type; it never holds Robinhood's own text, which is in
+    ``reason``, with the client's access token and stream token masked.
+
+    Example:
+        >>> from greenrobin_stocks import QuoteStreamEndedError
+        >>> error = QuoteStreamEndedError("robinhood", code=1011, reason="synthetic")
+        >>> str(error)
+        'the quote stream ended: Robinhood ended it, close code 1011'
+        >>> error.how, error.code, error.reason
+        ('robinhood', 1011, 'synthetic')
+
+    Attributes:
+        how: How the stream ended: ``"robinhood"`` (Robinhood closed the connection or the
+            channel), ``"lost"`` (the connection failed; the transport error is the
+            ``__cause__``), ``"session"`` (the session no longer authorizes the stream, as
+            after a refresh rotated it), ``"refused"`` (Robinhood refused a message, dxLink's
+            ``ERROR``) or ``"unreadable"`` (Robinhood sent a message the library can't
+            read).
+        code: The close code Robinhood sent, or ``None``.
+        reason: Robinhood's own text, credentials masked: the close reason, or a refused
+            message's error type and message; ``""`` when there is none.
+    """
+
+    def __init__(
+        self, how: How, *, code: int | None = None, reason: str = "", error: str | None = None
+    ) -> None:
+        """Build the exception and its message.
+
+        Args:
+            how: How the stream ended.
+            code: The close code Robinhood sent, if any.
+            reason: Robinhood's own text, already masked.
+            error: A refused message's dxLink error type, named in the message.
+        """
+        self.how = how
+        self.code = code
+        self.reason = reason
+        message = f"the quote stream ended: {_PHRASES[how]}"
+        if code is not None:
+            message += f", close code {code}"
+        if error is not None:
+            message += f", error {error if error in _ERROR_TYPES else 'UNKNOWN'}"
+        super().__init__(message)
+
+
+class QuoteStreamTimeoutError(GreenrobinStocksError):
+    """A quote stream showed no sign of life for too long; its connection is closed.
+
+    Robinhood's stream sends some message, a keepalive when it has nothing else, at least
+    once a minute, so a quiet market is not an error. This is raised once no message of
+    any kind has arrived for ``seconds``: the stream is taken as dead. It is not a
+    ``QuoteStreamEndedError``. The library never reconnects: subscribe again.
+
+    Example:
+        >>> from greenrobin_stocks import QuoteStreamTimeoutError
+        >>> str(QuoteStreamTimeoutError(150))
+        'the quote stream showed no sign of life for 150 seconds'
+
+    Attributes:
+        seconds: How long the stream was silent before this was raised.
+    """
+
+    def __init__(self, seconds: int) -> None:
+        """Build the exception for a stream silent for ``seconds``.
+
+        Args:
+            seconds: The silent-stream bound that passed.
+        """
+        self.seconds = seconds
+        super().__init__(f"the quote stream showed no sign of life for {seconds} seconds")
