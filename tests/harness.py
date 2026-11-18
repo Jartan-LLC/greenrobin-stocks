@@ -16,14 +16,21 @@ is the same, not logged in. ``harness_run`` gives the run's kind, clock and unde
 client, whose state and private setters a case reads or sets directly. A test module or
 conftest overrides ``harness_clients`` to run its cases on other compositions.
 
+A WebSocket a case opens with the connection effect reaches the run's ``ScriptedStream``
+(``harness_run.stream``), not the suite mock: the case scripts the opening's answer and
+what the server sends, and reads what the routine offered and sent.
+
 ``build_client`` is the plain function behind the fixtures, usable without pytest, in a
 child process too. ``tests/conftest.py`` registers the fixtures, so a case in any file under
 ``tests/`` needs no conftest edit.
 """
 
 import asyncio
+import collections
 import functools
 import inspect
+import struct
+import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, TypeVar, cast, overload
@@ -72,15 +79,224 @@ class FakeClock:
         self._now += waited
 
 
+# RFC 6455 framing, written out because the harness imports no WebSocket library.
+_FIN = 0x80
+_OPCODE = 0x0F
+_TEXT = 0x1
+_CLOSE = 0x8
+_LENGTH = 0x7F
+_LENGTH_16 = 126
+_LENGTH_64 = 127
+_MASK_SIZE = 4
+
+
+def _frame(opcode: int, payload: bytes) -> bytes:
+    """Return one final, unmasked frame, as a server sends it."""
+    size = len(payload)
+    if size < _LENGTH_16:
+        head = struct.pack("!BB", _FIN | opcode, size)
+    elif size < 1 << 16:
+        head = struct.pack("!BBH", _FIN | opcode, _LENGTH_16, size)
+    else:
+        head = struct.pack("!BBQ", _FIN | opcode, _LENGTH_64, size)
+    return head + payload
+
+
+def _client_frames(data: bytes) -> Iterator[tuple[int, bytes]]:
+    """Yield each masked frame a client wrote, as its opcode and unmasked payload."""
+    at = 0
+    while at < len(data):
+        first, second = data[at], data[at + 1]
+        if not first & _FIN:
+            msg = "the scripted stream reads no fragmented message"
+            raise AssertionError(msg)
+        size, at = second & _LENGTH, at + 2
+        if size == _LENGTH_16:
+            (size,), at = struct.unpack_from("!H", data, at), at + 2
+        elif size == _LENGTH_64:
+            (size,), at = struct.unpack_from("!Q", data, at), at + 8
+        mask, at = data[at : at + _MASK_SIZE], at + _MASK_SIZE
+        payload = bytes(byte ^ mask[i % _MASK_SIZE] for i, byte in enumerate(data[at : at + size]))
+        at += size
+        yield first & _OPCODE, payload
+
+
+class _SyncWire:
+    """A ``Client``'s network stream: each read blocks until the script gives one.
+
+    A ``Client`` reads in a thread of its own and counts the wire quiet while a read waits,
+    so data given to a waiting read could still be unread when the routine's next wait
+    starts its bound, which a fake clock ends at once. So ``push`` returns only once that
+    read has taken the data and, unless the data ends the reading, the next read has begun.
+    """
+
+    def __init__(self) -> None:
+        self.written = bytearray()
+        self._changed = threading.Condition()
+        self._unread: collections.deque[bytes] = collections.deque()
+        self._begun = 0
+        self._taken = 0
+
+    def push(self, data: bytes, *, last: bool = False) -> None:
+        with self._changed:
+            waiting = self._begun > self._taken
+            self._unread.append(data)
+            self._changed.notify_all()
+            if not waiting:
+                return
+            taken = self._taken + 1
+            self._changed.wait_for(
+                lambda: self._taken >= taken and (last or self._begun > self._taken)
+            )
+
+    def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
+        with self._changed:
+            self._begun += 1
+            self._changed.notify_all()
+            self._changed.wait_for(lambda: self._unread)
+            self._taken += 1
+            self._changed.notify_all()
+            return self._unread.popleft()
+
+    def write(self, buffer: bytes, timeout: float | None = None) -> None:
+        self.written += buffer
+
+    def close(self) -> None:
+        with self._changed:
+            self._unread.append(b"")
+            self._changed.notify_all()
+
+
+class _AsyncWire:
+    """An ``AsyncClient``'s network stream: each read awaits the script's next one."""
+
+    def __init__(self) -> None:
+        self.written = bytearray()
+        self._reads: asyncio.Queue[bytes] = asyncio.Queue()
+
+    def push(self, data: bytes, *, last: bool = False) -> None:
+        self._reads.put_nowait(data)
+
+    async def read(self, max_bytes: int, timeout: float | None = None) -> bytes:  # noqa: ASYNC109 -- httpcore2's AsyncNetworkStream signature
+        return await self._reads.get()
+
+    async def write(self, buffer: bytes, timeout: float | None = None) -> None:  # noqa: ASYNC109 -- httpcore2's AsyncNetworkStream signature
+        self.written += buffer
+
+    async def aclose(self) -> None:
+        self._reads.put_nowait(b"")
+
+
+class ScriptedStream:
+    """The server's end of a WebSocket a client opens with the connection effect.
+
+    ``build_client(..., stream=...)`` sends it each request carrying ``Upgrade: websocket``.
+    It answers 101, accepting the first subprotocol offered, with a network stream of the
+    client's kind; or, after ``refuse``, the chosen status. Once open, the stream sends what
+    the test scripted, in order, before the opening or after it: text messages (``text``),
+    a close frame (``close``) or a transport failure (``fail``). Whatever was scripted
+    before a wait ends that wait before its bound; with nothing scripted the stream is
+    silent, so the bound ends the wait on the client's clock. No wait is on the wall clock
+    and nothing reaches the network. A stream opens once.
+    """
+
+    def __init__(self) -> None:
+        """Start unopened, answering an opening with 101."""
+        self.openings: list[httpx2.Request] = []
+        """Each opening request, in order."""
+        self._lock = threading.Lock()
+        self._refusal: httpx2.Response | None = None
+        self._pending: list[bytes] = []
+        self._wire: _SyncWire | _AsyncWire | None = None
+
+    def refuse(self, status: int, *, json: Any = None) -> None:
+        """Answer every later opening with ``status`` and the JSON body ``json``."""
+        self._refusal = httpx2.Response(status, json=json)
+
+    def text(self, *messages: str) -> None:
+        """Send each message as one text frame, in order."""
+        for message in messages:
+            self._push(_frame(_TEXT, message.encode()))
+
+    def close(self, code: int, reason: str = "") -> None:
+        """Send a close frame with ``code`` and ``reason``."""
+        self._push(_frame(_CLOSE, struct.pack("!H", code) + reason.encode()), last=True)
+
+    def fail(self) -> None:
+        """End the stream as a dropped connection does, a transport failure."""
+        self._push(b"", last=True)
+
+    @property
+    def subprotocols(self) -> list[tuple[str, ...]]:
+        """The subprotocols each opening offered, in order."""
+        return [
+            tuple(name.strip() for name in offer.split(",")) if offer else ()
+            for offer in (
+                opening.headers.get("Sec-WebSocket-Protocol") for opening in self.openings
+            )
+        ]
+
+    @property
+    def sent(self) -> list[str]:
+        """Each text message the client sent, in order."""
+        return [payload.decode() for opcode, payload in self._frames() if opcode == _TEXT]
+
+    @property
+    def client_close(self) -> tuple[int, str] | None:
+        """The code and reason of the close frame the client sent, if it sent one."""
+        for opcode, payload in self._frames():
+            if opcode == _CLOSE:
+                (code,) = struct.unpack_from("!H", payload)
+                return code, payload[2:].decode()
+        return None
+
+    def _frames(self) -> list[tuple[int, bytes]]:
+        return [] if self._wire is None else list(_client_frames(bytes(self._wire.written)))
+
+    def _push(self, data: bytes, *, last: bool = False) -> None:
+        with self._lock:
+            wire = self._wire
+            if wire is None:
+                self._pending.append(data)
+                return
+        wire.push(data, last=last)
+
+    def _answer(self, request: httpx2.Request, *, asynchronous: bool) -> httpx2.Response:
+        self.openings.append(request)
+        if self._refusal is not None:
+            return self._refusal
+        offered = self.subprotocols[-1]
+        headers = {"Sec-WebSocket-Protocol": offered[0]} if offered else {}
+        with self._lock:
+            if self._wire is not None:
+                msg = "a scripted stream opens once"
+                raise AssertionError(msg)
+            self._wire = _AsyncWire() if asynchronous else _SyncWire()
+            for data in self._pending:
+                self._wire.push(data)
+            self._pending.clear()
+        return httpx2.Response(101, headers=headers, extensions={"network_stream": self._wire})
+
+
 @overload
 def build_client(
-    cls: type[_SyncT], *, handler: Handler, logged_in: bool = True, clock: FakeClock | None = None
+    cls: type[_SyncT],
+    *,
+    handler: Handler,
+    logged_in: bool = True,
+    clock: FakeClock | None = None,
+    stream: ScriptedStream | None = None,
 ) -> _SyncT: ...
 
 
 @overload
 def build_client(
-    cls: type[_AsyncT], *, handler: Handler, logged_in: bool = True, clock: FakeClock | None = None
+    cls: type[_AsyncT],
+    *,
+    handler: Handler,
+    logged_in: bool = True,
+    clock: FakeClock | None = None,
+    stream: ScriptedStream | None = None,
 ) -> _AsyncT: ...
 
 
@@ -90,6 +306,7 @@ def build_client(
     handler: Handler,
     logged_in: bool = True,
     clock: FakeClock | None = None,
+    stream: ScriptedStream | None = None,
 ) -> Client | AsyncClient:
     """Build a client of ``cls`` whose every request ``handler`` answers.
 
@@ -102,12 +319,16 @@ def build_client(
         handler: Answers each request, as an ``httpx2.MockTransport`` handler.
         logged_in: Mark the client logged in, with a synthetic ``Authorization`` header.
         clock: The client's clock; a new ``FakeClock`` by default.
+        stream: Answers each WebSocket opening in ``handler``'s place.
 
     Returns:
         The new client.
     """
+    asynchronous = issubclass(cls, AsyncClient)
+    if stream is not None:
+        handler = functools.partial(_route, stream, handler, asynchronous=asynchronous)
     transport = httpx2.MockTransport(handler)
-    if issubclass(cls, AsyncClient):
+    if asynchronous:
         client: Client | AsyncClient = cls(
             http_client=httpx2.AsyncClient(transport=transport, follow_redirects=True, timeout=None)
         )
@@ -121,6 +342,14 @@ def build_client(
         state.set_header("Authorization", SYNTHETIC_AUTHORIZATION)
     set_clock(state, clock or FakeClock())
     return client
+
+
+def _route(
+    stream: ScriptedStream, handler: Handler, request: httpx2.Request, *, asynchronous: bool
+) -> httpx2.Response:
+    if request.headers.get("Upgrade", "").lower() == "websocket":
+        return stream._answer(request, asynchronous=asynchronous)
+    return handler(request)
 
 
 class _AsyncHandle:
@@ -145,11 +374,12 @@ class _AsyncHandle:
 
 @dataclass(frozen=True)
 class HarnessRun:
-    """One run of a case: which client it runs on, its fake clock and the client itself."""
+    """One run of a case: which client it runs on, its fake clock, the client and its stream."""
 
     kind: str
     clock: FakeClock
     client: Client | AsyncClient
+    stream: ScriptedStream
 
 
 _RUNS = pytest.StashKey[dict[str, HarnessRun]]()
@@ -170,20 +400,25 @@ def _serve(
 ) -> Iterator[Client]:
     kind = cast("str", request.param)
     clock = FakeClock()
+    stream = ScriptedStream()
     sync_cls, async_cls = classes
     if kind == "Client":
-        client = build_client(sync_cls, handler=http.handle, logged_in=logged_in, clock=clock)
+        client = build_client(
+            sync_cls, handler=http.handle, logged_in=logged_in, clock=clock, stream=stream
+        )
         request.node.stash.setdefault(_RUNS, {})[request.fixturename] = HarnessRun(
-            kind, clock, client
+            kind, clock, client, stream
         )
         try:
             yield client
         finally:
             cast("httpx2.Client", client._state.http).close()
         return
-    async_client = build_client(async_cls, handler=http.handle, logged_in=logged_in, clock=clock)
+    async_client = build_client(
+        async_cls, handler=http.handle, logged_in=logged_in, clock=clock, stream=stream
+    )
     request.node.stash.setdefault(_RUNS, {})[request.fixturename] = HarnessRun(
-        kind, clock, async_client
+        kind, clock, async_client, stream
     )
     runner = asyncio.Runner()
     try:
