@@ -78,9 +78,11 @@ Only if the owner decides that waiting for the account isn't possible does the f
 run without it. Its crypto section then runs #90's check and records the crypto orders as
 `parked`, and a later crypto-section-alone run places them once the account exists.
 
-If #90's check reads `#90: declined` or `#90: skipped, no quote`, its live proof is still owed,
-and the owner doesn't open the crypto account until a later crypto-section-alone run proves it.
-The tool keeps nothing between runs: it runs #90's check whenever there is no crypto account,
+Only the step line `#90: raised before sending` gives #90's check its live proof.
+`#90: not applicable, crypto account exists` means a crypto account exists, so the check doesn't
+apply. After any other outcome, a decline, a skip or a stop included, and after a run that prints
+no #90 line, #90's live proof is still owed, and the owner doesn't open the crypto account until a
+later crypto-section-alone run proves it. The tool keeps nothing between runs: it runs #90's check whenever there is no crypto account,
 and that check sends no request.
 
 ## Steps
@@ -181,9 +183,9 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
     request. The gate refuses any order request in this step, so an unfixed library's order is
     not sent; anything other than the no-crypto-account error stops the run.
   - Session: none.
-  - Expected answer: `#90: raised before sending` without a crypto account;
-    `#90: not applicable, crypto account exists` with one. `#90: declined` and
-    `#90: skipped, no quote` leave #90's live proof owed (`## The crypto gates`).
+  - Expected answer: `#90: raised before sending` without a crypto account, #90's only live
+    proof; `#90: not applicable, crypto account exists` with one. Any other outcome, or a run
+    with no #90 line, leaves #90's live proof owed (`## The crypto gates`).
 - crypto limit buy — a crypto limit buy of `--crypto-pair`, far below the market.
   - Purpose: the goal's resting crypto limit order, rejected at the baseline for want of a
     crypto account.
@@ -246,8 +248,10 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
 ## After a stop
 
 The tool stops at the first rejection, fill or failed cancel it didn't expect, and at its own
-safety stops. It prints `stopped at <step>: <cause>`, the reason line when Robinhood answered,
-then `still open: <steps>` and `round trip unfinished: <steps>`, each only when it has a step.
+safety stops. After a rejection or a failed request, it first prints the step line
+`<step>: rejected, <exception type>, status <n>` (`no status` when Robinhood didn't answer), then
+the reason line when Robinhood answered. It then prints `stopped at <step>: <cause>`, then
+`still open: <steps>` and `round trip unfinished: <steps>`, each only when it has a step.
 A run that ends with a round trip unfinished lists it the same way. The exit is non-zero after a
 stop or with a round trip unfinished, and 0 otherwise, R-7's rejection included.
 
