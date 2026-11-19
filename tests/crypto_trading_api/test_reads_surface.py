@@ -1,6 +1,6 @@
-"""The reads' public surface (ST-001 AC-001-6, the CONTRACT), as frozen.
+"""The reads' public surface (ST-001 AC-001-6, ST-002 AC-002-4, the CONTRACT), as frozen.
 
-Every assertion is about this scope's methods and models, or a subset check
+Every assertion is about this scope's six methods and five models, or a subset check
 (R-37 item 3). The whole-surface test (``tests/client/test_surface.py``) also checks the
 methods against the convention and the clients' parity, with no edit.
 """
@@ -8,6 +8,7 @@ methods against the convention and the clients' parity, with no edit.
 import importlib
 import inspect
 from collections.abc import Iterable
+from decimal import Decimal
 
 import pytest
 
@@ -16,6 +17,8 @@ from greenrobin_stocks import (
     AsyncClient,
     Client,
     CryptoApiAccount,
+    CryptoApiBidAsk,
+    CryptoApiEstimatedPrice,
     CryptoApiHolding,
     CryptoApiTradingPair,
     UnknownSymbol,
@@ -44,11 +47,21 @@ METHODS: dict[str, tuple[list[tuple[str, object]], object]] = {
         list[CryptoApiTradingPair | UnknownSymbol],
     ),
     "get_crypto_api_holdings": ([], list[CryptoApiHolding]),
+    "get_crypto_api_best_bid_ask": (
+        [("input_symbols", SYMBOLS)],
+        list[CryptoApiBidAsk | UnknownSymbol],
+    ),
+    "get_crypto_api_estimated_price": (
+        [("symbol", str), ("quantity", Decimal | str | int), ("side", str)],
+        CryptoApiEstimatedPrice,
+    ),
 }
 MODELS = (
     CryptoApiAccount,
     CryptoApiTradingPair,
     CryptoApiHolding,
+    CryptoApiBidAsk,
+    CryptoApiEstimatedPrice,
 )
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 

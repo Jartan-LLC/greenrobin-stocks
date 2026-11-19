@@ -10,6 +10,7 @@ operator's R-73 probe saw. The assertions name this module's cases and entries o
 import json
 import os
 import tempfile
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 from unittest.mock import create_autospec
@@ -54,14 +55,22 @@ READS = (
     "get_crypto_api_trading_pairs",
     "get_crypto_api_holdings",
     "get_crypto_api_trading_pairs_by_symbols",
+    "get_crypto_api_best_bid_ask",
+    "get_crypto_api_estimated_price",
 )
-DEPENDENT = ("get_crypto_api_trading_pairs_by_symbols",)
+DEPENDENT = (
+    "get_crypto_api_trading_pairs_by_symbols",
+    "get_crypto_api_best_bid_ask",
+    "get_crypto_api_estimated_price",
+)
 # Each read's fixed no-access inputs.
 FIXED: dict[str, tuple[object, ...]] = {
     "get_crypto_api_account": (),
     "get_crypto_api_trading_pairs": (),
     "get_crypto_api_holdings": (),
     "get_crypto_api_trading_pairs_by_symbols": ("BTC-USD",),
+    "get_crypto_api_best_bid_ask": ("BTC-USD",),
+    "get_crypto_api_estimated_price": ("BTC-USD", "1", "ask"),
 }
 REFUSED_TEXT = "An API credential matching the passed in api key was not found."
 PAIRS = [
@@ -104,7 +113,7 @@ def assert_no_key_written(client: Any) -> None:
 # The module's declarations
 
 
-def test_the_module_declares_the_load_case_and_its_read_cases():
+def test_the_module_declares_the_load_case_and_six_read_cases():
     assert {c.method for c in module.CASES} >= {LOAD, *READS}
     for method in (LOAD, *READS):
         case = own_case(method)
@@ -128,8 +137,12 @@ def test_the_registry_collects_the_module_and_covers_its_methods():
     assert covered.isdisjoint(registry.uncovered(Client, collected))
 
 
-def test_the_fixed_input_is_a_public_pair():
-    assert module.NO_ACCESS_SYMBOL == "BTC-USD"
+def test_the_fixed_inputs_are_public_and_one_sided():
+    assert (module.NO_ACCESS_SYMBOL, module.NO_ACCESS_QUANTITY, module.NO_ACCESS_SIDE) == (
+        "BTC-USD",
+        "1",
+        "ask",
+    )
 
 
 # Owner mode: the key file loads
@@ -150,7 +163,9 @@ def test_owner_mode_calls_the_read_once_and_returns_its_answer(method: str, tmp_
     assert_no_key_written(client)
 
 
-@pytest.mark.parametrize("method", ["get_crypto_api_trading_pairs_by_symbols"])
+@pytest.mark.parametrize(
+    "method", ["get_crypto_api_trading_pairs_by_symbols", "get_crypto_api_best_bid_ask"]
+)
 def test_owner_mode_reads_every_source_pair_by_its_symbol(method: str, tmp_path: Path):
     client = stand_in()
 
@@ -158,6 +173,38 @@ def test_owner_mode_reads_every_source_pair_by_its_symbol(method: str, tmp_path:
 
     getattr(client, method).assert_called_once_with(["ETH-BTC", "BTC-USD"])
     assert value is getattr(client, method).return_value
+
+
+def test_owner_mode_estimates_the_first_usd_pair_at_its_minimum_order_size(tmp_path: Path):
+    client = stand_in()
+
+    own_case("get_crypto_api_estimated_price").call(CaseContext(client, PAIRS, tmp_path))
+
+    client.get_crypto_api_estimated_price.assert_called_once_with(
+        "BTC-USD", Decimal("0.000001000"), "ask"
+    )
+
+
+@pytest.mark.parametrize(
+    "pairs",
+    [
+        pytest.param(PAIRS[:1], id="no-usd-pair"),
+        pytest.param(PAIRS[2:], id="usd-pair-without-symbol"),
+        pytest.param(
+            [build(CryptoApiTradingPair, {"symbol": "BTC-USD", "quote_code": "USD"})],
+            id="usd-pair-without-minimum",
+        ),
+    ],
+)
+def test_owner_mode_without_a_usable_usd_pair_fails_the_estimate(
+    pairs: list[CryptoApiTradingPair], tmp_path: Path
+):
+    client = stand_in()
+
+    with pytest.raises(LookupError):
+        own_case("get_crypto_api_estimated_price").call(CaseContext(client, pairs, tmp_path))
+
+    client.get_crypto_api_estimated_price.assert_not_called()
 
 
 def test_owner_mode_load_case_returns_what_the_load_returns(tmp_path: Path):
@@ -265,6 +312,8 @@ def refused_client(http: HttpMock, tmp_path: Path, clock: FakeClock) -> Client:
         reads.ACCOUNT_PATH,
         reads.TRADING_PAIRS_PATH,
         reads.HOLDINGS_PATH,
+        reads.BEST_BID_ASK_PATH,
+        reads.ESTIMATED_PRICE_PATH,
     ):
         http.get(OFFICIAL_HOST + path, status=401, body=REFUSED_TEXT)
     base, _ = clients_in(session_path=str(tmp_path / "tokens"))

@@ -310,6 +310,8 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `CryptoApiKeysMissingError`: exception
 - `CryptoApiKeysRefusedError`: exception
 - `CryptoApiAccount`: model
+- `CryptoApiBidAsk`: model
+- `CryptoApiEstimatedPrice`: model
 - `CryptoApiHolding`: model
 - `CryptoApiTradingPair`: model
 
@@ -367,6 +369,8 @@ Each public method of `Client`, its constructor included.
 - `Client.get_chains(symbol: str) -> OptionChain`
 - `Client.get_closed_tax_lots(order_id: str, *, account_number: str | None = None) -> list[ClosedTaxLot]`
 - `Client.get_crypto_api_account() -> CryptoApiAccount`
+- `Client.get_crypto_api_best_bid_ask(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiBidAsk | UnknownSymbol]`
+- `Client.get_crypto_api_estimated_price(symbol: str, quantity: decimal.Decimal | str | int, side: str) -> CryptoApiEstimatedPrice`
 - `Client.get_crypto_api_holdings() -> list[CryptoApiHolding]`
 - `Client.get_crypto_api_trading_pairs() -> list[CryptoApiTradingPair]`
 - `Client.get_crypto_api_trading_pairs_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiTradingPair | UnknownSymbol]`
@@ -558,6 +562,8 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_chains(symbol: str) -> OptionChain`
 - `async AsyncClient.get_closed_tax_lots(order_id: str, *, account_number: str | None = None) -> list[ClosedTaxLot]`
 - `async AsyncClient.get_crypto_api_account() -> CryptoApiAccount`
+- `async AsyncClient.get_crypto_api_best_bid_ask(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiBidAsk | UnknownSymbol]`
+- `async AsyncClient.get_crypto_api_estimated_price(symbol: str, quantity: decimal.Decimal | str | int, side: str) -> CryptoApiEstimatedPrice`
 - `async AsyncClient.get_crypto_api_holdings() -> list[CryptoApiHolding]`
 - `async AsyncClient.get_crypto_api_trading_pairs() -> list[CryptoApiTradingPair]`
 - `async AsyncClient.get_crypto_api_trading_pairs_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiTradingPair | UnknownSymbol]`

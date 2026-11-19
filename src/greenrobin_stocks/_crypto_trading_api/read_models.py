@@ -1,11 +1,12 @@
 """The official Crypto Trading API's read models: the v1 answers, field for field.
 
 Each model keeps the field names Robinhood's v1 answer uses. Numbers read as exact
-``Decimal``; a status reads as the text Robinhood sent, since the API may add
+``Decimal``; a status or a side reads as the text Robinhood sent, since the API may add
 values. Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends
 ``""``, and ``.raw`` holds the answer as received.
 """
 
+from datetime import datetime
 from decimal import Decimal
 
 from greenrobin_stocks._models.base import (
@@ -13,6 +14,7 @@ from greenrobin_stocks._models.base import (
     boolean_field,
     number_field,
     text_field,
+    timestamp_field,
 )
 
 
@@ -81,3 +83,55 @@ class CryptoApiHolding(Model):
     asset_code: str | None = text_field()
     total_quantity: Decimal | None = number_field()
     quantity_available_for_trading: Decimal | None = number_field()
+
+
+class CryptoApiBidAsk(Model):
+    """The best bid and ask of one pair, with Robinhood's spreads, as the official API reads it.
+
+    Attributes:
+        symbol: The pair's symbol, as text, such as ``"BTC-USD"``.
+        price: The mid price, an exact ``Decimal``.
+        bid_inclusive_of_sell_spread: The bid price, the sell spread included, an exact
+            ``Decimal``.
+        sell_spread: The sell spread, an exact ``Decimal``.
+        ask_inclusive_of_buy_spread: The ask price, the buy spread included, an exact
+            ``Decimal``.
+        buy_spread: The buy spread, an exact ``Decimal``.
+        timestamp: When the prices were taken, a timezone-aware timestamp.
+    """
+
+    symbol: str | None = text_field()
+    price: Decimal | None = number_field()
+    bid_inclusive_of_sell_spread: Decimal | None = number_field()
+    sell_spread: Decimal | None = number_field()
+    ask_inclusive_of_buy_spread: Decimal | None = number_field()
+    buy_spread: Decimal | None = number_field()
+    timestamp: datetime | None = timestamp_field()
+
+
+class CryptoApiEstimatedPrice(Model):
+    """The estimated price of a quantity of one pair on one side, as the official API reads it.
+
+    Attributes:
+        symbol: The pair's symbol, as text, such as ``"BTC-USD"``.
+        side: The side of the book, as text: ``"bid"`` or ``"ask"``.
+        price: The estimated price, an exact ``Decimal``.
+        quantity: The quantity the price is for, an exact ``Decimal``.
+        bid_inclusive_of_sell_spread: The bid price, the sell spread included, an exact
+            ``Decimal``.
+        sell_spread: The sell spread, an exact ``Decimal``.
+        ask_inclusive_of_buy_spread: The ask price, the buy spread included, an exact
+            ``Decimal``.
+        buy_spread: The buy spread, an exact ``Decimal``.
+        timestamp: When the price was estimated, a timezone-aware timestamp.
+    """
+
+    symbol: str | None = text_field()
+    side: str | None = text_field()
+    price: Decimal | None = number_field()
+    quantity: Decimal | None = number_field()
+    bid_inclusive_of_sell_spread: Decimal | None = number_field()
+    sell_spread: Decimal | None = number_field()
+    ask_inclusive_of_buy_spread: Decimal | None = number_field()
+    buy_spread: Decimal | None = number_field()
+    timestamp: datetime | None = timestamp_field()

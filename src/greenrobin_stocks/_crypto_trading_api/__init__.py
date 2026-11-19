@@ -19,8 +19,9 @@ with the caller's API key and Ed25519 private key instead of the app session. It
 ``methods`` (the two mixins: ``set_crypto_api_keys``, ``save_crypto_api_keys`` and
 ``load_crypto_api_keys``), ``keys`` (the checked keys and the per-client holder the
 construction hook registers), ``keyfile`` (the private key file beside the session file),
-``signed``, ``errors``, ``read_models`` (the read models) and ``reads`` (the two
-read mixins: the account, trading pairs and holdings). ``SyncMethods`` and ``AsyncMethods`` here derive from the ``methods`` and
+``signed``, ``errors``, ``read_models`` (the five read models) and ``reads`` (the
+two read mixins: the account, trading pairs, holdings, best bid and ask and estimated
+prices). ``SyncMethods`` and ``AsyncMethods`` here derive from the ``methods`` and
 ``reads`` mixins in that order; at import, a member both define fails naming it.
 
 ``signed`` holds LI-002, the routines later scopes' reads and orders send through, in no
@@ -39,6 +40,8 @@ from greenrobin_stocks._crypto_trading_api.errors import (
 from greenrobin_stocks._crypto_trading_api.keys import CryptoTradingApiState
 from greenrobin_stocks._crypto_trading_api.read_models import (
     CryptoApiAccount,
+    CryptoApiBidAsk,
+    CryptoApiEstimatedPrice,
     CryptoApiHolding,
     CryptoApiTradingPair,
 )
@@ -46,6 +49,8 @@ from greenrobin_stocks._crypto_trading_api.read_models import (
 __all__: list[str] = ["CryptoApiKeysMissingError", "CryptoApiKeysRefusedError"]
 __all__ += [
     "CryptoApiAccount",
+    "CryptoApiBidAsk",
+    "CryptoApiEstimatedPrice",
     "CryptoApiHolding",
     "CryptoApiTradingPair",
 ]

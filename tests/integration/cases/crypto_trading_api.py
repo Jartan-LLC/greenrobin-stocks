@@ -5,9 +5,10 @@ the official API's credentials, the session kind. Every case first loads the own
 file from its default place, beside the stored session; how that load ends sets the case's
 mode for the call:
 
-- Owner mode, the file loads: the case calls its read with real inputs. The by-symbols case
-  takes every pair's symbol from the all-pairs case. The load case returns what the load
-  returns.
+- Owner mode, the file loads: the case calls its read with real inputs. The by-symbols and
+  best-bid-ask cases take every pair's symbol from the all-pairs case; the estimated-price
+  case takes the first pair quoted in USD, its minimum order size and the ``"ask"`` side.
+  The load case returns what the load returns.
 - No-access mode, no key file: the load case returns ``NoKeyFile``. A read case writes the
   test half's plainly fake keys to a key file under its temporary directory, loads it, and
   calls its read with fixed public inputs, so its own signed GET reaches Robinhood with
@@ -31,6 +32,8 @@ from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
 
 NO_ACCESS_SYMBOL = "BTC-USD"
+NO_ACCESS_QUANTITY = "1"
+NO_ACCESS_SIDE = "ask"
 
 PAIRS_CASE = "get_crypto_api_trading_pairs"
 _FAKE_KEY_FILE = "fake.crypto-api-keys.json"
@@ -102,6 +105,15 @@ def _source_symbols(ctx: CaseContext) -> list[str]:
     return [pair.symbol for pair in pairs if pair.symbol is not None]
 
 
+def _owner_estimate(ctx: CaseContext) -> object:
+    pairs = cast("list[CryptoApiTradingPair]", ctx.source_value)
+    usd = next((pair for pair in pairs if pair.quote_code == "USD"), None)
+    if usd is None or usd.symbol is None or usd.min_order_size is None:
+        msg = "no USD pair with a symbol and a minimum order size"
+        raise LookupError(msg)
+    return ctx.client.get_crypto_api_estimated_price(usd.symbol, usd.min_order_size, "ask")
+
+
 CASES: tuple[ReadCase, ...] = (
     ReadCase("load_crypto_api_keys", _load_keys),
     ReadCase("get_crypto_api_account", _case(lambda client: client.get_crypto_api_account())),
@@ -112,6 +124,24 @@ CASES: tuple[ReadCase, ...] = (
         _case(
             lambda client: client.get_crypto_api_trading_pairs_by_symbols(NO_ACCESS_SYMBOL),
             lambda ctx: ctx.client.get_crypto_api_trading_pairs_by_symbols(_source_symbols(ctx)),
+        ),
+        source=PAIRS_CASE,
+    ),
+    ReadCase(
+        "get_crypto_api_best_bid_ask",
+        _case(
+            lambda client: client.get_crypto_api_best_bid_ask(NO_ACCESS_SYMBOL),
+            lambda ctx: ctx.client.get_crypto_api_best_bid_ask(_source_symbols(ctx)),
+        ),
+        source=PAIRS_CASE,
+    ),
+    ReadCase(
+        "get_crypto_api_estimated_price",
+        _case(
+            lambda client: client.get_crypto_api_estimated_price(
+                NO_ACCESS_SYMBOL, NO_ACCESS_QUANTITY, NO_ACCESS_SIDE
+            ),
+            _owner_estimate,
         ),
         source=PAIRS_CASE,
     ),

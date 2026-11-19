@@ -174,6 +174,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `get_crypto_api_trading_pairs_by_symbols` and `get_crypto_api_holdings`, returning
   `CryptoApiAccount`, `CryptoApiTradingPair` and `CryptoApiHolding`, with exact `Decimal`
   increments, sizes and quantities; every page is read, or the call raises.
+- Official Crypto Trading API best bid and ask and estimated prices on both clients (#86):
+  `get_crypto_api_best_bid_ask` and `get_crypto_api_estimated_price`, returning
+  `CryptoApiBidAsk` and `CryptoApiEstimatedPrice`; the quantity is sent exactly as given,
+  and a bad symbol, quantity or side is refused before anything is sent.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,

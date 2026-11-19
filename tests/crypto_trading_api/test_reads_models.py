@@ -1,4 +1,4 @@
-"""The read models (SD-3): the v1 field names, their kinds, ``None`` and ``.raw``.
+"""The five read models (SD-3): the v1 field names, their kinds, ``None`` and ``.raw``.
 
 The models are read here with the model base's ``build``, from synthetic payloads in the
 record's v1 shapes; the read tests check each method returns them. Every assertion is about
@@ -13,6 +13,8 @@ import pytest
 from greenrobin_stocks import UnreadableFieldError
 from greenrobin_stocks._crypto_trading_api.read_models import (
     CryptoApiAccount,
+    CryptoApiBidAsk,
+    CryptoApiEstimatedPrice,
     CryptoApiHolding,
     CryptoApiTradingPair,
 )
@@ -47,6 +49,26 @@ FIELDS: dict[type[Model], dict[str, str]] = {
         "asset_code": TEXT,
         "total_quantity": NUMBER,
         "quantity_available_for_trading": NUMBER,
+    },
+    CryptoApiBidAsk: {
+        "symbol": TEXT,
+        "price": NUMBER,
+        "bid_inclusive_of_sell_spread": NUMBER,
+        "sell_spread": NUMBER,
+        "ask_inclusive_of_buy_spread": NUMBER,
+        "buy_spread": NUMBER,
+        "timestamp": TIMESTAMP,
+    },
+    CryptoApiEstimatedPrice: {
+        "symbol": TEXT,
+        "side": TEXT,
+        "price": NUMBER,
+        "quantity": NUMBER,
+        "bid_inclusive_of_sell_spread": NUMBER,
+        "sell_spread": NUMBER,
+        "ask_inclusive_of_buy_spread": NUMBER,
+        "buy_spread": NUMBER,
+        "timestamp": TIMESTAMP,
     },
 }
 FIELD_CASES = [
@@ -160,7 +182,10 @@ def test_a_payload_that_isnt_an_object_names_the_model(model: type[Model]):
         (CryptoApiAccount, "status", "a_status_the_record_doesnt_list"),
         (CryptoApiAccount, "tax_withholding_status", "w9_pending"),
         (CryptoApiTradingPair, "status", "halted"),
+        (CryptoApiEstimatedPrice, "side", "both"),
     ],
 )
-def test_a_status_reads_as_given_even_when_unlisted(model: type[Model], name: str, value: str):
+def test_a_status_or_side_reads_as_given_even_when_unlisted(
+    model: type[Model], name: str, value: str
+):
     assert getattr(build(model, {name: value}), name) == value

@@ -1,4 +1,4 @@
-"""The changelog's ``[Unreleased]`` names #86's account, pair and holdings reads (AC-001-8).
+"""The changelog's ``[Unreleased]`` names #86's six reads and five models (AC-001-8, AC-002-6).
 
 The check reads only the items naming #86 and naming one of these reads, so other writers'
 lines never affect it.
@@ -42,4 +42,13 @@ def test_one_line_names_the_account_pairs_and_holdings_reads_through_the_officia
         "CryptoApiTradingPair",
         "CryptoApiHolding",
     ):
+        assert f"`{name}`" in item
+
+
+def test_one_line_names_the_best_bid_ask_and_estimated_price_reads():
+    item = _item_naming("get_crypto_api_best_bid_ask")
+
+    assert item.startswith("- Official Crypto Trading API best bid and ask")
+    assert "both clients" in item
+    for name in ("get_crypto_api_estimated_price", "CryptoApiBidAsk", "CryptoApiEstimatedPrice"):
         assert f"`{name}`" in item

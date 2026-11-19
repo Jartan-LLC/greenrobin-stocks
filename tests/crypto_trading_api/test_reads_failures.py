@@ -1,6 +1,6 @@
-"""Failures of every read (ST-001 AC-001-5, AC-001-5b, SD-7) on both clients.
+"""Failures of every read (ST-001 AC-001-5, AC-001-5b, ST-002 AC-002-3, SD-7) on both clients.
 
-Each case runs over the reads: no keys, a 401, the request path's other failures, a
+Each case runs over the six reads: no keys, a 401, the request path's other failures, a
 field the model can't read, and a logged-in client whose session the reads never use.
 """
 
@@ -78,6 +78,20 @@ READS = {
         results(),
         results({"asset_code": "BTC", "total_quantity": "synthetic"}),
         "CryptoApiHolding.total_quantity",
+    ),
+    "best_bid_ask": Read(
+        lambda c: c.get_crypto_api_best_bid_ask("BTC-USD"),
+        OFFICIAL_HOST + reads.BEST_BID_ASK_PATH,
+        results(),
+        results({"symbol": "BTC-USD", "price": "synthetic"}),
+        "CryptoApiBidAsk.price",
+    ),
+    "estimated_price": Read(
+        lambda c: c.get_crypto_api_estimated_price("BTC-USD", "1", "ask"),
+        OFFICIAL_HOST + reads.ESTIMATED_PRICE_PATH,
+        results({"symbol": "BTC-USD", "side": "ask", "quantity": "1"}),
+        results({"symbol": "BTC-USD", "side": "ask", "quantity": "1", "price": "synthetic"}),
+        "CryptoApiEstimatedPrice.price",
     ),
 }
 READ_PARAMS = [pytest.param(read, id=name) for name, read in READS.items()]
