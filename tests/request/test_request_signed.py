@@ -3,7 +3,8 @@
 Each case runs on both clients through the harness. The signer here is a fake that records
 each ``SigningInput`` it gets and returns made-up ``x-`` headers, a new signature per call;
 no Ed25519. The redirect cases also run on a client with its own httpx2 client and one on a
-caller-built httpx2 client.
+caller-built httpx2 client. The last cases cover the signed mode's ``non_json_ok`` opt-in
+(R-77), which takes a 2xx answer whose body isn't JSON as success.
 """
 
 import json
@@ -407,3 +408,67 @@ def test_the_signed_headers_values_are_in_no_record_or_exception(
         assert call.request.headers["x-api-key"] == PLANTED_API_KEY
         assert call.request.headers["x-signature"].startswith(PLANTED_SIGNATURE)
     assert any(r.name.startswith("greenrobin_stocks") for r in check.records)
+
+
+# (8) R-77 (#86 ask A-4): a signed call may opt in to take a 2xx answer that isn't JSON as success
+
+# The record's v1 cancel answer (CTA-EP-ORDER-CANCEL-FIELDS): 200, text/plain, a sentence.
+CANCEL = f"{ORDERS}synthetic-order-1/cancel/"
+SUBMITTED = "Cancel request has been submitted for order synthetic-order-1"
+CANCELED: dict[str, JSONValue] = {"id": "synthetic-order-1", "state": "canceled"}
+
+
+def test_with_the_flag_a_signed_post_answered_200_text_returns_none_after_one_send(
+    client: Client, http: HttpMock
+):
+    http.post(CANCEL, body=SUBMITTED)
+    signer = RecordingSigner()
+
+    assert signed(client, "POST", CANCEL, signer, non_json_ok=True) is None
+
+    (call,) = http.calls
+    assert call.request.method == "POST"
+    assert len(signer.calls) == 1
+
+
+def test_with_the_flag_a_200_json_answer_is_still_decoded(client: Client, http: HttpMock):
+    http.post(CANCEL, json=CANCELED)
+
+    assert signed(client, "POST", CANCEL, RecordingSigner(), non_json_ok=True) == CANCELED
+
+
+@pytest.mark.parametrize("status", [302, 400, 401, 403, 404])
+def test_with_the_flag_a_refused_text_answer_still_raises_refused(
+    client: Client, http: HttpMock, status: int
+):
+    http.post(
+        CANCEL, status=status, headers={"Location": f"{OFFICIAL}/elsewhere/"}, body=REFUSED_KEY
+    )
+
+    with pytest.raises(RequestRefusedError) as raised:
+        signed(client, "POST", CANCEL, RecordingSigner(), non_json_ok=True)
+
+    assert (raised.value.status, raised.value.body) == (status, REFUSED_KEY)
+    assert len(http.calls) == 1
+
+
+def test_without_the_flag_a_signed_200_text_answer_still_raises_unexpected(
+    client: Client, http: HttpMock
+):
+    http.post(CANCEL, body=SUBMITTED)
+
+    with pytest.raises(UnexpectedResponseError, match="body is not JSON") as raised:
+        signed(client, "POST", CANCEL, RecordingSigner())
+
+    assert (raised.value.status, raised.value.body) == (200, SUBMITTED)
+
+
+def test_the_flag_without_a_signer_is_refused_before_anything_is_sent(
+    client: Client, http: HttpMock
+):
+    http.post(CANCEL, body=SUBMITTED)
+
+    with pytest.raises(ValueError, match=r"^non_json_ok is for the signed mode: give a signer"):
+        client._run(request(client._state, "POST", CANCEL, non_json_ok=True))
+
+    assert http.calls == []

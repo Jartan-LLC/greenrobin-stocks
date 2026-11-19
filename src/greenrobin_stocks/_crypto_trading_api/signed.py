@@ -71,13 +71,14 @@ def _keys_refused(refused: RequestRefusedError) -> CryptoApiKeysRefusedError:
     )
 
 
-def signed_request(
+def signed_request(  # noqa: PLR0913 -- the request's parts, each a keyword a scope may pass
     state: ClientState,
     method: Method,
     path: str,
     *,
     params: QueryParams | None = None,
     json: JSONValue | None = None,
+    non_json_ok: bool = False,
 ) -> Routine[JSONValue | None]:
     """Send one signed request to ``OFFICIAL_HOST + path`` and return its decoded answer.
 
@@ -91,9 +92,12 @@ def signed_request(
         path: The operation's path, starting ``/api/``; its own query is kept.
         params: Query parameters, each replacing a key of the path's own query.
         json: A body sent as JSON.
+        non_json_ok: Forwarded to ``request``: ``True`` takes a 2xx answer whose body
+            isn't JSON as success; ``False``, the default, raises for it.
 
     Returns:
-        The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body.
+        The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body,
+        and for a 2xx answer whose body isn't JSON when ``non_json_ok``.
 
     Raises:
         ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
@@ -101,14 +105,21 @@ def signed_request(
         CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299, a 403 and a redirect's
             3XX included.
-        UnexpectedResponseError: As ``request`` raises it.
+        UnexpectedResponseError: As ``request`` raises it, so not for a 2xx body that
+            isn't JSON when ``non_json_ok``.
         RequestTimeoutError: As ``request`` raises it.
         ConnectionFailedError: As ``request`` raises it.
     """
     signer = _signer(state, path)
     try:
         answer = yield from request(
-            state, method, OFFICIAL_HOST + path, params=params, json=json, signer=signer
+            state,
+            method,
+            OFFICIAL_HOST + path,
+            params=params,
+            json=json,
+            signer=signer,
+            non_json_ok=non_json_ok,
         )
     except RequestRefusedError as error:
         if error.status != _UNAUTHORIZED:

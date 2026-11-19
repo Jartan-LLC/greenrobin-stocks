@@ -321,6 +321,30 @@ def test_a_post_answered_500_is_sent_once(client: Client, http: HttpMock, status
     assert call.request.headers["User-Agent"].startswith("greenrobin-stocks/")
 
 
+# R-77 (#86 ask A-4): non_json_ok is forwarded to the request path
+
+# The record's v1 cancel answer (CTA-EP-ORDER-CANCEL-FIELDS): 200, text/plain, a sentence.
+CANCEL_PATH = "/api/v1/crypto/trading/orders/synthetic-order-1/cancel/"
+SUBMITTED = "Cancel request has been submitted for order synthetic-order-1"
+
+
+def test_with_non_json_ok_a_200_text_answer_returns_none(client: Client, http: HttpMock):
+    http.post(OFFICIAL_HOST + CANCEL_PATH, body=SUBMITTED)
+
+    assert send(keyed(client), "POST", CANCEL_PATH, non_json_ok=True) is None
+
+    assert len(http.calls) == 1
+
+
+def test_without_non_json_ok_a_200_text_answer_still_raises_unexpected(
+    client: Client, http: HttpMock
+):
+    http.post(OFFICIAL_HOST + CANCEL_PATH, body=SUBMITTED)
+
+    with pytest.raises(UnexpectedResponseError, match="body is not JSON"):
+        send(keyed(client), "POST", CANCEL_PATH)
+
+
 # PD-5: the path guard, before the keys are read
 
 
