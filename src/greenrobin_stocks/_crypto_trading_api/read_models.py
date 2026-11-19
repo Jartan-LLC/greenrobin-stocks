@@ -1,0 +1,83 @@
+"""The official Crypto Trading API's read models: the v1 answers, field for field.
+
+Each model keeps the field names Robinhood's v1 answer uses. Numbers read as exact
+``Decimal``; a status reads as the text Robinhood sent, since the API may add
+values. Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends
+``""``, and ``.raw`` holds the answer as received.
+"""
+
+from decimal import Decimal
+
+from greenrobin_stocks._models.base import (
+    Model,
+    boolean_field,
+    number_field,
+    text_field,
+)
+
+
+class CryptoApiAccount(Model):
+    """The crypto trading account the API keys belong to, as the official API reads it.
+
+    Attributes:
+        account_number: The crypto account's number, as text.
+        status: The account's status, as text, such as ``"active"``, ``"deactivated"`` or
+            ``"sell_only"``.
+        buying_power: The buying power, an exact ``Decimal`` in ``buying_power_currency``.
+        buying_power_currency: The currency of the buying power, as text, such as
+            ``"USD"``.
+        is_subject_to_tax_withholding: Whether sales are subject to tax withholding, a
+            boolean.
+        tax_withholding_status: The tax-withholding status, as text, such as ``"none"``.
+    """
+
+    account_number: str | None = text_field()
+    status: str | None = text_field()
+    buying_power: Decimal | None = number_field()
+    buying_power_currency: str | None = text_field()
+    is_subject_to_tax_withholding: bool | None = boolean_field()
+    tax_withholding_status: str | None = text_field()
+
+
+class CryptoApiTradingPair(Model):
+    """One trading pair the official API trades, such as ``"BTC-USD"``, with its increments.
+
+    Attributes:
+        symbol: The pair's symbol, as text, such as ``"BTC-USD"``.
+        asset_code: The code of the asset traded, as text, such as ``"BTC"``.
+        quote_code: The code of the currency it is priced in, as text, such as ``"USD"``.
+        quote_increment: The step an order's price must be a multiple of, an exact
+            ``Decimal``.
+        asset_increment: The step an order's quantity must be a multiple of, an exact
+            ``Decimal``.
+        min_order_size: The smallest quantity per order, an exact ``Decimal``.
+        max_order_size: The largest quantity per order, an exact ``Decimal``.
+        status: Whether the pair can be traded, as text, such as ``"tradable"``,
+            ``"untradable"`` or ``"sellonly"``.
+    """
+
+    symbol: str | None = text_field()
+    asset_code: str | None = text_field()
+    quote_code: str | None = text_field()
+    quote_increment: Decimal | None = number_field()
+    asset_increment: Decimal | None = number_field()
+    min_order_size: Decimal | None = number_field()
+    max_order_size: Decimal | None = number_field()
+    status: str | None = text_field()
+
+
+class CryptoApiHolding(Model):
+    """One crypto asset the account holds, as the official API reads it.
+
+    Attributes:
+        account_number: The crypto account's number, as text.
+        asset_code: The code of the asset held, as text, such as ``"BTC"``.
+        total_quantity: The quantity held, an exact ``Decimal``.
+        quantity_available_for_trading: The quantity that can be sold now, an exact
+            ``Decimal``.
+    """
+
+    account_number: str | None = text_field()
+    asset_code: str | None = text_field()
+    total_quantity: Decimal | None = number_field()
+    quantity_available_for_trading: Decimal | None = number_field()

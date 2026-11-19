@@ -309,6 +309,9 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `QuoteStreamTimeoutError`: exception
 - `CryptoApiKeysMissingError`: exception
 - `CryptoApiKeysRefusedError`: exception
+- `CryptoApiAccount`: model
+- `CryptoApiHolding`: model
+- `CryptoApiTradingPair`: model
 
 ## Client
 
@@ -363,6 +366,10 @@ Each public method of `Client`, its constructor included.
 - `Client.get_card_transactions() -> list[CardTransaction]`
 - `Client.get_chains(symbol: str) -> OptionChain`
 - `Client.get_closed_tax_lots(order_id: str, *, account_number: str | None = None) -> list[ClosedTaxLot]`
+- `Client.get_crypto_api_account() -> CryptoApiAccount`
+- `Client.get_crypto_api_holdings() -> list[CryptoApiHolding]`
+- `Client.get_crypto_api_trading_pairs() -> list[CryptoApiTradingPair]`
+- `Client.get_crypto_api_trading_pairs_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiTradingPair | UnknownSymbol]`
 - `Client.get_crypto_currency_pairs() -> list[CurrencyPair]`
 - `Client.get_crypto_historicals(symbol: str, *, interval: str = 'hour', span: str = 'week', bounds: str = '24_7') -> list[CryptoHistoricalBar]`
 - `Client.get_crypto_id(symbol: str) -> str`
@@ -550,6 +557,10 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_card_transactions() -> list[CardTransaction]`
 - `async AsyncClient.get_chains(symbol: str) -> OptionChain`
 - `async AsyncClient.get_closed_tax_lots(order_id: str, *, account_number: str | None = None) -> list[ClosedTaxLot]`
+- `async AsyncClient.get_crypto_api_account() -> CryptoApiAccount`
+- `async AsyncClient.get_crypto_api_holdings() -> list[CryptoApiHolding]`
+- `async AsyncClient.get_crypto_api_trading_pairs() -> list[CryptoApiTradingPair]`
+- `async AsyncClient.get_crypto_api_trading_pairs_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiTradingPair | UnknownSymbol]`
 - `async AsyncClient.get_crypto_currency_pairs() -> list[CurrencyPair]`
 - `async AsyncClient.get_crypto_historicals(symbol: str, *, interval: str = 'hour', span: str = 'week', bounds: str = '24_7') -> list[CryptoHistoricalBar]`
 - `async AsyncClient.get_crypto_id(symbol: str) -> str`

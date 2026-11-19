@@ -1,0 +1,122 @@
+"""Read cases and never-call entries of the official Crypto Trading API slot (CAP-020, #86).
+
+``set_crypto_api_keys`` and ``save_crypto_api_keys`` are never called: they set or store
+the official API's credentials, the session kind. Every case first loads the owner's key
+file from its default place, beside the stored session; how that load ends sets the case's
+mode for the call:
+
+- Owner mode, the file loads: the case calls its read with real inputs. The by-symbols case
+  takes every pair's symbol from the all-pairs case. The load case returns what the load
+  returns.
+- No-access mode, no key file: the load case returns ``NoKeyFile``. A read case writes the
+  test half's plainly fake keys to a key file under its temporary directory, loads it, and
+  calls its read with fixed public inputs, so its own signed GET reaches Robinhood with
+  keys no credential matches. Robinhood's 401 is the expected answer: the case returns
+  ``NoAccessRefused``. An answer the read returns raises ``FakeKeysAccepted``, and any
+  other exception, a 403 above all, fails the case with its type and status.
+
+Every request either mode sends is a signed GET. The fake key file is the only file
+written, and the owner's key file is never written. Importing this module reads no file
+and reaches no network.
+"""
+
+import json
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import cast
+
+from greenrobin_stocks import Client, CryptoApiKeysRefusedError, CryptoApiTradingPair
+from greenrobin_stocks._crypto_trading_api.keyfile import KEY_FILE_FORMAT, KEY_FILE_VERSION
+from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY
+from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
+
+NO_ACCESS_SYMBOL = "BTC-USD"
+
+PAIRS_CASE = "get_crypto_api_trading_pairs"
+_FAKE_KEY_FILE = "fake.crypto-api-keys.json"
+
+
+@dataclass(frozen=True)
+class NoKeyFile:
+    """The load case's value when the owner has no key file: the missing-file path ran."""
+
+
+@dataclass(frozen=True)
+class NoAccessRefused:
+    """A read case's value in no-access mode: Robinhood refused the made-up keys."""
+
+
+class FakeKeysAccepted(Exception):  # noqa: N818 -- a failed case, named by the plan (PD-5)
+    """A read returned an answer to made-up keys that no credential can match."""
+
+
+def _loads_owner_keys(client: Client) -> bool:
+    """Load the key file at its default place; ``False`` when there is none."""
+    try:
+        client.load_crypto_api_keys()
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def _no_access(ctx: CaseContext, read: Callable[[Client], object]) -> NoAccessRefused:
+    path = ctx.tmp_dir / _FAKE_KEY_FILE
+    keys = {
+        "format": KEY_FILE_FORMAT,
+        "version": KEY_FILE_VERSION,
+        "api_key": FAKE_API_KEY,
+        "private_key": FAKE_PRIVATE_KEY,
+    }
+    path.write_text(json.dumps(keys), encoding="utf-8")
+    ctx.client.load_crypto_api_keys(path=path)
+    try:
+        read(ctx.client)
+    except CryptoApiKeysRefusedError:
+        return NoAccessRefused()
+    raise FakeKeysAccepted
+
+
+def _case(
+    fixed: Callable[[Client], object], owner: Callable[[CaseContext], object] | None = None
+) -> Callable[[CaseContext], object]:
+    """A case calling ``owner`` with the owner's keys, or ``fixed`` with made-up ones.
+
+    ``fixed`` takes no input from a source, so a read without inputs serves both modes.
+    """
+
+    def call(ctx: CaseContext) -> object:
+        # Decided outside the handler, so nothing the read raises chains the missing file.
+        if not _loads_owner_keys(ctx.client):
+            return _no_access(ctx, fixed)
+        return owner(ctx) if owner is not None else fixed(ctx.client)
+
+    return call
+
+
+def _load_keys(ctx: CaseContext) -> NoKeyFile | None:
+    return None if _loads_owner_keys(ctx.client) else NoKeyFile()
+
+
+def _source_symbols(ctx: CaseContext) -> list[str]:
+    pairs = cast("list[CryptoApiTradingPair]", ctx.source_value)
+    return [pair.symbol for pair in pairs if pair.symbol is not None]
+
+
+CASES: tuple[ReadCase, ...] = (
+    ReadCase("load_crypto_api_keys", _load_keys),
+    ReadCase("get_crypto_api_account", _case(lambda client: client.get_crypto_api_account())),
+    ReadCase(PAIRS_CASE, _case(lambda client: client.get_crypto_api_trading_pairs())),
+    ReadCase("get_crypto_api_holdings", _case(lambda client: client.get_crypto_api_holdings())),
+    ReadCase(
+        "get_crypto_api_trading_pairs_by_symbols",
+        _case(
+            lambda client: client.get_crypto_api_trading_pairs_by_symbols(NO_ACCESS_SYMBOL),
+            lambda ctx: ctx.client.get_crypto_api_trading_pairs_by_symbols(_source_symbols(ctx)),
+        ),
+        source=PAIRS_CASE,
+    ),
+)
+NEVER_CALL: tuple[NeverCall, ...] = (
+    NeverCall("set_crypto_api_keys", Kind.SESSION),
+    NeverCall("save_crypto_api_keys", Kind.SESSION),
+)

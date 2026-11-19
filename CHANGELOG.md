@@ -169,6 +169,11 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   session file; `CryptoApiKeysMissingError` when none are held.
 - Official Crypto Trading API requests are signed with those keys and need no app login
   (#86); `CryptoApiKeysRefusedError` when Robinhood refuses the keys or the signature.
+- Official Crypto Trading API reads of the crypto account, trading pairs and holdings on
+  both clients (#86): `get_crypto_api_account`, `get_crypto_api_trading_pairs`,
+  `get_crypto_api_trading_pairs_by_symbols` and `get_crypto_api_holdings`, returning
+  `CryptoApiAccount`, `CryptoApiTradingPair` and `CryptoApiHolding`, with exact `Decimal`
+  increments, sizes and quantities; every page is read, or the call raises.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,

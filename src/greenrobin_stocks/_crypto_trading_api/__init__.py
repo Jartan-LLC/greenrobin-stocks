@@ -19,27 +19,47 @@ with the caller's API key and Ed25519 private key instead of the app session. It
 ``methods`` (the two mixins: ``set_crypto_api_keys``, ``save_crypto_api_keys`` and
 ``load_crypto_api_keys``), ``keys`` (the checked keys and the per-client holder the
 construction hook registers), ``keyfile`` (the private key file beside the session file),
-``signed`` and ``errors``.
+``signed``, ``errors``, ``read_models`` (the read models) and ``reads`` (the two
+read mixins: the account, trading pairs and holdings). ``SyncMethods`` and ``AsyncMethods`` here derive from the ``methods`` and
+``reads`` mixins in that order; at import, a member both define fails naming it.
 
 ``signed`` holds LI-002, the routines later scopes' reads and orders send through, in no
 ``__all__``: ``OFFICIAL_HOST``, ``signed_request`` and ``signed_pages``, each refusing
 before any effect when the client holds no keys, and raising ``CryptoApiKeysRefusedError``
-on a 401.
+on a 401. ``reads`` holds LI-003 for the orders scope, also in no ``__all__``:
+``trading_pairs_for_symbols`` and ``read_account``.
 """
 
-from greenrobin_stocks._core import ClientState
+from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore, check_members
+from greenrobin_stocks._crypto_trading_api import methods, reads
 from greenrobin_stocks._crypto_trading_api.errors import (
     CryptoApiKeysMissingError,
     CryptoApiKeysRefusedError,
 )
 from greenrobin_stocks._crypto_trading_api.keys import CryptoTradingApiState
-from greenrobin_stocks._crypto_trading_api.methods import AsyncMethods as AsyncMethods
-from greenrobin_stocks._crypto_trading_api.methods import SyncMethods as SyncMethods
+from greenrobin_stocks._crypto_trading_api.read_models import (
+    CryptoApiAccount,
+    CryptoApiHolding,
+    CryptoApiTradingPair,
+)
 
 __all__: list[str] = ["CryptoApiKeysMissingError", "CryptoApiKeysRefusedError"]
+__all__ += [
+    "CryptoApiAccount",
+    "CryptoApiHolding",
+    "CryptoApiTradingPair",
+]
 
 # Added to both clients' docstrings, in slot order.
 CLIENT_DOC = ""
+
+
+class SyncMethods(methods.SyncMethods, reads.SyncMethods):
+    """The official Crypto Trading API methods on ``Client``."""
+
+
+class AsyncMethods(methods.AsyncMethods, reads.AsyncMethods):
+    """The official Crypto Trading API methods on ``AsyncClient``, as coroutines."""
 
 
 def construct(state: ClientState) -> None:
@@ -49,3 +69,7 @@ def construct(state: ClientState) -> None:
         state: The new client's state; it gets a holder with no keys.
     """
     state.register(CryptoTradingApiState())
+
+
+check_members(SyncMethods, SyncCore, [methods.SyncMethods, reads.SyncMethods])
+check_members(AsyncMethods, AsyncCore, [methods.AsyncMethods, reads.AsyncMethods])
