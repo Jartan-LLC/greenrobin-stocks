@@ -230,6 +230,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   session renewal, rate limits, timeouts and logging.
 - `SECURITY.md` states a first response to a private report within 7 days, and which versions
   get security fixes.
+- Release artifacts can be rebuilt and compared: building a commit with the build tools its
+  `pyproject.toml` names, each at an exact version, gives a byte-identical wheel and sdist.
 
 ### Changed
 

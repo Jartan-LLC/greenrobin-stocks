@@ -95,10 +95,12 @@ jobs:
       - run: command -v pip-audit
 
       # These run whatever pyright found, so one run reports every failing check.
-      # `uv build` builds the project in its own isolated env.
+      # The reproducibility check builds the project twice, from two copies with
+      # different file times, compares the wheels and sdists, and leaves the verified
+      # pair in dist/ for twine check.
       - id: build
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-        run: uv build
+        run: python -m tests.reproducible_build.check
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python -m twine check dist/*
 
