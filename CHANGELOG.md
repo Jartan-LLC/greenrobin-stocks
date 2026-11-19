@@ -232,6 +232,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   get security fixes.
 - Release artifacts can be rebuilt and compared: building a commit with the build tools its
   `pyproject.toml` names, each at an exact version, gives a byte-identical wheel and sdist.
+- If you pin a major version: from 4.0.0 on, CI fails any release that isn't a new major
+  when it removes or renames a public name or parameter, adds a parameter without a default,
+  moves or changes a positional parameter, or removes or changes a default. Behaviour changes
+  that leave every signature as it was aren't checked.
 
 ### Changed
 

@@ -68,6 +68,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The signature check compares with the last release tag, so it needs the
+          # full history with every tag; a shallow checkout fails it with --ci.
+          fetch-depth: 0
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -103,6 +106,9 @@ jobs:
         run: python -m tests.reproducible_build.check
       - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: python -m twine check dist/*
+      - name: Check public signatures against the last release
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: python -m tests.signature_check.check --ci
 
       # Advisory: an unfixable transitive advisory must not fail every run. The job
       # stays green either way, so the step adds a warning naming pip-audit to flag a

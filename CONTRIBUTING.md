@@ -70,6 +70,9 @@ from mocked Robinhood endpoints.
 - User-facing changes go in `CHANGELOG.md` under `## [Unreleased]`.
 - Before renaming or removing a public name, follow the support contract's
   [deprecation rule](docs/support.md#deprecations).
+- After a release, the pull request that first breaks a public signature also sets
+  `__version__` to the next major version (`5.0.0` after `4.x`), or CI's signature check
+  fails it.
 - `>>>` examples in docstrings run as tests, so keep them executable and their
   expected output exact — the suite fails when one drifts from the code.
 - `_RULES` in `tests/convention.py` restates each rule

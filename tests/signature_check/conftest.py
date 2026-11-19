@@ -1,7 +1,11 @@
-"""Builders for the made-up surfaces the signature check's tests use."""
+"""Builders for the made-up surfaces and package sources the signature check's tests use."""
 
-from collections.abc import Mapping
+import io
+import tarfile
+from collections.abc import Mapping, Sequence
+from pathlib import Path
 
+from tests.signature_check.baseline import GitResult
 from tests.signature_check.records import (
     Export,
     ExportKind,
@@ -14,6 +18,59 @@ from tests.signature_check.rule import Release
 from tests.signature_check.versions import read_version
 
 TAG = "v4.0.0"
+
+# The git commands the baseline runs, in order, and the archive of the release v4.0.0.
+INSIDE = ("rev-parse", "--is-inside-work-tree")
+SHALLOW = ("rev-parse", "--is-shallow-repository")
+TAGS = ("tag", "--merged", "HEAD", "--list", "v*")
+ARCHIVE = ("archive", "--format=tar", "refs/tags/v4.0.0", "--", "src")
+TRUE = GitResult(0, b"true\n", "")
+FALSE = GitResult(0, b"false\n", "")
+
+# A made-up package the reader can import: both clients, a model, an exception with its own
+# constructor, a type with one and a type without.
+SOURCE_BODY = """\
+from greenrobin_stocks._models.model import Model
+
+__version__ = "4.0.0"
+
+
+class Thing(Model):
+    pass
+
+
+class Oops(Exception):
+    def __init__(self, message: str, *, code: int = 0) -> None:
+        super().__init__(message)
+
+
+class Window:
+    def __init__(self, size: int = 3) -> None:
+        self.size = size
+
+
+class Plain:
+    pass
+
+
+class Client:
+    def __init__(self, *, timeout: float = 10.0) -> None:
+        self.timeout = timeout
+
+    def get_thing(self, symbol: str, /, *, raw: bool = False) -> Thing:
+        return Thing()
+
+
+class AsyncClient:
+    def __init__(self, *, timeout: float = 10.0) -> None:
+        self.timeout = timeout
+
+    async def get_thing(self, symbol: str, /, *, raw: bool = False) -> Thing:
+        return Thing()
+
+
+__all__ = ["Client", "AsyncClient", "Thing", "Oops", "Window", "Plain"]
+"""
 
 
 def param(
@@ -56,3 +113,38 @@ def release(released: Surface, tag: str = TAG) -> Release:
     version = read_version(tag.removeprefix("v"))
     assert version is not None
     return Release(tag, version, released)
+
+
+def write_source(directory: Path, body: str = SOURCE_BODY) -> Path:
+    """Write a made-up ``greenrobin_stocks`` package under ``directory``, and return it."""
+    package = directory / "greenrobin_stocks"
+    (package / "_models").mkdir(parents=True)
+    (package / "__init__.py").write_text(body, encoding="utf-8")
+    (package / "_models" / "__init__.py").write_text("", encoding="utf-8")
+    (package / "_models" / "model.py").write_text("class Model:\n    pass\n", encoding="utf-8")
+    return directory
+
+
+def tar_of(directory: Path, prefix: str = "src") -> bytes:
+    """A tar of every file under ``directory``, each member under ``prefix/``."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as archive:
+        for path in sorted(directory.rglob("*")):
+            if path.is_file():
+                archive.add(path, f"{prefix}/{path.relative_to(directory).as_posix()}")
+    return buffer.getvalue()
+
+
+class FakeGit:
+    """A git runner answering each command with a recorded result, or raising it."""
+
+    def __init__(self, answers: Mapping[tuple[str, ...], GitResult | Exception]) -> None:
+        self.answers = dict(answers)
+        self.calls: list[tuple[str, ...]] = []
+
+    def __call__(self, args: Sequence[str]) -> GitResult:
+        self.calls.append(tuple(args))
+        answer = self.answers[tuple(args)]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer

@@ -27,6 +27,9 @@ Before the first public release, the owner works through
    written exactly as the tag writes it. The built package takes its version from there.
    When that version differs from the tag, `4.0.0rc1` against `v4.0.0-rc.1` included,
    `publish-pypi.yml` fails without publishing anything, and the tag gets no GitHub Release.
+   For a major release, `__version__` may already name the new major, set by the pull request
+   that first broke a signature ([CONTRIBUTING.md](CONTRIBUTING.md#conventions)); this step
+   still writes it exactly as the tag will.
 4. Open a pull request titled `chore(release): X.Y.Z` from that branch and merge it once its
    checks pass.
 5. Wait for CI to pass on the commit the merge made on `main`. A `v*` tag publishes without

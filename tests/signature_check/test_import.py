@@ -18,7 +18,10 @@ pytestmark = pytest.mark.unit
 PACKAGE = "tests.signature_check"
 MODULES = (
     PACKAGE,
-    *(f"{PACKAGE}.{name}" for name in ("records", "versions", "rule")),
+    *(
+        f"{PACKAGE}.{name}"
+        for name in ("records", "versions", "rule", "child", "baseline", "check")
+    ),
 )
 
 
