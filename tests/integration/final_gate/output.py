@@ -228,27 +228,24 @@ def stop_lines(
     step: str,
     cause: str,
     *,
-    reason: str | None,
     still_open: Sequence[str],
     unfinished: Sequence[str],
 ) -> list[str]:
     """Word a stop: where and why, then what is left, by step name only.
 
+    When the stop is an order or cancel failure, the run has already printed that step's
+    step line and, when Robinhood answered, its reason line; these lines follow them.
+
     Args:
         step: The step that stopped the run.
         cause: An exception class name and status, or the unexpected state's kind.
-        reason: The reason line, when Robinhood answered.
         still_open: The steps whose orders may still be open.
         unfinished: The round trips whose bought quantity isn't sold.
 
     Returns:
-        ``stopped at <step>: <cause>``, the reason line when there is one, then the
-        closing lines.
+        ``stopped at <step>: <cause>``, then the closing lines.
     """
-    lines = [f"stopped at {step}: {cause}"]
-    if reason is not None:
-        lines.append(reason)
-    return [*lines, *closing_lines(still_open, unfinished)]
+    return [f"stopped at {step}: {cause}", *closing_lines(still_open, unfinished)]
 
 
 def closing_lines(still_open: Sequence[str], unfinished: Sequence[str]) -> list[str]:

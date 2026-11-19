@@ -292,7 +292,6 @@ class _Run:
                 stop_lines(
                     stop.step,
                     stop.cause,
-                    reason=None,
                     still_open=self._still_open,
                     unfinished=self._unfinished,
                 )

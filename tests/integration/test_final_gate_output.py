@@ -345,25 +345,23 @@ def test_rejected_gives_class_and_status_by_the_report_rule(
     assert MESSAGE not in outcome
 
 
-def test_stop_lines_give_cause_reason_and_the_lists_by_step_name() -> None:
+def test_stop_lines_give_cause_then_the_lists_by_step_name() -> None:
     lines = stop_lines(
         "stop-limit buy",
         "RequestRefusedError, status 400",
-        reason="reason: non_field_errors: Invalid limit order.",
         still_open=["limit buy", "limit sell"],
         unfinished=["penny round trip"],
     )
 
     assert lines == [
         "stopped at stop-limit buy: RequestRefusedError, status 400",
-        "reason: non_field_errors: Invalid limit order.",
         "still open: limit buy, limit sell",
         "round trip unfinished: penny round trip",
     ]
 
 
-def test_stop_lines_without_reason_or_lists_is_one_line() -> None:
-    lines = stop_lines("limit buy", "filled", reason=None, still_open=[], unfinished=[])
+def test_stop_lines_without_lists_is_one_line() -> None:
+    lines = stop_lines("limit buy", "filled", still_open=[], unfinished=[])
 
     assert lines == ["stopped at limit buy: filled"]
 
