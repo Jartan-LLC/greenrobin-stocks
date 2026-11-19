@@ -17,6 +17,7 @@ from tests.reproducible_build.conftest import (
     WHEEL,
     Member,
     write_build,
+    write_sdist,
     write_wheel,
 )
 
@@ -211,6 +212,21 @@ def test_an_unreadable_artifact_names_it_the_build_and_the_reason(
     assert len(lines) == 1
     assert lines[0].startswith(f"read: {artifact} from the {build} can't be read: ")
     assert len(lines[0]) > len(f"read: {artifact} from the {build} can't be read: ")
+
+
+def test_an_artifact_that_can_t_be_opened_names_it_the_build_and_the_reason(
+    tmp_path: Path,
+) -> None:
+    first, second = dirs(tmp_path)
+    write_build(first)
+    second.mkdir()
+    (second / WHEEL).mkdir()
+    write_sdist(second / SDIST)
+
+    lines = compare_builds(first, second)
+
+    assert len(lines) == 1
+    assert lines[0].startswith(f"read: {WHEEL} from the second build can't be read: ")
 
 
 def test_every_difference_of_both_artifacts_is_reported_in_a_stable_order(

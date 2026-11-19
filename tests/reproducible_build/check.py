@@ -183,10 +183,10 @@ def _copy_twice(root: Path, workspace: Path, paths: list[str], copies: tuple[Pat
     copied = [rel for rel in paths if _copy_one(root, copies[0], rel)]
     for rel in copied:
         _copy_one(copies[0], copies[1], rel)
-    links = [rel for rel in copied if _at(copies[1], rel).is_symlink()]
+    links = {rel for rel in copied if _at(copies[1], rel).is_symlink()}
     if links and os.utime not in os.supports_follow_symlinks:
         raise CheckStepError(
-            f"can't shift the time of a symbolic link on this platform: {links[0]}"
+            f"can't shift the time of a symbolic link on this platform: {min(links)}"
         )
     parts = [rel.split("/") for rel in copied]
     directories = {"/".join(part[:depth]) for part in parts for depth in range(len(part))}
@@ -195,7 +195,8 @@ def _copy_twice(root: Path, workspace: Path, paths: list[str], copies: tuple[Pat
         os.utime(
             _at(copies[1], rel),
             ns=(first.st_atime_ns + TIME_SHIFT_NS, first.st_mtime_ns + TIME_SHIFT_NS),
-            follow_symlinks=False,
+            # Windows refuses follow_symlinks=False for any path, so only a link asks for it.
+            follow_symlinks=rel not in links,
         )
 
 

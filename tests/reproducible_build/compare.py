@@ -10,7 +10,9 @@ import gzip
 import tarfile
 import zipfile
 import zlib
+from collections.abc import Callable
 from pathlib import Path
+from typing import TypeVar
 
 BUILDS = ("first build", "second build")
 WHEEL_SUFFIX = ".whl"
@@ -30,6 +32,7 @@ READ_ERRORS = (
 )
 
 Members = dict[str, tuple[bytes, dict[str, object]]]
+T = TypeVar("T")
 
 
 def artifact_names(directory: Path) -> list[str]:
@@ -79,16 +82,11 @@ def _listing(names: list[str]) -> str:
 
 
 def _compare_artifact(name: str, first: Path, second: Path) -> list[str]:
-    if first.read_bytes() == second.read_bytes():
-        return []
+    contents, lines = _read_both(name, (first, second), Path.read_bytes)
+    if lines or contents[0] == contents[1]:
+        return lines
     read = _read_wheel if name.endswith(WHEEL_SUFFIX) else _read_sdist
-    lines: list[str] = []
-    members: list[Members] = []
-    for build, path in zip(BUILDS, (first, second), strict=True):
-        try:
-            members.append(read(path))
-        except READ_ERRORS as error:
-            lines.append(f"read: {name} from the {build} can't be read: {error}")
+    members, lines = _read_both(name, (first, second), read)
     if lines:
         return lines
     lines = _compare_members(name, members[0], members[1])
@@ -96,6 +94,19 @@ def _compare_artifact(name: str, first: Path, second: Path) -> list[str]:
         f"{name}: the archives differ but no file in them does; the difference is in the "
         "archive itself (member order, the gzip or archive header)"
     ]
+
+
+def _read_both(
+    name: str, paths: tuple[Path, Path], read: Callable[[Path], T]
+) -> tuple[list[T], list[str]]:
+    results: list[T] = []
+    lines: list[str] = []
+    for build, path in zip(BUILDS, paths, strict=True):
+        try:
+            results.append(read(path))
+        except READ_ERRORS as error:
+            lines.append(f"read: {name} from the {build} can't be read: {error}")
+    return results, lines
 
 
 def _compare_members(name: str, first: Members, second: Members) -> list[str]:

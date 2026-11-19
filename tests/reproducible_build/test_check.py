@@ -210,6 +210,32 @@ def test_copy_b_s_every_time_is_at_least_a_day_from_copy_a_s(checkout: Checkout)
         assert second[rel].st_atime_ns - stat.st_atime_ns >= DAY_NS, rel
 
 
+def test_times_shift_where_utime_can_t_skip_following_links(
+    checkout: Checkout, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_utime = os.utime
+
+    def windows_utime(path: Path, *, ns: tuple[int, int], follow_symlinks: bool = True) -> None:
+        if not follow_symlinks:
+            raise NotImplementedError("utime: follow_symlinks unavailable on this platform")
+        real_utime(path, ns=ns)
+
+    monkeypatch.setattr(os, "supports_follow_symlinks", os.supports_follow_symlinks - {real_utime})
+    monkeypatch.setattr(os, "utime", windows_utime)
+    seen: dict[str, dict[str, os.stat_result]] = {}
+
+    def record_second(copy: Path, out: Path) -> None:
+        seen["first"] = tree(checkout.builder.calls[0].copy)
+        seen["second"] = tree(copy)
+        write_build(out)
+
+    checkout.builder.steps = [write_default, record_second]
+
+    assert checkout.run() == 0
+    for rel, stat in seen["first"].items():
+        assert seen["second"][rel].st_mtime_ns - stat.st_mtime_ns >= DAY_NS, rel
+
+
 @posix_links
 def test_a_link_is_copied_as_a_link_and_its_own_time_shifted(checkout: Checkout) -> None:
     (checkout.root / "link.txt").symlink_to("pyproject.toml")
