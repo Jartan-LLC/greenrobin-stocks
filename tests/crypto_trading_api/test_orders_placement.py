@@ -109,8 +109,9 @@ def stop_limit(side: str, form: str) -> tuple[Place, str, dict[str, Any]]:
 
 SIDES = ("buy", "sell")
 FORMS = ("quantity", "price")
-BRANCHES = [pytest.param(market(side), id=f"market-{side}") for side in SIDES] + [
-    pytest.param(build(side, form), id=f"{build.__name__}-{form}-{side}")
+# Each branch: the side the method is given, the call, the kind and its configuration.
+BRANCHES = [pytest.param((side, *market(side)), id=f"market-{side}") for side in SIDES] + [
+    pytest.param((side, *build(side, form)), id=f"{build.__name__}-{form}-{side}")
     for build in (limit, stop_loss, stop_limit)
     for form in FORMS
     for side in SIDES
@@ -130,9 +131,9 @@ def test_each_branch_sends_the_pair_read_then_one_exact_signed_post(
     harness_run: HarnessRun,
     http: HttpMock,
     monkeypatch: pytest.MonkeyPatch,
-    branch: tuple[Place, str, dict[str, Any]],
+    branch: tuple[str, Place, str, dict[str, Any]],
 ):
-    place, order_type, config = branch
+    side, place, order_type, config = branch
     fix_client_order_id(monkeypatch)
     serve_pair(http)
     http.post(ORDERS_URL, status=201, json=order(type=order_type))
@@ -145,7 +146,6 @@ def test_each_branch_sends_the_pair_read_then_one_exact_signed_post(
         PAIR_READ_PATH,
         b"",
     )
-    side = json.loads(post.content)["side"]
     body = {
         "symbol": SYMBOL,
         "client_order_id": CLIENT_ORDER_ID,
@@ -154,7 +154,6 @@ def test_each_branch_sends_the_pair_read_then_one_exact_signed_post(
         f"{order_type}_order_config": config,
     }
     assert (post.method, raw_path(post), post.content) == ("POST", ORDERS_PATH, compact(body))
-    assert side in SIDES
     for request in (pair_read, post):
         assert_signed_request(request, harness_run.clock.now())
     assert isinstance(placed, CryptoApiOrder)
