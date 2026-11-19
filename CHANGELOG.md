@@ -184,6 +184,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   is sent as given or refused before anything is sent (`CryptoApiPairUnusableError` when the
   pair's increments can't be used), the order is sent once, and a failure after sending
   raises a `CryptoApiOrderSentError` naming the client order id.
+- Official Crypto Trading API order list with filters, open orders, one order and cancels (one
+  or all) on both clients (#86): `get_all_crypto_api_orders`, `get_all_open_crypto_api_orders`,
+  `get_crypto_api_order_info`, `cancel_crypto_api_order` and `cancel_all_crypto_api_orders`.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,

@@ -1,4 +1,4 @@
-"""The changelog's ``[Unreleased]`` names #86's order methods and their exports (AC-001-10).
+"""The changelog's ``[Unreleased]`` names #86's order methods and their exports (AC-001-10, AC-002-8).
 
 The check reads only the items naming #86 and naming one of these methods, so other
 writers' lines never affect it.
@@ -44,3 +44,17 @@ def test_one_line_names_the_four_placements_through_the_official_api():
         assert f"`{name}`" in item
     assert "the order is sent once" in item
     assert "naming the client order id" in item
+
+
+def test_one_line_names_the_five_order_calls():
+    item = _item_naming("get_all_crypto_api_orders")
+
+    assert item.startswith("- Official Crypto Trading API order list with filters")
+    assert "both clients" in item
+    for name in (
+        "get_all_open_crypto_api_orders",
+        "get_crypto_api_order_info",
+        "cancel_crypto_api_order",
+        "cancel_all_crypto_api_orders",
+    ):
+        assert f"`{name}`" in item

@@ -6,6 +6,11 @@ two stages before its POST: first everything that needs no data, before any requ
 after LI-003's read of the pair, each value against the pair's increment, exactly, never
 rounding. The POST carries a fresh client order id and goes out once; every failure after it
 carries that id (``order_errors``).
+
+The order list reads every page, with the filters given, or raises; the open orders are the
+unfiltered list's orders in every state but the three ended ones. A cancel is one POST, whose
+v1 answer is a sentence, not JSON, so only the cancel takes a 2xx answer that isn't JSON as
+success; cancel-all checks every open order's id before sending any cancel.
 """
 
 import uuid
@@ -22,16 +27,29 @@ from greenrobin_stocks._crypto_trading_api.order_errors import (
 from greenrobin_stocks._crypto_trading_api.order_models import CryptoApiOrder
 from greenrobin_stocks._crypto_trading_api.read_models import CryptoApiTradingPair
 from greenrobin_stocks._crypto_trading_api.reads import trading_pairs_for_symbols
-from greenrobin_stocks._crypto_trading_api.signed import signed_request
+from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, signed_pages, signed_request
 from greenrobin_stocks._market_data import UnknownSymbol, UnknownSymbolError, normalize_symbol
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
-from greenrobin_stocks._request import JSONValue
+from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
 
 ORDERS_PATH = "/api/v1/crypto/trading/orders/"
 SIDES = ("buy", "sell")
 AMOUNT_FORMS = ("quantity", "price")
 TIMES_IN_FORCE = ("gtc", "gfd", "gfw", "gfm")
+ORDER_TYPES = ("limit", "market", "stop_limit", "stop_loss")
+ORDER_STATES = ("open", "canceled", "partially_filled", "filled", "failed")
+ENDED_STATES = ("canceled", "filled", "failed")
+
+# The list filters that take one of the record's values, each with its query key.
+_CHOSEN_FILTERS = {
+    "side": (SIDES, "side"),
+    "order_type": (ORDER_TYPES, "type"),
+    "state": (ORDER_STATES, "state"),
+}
+# An id holding one of these, or being one of the dot segments, names another resource.
+_ID_SEPARATORS = ("/", "?", "#")
+_DOT_SEGMENTS = (".", "..")
 
 _QUANTITY_FIELD = "asset_increment"
 _PRICE_FIELD = "quote_increment"
@@ -255,6 +273,125 @@ def _stop_limit(  # noqa: PLR0913 -- the method's arguments, passed on
         amount_in=amount_in,
         time_in_force=time_in_force,
     )
+
+
+def _is_usable_order_id(order_id: str) -> bool:
+    return (
+        bool(order_id)
+        and not any(separator in order_id for separator in _ID_SEPARATORS)
+        and order_id not in _DOT_SEGMENTS
+    )
+
+
+def _checked_order_id(order_id: object) -> str:
+    """Return ``order_id`` unchanged when it can name one order in a path.
+
+    Raises:
+        TypeError: ``order_id`` isn't a ``str``.
+        ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or ``..``.
+    """
+    if not isinstance(order_id, str):
+        msg = f"order_id must be a str, not {type(order_id).__name__}"
+        raise TypeError(msg)
+    if not _is_usable_order_id(order_id):
+        msg = "order_id must be a non-empty id without '/', '?' or '#', and not '.' or '..'"
+        raise ValueError(msg)
+    return order_id
+
+
+def _query(filters: Sequence[tuple[str, object]]) -> dict[str, str]:
+    """Return the list's query for the filters given, each checked, in signature order.
+
+    Raises:
+        TypeError: A filter isn't ``None`` and isn't a ``str``.
+        ValueError: A time bound or ``symbol`` is empty after trimming, or a ``side``,
+            ``order_type`` or ``state`` isn't one of the record's values.
+    """
+    query: dict[str, str] = {}
+    for name, value in filters:
+        if value is None:
+            continue
+        if not isinstance(value, str):
+            msg = f"{name} must be a str or None, not {type(value).__name__}"
+            raise TypeError(msg)
+        if name == "symbol":
+            query[name] = normalize_symbol(value)
+        elif name in _CHOSEN_FILTERS:
+            values, key = _CHOSEN_FILTERS[name]
+            if value not in values:
+                msg = f"{name} must be one of {_joined(values)}, not {value!r}"
+                raise ValueError(msg)
+            query[key] = value
+        elif value.strip():
+            query[name] = value
+        else:
+            msg = f"{name} must not be empty"
+            raise ValueError(msg)
+    return query
+
+
+def _orders(state: ClientState, query: dict[str, str]) -> Routine[list[CryptoApiOrder]]:
+    items = yield from signed_pages(state, ORDERS_PATH, params=query or None)
+    return [build(CryptoApiOrder, item) for item in items]
+
+
+def _filtered_orders(
+    state: ClientState, filters: Sequence[tuple[str, object]]
+) -> Routine[list[CryptoApiOrder]]:
+    query = _query(filters)
+    return (yield from _orders(state, query))
+
+
+def _open_orders(state: ClientState) -> Routine[list[CryptoApiOrder]]:
+    orders = yield from _orders(state, {})
+    # An absent or unlisted state counts as open, so no resting order is left unseen.
+    return [order for order in orders if order.state not in ENDED_STATES]
+
+
+def _order_info(state: ClientState, order_id: object) -> Routine[CryptoApiOrder]:
+    checked = _checked_order_id(order_id)
+    answer = yield from signed_request(state, "GET", f"{ORDERS_PATH}{checked}/")
+    return build(CryptoApiOrder, answer)
+
+
+def _send_cancel(state: ClientState, order_id: str) -> Routine[CryptoApiOrder | None]:
+    # v1 answers a cancel with a text sentence, so only here a 2xx answer that isn't JSON
+    # is success, as an empty answer is.
+    answer = yield from signed_request(
+        state, "POST", f"{ORDERS_PATH}{order_id}/cancel/", non_json_ok=True
+    )
+    if answer is None or answer == {}:
+        return None
+    return build(CryptoApiOrder, answer)
+
+
+def _cancel(state: ClientState, order_id: object) -> Routine[CryptoApiOrder | None]:
+    checked = _checked_order_id(order_id)
+    return (yield from _send_cancel(state, checked))
+
+
+def _open_order_id(order: CryptoApiOrder) -> str:
+    """Return the id an open order is cancelled by.
+
+    Raises:
+        UnexpectedResponseError: The order's ``id`` is absent, or can't name an order.
+    """
+    if order.id is None or not _is_usable_order_id(order.id):
+        raise UnexpectedResponseError(
+            method="GET",
+            url=OFFICIAL_HOST + ORDERS_PATH,
+            body=order.raw,
+            detail="open order's id field is absent or unusable",
+        )
+    return order.id
+
+
+def _cancel_all(state: ClientState) -> Routine[list[CryptoApiOrder]]:
+    orders = yield from _open_orders(state)
+    order_ids = [_open_order_id(order) for order in orders]
+    for order_id in order_ids:
+        yield from _send_cancel(state, order_id)
+    return orders
 
 
 class SyncMethods(SyncCore):
@@ -482,6 +619,172 @@ class SyncMethods(SyncCore):
             )
         )
 
+    def get_all_crypto_api_orders(  # noqa: PLR0913 -- one keyword per filter the record gives
+        self,
+        *,
+        created_at_start: str | None = None,
+        created_at_end: str | None = None,
+        updated_at_start: str | None = None,
+        updated_at_end: str | None = None,
+        symbol: str | None = None,
+        side: str | None = None,
+        order_type: str | None = None,
+        state: str | None = None,
+    ) -> list[CryptoApiOrder]:
+        """Read every official-API crypto order, or those matching the filters you give.
+
+        Every page is read; the call returns every order, in Robinhood's order, or raises.
+        Each filter is sent only when given, as its query parameter on the first page;
+        later pages follow Robinhood's ``next`` links as given.
+
+        Args:
+            created_at_start: Only orders placed at or after this ISO 8601 time, sent as
+                given.
+            created_at_end: Only orders placed at or before this ISO 8601 time, sent as
+                given.
+            updated_at_start: Only orders last changed at or after this ISO 8601 time, sent
+                as given.
+            updated_at_end: Only orders last changed at or before this ISO 8601 time, sent
+                as given.
+            symbol: Only orders for this pair, such as ``"BTC-USD"``; trimmed and
+                upper-cased.
+            side: Only ``"buy"`` or only ``"sell"`` orders.
+            order_type: Only orders of this kind: ``"limit"``, ``"market"``,
+                ``"stop_limit"`` or ``"stop_loss"``; sent as the API's ``type`` filter.
+            state: Only orders in this state: ``"open"``, ``"canceled"``,
+                ``"partially_filled"``, ``"filled"`` or ``"failed"``.
+
+        Returns:
+            The orders; ``[]`` when there are none.
+
+        Raises:
+            TypeError: A filter isn't ``None`` and isn't a ``str``; nothing is sent.
+            ValueError: A time bound or ``symbol`` is empty after trimming, or ``side``,
+                ``order_type`` or ``state`` isn't one of its values; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused a page with another status.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
+                ``next`` link leaves the official host.
+            UnreadableFieldError: An order holds a value its model can't read.
+            RequestTimeoutError: A page got no answer in time.
+            ConnectionFailedError: A page couldn't reach Robinhood.
+        """
+        filters = [
+            ("created_at_start", created_at_start),
+            ("created_at_end", created_at_end),
+            ("updated_at_start", updated_at_start),
+            ("updated_at_end", updated_at_end),
+            ("symbol", symbol),
+            ("side", side),
+            ("order_type", order_type),
+            ("state", state),
+        ]
+        return self._run(_filtered_orders(self._state, filters))
+
+    def get_all_open_crypto_api_orders(self) -> list[CryptoApiOrder]:
+        """Read every open official-API crypto order.
+
+        Every page of the order list is read, unfiltered, and the orders kept are those in
+        every state but ``canceled``, ``filled`` and ``failed``: ``open``,
+        ``partially_filled``, and a state the API doesn't list or no state at all count as
+        open.
+
+        Returns:
+            The open orders, in Robinhood's order; ``[]`` when none is open.
+
+        Raises:
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused a page with another status.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
+                ``next`` link leaves the official host.
+            UnreadableFieldError: An order holds a value its model can't read.
+            RequestTimeoutError: A page got no answer in time.
+            ConnectionFailedError: A page couldn't reach Robinhood.
+        """
+        return self._run(_open_orders(self._state))
+
+    def get_crypto_api_order_info(self, order_id: str) -> CryptoApiOrder:
+        """Read one official-API crypto order by its id.
+
+        Args:
+            order_id: The order's id, as Robinhood gave it.
+
+        Returns:
+            The order.
+
+        Raises:
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
+                ``..``; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused the request, such as a 404 for an order
+                id it doesn't know, with its status and body.
+            UnexpectedResponseError: The answer isn't JSON.
+            UnreadableFieldError: The order holds a value its model can't read.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
+        """
+        return self._run(_order_info(self._state, order_id))
+
+    def cancel_crypto_api_order(self, order_id: str) -> CryptoApiOrder | None:
+        """Cancel one official-API crypto order by its id.
+
+        One POST is sent, once and never again. After a failure, read the order with
+        ``get_crypto_api_order_info`` before cancelling again: the cancel may have reached
+        Robinhood.
+
+        Args:
+            order_id: The order's id, as Robinhood gave it.
+
+        Returns:
+            The order, when Robinhood answers with it; ``None`` when its answer holds no
+            order, such as the v1 API's sentence that the cancel was submitted.
+
+        Raises:
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
+                ``..``; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused the cancel, such as for an order already
+                filled or cancelled or an id it doesn't know, with its status and body.
+            UnreadableFieldError: The answer is JSON that isn't an order.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
+        """
+        return self._run(_cancel(self._state, order_id))
+
+    def cancel_all_crypto_api_orders(self) -> list[CryptoApiOrder]:
+        """Cancel every open official-API crypto order, one at a time.
+
+        The open orders are read as ``get_all_open_crypto_api_orders`` reads them, every
+        page, and each one's id is checked before any cancel is sent. Then each is
+        cancelled one at a time, in the order read, each cancel sent once and never resent.
+        The call stops at the first failed cancel: the cancels already sent stay cancelled,
+        and the rest are not sent. Read the open orders again with
+        ``get_all_open_crypto_api_orders`` to see what is left.
+
+        Returns:
+            The open orders as read before cancelling; ``[]``, with no cancel sent, when
+            none is open.
+
+        Raises:
+            UnexpectedResponseError: An open order's ``id`` field is absent or can't name an
+                order, and no cancel is sent; or a page isn't an object with a ``results``
+                list, or its ``next`` link leaves the official host.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401),
+                on the read or a cancel.
+            RequestRefusedError: Robinhood refused a page or a cancel with another status.
+            UnreadableFieldError: An order or a cancel's answer can't be read.
+            RequestTimeoutError: A page or a cancel got no answer in time.
+            ConnectionFailedError: A page or a cancel couldn't reach Robinhood.
+        """
+        return self._run(_cancel_all(self._state))
+
 
 class AsyncMethods(AsyncCore):
     """The official Crypto Trading API order methods on ``AsyncClient``, as coroutines."""
@@ -664,3 +967,132 @@ class AsyncMethods(AsyncCore):
                 time_in_force=time_in_force,
             )
         )
+
+    async def get_all_crypto_api_orders(  # noqa: PLR0913 -- one keyword per filter the record gives
+        self,
+        *,
+        created_at_start: str | None = None,
+        created_at_end: str | None = None,
+        updated_at_start: str | None = None,
+        updated_at_end: str | None = None,
+        symbol: str | None = None,
+        side: str | None = None,
+        order_type: str | None = None,
+        state: str | None = None,
+    ) -> list[CryptoApiOrder]:
+        """Read every official-API crypto order, or those matching the filters, as ``Client``'s does.
+
+        Every page is read; each filter is sent only when given.
+
+        Args:
+            created_at_start: Only orders placed at or after this ISO 8601 time.
+            created_at_end: Only orders placed at or before this ISO 8601 time.
+            updated_at_start: Only orders last changed at or after this ISO 8601 time.
+            updated_at_end: Only orders last changed at or before this ISO 8601 time.
+            symbol: Only orders for this pair; trimmed and upper-cased.
+            side: Only ``"buy"`` or only ``"sell"`` orders.
+            order_type: ``"limit"``, ``"market"``, ``"stop_limit"`` or ``"stop_loss"``;
+                sent as the API's ``type`` filter.
+            state: ``"open"``, ``"canceled"``, ``"partially_filled"``, ``"filled"`` or
+                ``"failed"``.
+
+        Returns:
+            The orders; ``[]`` when there are none.
+
+        Raises:
+            TypeError: A filter isn't ``None`` and isn't a ``str``; nothing is sent.
+            ValueError: A filter has a value it can't take; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused a page with another status.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
+                ``next`` link leaves the official host.
+        """
+        filters = [
+            ("created_at_start", created_at_start),
+            ("created_at_end", created_at_end),
+            ("updated_at_start", updated_at_start),
+            ("updated_at_end", updated_at_end),
+            ("symbol", symbol),
+            ("side", side),
+            ("order_type", order_type),
+            ("state", state),
+        ]
+        return await self._run(_filtered_orders(self._state, filters))
+
+    async def get_all_open_crypto_api_orders(self) -> list[CryptoApiOrder]:
+        """Read every open official-API crypto order, as ``Client``'s does.
+
+        Every page is read, and every state but ``canceled``, ``filled`` and ``failed``
+        counts as open.
+
+        Returns:
+            The open orders; ``[]`` when none is open.
+
+        Raises:
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused a page with another status.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
+                ``next`` link leaves the official host.
+        """
+        return await self._run(_open_orders(self._state))
+
+    async def get_crypto_api_order_info(self, order_id: str) -> CryptoApiOrder:
+        """Read one official-API crypto order by its id, as ``Client``'s does.
+
+        Args:
+            order_id: The order's id.
+
+        Returns:
+            The order.
+
+        Raises:
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` can't name one order; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused the request, such as a 404.
+        """
+        return await self._run(_order_info(self._state, order_id))
+
+    async def cancel_crypto_api_order(self, order_id: str) -> CryptoApiOrder | None:
+        """Cancel one official-API crypto order by its id, as ``Client``'s does.
+
+        One POST is sent, once. After a failure, read the order with
+        ``get_crypto_api_order_info`` before cancelling again.
+
+        Args:
+            order_id: The order's id.
+
+        Returns:
+            The order, when Robinhood answers with it; ``None`` otherwise.
+
+        Raises:
+            TypeError: ``order_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``order_id`` can't name one order; nothing is sent.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused the cancel, with its status and body.
+        """
+        return await self._run(_cancel(self._state, order_id))
+
+    async def cancel_all_crypto_api_orders(self) -> list[CryptoApiOrder]:
+        """Cancel every open official-API crypto order, one at a time, as ``Client``'s does.
+
+        The open orders are read, then cancelled one at a time, in the order read, each
+        cancel sent once and never resent. The call stops at the first failed cancel: the
+        cancels already sent stay cancelled. Read the open orders again with
+        ``get_all_open_crypto_api_orders`` to see what is left.
+
+        Returns:
+            The open orders as read before cancelling.
+
+        Raises:
+            UnexpectedResponseError: An open order's ``id`` field is absent or unusable, and
+                no cancel is sent; or a page of the read is unusable.
+            CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            RequestRefusedError: Robinhood refused a page or a cancel.
+        """
+        return await self._run(_cancel_all(self._state))

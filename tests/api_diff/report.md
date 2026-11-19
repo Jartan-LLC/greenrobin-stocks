@@ -335,9 +335,11 @@ Each public method of `Client`, its constructor included.
 - `Client.build_all_holdings(*, with_dividends: bool = False) -> list[Holding]`
 - `Client.build_holdings(*, account_number: str | None = None, with_dividends: bool = False) -> dict[str, Holding]`
 - `Client.build_user_profile(*, account_number: str | None = None) -> AccountSummary`
+- `Client.cancel_all_crypto_api_orders() -> list[CryptoApiOrder]`
 - `Client.cancel_all_crypto_orders() -> list[CryptoOrder]`
 - `Client.cancel_all_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
 - `Client.cancel_all_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
+- `Client.cancel_crypto_api_order(order_id: str) -> CryptoApiOrder | None`
 - `Client.cancel_crypto_order(order_id: str) -> CryptoOrder | None`
 - `Client.cancel_futures_order(order_id: str) -> FuturesOrder | None`
 - `Client.cancel_option_order(order_id: str) -> OptionOrder | None`
@@ -362,11 +364,13 @@ Each public method of `Client`, its constructor included.
 - `Client.get_aggregate_open_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
 - `Client.get_aggregate_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
 - `Client.get_all_accounts() -> list[Account]`
+- `Client.get_all_crypto_api_orders(*, created_at_start: str | None = None, created_at_end: str | None = None, updated_at_start: str | None = None, updated_at_end: str | None = None, symbol: str | None = None, side: str | None = None, order_type: str | None = None, state: str | None = None) -> list[CryptoApiOrder]`
 - `Client.get_all_crypto_orders() -> list[CryptoOrder]`
 - `Client.get_all_event_contract_orders() -> list[EventContractOrder]`
 - `Client.get_all_event_contract_positions() -> list[EventContractPosition]`
 - `Client.get_all_futures_orders() -> list[FuturesOrder]`
 - `Client.get_all_futures_positions() -> list[FuturesPosition]`
+- `Client.get_all_open_crypto_api_orders() -> list[CryptoApiOrder]`
 - `Client.get_all_open_crypto_orders() -> list[CryptoOrder]`
 - `Client.get_all_open_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
 - `Client.get_all_open_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
@@ -384,6 +388,7 @@ Each public method of `Client`, its constructor included.
 - `Client.get_crypto_api_best_bid_ask(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiBidAsk | UnknownSymbol]`
 - `Client.get_crypto_api_estimated_price(symbol: str, quantity: decimal.Decimal | str | int, side: str) -> CryptoApiEstimatedPrice`
 - `Client.get_crypto_api_holdings() -> list[CryptoApiHolding]`
+- `Client.get_crypto_api_order_info(order_id: str) -> CryptoApiOrder`
 - `Client.get_crypto_api_trading_pairs() -> list[CryptoApiTradingPair]`
 - `Client.get_crypto_api_trading_pairs_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiTradingPair | UnknownSymbol]`
 - `Client.get_crypto_currency_pairs() -> list[CurrencyPair]`
@@ -532,9 +537,11 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.build_all_holdings(*, with_dividends: bool = False) -> list[Holding]`
 - `async AsyncClient.build_holdings(*, account_number: str | None = None, with_dividends: bool = False) -> dict[str, Holding]`
 - `async AsyncClient.build_user_profile(*, account_number: str | None = None) -> AccountSummary`
+- `async AsyncClient.cancel_all_crypto_api_orders() -> list[CryptoApiOrder]`
 - `async AsyncClient.cancel_all_crypto_orders() -> list[CryptoOrder]`
 - `async AsyncClient.cancel_all_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
 - `async AsyncClient.cancel_all_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
+- `async AsyncClient.cancel_crypto_api_order(order_id: str) -> CryptoApiOrder | None`
 - `async AsyncClient.cancel_crypto_order(order_id: str) -> CryptoOrder | None`
 - `async AsyncClient.cancel_futures_order(order_id: str) -> FuturesOrder | None`
 - `async AsyncClient.cancel_option_order(order_id: str) -> OptionOrder | None`
@@ -559,11 +566,13 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_aggregate_open_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
 - `async AsyncClient.get_aggregate_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
 - `async AsyncClient.get_all_accounts() -> list[Account]`
+- `async AsyncClient.get_all_crypto_api_orders(*, created_at_start: str | None = None, created_at_end: str | None = None, updated_at_start: str | None = None, updated_at_end: str | None = None, symbol: str | None = None, side: str | None = None, order_type: str | None = None, state: str | None = None) -> list[CryptoApiOrder]`
 - `async AsyncClient.get_all_crypto_orders() -> list[CryptoOrder]`
 - `async AsyncClient.get_all_event_contract_orders() -> list[EventContractOrder]`
 - `async AsyncClient.get_all_event_contract_positions() -> list[EventContractPosition]`
 - `async AsyncClient.get_all_futures_orders() -> list[FuturesOrder]`
 - `async AsyncClient.get_all_futures_positions() -> list[FuturesPosition]`
+- `async AsyncClient.get_all_open_crypto_api_orders() -> list[CryptoApiOrder]`
 - `async AsyncClient.get_all_open_crypto_orders() -> list[CryptoOrder]`
 - `async AsyncClient.get_all_open_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
 - `async AsyncClient.get_all_open_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
@@ -581,6 +590,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_crypto_api_best_bid_ask(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiBidAsk | UnknownSymbol]`
 - `async AsyncClient.get_crypto_api_estimated_price(symbol: str, quantity: decimal.Decimal | str | int, side: str) -> CryptoApiEstimatedPrice`
 - `async AsyncClient.get_crypto_api_holdings() -> list[CryptoApiHolding]`
+- `async AsyncClient.get_crypto_api_order_info(order_id: str) -> CryptoApiOrder`
 - `async AsyncClient.get_crypto_api_trading_pairs() -> list[CryptoApiTradingPair]`
 - `async AsyncClient.get_crypto_api_trading_pairs_by_symbols(input_symbols: str | collections.abc.Iterable[str]) -> list[CryptoApiTradingPair | UnknownSymbol]`
 - `async AsyncClient.get_crypto_currency_pairs() -> list[CurrencyPair]`

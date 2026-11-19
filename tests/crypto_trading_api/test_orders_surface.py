@@ -109,7 +109,27 @@ PLACEMENTS: dict[str, tuple[list[tuple[str, inspect._ParameterKind, object, obje
         CryptoApiOrder,
     ),
 }
-METHODS = {**PLACEMENTS}
+FILTERS = (
+    "created_at_start",
+    "created_at_end",
+    "updated_at_start",
+    "updated_at_end",
+    "symbol",
+    "side",
+    "order_type",
+    "state",
+)
+CALLS: dict[str, tuple[list[tuple[str, inspect._ParameterKind, object, object]], object]] = {
+    "get_all_crypto_api_orders": (
+        [(name, KEYWORD, None, str | None) for name in FILTERS],
+        list[CryptoApiOrder],
+    ),
+    "get_all_open_crypto_api_orders": ([], list[CryptoApiOrder]),
+    "get_crypto_api_order_info": ([positional("order_id", str)], CryptoApiOrder),
+    "cancel_crypto_api_order": ([positional("order_id", str)], CryptoApiOrder | None),
+    "cancel_all_crypto_api_orders": ([], list[CryptoApiOrder]),
+}
+METHODS = {**PLACEMENTS, **CALLS}
 MODELS = (CryptoApiOrder, CryptoApiOrderConfig, CryptoApiOrderExecution)
 # Each post-send subclass and the kind it also is.
 SENT_SUBCLASSES: dict[type[CryptoApiOrderSentError], type[Exception]] = {
@@ -165,6 +185,24 @@ def test_a_client_never_logged_in_places_with_keys(logged_out_client: Client, ht
     placed = keyed(logged_out_client).order_crypto_api_limit(SYMBOL, "100", "buy", "0.123400")
 
     assert isinstance(placed, CryptoApiOrder)
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "answer"),
+    [
+        ("get_all_crypto_api_orders", "", {"next": None, "results": []}),
+        ("cancel_crypto_api_order", "synthetic-order-1/cancel/", {}),
+    ],
+)
+def test_a_client_never_logged_in_reads_and_cancels_with_keys(
+    logged_out_client: Client, http: HttpMock, method: str, path: str, answer: object
+):
+    http.add("GET" if not path else "POST", ORDERS_URL + path, json=answer)
+    arguments = ("synthetic-order-1",) if path else ()
+
+    getattr(keyed(logged_out_client), method)(*arguments)
+
+    assert len(http.calls) == 1
 
 
 def test_the_slot_composes_the_order_mixins():
@@ -249,3 +287,43 @@ def test_each_placement_docstring_says_the_requests_rounding_increments_and_reco
     assert doc.index("pair") < doc.index("POST")
     if name != "order_crypto_api_market":
         assert "quote_increment" in doc
+
+
+# AC-002-6b, AC-002-3b: what each call's docstring tells a caller
+
+CALL_STATEMENTS: dict[str, tuple[str, ...]] = {
+    "get_all_crypto_api_orders": (
+        "Every page is read",
+        "sent only when given",
+        *FILTERS,
+        "``type``",
+        '``"partially_filled"``',
+        '``"stop_loss"``',
+    ),
+    "get_all_open_crypto_api_orders": (
+        "Every page",
+        "``canceled``, ``filled`` and ``failed``",
+    ),
+    "cancel_crypto_api_order": ("once", "``get_crypto_api_order_info`` before cancelling again"),
+    "cancel_all_crypto_api_orders": (
+        "one at a time",
+        "in the order read",
+        "sent once and never resent",
+        "stops at the first failed cancel",
+        "the cancels already sent stay cancelled",
+        "``get_all_open_crypto_api_orders`` to see what is left",
+    ),
+}
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", CALL_STATEMENTS)
+def test_each_call_docstring_says_what_it_reads_and_cancels(
+    cls: type[Client] | type[AsyncClient], name: str
+):
+    doc = inspect.getdoc(getattr(cls, name)) or ""
+    joined = " ".join(doc.split())
+
+    for statement in CALL_STATEMENTS[name]:
+        assert statement in joined, statement
+    assert "Raises:" in doc

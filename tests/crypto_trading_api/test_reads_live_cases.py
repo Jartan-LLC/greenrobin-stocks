@@ -335,7 +335,9 @@ def test_every_case_reports_no_access_on_a_401_mock_with_signed_gets_only(
     client = refused_client(http, tmp_path, clock)
     runner = CaseRunner(registry.Registry(module.CASES, module.NEVER_CALL), client)
     try:
-        outcomes = {case.method: runner.outcome(case) for case in module.CASES}
+        # Scope 3's own cases only: later scopes add cases here and prove them in their own tests.
+        own = [case for case in module.CASES if case.method == LOAD or case.method in READS]
+        outcomes = {case.method: runner.outcome(case) for case in own}
     finally:
         httpx2_client = client._state.http
         assert isinstance(httpx2_client, httpx2.Client)

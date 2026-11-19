@@ -1,0 +1,272 @@
+"""The order list and the open orders (ST-002 AC-002-1 to AC-002-1e; SD-8) on both clients.
+
+Every page is a signed GET to the v1 orders path; the filters go on the first page only, and
+later pages follow ``next`` as given. A failing page raises and returns nothing.
+"""
+
+import re
+from collections.abc import Callable
+from typing import Any
+
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    CryptoApiOrder,
+    RequestRefusedError,
+    UnexpectedResponseError,
+)
+from tests.conftest import HttpMock
+from tests.crypto_trading_api.test_orders_support import (
+    ORDERS_URL,
+    assert_signed_request,
+    keyed,
+    methods_sent,
+    order,
+    page,
+)
+from tests.harness import HarnessRun
+
+pytestmark = pytest.mark.unit
+
+ORDERS = "/api/v1/crypto/trading/orders/"
+PAGE_2 = f"{ORDERS_URL}?cursor=synthetic-c2"
+PAGE_3 = f"{ORDERS_URL}?cursor=synthetic-c3"
+NO_QUERY: dict[str, str] = {}
+
+
+def ids(orders: list[CryptoApiOrder]) -> list[str | None]:
+    return [o.id for o in orders]
+
+
+# AC-002-1: every order from every page, flat, in Robinhood's order
+
+
+def test_every_order_from_three_pages_in_order(
+    client: Client, harness_run: HarnessRun, http: HttpMock
+):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="o-1"), order(id="o-2")], PAGE_2))
+    http.get(PAGE_2, json=page([order(id="o-3")], PAGE_3))
+    http.get(PAGE_3, json=page([order(id="o-4", state="filled")]))
+
+    orders = keyed(client).get_all_crypto_api_orders()
+
+    assert ids(orders) == ["o-1", "o-2", "o-3", "o-4"]
+    assert all(isinstance(o, CryptoApiOrder) for o in orders)
+    assert methods_sent(http) == [
+        ("GET", ORDERS),
+        ("GET", f"{ORDERS}?cursor=synthetic-c2"),
+        ("GET", f"{ORDERS}?cursor=synthetic-c3"),
+    ]
+    for call in http.calls:
+        assert call.request.content == b""
+        assert_signed_request(call.request, harness_run.clock.now())
+
+
+def test_no_orders_give_an_empty_list(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([]))
+
+    assert keyed(client).get_all_crypto_api_orders() == []
+
+
+# AC-002-1b: a page that fails, has no results, or links off the host
+
+
+def read_all(client: Client) -> object:
+    return client.get_all_crypto_api_orders()
+
+
+def read_open(client: Client) -> object:
+    return client.get_all_open_crypto_api_orders()
+
+
+READS = [pytest.param(read_all, id="all"), pytest.param(read_open, id="open")]
+
+
+@pytest.mark.parametrize("read", READS)
+def test_a_failing_later_page_raises_and_returns_nothing(
+    client: Client, http: HttpMock, read: Callable[[Client], object]
+):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order()], PAGE_2))
+    http.get(PAGE_2, status=500, json={"type": "server_error", "errors": []})
+
+    with pytest.raises(RequestRefusedError) as raised:
+        read(keyed(client))
+
+    assert raised.value.status == 500
+    assert len(http.calls) == 2
+
+
+@pytest.mark.parametrize("read", READS)
+@pytest.mark.parametrize("answer", [{"next": None}, {"results": "synthetic"}, ["synthetic"]])
+def test_a_later_page_without_results_raises(
+    client: Client, http: HttpMock, read: Callable[[Client], object], answer: object
+):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order()], PAGE_2))
+    http.get(PAGE_2, json=answer)
+
+    with pytest.raises(UnexpectedResponseError):
+        read(keyed(client))
+
+    assert len(http.calls) == 2
+
+
+@pytest.mark.parametrize("read", READS)
+def test_a_next_link_off_the_host_is_never_sent(
+    client: Client, http: HttpMock, read: Callable[[Client], object]
+):
+    off_host = "https://elsewhere.example.com/api/v1/crypto/trading/orders/?cursor=c2"
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order()], off_host))
+
+    with pytest.raises(UnexpectedResponseError):
+        read(keyed(client))
+
+    assert len(http.calls) == 1
+
+
+# AC-002-1c: each filter, sent only when given, on the first page only
+
+# Each filter: the argument given, and the query parameter it sends.
+FILTER_CASES: list[tuple[str, str, str, str]] = [
+    ("created_at_start", "2026-11-01T00:00:00Z", "created_at_start", "2026-11-01T00:00:00Z"),
+    ("created_at_end", "2026-11-18T23:59:59-05:00", "created_at_end", "2026-11-18T23:59:59-05:00"),
+    ("updated_at_start", "2026-11-02T00:00:00Z", "updated_at_start", "2026-11-02T00:00:00Z"),
+    ("updated_at_end", "2026-11-17T00:00:00Z", "updated_at_end", "2026-11-17T00:00:00Z"),
+    ("symbol", " doge-usd ", "symbol", "DOGE-USD"),
+    ("side", "sell", "side", "sell"),
+    ("order_type", "stop_limit", "type", "stop_limit"),
+    ("state", "partially_filled", "state", "partially_filled"),
+]
+FILTERS = [
+    pytest.param({name: value}, {key: sent}, id=name) for name, value, key, sent in FILTER_CASES
+]
+
+
+@pytest.mark.parametrize(("given", "query"), FILTERS)
+def test_each_filter_alone_is_sent_on_the_first_page_only(
+    client: Client, http: HttpMock, given: dict[str, str], query: dict[str, str]
+):
+    http.get(ORDERS_URL, query=query, json=page([order(id="o-1")], PAGE_2))
+    http.get(PAGE_2, json=page([order(id="o-2")]))
+
+    orders = keyed(client).get_all_crypto_api_orders(**given)  # pyright: ignore[reportArgumentType]
+
+    assert ids(orders) == ["o-1", "o-2"]
+    first, second = (call.request for call in http.calls)
+    assert dict(first.url.params) == query
+    assert second.url.raw_path.decode() == f"{ORDERS}?cursor=synthetic-c2"
+
+
+def test_every_filter_together(client: Client, http: HttpMock):
+    given = {name: value for name, value, _, _ in FILTER_CASES}
+    query = {key: sent for _, _, key, sent in FILTER_CASES}
+    http.get(ORDERS_URL, query=query, json=page([order()]))
+
+    keyed(client).get_all_crypto_api_orders(**given)
+
+    (call,) = http.calls
+    assert dict(call.request.url.params) == query
+    # The query keys go in the signature's order.
+    assert [key for key, _ in call.request.url.params.multi_items()] == list(query)
+
+
+# AC-002-1d: a filter refused before anything is sent
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "created_at_start",
+        "created_at_end",
+        "updated_at_start",
+        "updated_at_end",
+        "symbol",
+        "side",
+        "order_type",
+        "state",
+    ],
+)
+def test_a_filter_of_another_type_raises_type_error_and_sends_nothing(
+    client: Client, http: HttpMock, name: str
+):
+    with pytest.raises(TypeError, match=f"^{name} must be a str or None, not int$"):
+        keyed(client).get_all_crypto_api_orders(**{name: 5})  # pyright: ignore[reportArgumentType]
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize(
+    ("given", "message"),
+    [
+        pytest.param(
+            {"created_at_start": " "}, "created_at_start must not be empty", id="created_at_start"
+        ),
+        pytest.param(
+            {"created_at_end": ""}, "created_at_end must not be empty", id="created_at_end"
+        ),
+        pytest.param(
+            {"updated_at_start": "  "}, "updated_at_start must not be empty", id="updated_at_start"
+        ),
+        pytest.param(
+            {"updated_at_end": "\t"}, "updated_at_end must not be empty", id="updated_at_end"
+        ),
+        pytest.param({"symbol": "  "}, "symbol is empty after trimming", id="symbol"),
+        pytest.param({"side": "BUY"}, "side must be one of 'buy' or 'sell', not 'BUY'", id="side"),
+        pytest.param(
+            {"order_type": "trailing_stop"},
+            "order_type must be one of 'limit', 'market', 'stop_limit' or 'stop_loss', not 'trailing_stop'",
+            id="order_type",
+        ),
+        pytest.param(
+            {"state": "pending"},
+            "state must be one of 'open', 'canceled', 'partially_filled', 'filled' or 'failed', not 'pending'",
+            id="state",
+        ),
+    ],
+)
+def test_a_filter_value_refused_raises_value_error_and_sends_nothing(
+    client: Client, http: HttpMock, given: dict[str, str], message: str
+):
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+        keyed(client).get_all_crypto_api_orders(**given)  # pyright: ignore[reportArgumentType]
+
+    assert http.calls == []
+
+
+# AC-002-1e: the open orders, over every page, unfiltered
+
+
+def test_open_orders_are_every_state_but_the_ended_ones_from_every_page(
+    client: Client, harness_run: HarnessRun, http: HttpMock
+):
+    first = [
+        order(id=f"o-{state}", state=state) for state in ("open", "canceled", "partially_filled")
+    ]
+    second = [
+        *(order(id=f"o-{state}", state=state) for state in ("filled", "failed")),
+        order(id="o-pending", state="pending"),
+        order(id="o-none", state=None),
+        {k: v for k, v in order(id="o-absent").items() if k != "state"},
+    ]
+    http.get(ORDERS_URL, query=NO_QUERY, json=page(first, PAGE_2))
+    http.get(PAGE_2, json=page(second))
+
+    open_orders = keyed(client).get_all_open_crypto_api_orders()
+
+    assert ids(open_orders) == ["o-open", "o-partially_filled", "o-pending", "o-none", "o-absent"]
+    assert methods_sent(http) == [("GET", ORDERS), ("GET", f"{ORDERS}?cursor=synthetic-c2")]
+    for call in http.calls:
+        assert_signed_request(call.request, harness_run.clock.now())
+
+
+@pytest.mark.parametrize(
+    "results",
+    [
+        pytest.param([], id="no-order"),
+        pytest.param([order(state="filled"), order(state="canceled")], id="ended"),
+    ],
+)
+def test_no_open_order_gives_an_empty_list(client: Client, http: HttpMock, results: list[Any]):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page(results))
+
+    assert keyed(client).get_all_open_crypto_api_orders() == []
