@@ -56,11 +56,11 @@ The "unexpected answer" kind is an answer httpx2 can't decode at all. An answer 
 but is refused, or whose body isn't JSON, gets the `status` record above, and the exception the
 call raises names the reason.
 
-No record is emitted for a redirect hop (the send's record covers its hops), for a call to the
-session hook, or for an answer the path doesn't send again: a POST's 429, the last 503, a
-`Retry-After` longer than the wait left, a second 401, a 401 to a request that doesn't call the
-session hook, or a 401 whose session hook raised. The
-path never logs a request or response body, a header value or a query value.
+No record is emitted for a redirect hop (the send's record covers its hops) or for a call to the
+session hook. An answer the path doesn't send again gets its DEBUG record but no INFO record: a
+POST's 429, the last 503, a `Retry-After` longer than the wait left, a second 401, a 401 to a
+request that doesn't call the session hook, or a 401 whose session hook raised. The path never
+logs a request or response body, a header value or a query value.
 
 ## Configuring logging
 
