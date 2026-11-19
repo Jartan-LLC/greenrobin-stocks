@@ -1,0 +1,386 @@
+"""Placement checks before the POST (ST-001 AC-001-4 to AC-001-5b; SD-4) on both clients.
+
+Stage 1 refuses input that needs no data before any request; stage 2 refuses a value off
+the pair's increment, an unknown symbol and an unusable increment after the pair read and
+before any POST, so the mock receives nothing or only the pair read.
+"""
+
+import re
+from collections.abc import Callable
+from decimal import Decimal
+from typing import Any
+
+import pytest
+
+from greenrobin_stocks import (
+    Client,
+    CryptoApiKeysMissingError,
+    CryptoApiOrder,
+    CryptoApiPairUnusableError,
+    UnknownSymbolError,
+)
+from tests.conftest import HttpMock
+from tests.crypto_trading_api.test_orders_support import (
+    ORDERS_URL,
+    PAIR_READ_PATH,
+    PAIRS_URL,
+    SYMBOL,
+    keyed,
+    methods_sent,
+    order,
+    page,
+    serve_pair,
+)
+
+pytestmark = pytest.mark.unit
+
+# Each placement with valid arguments, which a case overrides one at a time.
+DEFAULTS: dict[str, dict[str, Any]] = {
+    "order_crypto_api_market": {"symbol": SYMBOL, "quantity": "100", "side": "buy"},
+    "order_crypto_api_limit": {
+        "symbol": SYMBOL,
+        "quantity_or_price": "100",
+        "side": "buy",
+        "limit_price": "0.123400",
+        "amount_in": "quantity",
+    },
+    "order_crypto_api_stop_loss": {
+        "symbol": SYMBOL,
+        "quantity_or_price": "100",
+        "side": "buy",
+        "stop_price": "0.120000",
+        "amount_in": "quantity",
+        "time_in_force": "gtc",
+    },
+    "order_crypto_api_stop_limit": {
+        "symbol": SYMBOL,
+        "quantity_or_price": "100",
+        "side": "buy",
+        "limit_price": "0.123400",
+        "stop_price": "0.120000",
+        "amount_in": "quantity",
+        "time_in_force": "gtc",
+    },
+}
+NUMERIC = ("quantity", "quantity_or_price", "limit_price", "stop_price")
+KEYWORD_ONLY = ("amount_in", "time_in_force")
+
+
+def placer(method: str, **overrides: Any) -> Callable[[Client], CryptoApiOrder]:
+    arguments = {**DEFAULTS[method], **overrides}
+    positional = [value for name, value in arguments.items() if name not in KEYWORD_ONLY]
+    keywords = {name: value for name, value in arguments.items() if name in KEYWORD_ONLY}
+    return lambda client: getattr(client, method)(*positional, **keywords)
+
+
+def cases(names: tuple[str, ...]) -> list[Any]:
+    return [
+        pytest.param(method, name, id=f"{method.removeprefix('order_crypto_api_')}-{name}")
+        for method, defaults in DEFAULTS.items()
+        for name in names
+        if name in defaults
+    ]
+
+
+# AC-001-4: the numeric rule, before anything is sent
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        pytest.param(
+            (0.5, TypeError, r"must be a Decimal, a str or an int, not float"), id="float"
+        ),
+        pytest.param((True, TypeError, r"must be a Decimal, a str or an int, not bool"), id="bool"),
+        pytest.param(([1], TypeError, r"must be a Decimal, a str or an int, not list"), id="list"),
+        pytest.param(("1,5", ValueError, r"must be a finite decimal number"), id="malformed"),
+        pytest.param(("NaN", ValueError, r"must be a finite decimal number"), id="nan"),
+        pytest.param(
+            (Decimal("Infinity"), ValueError, r"must be a finite decimal number"), id="inf"
+        ),
+    ],
+)
+@pytest.mark.parametrize(("method", "name"), cases(NUMERIC))
+def test_a_number_the_numeric_rule_refuses_raises_naming_it_and_sends_nothing(
+    client: Client,
+    http: HttpMock,
+    method: str,
+    name: str,
+    refusal: tuple[object, type[Exception], str],
+):
+    value, error, match = refusal
+
+    with pytest.raises(error, match=rf"^{name} {match}"):
+        placer(method, **{name: value})(keyed(client))
+
+    assert http.calls == []
+
+
+# AC-001-4b: zero or below, the choices and the symbol, before anything is sent
+
+
+@pytest.mark.parametrize("value", ["0", 0, "-0.000001"])
+@pytest.mark.parametrize(("method", "name"), cases(NUMERIC))
+def test_a_number_zero_or_below_raises_naming_it_and_sends_nothing(
+    client: Client, http: HttpMock, method: str, name: str, value: object
+):
+    shown = str(value)
+
+    with pytest.raises(ValueError, match=rf"^{name} must be greater than zero, not {shown}$"):
+        placer(method, **{name: value})(keyed(client))
+
+    assert http.calls == []
+
+
+CHOICES = {
+    "side": (
+        "side must be a str, one of 'buy' or 'sell', not int",
+        "side must be 'buy' or 'sell', not 'BUY'",
+        "BUY",
+    ),
+    "amount_in": (
+        "amount_in must be a str, one of 'quantity' or 'price', not int",
+        "amount_in must be 'quantity' or 'price', not 'dollars'",
+        "dollars",
+    ),
+    "time_in_force": (
+        "time_in_force must be a str, one of 'gtc', 'gfd', 'gfw' or 'gfm', not int",
+        "time_in_force must be one of 'gtc', 'gfd', 'gfw' or 'gfm', not 'ioc'",
+        "ioc",
+    ),
+}
+
+
+@pytest.mark.parametrize(("method", "name"), cases(tuple(CHOICES)))
+def test_a_choice_of_another_type_raises_type_error_naming_its_values(
+    client: Client, http: HttpMock, method: str, name: str
+):
+    message, _, _ = CHOICES[name]
+
+    with pytest.raises(TypeError) as raised:
+        placer(method, **{name: 5})(keyed(client))
+
+    assert str(raised.value) == message
+    assert http.calls == []
+
+
+@pytest.mark.parametrize(("method", "name"), cases(tuple(CHOICES)))
+def test_a_choice_outside_its_values_raises_value_error_naming_them(
+    client: Client, http: HttpMock, method: str, name: str
+):
+    _, message, value = CHOICES[name]
+
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+        placer(method, **{name: value})(keyed(client))
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize(("method", "name"), cases(("amount_in", "time_in_force")))
+def test_none_for_an_option_is_refused_not_taken_as_its_default(
+    client: Client, http: HttpMock, method: str, name: str
+):
+    with pytest.raises(TypeError, match=rf"^{name} must be a str, one of .*, not NoneType$"):
+        placer(method, **{name: None})(keyed(client))
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        pytest.param((5, TypeError, "symbol must be a str, not int"), id="int"),
+        pytest.param(("  ", ValueError, "symbol is empty after trimming"), id="blank"),
+    ],
+)
+@pytest.mark.parametrize("method", DEFAULTS)
+def test_a_bad_symbol_raises_and_sends_nothing(
+    client: Client, http: HttpMock, method: str, refusal: tuple[object, type[Exception], str]
+):
+    symbol, error, message = refusal
+
+    with pytest.raises(error, match=f"^{re.escape(message)}$"):
+        placer(method, symbol=symbol)(keyed(client))
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("method", DEFAULTS)
+def test_the_checks_run_in_parameter_order(client: Client, http: HttpMock, method: str):
+    amount = "quantity" if method == "order_crypto_api_market" else "quantity_or_price"
+
+    with pytest.raises(TypeError, match=r"^symbol "):
+        placer(method, symbol=5, side=5)(keyed(client))
+    with pytest.raises(ValueError, match=rf"^{amount} "):
+        placer(method, **{amount: "0"}, side=5)(keyed(client))
+    with pytest.raises(TypeError, match=r"^side "):
+        placer(
+            method,
+            side=5,
+            **{n: "0" for n in ("limit_price", "stop_price") if n in DEFAULTS[method]},
+        )(keyed(client))
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("method", DEFAULTS)
+def test_a_keyless_client_refuses_bad_input_first_then_sends_nothing(
+    client: Client, http: HttpMock, method: str
+):
+    with pytest.raises(ValueError, match=r"^side "):
+        placer(method, side="hold")(client)
+    with pytest.raises(CryptoApiKeysMissingError):
+        placer(method)(client)
+
+    assert http.calls == []
+
+
+# AC-001-5: a value off the pair's increment, after the pair read and before any POST
+
+OFF_INCREMENT = [
+    pytest.param(
+        "order_crypto_api_market",
+        {"quantity": "100.5"},
+        "quantity 100.5 is not a whole multiple of DOGE-USD's asset_increment 1",
+        id="market-quantity",
+    ),
+    *[
+        pytest.param(
+            method,
+            {"quantity_or_price": "100.5"},
+            "quantity_or_price 100.5 is not a whole multiple of DOGE-USD's asset_increment 1",
+            id=f"{method.removeprefix('order_crypto_api_')}-quantity",
+        )
+        for method in (
+            "order_crypto_api_limit",
+            "order_crypto_api_stop_loss",
+            "order_crypto_api_stop_limit",
+        )
+    ],
+    *[
+        pytest.param(
+            method,
+            {"quantity_or_price": "12.3400001", "amount_in": "price"},
+            "quantity_or_price 12.3400001 is not a whole multiple of DOGE-USD's quote_increment 0.000001",
+            id=f"{method.removeprefix('order_crypto_api_')}-dollar-amount",
+        )
+        for method in (
+            "order_crypto_api_limit",
+            "order_crypto_api_stop_loss",
+            "order_crypto_api_stop_limit",
+        )
+    ],
+    *[
+        pytest.param(
+            method,
+            {name: "0.1234567"},
+            f"{name} 0.1234567 is not a whole multiple of DOGE-USD's quote_increment 0.000001",
+            id=f"{method.removeprefix('order_crypto_api_')}-{name}",
+        )
+        for method, name in (
+            ("order_crypto_api_limit", "limit_price"),
+            ("order_crypto_api_stop_loss", "stop_price"),
+            ("order_crypto_api_stop_limit", "limit_price"),
+            ("order_crypto_api_stop_limit", "stop_price"),
+        )
+    ],
+]
+
+
+@pytest.mark.parametrize(("method", "overrides", "message"), OFF_INCREMENT)
+def test_a_value_off_the_increment_raises_after_the_pair_read_and_before_any_post(
+    client: Client, http: HttpMock, method: str, overrides: dict[str, Any], message: str
+):
+    serve_pair(http)
+
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+        placer(method, **overrides)(keyed(client))
+
+    assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
+
+
+def test_a_value_is_never_rounded_onto_the_increment(client: Client, http: HttpMock):
+    serve_pair(http, quote_increment="0.000001")
+
+    with pytest.raises(ValueError, match=r"^limit_price 0\.1234560001 "):
+        placer("order_crypto_api_limit", limit_price="0.1234560001")(keyed(client))
+
+    assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
+
+
+# AC-001-5b: an unknown symbol, and an increment that can't be used
+
+
+@pytest.mark.parametrize("method", DEFAULTS)
+def test_an_unknown_symbol_raises_naming_it_and_sends_no_post(
+    client: Client, http: HttpMock, method: str
+):
+    http.get(PAIRS_URL, query={"symbol": SYMBOL}, json=page([]))
+
+    with pytest.raises(UnknownSymbolError) as raised:
+        placer(method, symbol=" doge-usd")(keyed(client))
+
+    assert raised.value.symbol == SYMBOL
+    assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
+
+
+UNUSABLE_VALUES = (("null", None), ("empty", ""), ("zero", "0"), ("negative", "-0.000001"))
+# A market order needs only the asset increment.
+UNUSABLE = [
+    pytest.param(
+        method, field, value, id=f"{method.removeprefix('order_crypto_api_')}-{field}-{label}"
+    )
+    for method in DEFAULTS
+    for field in ("asset_increment", "quote_increment")
+    if field == "asset_increment" or method != "order_crypto_api_market"
+    for label, value in UNUSABLE_VALUES
+]
+
+
+@pytest.mark.parametrize(("method", "field", "value"), UNUSABLE)
+def test_an_unusable_increment_raises_naming_pair_and_field_and_sends_no_post(
+    client: Client, http: HttpMock, method: str, field: str, value: object
+):
+    serve_pair(http, **{field: value})
+
+    with pytest.raises(CryptoApiPairUnusableError) as raised:
+        placer(method)(keyed(client))
+
+    assert (raised.value.symbol, raised.value.field) == (SYMBOL, field)
+    assert str(raised.value) == (
+        f"DOGE-USD's {field} is absent, zero or negative, so the pair can't take this order"
+    )
+    assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
+
+
+def test_an_absent_increment_is_unusable(client: Client, http: HttpMock):
+    pair = page([{"symbol": SYMBOL, "asset_increment": "1"}])
+    http.get(PAIRS_URL, query={"symbol": SYMBOL}, json=pair)
+
+    with pytest.raises(CryptoApiPairUnusableError) as raised:
+        placer("order_crypto_api_limit")(keyed(client))
+
+    assert raised.value.field == "quote_increment"
+
+
+def test_a_dollar_amount_needs_the_quote_increment_not_the_asset_increment(
+    client: Client, http: HttpMock
+):
+    serve_pair(http, asset_increment=None)
+    http.post(ORDERS_URL, status=201, json=order())
+
+    placer("order_crypto_api_limit", quantity_or_price="12.340000", amount_in="price")(
+        keyed(client)
+    )
+
+    assert [method for method, _ in methods_sent(http)] == ["GET", "POST"]
+
+
+def test_a_market_order_needs_only_the_asset_increment(client: Client, http: HttpMock):
+    serve_pair(http, quote_increment=None)
+    http.post(ORDERS_URL, status=201, json=order(type="market"))
+
+    placed = placer("order_crypto_api_market")(keyed(client))
+
+    assert isinstance(placed, CryptoApiOrder)
+    assert [method for method, _ in methods_sent(http)] == ["GET", "POST"]

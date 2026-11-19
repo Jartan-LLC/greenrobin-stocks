@@ -1,0 +1,436 @@
+"""Failures once the order's POST has gone out (ST-001 AC-001-6 to AC-001-6c; SD-6) on both clients.
+
+Each failure raises its exported subclass: catchable as the request path's or the model
+base's kind, and as ``CryptoApiOrderSentError``, carrying the client order id the POST sent,
+with the kind's status and body kept and nothing chained. The POST is sent exactly once.
+"""
+
+import base64
+from typing import Any
+
+import httpx2
+import pytest
+from nacl.signing import SigningKey
+
+from greenrobin_stocks import (
+    Client,
+    ConnectionFailedError,
+    CryptoApiKeysMissingError,
+    CryptoApiKeysRefusedError,
+    CryptoApiOrderConnectionFailedError,
+    CryptoApiOrderKeysRefusedError,
+    CryptoApiOrderRefusedError,
+    CryptoApiOrderRetryLaterError,
+    CryptoApiOrderSentError,
+    CryptoApiOrderTimeoutError,
+    CryptoApiOrderUnexpectedResponseError,
+    CryptoApiOrderUnreadableFieldError,
+    GreenrobinStocksError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    RetryLaterError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+)
+from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
+from greenrobin_stocks._crypto_trading_api.order_errors import SENT_KINDS, sent_error
+from greenrobin_stocks._request import install_session_hook
+from tests.conftest import HttpMock
+from tests.crypto_trading_api.support import (
+    FAKE_API_KEY,
+    FAKE_SEED,
+    PLANTED_PRIVATE_KEY,
+    signature_segments,
+)
+from tests.crypto_trading_api.test_orders_support import (
+    CLIENT_ORDER_ID,
+    ORDERS_URL,
+    PAIR_READ_PATH,
+    PAIRS_URL,
+    SYMBOL,
+    compact,
+    fix_client_order_id,
+    keyed,
+    methods_sent,
+    order,
+    serve_pair,
+)
+from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
+from tests.request.leak_check import leak_check
+from tests.request.support import RecordingHook
+
+pytestmark = pytest.mark.unit
+
+REFUSAL = {"type": "validation_error", "errors": [{"attr": "symbol", "detail": "synthetic"}]}
+REFUSED_TEXT = "An API credential matching the passed in api key was not found."
+BODY = {
+    "symbol": SYMBOL,
+    "client_order_id": CLIENT_ORDER_ID,
+    "side": "buy",
+    "type": "limit",
+    "limit_order_config": {"asset_quantity": "100", "limit_price": "0.123400"},
+}
+
+
+def place(client: Client) -> object:
+    return client.order_crypto_api_limit(SYMBOL, "100", "buy", "0.123400")
+
+
+def posts_sent(http: HttpMock) -> int:
+    return sum(1 for call in http.calls if call.request.method == "POST")
+
+
+# (POST reply, the subclass raised, the kind it also is, the status kept)
+FAILURES = [
+    pytest.param(
+        ({"status": 400, "json": REFUSAL}, CryptoApiOrderRefusedError, RequestRefusedError, 400),
+        id="400",
+    ),
+    pytest.param(
+        ({"status": 422, "json": REFUSAL}, CryptoApiOrderRefusedError, RequestRefusedError, 422),
+        id="422",
+    ),
+    pytest.param(
+        ({"status": 500, "json": REFUSAL}, CryptoApiOrderRefusedError, RequestRefusedError, 500),
+        id="500",
+    ),
+    pytest.param(
+        (
+            {"status": 302, "headers": {"Location": "https://elsewhere.example.com/"}},
+            CryptoApiOrderRefusedError,
+            RequestRefusedError,
+            302,
+        ),
+        id="redirect",
+    ),
+    pytest.param(
+        (
+            {"status": 429, "json": REFUSAL, "headers": {"Retry-After": "2"}},
+            CryptoApiOrderRetryLaterError,
+            RetryLaterError,
+            429,
+        ),
+        id="429",
+    ),
+    pytest.param(
+        ({"status": 503, "json": REFUSAL}, CryptoApiOrderRetryLaterError, RetryLaterError, 503),
+        id="503",
+    ),
+    pytest.param(
+        (
+            {"body": httpx2.ReadTimeout("synthetic")},
+            CryptoApiOrderTimeoutError,
+            RequestTimeoutError,
+            None,
+        ),
+        id="timeout",
+    ),
+    pytest.param(
+        (
+            {"body": httpx2.ConnectError("synthetic")},
+            CryptoApiOrderConnectionFailedError,
+            ConnectionFailedError,
+            None,
+        ),
+        id="transport",
+    ),
+    pytest.param(
+        (
+            {"status": 201, "body": "synthetic order placed"},
+            CryptoApiOrderUnexpectedResponseError,
+            UnexpectedResponseError,
+            201,
+        ),
+        id="text-answer",
+    ),
+    pytest.param(
+        ({"status": 201}, CryptoApiOrderUnreadableFieldError, UnreadableFieldError, None),
+        id="no-body",
+    ),
+    pytest.param(
+        (
+            {"status": 201, "json": ["synthetic"]},
+            CryptoApiOrderUnreadableFieldError,
+            UnreadableFieldError,
+            None,
+        ),
+        id="json-list",
+    ),
+    pytest.param(
+        (
+            {"status": 201, "json": order(average_price="synthetic")},
+            CryptoApiOrderUnreadableFieldError,
+            UnreadableFieldError,
+            None,
+        ),
+        id="unreadable-field",
+    ),
+]
+
+
+@pytest.mark.parametrize("failure", FAILURES)
+def test_a_failure_after_the_post_carries_the_client_order_id_and_keeps_its_kind(
+    client: Client,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: tuple[dict[str, Any], type[CryptoApiOrderSentError], type[Exception], int | None],
+):
+    reply, subclass, kind, status = failure
+    fix_client_order_id(monkeypatch)
+    serve_pair(http)
+    http.post(ORDERS_URL, **reply)
+
+    with pytest.raises(kind) as raised:
+        place(keyed(client))
+
+    error = raised.value
+    assert type(error) is subclass
+    assert isinstance(error, CryptoApiOrderSentError)
+    assert error.client_order_id == CLIENT_ORDER_ID
+    assert str(error).endswith(f"; client order id {CLIENT_ORDER_ID}")
+    assert error.args == (str(error),)
+    assert getattr(error, "status", None) == status
+    if "json" in reply and status is not None:
+        assert getattr(error, "body", None) == reply["json"]
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    assert posts_sent(http) == 1
+
+
+def test_a_refusal_keeps_the_kinds_message_and_attributes(
+    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+):
+    fix_client_order_id(monkeypatch)
+    serve_pair(http)
+    http.post(ORDERS_URL, status=429, json=REFUSAL, headers={"Retry-After": "2"})
+
+    with pytest.raises(CryptoApiOrderRetryLaterError) as raised:
+        place(keyed(client))
+
+    error = raised.value
+    assert str(error) == (
+        "Retry later: POST https://trading.robinhood.com/api/{id}/crypto/trading/orders/, "
+        f"status 429: retry after 2 s; client order id {CLIENT_ORDER_ID}"
+    )
+    assert (error.method, error.url, error.retry_after) == (
+        "POST",
+        "https://trading.robinhood.com/api/{id}/crypto/trading/orders/",
+        2.0,
+    )
+
+
+def test_a_timeout_names_the_id_and_the_httpx2_class(
+    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+):
+    fix_client_order_id(monkeypatch)
+    serve_pair(http)
+    http.post(ORDERS_URL, body=httpx2.ReadTimeout("synthetic"))
+
+    with pytest.raises(RequestTimeoutError) as raised:
+        place(keyed(client))
+
+    assert str(raised.value) == (
+        "Timed out: POST https://trading.robinhood.com/api/{id}/crypto/trading/orders/: "
+        f"ReadTimeout; client order id {CLIENT_ORDER_ID}"
+    )
+
+
+def test_an_unreadable_answer_names_the_model_and_field_without_the_value(
+    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+):
+    fix_client_order_id(monkeypatch)
+    serve_pair(http)
+    http.post(ORDERS_URL, status=201, json=order(average_price="synthetic"))
+
+    with pytest.raises(CryptoApiOrderUnreadableFieldError) as raised:
+        place(keyed(client))
+
+    assert str(raised.value) == (
+        "CryptoApiOrder.average_price: expected a decimal number; "
+        f"client order id {CLIENT_ORDER_ID}"
+    )
+    assert "synthetic" not in str(raised.value)
+
+
+# AC-001-6b: a 401, no keys, and failures before the POST
+
+
+@pytest.mark.parametrize(
+    "body", [{"body": REFUSED_TEXT}, {"json": {"type": "client_error", "errors": []}}]
+)
+def test_a_401_raises_the_keys_refused_subclass_with_the_id_and_no_resend(
+    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch, body: dict[str, Any]
+):
+    fix_client_order_id(monkeypatch)
+    serve_pair(http)
+    http.post(ORDERS_URL, status=401, **body)
+
+    with pytest.raises(CryptoApiKeysRefusedError) as raised:
+        place(keyed(client))
+
+    error = raised.value
+    assert type(error) is CryptoApiOrderKeysRefusedError
+    assert isinstance(error, RequestRefusedError)
+    assert error.client_order_id == CLIENT_ORDER_ID
+    assert error.status == 401
+    assert error.body is not None
+    assert "check the keys and the machine's clock" in str(error)
+    assert posts_sent(http) == 1
+
+
+def test_a_keyless_client_raises_keys_missing_and_sends_nothing(client: Client, http: HttpMock):
+    with pytest.raises(CryptoApiKeysMissingError) as raised:
+        place(client)
+
+    assert not isinstance(raised.value, CryptoApiOrderSentError)
+    assert http.calls == []
+
+
+def pair_read_refused(http: HttpMock) -> None:
+    http.get(PAIRS_URL, status=500, json=REFUSAL)
+
+
+def pair_read_unauthorized(http: HttpMock) -> None:
+    http.get(PAIRS_URL, status=401, body=REFUSED_TEXT)
+
+
+@pytest.mark.parametrize(
+    "before",
+    [
+        pytest.param((serve_pair, "0.1234567", ValueError), id="off-increment"),
+        pytest.param(
+            (
+                pair_read_refused,
+                "0.123400",
+                RequestRefusedError,
+            ),
+            id="pair-read-500",
+        ),
+        pytest.param(
+            (
+                pair_read_unauthorized,
+                "0.123400",
+                CryptoApiKeysRefusedError,
+            ),
+            id="pair-read-401",
+        ),
+    ],
+)
+def test_an_exception_before_the_post_names_no_client_order_id(
+    client: Client,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    before: tuple[Any, str, type[Exception]],
+):
+    setup, limit_price, raised = before
+    fix_client_order_id(monkeypatch)
+    setup(http)
+
+    with pytest.raises(raised) as excinfo:
+        keyed(client).order_crypto_api_limit(SYMBOL, "100", "buy", limit_price)
+
+    assert not isinstance(excinfo.value, CryptoApiOrderSentError)
+    assert CLIENT_ORDER_ID not in str(excinfo.value)
+    assert posts_sent(http) == 0
+
+
+# AC-001-6c: the session is never used
+
+
+@pytest.mark.parametrize(
+    "answer", [{"status": 201, "json": order()}, {"status": 401, "body": REFUSED_TEXT}]
+)
+def test_a_logged_in_client_sends_no_session_authorization_login_or_refresh(
+    client: Client, harness_run: HarnessRun, http: HttpMock, answer: dict[str, Any]
+):
+    hook = RecordingHook(http)
+    install_session_hook(harness_run.client._state, hook)
+    assert harness_run.client._state.logged_in
+    serve_pair(http)
+    http.post(ORDERS_URL, **answer)
+
+    try:
+        place(keyed(client))
+    except CryptoApiKeysRefusedError:
+        assert answer["status"] == 401
+
+    assert [method for method, _ in methods_sent(http)] == ["GET", "POST"]
+    for call in http.calls:
+        assert call.request.url.host == "trading.robinhood.com"
+        assert "Authorization" not in call.request.headers
+        assert SYNTHETIC_AUTHORIZATION not in str(call.request.headers)
+    assert hook.records == []
+
+
+# The leak check, with the keys and every signature sent planted
+
+
+def signature(path: str, method: str, now: float, body: bytes = b"") -> str:
+    message = f"{FAKE_API_KEY}{int(now)}{path}{method}".encode() + body
+    return base64.b64encode(SigningKey(FAKE_SEED).sign(message).signature).decode("ascii")
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"status": 500, "json": REFUSAL},
+        {"status": 401, "body": REFUSED_TEXT},
+        {"body": httpx2.ReadTimeout("synthetic")},
+        {"status": 201, "json": order(average_price="synthetic")},
+    ],
+    ids=["500", "401", "timeout", "unreadable"],
+)
+def test_no_key_or_signature_leaks_from_a_failure_after_the_post(
+    client: Client,
+    harness_run: HarnessRun,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    reply: dict[str, Any],
+):
+    fix_client_order_id(monkeypatch)
+    serve_pair(http)
+    http.post(ORDERS_URL, **reply)
+    now = harness_run.clock.now()
+    signatures = {
+        signature(PAIR_READ_PATH, "GET", now),
+        signature(ORDERS_PATH, "POST", now, compact(BODY)),
+    }
+    planted = [segment for value in signatures for segment in signature_segments(value)]
+    keyed(client)
+
+    with leak_check(FAKE_API_KEY, PLANTED_PRIVATE_KEY, *planted) as check:
+        with pytest.raises(CryptoApiOrderSentError) as raised:
+            place(client)
+        check.inspect(raised.value)
+        check.inspect(vars(raised.value))
+
+    assert {call.request.headers["x-signature"] for call in http.calls} == signatures
+
+
+# The mapping itself
+
+
+def test_every_sent_kind_maps_to_a_subclass_of_itself():
+    kinds = {kind.__name__ for kind in SENT_KINDS}
+
+    assert kinds == {
+        "RequestRefusedError",
+        "RequestTimeoutError",
+        "ConnectionFailedError",
+        "UnexpectedResponseError",
+        "UnreadableFieldError",
+    }
+
+
+@pytest.mark.parametrize("error", [ValueError("synthetic"), GreenrobinStocksError("synthetic")])
+def test_an_exception_of_no_kind_maps_to_none(error: Exception):
+    assert sent_error(error, CLIENT_ORDER_ID) is None
+
+
+def test_the_subclass_order_puts_its_kind_before_the_sent_base():
+    assert CryptoApiOrderTimeoutError.__mro__[1:4] == (
+        RequestTimeoutError,
+        RequestTimeoutError.__mro__[1],
+        CryptoApiOrderSentError,
+    )
+    assert issubclass(CryptoApiOrderSentError, GreenrobinStocksError)

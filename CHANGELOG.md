@@ -178,6 +178,12 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `get_crypto_api_best_bid_ask` and `get_crypto_api_estimated_price`, returning
   `CryptoApiBidAsk` and `CryptoApiEstimatedPrice`; the quantity is sent exactly as given,
   and a bad symbol, quantity or side is refused before anything is sent.
+- Official Crypto Trading API crypto orders on both clients (#86): `order_crypto_api_market`,
+  `order_crypto_api_limit`, `order_crypto_api_stop_loss` and `order_crypto_api_stop_limit`,
+  returning `CryptoApiOrder`, by quantity or dollar amount; every quantity, amount and price
+  is sent as given or refused before anything is sent (`CryptoApiPairUnusableError` when the
+  pair's increments can't be used), the order is sent once, and a failure after sending
+  raises a `CryptoApiOrderSentError` naming the client order id.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,

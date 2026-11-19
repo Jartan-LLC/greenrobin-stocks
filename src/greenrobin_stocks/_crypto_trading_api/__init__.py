@@ -19,10 +19,13 @@ with the caller's API key and Ed25519 private key instead of the app session. It
 ``methods`` (the two mixins: ``set_crypto_api_keys``, ``save_crypto_api_keys`` and
 ``load_crypto_api_keys``), ``keys`` (the checked keys and the per-client holder the
 construction hook registers), ``keyfile`` (the private key file beside the session file),
-``signed``, ``errors``, ``read_models`` (the five read models) and ``reads`` (the
+``signed``, ``errors``, ``read_models`` (the five read models), ``reads`` (the
 two read mixins: the account, trading pairs, holdings, best bid and ask and estimated
-prices). ``SyncMethods`` and ``AsyncMethods`` here derive from the ``methods`` and
-``reads`` mixins in that order; at import, a member both define fails naming it.
+prices), ``order_models`` (the order and its configuration and fills), ``order_errors``
+(the unusable-pair error, and the exceptions raised once an order's POST has gone out)
+and ``order_calls`` (the two order mixins: placing, listing, reading and cancelling
+orders). ``SyncMethods`` and ``AsyncMethods`` here derive from the ``methods``, ``reads``
+and ``order_calls`` mixins in that order; at import, a member two define fails naming it.
 
 ``signed`` holds LI-002, the routines later scopes' reads and orders send through, in no
 ``__all__``: ``OFFICIAL_HOST``, ``signed_request`` and ``signed_pages``, each refusing
@@ -32,12 +35,28 @@ on a 401. ``reads`` holds LI-003 for the orders scope, also in no ``__all__``:
 """
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore, check_members
-from greenrobin_stocks._crypto_trading_api import methods, reads
+from greenrobin_stocks._crypto_trading_api import methods, order_calls, reads
 from greenrobin_stocks._crypto_trading_api.errors import (
     CryptoApiKeysMissingError,
     CryptoApiKeysRefusedError,
 )
 from greenrobin_stocks._crypto_trading_api.keys import CryptoTradingApiState
+from greenrobin_stocks._crypto_trading_api.order_errors import (
+    CryptoApiOrderConnectionFailedError,
+    CryptoApiOrderKeysRefusedError,
+    CryptoApiOrderRefusedError,
+    CryptoApiOrderRetryLaterError,
+    CryptoApiOrderSentError,
+    CryptoApiOrderTimeoutError,
+    CryptoApiOrderUnexpectedResponseError,
+    CryptoApiOrderUnreadableFieldError,
+    CryptoApiPairUnusableError,
+)
+from greenrobin_stocks._crypto_trading_api.order_models import (
+    CryptoApiOrder,
+    CryptoApiOrderConfig,
+    CryptoApiOrderExecution,
+)
 from greenrobin_stocks._crypto_trading_api.read_models import (
     CryptoApiAccount,
     CryptoApiBidAsk,
@@ -54,16 +73,30 @@ __all__ += [
     "CryptoApiHolding",
     "CryptoApiTradingPair",
 ]
+__all__ += [
+    "CryptoApiOrder",
+    "CryptoApiOrderConfig",
+    "CryptoApiOrderConnectionFailedError",
+    "CryptoApiOrderExecution",
+    "CryptoApiOrderKeysRefusedError",
+    "CryptoApiOrderRefusedError",
+    "CryptoApiOrderRetryLaterError",
+    "CryptoApiOrderSentError",
+    "CryptoApiOrderTimeoutError",
+    "CryptoApiOrderUnexpectedResponseError",
+    "CryptoApiOrderUnreadableFieldError",
+    "CryptoApiPairUnusableError",
+]
 
 # Added to both clients' docstrings, in slot order.
 CLIENT_DOC = ""
 
 
-class SyncMethods(methods.SyncMethods, reads.SyncMethods):
+class SyncMethods(methods.SyncMethods, reads.SyncMethods, order_calls.SyncMethods):
     """The official Crypto Trading API methods on ``Client``."""
 
 
-class AsyncMethods(methods.AsyncMethods, reads.AsyncMethods):
+class AsyncMethods(methods.AsyncMethods, reads.AsyncMethods, order_calls.AsyncMethods):
     """The official Crypto Trading API methods on ``AsyncClient``, as coroutines."""
 
 
@@ -76,5 +109,9 @@ def construct(state: ClientState) -> None:
     state.register(CryptoTradingApiState())
 
 
-check_members(SyncMethods, SyncCore, [methods.SyncMethods, reads.SyncMethods])
-check_members(AsyncMethods, AsyncCore, [methods.AsyncMethods, reads.AsyncMethods])
+check_members(
+    SyncMethods, SyncCore, [methods.SyncMethods, reads.SyncMethods, order_calls.SyncMethods]
+)
+check_members(
+    AsyncMethods, AsyncCore, [methods.AsyncMethods, reads.AsyncMethods, order_calls.AsyncMethods]
+)

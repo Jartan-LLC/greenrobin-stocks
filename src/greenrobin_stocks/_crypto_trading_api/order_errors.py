@@ -1,0 +1,239 @@
+"""The exceptions an official-API crypto order raises, and the mapping of failures after it is sent.
+
+Once an order's POST has gone out, the caller can't always tell whether Robinhood placed
+it, so every failure from then on carries the client order id the POST sent. Each kind the
+request path or the model base raises is raised as its subclass here: catchable as that
+kind, as on any request, and as ``CryptoApiOrderSentError``, with the kind's message and
+attributes kept and the id added.
+"""
+
+from collections.abc import Callable
+from typing import TypeAlias, overload
+
+from greenrobin_stocks._core import GreenrobinStocksError
+from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysRefusedError
+from greenrobin_stocks._models.base import UnreadableFieldError
+from greenrobin_stocks._request import (
+    ConnectionFailedError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    RetryLaterError,
+    UnexpectedResponseError,
+)
+
+
+class CryptoApiPairUnusableError(GreenrobinStocksError):
+    """The trading pair's increment an order needs is absent, zero or negative.
+
+    Raised by an official-API placement after the pair read and before anything else is
+    sent: without a usable increment, no value can be checked against it.
+
+    Attributes:
+        symbol: The pair's symbol, such as ``"DOGE-USD"``.
+        field: The pair's field that can't be used: ``"asset_increment"`` or
+            ``"quote_increment"``.
+    """
+
+    def __init__(self, symbol: str, field: str) -> None:
+        """Build the exception for the pair ``symbol`` and its unusable ``field``.
+
+        Args:
+            symbol: The pair's symbol.
+            field: The pair's field that can't be used.
+        """
+        self.symbol = symbol
+        self.field = field
+        super().__init__(
+            f"{symbol}'s {field} is absent, zero or negative, so the pair can't take this order"
+        )
+
+
+class CryptoApiOrderSentError(GreenrobinStocksError):
+    """An official-API crypto order's POST went out, then the call failed.
+
+    Robinhood may have placed the order. Before placing it again, look for
+    ``client_order_id`` among the orders ``get_all_crypto_api_orders()`` returns. Each
+    exception raised so is also the kind the request path or the model base gives the
+    failure, so ``except RequestTimeoutError`` catches a timeout as on any request.
+
+    Attributes:
+        client_order_id: The client order id the POST carried.
+    """
+
+    client_order_id: str
+
+
+def _keep_sent(error: CryptoApiOrderSentError, sent: Exception, client_order_id: str) -> None:
+    # The request path's kinds keep no reason attribute, so the kind's message and
+    # attributes are copied rather than rebuilt from its keywords.
+    Exception.__init__(error, f"{sent}; client order id {client_order_id}")
+    vars(error).update(vars(sent))
+    error.client_order_id = client_order_id
+
+
+class CryptoApiOrderRefusedError(RequestRefusedError, CryptoApiOrderSentError):
+    """Robinhood refused an official-API crypto order once it was sent.
+
+    A ``RequestRefusedError`` (a 4xx other than 401, a 5xx, or a redirect) carrying the
+    client order id; ``status`` and ``body`` hold Robinhood's answer.
+    """
+
+    def __init__(self, sent: RequestRefusedError, *, client_order_id: str) -> None:
+        """Build the exception from the refusal raised and the order's client order id.
+
+        Args:
+            sent: The refusal the request path raised.
+            client_order_id: The client order id the POST carried.
+        """
+        _keep_sent(self, sent, client_order_id)
+
+
+class CryptoApiOrderRetryLaterError(RetryLaterError, CryptoApiOrderSentError):
+    """Robinhood answered an official-API crypto order 429 or 503; it isn't sent again.
+
+    A ``RetryLaterError`` carrying the client order id; ``retry_after`` holds the wait asked.
+    """
+
+    def __init__(self, sent: RetryLaterError, *, client_order_id: str) -> None:
+        """Build the exception from the answer raised and the order's client order id.
+
+        Args:
+            sent: The ``RetryLaterError`` the request path raised.
+            client_order_id: The client order id the POST carried.
+        """
+        _keep_sent(self, sent, client_order_id)
+
+
+class CryptoApiOrderKeysRefusedError(CryptoApiKeysRefusedError, CryptoApiOrderSentError):
+    """Robinhood refused the keys or the signature of an official-API crypto order (401).
+
+    A ``CryptoApiKeysRefusedError`` carrying the client order id; nothing is sent again.
+    """
+
+    def __init__(self, sent: CryptoApiKeysRefusedError, *, client_order_id: str) -> None:
+        """Build the exception from the refusal raised and the order's client order id.
+
+        Args:
+            sent: The ``CryptoApiKeysRefusedError`` the signed request raised.
+            client_order_id: The client order id the POST carried.
+        """
+        _keep_sent(self, sent, client_order_id)
+
+
+class CryptoApiOrderTimeoutError(RequestTimeoutError, CryptoApiOrderSentError):
+    """An official-API crypto order's POST got no answer in time; it isn't sent again.
+
+    A ``RequestTimeoutError`` carrying the client order id.
+    """
+
+    def __init__(self, sent: RequestTimeoutError, *, client_order_id: str) -> None:
+        """Build the exception from the timeout raised and the order's client order id.
+
+        Args:
+            sent: The timeout the request path raised.
+            client_order_id: The client order id the POST carried.
+        """
+        _keep_sent(self, sent, client_order_id)
+
+
+class CryptoApiOrderConnectionFailedError(ConnectionFailedError, CryptoApiOrderSentError):
+    """An official-API crypto order's POST failed in transport; it isn't sent again.
+
+    A ``ConnectionFailedError`` carrying the client order id.
+    """
+
+    def __init__(self, sent: ConnectionFailedError, *, client_order_id: str) -> None:
+        """Build the exception from the failure raised and the order's client order id.
+
+        Args:
+            sent: The connection failure the request path raised.
+            client_order_id: The client order id the POST carried.
+        """
+        _keep_sent(self, sent, client_order_id)
+
+
+class CryptoApiOrderUnexpectedResponseError(UnexpectedResponseError, CryptoApiOrderSentError):
+    """Robinhood answered an official-API crypto order with a body that isn't JSON.
+
+    An ``UnexpectedResponseError`` carrying the client order id; ``status`` and ``body`` hold
+    the answer.
+    """
+
+    def __init__(self, sent: UnexpectedResponseError, *, client_order_id: str) -> None:
+        """Build the exception from the answer raised and the order's client order id.
+
+        Args:
+            sent: The ``UnexpectedResponseError`` the request path raised.
+            client_order_id: The client order id the POST carried.
+        """
+        _keep_sent(self, sent, client_order_id)
+
+
+class CryptoApiOrderUnreadableFieldError(UnreadableFieldError, CryptoApiOrderSentError):
+    """Robinhood's answer to an official-API crypto order can't be read as an order.
+
+    An ``UnreadableFieldError`` carrying the client order id: the answer isn't a JSON
+    object, or a field holds a value the model can't read.
+    """
+
+    def __init__(self, sent: UnreadableFieldError, *, client_order_id: str) -> None:
+        """Build the exception from the error raised and the order's client order id.
+
+        Args:
+            sent: The ``UnreadableFieldError`` reading the answer raised.
+            client_order_id: The client order id the POST carried.
+        """
+        _keep_sent(self, sent, client_order_id)
+
+
+# The kinds a POST or reading its answer raises, each with its subclass above.
+SentKind: TypeAlias = (
+    RequestRefusedError
+    | RequestTimeoutError
+    | ConnectionFailedError
+    | UnexpectedResponseError
+    | UnreadableFieldError
+)
+SENT_KINDS = (
+    RequestRefusedError,
+    RequestTimeoutError,
+    ConnectionFailedError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+)
+
+# Each kind and its subclass, the most specific kind first.
+_SUBCLASSES: tuple[tuple[type[Exception], Callable[..., CryptoApiOrderSentError]], ...] = (
+    (CryptoApiKeysRefusedError, CryptoApiOrderKeysRefusedError),
+    (RetryLaterError, CryptoApiOrderRetryLaterError),
+    (RequestRefusedError, CryptoApiOrderRefusedError),
+    (RequestTimeoutError, CryptoApiOrderTimeoutError),
+    (ConnectionFailedError, CryptoApiOrderConnectionFailedError),
+    (UnexpectedResponseError, CryptoApiOrderUnexpectedResponseError),
+    (UnreadableFieldError, CryptoApiOrderUnreadableFieldError),
+)
+
+
+@overload
+def sent_error(error: SentKind, client_order_id: str) -> CryptoApiOrderSentError: ...
+
+
+@overload
+def sent_error(error: Exception, client_order_id: str) -> CryptoApiOrderSentError | None: ...
+
+
+def sent_error(error: Exception, client_order_id: str) -> CryptoApiOrderSentError | None:
+    """Return the subclass of ``error``'s kind carrying ``client_order_id``, or ``None``.
+
+    Args:
+        error: An exception the order's POST, or reading its answer, raised.
+        client_order_id: The client order id the POST carried.
+
+    Returns:
+        The matching exported subclass, the most specific kind first; ``None`` for any
+        exception outside ``SENT_KINDS``.
+    """
+    for kind, subclass in _SUBCLASSES:
+        if isinstance(error, kind):
+            return subclass(error, client_order_id=client_order_id)
+    return None

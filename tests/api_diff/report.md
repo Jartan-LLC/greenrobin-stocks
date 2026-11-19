@@ -314,6 +314,18 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `CryptoApiEstimatedPrice`: model
 - `CryptoApiHolding`: model
 - `CryptoApiTradingPair`: model
+- `CryptoApiOrder`: model
+- `CryptoApiOrderConfig`: model
+- `CryptoApiOrderExecution`: model
+- `CryptoApiPairUnusableError`: exception
+- `CryptoApiOrderSentError`: exception
+- `CryptoApiOrderRefusedError`: exception
+- `CryptoApiOrderRetryLaterError`: exception
+- `CryptoApiOrderKeysRefusedError`: exception
+- `CryptoApiOrderTimeoutError`: exception
+- `CryptoApiOrderConnectionFailedError`: exception
+- `CryptoApiOrderUnexpectedResponseError`: exception
+- `CryptoApiOrderUnreadableFieldError`: exception
 
 ## Client
 
@@ -477,6 +489,10 @@ Each public method of `Client`, its constructor included.
 - `Client.order_buy_stop_loss(symbol: str, quantity: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_buy_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `Client.order_crypto(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, *, amount_in: str = 'quantity', limit_price: decimal.Decimal | str | int | None = None, time_in_force: str = 'gtc') -> CryptoOrder | None`
+- `Client.order_crypto_api_limit(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, limit_price: decimal.Decimal | str | int, *, amount_in: str = 'quantity') -> CryptoApiOrder`
+- `Client.order_crypto_api_market(symbol: str, quantity: decimal.Decimal | str | int, side: str) -> CryptoApiOrder`
+- `Client.order_crypto_api_stop_limit(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, amount_in: str = 'quantity', time_in_force: str = 'gtc') -> CryptoApiOrder`
+- `Client.order_crypto_api_stop_loss(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, stop_price: decimal.Decimal | str | int, *, amount_in: str = 'quantity', time_in_force: str = 'gtc') -> CryptoApiOrder`
 - `Client.order_option_credit_spread(symbol: str, quantity: decimal.Decimal | str | int, price: decimal.Decimal | str | int, *, spread: collections.abc.Iterable[collections.abc.Mapping[str, object]], account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
 - `Client.order_option_debit_spread(symbol: str, quantity: decimal.Decimal | str | int, price: decimal.Decimal | str | int, *, spread: collections.abc.Iterable[collections.abc.Mapping[str, object]], account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
 - `Client.order_option_spread(symbol: str, quantity: decimal.Decimal | str | int, direction: str, price: decimal.Decimal | str | int, *, spread: collections.abc.Iterable[collections.abc.Mapping[str, object]], account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
@@ -670,6 +686,10 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.order_buy_stop_loss(symbol: str, quantity: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_buy_trailing_stop(symbol: str, quantity: decimal.Decimal | str | int, trail_amount: decimal.Decimal | str | int, *, trail_type: str, account_number: str | None = None, time_in_force: str = 'gfd', market_hours: str = 'regular_hours') -> StockOrder`
 - `async AsyncClient.order_crypto(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, *, amount_in: str = 'quantity', limit_price: decimal.Decimal | str | int | None = None, time_in_force: str = 'gtc') -> CryptoOrder | None`
+- `async AsyncClient.order_crypto_api_limit(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, limit_price: decimal.Decimal | str | int, *, amount_in: str = 'quantity') -> CryptoApiOrder`
+- `async AsyncClient.order_crypto_api_market(symbol: str, quantity: decimal.Decimal | str | int, side: str) -> CryptoApiOrder`
+- `async AsyncClient.order_crypto_api_stop_limit(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, limit_price: decimal.Decimal | str | int, stop_price: decimal.Decimal | str | int, *, amount_in: str = 'quantity', time_in_force: str = 'gtc') -> CryptoApiOrder`
+- `async AsyncClient.order_crypto_api_stop_loss(symbol: str, quantity_or_price: decimal.Decimal | str | int, side: str, stop_price: decimal.Decimal | str | int, *, amount_in: str = 'quantity', time_in_force: str = 'gtc') -> CryptoApiOrder`
 - `async AsyncClient.order_option_credit_spread(symbol: str, quantity: decimal.Decimal | str | int, price: decimal.Decimal | str | int, *, spread: collections.abc.Iterable[collections.abc.Mapping[str, object]], account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
 - `async AsyncClient.order_option_debit_spread(symbol: str, quantity: decimal.Decimal | str | int, price: decimal.Decimal | str | int, *, spread: collections.abc.Iterable[collections.abc.Mapping[str, object]], account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`
 - `async AsyncClient.order_option_spread(symbol: str, quantity: decimal.Decimal | str | int, direction: str, price: decimal.Decimal | str | int, *, spread: collections.abc.Iterable[collections.abc.Mapping[str, object]], account_number: str | None = None, time_in_force: str = 'gfd') -> OptionOrder`

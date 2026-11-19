@@ -1,0 +1,251 @@
+"""The orders' public surface (ST-001 AC-001-1, AC-001-7, AC-001-8; the CONTRACT), as frozen.
+
+Every assertion is about this scope's methods, models and exceptions, or a subset check
+(R-37 item 3). The whole-surface test (``tests/client/test_surface.py``) also checks the
+methods against the convention and the clients' parity, with no edit.
+"""
+
+import importlib
+import inspect
+from decimal import Decimal
+
+import pytest
+
+import greenrobin_stocks
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    ConnectionFailedError,
+    CryptoApiKeysRefusedError,
+    CryptoApiOrder,
+    CryptoApiOrderConfig,
+    CryptoApiOrderConnectionFailedError,
+    CryptoApiOrderExecution,
+    CryptoApiOrderKeysRefusedError,
+    CryptoApiOrderRefusedError,
+    CryptoApiOrderRetryLaterError,
+    CryptoApiOrderSentError,
+    CryptoApiOrderTimeoutError,
+    CryptoApiOrderUnexpectedResponseError,
+    CryptoApiOrderUnreadableFieldError,
+    CryptoApiPairUnusableError,
+    GreenrobinStocksError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    RetryLaterError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+    _crypto_trading_api,
+)
+from greenrobin_stocks._core import REMOVED_NAMES
+from greenrobin_stocks._crypto_trading_api import order_calls
+from greenrobin_stocks._models.base import Model
+from tests.conftest import HttpMock
+from tests.convention import assert_follows_convention
+from tests.crypto_trading_api.test_orders_support import (
+    ORDERS_URL,
+    SYMBOL,
+    keyed,
+    order,
+    serve_pair,
+)
+
+pytestmark = pytest.mark.unit
+
+POSITIONAL = inspect.Parameter.POSITIONAL_OR_KEYWORD
+KEYWORD = inspect.Parameter.KEYWORD_ONLY
+EMPTY = inspect.Parameter.empty
+NUMBER = Decimal | str | int
+
+
+def positional(name: str, annotation: object) -> tuple[str, inspect._ParameterKind, object, object]:
+    return (name, POSITIONAL, EMPTY, annotation)
+
+
+def keyword(name: str, default: object) -> tuple[str, inspect._ParameterKind, object, object]:
+    return (name, KEYWORD, default, str)
+
+
+AMOUNT_IN = keyword("amount_in", "quantity")
+TIME_IN_FORCE = keyword("time_in_force", "gtc")
+
+# The CONTRACT's signatures: each parameter after self, and the return annotation.
+PLACEMENTS: dict[str, tuple[list[tuple[str, inspect._ParameterKind, object, object]], object]] = {
+    "order_crypto_api_market": (
+        [positional("symbol", str), positional("quantity", NUMBER), positional("side", str)],
+        CryptoApiOrder,
+    ),
+    "order_crypto_api_limit": (
+        [
+            positional("symbol", str),
+            positional("quantity_or_price", NUMBER),
+            positional("side", str),
+            positional("limit_price", NUMBER),
+            AMOUNT_IN,
+        ],
+        CryptoApiOrder,
+    ),
+    "order_crypto_api_stop_loss": (
+        [
+            positional("symbol", str),
+            positional("quantity_or_price", NUMBER),
+            positional("side", str),
+            positional("stop_price", NUMBER),
+            AMOUNT_IN,
+            TIME_IN_FORCE,
+        ],
+        CryptoApiOrder,
+    ),
+    "order_crypto_api_stop_limit": (
+        [
+            positional("symbol", str),
+            positional("quantity_or_price", NUMBER),
+            positional("side", str),
+            positional("limit_price", NUMBER),
+            positional("stop_price", NUMBER),
+            AMOUNT_IN,
+            TIME_IN_FORCE,
+        ],
+        CryptoApiOrder,
+    ),
+}
+METHODS = {**PLACEMENTS}
+MODELS = (CryptoApiOrder, CryptoApiOrderConfig, CryptoApiOrderExecution)
+# Each post-send subclass and the kind it also is.
+SENT_SUBCLASSES: dict[type[CryptoApiOrderSentError], type[Exception]] = {
+    CryptoApiOrderRefusedError: RequestRefusedError,
+    CryptoApiOrderRetryLaterError: RetryLaterError,
+    CryptoApiOrderKeysRefusedError: CryptoApiKeysRefusedError,
+    CryptoApiOrderTimeoutError: RequestTimeoutError,
+    CryptoApiOrderConnectionFailedError: ConnectionFailedError,
+    CryptoApiOrderUnexpectedResponseError: UnexpectedResponseError,
+    CryptoApiOrderUnreadableFieldError: UnreadableFieldError,
+}
+EXCEPTIONS = (CryptoApiPairUnusableError, CryptoApiOrderSentError, *SENT_SUBCLASSES)
+CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
+
+
+def parameters(method: object) -> list[tuple[str, inspect._ParameterKind, object, object]]:
+    signature = inspect.signature(method, eval_str=True)  # pyright: ignore[reportArgumentType]
+    return [(p.name, p.kind, p.default, p.annotation) for p in signature.parameters.values()]
+
+
+# AC-001-1, AC-001-8: the signatures, on both clients
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_each_method_has_the_contract_signature(cls: type[Client] | type[AsyncClient], name: str):
+    expected, returns = METHODS[name]
+    method = getattr(cls, name)
+
+    assert parameters(method) == [("self", POSITIONAL, EMPTY, EMPTY), *expected]
+    assert inspect.signature(method, eval_str=True).return_annotation == returns
+
+
+@pytest.mark.parametrize("name", METHODS)
+def test_each_async_method_is_a_coroutine_with_the_same_parameters(name: str):
+    sync, coroutine = getattr(Client, name), getattr(AsyncClient, name)
+
+    assert not inspect.iscoroutinefunction(sync)
+    assert inspect.iscoroutinefunction(coroutine)
+    assert parameters(coroutine) == parameters(sync)
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_each_method_follows_the_convention(cls: type[Client] | type[AsyncClient], name: str):
+    assert_follows_convention(getattr(cls, name))
+
+
+def test_a_client_never_logged_in_places_with_keys(logged_out_client: Client, http: HttpMock):
+    serve_pair(http)
+    http.post(ORDERS_URL, status=201, json=order())
+
+    placed = keyed(logged_out_client).order_crypto_api_limit(SYMBOL, "100", "buy", "0.123400")
+
+    assert isinstance(placed, CryptoApiOrder)
+
+
+def test_the_slot_composes_the_order_mixins():
+    for composed, mixin in (
+        (_crypto_trading_api.SyncMethods, order_calls.SyncMethods),
+        (_crypto_trading_api.AsyncMethods, order_calls.AsyncMethods),
+    ):
+        assert issubclass(composed, mixin)
+        for name in METHODS:
+            assert getattr(composed, name) is vars(mixin)[name]
+
+
+# AC-001-8: the models and exceptions, exported
+
+
+@pytest.mark.parametrize("cls", [*MODELS, *EXCEPTIONS], ids=lambda c: c.__name__)
+def test_each_class_is_exported_from_the_package_through_the_slot(cls: type[object]):
+    name = cls.__name__
+
+    assert name in greenrobin_stocks.__all__
+    assert name in _crypto_trading_api.__all__
+    assert getattr(greenrobin_stocks, name) is cls
+
+
+@pytest.mark.parametrize("model", MODELS, ids=lambda m: m.__name__)
+def test_each_model_is_on_the_model_base(model: type[object]):
+    assert issubclass(model, Model)
+
+
+@pytest.mark.parametrize("error", EXCEPTIONS, ids=lambda e: e.__name__)
+def test_each_exception_is_on_the_library_base(error: type[Exception]):
+    assert issubclass(error, GreenrobinStocksError)
+
+
+@pytest.mark.parametrize(("subclass", "kind"), SENT_SUBCLASSES.items(), ids=lambda c: c.__name__)
+def test_each_post_send_exception_is_its_kind_and_the_sent_error(
+    subclass: type[CryptoApiOrderSentError], kind: type[Exception]
+):
+    assert issubclass(subclass, kind)
+    assert issubclass(subclass, CryptoApiOrderSentError)
+    assert CryptoApiOrderSentError.__annotations__ == {"client_order_id": str}
+
+
+@pytest.mark.parametrize("module", ["order_models", "order_errors", "order_calls"])
+def test_no_module_level_name_of_the_orders_is_a_removed_name(module: str):
+    full = f"{_crypto_trading_api.__name__}.{module}"
+    namespace = vars(importlib.import_module(full))
+    defined = {
+        name
+        for name, value in namespace.items()
+        if getattr(value, "__module__", full) == full and not name.startswith("__")
+    }
+
+    assert defined
+    assert defined.isdisjoint(REMOVED_NAMES)
+    names = {*METHODS, *(c.__name__ for c in (*MODELS, *EXCEPTIONS))}
+    assert names.isdisjoint(REMOVED_NAMES)
+
+
+# AC-001-7: what each placement's docstring tells a caller
+
+PLACEMENT_STATEMENTS = (
+    "POST",
+    "once",
+    "never rounded",
+    "asset_increment",
+    "client_order_id",
+    "get_all_crypto_api_orders()",
+    "before placing the order again",
+)
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", PLACEMENTS)
+def test_each_placement_docstring_says_the_requests_rounding_increments_and_recovery(
+    cls: type[Client] | type[AsyncClient], name: str
+):
+    doc = " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
+
+    for statement in PLACEMENT_STATEMENTS:
+        assert statement in doc, statement
+    assert doc.index("pair") < doc.index("POST")
+    if name != "order_crypto_api_market":
+        assert "quote_increment" in doc

@@ -1,7 +1,8 @@
 """Read cases and never-call entries of the official Crypto Trading API slot (CAP-020, #86).
 
 ``set_crypto_api_keys`` and ``save_crypto_api_keys`` are never called: they set or store
-the official API's credentials, the session kind. Every case first loads the owner's key
+the official API's credentials, the session kind. The four official-API placements are never
+called either: they place orders, the order kind. Every case first loads the owner's key
 file from its default place, beside the stored session; how that load ends sets the case's
 mode for the call:
 
@@ -149,4 +150,8 @@ CASES: tuple[ReadCase, ...] = (
 NEVER_CALL: tuple[NeverCall, ...] = (
     NeverCall("set_crypto_api_keys", Kind.SESSION),
     NeverCall("save_crypto_api_keys", Kind.SESSION),
+    NeverCall("order_crypto_api_market", Kind.ORDER),
+    NeverCall("order_crypto_api_limit", Kind.ORDER),
+    NeverCall("order_crypto_api_stop_loss", Kind.ORDER),
+    NeverCall("order_crypto_api_stop_limit", Kind.ORDER),
 )

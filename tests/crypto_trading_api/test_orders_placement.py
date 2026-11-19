@@ -1,0 +1,229 @@
+"""Exact placement requests (ST-001 AC-001-2, AC-001-2b, AC-001-3; SD-3, SD-5) on both clients.
+
+Each branch (kind, amount form and side) sends exactly two requests: the signed GET of the
+pair, then one signed POST to the v1 orders path, whose body is checked byte for byte. Every
+price is below $1 on DOGE-USD's six-place price increment.
+"""
+
+import json
+import uuid
+from collections.abc import Callable
+from typing import Any
+
+import httpx2
+import pytest
+
+from greenrobin_stocks import AsyncClient, Client, CryptoApiOrder
+from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
+from tests.conftest import HttpMock
+from tests.crypto_trading_api.support import build_keyed_client, finish
+from tests.crypto_trading_api.test_orders_support import (
+    CLIENT_ORDER_ID,
+    ORDERS_URL,
+    PAIR_READ_PATH,
+    SYMBOL,
+    assert_signed_request,
+    compact,
+    doge_pair,
+    fix_client_order_id,
+    keyed,
+    order,
+    page,
+    raw_path,
+    serve_pair,
+)
+from tests.harness import FakeClock, HarnessRun
+
+pytestmark = pytest.mark.unit
+
+Place = Callable[[Client], CryptoApiOrder]
+
+
+def market(side: str) -> tuple[Place, str, dict[str, Any]]:
+    return (
+        lambda c: c.order_crypto_api_market(" doge-usd ", "100", side),
+        "market",
+        {"asset_quantity": "100"},
+    )
+
+
+def limit(side: str, form: str) -> tuple[Place, str, dict[str, Any]]:
+    if form == "quantity":
+        return (
+            lambda c: c.order_crypto_api_limit(" doge-usd ", "100", side, "0.123400"),
+            "limit",
+            {"asset_quantity": "100", "limit_price": "0.123400"},
+        )
+    return (
+        lambda c: c.order_crypto_api_limit(
+            " doge-usd ", "12.340000", side, "0.123400", amount_in="price"
+        ),
+        "limit",
+        {"quote_amount": "12.340000", "limit_price": "0.123400"},
+    )
+
+
+def stop_loss(side: str, form: str) -> tuple[Place, str, dict[str, Any]]:
+    if form == "quantity":
+        return (
+            lambda c: c.order_crypto_api_stop_loss(" doge-usd ", 100, side, "0.120000"),
+            "stop_loss",
+            {"asset_quantity": "100", "stop_price": "0.120000", "time_in_force": "gtc"},
+        )
+    return (
+        lambda c: c.order_crypto_api_stop_loss(
+            " doge-usd ", "12.340000", side, "0.120000", amount_in="price", time_in_force="gfd"
+        ),
+        "stop_loss",
+        {"quote_amount": "12.340000", "stop_price": "0.120000", "time_in_force": "gfd"},
+    )
+
+
+def stop_limit(side: str, form: str) -> tuple[Place, str, dict[str, Any]]:
+    if form == "quantity":
+        return (
+            lambda c: c.order_crypto_api_stop_limit(
+                " doge-usd ", "100", side, "0.123400", "0.120000", time_in_force="gfw"
+            ),
+            "stop_limit",
+            {
+                "asset_quantity": "100",
+                "limit_price": "0.123400",
+                "stop_price": "0.120000",
+                "time_in_force": "gfw",
+            },
+        )
+    return (
+        lambda c: c.order_crypto_api_stop_limit(
+            " doge-usd ", "12.340000", side, "0.123400", "0.120000", amount_in="price"
+        ),
+        "stop_limit",
+        {
+            "quote_amount": "12.340000",
+            "limit_price": "0.123400",
+            "stop_price": "0.120000",
+            "time_in_force": "gtc",
+        },
+    )
+
+
+SIDES = ("buy", "sell")
+FORMS = ("quantity", "price")
+BRANCHES = [pytest.param(market(side), id=f"market-{side}") for side in SIDES] + [
+    pytest.param(build(side, form), id=f"{build.__name__}-{form}-{side}")
+    for build in (limit, stop_loss, stop_limit)
+    for form in FORMS
+    for side in SIDES
+]
+
+
+# AC-001-2: the fourteen branches, each exactly the pair GET and one POST
+
+
+def test_the_record_allows_fourteen_branches():
+    assert len(BRANCHES) == 14
+
+
+@pytest.mark.parametrize("branch", BRANCHES)
+def test_each_branch_sends_the_pair_read_then_one_exact_signed_post(
+    client: Client,
+    harness_run: HarnessRun,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    branch: tuple[Place, str, dict[str, Any]],
+):
+    place, order_type, config = branch
+    fix_client_order_id(monkeypatch)
+    serve_pair(http)
+    http.post(ORDERS_URL, status=201, json=order(type=order_type))
+
+    placed = place(keyed(client))
+
+    pair_read, post = (call.request for call in http.calls)
+    assert (pair_read.method, raw_path(pair_read), pair_read.content) == (
+        "GET",
+        PAIR_READ_PATH,
+        b"",
+    )
+    side = json.loads(post.content)["side"]
+    body = {
+        "symbol": SYMBOL,
+        "client_order_id": CLIENT_ORDER_ID,
+        "side": side,
+        "type": order_type,
+        f"{order_type}_order_config": config,
+    }
+    assert (post.method, raw_path(post), post.content) == ("POST", ORDERS_PATH, compact(body))
+    assert side in SIDES
+    for request in (pair_read, post):
+        assert_signed_request(request, harness_run.clock.now())
+    assert isinstance(placed, CryptoApiOrder)
+    assert placed.client_order_id == CLIENT_ORDER_ID
+
+
+# AC-001-2b: a dollar amount goes in quote_amount, and no quantity is computed
+
+
+DOLLAR_AMOUNTS: list[Place] = [
+    lambda c: c.order_crypto_api_limit(SYMBOL, "12.340000", "buy", "0.123400", amount_in="price"),
+    lambda c: c.order_crypto_api_stop_loss(
+        SYMBOL, "12.340000", "buy", "0.120000", amount_in="price"
+    ),
+    lambda c: c.order_crypto_api_stop_limit(
+        SYMBOL, "12.340000", "buy", "0.123400", "0.120000", amount_in="price"
+    ),
+]
+
+
+@pytest.mark.parametrize("place", DOLLAR_AMOUNTS, ids=["limit", "stop_loss", "stop_limit"])
+def test_a_dollar_amount_is_sent_as_given_and_no_quantity_is_computed(
+    client: Client, http: HttpMock, place: Place
+):
+    serve_pair(http)
+    http.post(ORDERS_URL, status=201, json=order())
+
+    place(keyed(client))
+
+    body = json.loads(http.calls[-1].request.content)
+    (config,) = [value for key, value in body.items() if key.endswith("_order_config")]
+    assert config["quote_amount"] == "12.340000"
+    assert "asset_quantity" not in config
+
+
+# AC-001-3: a fresh client order id per placement, echoed on the order returned
+
+
+def echoing(request: httpx2.Request) -> httpx2.Response:
+    if request.method == "GET":
+        return httpx2.Response(200, json=page([doge_pair()]))
+    sent = json.loads(request.content)
+    return httpx2.Response(201, json=order(client_order_id=sent["client_order_id"]))
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+def test_two_placements_carry_two_fresh_uuid4_ids_each_echoed_on_its_order(
+    cls: type[Client] | type[AsyncClient],
+):
+    sent: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        if request.method == "POST":
+            sent.append(json.loads(request.content)["client_order_id"])
+        return echoing(request)
+
+    client = build_keyed_client(cls, handler=handler, clock=FakeClock())
+    try:
+        placed = [
+            finish(client.order_crypto_api_limit(SYMBOL, "100", "buy", "0.123400"))
+            for _ in range(2)
+        ]
+    finally:
+        finish(client.close())
+
+    assert len(sent) == 2
+    assert sent[0] != sent[1]
+    for value, order_placed in zip(sent, placed, strict=True):
+        assert uuid.UUID(value).version == 4
+        assert str(uuid.UUID(value)) == value
+        assert isinstance(order_placed, CryptoApiOrder)
+        assert order_placed.client_order_id == value
