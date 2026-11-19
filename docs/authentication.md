@@ -117,9 +117,11 @@ request with it: when Robinhood accepts the token, the client is logged in from 
 session (`LoginKind.STORED_SESSION`), with no approval and nothing asked on the terminal. So
 an unattended job logs in without anyone approving it, once a person has logged in once.
 
-When Robinhood answers that request 401, the token is no longer valid, and the login goes on
-to a full login with your username and password, reusing the file's device token; its write
-replaces the file. A file that isn't a usable session (not JSON, no token type, or neither token) is logged
+When Robinhood answers that request 401, or the file holds no access token, the login first
+refreshes the stored session, as
+[Refreshing a stored session at login](#refreshing-a-stored-session-at-login) describes. Only
+when the refresh fails does it go on to a full login with your username and password, reusing
+the file's device token; its write replaces the file. A file that isn't a usable session (not JSON, no token type, or neither token) is logged
 at INFO without its content, and the login goes on to a full login. When the request fails in
 another way, such as a timeout, the login raises that exception and keeps the file, so a
 passing failure doesn't stop a job at a password prompt.

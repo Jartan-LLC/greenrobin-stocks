@@ -102,8 +102,9 @@ class SyncMethods(SyncCore):
         The client first ends its current login. With ``store_session`` on, a session
         file holding an access token is checked with one request: when Robinhood accepts
         the token, the client is logged in from the stored session, with no approval and
-        no prompt; when it answers 401, or the file holds no access token, the file's
-        device token is kept for a full login. A full login posts the credentials. When
+        no prompt. When it answers 401, or the file holds no access token, the stored
+        session is refreshed first, and a full login with the file's device token follows
+        only when the refresh fails. A full login posts the credentials. When
         Robinhood asks to verify the login, approve it in the Robinhood app; when no approval comes within 120 seconds, or with ``force_sms``, the login
         asks on the terminal for the code Robinhood sends by SMS. Once the login
         succeeds, the client is logged in, and with ``store_session`` on its session is
@@ -229,8 +230,9 @@ class AsyncMethods(AsyncCore):
         The client first ends its current login. With ``store_session`` on, a session
         file holding an access token is checked with one request: when Robinhood accepts
         the token, the client is logged in from the stored session, with no approval and
-        no prompt; when it answers 401, or the file holds no access token, the file's
-        device token is kept for a full login. A full login posts the credentials. When
+        no prompt. When it answers 401, or the file holds no access token, the stored
+        session is refreshed first, and a full login with the file's device token follows
+        only when the refresh fails. A full login posts the credentials. When
         Robinhood asks to verify the login, approve it in the Robinhood app; when no approval comes within 120 seconds, or with ``force_sms``, the login
         asks on the terminal for the code Robinhood sends by SMS. Once the login
         succeeds, the client is logged in, and with ``store_session`` on its session is
