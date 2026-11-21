@@ -255,7 +255,8 @@ def converted_field(convert: Callable[[Any], _T]) -> _T | None:
     a field missing, ``null`` or ``""`` reads ``None`` without calling it, and a value it
     can't read raises ``UnreadableFieldError`` naming the field
     (``expected a value <callable> accepts``), without the value or the callable's own
-    error.
+    error. A bug in the callable, such as an ``AttributeError``, is reported the same way,
+    so test the callable on its own.
 
     Example:
         >>> from fractions import Fraction
