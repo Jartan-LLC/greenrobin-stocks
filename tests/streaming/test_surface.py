@@ -175,7 +175,7 @@ def test_no_module_level_name_under_the_slot_is_a_removed_name(module: str):
 
 
 DOC_STATEMENTS = (
-    "There is no limit on how many symbols one subscription takes.",
+    "The library sets no limit on how many symbols one subscription takes",
     "TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.",
     "ValueError: A symbol is empty after trimming, or the set is empty; nothing is",
     "UnknownQuoteSymbolsError: Robinhood doesn't know one or more of the symbols;",
