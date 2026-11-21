@@ -202,6 +202,21 @@ def test_a_silent_stream_raises_the_timeout_after_150_seconds_on_the_fake_clock(
     assert_closed_and_never_reopened(subscriber)
 
 
+def test_a_caller_away_past_the_bound_gets_what_arrived_meanwhile_not_the_timeout(
+    subscriber: Subscriber,
+):
+    # GIVEN an update that arrived while the caller spent longer than the bound elsewhere
+    opened(subscriber, messages.feed_data(messages.quote("AAPL", bidPrice=1)))
+    subscriber.clock.sleep(SILENT + 50)
+
+    # WHEN the caller asks for the next update
+    (update,) = subscriber.take(1)
+
+    # THEN it gets the update, and the stream stays open
+    assert update.symbol == "AAPL"
+    assert subscriber.stream.client_close is None
+
+
 def test_the_client_sends_keepalive_every_30_seconds_since_its_last_send(subscriber: Subscriber):
     # GIVEN server messages every 20 s, which don't reset the client's own keepalive
     opened(subscriber)

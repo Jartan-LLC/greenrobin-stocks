@@ -69,9 +69,14 @@ class _Feed:
 def _wait(feed: _Feed) -> Routine[Received | None]:
     """Wait for the next message until the first of the feed's two deadlines.
 
+    Once the silent-stream bound has passed, the wait still takes a message that arrived
+    while the caller was away between waits, so the bound counts only time in which
+    nothing arrived.
+
     Returns:
         The message, ``Quiet.SILENT`` or ``Quiet.STOPPED``; ``None`` once the silent-stream
-        bound has passed, after sending a ``KEEPALIVE`` each time one is due.
+        bound has passed with no message, after sending a ``KEEPALIVE`` each time one is
+        due.
 
     Raises:
         QuoteStreamEndedError: Robinhood closed the connection, or it was lost.
@@ -80,9 +85,7 @@ def _wait(feed: _Feed) -> Routine[Received | None]:
     now = clock.now()
     silent_due = feed.last_received + protocol.SILENT_SECONDS
     keepalive_due = feed.last_sent + protocol.KEEPALIVE_EVERY
-    if now >= silent_due:
-        return None
-    if now >= keepalive_due:
+    if keepalive_due <= now < silent_due:
         # A failed send means the connection ended; the next wait raises how.
         yield from sent(connection, protocol.keepalive_message())
         feed.last_sent = now
@@ -90,11 +93,15 @@ def _wait(feed: _Feed) -> Routine[Received | None]:
     closed: WebSocketDisconnect | None = None
     lost: WebSocketNetworkError | None = None
     try:
-        return (yield from receive_message(connection, min(silent_due, keepalive_due) - now))
+        received = yield from receive_message(
+            connection, max(min(silent_due, keepalive_due) - now, 0.0)
+        )
     except WebSocketDisconnect as exc:
         closed = exc
     except WebSocketNetworkError as exc:
         lost = exc
+    else:
+        return None if now >= silent_due and received is Quiet.SILENT else received
     # Raised after the handlers: Robinhood's close reason stays out of the chain.
     if closed is not None:
         raise protocol.disconnected(closed, feed.subscription.secrets)

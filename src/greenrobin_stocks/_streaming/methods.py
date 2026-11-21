@@ -25,13 +25,15 @@ class SyncMethods(SyncCore):
         nothing is merged from an earlier update.
 
         A quiet market isn't an error: Robinhood's stream sends a keepalive when it has
-        nothing else, and the library sends its own every 30 seconds. The loop ends
-        normally only after the caller stops the stream; every other end raises from it:
-        ``QuoteStreamEndedError`` when Robinhood ends the stream, refuses a message or sends
-        one the library can't read, when the connection is lost, or when the session ends
-        it; ``QuoteStreamTimeoutError`` when no message of any kind arrives for 150
-        seconds; ``UnreadableFieldError`` for an update whose field can't be read. The
-        connection is closed before any of them is raised.
+        nothing else, and the library sends its own every 30 seconds while the loop waits
+        for the next update. It sends nothing while the caller's code runs between updates,
+        so a loop that spends a minute or more on one update may find that Robinhood ended
+        the stream. The loop ends normally only after the caller stops the stream; every
+        other end raises from it: ``QuoteStreamEndedError`` when Robinhood ends the stream,
+        refuses a message or sends one the library can't read, when the connection is
+        lost, or when the session ends it; ``QuoteStreamTimeoutError`` when no message of
+        any kind arrives for 150 seconds; ``UnreadableFieldError`` for an update whose
+        field can't be read. The connection is closed before any of them is raised.
 
         Stop the stream with ``close()``, from any thread, or by leaving the ``with`` block
         that holds it, also when the block raises: the loop then ends with no exception and
@@ -80,10 +82,11 @@ class AsyncMethods(AsyncCore):
         the close) is awaited, so other tasks keep running. There is no limit on how many
         symbols one subscription takes. Each update holds only what its message carries.
 
-        A quiet market isn't an error. Every end but a stop raises as on ``Client``:
-        ``QuoteStreamEndedError`` when the stream ends, ``QuoteStreamTimeoutError`` when no
-        message of any kind arrives for 150 seconds, ``UnreadableFieldError`` for an update
-        whose field can't be read. Stop the stream with ``aclose()``, from any task, or by
+        A quiet market isn't an error. As on ``Client``, the library sends its keepalive
+        only while the loop waits for the next update. Every end but a stop raises as on
+        ``Client``: ``QuoteStreamEndedError`` when the stream ends,
+        ``QuoteStreamTimeoutError`` when no message of any kind arrives for 150 seconds,
+        ``UnreadableFieldError`` for an update whose field can't be read. Stop the stream with ``aclose()``, from any task, or by
         leaving the ``async with`` block that holds it; cancelling the task awaiting the
         next update closes the connection, and the cancellation propagates. An ``async
         for`` loop left early doesn't close the stream: await ``aclose()``, or use
