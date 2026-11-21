@@ -1,6 +1,6 @@
 # API changes from 3.4.16 to 4.0.0
 
-Every public-API change from greenrobin-stocks 3.4.16 to 4.0.0, for the owner's review: what became of each name 3.4.16 exported, then the whole 4.0.0 surface, with every `Client` and `AsyncClient` method's signature. `make check` compares this page with the package, so it stays in step with the code.
+Every public-API change from greenrobin-stocks 3.4.16 to 4.0.0: what became of each name 3.4.16 exported, then the whole 4.0.0 surface, with every `Client` and `AsyncClient` method's signature.
 
 ## 3.4.16 names
 
