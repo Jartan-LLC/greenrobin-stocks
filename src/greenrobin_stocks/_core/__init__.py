@@ -36,6 +36,7 @@ from greenrobin_stocks._core.client import (
 )
 from greenrobin_stocks._core.clock import Clock, SystemClock
 from greenrobin_stocks._core.connection import (
+    SWITCHING_PROTOCOLS,
     AsyncConnection,
     Connection,
     Quiet,
@@ -81,6 +82,7 @@ __all__ = [
     "DEFAULT_HEADERS",
     "OMITTED",
     "REMOVED_NAMES",
+    "SWITCHING_PROTOCOLS",
     "AsyncConnection",
     "AsyncCore",
     "BlockingEffect",

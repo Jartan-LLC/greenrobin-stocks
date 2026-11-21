@@ -30,6 +30,8 @@ from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._request import recordfilter as recordfilter
 
 # The routines an area's methods send through, imported from here; not exported.
+from greenrobin_stocks._request.attempt import attempt_with as attempt_with
+from greenrobin_stocks._request.attempt import build_request as build_request
 from greenrobin_stocks._request.entries import read_document as read_document
 from greenrobin_stocks._request.entries import request as request
 from greenrobin_stocks._request.errors import (
@@ -44,6 +46,7 @@ from greenrobin_stocks._request.errors import (
 )
 from greenrobin_stocks._request.hooks import NO_SESSION_HOOK as NO_SESSION_HOOK
 from greenrobin_stocks._request.hooks import SessionHook as SessionHook
+from greenrobin_stocks._request.judge import response_body as response_body
 
 # Not exported: ``paginate``; and ``is_robinhood_url`` with ``parsed_url``, or
 # ``is_robinhood_link`` for a URL as text, which areas use to check a caller's URL before
@@ -59,6 +62,7 @@ from greenrobin_stocks._request.settings import TIMEOUT_DOC as TIMEOUT_DOC
 from greenrobin_stocks._request.settings import RequestSettings as RequestSettings
 from greenrobin_stocks._request.settings import construct as construct
 from greenrobin_stocks._request.settings import install_session_hook as install_session_hook
+from greenrobin_stocks._request.settings import request_timeout as request_timeout
 
 # A URL builder for the areas to share, imported from here; not exported.
 from greenrobin_stocks._request.urls import user_profile_url as user_profile_url

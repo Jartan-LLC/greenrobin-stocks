@@ -4,22 +4,17 @@
 once the one ``FEED_SUBSCRIPTION`` is sent; no reply to it is awaited. Nothing is sent for
 a bad or empty set, and nothing is opened for an unknown symbol.
 
-``upgrade`` applies the request path's policy to ``open_connection``, as
-``_request.attempt.attempt`` applies it to a send: per pass the session hook, the request
-built by ``build_request`` (package headers, the library's ``User-Agent``, the client's
-bound), then on a 401 the hook's 401 call and one more pass, on a 429 or 503 the GET retry
-policy, and the request path's failure classes for any other answer or failure. Its records
-are the request path's: one DEBUG per upgrade with the redacted URL and the status or the
-failure's kind, one INFO before a resend or a retry. Nothing here logs a token, a header or
-a message body.
+``upgrade`` runs ``open_connection`` through the request path's ``attempt_with``, so the
+upgrade gets every request's policy, failure classes and records: the session hook, the
+request built by ``build_request`` (package headers, the library's ``User-Agent``, the
+client's bound), the 401 resend and the GET retry policy for a 429 or 503. Nothing here logs
+a token, a header or a message body.
 
 From the upgrade on, every failure closes the connection before it is raised.
 """
 
 import dataclasses
-import logging
 import uuid
-from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final, TypeVar, cast
 
@@ -36,7 +31,6 @@ from greenrobin_stocks._core import (
     open_connection,
     receive_message,
     send_message,
-    wait,
 )
 from greenrobin_stocks._market_data import (
     IncompleteResponseError,
@@ -46,46 +40,25 @@ from greenrobin_stocks._market_data import (
 )
 from greenrobin_stocks._request import (
     ConnectionFailedError,
-    RequestFailedError,
     RequestRefusedError,
     RequestSettings,
     RequestTimeoutError,
-    RetryLaterError,
     UnexpectedResponseError,
-    request,
-)
-from greenrobin_stocks._request.attempt import (
-    RESENDING,
-    RETRY_STATUSES,
-    RETRYING,
-    SEND_FAILED,
-    SENT,
-    UNAUTHORIZED,
+    attempt_with,
     build_request,
+    request,
+    request_timeout,
+    response_body,
 )
-from greenrobin_stocks._request.judge import response_body
-from greenrobin_stocks._request.redaction import redacted_url
-from greenrobin_stocks._request.retry import retry_after_seconds, retry_wait
-from greenrobin_stocks._request.settings import request_timeout
 from greenrobin_stocks._streaming import protocol
 from greenrobin_stocks._streaming.errors import UnknownQuoteSymbolsError
 from greenrobin_stocks._streaming.protocol import Kind
-
-logger = logging.getLogger(__name__)
 
 _T = TypeVar("_T")
 
 EMPTY_SET: Final = "stream_quotes needs at least one symbol; the set is empty"
 NOT_SWITCHED: Final = "the server didn't switch to a WebSocket"
 NO_HANDSHAKE: Final = "the stream didn't open within the read bound"
-SWITCHING_PROTOCOLS: Final = 101
-
-# First match wins: a timeout is also a transport error.
-_FAILURES: tuple[tuple[type[Exception], type[RequestFailedError]], ...] = (
-    (httpx2.TimeoutException, RequestTimeoutError),
-    (httpx2.TransportError, ConnectionFailedError),
-)
-_MAPPED: tuple[type[Exception], ...] = tuple(raised for raised, _ in _FAILURES)
 
 
 @dataclass(frozen=True)
@@ -133,25 +106,6 @@ def read_stream_token(state: ClientState) -> Routine[str]:
     return answer
 
 
-def _open(
-    built: httpx2.Request, subprotocols: Sequence[str]
-) -> Routine[Connection | httpx2.Response]:
-    """Open the connection, mapping an httpx2 failure as ``send_attempt`` does, unchained."""
-    failure: type[RequestFailedError] = RequestFailedError
-    detail = ""
-    try:
-        return (yield from open_connection(built, subprotocols))
-    except _MAPPED as exc:
-        failure = next(kind for raised, kind in _FAILURES if isinstance(exc, raised))
-        detail = type(exc).__name__
-    # The kind phrase the exception's message starts with, as the request path logs it.
-    kind = failure._phrase.lower()  # pyright: ignore[reportPrivateUsage]
-    logger.debug(SEND_FAILED, "GET", redacted_url(protocol.STREAM_URL), kind)
-    # Raised after the handler, so it chains neither httpx2's exception nor its request,
-    # whose headers hold the access token.
-    raise failure(method="GET", url=protocol.STREAM_URL, detail=detail)
-
-
 def upgrade(state: ClientState) -> Routine[tuple[Connection, str]]:
     """Open the stream's WebSocket at its fixed address, under the request path's policy.
 
@@ -162,61 +116,30 @@ def upgrade(state: ClientState) -> Routine[tuple[Connection, str]]:
         RequestRefusedError: A status outside 200 to 299 other than a 429 or 503 retried,
             a second 401 included.
         RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
-        UnexpectedResponseError: A success status other than 101.
+        UnexpectedResponseError: A success status other than 101, or an answer httpx2
+            couldn't decode.
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport failure.
     """
     url = protocol.STREAM_URL
-    settings = state.get(RequestSettings)
-    hook = settings.session_hook
-    retries, waited, resent, sends = 0, 0.0, False, 0
-    while True:
-        yield from hook.before_request(state)
-        built = build_request(state, "GET", url, params=None, json=None, data=None)
-        access_token = _access_token(built)
-        answer = yield from _open(built, (protocol.BEARER, access_token))
-        sends += 1
-        if not isinstance(answer, httpx2.Response):
-            logger.debug(SENT, "GET", redacted_url(url), SWITCHING_PROTOCOLS)
-            return answer, access_token
-        status = answer.status_code
-        logger.debug(SENT, "GET", redacted_url(url), status)
-        if status == UNAUTHORIZED and not resent:
-            yield from hook.after_unauthorized(state, built)
-            resent = True
-            logger.info(RESENDING, "GET", redacted_url(url))
-            continue
-        if status in RETRY_STATUSES:
-            asked = retry_after_seconds(
-                next(iter(answer.headers.get_list("Retry-After")), None), now=state.clock.now()
-            )
-            pause = retry_wait(
-                method="GET",
-                retries=retries,
-                waited=waited,
-                asked=asked,
-                max_retries=settings.max_retries,
-            )
-            if pause is None:
-                raise RetryLaterError(
-                    method="GET",
-                    url=url,
-                    status=status,
-                    body=response_body(answer),
-                    retry_after=asked,
-                )
-            logger.info(RETRYING, "GET", redacted_url(url), status, pause, sends + 1)
-            yield from wait(pause)
-            waited += pause
-            retries += 1
-            continue
-        if not answer.is_success:
-            raise RequestRefusedError(
-                method="GET", url=url, status=status, body=response_body(answer)
-            )
-        raise UnexpectedResponseError(
-            method="GET", url=url, status=status, body=response_body(answer), detail=NOT_SWITCHED
-        )
+    offered: list[str] = []
+
+    def build() -> httpx2.Request:
+        return build_request(state, "GET", url, params=None, json=None, data=None)
+
+    def open_built(built: httpx2.Request) -> Routine[Connection | httpx2.Response]:
+        offered.append(_access_token(built))
+        return open_connection(built, (protocol.BEARER, offered[-1]))
+
+    answer = yield from attempt_with(state, "GET", url, hooked=True, build=build, send=open_built)
+    if not isinstance(answer, httpx2.Response):
+        return answer, offered[-1]
+    status = answer.status_code
+    if not answer.is_success:
+        raise RequestRefusedError(method="GET", url=url, status=status, body=response_body(answer))
+    raise UnexpectedResponseError(
+        method="GET", url=url, status=status, body=response_body(answer), detail=NOT_SWITCHED
+    )
 
 
 def sent(connection: Connection, message: str) -> Routine[bool]:

@@ -1,9 +1,10 @@
 """One logical request: the session hook, the sends, the 401 resend and the 429/503 retry.
 
-Each pass of ``attempt`` calls the hook, builds the request anew from the same inputs and
-sends it with ``send_attempt``, the only caller of ``send_following``. ``build_request`` is
-the only place a request is built. ``attempt`` ends at the final response; judging it is the
-caller's.
+Each pass of ``attempt_with`` calls the hook, builds the request anew from the same inputs
+and runs the send step through ``send_attempt``. ``attempt`` is that loop with
+``send_following`` as its step; the quote stream's upgrade gives it a step that opens a
+WebSocket, whose answer is a connection or a response. ``build_request`` is the only place a
+request is built. ``attempt`` ends at the final response; judging it is the caller's.
 
 Records go to this module's logger, ``greenrobin_stocks._request.attempt``: one DEBUG per
 send with the method, the redacted URL the routine asked for and the final status or the
@@ -13,11 +14,12 @@ exceptions the path lets through get none, and nothing is logged above INFO: fai
 """
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from typing import TypeVar
 
 import httpx2
 
-from greenrobin_stocks._core import ClientState, Routine, wait
+from greenrobin_stocks._core import SWITCHING_PROTOCOLS, ClientState, Routine, wait
 from greenrobin_stocks._request.errors import (
     ConnectionFailedError,
     RequestFailedError,
@@ -35,6 +37,8 @@ from greenrobin_stocks._request.useragent import USER_AGENT
 from greenrobin_stocks._request.values import FormData, JSONValue, Method, QueryParams
 
 logger = logging.getLogger(__name__)
+
+_A = TypeVar("_A")
 
 SENT = "Sent %s %s: status %d"
 SEND_FAILED = "Sent %s %s: %s"
@@ -133,20 +137,24 @@ def send_following(request: httpx2.Request) -> Routine[httpx2.Response]:
     return response
 
 
-def send_attempt(request: httpx2.Request, *, method: str, url: str) -> Routine[httpx2.Response]:
-    """Send one built request, following its redirects, map a transport failure, and log it.
+def send_attempt(
+    send: Routine[_A], *, request: httpx2.Request, method: str, url: str
+) -> Routine[_A]:
+    """Run one send step, map an httpx2 failure, and log it.
 
-    Each call emits one DEBUG record: ``SENT`` with the final status, or ``SEND_FAILED``
-    with the mapped failure's kind, such as "timed out". A failure before the connection
-    to ``request`` itself was made, not to a redirect hop, is marked ``unsent``.
+    Each call emits one DEBUG record: ``SENT`` with the final status, 101 for an answer
+    that isn't a response (a connection the step opened), or ``SEND_FAILED`` with the
+    mapped failure's kind, such as "timed out". A failure before the connection to
+    ``request`` itself was made, not to a redirect hop, is marked ``unsent``.
 
     Args:
+        send: The send step, run on ``request``.
         request: The request this pass built.
         method: The request's method, for the message.
         url: The URL the routine asked for, for the message.
 
     Returns:
-        The final response, whatever its status.
+        The step's answer, whatever its status.
 
     Raises:
         RequestTimeoutError: httpx2 timed out.
@@ -154,15 +162,16 @@ def send_attempt(request: httpx2.Request, *, method: str, url: str) -> Routine[h
         UnexpectedResponseError: httpx2 couldn't decode the answer's content encoding.
     """
     try:
-        response = yield from send_following(request)
+        answer = yield from send
     except _MAPPED as exc:
         failure = next(kind for raised, kind in _FAILURES if isinstance(exc, raised))
         detail = type(exc).__name__
         # httpx2 sets the failed request on the exception; a redirect hop's is another one.
-        before_connection = isinstance(exc, _BEFORE_CONNECTION) and exc.request is request
+        before_connection = isinstance(exc, _BEFORE_CONNECTION) and _failed_request(exc) is request
     else:
-        logger.debug(SENT, method, redacted_url(url), response.status_code)
-        return response
+        status = answer.status_code if isinstance(answer, httpx2.Response) else SWITCHING_PROTOCOLS
+        logger.debug(SENT, method, redacted_url(url), status)
+        return answer
     # The kind phrase the exception's message starts with, so the two can't drift. Read
     # private: a public attribute would add to the exported exceptions' API.
     kind = failure._phrase.lower()  # pyright: ignore[reportPrivateUsage]
@@ -173,6 +182,18 @@ def send_attempt(request: httpx2.Request, *, method: str, url: str) -> Routine[h
     # Raised here, after the handler, so it chains neither httpx2's exception nor its
     # request, whose headers hold the Authorization.
     raise error
+
+
+def _failed_request(exc: httpx2.RequestError) -> httpx2.Request | None:
+    """Return the request httpx2 set on ``exc``, or ``None`` when the step set none.
+
+    A send step other than ``send_following``, such as a WebSocket opening, may raise one
+    without its request; such a failure isn't known to precede the connection.
+    """
+    try:
+        return exc.request
+    except RuntimeError:  # httpx2's answer when no request was set on the exception
+        return None
 
 
 def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
@@ -221,6 +242,45 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         # Names only: a value may be a token.
         msg = f"a request's headers= may not set {', '.join(refused)}"
         raise ValueError(msg)
+
+    def build() -> httpx2.Request:
+        return build_request(
+            state, method, url, params=params, json=json, data=data, headers=headers
+        )
+
+    return (
+        yield from attempt_with(state, method, url, hooked=hooked, build=build, send=send_following)
+    )
+
+
+def attempt_with(  # noqa: PLR0913 -- attempt's policy, with the request's build and send steps
+    state: ClientState,
+    method: Method,
+    url: str,
+    *,
+    hooked: bool,
+    build: Callable[[], httpx2.Request],
+    send: Callable[[httpx2.Request], Routine[_A]],
+) -> Routine[_A]:
+    """Run ``attempt``'s policy around a send step: the hook, the 401 resend, the retries.
+
+    Each pass calls the hook, builds the request with ``build`` and runs ``send`` on it
+    through ``send_attempt``. An answer that isn't an ``httpx2.Response``, such as a
+    connection the step opened, is returned at once; a response is resent or retried as
+    ``attempt`` says.
+
+    Args:
+        state: The client's state.
+        method: The HTTP method, for the retry policy and the records.
+        url: The URL the routine asked for, for the records and the failures.
+        hooked: Whether the session hook runs around this request.
+        build: Builds the request for one pass.
+        send: Sends one built request.
+
+    Raises:
+        RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
+        RequestFailedError: As ``send_attempt`` raises it.
+    """
     settings = state.get(RequestSettings)
     hook = settings.session_hook if hooked else None
     retries, waited, resent, sends = 0, 0.0, False, 0
@@ -228,21 +288,21 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         # The hook's calls stay outside every handler, so its exceptions pass unchained.
         if hook is not None:
             yield from hook.before_request(state)
-        sent = build_request(
-            state, method, url, params=params, json=json, data=data, headers=headers
-        )
-        response = yield from send_attempt(sent, method=method, url=url)
+        sent = build()
+        answer = yield from send_attempt(send(sent), request=sent, method=method, url=url)
         sends += 1
-        if response.status_code == UNAUTHORIZED and hook is not None and not resent:
+        if not isinstance(answer, httpx2.Response):
+            return answer
+        if answer.status_code == UNAUTHORIZED and hook is not None and not resent:
             yield from hook.after_unauthorized(state, sent)
             resent = True
             logger.info(RESENDING, method, redacted_url(url))
             continue
-        if response.status_code not in RETRY_STATUSES:
-            return response
+        if answer.status_code not in RETRY_STATUSES:
+            return answer
         # The first line only: an HTTP date holds a comma, so values aren't split on one.
         asked = retry_after_seconds(
-            next(iter(response.headers.get_list("Retry-After")), None), now=state.clock.now()
+            next(iter(answer.headers.get_list("Retry-After")), None), now=state.clock.now()
         )
         pause = retry_wait(
             method=method,
@@ -255,11 +315,11 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
             raise RetryLaterError(
                 method=method,
                 url=url,
-                status=response.status_code,
-                body=response_body(response),
+                status=answer.status_code,
+                body=response_body(answer),
                 retry_after=asked,
             )
-        logger.info(RETRYING, method, redacted_url(url), response.status_code, pause, sends + 1)
+        logger.info(RETRYING, method, redacted_url(url), answer.status_code, pause, sends + 1)
         if pause > 0:
             yield from wait(pause)
         waited += pause

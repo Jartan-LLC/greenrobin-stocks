@@ -599,7 +599,7 @@ def test_a_connection_lost_during_the_opening_raises_connection_failed(subscribe
     assert excinfo.value.__context__ is None
 
 
-# The opening's records: the request path's words, through the slot's own logger
+# The upgrade's records: the request path's, from its logger
 
 
 def test_the_upgrade_logs_the_request_paths_records_with_the_redacted_url(
@@ -617,7 +617,7 @@ def test_the_upgrade_logs_the_request_paths_records_with_the_redacted_url(
     records = [
         (r.levelno, r.getMessage())
         for r in caplog.records
-        if r.name == "greenrobin_stocks._streaming.opening"
+        if r.name == "greenrobin_stocks._request.attempt" and url in r.getMessage()
     ]
     assert records == [
         (logging.DEBUG, f"Sent GET {url}: status 401"),
@@ -641,7 +641,7 @@ def test_an_opening_retry_and_a_failed_upgrade_are_logged(
     records = [
         (r.levelno, r.getMessage())
         for r in caplog.records
-        if r.name == "greenrobin_stocks._streaming.opening"
+        if r.name == "greenrobin_stocks._request.attempt" and url in r.getMessage()
     ]
     assert records == [
         (logging.DEBUG, f"Sent GET {url}: status 503"),
