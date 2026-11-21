@@ -104,8 +104,8 @@ def _wait(feed: _Feed) -> Routine[Received | None]:
 def next_updates(feed: _Feed) -> Routine[list[StockQuoteUpdate] | None]:
     """Wait for the next ``FEED_DATA`` holding updates for the subscribed symbols.
 
-    Every message of any kind is a sign of life; SD-6's after-the-call column decides
-    the rest.
+    Every message of any kind is a sign of life. One that ends the stream raises; data for
+    no subscribed symbol, and every other kind, is passed over.
 
     Returns:
         Its updates, in order; ``None`` once the connection is stopped or closed.

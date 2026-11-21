@@ -491,10 +491,6 @@ the caller would lose tokens Robinhood issued or retry an order it already place
 
 ### R-7 A result that arrives over time is a stream the caller closes
 
-% Answers A-1 of the #85 finding (specs/release-4.0.0/quote-stream.md, C-2's Subscribe, Subscribe
-% reply and Update), admitted by operator ruling R-70. The subscription scope (CAP-019) names the
-% method, the stream classes and the update model under this rule.
-
 A call whose results arrive over time on a connection it keeps open, such as a subscription to
 quote updates, returns a stream: an open connection the caller reads one model at a time and
 closes when they are done.

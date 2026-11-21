@@ -1,6 +1,6 @@
-"""The subscription's public surface (SD-1): its method, classes and exceptions, as frozen.
+"""The subscription's public surface: its method, classes and exceptions.
 
-Every assertion is about this scope's own names, or a subset check (R-37 item 3). The
+Every assertion is about this slot's own names, or a subset check. The
 whole-surface test (``tests/client/test_surface.py``) also checks the method and the
 exported classes against the convention, and the two clients' parity, with no edit.
 """
@@ -52,7 +52,7 @@ def own_modules() -> list[str]:
     ]
 
 
-# AC-001-8 and SD-1: the method on both clients
+# The method on both clients
 
 
 def test_stream_quotes_is_on_both_clients_with_the_same_one_parameter():
@@ -154,7 +154,7 @@ def test_the_slot_sets_up_no_client_state():
     assert _streaming.CLIENT_DOC == ""
 
 
-# R-35 item 3: no 3.4.16 inventory name at module level under _streaming
+# No name 3.4.16 exported at module level under _streaming
 
 
 @pytest.mark.parametrize("module", own_modules())
@@ -171,7 +171,7 @@ def test_no_module_level_name_under_the_slot_is_a_removed_name(module: str):
     assert "stream_quotes" not in REMOVED_NAMES
 
 
-# AC-001-9 and AC-002-4: what the docstring tells the caller
+# What the docstring tells the caller
 
 
 DOC_STATEMENTS = (

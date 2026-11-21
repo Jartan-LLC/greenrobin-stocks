@@ -1,4 +1,4 @@
-"""The connection effects (A-2): a long-lived WebSocket, on the sync driver and the async one.
+"""The connection effects: a long-lived WebSocket, on the sync driver and the async one.
 
 Each opening goes through the client's own httpx2 client, the one ``http_client=`` passed
 in: a ``MockTransport`` answers 101 with a fake network stream that speaks WebSocket frames

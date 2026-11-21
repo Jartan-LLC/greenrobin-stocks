@@ -1,4 +1,4 @@
-"""In-process checks of the streaming case module (SD-11), against an autospec ``Client``.
+"""In-process checks of the streaming case module, against an autospec ``Client``.
 
 The case's call runs against a ``create_autospec`` stand-in for ``Client``, which records
 the call and checks its arguments against the real signature, and once on a harness

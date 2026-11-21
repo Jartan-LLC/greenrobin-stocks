@@ -1,11 +1,10 @@
-"""Synthetic dxLink messages and Robinhood answers, in the shapes the finding records.
+"""Synthetic dxLink messages and Robinhood answers, in the shapes Robinhood's stream sends.
 
-Every value is made up. The message shapes follow "finding-c2"
-(``specs/release-4.0.0/quote-stream.md``, C-2's Stream facts): ``AUTH_STATE`` with its
-``state``, ``CHANNEL_OPENED`` and ``CHANNEL_CLOSED`` on the feed channel, ``FEED_CONFIG``,
-``FEED_DATA`` whose ``data`` lists full-format ``Quote`` events, ``KEEPALIVE`` and
-``ERROR`` with its ``error`` and ``message``; the token read's answer nests ``token`` and
-``wss_url`` under ``data.data``.
+Every value is made up. The message shapes: ``AUTH_STATE`` with its ``state``,
+``CHANNEL_OPENED`` and ``CHANNEL_CLOSED`` on the feed channel, ``FEED_CONFIG``, ``FEED_DATA``
+whose ``data`` lists full-format ``Quote`` events, ``KEEPALIVE`` and ``ERROR`` with its
+``error`` and ``message``; the token read's answer nests ``token`` and ``wss_url`` under
+``data.data``.
 """
 
 import json
@@ -39,7 +38,7 @@ FEED_CONFIG = text(
 )
 KEEPALIVE = text({"type": "KEEPALIVE", "channel": 0})
 CHANNEL_CLOSED = text({"type": "CHANNEL_CLOSED", "channel": 1})
-# What the server sends before the call returns: its initial state (ASM-004), the
+# What the server sends before the call returns: its initial state, the
 # authorization, the server's own SETUP and the opened channel.
 HANDSHAKE = (UNAUTHORIZED, SETUP, AUTHORIZED, CHANNEL_OPENED)
 

@@ -1,4 +1,4 @@
-"""How a stream ends without the caller stopping it, on both clients (SD-2, SD-6, ST-002).
+"""How a stream ends without the caller stopping it, on both clients.
 
 Every end raises from the iteration after closing the connection, and nothing is opened
 again: each case counts one opening and one ``FEED_SUBSCRIPTION``. Every bound runs on a
@@ -48,7 +48,7 @@ def ended(subscriber: Subscriber) -> QuoteStreamEndedError:
     return excinfo.value
 
 
-# AC-002-2, AC-002-2d: Robinhood's end
+# Robinhood's end
 
 
 def test_robinhoods_close_raises_ended_with_its_code_and_masked_reason(subscriber: Subscriber):
@@ -149,7 +149,7 @@ def test_text_the_library_cant_read_raises_ended_unreadable(subscriber: Subscrib
     assert_closed_and_never_reopened(subscriber)
 
 
-# AC-002-2b: a lost connection
+# A lost connection
 
 
 def test_a_lost_connection_raises_ended_lost_with_the_transport_error_as_cause(
@@ -168,7 +168,7 @@ def test_a_lost_connection_raises_ended_lost_with_the_transport_error_as_cause(
     assert subscriber.next_update() is None
 
 
-# AC-002-2c: the session's end
+# The session's end
 
 
 def test_an_unauthorized_after_the_call_raises_ended_by_the_session(subscriber: Subscriber):
@@ -184,7 +184,7 @@ def test_an_unauthorized_after_the_call_raises_ended_by_the_session(subscriber: 
     assert_closed_and_never_reopened(subscriber)
 
 
-# AC-002-3, SD-2: the silent-stream bound and the client's keepalive
+# The silent-stream bound and the client's keepalive
 
 
 def test_a_silent_stream_raises_the_timeout_after_150_seconds_on_the_fake_clock(
@@ -230,7 +230,7 @@ def test_a_silent_stream_sends_four_keepalives_before_the_timeout(subscriber: Su
     assert sent_types(subscriber).count("KEEPALIVE") == 4
 
 
-# AC-002-3b, AC-002-3d: keepalives alone keep the stream alive
+# Keepalives alone keep the stream alive
 
 
 def test_keepalives_alone_for_ten_times_h_raise_nothing(subscriber: Subscriber):

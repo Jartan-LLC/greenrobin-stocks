@@ -1,4 +1,4 @@
-"""The leak check over the subscription, on both clients ("leak-story", SD-6 and SD-9).
+"""The leak check over the subscription, on both clients.
 
 The planted access token rides in the client's ``Authorization`` (so in the upgrade's
 subprotocols), the planted stream token in the token read's answer (so in ``AUTH``), and
@@ -87,7 +87,7 @@ def test_a_refused_opening_carrying_planted_values_leaks_nothing(subscriber: Sub
     assert subscriber.stream.subprotocols == [("bearer", PLANTED_ACCESS_TOKEN)]
 
 
-# AC-002-5: every end and the timeout, credentials planted in a close reason and an ERROR
+# Every end and the timeout, credentials planted in a close reason and an ERROR
 
 
 def close_reason_ending(subscriber: Subscriber) -> None:

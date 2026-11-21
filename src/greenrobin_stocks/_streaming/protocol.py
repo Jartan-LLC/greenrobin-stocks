@@ -1,4 +1,4 @@
-"""dxLink's messages on Robinhood's quote stream (finding C-2), the one place their shapes live.
+"""dxLink's messages on Robinhood's quote stream, the one place their shapes live.
 
 The builders give each message the client sends, as one JSON text. ``read_message``
 decodes a received text, numbers as exact ``Decimal`` and dxLink's bare ``NaN``,
@@ -53,7 +53,7 @@ DROPPED_EVENT = "Quote stream: dropped an event of type %s"
 DROPPED_SYMBOL = "Quote stream: dropped a quote for %s, which isn't subscribed"
 DROPPED_ITEM = "Quote stream: dropped a data item that isn't an event"
 
-# The message kinds the finding records; any other is a sign of life, logged by kind.
+# The message kinds seen on Robinhood's quote stream; any other is a sign of life, logged by kind.
 _RECORDED = frozenset(
     {
         "SETUP",

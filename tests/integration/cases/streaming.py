@@ -1,4 +1,4 @@
-"""Read cases and never-call entries of the streaming slot (CAP-019, #85).
+"""Read cases and never-call entries of the streaming area (#85).
 
 The one case subscribes to ``LIVE_SYMBOL``, a public stock symbol, in a ``with`` block,
 collects every update for ``LIVE_WAIT_SECONDS`` (longer than the stream's 150-second

@@ -1,6 +1,6 @@
 """Opening a quote subscription: the checks, the lookup, the token read, the upgrade, the handshake.
 
-``open_subscription`` runs SD-3's steps in order and returns the open ``Subscription``,
+``open_subscription`` runs these steps in order and returns the open ``Subscription``,
 once the one ``FEED_SUBSCRIPTION`` is sent; no reply to it is awaited. Nothing is sent for
 a bad or empty set, and nothing is opened for an unknown symbol.
 
@@ -153,7 +153,7 @@ def _open(
 
 
 def upgrade(state: ClientState) -> Routine[tuple[Connection, str]]:
-    """Open the stream's WebSocket at C-2's fixed address, under the request path's policy.
+    """Open the stream's WebSocket at its fixed address, under the request path's policy.
 
     Returns:
         The open connection, and the access token it was opened with.
@@ -273,7 +273,7 @@ def _await_kind(
     deadline: float,
     secrets: tuple[str, ...],
 ) -> Routine[None]:
-    """Wait for a message of ``wanted`` kind, through SD-6's opening column; ``None`` for none.
+    """Wait for a message of ``wanted`` kind, raising on an end; ``None`` for none.
 
     ``UNAUTHORIZED`` is the server's initial state, waited past like any other sign of
     life; the ends raise.

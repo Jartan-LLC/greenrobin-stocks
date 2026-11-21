@@ -1,4 +1,4 @@
-"""The scope's both-clients fixture: one case text subscribes on ``Client`` and ``AsyncClient``.
+"""The both-clients fixture: one case text subscribes on ``Client`` and ``AsyncClient``.
 
 ``subscriber`` runs each case twice, as ``[Client]`` and ``[AsyncClient]``, on a client
 ``build_client`` builds on the suite mock (``http``), with a ``FakeClock`` and a

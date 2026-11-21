@@ -1,4 +1,4 @@
-"""Stopping a stream, on both clients (SD-7; ST-002 AC-002-1, AC-002-1b and AC-002-1c).
+"""Stopping a stream, on both clients.
 
 A stop closes the connection with 1000; the iteration then ends with no exception and no
 further update, a buffered one included, and stopping again does nothing.
@@ -77,7 +77,7 @@ def test_leaving_the_with_block_closes_the_stream(subscriber: Subscriber):
     assert subscriber.next_update() is None
 
 
-# AC-002-1b: a stop from another thread or task ends a pending wait at once
+# A stop from another thread or task ends a pending wait at once
 
 
 def test_a_stop_from_another_thread_ends_the_clients_wait_at_once(sync_subscriber: Subscriber):
@@ -143,7 +143,7 @@ def test_cancelling_the_awaiting_task_closes_and_propagates(async_subscriber: Su
     assert async_subscriber.next_update() is None
 
 
-# AC-002-1c: the caller's own exception, or leaving the block, closes the stream
+# The caller's own exception, or leaving the block, closes the stream
 
 
 def test_an_exception_inside_the_block_closes_and_the_callers_exception_is_seen(
@@ -207,7 +207,7 @@ def test_a_break_inside_the_block_closes_the_stream(subscriber: Subscriber):
 
 
 def test_a_bare_loop_left_early_leaves_the_stream_open_until_close(subscriber: Subscriber):
-    # SD-7: no finalizer; the docstring says to close or use with
+    # No finalizer; the docstring says to close or use with
     opened(
         subscriber,
         messages.feed_data(messages.quote("AAPL", bidPrice=1), messages.quote("MSFT", bidPrice=2)),

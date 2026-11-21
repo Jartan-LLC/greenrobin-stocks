@@ -1,7 +1,7 @@
-"""The updates a stream gives, on both clients (SD-6's after-the-call data rows, SD-8, ST-001).
+"""The updates a stream gives, on both clients.
 
 Each case scripts the server's messages on the run's ``ScriptedStream`` and reads the
-stream through the scope's ``subscriber``, once on ``Client`` and once on ``AsyncClient``;
+stream through this package's ``subscriber``, once on ``Client`` and once on ``AsyncClient``;
 every expected value below is written out by hand.
 """
 
@@ -41,7 +41,7 @@ def summary(update: StockQuoteUpdate) -> tuple[object, ...]:
     return (update.symbol, update.bid_price, update.ask_price)
 
 
-# AC-001-1, AC-001-1b, AC-001-1c: delivery, batches and order, equal on both clients
+# Delivery, batches and order, equal on both clients
 
 
 def test_each_update_reaches_the_caller_in_the_order_the_messages_arrived(
@@ -122,7 +122,7 @@ def test_another_task_runs_while_an_async_caller_awaits_the_next_update(
     assert summary(update) == ("AAPL", Decimal(1), None)
 
 
-# AC-001-5, AC-001-5b: the model
+# The model
 
 
 def test_prices_are_exact_decimals_sizes_ints_and_times_aware_utc(subscriber: Subscriber):
@@ -236,7 +236,7 @@ def test_the_fields_shared_with_stock_quote_have_its_names_and_number_types():
     }
 
 
-# AC-001-5c: a field that can't convert ends the subscription
+# A field that can't convert ends the subscription
 
 
 @pytest.mark.parametrize(
@@ -278,7 +278,7 @@ def test_a_field_that_cannot_convert_raises_naming_it_and_closes_the_connection(
     assert subscriber.next_update() is None
 
 
-# AC-001-6: other kinds, other event types and unsubscribed symbols are dropped
+# Other kinds, other event types and unsubscribed symbols are dropped
 
 
 def test_unknown_kinds_and_unsubscribed_symbols_deliver_nothing_and_log_only_at_debug(

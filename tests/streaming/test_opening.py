@@ -1,6 +1,6 @@
-"""What ``stream_quotes`` sends before it returns, on both clients (SD-3 to SD-5, ST-001).
+"""What ``stream_quotes`` sends before it returns, on both clients.
 
-Each case runs on ``Client`` and on ``AsyncClient`` through the scope's ``subscriber``. The
+Each case runs on ``Client`` and on ``AsyncClient`` through this package's ``subscriber``. The
 lookup and the token read reach the suite mock; the upgrade reaches the run's
 ``ScriptedStream``, which answers it and records what the client sent on the connection.
 """
@@ -38,7 +38,7 @@ pytestmark = pytest.mark.unit
 
 ACCESS_TOKEN = SYNTHETIC_AUTHORIZATION.removeprefix("Bearer ")
 
-# SD-5, written out by hand: every message the opening sends, in order.
+# Written out by hand: every message the opening sends, in order.
 EXPECTED_SENT: list[dict[str, Any]] = [
     {
         "type": "SETUP",
@@ -102,7 +102,7 @@ def requested(subscriber: Subscriber) -> list[str]:
     ]
 
 
-# SD-5 and AC-001-1: one connection, the exact messages, the subscription once
+# One connection, the exact messages, the subscription once
 
 
 def test_the_opening_sends_sd5s_messages_exactly_and_in_order(subscriber: Subscriber):
@@ -125,7 +125,7 @@ def test_the_call_returns_once_the_subscription_is_sent_without_awaiting_a_reply
     assert subscriptions(subscriber) == [EXPECTED_SENT[-1]]
 
 
-# SD-3 step 4 and the CONTRACT's invariant: the fixed address, the access token only there
+# The fixed address, the access token only there
 
 
 def test_the_stream_opens_at_c2s_fixed_address_never_the_answers_wss_url(subscriber: Subscriber):
@@ -181,7 +181,7 @@ def test_a_missing_stream_token_raises_naming_the_field_and_opens_nothing(
     assert subscriber.stream.openings == []
 
 
-# AC-001-2, AC-001-2b, AC-001-2c: the symbol set
+# The symbol set
 
 
 def test_symbols_are_trimmed_upper_cased_and_subscribed_once_in_first_asked_order(
@@ -243,7 +243,7 @@ def test_a_bad_or_empty_set_raises_before_anything_is_sent(
 
 
 def test_a_large_set_goes_in_one_subscription_with_no_size_check(subscriber: Subscriber):
-    # GIVEN more symbols than any limit a stream might have; the finding shows none
+    # GIVEN more symbols than any limit a stream might have; none is known
     symbols = tuple(f"S{index:04d}" for index in range(1000))
     subscriber.prepare(symbols)
 
@@ -254,7 +254,7 @@ def test_a_large_set_goes_in_one_subscription_with_no_size_check(subscriber: Sub
     assert len(subscriber.stream.openings) == 1
 
 
-# AC-001-3, AC-001-3b: unknown symbols and lookup failures open nothing
+# Unknown symbols and lookup failures open nothing
 
 
 def test_unknown_symbols_raise_naming_every_one_in_order_and_open_nothing(subscriber: Subscriber):
@@ -318,7 +318,7 @@ def test_a_client_not_logged_in_raises_and_sends_nothing(subscriber: Subscriber)
     assert subscriber.stream.openings == []
 
 
-# AC-001-4, AC-001-4b: the opening goes through the caller's httpx2 client, labelled
+# The opening goes through the caller's httpx2 client, labelled
 
 
 def test_the_opening_goes_through_the_callers_httpx2_client_and_its_hooks(subscriber: Subscriber):
@@ -371,7 +371,7 @@ def test_the_session_hook_runs_before_the_upgrade_so_a_renewed_token_is_offered(
     assert [name for name, _ in hook.records] == ["before", "before", "before"]
 
 
-# AC-001-4c, AC-001-4d: refused openings
+# Refused openings
 
 
 @pytest.mark.parametrize("status", [403, 404, 500])
@@ -430,7 +430,7 @@ def test_a_second_401_raises_with_no_third_opening(subscriber: Subscriber):
     assert [name for name, _ in hook.records].count("401") == 1
 
 
-# AC-001-4f: the GET retry on the upgrade; the subscription is never resent
+# The GET retry on the upgrade; the subscription is never resent
 
 
 @pytest.mark.parametrize("status", [429, 503])
@@ -524,7 +524,7 @@ def test_a_transport_failure_of_the_upgrade_raises_the_request_paths_exception_u
     assert excinfo.value.__context__ is None
 
 
-# AC-001-4e and SD-2's opening bound: the handshake within the client's read bound
+# The opening bound: the handshake within the client's read bound
 
 
 def test_a_handshake_not_authorized_within_the_read_bound_times_out_and_closes(
@@ -599,7 +599,7 @@ def test_a_connection_lost_during_the_opening_raises_connection_failed(subscribe
     assert excinfo.value.__context__ is None
 
 
-# SD-4's records: the request path's words, through the slot's own logger
+# The opening's records: the request path's words, through the slot's own logger
 
 
 def test_the_upgrade_logs_the_request_paths_records_with_the_redacted_url(
@@ -651,7 +651,7 @@ def test_an_opening_retry_and_a_failed_upgrade_are_logged(
     assert max(r.levelno for r in caplog.records) <= logging.INFO
 
 
-# SD-6's opening column: an end during the handshake raises and closes, nothing subscribed
+# An end during the handshake raises and closes, nothing subscribed
 
 
 @pytest.mark.parametrize(

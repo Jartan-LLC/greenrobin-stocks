@@ -332,7 +332,7 @@ def _imports_outside_the_clients(source: str) -> list[str]:
     return found
 
 
-# The scripted stream (A-4): a WebSocket the connection effect opens, on both clients
+# The scripted stream: a WebSocket the connection effect opens, on both clients
 
 TOKEN_URL = f"{URL}stream-token/"
 STREAM_URL = "wss://stream.example.test/sample/"
@@ -352,7 +352,7 @@ KEEPALIVE = '{"type":"KEEPALIVE","channel":0}'
 
 
 def _open(state: ClientState) -> Routine[Connection | tuple[int, Any]]:
-    """Read the stream token, then open the stream offering it, as C-2's opening does."""
+    """Read the stream token, then open the stream offering it, as a quote subscription does."""
     token_read = state.http.build_request("GET", TOKEN_URL, headers=state.headers())
     token = (yield from send(token_read)).json()["token"]
     upgrade = state.http.build_request("GET", STREAM_URL, headers=state.headers())
