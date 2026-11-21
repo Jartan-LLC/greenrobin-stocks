@@ -2,7 +2,7 @@
 
 Expected prices and costs are written out by hand, not computed with the library's
 shaping, so a change in how a far price is chosen fails here. The refusal words are
-written out as PD-4 words them.
+written out too.
 """
 
 import datetime

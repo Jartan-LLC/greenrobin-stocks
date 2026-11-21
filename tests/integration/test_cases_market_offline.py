@@ -77,7 +77,7 @@ _WRONG_SOURCES: dict[str, object] = {
 _TODAY = object()
 _CONTRACT = ("XYZQ", "2031-03-21", Decimal("12.5000"), "put")
 
-# Each case's expected call, from the plan's tables: positional arguments, then keywords.
+# Each case's expected call, written out by hand: positional arguments, then keywords.
 _EXPECTED: dict[str, tuple[tuple[object, ...], dict[str, object]]] = {
     "get_markets": ((), {}),
     "get_market_hours": (("XNYS", _TODAY), {}),

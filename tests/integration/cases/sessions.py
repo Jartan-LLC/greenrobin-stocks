@@ -1,4 +1,4 @@
-"""Read cases and never-call entries of the sessions slot."""
+"""Read cases and never-call entries of the sessions area."""
 
 from tests.integration.registry import Kind, NeverCall, ReadCase
 

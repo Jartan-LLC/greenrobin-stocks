@@ -49,8 +49,8 @@ _WATCHLISTS = [
     build(Watchlist, {"display_name": "Second list"}),
 ]
 
-# method -> (source value, expected call given the run's tmp_dir). Written out by hand
-# from the plan's tables, so no expectation is derived from the module under test.
+# method -> (source value, expected call given the run's tmp_dir). Written out by hand,
+# so no expectation is derived from the module under test.
 Expected = tuple[object, Callable[[Path], Any]]
 EXPECTED: dict[str, Expected] = {
     **{
@@ -127,7 +127,7 @@ _SESSION = {"login", "login_with_tokens", "logout", "refresh_token", "close"}
 
 
 def _kind_by_name(method: str) -> Kind | None:
-    """The kind the plan's naming rule (PD-2) gives ``method``, or ``None`` for a read."""
+    """The kind ``method``'s name gives it, or ``None`` for a read."""
     if method.startswith(("order", "cancel_")):
         return Kind.ORDER
     if method in _MONEY:

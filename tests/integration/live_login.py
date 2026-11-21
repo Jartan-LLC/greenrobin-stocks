@@ -23,7 +23,7 @@ SETUP_MESSAGE: Final = (
 )
 
 
-class SessionStop(Exception):  # noqa: N818 -- a stop, named by the CONTRACT
+class SessionStop(Exception):  # noqa: N818 -- a stop
     """The stored session can't be renewed; the message is always ``SETUP_MESSAGE``."""
 
     def __init__(self) -> None:

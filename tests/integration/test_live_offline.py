@@ -1,4 +1,4 @@
-"""Child runs of the live suite on this writer's scenarios, each output scanned whole.
+"""Child runs of the live suite on the ``support_`` scenarios, each output scanned whole.
 
 Each run is a separate ``python -m pytest -m integration`` from the checkout root, through
 ``run_offline``, with the suite's own options and verbose reporting. Its whole output must
@@ -132,7 +132,7 @@ def test_r5_a_plugins_summariser_leaves_skip_and_failure_lines_the_runs(tmp_path
     assert planted_in(run, support_summariser.PLANTED) == []
 
 
-def test_r6_test_read_collects_one_item_per_case_its_id_the_method(tmp_path: Path) -> None:
+def test_the_test_read_collects_one_item_per_case_its_id_the_method(tmp_path: Path) -> None:
     run = run_offline(
         scenario=support_sample.__name__,
         selection=[*READ, "--collect-only", "-q"],

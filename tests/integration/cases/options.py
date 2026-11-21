@@ -1,8 +1,8 @@
-"""Live read cases of the options slot: chains, option lookups, market data and positions.
+"""Live read cases of the options area: chains, option lookups, market data and positions.
 
 The option reads stay on one expiration's options, not the underlying's whole chain:
 ``find_tradable_options`` asks for the first expiration date of ``get_chains``'s chain,
-and every read of one option takes its contract from the first option found. The slot
+and every read of one option takes its contract from the first option found. The area
 has no method the suite never calls.
 """
 

@@ -85,7 +85,7 @@ _SESSION = {"login", "login_with_tokens", "logout", "refresh_token", "close"}
 
 
 def _kind_by_name(method: str) -> Kind | None:
-    """The kind the plan's naming rule gives ``method``, or ``None`` for a read."""
+    """The kind ``method``'s name gives it, or ``None`` for a read."""
     if method == "order" or method.startswith(("order_", "cancel_")):
         return Kind.ORDER
     if method in _MONEY:
@@ -161,7 +161,7 @@ def test_a_sourced_case_refuses_a_source_of_another_shape(
 def test_each_case_names_a_public_client_read_and_a_source_in_reach(
     module: ModuleType, case: ReadCase
 ) -> None:
-    # THEN the case is Scope 1's ReadCase on a public Client method that reads
+    # THEN the case is a ReadCase on a public Client method that reads
     assert isinstance(case, ReadCase)
     assert not case.method.startswith("_")
     assert callable(getattr(Client, case.method, None))
@@ -180,7 +180,7 @@ def test_each_case_names_a_public_client_read_and_a_source_in_reach(
 def test_each_entry_names_a_public_client_method_with_the_kind_its_name_gives(
     module: ModuleType, entry: NeverCall
 ) -> None:
-    # THEN the entry is Scope 1's NeverCall on a public Client method of its name's kind
+    # THEN the entry is a NeverCall on a public Client method of its name's kind
     assert isinstance(entry, NeverCall)
     assert not entry.method.startswith("_")
     assert callable(getattr(Client, entry.method, None))

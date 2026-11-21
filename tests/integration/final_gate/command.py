@@ -3,7 +3,7 @@
 ``parse_arguments`` maps the command's options into :class:`RunArguments`; every option is
 optional, so the run itself names a missing role. ``launch`` parses them, logs the client in
 through the live support, and stops with the setup message when the stored session can't be
-renewed, before any read; otherwise it runs the steps with the collected R-50 product steps.
+renewed, before any read; otherwise it runs the steps with the collected product steps.
 """
 
 import argparse
@@ -36,7 +36,7 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--stock", help="the stock of the resting buys and the penny round trip")
     parser.add_argument("--fractional-stock", help="the stock of the fractional round trip")
     parser.add_argument("--option-id", help="the equity option contract's id")
-    parser.add_argument("--xsp-option-id", help="the XSP option contract's id, for R-7's order")
+    parser.add_argument("--xsp-option-id", help="the XSP option contract's id, for the XSP order")
     parser.add_argument("--crypto-pair", help="the crypto pair's asset code")
     parser.add_argument(
         "--account", help="the gate account's number; the listing's default without it"
@@ -52,7 +52,7 @@ def _parser() -> argparse.ArgumentParser:
         default=[],
         type=_product_contract,
         metavar="PRODUCT=ID",
-        help="the contract an R-50 product's order is placed on; repeat it per product",
+        help="the contract a product's order is placed on; repeat it per product",
     )
     return parser
 
@@ -88,7 +88,7 @@ def parse_arguments(argv: Sequence[str]) -> RunArguments:
     )
 
 
-def launch(  # noqa: PLR0913 -- the core's collaborators, and the login (parent AD-5)
+def launch(  # noqa: PLR0913 -- the core's collaborators, and the login
     argv: Sequence[str],
     *,
     client: Client,

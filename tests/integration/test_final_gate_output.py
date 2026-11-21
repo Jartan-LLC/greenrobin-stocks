@@ -1,9 +1,9 @@
 """The final-gate tool's output kinds: step lines, the approval screen and the reason line.
 
-The fixed lines are written out here as PD-3 words them, not read from the module, so a
-changed word fails. The account number, token and message are planted values: the screen
-and the reason line must show the account number only as ``{id}``, and nothing may show
-the token or an exception's own message.
+The fixed lines are written out here, not read from the module, so a changed word fails. The
+account number, token and message are planted values: the screen and the reason line must show
+the account number only as ``{id}``, and nothing may show the token or an exception's own
+message.
 """
 
 from decimal import Decimal
@@ -370,7 +370,7 @@ def test_stop_lines_without_lists_is_one_line() -> None:
     ("still_open", "unfinished", "expected"),
     [
         (["limit buy"], ["fractional round trip"], ["still open: limit buy", "round trip unfinished: fractional round trip"]),
-        (["limit buy", "R-7 XSP buy limit"], [], ["still open: limit buy, R-7 XSP buy limit"]),
+        (["limit buy", "XSP buy limit"], [], ["still open: limit buy, XSP buy limit"]),
         ([], ["penny round trip"], ["round trip unfinished: penny round trip"]),
         ([], [], []),
     ],

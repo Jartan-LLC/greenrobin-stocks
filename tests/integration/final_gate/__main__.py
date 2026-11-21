@@ -16,8 +16,8 @@ and, for the crypto section alone::
     python -m tests.integration.final_gate --crypto-only --crypto-pair PAIR [--account NUMBER]
 
 ``--account`` names the gate account by its number; without it the run acts on the account
-the listing marks as default. ``--product-contract`` names the contract of one R-50
-product's order and is repeated per product. A missing instrument stops the run before any
+the listing marks as default. ``--product-contract`` names the contract of one product's
+order and is repeated per product. A missing instrument stops the run before any
 order, naming its role. When the stored session can't be renewed, the tool stops before any
 read and names the setup command to run.
 

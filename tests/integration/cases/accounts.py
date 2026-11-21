@@ -1,6 +1,6 @@
-"""Read cases of the accounts slot: profiles, positions, holdings, dividends and tax lots.
+"""Read cases of the accounts area: profiles, positions, holdings, dividends and tax lots.
 
-Every public method of the slot only reads, so ``NEVER_CALL`` is empty. The tax-lot reads
+Every public method of the area only reads, so ``NEVER_CALL`` is empty. The tax-lot reads
 of one order take a filled sell order from ``find_stock_orders``, a case of the stock-orders
 module.
 """

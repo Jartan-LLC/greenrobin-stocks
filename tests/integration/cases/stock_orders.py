@@ -1,7 +1,7 @@
-"""Read cases of the stock-orders slot, and its order methods the live suite never calls.
+"""Read cases of the stock-orders area, and its order methods the live suite never calls.
 
 ``find_stock_orders`` asks for filled sell orders, the only kind with closed and selected
-tax lots, so it is also the source of the accounts slot's tax-lot reads of one order.
+tax lots, so it is also the source of the accounts area's tax-lot reads of one order.
 """
 
 from typing import TypeVar, cast

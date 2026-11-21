@@ -26,7 +26,7 @@ APPROVAL_WORD: Final = "approve"
 Handler = Callable[[httpx2.Request], httpx2.Response]
 
 
-class Declined(Exception):  # noqa: N818 -- an answer, named by the plan (PD-5)
+class Declined(Exception):  # noqa: N818 -- an answer
     """The owner answered the approval screen with anything but the approval word."""
 
     def __init__(self) -> None:
@@ -34,7 +34,7 @@ class Declined(Exception):  # noqa: N818 -- an answer, named by the plan (PD-5)
         super().__init__("the owner declined the order; nothing was sent")
 
 
-class Refused(Exception):  # noqa: N818 -- an answer, named by the plan (PD-5)
+class Refused(Exception):  # noqa: N818 -- an answer
     """The gate refused a request it wasn't armed for."""
 
     def __init__(self) -> None:

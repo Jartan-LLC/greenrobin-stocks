@@ -1,4 +1,4 @@
-"""Read cases and never-call entries of the documents slot (documents, watchlists, exports).
+"""Read cases and never-call entries of the documents area (documents, watchlists, exports).
 
 A case that saves files saves them in the run's temporary directory and returns the
 files saved there, so its report is their count.

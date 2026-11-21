@@ -1,4 +1,4 @@
-"""The final-gate tool's R-57 deposit step, driven offline on the harness client through the gate.
+"""The final-gate tool's $1 deposit step, driven offline on the harness client through the gate.
 
 Every run takes ``final_gate_setup``'s collaborators and ``final_gate_scenario``'s answers with
 every order step skipped for want of a quote, so the deposit's approval screen is the run's
@@ -66,9 +66,9 @@ from tests.integration.live_login import SETUP_MESSAGE
 GATE = FINAL_GATE_ACCOUNTS[1]
 NAMED = FINAL_GATE_ACCOUNTS[2]
 """A listed account other than the default, for a run that names it."""
-STEP_NAME = "R-57 $1 deposit"
-R7_NAME = "R-7 XSP buy limit"
-R50_NAME = "R-50 product order"
+STEP_NAME = "$1 deposit"
+XSP_NAME = "XSP buy limit"
+PRODUCT_NAME = "product order"
 APPROVE = f"{APPROVAL_WORD}\n"
 NO_QUOTE = (None, None)
 SECOND_ID = "0b000002-0000-4000-8000-0000000000b2"
@@ -347,7 +347,7 @@ def test_the_deposit_amount_is_one_dollar() -> None:
 
 
 @pytest.mark.parametrize("typed", ["no\n", "\n", f" {APPROVAL_WORD}x\n", ""])
-def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_r7(
+def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_xsp_buy(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
@@ -358,8 +358,8 @@ def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_r7(
 
     assert ran.outcome(STEP_NAME) == "declined"
     assert deposits(http) == []
-    assert ran.outcome(R7_NAME) is not None
-    assert ran.index_of(STEP_NAME) < ran.index_of(R7_NAME)
+    assert ran.outcome(XSP_NAME) is not None
+    assert ran.index_of(STEP_NAME) < ran.index_of(XSP_NAME)
     assert ran.code == 0
 
 
@@ -415,8 +415,8 @@ def test_a_failed_deposit_is_sent_once_never_again_and_the_run_goes_on(  # noqa:
         assert following == reason
     assert len(deposits(http)) == 1
     assert ran.deposit_calls == 1
-    assert ran.outcome(R7_NAME) is not None
-    assert ran.index_of(STEP_NAME) < ran.index_of(R7_NAME)
+    assert ran.outcome(XSP_NAME) is not None
+    assert ran.index_of(STEP_NAME) < ran.index_of(XSP_NAME)
     assert ran.code == 0
 
 
@@ -433,7 +433,7 @@ def test_a_full_login_needed_at_the_deposit_stops_with_the_setup_message(
     assert ran.code == STOP_EXIT
     assert ran.outside[-1] == SETUP_MESSAGE
     assert ran.outcome(STEP_NAME) is None
-    assert ran.outcome(R7_NAME) is None
+    assert ran.outcome(XSP_NAME) is None
     assert len(deposits(http)) == 1
 
 
@@ -508,23 +508,23 @@ def test_usable_link_needs_exactly_one_linked_verified_link_with_a_url() -> None
 # Its place.
 
 
-def test_steps_hold_the_deposit_row_once_directly_before_r7() -> None:
+def test_steps_hold_the_deposit_row_once_directly_before_the_xsp_buy() -> None:
     names = [step.name for step in STEPS]
 
     assert names.count(STEP_NAME) == 1
     row = STEPS[names.index(STEP_NAME)]
     assert (row.section, row.session) == (Section.DEPOSIT, Session.NONE)
-    assert names.index(R7_NAME) == names.index(STEP_NAME) + 1
+    assert names.index(XSP_NAME) == names.index(STEP_NAME) + 1
 
 
-def test_the_deposit_line_follows_the_r50_line_and_comes_before_r7s(
+def test_the_deposit_line_follows_the_product_line_and_comes_before_the_xsp_buys(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, monkeypatch)
 
-    assert ran.index_of(R50_NAME) < ran.index_of(STEP_NAME) < ran.index_of(R7_NAME)
+    assert ran.index_of(PRODUCT_NAME) < ran.index_of(STEP_NAME) < ran.index_of(XSP_NAME)
 
 
 # The terminal check.

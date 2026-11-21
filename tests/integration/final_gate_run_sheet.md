@@ -32,7 +32,7 @@ ones its step lines print, and an offline test checks them against the tool's st
     above $1, so $1 buys a fraction of a share.
   - `--option-id`: the equity option contract's id. Pick one far from the money with a small
     premium.
-  - `--xsp-option-id`: the XSP contract's id, for R-7's order. Pick one far from the money
+  - `--xsp-option-id`: the XSP contract's id, for the XSP order. Pick one far from the money
     with a small premium, so the most the buy can cost (half the bid times the multiplier) is a
     few dollars at most. The tool stops before any order if it isn't an option on XSP.
   - `--crypto-pair`: the crypto pair's asset code.
@@ -41,23 +41,23 @@ ones its step lines print, and an offline test checks them against the tool's st
     account, and the deposit goes into it.
   - `--crypto-only`: run the account reads and the crypto section only. It places no stock,
     option or XSP order and sends no deposit, and only `--crypto-pair` is required.
-  - `--product-contract PRODUCT=ID`: the contract one R-50 product's order is placed on,
+  - `--product-contract PRODUCT=ID`: the contract one product's order is placed on,
     repeated per product.
 - Every instrument a run needs is required. A missing one stops the run before any order and
   names its role.
-- The resting sells and R-6's sell sell a stock the gate account already holds, so the gate buys
-  nothing for them. The tool picks a position with at least one whole share available for
-  sells, and for R-6 an open lot of it. Without one, those steps are skipped.
+- The resting sells and the tax-lot sell sell a stock the gate account already holds, so the
+  gate buys nothing for them. The tool picks a position with at least one whole share available
+  for sells, and for the tax-lot sell an open lot of it. Without one, those steps are skipped.
 - Each buy needs settled cash that covers the most it can cost, read just before it; otherwise
   it is skipped. On a margin account, the recent day-trade count decides the stock round trips:
   with 2 the fractional round trip is held, with 3 or more both are. A cash account runs both.
-- The sessions: the resting stock orders, R-6's sell, the crypto steps, the R-50 product step and
-  the deposit need none; the extended-hours limit buy needs the extended session; the equity
-  option, the stock round trips and R-7's order need regular hours. Start the run in regular
+- The sessions: the resting stock orders, the tax-lot sell, the crypto steps, the product step
+  and the deposit need none; the extended-hours limit buy needs the extended session; the equity
+  option, the stock round trips and the XSP order need regular hours. Start the run in regular
   hours: the extended session spans the regular one, so every session one run needs is then
   open. A step reached outside its session is skipped, apart from a round-trip sell, which stops
   the run.
-- The R-57 deposit needs exactly one linked, verified bank account. It proves that `account_id`
+- The deposit needs exactly one linked, verified bank account. It proves that `account_id`
   routes the money only when that bank link is linked to an account other than the gate account,
   so choose `--account` with that in mind. When the link's account is the gate account, it proves
   only that Robinhood accepts the form.
@@ -65,7 +65,7 @@ ones its step lines print, and an offline test checks them against the tool's st
 
 ## The crypto gates
 
-The gates run in this order (owner ruling R-43 item 4):
+The gates run in this order:
 
 1. At a gate with the owner present, before the owner opens a crypto account, a
    crypto-section-alone run (`--crypto-only`) gives #90's check its live proof: the step line
@@ -91,12 +91,12 @@ Each resting order is placed at least 50% from the market and cancelled at once,
 is confirmed before the next step. A step line reads `<step>: <outcome>`.
 
 - account reads — the gate account's type and recent day-trade count, read before any order.
-  - Purpose: the goal's first safeguard: the account type and the day-trade count (equity and
+  - Purpose: the first safeguard: the account type and the day-trade count (equity and
     option day trades together) decide the round trips.
   - Safeguard: an account or day-trade read that fails, a type that is neither `cash` nor
     `margin`, an `--account` the listing doesn't hold, or no single default account stops the
-    run before any order. So does a missing instrument, and in a full run an R-7 contract that
-    isn't on XSP.
+    run before any order. So does a missing instrument, and in a full run an `--xsp-option-id`
+    contract that isn't on XSP.
   - Session: none.
   - Expected answer: `account reads: <type>, <count> day trades`, for example
     `account reads: cash, 0 day trades`.
@@ -142,15 +142,15 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
   - Session: extended hours.
   - Expected answer: `extended-hours limit buy: rested, cancel confirmed`; outside the
     extended session, `extended-hours limit buy: skipped, outside its session`.
-- R-6 tax-lot limit sell — one open lot of a held position, through `order_sell_tax_lot`.
-  - Purpose: owner ruling R-6, #73's live proof. It is not a round trip and adds no day trade.
+- tax-lot limit sell — one open lot of a held position, through `order_sell_tax_lot`.
+  - Purpose: #73's live proof. It is not a round trip and adds no day trade.
   - Safeguard: the limit is at least one and a half times the ask; the lot's quantity is no more
     than the shares available for sells, so the gate buys nothing for it; cancelled at once.
   - Session: none.
-  - Expected answer: `R-6 tax-lot limit sell: rested, cancel confirmed`, or
-    `R-6 tax-lot limit sell: skipped, no open lot (#73 stays proven offline)`.
+  - Expected answer: `tax-lot limit sell: rested, cancel confirmed`, or
+    `tax-lot limit sell: skipped, no open lot (#73 stays proven offline)`.
 - equity option limit buy — one contract of `--option-id`, a buy limit far below the market.
-  - Purpose: the goal's one resting option limit order.
+  - Purpose: the one resting option limit order.
   - Safeguard: the limit is at most half the bid, on the contract's tick; settled cash covers
     the limit times the multiplier (100 when Robinhood reports none); cancelled at once.
   - Session: regular hours.
@@ -158,7 +158,7 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
     `skipped, no quote`, and with half the bid under the smallest tick,
     `skipped, too near the market`.
 - penny round trip — a market buy of one share of `--stock`, then a market sell of what filled.
-  - Purpose: the goal's first filled round trip, which the baseline saw fill both ways.
+  - Purpose: the first filled round trip, which the baseline saw fill both ways.
   - Safeguard: settled cash covers the market-buy collar; the buy must fill within its wait;
     the sell sells exactly the filled quantity; on a margin account with 3 or more recent day
     trades it is held.
@@ -187,7 +187,7 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
     proof; `#90: not applicable, crypto account exists` with one. Any other outcome, or a run
     with no #90 line, leaves #90's live proof owed (`## The crypto gates`).
 - crypto limit buy — a crypto limit buy of `--crypto-pair`, far below the market.
-  - Purpose: the goal's resting crypto limit order, rejected at the baseline for want of a
+  - Purpose: the resting crypto limit order, rejected at the baseline for want of a
     crypto account.
   - Safeguard: the limit is at most half the bid; settled cash of the gate account covers it;
     cancelled at once. Without a crypto account nothing is sent.
@@ -196,30 +196,30 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
     `crypto limit buy: parked` without one.
 - crypto round trip — a $1 crypto buy of `--crypto-pair` by price, then a sale of the quantity
   it filled.
-  - Purpose: the goal's $1 crypto round trip, rejected at the baseline for want of a crypto
+  - Purpose: the $1 crypto round trip, rejected at the baseline for want of a crypto
     account.
   - Safeguard: settled cash covers $1 plus one quantity step; the buy must fill within its
     wait; the sale sells exactly the filled quantity. Without a crypto account nothing is sent.
   - Session: none.
   - Expected answer: `crypto round trip: filled` with a crypto account;
     `crypto round trip: parked` without one.
-- R-50 product order — conditional: one futures or event-contract order per product the account
+- product order — conditional: one futures or event-contract order per product the account
   has enabled by the final gate.
-  - Purpose: owner ruling R-50: a live order only for a product enabled by then, at the smallest
-    size, a resting buy limit far from the market cancelled at once; with no product enabled, it
-    is skipped. A product's step is a module under `tests/integration/gate_products/`, and
+  - Purpose: a live order only for a product enabled by then, at the smallest size, a resting
+    buy limit far from the market cancelled at once; with no product enabled, it is skipped. A
+    product's step is a module under `tests/integration/gate_products/`, and
     `--product-contract PRODUCT=ID` names its contract.
   - Safeguard: the limit is at most half the bid, on the product's tick; settled cash covers the
     most it can cost; cancelled at once. If it fills, the tool stops and lists the step, and the
     owner closes the position at once.
   - Session: none.
-  - Expected answer: `R-50 product order: skipped, no product step` while no product module
-    exists; per product, `R-50 product order (<product>): rested, cancel confirmed`, or
+  - Expected answer: `product order: skipped, no product step` while no product module
+    exists; per product, `product order (<product>): rested, cancel confirmed`, or
     `skipped, product not enabled` or `skipped, no contract named`.
-- R-57 $1 deposit — one $1 deposit into the gate account, through
+- $1 deposit — one $1 deposit into the gate account, through
   `deposit_funds_to_robinhood_account` with `account_number`.
-  - Purpose: owner ruling R-57 item 6. One $1 deposit, made with `account_number`, confirms
-    R-11's derived `account_id` form (ASM-1).
+  - Purpose: one $1 deposit, made with `account_number`, confirms that Robinhood takes the
+    account number sent as `account_id`.
   - Safeguard:
     - The screen shows the POST as it will be sent, with the account number as `{id}`.
     - It is sent only on the typed approval, and once. The tool never resends it, after a 401
@@ -227,23 +227,23 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
     - The money goes into the gate account. The library refuses an IRA.
     - It needs exactly one linked, verified bank account; otherwise it is skipped.
   - Session: any.
-  - Expected answer: `R-57 $1 deposit: sent, account matches`. `sent, account differs` and
-    `sent, account not shown` mean ASM-1 isn't confirmed. `sent, no record` and any `rejected`
+  - Expected answer: `$1 deposit: sent, account matches`. `sent, account differs` and
+    `sent, account not shown` mean that form isn't confirmed. `sent, no record` and any `rejected`
     line mean the transfer may have been made (`## After a stop`). Without a usable link,
     `skipped, no single linked bank account` or `skipped, linked bank accounts not read`.
-- R-7 XSP buy limit — one contract of `--xsp-option-id`, a buy limit far below the market,
+- XSP buy limit — one contract of `--xsp-option-id`, a buy limit far below the market,
   last.
-  - Purpose: owner ruling R-7, #83's live proof of an index option order. It is not a round
-    trip and adds no day trade.
+  - Purpose: #83's live proof of an index option order. It is not a round trip and adds no
+    day trade.
   - Safeguard: the limit is at most half the bid; the screen shows the most it can cost,
     multiplier included, a few dollars at most; settled cash covers it; cancelled at once. It is
     placed only when no order of the run is still open and every round trip is sold back.
   - Session: regular hours.
-  - Expected answer: `R-7 XSP buy limit: rested, cancel confirmed`. A rejection, such as index
+  - Expected answer: `XSP buy limit: rested, cancel confirmed`. A rejection, such as index
     options not being enabled on the account, is the result:
-    `R-7 XSP buy limit: rejected, <exception type>, status <n>` and its reason line end the
+    `XSP buy limit: rejected, <exception type>, status <n>` and its reason line end the
     order section, nothing is retried, and the run exits 0. With an order open or a round trip
-    unfinished, `R-7 XSP buy limit: skipped, round trip unfinished or order open`.
+    unfinished, `XSP buy limit: skipped, round trip unfinished or order open`.
 
 ## After a stop
 
@@ -253,11 +253,11 @@ safety stops. After a rejection or a failed request, it first prints the step li
 the reason line when Robinhood answered. It then prints `stopped at <step>: <cause>`, then
 `still open: <steps>` and `round trip unfinished: <steps>`, each only when it has a step.
 A run that ends with a round trip unfinished lists it the same way. The exit is non-zero after a
-stop or with a round trip unfinished, and 0 otherwise, R-7's rejection included.
+stop or with a round trip unfinished, and 0 otherwise, the XSP order's rejection included.
 
 - Unwind by hand in the app, from those lists: cancel each order still open, and sell the bought
-  quantity of each unfinished round trip. Close at once any position an R-50 fill left.
-- After any deposit line other than `R-57 $1 deposit: sent, account matches`, `declined` or a
+  quantity of each unfinished round trip. Close at once any position a product order's fill left.
+- After any deposit line other than `$1 deposit: sent, account matches`, `declined` or a
   skip, the owner reads the bank transfers in the app before any new deposit, as the deposit
   method's docstring says: the transfer may have been made.
 - Nothing is retried. Re-run only once everything is unwound, and on a re-run after a deposit

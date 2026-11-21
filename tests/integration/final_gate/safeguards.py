@@ -370,7 +370,7 @@ def fitting_position(positions: Iterable[StockPosition]) -> StockPosition | None
 
 
 def fitting_lot(lots: Iterable[TaxLot], available: Decimal) -> TaxLot | None:
-    """Choose the open lot R-6's sell may sell whole.
+    """Choose the open lot the tax-lot sell may sell whole.
 
     Args:
         lots: The position's tax lots, in the read's order.

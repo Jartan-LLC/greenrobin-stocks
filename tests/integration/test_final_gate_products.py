@@ -1,4 +1,4 @@
-"""The final-gate tool's R-50 product step, driven offline on the harness client through the gate.
+"""The final-gate tool's product step, driven offline on the harness client through the gate.
 
 Collection is proved on the real ``gate_products`` package (a subset check only, since
 product writers add its modules) and on packages built in ``tmp_path``. The product runs use
@@ -6,7 +6,7 @@ product writers add its modules) and on packages built in ``tmp_path``. The prod
 or a held position, so the scripted answers reach the product's approval screen alone; a
 test ``ProductStep`` sends its requests through the client's own HTTP client, so the gate
 sees each one. "Sends nothing" means ``http.calls`` holds no non-GET request for it. Each
-test asserts the product lines only, and their place before R-7's step.
+test asserts the product lines only, and their place before the XSP order's step.
 """
 
 import importlib
@@ -55,7 +55,7 @@ BID, ASK, TICK = "37.46", "37.52", "0.25"
 FAR_PRICE = Decimal("18.50")
 """Half the bid, 18.73, floored to the quote's tick."""
 MULTIPLIER = Decimal(50)
-STEP_NAME = "R-50 product order"
+STEP_NAME = "product order"
 LINE_NAME = f"{STEP_NAME} ({PRODUCT})"
 TEST_PACKAGE = "final_gate_test_products"
 
@@ -301,10 +301,10 @@ def test_a_module_without_a_steps_tuple_is_named(
 # The product step in the run.
 
 
-def test_the_product_row_comes_before_r7() -> None:
+def test_the_product_row_comes_before_the_xsp_buy() -> None:
     sections = [step.section for step in STEPS]
 
-    assert sections.index(Section.PRODUCT) < sections.index(Section.R7)
+    assert sections.index(Section.PRODUCT) < sections.index(Section.XSP)
     assert STEPS[sections.index(Section.PRODUCT)].name == STEP_NAME
 
 
@@ -343,7 +343,7 @@ def test_with_no_product_step_the_line_says_so_and_run_never_scans_the_package(
         assert ran.outcome(STEP_NAME) == "skipped, no product step"
         assert not [line for line in ran.lines if "PLANTEDX" in line]
         assert ran.outside.index(f"{STEP_NAME}: skipped, no product step") < ran.outside.index(
-            next(line for line in ran.outside if line.startswith("R-7 XSP buy limit: "))
+            next(line for line in ran.outside if line.startswith("XSP buy limit: "))
         )
     assert not non_gets(http)
     assert f"{TEST_PACKAGE}" not in sys.modules
@@ -427,7 +427,7 @@ def test_a_product_order_rests_at_half_the_bid_through_the_screen_and_is_cancell
     ]
     assert ran.outcome(LINE_NAME) == "rested, cancel confirmed"
     assert ran.outside.index(f"{LINE_NAME}: rested, cancel confirmed") < ran.outside.index(
-        next(line for line in ran.outside if line.startswith("R-7 XSP buy limit: "))
+        next(line for line in ran.outside if line.startswith("XSP buy limit: "))
     )
     assert ran.code == 0
 
@@ -502,7 +502,7 @@ def test_a_declined_product_order_sends_nothing_and_the_run_goes_on(
     # THEN
     assert ran.outcome(LINE_NAME) == "declined"
     assert not non_gets(http)
-    assert ran.outcome("R-7 XSP buy limit") is not None
+    assert ran.outcome("XSP buy limit") is not None
     assert ran.code == 0
 
 
@@ -533,7 +533,7 @@ def test_a_product_fill_stops_the_run(
     assert stop.startswith(f"stopped at {LINE_NAME}: ")
     assert "filled" in stop
     assert f"round trip unfinished: {LINE_NAME}" in ran.outside
-    assert ran.outcome("R-7 XSP buy limit") is None
+    assert ran.outcome("XSP buy limit") is None
     assert len(product_orders(http)) == 1
     assert len(non_gets(http)) == 1 + cancels
 

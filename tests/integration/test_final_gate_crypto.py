@@ -4,8 +4,7 @@ Every run takes ``final_gate_setup``'s collaborators, whose client sends each re
 the gate to the suite mock, and ``final_gate_scenario``'s answers, each value planted. The
 crypto runs go through the account reads and the crypto section only, so "nothing sent" means
 ``http.calls`` holds no non-GET request at all. The full runs go through the whole step table,
-which this task completes, with no R-50 product step and the R-57 deposit approved on one
-usable bank link.
+with no product step and the $1 deposit approved on one usable bank link.
 """
 
 import dataclasses
@@ -63,8 +62,8 @@ APPROVE = f"{APPROVAL_WORD}\n"
 NINETY = "#90"
 LIMIT = "crypto limit buy"
 TRIP = "crypto round trip"
-R7 = "R-7 XSP buy limit"
-DEPOSIT = "R-57 $1 deposit"
+XSP = "XSP buy limit"
+DEPOSIT = "$1 deposit"
 CRYPTO_ROWS = (NINETY, LIMIT, TRIP)
 RESTED = "rested, cancel confirmed"
 PARKED = "parked"
@@ -211,7 +210,7 @@ def http_of(client: Client) -> httpx2.Client:
 # The step table.
 
 
-def test_the_crypto_rows_follow_the_stock_round_trips_and_come_before_r50() -> None:
+def test_the_crypto_rows_follow_the_stock_round_trips_and_come_before_the_product_step() -> None:
     names = [step.name for step in STEPS]
     first = names.index(NINETY)
 
@@ -220,7 +219,7 @@ def test_the_crypto_rows_follow_the_stock_round_trips_and_come_before_r50() -> N
         NINETY,
         LIMIT,
         TRIP,
-        "R-50 product order",
+        "product order",
     ]
     rows = STEPS[first : first + 3]
     assert all(step.section is Section.CRYPTO for step in rows)
@@ -354,12 +353,12 @@ def test_a_90_check_that_sends_or_raises_anything_else_stops_with_nothing_sent( 
         assert ran.outside[ran.outside.index(step_line) + 1] == stop_line
     assert stop_line in ran.outside
     assert not any(line.startswith(REASON_PREFIX) for line in ran.outside)
-    # Nothing after the stop: no crypto order, no deposit, no R-7.
+    # Nothing after the stop: no crypto order, no deposit, no XSP order.
     assert ran.outside[-1] == stop_line
-    for name in (LIMIT, TRIP, DEPOSIT, R7):
+    for name in (LIMIT, TRIP, DEPOSIT, XSP):
         assert ran.outcome(name) is None
     assert crypto_orders(http) == []
-    assert placed(http, R7) == []
+    assert placed(http, XSP) == []
 
 
 def test_a_90_check_robinhood_refuses_stops_with_its_reason_line(
@@ -667,7 +666,7 @@ def test_crypto_only_without_the_pair_stops_naming_it(
 
 FULL_RUN_APPROVALS = 8 + 4 + 1 + 1 + 1
 """The full run's screens: the resting orders, the round trips' buys and sells, #90, the
-deposit and R-7."""
+deposit and the XSP order."""
 _FILLED_BY_TRIP = {"penny round trip": "1.00000000", "fractional round trip": "0.004709"}
 
 
@@ -696,7 +695,7 @@ def expected_full_run() -> list[str]:
         NINETY: "raised before sending",
         LIMIT: PARKED,
         TRIP: PARKED,
-        "R-50 product order": "skipped, no product step",
+        "product order": "skipped, no product step",
         DEPOSIT: "sent, account matches",
     }
     return [f"{step.name}: {outcomes.get(step.name, RESTED)}" for step in STEPS]
@@ -728,22 +727,25 @@ def test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step(
         assert Decimal(sell["quantity"]) == Decimal(filled), trip
 
 
-def test_the_full_run_with_r7_rejected_ends_on_r7s_result_and_reason_line(
+def test_the_full_run_with_the_xsp_buy_rejected_ends_on_its_result_and_reason_line(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    ran = full_run(final_gate_setup, final_gate_scenario, answers={R7: refusal()})
+    ran = full_run(final_gate_setup, final_gate_scenario, answers={XSP: refusal()})
 
-    assert ran.outside[-2:] == [f"{R7}: rejected, RequestRefusedError, status 400", masked_reason()]
+    assert ran.outside[-2:] == [
+        f"{XSP}: rejected, RequestRefusedError, status 400",
+        masked_reason(),
+    ]
     assert ran.outside[:-2] == expected_full_run()[:-1]
     assert ran.outcome(DEPOSIT) == "sent, account matches"
     assert ran.code == 0
-    # R-7's one order request is the last request of the run
-    assert len(placed(http, R7)) == 1
+    # The XSP order's one request is the last request of the run
+    assert len(placed(http, XSP)) == 1
     last = http.calls[-1].request
     assert str(last.url).split("?", 1)[0] == OPTION_ORDERS_URL
-    assert final_gate_order_key(str(last.url), json.loads(last.content)) == R7
+    assert final_gate_order_key(str(last.url), json.loads(last.content)) == XSP
 
 
 # Planted values.
@@ -754,8 +756,8 @@ PLANTED_RUNS = [
     pytest.param({"crypto_account": True, "answers": {LIMIT: refusal()}}, id="crypto-rejection"),
     pytest.param({"crypto_only": False, "typed": APPROVE * 20}, id="full-run"),
     pytest.param(
-        {"crypto_only": False, "typed": APPROVE * 20, "answers": {R7: refusal()}},
-        id="full-run-r7-rejected",
+        {"crypto_only": False, "typed": APPROVE * 20, "answers": {XSP: refusal()}},
+        id="full-run-xsp-rejected",
     ),
 ]
 

@@ -1,8 +1,8 @@
-"""Live read cases of the market-data slot: markets, instruments, quotes and company data.
+"""Live read cases of the market-data area: markets, instruments, quotes and company data.
 
 Public market inputs are the constants below, and a date is today's, read when the case
 runs. The reads by instrument URL or id take theirs from the first instrument that
-``get_instruments_by_symbols`` returns for ``STOCK``. The slot has no method the suite
+``get_instruments_by_symbols`` returns for ``STOCK``. The area has no method the suite
 never calls.
 """
 

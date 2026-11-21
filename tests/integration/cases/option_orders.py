@@ -1,4 +1,4 @@
-"""Read cases of the option-orders slot, and its order methods the live suite never calls."""
+"""Read cases of the option-orders area, and its order methods the live suite never calls."""
 
 from typing import TypeVar, cast
 

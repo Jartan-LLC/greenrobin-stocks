@@ -1,4 +1,4 @@
-"""Scenarios for offline runs of the live suite, one module per writer's run.
+"""Scenarios for offline runs of the live suite, one module per run.
 
 A scenario module, named by its dotted name to ``tests.integration.offline.run_offline``,
 declares:
@@ -11,6 +11,6 @@ declares:
   the logged-in harness client, such as through the real live login.
 
 A scenario module may also be passed as a plugin and define ``pytest_configure`` to replace
-fields of the run configuration, after the offline plugin has set it. Each writer's modules
-carry its own prefix.
+fields of the run configuration, after the offline plugin has set it. Modules that test one
+part share a prefix.
 """

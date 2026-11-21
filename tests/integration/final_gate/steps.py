@@ -1,9 +1,9 @@
 """The final-gate tool's step table: every step it runs, in the order it runs them.
 
 Each step's name is the one its step line uses and the run-sheet lists. The account reads
-come first; then the resting stock orders, R-6's tax-lot sell, the equity option, the stock
+come first; then the resting stock orders, the tax-lot sell, the equity option, the stock
 round trips, the crypto section (#90's check, or the crypto orders once a crypto account
-exists), the R-50 product orders and the R-57 $1 deposit; R-7's XSP buy limit is last,
+exists), the product orders and the $1 deposit; the XSP buy limit is last,
 so its expected rejection costs no other order. A step's session is the market session its order needs to rest or fill: resting stock
 orders are good till cancelled and need none, the extended-hours limit needs the extended
 session, the option orders and the stock round trips need regular hours, and the crypto steps
@@ -22,13 +22,13 @@ class Section(enum.Enum):
 
     READS = "reads"
     RESTING = "resting"
-    R6 = "R-6"
+    TAX_LOT = "tax lot"
     OPTION = "option"
     ROUND_TRIPS = "round trips"
     CRYPTO = "crypto"
     PRODUCT = "product"
     DEPOSIT = "deposit"
-    R7 = "R-7"
+    XSP = "XSP"
 
 
 @dataclass(frozen=True)
@@ -55,16 +55,16 @@ TRAILING_STOP_SELL: Final = Step("trailing-stop sell", Section.RESTING, Session.
 EXTENDED_HOURS_LIMIT_BUY: Final = Step(
     "extended-hours limit buy", Section.RESTING, Session.EXTENDED
 )
-R6_TAX_LOT_SELL: Final = Step("R-6 tax-lot limit sell", Section.R6, Session.NONE)
+TAX_LOT_SELL: Final = Step("tax-lot limit sell", Section.TAX_LOT, Session.NONE)
 EQUITY_OPTION_BUY: Final = Step("equity option limit buy", Section.OPTION, Session.REGULAR)
 PENNY_ROUND_TRIP: Final = Step("penny round trip", Section.ROUND_TRIPS, Session.REGULAR)
 FRACTIONAL_ROUND_TRIP: Final = Step("fractional round trip", Section.ROUND_TRIPS, Session.REGULAR)
 NINETY_CHECK: Final = Step("#90", Section.CRYPTO, Session.NONE)
 CRYPTO_LIMIT_BUY: Final = Step("crypto limit buy", Section.CRYPTO, Session.NONE)
 CRYPTO_ROUND_TRIP: Final = Step("crypto round trip", Section.CRYPTO, Session.NONE)
-R50_PRODUCT_ORDER: Final = Step("R-50 product order", Section.PRODUCT, Session.NONE)
-R57_DEPOSIT: Final = Step("R-57 $1 deposit", Section.DEPOSIT, Session.NONE)
-R7_XSP_BUY: Final = Step("R-7 XSP buy limit", Section.R7, Session.REGULAR)
+PRODUCT_ORDER: Final = Step("product order", Section.PRODUCT, Session.NONE)
+DEPOSIT: Final = Step("$1 deposit", Section.DEPOSIT, Session.NONE)
+XSP_BUY: Final = Step("XSP buy limit", Section.XSP, Session.REGULAR)
 
 STEPS: Final[tuple[Step, ...]] = (
     ACCOUNT_READS,
@@ -74,15 +74,15 @@ STEPS: Final[tuple[Step, ...]] = (
     STOP_LIMIT_BUY,
     TRAILING_STOP_SELL,
     EXTENDED_HOURS_LIMIT_BUY,
-    R6_TAX_LOT_SELL,
+    TAX_LOT_SELL,
     EQUITY_OPTION_BUY,
     PENNY_ROUND_TRIP,
     FRACTIONAL_ROUND_TRIP,
     NINETY_CHECK,
     CRYPTO_LIMIT_BUY,
     CRYPTO_ROUND_TRIP,
-    R50_PRODUCT_ORDER,
-    R57_DEPOSIT,
-    R7_XSP_BUY,
+    PRODUCT_ORDER,
+    DEPOSIT,
+    XSP_BUY,
 )
 """Every step, in run order; the run-sheet lists the same names in the same order."""

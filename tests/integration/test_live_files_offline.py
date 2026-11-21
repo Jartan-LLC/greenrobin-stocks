@@ -1,7 +1,7 @@
 """What the live suite's files may read, checked on their syntax trees, not on their text.
 
 Every Python file under ``tests/integration/`` but this one is held to each property, so a
-later writer's files are too. A string is never a finding: a test may write a synthetic
+file added later is too. A string is never a finding: a test may write a synthetic
 ``.env`` and a docstring may name the variables. Only the setup module may import
 ``dotenv``, call ``read_env`` or call ``login`` with arguments, and so read ``.env`` or send a
 password; no file uses a TOTP code, and none asks for a password on the terminal.

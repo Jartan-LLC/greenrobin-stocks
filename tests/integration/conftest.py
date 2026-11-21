@@ -213,9 +213,9 @@ FINAL_GATE_RESTING_KEYS = (
     "stop-limit buy",
     "trailing-stop sell",
     "extended-hours limit buy",
-    "R-6 tax-lot limit sell",
+    "tax-lot limit sell",
     "equity option limit buy",
-    "R-7 XSP buy limit",
+    "XSP buy limit",
 )
 FINAL_GATE_TRIP_KEYS = (
     "penny round trip buy",
@@ -224,7 +224,7 @@ FINAL_GATE_TRIP_KEYS = (
     "fractional round trip sell",
 )
 FINAL_GATE_CRYPTO_KEYS = ("crypto limit buy", "crypto round trip buy", "crypto round trip sell")
-_FINAL_GATE_OPTION_KEYS = {"equity option limit buy", "R-7 XSP buy limit"}
+_FINAL_GATE_OPTION_KEYS = {"equity option limit buy", "XSP buy limit"}
 _FINAL_GATE_FILLED = {
     "penny round trip": "1.00000000",
     "fractional round trip": "0.004709",
@@ -358,12 +358,12 @@ def _final_gate_crypto_key(body: Mapping[str, Any]) -> str:
 def _final_gate_option_key(body: Mapping[str, Any]) -> str:
     legs = cast("list[Mapping[str, Any]]", body.get("legs") or [{}])
     option = str(legs[0].get("option", ""))
-    return "R-7 XSP buy limit" if FINAL_GATE_XSP_ID in option else "equity option limit buy"
+    return "XSP buy limit" if FINAL_GATE_XSP_ID in option else "equity option limit buy"
 
 
 def _final_gate_stock_key(body: Mapping[str, Any]) -> str:
     if "tax_lots" in body:
-        return "R-6 tax-lot limit sell"
+        return "tax-lot limit sell"
     trip = (
         "fractional round trip"
         if body.get("symbol") == FINAL_GATE_FRACTIONAL

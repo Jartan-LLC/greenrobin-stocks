@@ -1,4 +1,4 @@
-"""The R-50 product step's seam: what a product writer declares, and how the tool collects it.
+"""The product step's seam: what a product writer declares, and how the tool collects it.
 
 A module of :mod:`tests.integration.gate_products` declares ``STEPS``, a tuple of
 :class:`ProductStep`; :func:`collect_product_steps` imports those modules in name order and

@@ -1,7 +1,7 @@
 """The final-gate run-sheet, offline: its steps against the tool's step table, and its content.
 
 The tool reads nothing from the run-sheet, so only its ``## Steps`` section is compared, up to
-the next ``##`` heading: a section a later scope appends after it changes no step. The file is
+the next ``##`` heading: a section appended after it changes no step. The file is
 read inside each test, never at import.
 """
 
@@ -12,10 +12,10 @@ import pytest
 
 from tests.integration.final_gate.command import parse_arguments
 from tests.integration.final_gate.steps import (
-    R7_XSP_BUY,
-    R50_PRODUCT_ORDER,
-    R57_DEPOSIT,
+    DEPOSIT,
+    PRODUCT_ORDER,
     STEPS,
+    XSP_BUY,
     Step,
 )
 
@@ -26,14 +26,24 @@ ITEM_PREFIX = "- "
 NAME_END = " — "
 NESTED_LABELS = ("Purpose:", "Safeguard:", "Session:", "Expected answer:")
 
-NAMED_TERMS = ("#44", "#46", "#47", "#90", "R-6", "R-7", "R-50", "R-57", "account_id")
+NAMED_TERMS = (
+    "#44",
+    "#46",
+    "#47",
+    "#90",
+    "tax-lot limit sell",
+    "XSP buy limit",
+    "product order",
+    "$1 deposit",
+    "account_id",
+)
 
 CRYPTO_GATES_IN_ORDER = (
     "crypto-section-alone run",
     "the owner opens the crypto account",
     "the full final gate",
 )
-"""R-43 item 4's order: #90's proof alone first, then the account, then the full gate."""
+"""The gates' order: #90's proof alone first, then the account, then the full gate."""
 
 
 def read_run_sheet() -> str:
@@ -79,26 +89,26 @@ def defined_options(capsys: pytest.CaptureFixture[str]) -> set[str]:
     return set(re.findall(r"--[a-z][a-z-]*", capsys.readouterr().out)) - {"--help"}
 
 
-# The steps against the tool's table (AC-002-1b, SD-5)
+# The steps against the tool's table
 
 
 def test_the_steps_section_lists_the_tools_steps_by_name_in_its_order() -> None:
     assert step_names(read_run_sheet()) == [step.name for step in STEPS]
 
 
-def test_the_deposit_comes_right_after_the_r50_step_and_right_before_r7_last() -> None:
+def test_the_deposit_comes_right_after_the_product_step_and_right_before_the_xsp_buy_last() -> None:
     names = step_names(read_run_sheet())
 
-    deposit = names.index(R57_DEPOSIT.name)
-    assert names[deposit - 1] == R50_PRODUCT_ORDER.name
-    assert names[deposit + 1] == R7_XSP_BUY.name
-    assert names[-1] == R7_XSP_BUY.name
+    deposit = names.index(DEPOSIT.name)
+    assert names[deposit - 1] == PRODUCT_ORDER.name
+    assert names[deposit + 1] == XSP_BUY.name
+    assert names[-1] == XSP_BUY.name
 
 
 def test_a_section_appended_after_the_steps_changes_no_step() -> None:
     # GIVEN the run-sheet with a later section whose top-level items aren't steps
     text = read_run_sheet()
-    appended = f"{text}\n## A later section\n\n- not a step — appended by a later scope\n"
+    appended = f"{text}\n## A later section\n\n- not a step — appended later\n"
 
     # THEN the Steps section still gives the tool's steps, and only them
     assert step_names(appended) == step_names(text) == [step.name for step in STEPS]
@@ -113,11 +123,11 @@ def test_each_step_has_its_purpose_safeguard_session_and_expected_answer(step: S
         assert any(re.match(nested_line, line) for line in nested), label
 
 
-# The content (AC-002-1, R-57)
+# The content
 
 
 @pytest.mark.parametrize("term", NAMED_TERMS)
-def test_the_run_sheet_names_the_baseline_rejections_the_rulings_and_account_id(
+def test_the_run_sheet_names_the_baseline_rejections_the_step_labels_and_account_id(
     term: str,
 ) -> None:
     assert names_term(read_run_sheet(), term)

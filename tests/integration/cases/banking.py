@@ -1,4 +1,4 @@
-"""Read cases and never-call entries of the banking slot."""
+"""Read cases and never-call entries of the banking area."""
 
 from typing import TypeVar, cast
 

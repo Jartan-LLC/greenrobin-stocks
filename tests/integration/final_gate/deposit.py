@@ -1,9 +1,9 @@
-"""The final gate's R-57 deposit: one $1 deposit into the gate account, sent once and never again.
+"""The final gate's $1 deposit: one $1 deposit into the gate account, sent once and never again.
 
-Owner ruling R-57 item 6 allows one $1 deposit at the final gate. It is made with
-``account_number``, so its record shows whether Robinhood took R-11's derived ``account_id``
-form (ASM-1). The deposit goes through the linked bank account when exactly one is usable,
-behind the same approval screen and typed approval as every order. The gate is armed with
+The final gate allows one $1 deposit. It is made with ``account_number``, so its record shows
+whether Robinhood took the account number sent as ``account_id``. The deposit goes through the
+linked bank account when exactly one is usable, behind the same approval screen and typed
+approval as every order. The gate is armed with
 its resend refused, so a request that got a 401, timed out or got no readable answer is
 never sent again: the transfer may have been made. Every outcome is fixed text, so no value
 of the record reaches a step line, and none of them stops the run.

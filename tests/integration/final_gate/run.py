@@ -84,12 +84,12 @@ from tests.integration.final_gate.steps import (
     LIMIT_BUY,
     LIMIT_SELL,
     PENNY_ROUND_TRIP,
-    R6_TAX_LOT_SELL,
-    R7_XSP_BUY,
     STEPS,
     STOP_LIMIT_BUY,
     STOP_LOSS_SELL,
+    TAX_LOT_SELL,
     TRAILING_STOP_SELL,
+    XSP_BUY,
     Section,
     Step,
 )
@@ -108,7 +108,7 @@ OUTSIDE_SESSION: Final = "outside its session"
 CASH_SHORT: Final = "settled cash short"
 NO_POSITION: Final = "no held position fits"
 NO_LOT: Final = "no open lot (#73 stays proven offline)"
-R7_HELD_BACK: Final = "round trip unfinished or order open"
+XSP_HELD_BACK: Final = "round trip unfinished or order open"
 XSP_SYMBOL: Final = "XSP"
 NO_PRODUCT_STEP: Final = "no product step"
 NOT_ENABLED: Final = "product not enabled"
@@ -132,9 +132,9 @@ class RunArguments:
         stock: The stock of the resting buys and the penny round trip.
         fractional_stock: The stock of the fractional round trip.
         option_id: The equity option contract's id.
-        xsp_option_id: The XSP contract's id, for R-7's order.
+        xsp_option_id: The XSP contract's id, for the XSP order.
         account_number: The gate account's number; ``None`` for the listing's default.
-        product_contracts: The contract each R-50 product's order is placed on, by product.
+        product_contracts: The contract each product's order is placed on, by product.
         crypto_pair: The crypto pair's asset code, for the crypto section.
         crypto_only: Whether the run goes through the account reads and the crypto section
             only, placing no stock, option or XSP order and sending no deposit.
@@ -150,7 +150,7 @@ class RunArguments:
     crypto_only: bool = False
 
 
-def run(  # noqa: PLR0913 -- the core takes every collaborator (parent AD-5)
+def run(  # noqa: PLR0913 -- the core takes every collaborator
     arguments: RunArguments,
     *,
     client: Client,
@@ -169,11 +169,11 @@ def run(  # noqa: PLR0913 -- the core takes every collaborator (parent AD-5)
         stdin: The owner's input; the run stops at its first order unless it is a terminal.
         stdout: Where the step lines and the closing lists go.
         clock: The clock every wait reads and advances.
-        product_steps: The R-50 product steps to run; the run never collects them itself.
+        product_steps: The product steps to run; the run never collects them itself.
 
     Returns:
-        0 when the run went through, R-7's rejection included; :data:`STOP_EXIT` when it
-        stopped, or ended with a round trip unfinished.
+        0 when the run went through, the XSP order's rejection included; :data:`STOP_EXIT`
+        when it stopped, or ended with a round trip unfinished.
     """
     return _Run(
         arguments,
@@ -203,7 +203,7 @@ class _Stop(Exception):  # noqa: N818 -- the end of the order section, caught in
         self.cause = cause
 
 
-class _SectionEnd(Exception):  # noqa: N818 -- R-7's rejection, the expected result
+class _SectionEnd(Exception):  # noqa: N818 -- the XSP order's rejection, the expected result
     pass
 
 
@@ -270,11 +270,11 @@ class _Run:
             STOP_LIMIT_BUY: self._stop_limit_buy,
             TRAILING_STOP_SELL: self._trailing_stop_sell,
             EXTENDED_HOURS_LIMIT_BUY: self._extended_hours_buy,
-            R6_TAX_LOT_SELL: self._tax_lot_sell,
+            TAX_LOT_SELL: self._tax_lot_sell,
             EQUITY_OPTION_BUY: self._equity_option_buy,
             PENNY_ROUND_TRIP: self._penny_round_trip,
             FRACTIONAL_ROUND_TRIP: self._fractional_round_trip,
-            R7_XSP_BUY: self._xsp_buy,
+            XSP_BUY: self._xsp_buy,
         }
         # The run stops before any step when the pair isn't named.
         crypto = CryptoSection(self, client=client, gate=gate, pair=arguments.crypto_pair or "")
@@ -386,9 +386,9 @@ class _Run:
         except FullLoginRequiredError:
             raise
         except Exception as exc:
-            raise _Stop(R7_XSP_BUY.name, f"XSP option read failed, {_cause(exc)}") from None
+            raise _Stop(XSP_BUY.name, f"XSP option read failed, {_cause(exc)}") from None
         if instrument.chain_symbol != XSP_SYMBOL:
-            raise _Stop(R7_XSP_BUY.name, "XSP option is not an option on XSP")
+            raise _Stop(XSP_BUY.name, "XSP option is not an option on XSP")
 
     def _stopping(self, step: str, read: Callable[[], _T]) -> _T:
         try:
@@ -616,7 +616,7 @@ class _Run:
                 raise self._surprise(step, state, waited=True)
             self._clock.sleep(POLL_SECONDS)
 
-    # The resting stock orders and R-6.
+    # The resting stock orders and the tax-lot sell.
 
     def _limit_buy(self, step: Step) -> str:
         symbol = self._required(self._arguments.stock)
@@ -734,7 +734,7 @@ class _Run:
 
     def _xsp_buy(self, step: Step) -> str:
         if self._still_open or self._unfinished:
-            raise _Skip(R7_HELD_BACK)
+            raise _Skip(XSP_HELD_BACK)
         option_id = self._required(self._arguments.xsp_option_id)
         return self._option_buy(step, option_id, rejection_is_result=True)
 
@@ -761,7 +761,7 @@ class _Run:
             rejection_is_result=rejection_is_result,
         )
 
-    # The R-50 product orders.
+    # The product orders.
 
     def _run_products(self, step: Step) -> None:
         if not self._product_steps:
@@ -773,7 +773,7 @@ class _Run:
 
     def _product_order(self, step: Step, product: ProductStep) -> str:
         client = self._client
-        # An account read that fails can't show the product enabled (R-50 item 2).
+        # An account read that fails can't show the product enabled.
         if self._read(lambda: product.account(client), NOT_ENABLED) is None:
             raise _Skip(NOT_ENABLED)
         contract = self._arguments.product_contracts.get(product.product)
@@ -812,7 +812,7 @@ class _Run:
             lambda: self._await(step, reread, _same, OrderState.CANCELLED, CANCEL_WAIT_SECONDS),
         )
 
-    # The R-57 deposit.
+    # The $1 deposit.
 
     def _run_deposit(self, step: Step) -> None:
         self._write(

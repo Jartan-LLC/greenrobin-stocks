@@ -1,13 +1,13 @@
-"""The R-50 product steps of the final-gate tool: one module per product writer, none yet.
+"""The product steps of the final-gate tool: one module per product writer, none yet.
 
-Owner ruling R-50 lets the final gate place one order per futures or event-contract product
-the account has enabled by then: the smallest size, a buy limit far from the market, rested
-and cancelled at once. A writer adds a module here, never editing this file or the tool, that
+The final gate places one order per futures or event-contract product the account has
+enabled by then: the smallest size, a buy limit far from the market, rested and cancelled at
+once. A writer adds a module here, never editing this file or the tool, that
 declares the module-level ``STEPS: tuple[ProductStep, ...]``, each a
 :class:`tests.integration.final_gate.products.ProductStep`: the product's account read, its
 quote and price tick, its smallest quantity, the most a buy limit can cost, and callables that
 place one buy limit, re-read an order's state and cancel it. The tool owns the rest: it chooses
 the price, takes every safeguard, shows the request on the approval screen and confirms the
 cancel; a step adds no output of its own. Modules run in name order; with none, the tool's
-R-50 step reads ``skipped, no product step``.
+product step reads ``skipped, no product step``.
 """
