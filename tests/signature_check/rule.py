@@ -168,7 +168,13 @@ class _Comparison:
             and p.name in self.before
             and self.before[p.name].kind in _POSITIONAL
         ]
-        self.shifted: set[str] = set()
+        # A parameter a new or relaxed one shifts is named once, as shifted, not as reordered.
+        self.shifted = {
+            name
+            for param in current.parameters
+            if self._enters_positional(param)
+            for name in self._shifts(param)
+        }
 
     def changes(self) -> Iterator[str]:
         after = set(self.order)
@@ -185,14 +191,14 @@ class _Comparison:
             yield f"{self.label}: parameter {_spelled(param)} ({param.kind}) added"
         elif param.default is None:
             yield f"{self.label}: parameter {param.name} ({param.kind}) added without a default"
-        elif param.kind in _POSITIONAL and (shifted := self._shifts(param)):
+        elif self._enters_positional(param) and (shifted := self._shifts(param)):
             yield (
                 f"{self.label}: parameter {param.name} added before positional parameter(s) "
                 f"{', '.join(shifted)}, which it shifts"
             )
 
     def _kept(self, old: Param, new: Param) -> Iterator[str]:
-        relaxed = old.kind == "keyword-only" and new.kind == "positional-or-keyword"
+        relaxed = self._enters_positional(new)
         if relaxed and (shifted := self._shifts(new)):
             yield (
                 f"{self.label}: parameter {new.name} made positional-or-keyword before "
@@ -204,16 +210,21 @@ class _Comparison:
             now = "no default" if new.default is None else new.default
             yield f"{self.label}: parameter {new.name}: default changed from {old.default} to {now}"
 
+    def _enters_positional(self, param: Param) -> bool:
+        # A new positional parameter with a default, or a keyword-only one made
+        # positional-or-keyword.
+        old = self.before.get(param.name)
+        if old is None:
+            return param.kind in _POSITIONAL and param.default is not None
+        return old.kind == "keyword-only" and param.kind == "positional-or-keyword"
+
     def _shifts(self, param: Param) -> list[str]:
         index = self.order.index(param.name)
-        shifted = [name for name in self.kept if self.order.index(name) > index]
-        self.shifted.update(shifted)
-        return shifted
+        return [name for name in self.kept if self.order.index(name) > index]
 
     def _reordered(self) -> Iterator[str]:
         # Ranks among the parameters positional on both sides: an index change caused by an
         # insertion, a removal or a kind change keeps them, and is named with that change.
-        # A parameter a new or relaxed one shifts is named as shifted only.
         kept = set(self.kept)
         old_order = [p.name for p in self.release.parameters if p.name in kept]
         moved = [
