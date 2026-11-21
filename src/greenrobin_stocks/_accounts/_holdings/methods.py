@@ -43,9 +43,9 @@ class SyncMethods(SyncCore):
                 as the default; nothing more is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+            UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed, a 404 for an unknown number included; no
                 holding is returned.
-            IncompleteResponseError: An answer doesn't match what was asked one to one.
             UnreadableFieldError: A value can't be read, a position has no instrument id, or
                 two positions in one instrument would be keyed alike.
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -76,8 +76,8 @@ class SyncMethods(SyncCore):
             holds an open position.
 
         Raises:
+            UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed; no holding is returned.
-            IncompleteResponseError: An answer doesn't match what was asked one to one.
             UnreadableFieldError: A value can't be read, a listed account has no number, or a
                 position has no instrument id.
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -120,9 +120,9 @@ class AsyncMethods(AsyncCore):
                 as the default; nothing more is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+            UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed, a 404 for an unknown number included; no
                 holding is returned.
-            IncompleteResponseError: An answer doesn't match what was asked one to one.
             UnreadableFieldError: A value can't be read, a position has no instrument id, or
                 two positions in one instrument would be keyed alike.
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -153,8 +153,8 @@ class AsyncMethods(AsyncCore):
             holds an open position.
 
         Raises:
+            UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed; no holding is returned.
-            IncompleteResponseError: An answer doesn't match what was asked one to one.
             UnreadableFieldError: A value can't be read, a listed account has no number, or a
                 position has no instrument id.
             LoginRequiredError: The client isn't logged in; nothing is sent.

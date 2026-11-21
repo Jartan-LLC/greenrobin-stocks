@@ -13,7 +13,6 @@ import pytest
 from greenrobin_stocks import (
     Client,
     DefaultAccountError,
-    IncompleteResponseError,
     RequestRefusedError,
     RequestTimeoutError,
     UnexpectedResponseError,
@@ -152,7 +151,7 @@ def test_a_quotes_answer_of_another_length_raises_and_is_not_absorbed(
     answer_instruments(http, RECORDS)
     answer_quotes(http, RECORDS, [quote_for(RECORDS[0])])
 
-    with pytest.raises(IncompleteResponseError):
+    with pytest.raises(UnexpectedResponseError):
         client.build_holdings()
 
     assert sent(http)[-1][1] == QUOTES
