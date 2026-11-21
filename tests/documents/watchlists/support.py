@@ -107,7 +107,7 @@ def sent(http: HttpMock) -> list[str]:
     return [f"{call.request.method} {call.request.url}" for call in http.calls]
 
 
-# The symbol edits: the quotes lookup CAP-006 sends, and the POST bodies
+# The symbol edits: the market data quotes lookup they send, and the POST bodies
 
 QUOTES_URL = f"{API}/quotes/"
 

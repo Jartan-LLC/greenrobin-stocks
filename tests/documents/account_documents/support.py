@@ -39,7 +39,7 @@ ID_4 = "d0c00000-0000-4000-8000-000000000004"
 # A field set to REMOVED is left out of the payload.
 REMOVED: Any = object()
 
-# How a download can fail (AC-001-4, AC-002-4): never a status the request path resends
+# How a download can fail: never a status the request path resends
 # or retries (401, 429, 503).
 DOWNLOAD_FAILURES: list[Any] = [
     pytest.param(({"status": 403, "body": "synthetic"}, RequestRefusedError), id="403"),

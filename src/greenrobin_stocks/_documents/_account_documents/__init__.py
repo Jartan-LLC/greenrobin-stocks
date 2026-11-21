@@ -1,4 +1,4 @@
-"""The account documents (CAP-013 Scope 1): the document list and the downloads.
+"""The account documents: the document list and the downloads.
 
 This sub-package holds the ``Document`` model and the three document methods of
 ``SyncMethods`` and ``AsyncMethods``, each guarded and one line over a routine of

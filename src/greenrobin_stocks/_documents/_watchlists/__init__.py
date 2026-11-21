@@ -1,18 +1,15 @@
-"""Watchlists (CAP-013 Scopes 2 and 3): watchlist reads, then watchlist edits.
+"""Watchlists: watchlist reads, then watchlist edits.
 
-Created empty by Scope 1, the document list and downloads; Scope 2 of CAP-013's
-architecture (``epm-1-ep-12-arm``) owns the reads and the symbol edits, then Scope 3 the
-lists' creation, renaming and deletion. The slot's composition,
-``greenrobin_stocks._documents``, is not theirs to edit: it already composes this
-package's mixins and ``__all__``.
+The sub-package holds the reads, the symbol edits, and the lists' creation, renaming and
+deletion. The slot's composition, ``greenrobin_stocks._documents``, already composes
+this package's mixins and ``__all__``.
 
 The methods of ``SyncMethods`` and ``AsyncMethods`` are each guarded and one line over a
-routine: ``lists.py`` holds the routines every method shares, ``items.py`` the items
-read and ``edits.py`` the symbol edits. Scope 3: create, rename and delete
-(``management``). Scope 3 imports these package-private names from
-here: ``LISTS_URL``, ``ITEMS_URL``, ``check_name``, ``read_watchlists``,
-``resolve_watchlist`` and ``list_id_of``. They are in no ``__all__``, so neither the
-package root nor the reference page shows them.
+routine: ``lists.py`` holds the routines every method shares, ``items.py`` the items read and
+``edits.py`` the symbol edits; ``management`` creates, renames and deletes. It imports these
+package-private names from here: ``LISTS_URL``, ``ITEMS_URL``, ``check_name``,
+``read_watchlists``, ``resolve_watchlist`` and ``list_id_of``. They are in no ``__all__``, so
+neither the package root nor the reference page shows them.
 
 This sub-package imports the stdlib, ``greenrobin_stocks._core``,
 ``greenrobin_stocks._request``, ``greenrobin_stocks._models.base`` and the market data
@@ -54,7 +51,7 @@ from greenrobin_stocks._documents._watchlists.models import Watchlist as Watchli
 from greenrobin_stocks._documents._watchlists.models import WatchlistEdit as WatchlistEdit
 from greenrobin_stocks._documents._watchlists.models import WatchlistItem as WatchlistItem
 
-# In the order the architecture fixes (SD-1), not sorted.
+# In a fixed order, not sorted.
 __all__: list[str] = [  # noqa: RUF022
     "Watchlist",
     "WatchlistItem",

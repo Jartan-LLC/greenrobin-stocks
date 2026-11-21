@@ -1,4 +1,4 @@
-"""The login guard (AC-001-6, AC-002-6) and the saves kept off the event loop (AC-001-7, AC-002-7)."""
+"""The login guard and the saves kept off the event loop."""
 
 import pathlib
 import threading
@@ -53,7 +53,7 @@ CALLS = [
 ]
 
 
-# AC-001-6, AC-002-6: a client not logged in sends nothing and creates nothing
+# A client not logged in sends nothing and creates nothing
 
 
 @pytest.mark.parametrize("call", CALLS)
@@ -80,7 +80,7 @@ def test_the_login_is_checked_before_the_inputs(logged_out_client: Client, http:
         logged_out_client.download_document("")
 
 
-# AC-001-7, AC-002-7: directories and files are written off the event loop's thread
+# Directories and files are written off the event loop's thread
 
 
 @pytest.fixture

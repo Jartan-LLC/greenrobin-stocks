@@ -1,6 +1,6 @@
 """The documents package: documents, watchlists and CSV export.
 
-CAP-013 adds to ``Client``, ``AsyncClient`` and the package exports from this package
+Documents add to ``Client``, ``AsyncClient`` and the package exports from this package
 only. It fills the five names every slot has, which the composition (``_clients.py``) and
 the package root read the same way in each slot:
 
@@ -15,10 +15,9 @@ the package root read the same way in each slot:
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 
 The slot is composed from three sub-packages, each with its own mixins and ``__all__``:
-``_account_documents`` (the document list and downloads, CAP-013 Scope 1),
-``_watchlists`` (watchlist reads and edits, Scopes 2 and 3) and ``_export`` (the CSV
-export, Scope 4). This module is their only composition, and the sub-packages' writers
-don't edit it: the mixins derive from the three sub-packages' in that order, and
+``_account_documents`` (the document list and downloads), ``_watchlists`` (watchlist reads
+and edits) and ``_export`` (the CSV export). This module is their only composition: the
+mixins derive from the three sub-packages' in that order, and
 ``__all__`` merges theirs in the same order. At import, a member two sub-packages define,
 or one defines beside the core base, and a class two of them export, fail naming it.
 """

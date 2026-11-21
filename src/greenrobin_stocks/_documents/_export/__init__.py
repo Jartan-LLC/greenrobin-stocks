@@ -1,11 +1,10 @@
-"""The CSV export (CAP-013 Scope 4): completed stock, option and crypto orders as CSV.
+"""The CSV export: completed stock, option and crypto orders as CSV.
 
 This sub-package holds the three export methods of ``SyncMethods`` and ``AsyncMethods``,
 each guarded and one line over a routine of ``routines.py``. ``files.py`` decides where the
 CSV goes and holds the one callable that writes it; ``rows.py`` decides which orders are
 written and their cells. It exports nothing. The slot's composition,
-``greenrobin_stocks._documents``, is not its to edit: it already composes this package's
-mixins and ``__all__``.
+``greenrobin_stocks._documents``, already composes this package's mixins and ``__all__``.
 """
 
 import os

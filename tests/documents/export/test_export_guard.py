@@ -1,7 +1,4 @@
-"""The login guard, the write off the event loop, no leak, no records and nothing remembered.
-
-AC-001-6 to AC-001-8 and AC-002-5 to AC-002-7, ED-5.
-"""
+"""The login guard, the write off the event loop, no leak, no records and nothing remembered."""
 
 import logging
 import pathlib
@@ -64,7 +61,7 @@ EXPORTS = [stock, option, crypto]
 Export = Callable[..., Path]
 
 
-# AC-001-6, AC-002-5: a client not logged in sends nothing and writes nothing
+# A client not logged in sends nothing and writes nothing
 
 
 @pytest.mark.parametrize("export", EXPORTS)
@@ -88,7 +85,7 @@ def test_the_login_is_checked_before_the_inputs(
         export(logged_out_client, 5)
 
 
-# AC-001-7, AC-002-6: the file is resolved and written off the event loop's thread
+# The file is resolved and written off the event loop's thread
 
 
 @pytest.fixture
@@ -133,7 +130,7 @@ def test_the_write_runs_off_the_event_loop(  # noqa: PLR0913, PLR0917 -- pytest 
         assert all(thread == here for _, thread in disk_threads)
 
 
-# AC-001-8, AC-002-7: the account number appears in no record and no exception
+# The account number appears in no record and no exception
 
 
 @pytest.mark.parametrize("export", [stock, option])
@@ -168,7 +165,7 @@ def test_a_failed_export_leaks_no_account_number(
     assert files_under(tmp_path) == []
 
 
-# NO-RECORDS: the export logs nothing of its own
+# The export logs nothing of its own
 
 
 @pytest.mark.parametrize("export", EXPORTS)
@@ -189,7 +186,7 @@ def test_the_export_logs_nothing_of_its_own(
     assert not any(name.startswith("greenrobin_stocks._documents") for name in names)
 
 
-# NOTHING-REMEMBERED (ED-5): a repeated export reads everything again
+# A repeated export reads everything again
 
 
 def test_a_repeated_stock_export_reads_its_symbols_again(

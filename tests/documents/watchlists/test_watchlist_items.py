@@ -1,4 +1,4 @@
-"""One watchlist's items by name (ST-001): the name resolution, the items as models, refusals."""
+"""One watchlist's items by name: the name resolution, the items as models, refusals."""
 
 import datetime
 from decimal import Decimal
@@ -71,7 +71,7 @@ def items_request(list_id: str) -> str:
     return f"GET {ITEMS_URL}?list_id={list_id}"
 
 
-# AC-001-2: the committed replies read as the named list's items
+# The committed replies read as the named list's items
 
 
 def test_the_committed_items_read_as_models(client: Client, http: HttpMock):
@@ -111,7 +111,7 @@ def test_the_committed_items_read_as_models(client: Client, http: HttpMock):
     assert first.object_type == "instrument"
 
 
-# AC-001-2b: every items page, a failed page raising, no items
+# Every items page, a failed page raising, no items
 
 
 def test_every_items_page_is_read_in_order(client: Client, http: HttpMock):
@@ -147,7 +147,7 @@ def test_a_list_with_no_items_reads_an_empty_list(client: Client, http: HttpMock
     assert client.get_watchlist_by_name("Tech") == []
 
 
-# AC-001-2c: an item with only its four ids reads
+# An item with only its four ids reads
 
 
 def test_an_item_with_only_its_ids_reads(client: Client, http: HttpMock):
@@ -168,7 +168,7 @@ def test_an_item_with_only_its_ids_reads(client: Client, http: HttpMock):
     assert only.raw == sparse
 
 
-# AC-001-2d: an unreadable value raises naming the model and field
+# An unreadable value raises naming the model and field
 
 
 @pytest.mark.parametrize(
@@ -188,7 +188,7 @@ def test_an_unreadable_item_raises_naming_the_field(
         client.get_watchlist_by_name("Tech")
 
 
-# AC-001-3: an unknown name raises after the lists GET only
+# An unknown name raises after the lists GET only
 
 
 def test_an_unknown_name_raises_after_the_lists_read(client: Client, http: HttpMock):
@@ -207,7 +207,7 @@ def test_an_unknown_name_raises_after_the_lists_read(client: Client, http: HttpM
     assert sent(http) == [f"GET {LISTS_URL}"]
 
 
-# AC-001-3b: names match exactly, letter case and spaces included
+# Names match exactly, letter case and spaces included
 
 
 @pytest.mark.parametrize("name", ["tech", "Tech ", " Tech", "TECH"])
@@ -237,7 +237,7 @@ def test_a_list_on_a_later_page_is_found(client: Client, http: HttpMock):
     assert [i.id for i in client.get_watchlist_by_name("Tech")] == [ITEM_1]
 
 
-# AC-001-3c: a name two lists share raises, before any items request
+# A name two lists share raises, before any items request
 
 
 def test_a_shared_name_raises_before_any_items_request(client: Client, http: HttpMock):
@@ -255,7 +255,7 @@ def test_a_shared_name_raises_before_any_items_request(client: Client, http: Htt
     assert sent(http) == [f"GET {LISTS_URL}"]
 
 
-# AC-001-3d: a name that isn't a non-empty str raises before any request
+# A name that isn't a non-empty str raises before any request
 
 
 @pytest.mark.parametrize("name", [None, 1, b"Tech"], ids=["none", "int", "bytes"])
@@ -305,7 +305,7 @@ def test_a_failed_lists_read_raises_with_no_items_request(client: Client, http: 
     assert sent(http) == [f"GET {LISTS_URL}"]
 
 
-# SCOPE-3-NAMES: the resolution Scope 3 consumes returns the list, its id present
+# The resolution the list management uses returns the list, its id present
 
 
 def test_the_resolution_returns_the_matched_list(client: Client, http: HttpMock):
@@ -329,7 +329,7 @@ def test_the_resolution_refuses_a_matched_list_without_an_id(client: Client, htt
     assert len(http.calls) == 1
 
 
-# AC-001-4: a client not logged in sends nothing
+# A client not logged in sends nothing
 
 
 @pytest.mark.parametrize("name", ["Tech", None], ids=["name", "refused-name"])

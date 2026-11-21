@@ -1,4 +1,4 @@
-"""Adding and removing symbols (ST-002): one POST per symbol, refused before any POST.
+"""Adding and removing symbols: one POST per symbol, refused before any POST.
 
 Every case registers the replies a wrong implementation would reach for (the quotes, the
 POSTs), so a refusal is proved by what was not sent, not by a missing registration.
@@ -94,7 +94,7 @@ def quotes_get(symbols: str) -> tuple[str, str, dict[str, str]]:
     return ("GET", QUOTES_URL, {"symbols": symbols})
 
 
-# AC-002-1, AC-002-1b: after the reads, one POST per symbol, in order, with the exact body
+# After the reads, one POST per symbol, in order, with the exact body
 
 
 @pytest.mark.parametrize(("method", "operation"), EDITS)
@@ -135,7 +135,7 @@ def test_the_name_defaults_to_my_first_list(
     assert posts(http) == [("POST", ITEMS_URL, edit_body(LIST_1, AAPL_ID, operation))]
 
 
-# AC-002-1c: a reply with no body is None in its place
+# A reply with no body is None in its place
 
 
 @pytest.mark.parametrize("status", [204, 200])
@@ -156,7 +156,7 @@ def test_a_reply_with_no_body_is_none_in_its_place(
     assert len(posts(http)) == 2
 
 
-# ASM-1: a reply that is JSON but not an object raises after its POST
+# A reply that is JSON but not an object raises after its POST
 
 
 @pytest.mark.parametrize(("method", "operation"), EDITS)
@@ -174,7 +174,7 @@ def test_a_reply_that_is_not_an_object_raises_after_its_post(
     assert posts(http) == [("POST", ITEMS_URL, edit_body(LIST_1, AAPL_ID, operation))]
 
 
-# AC-002-2: an unknown or shared list name raises, and nothing is posted
+# An unknown or shared list name raises, and nothing is posted
 
 
 @pytest.mark.parametrize("method", EDIT_METHODS)
@@ -204,7 +204,7 @@ def test_a_shared_list_name_raises_and_posts_nothing(client: Client, http: HttpM
     assert requests_sent(http) == [LISTS_GET]
 
 
-# AC-002-3: unknown symbols raise, naming every one, and nothing is posted, not even AAPL
+# Unknown symbols raise, naming every one, and nothing is posted, not even AAPL
 
 
 @pytest.mark.parametrize("method", EDIT_METHODS)
@@ -249,7 +249,7 @@ def test_inactive_symbols_raise_naming_each_and_post_nothing(
     assert posts(http) == []
 
 
-# AC-002-3b: symbols taken as CAP-006 takes them; one POST per distinct symbol
+# Symbols taken as the market data reads take them; one POST per distinct symbol
 
 
 @pytest.mark.parametrize(("method", "operation"), EDITS)
@@ -323,7 +323,7 @@ def test_a_refused_symbol_raises_before_any_request(  # noqa: PLR0913, PLR0917 -
     assert http.calls == []
 
 
-# AC-002-3c: no symbols, nothing sent
+# No symbols, nothing sent
 
 
 @pytest.mark.parametrize("input_symbols", [[], ()], ids=["list", "tuple"])
@@ -371,7 +371,7 @@ def test_an_empty_name_raises_before_any_request(
     assert http.calls == []
 
 
-# AC-002-4: a failed POST raises, is sent once, and no later symbol is sent
+# A failed POST raises, is sent once, and no later symbol is sent
 
 
 @pytest.mark.parametrize(
@@ -422,7 +422,7 @@ def test_a_failed_post_raises_and_stops_the_edit(  # noqa: PLR0913, PLR0917 -- p
         assert error.body == reply.get("json", reply.get("body"))
 
 
-# AC-002-4b: a failed lists read or symbols lookup raises, and nothing is posted
+# A failed lists read or symbols lookup raises, and nothing is posted
 
 
 @pytest.mark.parametrize(
@@ -468,7 +468,7 @@ def test_a_failed_symbols_lookup_raises_and_posts_nothing(
     assert posts(http) == []
 
 
-# AC-002-5: a client not logged in sends nothing
+# A client not logged in sends nothing
 
 
 @pytest.mark.parametrize("input_symbols", [["AAPL"], [1]], ids=["symbols", "refused-symbols"])
@@ -486,7 +486,7 @@ def test_a_client_not_logged_in_raises_and_sends_nothing(
     assert http.calls == []
 
 
-# NO-RECORDS: the area logs nothing of its own
+# The area logs nothing of its own
 
 
 def test_the_edits_log_nothing_of_their_own(

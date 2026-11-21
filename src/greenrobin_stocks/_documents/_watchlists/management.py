@@ -4,7 +4,7 @@ Each routine checks its names before its first effect, reads what the write need
 owner's id, or the list by its name), then sends one POST, PATCH or DELETE through the
 request path, which raises every failure. None catches, logs or remembers anything.
 
-Scope 2's names come from their defining modules, not the sub-package root, which imports
+The shared names come from their defining modules, not the sub-package root, which imports
 this module while it initialises.
 """
 

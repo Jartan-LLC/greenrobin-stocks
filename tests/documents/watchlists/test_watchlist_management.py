@@ -1,4 +1,4 @@
-"""Creating, renaming and deleting a watchlist (ST-003): one read, then exactly one write.
+"""Creating, renaming and deleting a watchlist: one read, then exactly one write.
 
 Every case registers the replies a wrong implementation would reach for (the write, a
 second write after a failed one), so a refusal or a send-once rule is proved by what was
@@ -127,7 +127,7 @@ def call(client: Client, method: str, *args: Any) -> Any:
     return getattr(client, method)(*args)
 
 
-# AC-003-1: create reads the owner, then sends one POST of the display name and the owner
+# Create reads the owner, then sends one POST of the display name and the owner
 
 
 def test_create_reads_the_owner_then_posts_the_name_and_owner(client: Client, http: HttpMock):
@@ -157,7 +157,7 @@ def test_create_sends_the_name_as_given(client: Client, http: HttpMock):
     assert writes(http) == [("POST", MANAGED_URL, {"display_name": " Energy ", "owner": OWNER_ID})]
 
 
-# OWNER-READ: a malformed, id-less or failed owner read raises, and nothing is posted
+# A malformed, id-less or failed owner read raises, and nothing is posted
 
 
 @pytest.mark.parametrize(
@@ -236,7 +236,7 @@ def test_the_owner_is_read_again_on_each_create(client: Client, http: HttpMock):
     ]
 
 
-# AC-003-2: rename reads the lists, then sends one PATCH of the list with the new name
+# Rename reads the lists, then sends one PATCH of the list with the new name
 
 
 def test_rename_reads_the_lists_then_patches_the_list(client: Client, http: HttpMock):
@@ -253,7 +253,7 @@ def test_rename_reads_the_lists_then_patches_the_list(client: Client, http: Http
     assert result.display_name == "Oil and gas"
 
 
-# AC-003-3: delete reads the lists, then sends one DELETE of the list with no body
+# Delete reads the lists, then sends one DELETE of the list with no body
 
 
 def test_delete_reads_the_lists_then_deletes_the_list(client: Client, http: HttpMock):
@@ -280,7 +280,7 @@ def test_delete_returns_a_record_reply_as_a_watchlist(client: Client, http: Http
     assert result.raw == deleted
 
 
-# AC-003-2, AC-003-3: a reply with no body is None
+# A reply with no body is None
 
 
 @pytest.mark.parametrize("status", [204, 200])
@@ -297,7 +297,7 @@ def test_a_write_reply_with_no_body_is_none(
     assert writes(http) == [WRITES[method]]
 
 
-# AC-003-4: an unknown, shared or id-less list, or a failed lists read, raises with no write
+# An unknown, shared or id-less list, or a failed lists read, raises with no write
 
 
 @pytest.mark.parametrize("method", RESOLVING)
@@ -363,7 +363,7 @@ def test_a_failed_lists_read_raises_and_writes_nothing(
     assert calls(http) == [LISTS_GET]
 
 
-# AC-003-5: a bad name or new name raises before any request
+# A bad name or new name raises before any request
 
 
 @pytest.mark.parametrize("name", [None, 1, b"Energy"], ids=["none", "int", "bytes"])
@@ -426,7 +426,7 @@ def test_with_both_names_bad_the_error_names_name(client: Client, http: HttpMock
     assert http.calls == []
 
 
-# AC-003-6: a failed write raises the request path's error, and is sent once
+# A failed write raises the request path's error, and is sent once
 
 
 @pytest.mark.parametrize(
@@ -483,7 +483,7 @@ def test_a_failed_write_raises_and_is_sent_once(  # noqa: PLR0913, PLR0917 -- py
         assert error.body == reply.get("json", reply.get("body"))
 
 
-# ASM-1: a reply that can't be read as a list raises after the one write
+# A reply that can't be read as a list raises after the one write
 
 
 def test_a_create_reply_with_no_body_raises_after_the_post(client: Client, http: HttpMock):
@@ -512,7 +512,7 @@ def test_a_write_reply_that_is_not_an_object_raises_after_the_write(
     assert writes(http) == [WRITES[method]]
 
 
-# AC-003-6b: a client not logged in sends nothing
+# A client not logged in sends nothing
 
 
 @pytest.mark.parametrize("method", METHODS)
@@ -528,7 +528,7 @@ def test_a_client_not_logged_in_raises_and_sends_nothing(
     assert http.calls == []
 
 
-# AC-003-8: the signatures, the same on both clients (R-37: only this scope's methods)
+# The signatures, the same on both clients (only the list management's methods)
 
 POSITIONAL = inspect.Parameter.POSITIONAL_OR_KEYWORD
 NO_DEFAULT = inspect.Parameter.empty
@@ -562,7 +562,7 @@ def test_the_methods_belong_to_the_watchlists_mixins(name: str):
     assert name in vars(_watchlists.AsyncMethods)
 
 
-# DOCSTRINGS: what each docstring must say (PD-6), the same on both twins
+# What each docstring must say, the same on both twins
 
 DOCSTRING_WORDS = {
     "create_watchlist": [
@@ -616,7 +616,7 @@ def test_the_twins_share_a_docstring(name: str):
     assert inspect.getdoc(getattr(Client, name)) == inspect.getdoc(getattr(AsyncClient, name))
 
 
-# MANAGE-URLS: the area's own two URLs
+# The area's own two URLs
 
 
 def test_the_management_urls_are_robinhoods_lists_endpoints():
@@ -624,9 +624,9 @@ def test_the_management_urls_are_robinhoods_lists_endpoints():
     assert list_url(ENERGY_ID) == f"https://api.robinhood.com/midlands/lists/{ENERGY_ID}/"
 
 
-# NO-EXPORT: nothing of this scope is exported (R-37: membership, never the full list)
+# Nothing of the list management is exported (membership, never the full list)
 
-SCOPE_NAMES = [
+MANAGEMENT_NAMES = [
     "create_watchlist",
     "rename_watchlist",
     "delete_watchlist",
@@ -636,8 +636,8 @@ SCOPE_NAMES = [
 ]
 
 
-@pytest.mark.parametrize("name", SCOPE_NAMES)
-def test_no_name_of_this_scope_is_exported(name: str):
+@pytest.mark.parametrize("name", MANAGEMENT_NAMES)
+def test_no_management_name_is_exported(name: str):
     assert name not in _watchlists.__all__
     assert name not in greenrobin_stocks.__all__
 
@@ -647,7 +647,7 @@ def test_the_owner_model_is_private():
     assert WatchlistOwner.__module__ == "greenrobin_stocks._documents._watchlists.management"
 
 
-# NO-RECORDS: the area logs nothing of its own
+# The area logs nothing of its own
 
 
 def test_the_management_methods_log_nothing_of_their_own(
@@ -671,7 +671,7 @@ def test_the_management_methods_log_nothing_of_their_own(
     assert not any(name.startswith("greenrobin_stocks._documents") for name in names)
 
 
-# IMPORT-RULE: the management module imports only what PD-2 names
+# The management module imports only the names below
 
 ALLOWED_IMPORTS = {
     "greenrobin_stocks._core",

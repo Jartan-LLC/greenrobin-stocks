@@ -1,4 +1,4 @@
-"""The export's public surface (AC-001-9, AC-002-8), its imports and its module-level names.
+"""The export's public surface, its imports and its module-level names.
 
 The whole-surface test (``tests/client/test_surface.py``) also checks the three methods
 against the convention, and the two clients' parity, with no edit.
@@ -56,7 +56,7 @@ PROVIDERS = {
 }
 
 
-# AC-001-9, AC-002-8: the signatures, the same on both clients
+# The signatures, the same on both clients
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -94,12 +94,11 @@ def test_each_docstring_says_what_the_caller_needs(cls: type, name: str):
     assert missing == []
 
 
-# SLOT-COMPOSITION: the export adds methods and no export
+# The export adds methods and no export
 
 
 def test_the_export_exports_nothing():
     assert _export.__all__ == []
-    assert "CAP-013 Scope 4" in (_export.__doc__ or "")
 
 
 @pytest.mark.parametrize("mixin", MIXINS)
@@ -112,7 +111,7 @@ def test_the_clients_compose_the_mixins():
     assert _export.AsyncMethods in AsyncClient.__mro__
 
 
-# IMPORT-RULES: the stdlib, the core and the providers' package-private names only
+# Imports: the stdlib, the core and the providers' package-private names only
 
 
 def sources() -> list[Path]:
@@ -173,7 +172,7 @@ def test_the_import_check_refuses_other_modules(module: str):
     assert not is_allowed(module)
 
 
-# INVENTORY-NAMES (R-35): no module-level name is a 3.4.16 inventory name
+# No module-level name is a 3.4.16 inventory name
 
 
 def defined_names(source: Path) -> set[str]:

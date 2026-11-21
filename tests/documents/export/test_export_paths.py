@@ -1,4 +1,4 @@
-"""Where each export writes and what it returns (AC-001-1 to AC-001-1f, ST-002's shared rules).
+"""Where each export writes and what it returns, by the rules the three exports share.
 
 Each case runs the three exports over an empty history, so the file holds the header only.
 """
@@ -52,7 +52,7 @@ def empty_history(http: HttpMock) -> None:
         http.get(url, json=page([]))
 
 
-# AC-001-1: the file lands under dir_path, never in the working directory
+# The file lands under dir_path, never in the working directory
 
 
 @pytest.mark.parametrize("kind", EXPORTS)
@@ -75,7 +75,7 @@ def test_a_named_file_lands_under_dir_path_and_its_absolute_path_is_returned(
     assert files_under(target) == ["stocks.csv"]
 
 
-# AC-001-1b: every form of dir_path names the same directory
+# Every form of dir_path names the same directory
 
 
 @pytest.mark.parametrize("kind", EXPORTS)
@@ -96,7 +96,7 @@ def test_each_form_of_dir_path_gives_the_same_file(
     assert files_under(tmp_path) == ["target", "target/out.csv"]
 
 
-# AC-001-1c: the name always ends in .csv, replacing the last suffix
+# The name always ends in .csv, replacing the last suffix
 
 
 @pytest.mark.parametrize("kind", EXPORTS)
@@ -132,7 +132,7 @@ def test_a_name_with_folders_lands_in_them_under_dir_path(
     assert result == (tmp_path / "2026" / "stocks.csv").resolve()
 
 
-# AC-001-1d: no name, or "", is <kind>_orders_<Mon-DD-YYYY>.csv from the client's clock
+# No name, or "", is <kind>_orders_<Mon-DD-YYYY>.csv from the client's clock
 
 
 NOON_UTC = datetime.datetime(2026, 11, 17, 12, tzinfo=datetime.UTC).timestamp()
@@ -181,7 +181,7 @@ def test_the_default_name_reads_the_clock_not_the_system_date(
     assert day.endswith("2025")
 
 
-# AC-001-1e: a file already at the target ends holding the new CSV only
+# A file already at the target ends holding the new CSV only
 
 
 @pytest.mark.parametrize("kind", EXPORTS)
@@ -195,7 +195,7 @@ def test_an_existing_file_is_replaced(client: Client, tmp_path: Path, kind: Expo
     assert result.read_bytes() == (",".join(kind[3]) + "\r\n").encode()
 
 
-# AC-001-1f: a missing dir_path raises, and nothing is created
+# A missing dir_path raises, and nothing is created
 
 
 @pytest.mark.parametrize("kind", EXPORTS)
@@ -209,7 +209,7 @@ def test_a_missing_dir_path_raises_and_creates_nothing(
     assert files_under(tmp_path) == []
 
 
-# PD-3: refused inputs raise before any request
+# Refused inputs raise before any request
 
 
 @pytest.mark.parametrize("kind", EXPORTS)

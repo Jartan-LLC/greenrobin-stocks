@@ -1,4 +1,4 @@
-"""All watchlists (ST-001): models, every page, failures raising, the login guard."""
+"""All watchlists: models, every page, failures raising, the login guard."""
 
 import datetime
 import logging
@@ -37,7 +37,7 @@ pytestmark = pytest.mark.unit
 UTC = datetime.UTC
 
 
-# AC-001-1: the committed reply reads as three Watchlists, from one GET
+# The committed reply reads as three Watchlists, from one GET
 
 
 def test_the_committed_reply_reads_as_watchlists(client: Client, http: HttpMock):
@@ -82,7 +82,7 @@ def test_a_present_description_reads_as_text(client: Client, http: HttpMock):
     assert only.display_description == "Synthetic notes"
 
 
-# AC-001-1b: no lists read []
+# No lists read []
 
 
 def test_no_lists_read_an_empty_list(client: Client, http: HttpMock):
@@ -92,7 +92,7 @@ def test_no_lists_read_an_empty_list(client: Client, http: HttpMock):
     assert sent(http) == [f"GET {LISTS_URL}"]
 
 
-# AC-001-1c: every page, in page order; a failed page raises
+# Every page, in page order; a failed page raises
 
 
 def test_every_page_is_read_in_order(client: Client, http: HttpMock):
@@ -134,7 +134,7 @@ def test_a_failed_second_page_raises(
     assert len(http.calls) == 2
 
 
-# AC-001-1d: the request path's exception reaches the caller
+# The request path's exception reaches the caller
 
 
 @pytest.mark.parametrize("status", [403, 404, 500])
@@ -174,7 +174,7 @@ def test_an_unreadable_list_raises_naming_the_field(client: Client, http: HttpMo
         client.get_all_watchlists()
 
 
-# AC-001-4: a client not logged in sends nothing
+# A client not logged in sends nothing
 
 
 def test_a_client_not_logged_in_raises_and_sends_nothing(logged_out_client: Client, http: HttpMock):
@@ -186,7 +186,7 @@ def test_a_client_not_logged_in_raises_and_sends_nothing(logged_out_client: Clie
     assert http.calls == []
 
 
-# NO-RECORDS: the area logs nothing of its own
+# The area logs nothing of its own
 
 
 def test_the_area_logs_nothing_of_its_own(

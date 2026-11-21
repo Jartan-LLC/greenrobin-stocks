@@ -1,4 +1,4 @@
-"""The document list (ST-001): models, every page, one account's documents, failures raising."""
+"""The document list: models, every page, one account's documents, failures raising."""
 
 import datetime
 import logging
@@ -39,7 +39,7 @@ pytestmark = pytest.mark.unit
 OFFSET = datetime.timezone(datetime.timedelta(hours=-5))
 
 
-# AC-001-1: the committed page reads as one Document
+# The committed page reads as one Document
 
 
 def test_the_committed_page_reads_as_one_document(client: Client, http: HttpMock):
@@ -68,7 +68,7 @@ def test_the_committed_page_reads_as_one_document(client: Client, http: HttpMock
     assert only.raw == item
 
 
-# AC-001-1b: every page, in page order
+# Every page, in page order
 
 
 def test_every_page_is_read_in_order(client: Client, http: HttpMock):
@@ -84,7 +84,7 @@ def test_every_page_is_read_in_order(client: Client, http: HttpMock):
     ]
 
 
-# AC-001-1c: no documents reads []
+# No documents reads []
 
 
 def test_no_documents_reads_an_empty_list(client: Client, http: HttpMock):
@@ -93,7 +93,7 @@ def test_no_documents_reads_an_empty_list(client: Client, http: HttpMock):
     assert client.get_documents() == []
 
 
-# AC-001-1d: a failed page raises, no partial list
+# A failed page raises, no partial list
 
 
 @pytest.mark.parametrize(
@@ -125,7 +125,7 @@ def test_an_unreadable_document_raises_naming_the_field(client: Client, http: Ht
         client.get_documents()
 
 
-# AC-001-2: one account's documents, from the same request
+# One account's documents, from the same request
 
 
 def test_one_accounts_documents_are_kept_in_list_order(client: Client, http: HttpMock):
@@ -149,7 +149,7 @@ def test_the_other_accounts_documents_are_kept_for_its_number(client: Client, ht
     assert [d.id for d in result] == [ID_2]
 
 
-# AC-001-2b: a number no document names reads []
+# A number no document names reads []
 
 
 def test_a_number_no_document_names_reads_an_empty_list(client: Client, http: HttpMock):
@@ -164,7 +164,7 @@ def test_an_empty_number_matches_nothing(client: Client, http: HttpMock):
     assert client.get_documents(account_number="") == []
 
 
-# AC-001-2c: the number is compared exactly
+# The number is compared exactly
 
 
 @pytest.mark.parametrize("number", ["23456789", "12345678"], ids=["proper-suffix", "proper-prefix"])
@@ -219,7 +219,7 @@ def test_a_number_that_is_not_a_string_raises_before_any_request(
     assert http.calls == []
 
 
-# AC-001-2d: the account number appears in no record and no message
+# The account number appears in no record and no message
 
 
 def test_a_filtered_read_leaks_no_account_number(client: Client, http: HttpMock):
@@ -249,7 +249,7 @@ def test_a_refused_number_leaks_no_account_number(client: Client, http: HttpMock
         check.inspect(excinfo.value)
 
 
-# NO-RECORDS: the area logs nothing of its own
+# The area logs nothing of its own
 
 
 def test_the_area_logs_nothing_of_its_own(

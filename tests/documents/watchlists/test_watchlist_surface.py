@@ -1,4 +1,4 @@
-"""The watchlist methods' public surface (AC-001-5, AC-002-6), Scope 3's names and the imports.
+"""The watchlist methods' public surface, the shared package-private names and the imports.
 
 The whole-surface test (``tests/client/test_surface.py``) also checks the methods and the
 exported classes against the convention, and the two clients' parity, with no edit.
@@ -64,7 +64,7 @@ EDIT_DOCSTRING_WORDS = [
     "[]",
 ]
 
-# PD-9: what each method's docstring must say.
+# What each method's docstring must say.
 DOCSTRING_WORDS = {
     "get_all_watchlists": [
         "LoginRequiredError",
@@ -86,7 +86,7 @@ DOCSTRING_WORDS = {
     "delete_symbols_from_watchlist": EDIT_DOCSTRING_WORDS,
 }
 
-# The scope's exports, in their order in the sub-package's __all__ (SD-1).
+# The watchlists' exports, in their order in the sub-package's __all__.
 EXPORTS = [
     "Watchlist",
     "WatchlistItem",
@@ -96,8 +96,8 @@ EXPORTS = [
     "UnknownSymbolsError",
 ]
 
-# The package-private names Scope 3 imports from the sub-package root.
-SCOPE_3_NAMES = [
+# The package-private names the list management imports from the sub-package root.
+SHARED_NAMES = [
     "LISTS_URL",
     "ITEMS_URL",
     "check_name",
@@ -117,7 +117,7 @@ ALLOWED_PACKAGES = (
 ALLOWED_MODULES = ("greenrobin_stocks._market_data",)
 
 
-# AC-001-5: the signatures, the same on both clients
+# The signatures, the same on both clients
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -156,7 +156,7 @@ def test_the_methods_belong_to_the_watchlists_mixins(name: str):
     assert name in vars(_watchlists.AsyncMethods)
 
 
-# Exports: each class from the package root, in the sub-package's order (R-37: a subset)
+# Exports: each class from the package root, in the sub-package's order (a subset)
 
 
 def test_the_exports_keep_their_order_in_the_sub_package():
@@ -174,7 +174,7 @@ def test_each_class_is_exported_from_the_package(name: str):
     assert cls.__module__.startswith("greenrobin_stocks._documents._watchlists.")
 
 
-# ERROR-SHAPES: the two name errors
+# The two name errors
 
 
 @pytest.mark.parametrize(
@@ -235,11 +235,11 @@ def test_the_edit_reply_declares_no_field_and_keeps_the_reply():
     assert not hasattr(edit, "anything")
 
 
-# SCOPE-3-NAMES: bound at the sub-package root, in no __all__
+# The shared names: bound at the sub-package root, in no __all__
 
 
-@pytest.mark.parametrize("name", SCOPE_3_NAMES)
-def test_scope_3s_names_are_bound_and_not_exported(name: str):
+@pytest.mark.parametrize("name", SHARED_NAMES)
+def test_the_shared_names_are_bound_and_not_exported(name: str):
     assert hasattr(_watchlists, name)
     assert name not in _watchlists.__all__
     assert name not in _documents.__all__
@@ -270,7 +270,7 @@ def test_the_name_check_refuses_an_empty_name():
         _watchlists.check_name("")
 
 
-# IMPORT-RULE: the stdlib, the core, the request path, the model base, the market data slot
+# Imports: the stdlib, the core, the request path, the model base, the market data slot
 
 
 def imported_modules(source: Path) -> list[str]:

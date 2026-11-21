@@ -1,4 +1,4 @@
-"""One document saved (ST-001, #17): ``<name>.pdf`` inside ``dirpath``, or a raise and no file."""
+"""One document saved (#17): ``<name>.pdf`` inside ``dirpath``, or a raise and no file."""
 
 import os
 from pathlib import Path
@@ -40,7 +40,7 @@ class BytesPath:
         return b"d"
 
 
-# AC-001-3: <name>.pdf inside a directory given with a trailing separator
+# <name>.pdf inside a directory given with a trailing separator
 
 
 def test_the_file_is_saved_inside_a_directory_given_with_a_separator(
@@ -61,7 +61,7 @@ def test_the_file_is_saved_inside_a_directory_given_with_a_separator(
     assert sent(http) == [f"GET {URL}"]
 
 
-# AC-001-3b: without a separator, as a string or a path
+# Without a separator, as a string or a path
 
 
 @pytest.mark.parametrize("form", [str, Path, TextPath], ids=["str", "Path", "PathLike"])
@@ -79,7 +79,7 @@ def test_the_file_is_saved_inside_a_directory_given_without_a_separator(
     assert files_under(tmp_path) == ["d", "d/statement.pdf"]
 
 
-# AC-001-3c: missing directories are created
+# Missing directories are created
 
 
 def test_missing_nested_directories_are_created(client: Client, http: HttpMock, tmp_path: Path):
@@ -92,7 +92,7 @@ def test_missing_nested_directories_are_created(client: Client, http: HttpMock, 
     assert saved.read_bytes() == CONTENT
 
 
-# AC-001-3d: robin_documents in the current directory by default
+# robin_documents in the current directory by default
 
 
 def test_with_no_dirpath_the_file_goes_in_robin_documents(
@@ -120,7 +120,7 @@ def test_a_relative_dirpath_gives_an_absolute_path(
     assert saved == Path.cwd() / "d" / "statement.pdf"
 
 
-# AC-001-3e: named from the URL's segment after documents/
+# Named from the URL's segment after documents/
 
 
 def test_with_no_name_the_file_is_named_from_the_url(
@@ -143,7 +143,7 @@ def test_a_url_with_a_query_is_named_from_its_path(client: Client, http: HttpMoc
     assert saved == tmp_path / f"{ID_1}.pdf"
 
 
-# AC-001-3f: .pdf is not doubled, and is appended to any other name
+# .pdf is not doubled, and is appended to any other name
 
 
 @pytest.mark.parametrize(
@@ -167,7 +167,7 @@ def test_the_extension_is_added_once(
     assert files_under(tmp_path) == [file_name]
 
 
-# AC-001-3g: a file already there is replaced
+# A file already there is replaced
 
 
 def test_a_file_already_there_is_replaced(client: Client, http: HttpMock, tmp_path: Path):
@@ -179,7 +179,7 @@ def test_a_file_already_there_is_replaced(client: Client, http: HttpMock, tmp_pa
     assert saved.read_bytes() == CONTENT
 
 
-# AC-001-4: a failed download raises and writes nothing
+# A failed download raises and writes nothing
 
 
 @pytest.mark.parametrize("failure", DOWNLOAD_FAILURES)
@@ -197,7 +197,7 @@ def test_a_failed_download_raises_and_writes_nothing(
     assert files_under(tmp_path) == []
 
 
-# AC-001-5: no name and no segment to name the file from
+# No name and no segment to name the file from
 
 
 @pytest.mark.parametrize(
@@ -231,7 +231,7 @@ def test_such_a_url_with_a_name_is_saved(client: Client, http: HttpMock, tmp_pat
     assert saved == tmp_path / "statement.pdf"
 
 
-# PD-4: the inputs are checked before any request
+# The inputs are checked before any request
 
 
 @pytest.mark.parametrize(

@@ -94,7 +94,7 @@ def test_the_document_entry_is_the_slots_and_exported_nowhere():
     assert not hasattr(greenrobin_stocks, "read_document")
 
 
-# R-35: no request path module binds a 3.4.16 inventory name at its top level
+# No request path module binds a 3.4.16 inventory name at its top level
 
 
 def bound_names(path: Path) -> set[str]:
@@ -117,7 +117,7 @@ def test_no_request_path_module_binds_a_removed_name(path: Path):
     assert bound_names(path) & REMOVED_NAMES == set()
 
 
-# AC-004-7: the session hook adds no public parameter, method or export
+# The session hook adds no public parameter, method or export
 
 
 HOOK_NAMES = ("SessionHook", "NO_SESSION_HOOK", "install_session_hook")

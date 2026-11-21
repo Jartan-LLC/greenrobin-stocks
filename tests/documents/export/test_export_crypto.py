@@ -1,4 +1,4 @@
-"""The crypto export's rows, pairs and failures (AC-002-3 to AC-002-3e, AC-002-4)."""
+"""The crypto export's rows, pairs and failures."""
 
 from pathlib import Path
 from typing import Any
@@ -46,7 +46,7 @@ def export(client: Client, folder: Path) -> list[list[str]]:
     return read_csv(client.export_completed_crypto_orders(folder, file_name="crypto"))
 
 
-# AC-002-3: filled orders not cancellable, BTCUSD, a missing fees key written 0.0
+# Filled orders not cancellable, BTCUSD, a missing fees key written 0.0
 
 
 def test_filled_orders_are_written_with_the_pairs_codes(
@@ -100,7 +100,7 @@ def test_a_filled_order_without_a_cancel_url_is_written(
     assert [row[0] for row in export(client, tmp_path)[1:]] == ["BTCUSD"]
 
 
-# AC-002-3b: fees null or "" is an empty cell
+# Fees null or "" is an empty cell
 
 
 @pytest.mark.parametrize("fees", [None, ""], ids=["null", "empty"])
@@ -116,7 +116,7 @@ def test_fees_null_or_empty_is_an_empty_cell(
     assert row[6] == ""
 
 
-# AC-002-3c: the history pages and one pairs read, nothing per order
+# The history pages and one pairs read, nothing per order
 
 
 def test_only_the_history_pages_and_the_pairs_are_read(
@@ -146,7 +146,7 @@ def test_of_pairs_sharing_an_id_the_first_is_used(client: Client, http: HttpMock
     assert export(client, tmp_path)[1][0] == "BTCUSD"
 
 
-# AC-002-3d: a pair id no usable pair has raises, naming it, with no file
+# A pair id no usable pair has raises, naming it, with no file
 
 
 @pytest.mark.parametrize(
@@ -181,7 +181,7 @@ def test_an_order_without_a_pair_id_raises(client: Client, http: HttpMock, tmp_p
     assert files_under(tmp_path) == []
 
 
-# AC-002-3e: the committed empty history gives the header only, and no pairs read
+# The committed empty history gives the header only, and no pairs read
 
 
 def test_the_committed_empty_history_gives_the_header_only(
@@ -200,7 +200,7 @@ def test_no_order_to_write_reads_no_pairs(client: Client, http: HttpMock, tmp_pa
     assert requested(http) == [f"GET {CRYPTO_ORDERS_URL}"]
 
 
-# AC-002-4: a failed or unreadable read raises, and no file is written or touched
+# A failed or unreadable read raises, and no file is written or touched
 
 
 def register_failure(http: HttpMock, failure: str) -> type[Exception]:

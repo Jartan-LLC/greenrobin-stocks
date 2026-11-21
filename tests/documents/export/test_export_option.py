@@ -1,4 +1,4 @@
-"""The option export's rows and account filter (AC-002-1, AC-002-1b, AC-002-2, AC-002-4)."""
+"""The option export's rows and account filter."""
 
 from pathlib import Path
 from typing import Any
@@ -45,7 +45,7 @@ def leg_row(order: dict[str, Any], leg: dict[str, Any]) -> list[str]:
     return ["" if value is None else value for value in values]
 
 
-# AC-002-1: the committed history, one row per leg of each filled order
+# The committed history, one row per leg of each filled order
 
 
 def test_the_committed_history_writes_one_row_per_filled_leg(
@@ -70,7 +70,7 @@ def test_the_committed_history_writes_one_row_per_filled_leg(
     assert requested(http) == [f"GET {OPTION_ORDERS_URL}"]
 
 
-# AC-002-1b: legs in order, no request to a leg's option URL
+# Legs in order, no request to a leg's option URL
 
 
 def test_each_leg_gets_a_row_with_no_request_per_leg(
@@ -103,7 +103,7 @@ def test_a_filled_order_without_legs_writes_no_row(client: Client, http: HttpMoc
     assert read_csv(client.export_completed_option_orders(tmp_path)) == [OPTION_HEADER]
 
 
-# AC-002-2: account_number filters the history
+# account_number filters the history
 
 
 def test_account_number_is_sent_as_the_history_filter(
@@ -124,7 +124,7 @@ def test_without_account_number_no_filter_is_sent(client: Client, http: HttpMock
     assert query_of(http, 0) == {}
 
 
-# AC-002-4: a failed or unreadable read raises, and no file is written or touched
+# A failed or unreadable read raises, and no file is written or touched
 
 
 @pytest.mark.parametrize("failure", ["history-page", "unreadable-leg"])

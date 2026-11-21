@@ -1,4 +1,4 @@
-"""The stock export's rows, cells and symbol lookups (AC-001-1 data, AC-001-2 to AC-001-5)."""
+"""The stock export's rows, cells and symbol lookups."""
 
 from pathlib import Path
 from typing import Any
@@ -53,7 +53,7 @@ def export(client: Client, folder: Path, **options: Any) -> list[list[str]]:
     return read_csv(client.export_completed_stock_orders(folder, file_name="stocks", **options))
 
 
-# AC-001-1: the committed two-page history, its symbols from one batched read
+# The committed two-page history, its symbols from one batched read
 
 
 def test_the_committed_history_writes_one_row_per_filled_order(
@@ -90,7 +90,7 @@ def test_the_committed_history_writes_one_row_per_filled_order(
     assert query_of(http, 2) == {"ids": ",".join(ids)}
 
 
-# AC-001-2: which orders are written, and their cells
+# Which orders are written, and their cells
 
 
 def test_filled_orders_get_one_row_and_cancelled_ones_one_per_fill(
@@ -146,7 +146,7 @@ def test_a_cancelled_order_without_executions_key_is_not_written(
     assert export(client, tmp_path) == [STOCK_HEADER]
 
 
-# AC-001-2b: each cell is the text received, never a converted form
+# Each cell is the text received, never a converted form
 
 
 def test_cells_are_the_text_received(client: Client, http: HttpMock, tmp_path: Path):
@@ -172,7 +172,7 @@ def test_cells_are_the_text_received(client: Client, http: HttpMock, tmp_path: P
     assert rows[2][6] == "1.50"
 
 
-# AC-001-2c: a field null or left out is an empty cell
+# A field null or left out is an empty cell
 
 
 @pytest.mark.parametrize("value", [None, REMOVED], ids=["null", "absent"])
@@ -189,7 +189,7 @@ def test_a_missing_field_is_an_empty_cell(
     assert rows[1][5] == "0.05555555"
 
 
-# AC-001-2d: no order to write gives the header only, and no lookup
+# No order to write gives the header only, and no lookup
 
 
 @pytest.mark.parametrize(
@@ -209,7 +209,7 @@ def test_no_order_to_write_gives_the_header_only(
     assert requested(http) == [f"GET {ORDERS_URL}"]
 
 
-# AC-001-3: one batched read over the written orders' distinct instruments
+# One batched read over the written orders' distinct instruments
 
 
 def test_symbols_come_from_one_batched_read_of_the_written_instruments(
@@ -262,7 +262,7 @@ def test_a_two_page_batched_answer_sends_two_requests(
     ]
 
 
-# AC-001-3b: an unmatched or absent id is read by its instrument URL, each URL once
+# An unmatched or absent id is read by its instrument URL, each URL once
 
 
 def test_an_unmatched_or_absent_id_is_read_by_its_url_once(
@@ -302,7 +302,7 @@ def test_a_url_answered_404_raises_and_writes_no_file(
     assert files_under(tmp_path) == []
 
 
-# PD-6: gaps in a written order's lookup data raise, with no file
+# Gaps in a written order's lookup data raise, with no file
 
 
 def test_a_matched_instrument_without_a_symbol_raises(
@@ -332,7 +332,7 @@ def test_an_order_to_read_by_url_without_an_instrument_raises(
     assert files_under(tmp_path) == []
 
 
-# AC-001-4: account_number filters the history
+# account_number filters the history
 
 
 def test_account_number_is_sent_as_the_history_filter(
@@ -353,7 +353,7 @@ def test_without_account_number_no_filter_is_sent(client: Client, http: HttpMock
     assert query_of(http, 0) == {}
 
 
-# AC-001-5: a failed or unreadable read raises, and no file is written or touched
+# A failed or unreadable read raises, and no file is written or touched
 
 
 FAILURES = ["history-page", "batched-read", "unreadable-order"]

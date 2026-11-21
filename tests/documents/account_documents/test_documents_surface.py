@@ -1,4 +1,4 @@
-"""The documents' public surface (AC-001-8, AC-002-8), the slot composition and its imports.
+"""The documents' public surface, the slot composition and its imports.
 
 The whole-surface test (``tests/client/test_surface.py``) also checks the three methods and
 ``Document`` against the convention, and the two clients' parity, with no edit.
@@ -46,7 +46,7 @@ SIGNATURES = {
     ),
 }
 
-# PD-8: what each method's docstring must say.
+# What each method's docstring must say.
 DOCSTRING_WORDS = {
     "get_documents": ["account_number", "[]", "LoginRequiredError", "RequestFailedError"],
     "download_document": [
@@ -80,7 +80,7 @@ ALLOWED_PACKAGES = (
 )
 
 
-# AC-001-8, AC-002-8: the signatures, the same on both clients
+# The signatures, the same on both clients
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -119,7 +119,7 @@ def test_document_is_exported_from_the_package():
     assert Document.__module__.startswith("greenrobin_stocks._documents._account_documents")
 
 
-# SLOT-COMPOSITION: one composition over the three sub-packages
+# One composition over the three sub-packages
 
 
 def test_the_mixins_derive_from_the_three_sub_packages_in_order():
@@ -169,12 +169,12 @@ def test_the_account_documents_mixins_hold_the_three_methods():
     assert issubclass(_account_documents.AsyncMethods, AsyncCore)
 
 
-# EMPTY-SUBPACKAGES: the watchlists and the export are created as core-based mixins holding
-# none of this scope's names; their own scopes fill them and prove what they add (R-37)
+# The watchlists and the export are core-based mixins holding none of the account documents'
+# names; their own tests prove what they add
 
 
 @pytest.mark.parametrize("package", [_watchlists, _export], ids=["watchlists", "export"])
-def test_the_other_sub_packages_hold_none_of_this_scopes_names(package: ModuleType):
+def test_the_other_sub_packages_hold_none_of_the_account_documents_names(package: ModuleType):
     sync, asynchronous = package.SyncMethods, package.AsyncMethods
 
     assert issubclass(sync, SyncCore)
@@ -183,10 +183,9 @@ def test_the_other_sub_packages_hold_none_of_this_scopes_names(package: ModuleTy
     assert not hasattr(package, "Document")
     assert own_members(sync).isdisjoint(SIGNATURES)
     assert own_members(asynchronous).isdisjoint(SIGNATURES)
-    assert "CAP-013 Scope" in (package.__doc__ or "")
 
 
-# NO-INTERIM-IMPORT: the slot imports the stdlib, the core, the request path and the
+# The slot imports the stdlib, the core, the request path and the
 # model base only
 
 
@@ -211,7 +210,7 @@ def is_allowed(module: str) -> bool:
 
 
 def test_the_slot_imports_no_interim_module():
-    # This scope's files only: the watchlists and the export prove their own imports.
+    # The account documents' files only: the watchlists and the export prove their own imports.
     sources = [PACKAGE / "__init__.py", *sorted((PACKAGE / "_account_documents").rglob("*.py"))]
     assert len(sources) == len(set(sources)) > 4
 

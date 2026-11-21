@@ -1,4 +1,4 @@
-"""All documents saved (ST-002): every one, or one type or account, or a raise before or between."""
+"""All documents saved: every one, or one type or account, or a raise before or between."""
 
 import os
 from collections.abc import Callable
@@ -54,7 +54,7 @@ def register_downloads(http: HttpMock, *ids: str) -> None:
         http.get(download_url(document_id), body=pdf(document_id))
 
 
-# AC-002-1: each saved as <date>-<type>-<id>.pdf, with its own bytes, paths in list order
+# Each saved as <date>-<type>-<id>.pdf, with its own bytes, paths in list order
 
 
 def test_every_document_is_saved_under_its_dated_name(
@@ -78,7 +78,7 @@ def test_every_document_is_saved_under_its_dated_name(
     ]
 
 
-# AC-002-1b: the same directory rules as one document
+# The same directory rules as one document
 
 
 def with_separator(path: Path) -> str:
@@ -126,7 +126,7 @@ def test_with_no_dirpath_the_files_go_in_robin_documents(
     assert all(path.is_absolute() for path in saved)
 
 
-# AC-002-2: one type
+# One type
 
 
 def test_only_the_type_asked_is_saved(client: Client, http: HttpMock, tmp_path: Path):
@@ -144,7 +144,7 @@ def test_only_the_type_asked_is_saved(client: Client, http: HttpMock, tmp_path: 
     assert sent(http) == [f"GET {DOCUMENTS_URL}", f"GET {download_url(ID_2)}"]
 
 
-# AC-002-2b: nothing to save sends no download and creates nothing
+# Nothing to save sends no download and creates nothing
 
 
 @pytest.mark.parametrize(
@@ -170,7 +170,7 @@ def test_nothing_to_save_returns_an_empty_list(
     assert not folder.exists()
 
 
-# AC-002-3: one account's documents
+# One account's documents
 
 
 def test_only_the_accounts_documents_are_saved(client: Client, http: HttpMock, tmp_path: Path):
@@ -221,7 +221,7 @@ def test_part_of_an_account_number_saves_nothing(
     assert sent(http) == [f"GET {DOCUMENTS_URL}"]
 
 
-# AC-002-4: a failed download raises; files before it stay, later documents aren't asked
+# A failed download raises; files before it stay, later documents aren't asked
 
 
 @pytest.mark.parametrize("failure", DOWNLOAD_FAILURES)
@@ -249,7 +249,7 @@ def test_a_failed_second_download_raises_and_keeps_the_first_file(
     assert f"GET {download_url(ID_3)}" not in requested
 
 
-# AC-002-4b: a failed list read sends no download
+# A failed list read sends no download
 
 
 def test_a_failed_list_read_raises_and_sends_no_download(
@@ -264,7 +264,7 @@ def test_a_failed_list_read_raises_and_sends_no_download(
     assert files_under(tmp_path) == []
 
 
-# AC-002-5: a document missing a field its file needs raises before any download
+# A document missing a field its file needs raises before any download
 
 
 FIELDS = ["type", "created_at", "download_url"]
@@ -332,7 +332,7 @@ def test_a_document_of_another_type_is_not_checked(client: Client, http: HttpMoc
     assert [path.name for path in saved] == [f"2026-01-02-{STATEMENT}-{ID_2}.pdf"]
 
 
-# AC-002-5b: a type that would place the file elsewhere raises before any download
+# A type that would place the file elsewhere raises before any download
 
 
 @pytest.mark.parametrize(
@@ -354,7 +354,7 @@ def test_an_unsafe_type_raises_before_any_download(
     assert files_under(tmp_path) == []
 
 
-# PD-4: the inputs are checked before any request
+# The inputs are checked before any request
 
 
 @pytest.mark.parametrize(
