@@ -174,6 +174,10 @@ def run(  # noqa: PLR0913 -- the core takes every collaborator
     Returns:
         0 when the run went through, the XSP order's rejection included; :data:`STOP_EXIT`
         when it stopped, or ended with a round trip unfinished.
+
+    Raises:
+        BaseException: A Ctrl-C, or an error the run doesn't handle, raised again after the
+            stop lines, which name it by class.
     """
     return _Run(
         arguments,
@@ -259,6 +263,7 @@ class _Run:
         self._type = ""
         self._trips_allowed = 0
         self._terminal_checked = False
+        self._at = ACCOUNT_READS.name
         self._still_open: list[str] = []
         self._unfinished: list[str] = []
         self._stock_orders = _OrderKind(client.cancel_stock_order, client.get_stock_order_info)
@@ -300,6 +305,17 @@ class _Run:
         except FullLoginRequiredError:
             self._write([SETUP_MESSAGE, *closing_lines(self._still_open, self._unfinished)])
             return STOP_EXIT
+        except BaseException as exc:
+            # A Ctrl-C during a wait comes while a real order rests: the owner needs the lists.
+            self._write(
+                stop_lines(
+                    self._at,
+                    type(exc).__name__,
+                    still_open=self._still_open,
+                    unfinished=self._unfinished,
+                )
+            )
+            raise
         self._write(closing_lines(self._still_open, self._unfinished))
         return STOP_EXIT if self._unfinished else 0
 
@@ -308,6 +324,7 @@ class _Run:
         for step in STEPS:
             if step.section is Section.READS or (crypto_only and step.section not in _CRYPTO_ONLY):
                 continue
+            self._at = step.name
             if step.section is Section.PRODUCT:
                 self._run_products(step)
             elif step.section is Section.DEPOSIT:
@@ -317,6 +334,7 @@ class _Run:
 
     def _run_step(self, step: Step, runner: Callable[[Step], str]) -> bool:
         """Run one step and write its line; ``False`` when the order section ended."""
+        self._at = step.name
         try:
             outcome = runner(step)
         except _Skip as skip:
@@ -517,6 +535,10 @@ class _Run:
             raise self._failed(step, exc, possibly_open=False) from None
         except Exception as exc:
             raise self._failed(step, exc, possibly_open=_no_answer(exc)) from None
+        except BaseException:
+            # Interrupted mid-send, the order may have gone out.
+            self._open(step)
+            raise
         self._open(step)
         return answer
 

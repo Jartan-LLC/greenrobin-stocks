@@ -252,8 +252,11 @@ safety stops. After a rejection or a failed request, it first prints the step li
 `<step>: rejected, <exception type>, status <n>` (`no status` when Robinhood didn't answer), then
 the reason line when Robinhood answered. It then prints `stopped at <step>: <cause>`, then
 `still open: <steps>` and `round trip unfinished: <steps>`, each only when it has a step.
-A run that ends with a round trip unfinished lists it the same way. The exit is non-zero after a
-stop or with a round trip unfinished, and 0 otherwise, the XSP order's rejection included.
+A run that ends with a round trip unfinished lists it the same way. A Ctrl-C, or an error in the
+tool itself, prints `stopped at <step>: <exception type>` and the same lists before its
+traceback, and an order it cut off while being sent counts as still open. The exit is non-zero
+after a stop or with a round trip unfinished, and 0 otherwise, the XSP order's rejection
+included.
 
 - Unwind by hand in the app, from those lists: cancel each order still open, and sell the bought
   quantity of each unfinished round trip. Close at once any position a product order's fill left.

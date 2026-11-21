@@ -821,6 +821,64 @@ def test_an_order_not_cancelled_when_the_wait_ends_stops_listing_it_still_open(
     assert ran.code == STOP_EXIT
 
 
+def run_interrupted(setup: FinalGateSetup, scenario: FinalGateScenario) -> list[str]:
+    """Run until a planted ``KeyboardInterrupt``, which must come back out; the printed lines."""
+    with pytest.raises(KeyboardInterrupt):
+        run(
+            scenario.arguments,
+            client=setup.client,
+            gate=setup.gate,
+            stdin=setup.stdin,
+            stdout=setup.stdout,
+            clock=setup.clock,
+        )
+    return setup.stdout.getvalue().splitlines()
+
+
+def test_a_ctrl_c_during_a_cancel_wait_lists_the_order_still_open_before_raising(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scenario = final_gate_scenario(
+        rereads={"limit buy": [{"state": "queued", "cumulative_quantity": "0"}]}
+    )
+    setup = final_gate_setup(APPROVE_ALL)
+
+    def interrupt(seconds: float) -> None:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(setup.clock, "sleep", interrupt)
+
+    assert run_interrupted(setup, scenario)[-2:] == [
+        "stopped at limit buy: KeyboardInterrupt",
+        "still open: limit buy",
+    ]
+
+
+def test_a_ctrl_c_while_an_order_is_sent_lists_it_still_open_before_raising(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scenario = final_gate_scenario()
+    answer = http.handle
+
+    def interrupt_orders(request: httpx2.Request) -> httpx2.Response:
+        if request.method == "POST" and str(request.url).split("?", 1)[0] == ORDERS_URL:
+            raise KeyboardInterrupt
+        return answer(request)
+
+    monkeypatch.setattr(http, "handle", interrupt_orders)
+    setup = final_gate_setup(APPROVE_ALL)
+
+    assert run_interrupted(setup, scenario)[-2:] == [
+        "stopped at limit buy: KeyboardInterrupt",
+        "still open: limit buy",
+    ]
+
+
 # Surprises.
 
 
