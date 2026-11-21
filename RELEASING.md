@@ -160,8 +160,8 @@ that section.
 
 Sign in to [PyPI](https://pypi.org/manage/account/) and
 [TestPyPI](https://test.pypi.org/manage/account/), two separate accounts, and check under
-Account settings that two-factor authentication is on for each. Step 18 registers a trusted
-publisher on TestPyPI and step 23 one on PyPI, each from its account.
+Account settings that two-factor authentication is on for each. Step 4 uploads to PyPI from
+your account, step 19 registers a trusted publisher on TestPyPI and step 24 one on PyPI.
 
 #### 2. Set the repository's description, homepage and topics
 
@@ -173,8 +173,8 @@ gh repo edit Jartan-LLC/greenrobin-stocks \
 ```
 
 `pyproject.toml`'s `description` is a starting point for the description. The homepage is the
-docs site, which goes live at step 14. All three are the first thing a visitor sees once
-step 4 makes the repository public.
+docs site, which goes live at step 15. All three are the first thing a visitor sees once
+step 5 makes the repository public.
 
 #### 3. Retire the greenseed index
 
@@ -203,12 +203,68 @@ Run the list commands again: no `PRIVATE_PYPI_*` name and no `Production` enviro
 When the first listing already shows none, there is nothing to delete. Then, on the greenseed
 index itself, remove the CI user the workflow uploaded as, or change its password.
 
-Never upload a greenseed build, 3.4.1 to 3.4.16, to PyPI: the first upload is 4.0.0, built
-from its tag.
+Never upload a greenseed build, 3.4.1 to 3.4.16, to PyPI: the only upload before 4.0.0 is
+step 4's placeholder, and 4.0.0 is built from its tag.
+
+#### 4. Hold the name on PyPI
+
+The name must be yours on PyPI before the repository is public, because the public repository
+shows the name to anyone, and
+[a pending publisher doesn't reserve it](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/).
+PyPI holds a name only once something is uploaded under it, and 4.0.0 can't be uploaded yet: it
+waits for step 11's reviewer and step 15's README link, which need the repository public. So
+upload a placeholder, version 0.0.0, which holds no code.
+
+Check that the name is free:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://pypi.org/pypi/greenrobin-stocks/json
+```
+
+It must print `404`. If it prints anything else, someone else holds `greenrobin-stocks` on PyPI:
+stop here; the package name is then the owner's decision.
+
+Build the placeholder in a new directory outside the repository:
+
+```bash
+mkdir /tmp/name-hold && cd /tmp/name-hold
+cat >pyproject.toml <<'EOF'
+[project]
+name = "greenrobin-stocks"
+version = "0.0.0"
+description = "Holds the name for greenrobin-stocks until its first release, 4.0.0."
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
+EOF
+uv build
+```
+
+`dist/` then holds `greenrobin_stocks-0.0.0-py2.py3-none-any.whl` and
+`greenrobin_stocks-0.0.0.tar.gz`, with metadata only. On PyPI, under Account settings > API
+tokens, add a token with the scope Entire account: a token scoped to one project needs the
+project to exist. Upload with it, pasting the token at the prompt so it stays out of the shell
+history:
+
+```bash
+read -rsp 'PyPI token: ' UV_PUBLISH_TOKEN && export UV_PUBLISH_TOKEN
+uv publish dist/*
+unset UV_PUBLISH_TOKEN
+```
+
+Then delete the token on PyPI. Yank 0.0.0: on
+<https://pypi.org/manage/project/greenrobin-stocks/releases/>, choose Options next to 0.0.0,
+then Yank, with the reason "Placeholder; the first release is 4.0.0". Installers skip a yanked
+release unless it is pinned with `==`, so nobody installs the placeholder by accident. Your
+projects (<https://pypi.org/manage/projects/>) now lists `greenrobin-stocks`.
 
 ### The switch
 
-#### 4. Make the repository public
+#### 5. Make the repository public
 
 In the repository's Settings > General > Danger Zone, choose Change visibility, then Make this
 repository public, or run:
@@ -217,7 +273,7 @@ repository public, or run:
 gh repo edit Jartan-LLC/greenrobin-stocks --visibility public --accept-visibility-change-consequences
 ```
 
-It comes after steps 1 to 3 because what they set must hold from the moment the repository is
+It comes after steps 1 to 4 because what they set must hold from the moment the repository is
 public. The switch also makes the Actions history and logs visible to everyone.
 
 ### Right after the switch
@@ -225,33 +281,33 @@ public. The switch also makes the Actions history and logs visible to everyone.
 Several of these settings are paid or refused on a private repository. Do them as soon as the
 switch is made, before the release pull request.
 
-#### 5. Turn on secret scanning with push protection
+#### 6. Turn on secret scanning with push protection
 
 In Settings > Advanced Security, turn on secret scanning and its push protection. On a
 private repository both need GitHub Secret Protection, a paid license; on a public one they
 are free. From then on, a push that contains a recognized secret is blocked.
 
-#### 6. Turn on Dependabot alerts and security updates
+#### 7. Turn on Dependabot alerts and security updates
 
 In Settings > Advanced Security, enable Dependabot alerts, then Dependabot security updates.
 Both work on a private repository too. They come after the switch because each security update
 opens a pull request that runs CI, and CI minutes cost money only while the repository is private
 ([CI](docs/scaffold.md#ci)). Once they are on, `dependabot-automerge.yml` merges minor and
-patch updates by itself (step 13), so `main` can move without you.
+patch updates by itself (step 14), so `main` can move without you.
 
-#### 7. Turn on private vulnerability reporting
+#### 8. Turn on private vulnerability reporting
 
 In Settings > Advanced Security, enable Private vulnerability reporting. GitHub offers it on
 public repositories only. `.github/SECURITY.md` and the issue forms' contact link already point
 at its form; until it is on, the form doesn't open and SECURITY.md's email fallback applies.
 
-#### 8. Require approval for workflow runs from all outside contributors
+#### 9. Require approval for workflow runs from all outside contributors
 
 In Settings > Actions > General, under Approval for running fork pull request workflows from
 contributors, select Require approval for all external contributors, then Save. The setting
 applies to pull requests from public forks, and GitHub refuses it on a private repository.
 
-#### 9. Require actions pinned to a full-length commit SHA
+#### 10. Require actions pinned to a full-length commit SHA
 
 In Settings > Actions > General, under Actions permissions, select Require actions to be pinned
 to a full-length commit SHA, then Save. Every workflow already pins its actions. The setting
@@ -259,7 +315,7 @@ works on a private repository too. It comes after the switch because, once outsi
 contributors can open pull requests, it refuses a run that uses an action by tag instead of
 leaving that to review.
 
-#### 10. Add a required reviewer to the `pypi` environment
+#### 11. Add a required reviewer to the `pypi` environment
 
 In Settings > Environments > `pypi`, under Required reviewers, add yourself, then Save
 protection rules. Leave Prevent self-review off while you are the only reviewer: with it on,
@@ -269,12 +325,12 @@ and keep the deployment policy that admits only `v*` tags. The first upload to P
 for this review, and on the repository's GitHub Team plan
 [required reviewers exist only on public repositories](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments#required-reviewers).
 
-#### 11. Turn on CodeQL default setup
+#### 12. Turn on CodeQL default setup
 
 In Settings > Advanced Security, under CodeQL analysis, choose Set up, then Default, then
 Enable CodeQL. Default setup needs a public repository or a paid GitHub Code Security license.
 
-#### 12. Turn off Wiki and Projects, and allow squash merges only
+#### 13. Turn off Wiki and Projects, and allow squash merges only
 
 ```bash
 gh repo edit Jartan-LLC/greenrobin-stocks --enable-wiki=false --enable-projects=false \
@@ -285,7 +341,7 @@ The same settings are in Settings > General, under Features and Pull Requests. T
 projects are unused, and squash merges match the `main` ruleset's linear history. These work
 on a private repository too, and no earlier step depends on them.
 
-#### 13. Decide whether Dependabot may approve its own pull requests
+#### 14. Decide whether Dependabot may approve its own pull requests
 
 Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and
 approve pull requests is on, so `dependabot-automerge.yml` approves and auto-merges each minor
@@ -294,10 +350,10 @@ or patch Dependabot pull request once its checks pass. Choose one:
 - Keep it on: those updates merge without you.
 - Turn it off, then Save: you review and merge Dependabot pull requests by hand.
 
-The decision is due now because step 6 starts the security updates that open those pull
+The decision is due now because step 7 starts the security updates that open those pull
 requests.
 
-#### 14. Check that the docs site deploys, then point the README at it
+#### 15. Check that the docs site deploys, then point the README at it
 
 `pages.yml` skips its build and deploy while the repository is private, so the docs site is
 first published after the switch. Start its first run and watch it:
@@ -311,25 +367,25 @@ gh run watch <run ID> --exit-status
 Check that <https://jartan-llc.github.io/greenrobin-stocks/> opens. Then, through a pull
 request, point the Documentation link in `README.md` at that address.
 
-#### 15. Remove the Actions-minutes paragraph from `docs/scaffold.md`
+#### 16. Remove the Actions-minutes paragraph from `docs/scaffold.md`
 
 Through a pull request, remove the paragraph in `docs/scaffold.md`'s CI section that starts
 "A private repository pays for Actions minutes", with the list of levers after it. It no longer
 applies once the repository is public.
 
-Merge this pull request and step 14's before step 16. The README is the project's description
+Merge this pull request and step 15's before step 17. The README is the project's description
 on PyPI, and 4.0.0's page can't change once it is uploaded, so the release pull request must
 come after both.
 
 ### First release
 
-#### 16. Open and merge the release pull request
+#### 17. Open and merge the release pull request
 
 Follow [Cut a release](#cut-a-release) steps 1 to 5 for version 4.0.0, and stop there. The pull
 request's merge commit, on which step 5 saw CI pass, is the commit to tag; keep the pull
-request's number for steps 19 and 24.
+request's number for steps 20 and 25.
 
-#### 17. Create the `testpypi` environment
+#### 18. Create the `testpypi` environment
 
 In Settings > Environments, choose New environment and name it `testpypi`. Under Deployment
 branches and tags, choose Selected branches and tags and add the branch rule `dry-run/*`. Add no
@@ -341,13 +397,13 @@ gh api repos/Jartan-LLC/greenrobin-stocks/environments/testpypi/deployment-branc
 ```
 
 `publish-pypi.yml`'s `publish-testpypi` job uploads from this environment, and TestPyPI's
-publisher (step 18) trusts only this environment. Every rehearsal, the one
+publisher (step 19) trusts only this environment. Every rehearsal, the one
 [Rehearsing on TestPyPI](#rehearsing-on-testpypi) describes included, starts from a `dry-run/`
 branch: a manual run on any other branch or tag fails at the environment before it uploads.
 TestPyPI, like PyPI, [never accepts a file name twice](https://docs.pypi.org/publishing/troubleshooting/),
 so a stray manual run on `main` would spend 4.0.0 there before the dry run.
 
-#### 18. Check the name on TestPyPI, then register TestPyPI's pending publisher
+#### 19. Check the name on TestPyPI, then register TestPyPI's pending publisher
 
 ```bash
 curl -s -o /dev/null -w '%{http_code}\n' https://test.pypi.org/pypi/greenrobin-stocks/json
@@ -371,7 +427,7 @@ Register it just before the dry run:
 [a pending publisher doesn't reserve the name](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/),
 and someone else registering the name first voids it.
 
-#### 19. Start the dry run
+#### 20. Start the dry run
 
 Push a branch named `dry-run/4.0.0` at the release pull request's merge commit, then start
 `publish-pypi.yml` by hand on it:
@@ -387,14 +443,14 @@ gh run watch <run ID> --exit-status
 
 `gh run list` prints nothing until GitHub has created the run; run it again until the run
 appears. A manual run takes a branch or tag name, not a commit, and `main` can move between the
-merge and the dry run, since Dependabot pull requests can merge by themselves (step 13). The
-branch holds the commit still: it is the commit step 24 tags. The `refs/heads/` prefix is needed
+merge and the dry run, since Dependabot pull requests can merge by themselves (step 14). The
+branch holds the commit still: it is the commit step 25 tags. The `refs/heads/` prefix is needed
 to create a branch from a commit SHA.
 
 The dry run doesn't exercise the GitHub Release step, which runs only on a `v*` tag, or the
-`pypi` environment's reviewer; step 25 and step 26 cover them for 4.0.0.
+`pypi` environment's reviewer; step 26 and step 27 cover them for 4.0.0.
 
-#### 20. Confirm the run's head commit
+#### 21. Confirm the run's head commit
 
 ```bash
 gh run view <run ID> --json headSha --jq .headSha
@@ -402,14 +458,14 @@ gh pr view <PR number> --json mergeCommit --jq .mergeCommit.oid   # the merge co
 ```
 
 The two must match. If they differ, the run is not the rehearsal: delete the branch
-(`git push origin --delete dry-run/4.0.0`) and start again at step 19 from the merge commit. If
-that run already uploaded 4.0.0 to TestPyPI, use the third case of step 22.
+(`git push origin --delete dry-run/4.0.0`) and start again at step 20 from the merge commit. If
+that run already uploaded 4.0.0 to TestPyPI, use the third case of step 23.
 
-#### 21. Check the dry run
+#### 22. Check the dry run
 
 Every check must pass:
 
-- The run's head commit is the merge commit (step 20).
+- The run's head commit is the merge commit (step 21).
 - The run succeeded, and its upload ran from `testpypi`: the run's page shows a deployment to
   `testpypi`, and
 
@@ -435,26 +491,26 @@ Every check must pass:
   It prints `4.0.0`. Never use `--extra-index-url` for this check: anyone can upload a package
   under an unclaimed name to TestPyPI, so a dependency resolved there could be someone else's
   code.
-- The run created no tag, no GitHub Release and nothing on PyPI:
+- The run created no tag, no GitHub Release and no 4.0.0 on PyPI:
 
   ```bash
   git ls-remote --tags origin 'v4*'   # prints nothing
   gh release list --repo Jartan-LLC/greenrobin-stocks   # no v4.0.0
-  curl -s -o /dev/null -w '%{http_code}\n' https://pypi.org/pypi/greenrobin-stocks/json   # 404
+  curl -s -o /dev/null -w '%{http_code}\n' https://pypi.org/pypi/greenrobin-stocks/4.0.0/json   # 404
   ```
 
-If a check fails, recover as step 22 says. Go on to step 23 only after a dry run passes every
+If a check fails, recover as step 23 says. Go on to step 24 only after a dry run passes every
 check here.
 
-#### 22. Recover from a failed dry run
+#### 23. Recover from a failed dry run
 
 Choose the case by how far the upload got. Never delete a file or release from TestPyPI to
 reuse its version, and never push a tag to rehearse: a `v*` tag always publishes to PyPI.
 
 - Nothing reached TestPyPI (its page doesn't list 4.0.0): fix the fault through a pull request
   and wait for CI on its merge commit, as [Cut a release](#cut-a-release) step 5 says. That
-  merge commit becomes the commit to tag, and its pull request the one step 24 uses. Delete
-  the old branch with `git push origin --delete dry-run/4.0.0`, then start again at step 19 with
+  merge commit becomes the commit to tag, and its pull request the one step 25 uses. Delete
+  the old branch with `git push origin --delete dry-run/4.0.0`, then start again at step 20 with
   the new pull request's number.
 - The upload failed or stopped part way: re-run the same run's failed jobs, which reuses its
   build, with `gh run rerun <run ID> --failed`. Don't start a new run: its rebuilt files can
@@ -476,8 +532,8 @@ reuse its version, and never push a tag to rehearse: a `v*` tag always publishes
   gh workflow run publish-pypi.yml --ref dry-run/4.0.0.dev1
   ```
 
-  Find and watch the run as step 19 does, with this branch. Its head-commit check differs from
-  step 20's: the head's parent is the commit to tag, and the diff lists only
+  Find and watch the run as step 20 does, with this branch. Its head-commit check differs from
+  step 21's: the head's parent is the commit to tag, and the diff lists only
   `src/greenrobin_stocks/__init__.py`:
 
   ```bash
@@ -486,38 +542,31 @@ reuse its version, and never push a tag to rehearse: a `v*` tag always publishes
   git diff --stat "$sha" "$head"
   ```
 
-  Then make step 21's checks with `4.0.0.dev1` in place of `4.0.0`. The tag still goes on the
+  Then make step 22's checks with `4.0.0.dev1` in place of `4.0.0`. The tag still goes on the
   commit to tag, never on this branch.
 
-Every case ends the same way: go on only after a dry run passes every check in step 21.
+Every case ends the same way: go on only after a dry run passes every check in step 22.
 
-#### 23. Check the name on PyPI, then register PyPI's pending publisher
+#### 24. Register PyPI's trusted publisher
 
-Do this step, step 24 and step 25 in one sitting, after the dry run passed.
+Do this step, step 25 and step 26 in one sitting, after the dry run passed.
 
-```bash
-curl -s -o /dev/null -w '%{http_code}\n' https://pypi.org/pypi/greenrobin-stocks/json
-```
+On PyPI, open Your projects (<https://pypi.org/manage/projects/>), choose Manage next to
+`greenrobin-stocks`, which step 4 created, then Publishing, and
+[add a publisher](https://docs.pypi.org/trusted-publishers/adding-a-publisher/) on the GitHub
+tab with step 19's values, except Environment name `pypi`; this form has no project name field.
+It comes this late so that the first upload it allows is step 25's tag, behind step 11's
+reviewer.
 
-It must print `404`. If it prints anything else, someone else holds `greenrobin-stocks` on PyPI:
-stop, push no tag, and the package name is then the owner's decision.
+#### 25. Run the live tests and push the tag
 
-On PyPI, open Your account > Publishing (<https://pypi.org/manage/account/publishing/>) and add
-a pending publisher on the GitHub tab with step 18's values, except Environment name `pypi`.
-It comes this late because
-[a pending publisher doesn't reserve the name](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/):
-someone else registering the name before the first upload voids it.
-
-#### 24. Run the live tests and push the tag
-
-Run step 23's `curl` again just before tagging: if it no longer prints `404`, stop and push no
-tag. Then follow [Cut a release](#cut-a-release) step 6, the live tests, and step 7, the tag,
+Follow [Cut a release](#cut-a-release) step 6, the live tests, and step 7, the tag,
 for `v4.0.0`. Step 7's `<PR number>` is the pull request whose merge commit the passing dry run
 rehearsed, so the tag goes on that commit whether or not `main` has moved since.
 
-#### 25. Approve the `pypi` deployment
+#### 26. Approve the `pypi` deployment
 
-The tag's `publish-pypi.yml` run waits at its `publish-pypi` job for step 10's review. Find the
+The tag's `publish-pypi.yml` run waits at its `publish-pypi` job for step 11's review. Find the
 run:
 
 ```bash
@@ -529,7 +578,7 @@ within 45 minutes of the tag push: `release.yml` waits that long for the upload,
 GitHub Release if it hasn't succeeded by then. If the wait has passed, re-run the release run as
 [If a run fails](#if-a-run-fails) says, once the publish run has succeeded.
 
-#### 26. Check the release and install 4.0.0 from PyPI
+#### 27. Check the release and install 4.0.0 from PyPI
 
 Work through [After the tag](#after-the-tag) for `v4.0.0`: both runs, the notes, PyPI's page
 and the Release's two files. Then check, in a fresh virtual environment, that 4.0.0 installs
@@ -545,7 +594,7 @@ It prints `4.0.0`. If the publish or release run fails, follow
 [If a run fails](#if-a-run-fails): a tag is never moved or reused, and a file on PyPI is never
 overwritten.
 
-#### 27. Delete the dry-run branches
+#### 28. Delete the dry-run branches
 
 ```bash
 git ls-remote --heads origin 'dry-run/*'
@@ -559,26 +608,25 @@ Until 4.0.0 is tagged, the branch marks the commit to tag; after it, the tag doe
 These steps give the project a second person who can release and recover it. No earlier step
 waits on them.
 
-#### 28. Put the PyPI project under an organization
+#### 29. Put the PyPI project under an organization
 
 On PyPI, create an organization from Your organizations (<https://pypi.org/manage/organizations/>);
 a PyPI admin approves each request. Add `greenrobin-stocks` to it, and give it two or more
 owners, each with 2FA on. [PyPI's organization documentation](https://docs.pypi.org/organization-accounts/)
-says how. It comes after 4.0.0 because the project exists only once the first upload creates
-it, and PyPI documents pending publishers only under a user account.
+says how.
 
-#### 29. Give the repository a second admin
+#### 30. Give the repository a second admin
 
 In Settings > Collaborators and teams, add the person, or change their role, to Admin. Check
 first that they have 2FA on, since the organization doesn't require it. Only the admin role
 may create `v*` tags under the tag ruleset ([Cut a release](#cut-a-release) step 7), and only
 an admin can change the settings this list sets. Once there are two, add them to the `pypi`
-environment's reviewers (step 10); Prevent self-review can then be turned on.
+environment's reviewers (step 11); Prevent self-review can then be turned on.
 
-#### 30. Add the second admin to `.github/CODEOWNERS`
+#### 31. Add the second admin to `.github/CODEOWNERS`
 
 Once the second admin is named, open a pull request that adds their GitHub login to
 `.github/CODEOWNERS`'s `*` line, next to `@JartanFTW`.
 
-Once 4.0.0 is out and steps 28 to 30 are done or set aside, remove this section through a pull
+Once 4.0.0 is out and steps 29 to 31 are done or set aside, remove this section through a pull
 request: every step in it is done once.
