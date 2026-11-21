@@ -993,16 +993,10 @@ logging.getLogger("greenrobin_stocks").setLevel(logging.ERROR)
   `OptionPosition` models it returns, or from their `.raw`, instead of passing `info=`.
 - `get_open_stock_positions`, argument `info`: removed; read the field as an attribute of the
   `StockPosition` models it returns, or from their `.raw`, instead of passing `info=`.
-- `get_option_historicals`, argument `bounds`: renamed to `bounds`: the name is unchanged, but it
-  is keyword-only now, so pass it by name, such as `bounds="regular"`.
 - `get_option_historicals`, argument `expirationDate`: renamed to `expiration_date`.
 - `get_option_historicals`, argument `info`: removed; read the field as an attribute of the
   `OptionHistoricalBar` models it returns, or from their `.raw`, instead of passing `info=`.
-- `get_option_historicals`, argument `interval`: renamed to `interval`: the name is unchanged, but
-  it is keyword-only now, so pass it by name, such as `interval="hour"`.
 - `get_option_historicals`, argument `optionType`: renamed to `option_type`.
-- `get_option_historicals`, argument `span`: renamed to `span`: the name is unchanged, but it is
-  keyword-only now, so pass it by name, such as `span="week"`.
 - `get_option_historicals`, argument `strikePrice`: renamed to `strike_price`.
 - `get_option_instrument_data`, argument `expirationDate`: renamed to `expiration_date`.
 - `get_option_instrument_data`, argument `info`: removed; read the field as an attribute of the
