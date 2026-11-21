@@ -8,7 +8,7 @@ batched read marks the inactive-instruments 400, or an operation marks a 404 as
 
 from collections.abc import Iterable, Mapping
 from decimal import Decimal
-from typing import Any, Literal, TypeAlias
+from typing import Any, Literal, TypeAlias, cast, get_args
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data._lookups.assembly import read_by_symbols
@@ -28,8 +28,10 @@ from greenrobin_stocks._market_data._lookups.vocabulary import (
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import RequestRefusedError, request
 
-# The quote prices a caller may ask for instead of the latest trade.
+# The quote prices a caller may ask for instead of the latest trade. A module-level name, so
+# a method annotation that names it resolves at run time.
 PriceType: TypeAlias = Literal["ask_price", "bid_price"]
+PRICE_TYPES: tuple[str, ...] = get_args(PriceType)
 
 _NOT_FOUND = 404
 
@@ -37,11 +39,10 @@ _NOT_FOUND = 404
 def _check_price_type(price_type: object) -> PriceType | None:
     if price_type is None:
         return None
-    if price_type == "ask_price":
-        return "ask_price"
-    if price_type == "bid_price":
-        return "bid_price"
-    msg = "price_type must be 'ask_price', 'bid_price' or None"
+    if isinstance(price_type, str) and price_type in PRICE_TYPES:
+        return cast("PriceType", price_type)
+    listed = ", ".join(repr(value) for value in PRICE_TYPES)
+    msg = f"price_type must be {listed} or None"
     raise ValueError(msg)
 
 

@@ -1,7 +1,6 @@
 """The lookup methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine."""
 
 from decimal import Decimal
-from typing import Literal
 
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._market_data._lookups.instruments import (
@@ -14,6 +13,7 @@ from greenrobin_stocks._market_data._lookups.instruments import (
 )
 from greenrobin_stocks._market_data._lookups.models import Pricebook, StockInstrument, StockQuote
 from greenrobin_stocks._market_data._lookups.quotes import (
+    PriceType,
     latest_prices,
     pricebook_by_id,
     pricebook_by_symbol,
@@ -241,7 +241,7 @@ class SyncMethods(SyncCore):
         self,
         input_symbols: Symbols,
         *,
-        price_type: Literal["ask_price", "bid_price"] | None = None,
+        price_type: PriceType | None = None,
         include_extended_hours: bool = True,
     ) -> list[Decimal | UnknownSymbol]:
         """Read the latest price of several symbols, with one quotes request.
@@ -484,7 +484,7 @@ class AsyncMethods(AsyncCore):
         self,
         input_symbols: Symbols,
         *,
-        price_type: Literal["ask_price", "bid_price"] | None = None,
+        price_type: PriceType | None = None,
         include_extended_hours: bool = True,
     ) -> list[Decimal | UnknownSymbol]:
         """Read the latest price of several symbols, as ``Client.get_latest_price`` does.
