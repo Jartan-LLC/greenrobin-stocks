@@ -1,4 +1,4 @@
-"""The crypto reads' public surface (ST-001, ST-002): names, parameters, exports and the guard.
+"""The crypto reads' public surface: names, parameters, exports and the guard.
 
 The whole-surface test (``tests/client/test_surface.py``) also checks every method and
 exported class here against the convention, and the two clients' parity, with no edit.
@@ -48,7 +48,7 @@ EXPORTS = (
     "CryptoPosition",
     "UnknownCryptoPairError",
 )
-# The order methods and exports that crypto order placement adds to the same slot (CD-1).
+# The order methods and exports that crypto order placement adds to the same slot.
 ORDER_METHODS = (
     "order_buy_crypto_by_quantity",
     "order_sell_crypto_by_quantity",
@@ -61,7 +61,7 @@ ORDER_METHODS = (
     "order_crypto",
 )
 ORDER_EXPORTS = ("CryptoOrder", "NoCryptoAccountError", "UnusableCryptoDataError")
-# The order history and cancel methods that CAP-003 adds to the same slot (CD-1).
+# The order history and cancel methods in the same slot.
 HISTORY_METHODS = (
     "get_all_crypto_orders",
     "get_all_open_crypto_orders",
@@ -85,7 +85,7 @@ ACCEPTED = (
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 
 
-# AC-001-2d: neither client has get_currency_pairs
+# Neither client has get_currency_pairs
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -93,7 +93,7 @@ def test_neither_client_has_get_currency_pairs(cls: type):
     assert not hasattr(cls, "get_currency_pairs")
 
 
-# AC-001-6, AC-002-6: names, parameters and no info
+# Names, parameters and no info
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -134,7 +134,7 @@ def test_the_historical_options_are_keyword_only_with_their_defaults(
     }
 
 
-# AC-001-6, AC-002-6: exports
+# Exports
 
 
 def test_the_slot_exports_the_six_models_and_the_exception():
@@ -216,7 +216,7 @@ def test_each_method_needs_a_logged_in_client(
     assert http.calls == []
 
 
-# SD-1, CD-4: the slot's shape
+# The slot's shape
 
 
 @pytest.mark.parametrize("mixin", [_crypto.SyncMethods, _crypto.AsyncMethods])
@@ -236,7 +236,7 @@ def test_the_slot_sets_up_no_client_state():
     assert state.mock_calls == []
 
 
-# SD-3: the unknown-pair exception
+# The unknown-pair exception
 
 
 def test_the_exception_for_a_symbol():

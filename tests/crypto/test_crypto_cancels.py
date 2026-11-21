@@ -1,4 +1,4 @@
-"""Crypto cancels (CAP-003 ST-002, #68, #19): one body-less POST per cancel, never resent.
+"""Crypto cancels (#68, #19): one body-less POST per cancel, never resent.
 
 A cancel returns ``None`` for an empty answer and the order Robinhood sends back otherwise;
 every failure raises after exactly one POST. Cancel-all reads the open orders, checks every
@@ -51,7 +51,7 @@ def posts(http: HttpMock) -> list[str]:
     return [url for method, url in sent_requests(http) if method == "POST"]
 
 
-# AC-002-1: one body-less POST; an empty answer is None, an order is a CryptoOrder
+# One body-less POST; an empty answer is None, an order is a CryptoOrder
 
 
 @pytest.mark.parametrize("reply", [{"json": {}}, {}], ids=["empty-object", "no-body"])
@@ -77,7 +77,7 @@ def test_a_cancel_answered_with_an_order_returns_it(client: Client, http: HttpMo
     assert count(http, "POST", order_cancel_url(ORDER_ID_A)) == 1
 
 
-# AC-002-1b, AC-002-1c: a refused or failed cancel raises with status and body, one POST
+# A refused or failed cancel raises with status and body, one POST
 
 
 @pytest.mark.parametrize("status", [400, 404, 500, 503])
@@ -103,7 +103,7 @@ def test_a_refused_cancel_raises_with_status_and_body(
     assert_not_logged_instead(caplog)
 
 
-# AC-002-1d: a timeout or transport error raises its class after one POST, never resent
+# A timeout or transport error raises its class after one POST, never resent
 
 
 @pytest.mark.parametrize(
@@ -131,7 +131,7 @@ def test_a_cancel_that_times_out_or_fails_is_sent_once(
     assert_not_logged_instead(caplog)
 
 
-# SD-3: an answer that isn't an order object raises after the one POST
+# An answer that isn't an order object raises after the one POST
 
 
 def test_a_cancel_answered_with_a_list_raises_after_one_post(client: Client, http: HttpMock):
@@ -143,7 +143,7 @@ def test_a_cancel_answered_with_a_list_raises_after_one_post(client: Client, htt
     assert count(http, "POST", order_cancel_url(ORDER_ID_A)) == 1
 
 
-# AC-002-2: cancel-all reads the history, then cancels each open order by id, in order
+# Cancel-all reads the history, then cancels each open order by id, in order
 
 
 def test_cancel_all_cancels_each_open_order_in_order(client: Client, http: HttpMock):
@@ -170,7 +170,7 @@ def test_cancel_all_cancels_each_open_order_in_order(client: Client, http: HttpM
     assert [call.request.content for call in http.calls[1:]] == [b"", b""]
 
 
-# AC-002-2b: a received cancel_url is never requested
+# A received cancel_url is never requested
 
 
 def test_cancel_all_never_requests_the_received_cancel_url(client: Client, http: HttpMock):
@@ -184,7 +184,7 @@ def test_cancel_all_never_requests_the_received_cancel_url(client: Client, http:
     assert posts(http) == [order_cancel_url(ORDER_ID_A)]
 
 
-# AC-002-2c: no open order, no POST
+# No open order, no POST
 
 
 @pytest.mark.parametrize(
@@ -206,7 +206,7 @@ def test_cancel_all_with_no_open_order_sends_no_post(
     assert sent_requests(http) == [("GET", ORDERS_URL)]
 
 
-# AC-002-2d: the first failed cancel raises and stops the rest
+# The first failed cancel raises and stops the rest
 
 
 @pytest.mark.parametrize(
@@ -247,7 +247,7 @@ def test_cancel_all_stops_at_the_first_failed_cancel(
     assert_not_logged_instead(caplog)
 
 
-# AC-002-2e: a failing history page sends no POST
+# A failing history page sends no POST
 
 
 @pytest.mark.parametrize(
@@ -289,7 +289,7 @@ def test_cancel_all_with_a_failing_history_page_sends_no_post(
     assert_not_logged_instead(caplog)
 
 
-# SD-3: an open order without a usable id raises before any POST
+# An open order without a usable id raises before any POST
 
 
 @pytest.mark.parametrize(

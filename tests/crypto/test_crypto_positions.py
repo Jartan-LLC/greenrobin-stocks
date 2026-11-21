@@ -1,4 +1,4 @@
-"""Crypto positions (ST-002, #74): every position, or only those still held, as models.
+"""Crypto positions (#74): every position, or only those still held, as models.
 
 Every request in these cases is answered by the suite mock, which fails a case that sends
 one it has no reply for.
@@ -52,7 +52,7 @@ READERS: list[Any] = [
 ]
 
 
-# AC-002-4: positions read as models
+# Positions read as models
 
 
 def test_positions_read_as_models(client: Client, http: HttpMock):
@@ -84,7 +84,7 @@ def test_positions_read_as_models(client: Client, http: HttpMock):
     assert sent_requests(http) == [("GET", HOLDINGS_URL)]
 
 
-# AC-002-4b: no holdings, as with no crypto account, read []
+# No holdings, as with no crypto account, read []
 
 
 @pytest.mark.parametrize("reader", READERS)
@@ -95,7 +95,7 @@ def test_no_holdings_read_an_empty_list(client: Client, http: HttpMock, reader: 
     assert call(client) == []
 
 
-# AC-002-4c: the positions of every page; any failing page raises, never a partial list
+# The positions of every page; any failing page raises, never a partial list
 
 
 @pytest.mark.parametrize("reader", READERS)
@@ -143,7 +143,7 @@ def test_a_failing_later_page_raises(client: Client, http: HttpMock, reader: Rea
     assert len(http.calls) == 2
 
 
-# AC-002-5: open positions ask with nonzero=true and keep only a non-zero quantity
+# Open positions ask with nonzero=true and keep only a non-zero quantity
 
 
 def holdings_with_zero_and_absent() -> list[dict[str, Any]]:

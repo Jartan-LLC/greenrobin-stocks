@@ -1,4 +1,4 @@
-"""Crypto order history, open orders and order details (CAP-003 ST-001, I-012-001).
+"""Crypto order history, open orders and order details.
 
 Every read is a ``CryptoOrder`` with exact numbers and timestamps, complete or raising: a
 failed page raises, an empty history is ``[]``. An order id that would name another
@@ -68,7 +68,7 @@ def register_history(http: HttpMock, *orders: dict[str, Any], per_page: int = 2)
     register_pages(http, ORDERS_URL, list(orders), per_page=per_page, query={})
 
 
-# AC-001-1: an order reads as a CryptoOrder, every digit and timestamp kept, .raw as sent
+# An order reads as a CryptoOrder, every digit and timestamp kept, .raw as sent
 
 
 def test_an_order_reads_as_a_model_with_exact_values(client: Client, http: HttpMock):
@@ -103,7 +103,7 @@ def test_an_order_reads_as_a_model_with_exact_values(client: Client, http: HttpM
     assert sent_requests(http) == [("GET", ORDERS_URL)]
 
 
-# AC-001-1b: an absent, null or empty field reads None, and nothing raises
+# An absent, null or empty field reads None, and nothing raises
 
 
 @pytest.mark.parametrize("field", ["fees", "average_price", "cancel_url"])
@@ -118,7 +118,7 @@ def test_an_absent_null_or_empty_field_reads_none(
     assert getattr(order, field) is None
 
 
-# AC-001-1c: an unreadable average price raises the conversion error, and no list
+# An unreadable average price raises the conversion error, and no list
 
 
 def test_an_unreadable_average_price_raises_naming_the_field(client: Client, http: HttpMock):
@@ -130,7 +130,7 @@ def test_an_unreadable_average_price_raises_naming_the_field(client: Client, htt
         client.get_all_crypto_orders()
 
 
-# AC-001-2: two pages, in order, and only the two page GETs
+# Two pages, in order, and only the two page GETs
 
 
 def test_the_orders_of_both_pages_are_read_in_order(client: Client, http: HttpMock):
@@ -145,7 +145,7 @@ def test_the_orders_of_both_pages_are_read_in_order(client: Client, http: HttpMo
     assert dict(http.calls[1].request.url.params) == {"cursor": "1"}
 
 
-# AC-001-2b: a later page failing raises the request path's exception, never a partial list
+# A later page failing raises the request path's exception, never a partial list
 
 PAGE_TWO_FAILURES: list[Any] = [
     pytest.param(({"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError), id="500"),
@@ -188,7 +188,7 @@ def test_a_failing_second_page_raises(
     assert_not_logged_instead(caplog)
 
 
-# AC-001-2c: the committed empty history reads []
+# The committed empty history reads []
 
 
 @pytest.mark.parametrize("call", LIST_READS)
@@ -201,7 +201,7 @@ def test_the_committed_empty_history_reads_empty(
     assert sent_requests(http) == [("GET", ORDERS_URL)]
 
 
-# AC-001-3: open orders are those with cancel_url set, whatever their state
+# Open orders are those with cancel_url set, whatever their state
 
 
 def test_open_orders_are_those_with_a_cancel_url_whatever_their_state(
@@ -235,7 +235,7 @@ def test_no_order_with_a_cancel_url_gives_no_open_order(client: Client, http: Ht
     assert client.get_all_open_crypto_orders() == []
 
 
-# AC-001-4: one order's details, from exactly one GET to its URL
+# One order's details, from exactly one GET to its URL
 
 
 def test_an_order_s_details_read_as_a_model(client: Client, http: HttpMock):
@@ -252,7 +252,7 @@ def test_an_order_s_details_read_as_a_model(client: Client, http: HttpMock):
     assert sent_requests(http) == [("GET", order_url(ORDER_ID_A))]
 
 
-# AC-001-4b: an unknown order raises with Robinhood's status and body, never None
+# An unknown order raises with Robinhood's status and body, never None
 
 
 def test_an_unknown_order_raises_with_status_and_body(
@@ -276,7 +276,7 @@ def test_an_unknown_order_raises_with_status_and_body(
     assert_not_logged_instead(caplog)
 
 
-# AC-001-4c, AC-002-1e (SD-2): an order id that can't name an order is refused, nothing sent
+# An order id that can't name an order is refused, nothing sent
 
 REFUSED_VALUES = ["", "a/b", "a?b", "a#b", ".", "..", "/", "?", "#"]
 
@@ -340,7 +340,7 @@ def test_another_order_id_is_sent_as_given_percent_encoded(client: Client, http:
     assert [str(call.request.url) for call in http.calls] == [f"{NUMMUS}/orders/a%20b/"]
 
 
-# AC-001-6 (I-012-001): completed orders matched to their pairs, from the orders and pairs pages
+# Completed orders matched to their pairs, from the orders and pairs pages
 
 
 def export_history(http: HttpMock) -> None:

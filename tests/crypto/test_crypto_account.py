@@ -1,4 +1,4 @@
-"""The crypto account (ST-001): a model, ``None`` with no crypto account, a failure raising."""
+"""The crypto account: a model, ``None`` with no crypto account, a failure raising."""
 
 import inspect
 from datetime import UTC, datetime, timedelta, timezone
@@ -24,7 +24,7 @@ from tests.crypto.support import (
 pytestmark = pytest.mark.unit
 
 
-# AC-001-1: a crypto account reads as a model
+# A crypto account reads as a model
 
 
 def test_a_crypto_account_reads_as_a_model(client: Client, http: HttpMock):
@@ -49,7 +49,7 @@ def test_a_crypto_account_reads_as_a_model(client: Client, http: HttpMock):
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 
-# ASM-001-1: the first of several accounts is the login's
+# The first of several accounts is the login's
 
 
 def test_the_first_of_two_accounts_is_read(client: Client, http: HttpMock):
@@ -61,7 +61,7 @@ def test_the_first_of_two_accounts_is_read(client: Client, http: HttpMock):
     assert result.id == ACCOUNT_ID
 
 
-# AC-001-1b: no crypto account reads None
+# No crypto account reads None
 
 
 def test_no_crypto_account_reads_none(client: Client, http: HttpMock):
@@ -76,7 +76,7 @@ def test_the_return_annotation_includes_none():
     assert returns == CryptoAccount | None
 
 
-# AC-001-1c: a failed accounts read raises, never None
+# A failed accounts read raises, never None
 
 
 @pytest.mark.parametrize("failure", PAGE_FAILURES)

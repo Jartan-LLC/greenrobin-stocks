@@ -41,8 +41,7 @@ CURRENCY_ID = "c0de0000-0000-4000-8000-000000000002"
 ACCOUNT_ID = "acc00000-0000-4000-8000-000000000003"
 USER_ID = "05e40000-0000-4000-8000-000000000004"
 
-# How a request can fail, as AC-001-1c, AC-001-2c and AC-002-2b name them: an HTTP error,
-# a timeout, a transport error or a malformed body. No status the request path retries.
+# How a request can fail: an HTTP error, a timeout, a transport error or a malformed body. No status the request path retries.
 FAILURES: list[Any] = [
     pytest.param(({"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError), id="500"),
     pytest.param(
@@ -202,7 +201,7 @@ def assert_not_logged_instead(caplog: pytest.LogCaptureFixture) -> None:
     assert [r for r in package if r.levelno >= logging.WARNING] == []
 
 
-# Crypto orders (CAP-002). The URL is written out here, apart from placement.py's.
+# Crypto orders. The URL is written out here, apart from placement.py's.
 ORDERS_URL = f"{NUMMUS}/orders/"
 # A synthetic DOGE pair's increments, as Robinhood writes them (18 places), chosen so a
 # sub-$1 quote of 0.05555555 is off the price increment and a by-dollar quantity rounds.
@@ -242,7 +241,7 @@ def order_quote(**overrides: Any) -> dict[str, Any]:
 
 
 def order_reply(**overrides: Any) -> dict[str, Any]:
-    """A synthetic order reply with the fields ASM-000-3 names; ``overrides`` replace or remove."""
+    """A synthetic order reply; ``overrides`` replace or remove fields."""
     return _apply(
         {
             "id": ORDER_ID,
@@ -407,7 +406,7 @@ BRANCHES: list[Any] = [
 ]
 
 
-# Crypto order history and cancels (CAP-003). The URLs are written out here, apart from
+# Crypto order history and cancels. The URLs are written out here, apart from
 # history.py's, so a test pins the URL a read or cancel sends to.
 ORDER_ID_A = "a0de0000-0000-4000-8000-00000000000a"
 ORDER_ID_B = "b0de0000-0000-4000-8000-00000000000b"

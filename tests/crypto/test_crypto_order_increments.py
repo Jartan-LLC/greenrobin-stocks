@@ -1,4 +1,4 @@
-"""Pair increments and quotes (ST-002, #70, #44): caller values exact or refused, never rounded.
+"""Pair increments and quotes (#70, #44): caller values exact or refused, never rounded.
 
 A caller's limit price and quantity go out as written, or are refused when off the pair's
 increment, after the account and pairs reads and before any quote or order request. A pair
@@ -53,7 +53,7 @@ def place(http: HttpMock, call: Callable[[], object], *, quote: Any = None) -> d
     return posted_body(http)
 
 
-# AC-002-1: a caller's price and quantity go out exactly as given, trailing zeros kept
+# A caller's price and quantity go out exactly as given, trailing zeros kept
 
 
 @pytest.mark.parametrize(
@@ -83,7 +83,7 @@ def test_a_market_order_sends_the_callers_quantity_as_given(client: Client, http
     assert body["quantity"] == "10.00"
 
 
-# AC-002-1b: a limit price off the price increment is refused, never rounded
+# A limit price off the price increment is refused, never rounded
 
 
 @pytest.mark.parametrize(
@@ -122,7 +122,7 @@ def test_a_limit_price_off_the_increment_is_refused(
     assert_not_logged_instead(caplog)
 
 
-# AC-002-1c: a quantity off the step is refused, in a limit and a market branch
+# A quantity off the step is refused, in a limit and a market branch
 
 
 @pytest.mark.parametrize(
@@ -171,7 +171,7 @@ def test_a_dollar_amount_is_not_held_to_any_increment(client: Client, http: Http
     assert body["quantity"] == "20.1"
 
 
-# AC-002-1d: a pair whose id or increments can't be used is refused before any quote
+# A pair whose id or increments can't be used is refused before any quote
 
 
 PAIR_DEFECTS = [
@@ -227,7 +227,7 @@ def test_the_pair_id_is_checked_before_the_increments(client: Client, http: Http
         client.order_buy_crypto_limit("DOGE", "10", "0.01")
 
 
-# AC-002-2: market prices land on the price increment, buys up and sells down
+# Market prices land on the price increment, buys up and sells down
 
 
 @pytest.mark.parametrize(
@@ -262,7 +262,7 @@ def test_a_market_buy_reads_the_ask_and_a_sell_the_bid(client: Client, http: Htt
     assert (buy["price"], sell["price"]) == ("0.07", "0.03")
 
 
-# AC-002-2b: a quote price that is absent, zero or negative sends no order
+# A quote price that is absent, zero or negative sends no order
 
 
 @pytest.mark.parametrize(
@@ -316,7 +316,7 @@ def test_a_buy_ignores_an_unusable_bid(client: Client, http: HttpMock):
     assert body["price"] == "0.055556"
 
 
-# AC-002-2c: a bid that rounds down to zero is refused like a zero quote
+# A bid that rounds down to zero is refused like a zero quote
 
 
 @pytest.mark.parametrize(

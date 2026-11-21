@@ -1,4 +1,4 @@
-"""Crypto quotes (ST-002): a model with exact prices, by pair id or through the pair lookup."""
+"""Crypto quotes: a model with exact prices, by pair id or through the pair lookup."""
 
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -38,7 +38,7 @@ def register_btc(http: HttpMock) -> None:
     http.get(PAIRS_URL, query={}, json=pairs_page(pair("BTC", QUOTE_PAIR_ID)))
 
 
-# AC-002-1: the committed quote reads as a model
+# The committed quote reads as a model
 
 
 def test_a_quote_by_id_reads_as_a_model(client: Client, http: HttpMock):
@@ -60,7 +60,7 @@ def test_a_quote_by_id_reads_as_a_model(client: Client, http: HttpMock):
     assert sent_requests(http) == [("GET", quote_url(QUOTE_PAIR_ID))]
 
 
-# AC-002-1b: a fractional volume reads as a Decimal
+# A fractional volume reads as a Decimal
 
 
 def test_a_fractional_volume_reads(client: Client, http: HttpMock):
@@ -72,7 +72,7 @@ def test_a_fractional_volume_reads(client: Client, http: HttpMock):
     assert client.get_crypto_quote_from_id(QUOTE_PAIR_ID).volume == Decimal("1234.5678")
 
 
-# AC-002-2: a quote by symbol is the quote by its pair's id, the pairs read first
+# A quote by symbol is the quote by its pair's id, the pairs read first
 
 
 def test_a_quote_by_symbol_equals_the_quote_by_id(client: Client, http: HttpMock):
@@ -102,7 +102,7 @@ def test_an_unknown_symbol_sends_no_quote_request(client: Client, http: HttpMock
     assert sent_requests(http) == [("GET", PAIRS_URL)]
 
 
-# AC-002-2b: a failed quote request raises the request path's exception
+# A failed quote request raises the request path's exception
 
 QUOTE_READERS: list[Any] = [
     pytest.param(

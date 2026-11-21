@@ -1,4 +1,4 @@
-"""Crypto orders with no crypto account (ST-001, #90): the account read first, then nothing.
+"""Crypto orders with no crypto account (#90): the account read first, then nothing.
 
 Every order method reads the crypto account before anything else. With none, it raises
 ``NoCryptoAccountError`` and sends no pairs, quote or order request; with one, the order
@@ -54,7 +54,7 @@ def register_no_account(http: HttpMock) -> None:
     http.get(ACCOUNTS_URL, query={}, json={"next": None, "previous": None, "results": []})
 
 
-# AC-001-2: no crypto account raises after exactly one request, the account read
+# No crypto account raises after exactly one request, the account read
 
 
 @pytest.mark.parametrize("branch", BRANCHES)
@@ -71,7 +71,7 @@ def test_no_crypto_account_raises_after_the_account_read_alone(
     assert_not_logged_instead(caplog)
 
 
-# AC-001-2b: a failed account read raises the request path's exception, nothing else sent
+# A failed account read raises the request path's exception, nothing else sent
 
 
 @pytest.mark.parametrize("failure", PAGE_FAILURES)
@@ -94,7 +94,7 @@ def test_a_failed_account_read_raises_and_sends_nothing_else(
     assert_not_logged_instead(caplog)
 
 
-# AC-001-2c: the base catches it; it is neither a refused argument nor a failed request
+# The base catches it; it is neither a refused argument nor a failed request
 
 
 def test_the_base_catches_no_crypto_account(client: Client, http: HttpMock):
@@ -108,7 +108,7 @@ def test_the_base_catches_no_crypto_account(client: Client, http: HttpMock):
     assert not isinstance(caught.value, RequestFailedError)
 
 
-# SD-3 step 2: an account record without an id is unusable data, not "no account"
+# An account record without an id is unusable data, not "no account"
 
 
 @pytest.mark.parametrize("missing", [None, ""], ids=["null", "empty"])
@@ -126,7 +126,7 @@ def test_an_account_without_id_is_unusable_data(client: Client, http: HttpMock, 
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 
-# AC-001-3: the order goes to the account and the pair, once, with no quote on a limit
+# The order goes to the account and the pair, once, with no quote on a limit
 
 
 def test_a_limit_order_goes_to_the_account_and_pair_without_a_quote(client: Client, http: HttpMock):
@@ -145,7 +145,7 @@ def test_a_limit_order_goes_to_the_account_and_pair_without_a_quote(client: Clie
     assert ("GET", quote_url(DOGE_PAIR_ID)) not in sent_requests(http)
 
 
-# AC-001-3b: the symbol is normalized; an unknown one raises after account and pairs
+# The symbol is normalized; an unknown one raises after account and pairs
 
 
 @pytest.mark.parametrize("symbol", ["doge", " DOGE ", "DoGe"])
@@ -171,7 +171,7 @@ def test_an_unknown_symbol_raises_after_the_account_and_pairs_reads(
     assert sent_requests(http) == [("GET", ACCOUNTS_URL), ("GET", PAIRS_URL)]
 
 
-# AC-001-4: Robinhood's reply is a CryptoOrder with exact kinds and .raw
+# Robinhood's reply is a CryptoOrder with exact kinds and .raw
 
 
 def test_the_reply_reads_as_a_crypto_order(client: Client, http: HttpMock):
@@ -216,7 +216,7 @@ def test_a_reply_with_absent_fields_reads_them_as_none(client: Client, http: Htt
     assert (order.price, order.state, order.quantity, order.created_at) == (None,) * 4
 
 
-# AC-001-4b: a reply with no body returns None
+# A reply with no body returns None
 
 
 @pytest.mark.parametrize(

@@ -1,4 +1,4 @@
-"""Currency pairs and the pair lookup (ST-001): models with exact increments, raising lookups.
+"""Currency pairs and the pair lookup: models with exact increments, raising lookups.
 
 Every lookup reads the whole pairs list again: nothing is remembered between calls or
 shared between clients.
@@ -53,7 +53,7 @@ def doge_page() -> dict[str, Any]:
     return pairs_page(pair("DOGE", DOGE_PAIR_ID))
 
 
-# AC-001-2: the committed pairs read as nine models, every digit kept
+# The committed pairs read as nine models, every digit kept
 
 
 def test_the_pairs_read_as_models_in_order(client: Client, http: HttpMock):
@@ -107,7 +107,7 @@ def test_the_asset_and_quote_currencies_are_nested_models(client: Client, http: 
     assert quote.type == "fiat"
 
 
-# AC-001-2b: the pairs of every page; a later page failing raises
+# The pairs of every page; a later page failing raises
 
 
 def test_the_pairs_of_every_page_are_read(client: Client, http: HttpMock):
@@ -131,7 +131,7 @@ def test_a_later_pairs_page_failing_raises(client: Client, http: HttpMock):
     assert raised.value.status == 500
 
 
-# AC-001-2c: every method that reads the pairs raises the request path's exception
+# Every method that reads the pairs raises the request path's exception
 
 PAIR_READERS: list[Any] = [
     pytest.param(
@@ -169,7 +169,7 @@ def test_a_failed_pairs_read_raises_from_every_method(
     assert_not_logged_instead(caplog)
 
 
-# AC-001-3: a symbol is trimmed and upper-cased, then matched to the asset code
+# A symbol is trimmed and upper-cased, then matched to the asset code
 
 
 @pytest.mark.parametrize("symbol", ["DOGE", "doge", " DOGE ", "\tDoge\n"])
@@ -204,7 +204,7 @@ def test_the_first_of_two_pairs_for_one_asset_is_found(client: Client, http: Htt
     assert client.get_crypto_id("DOGE") == DOGE_PAIR_ID
 
 
-# AC-001-3b: an unknown symbol raises, carrying the symbol as given
+# An unknown symbol raises, carrying the symbol as given
 
 SYMBOL_LOOKUPS: list[Any] = [
     pytest.param(on_symbol(lambda c, s: c.get_crypto_info(s)), id="get_crypto_info"),
@@ -252,7 +252,7 @@ def test_a_matched_pair_without_an_id_raises(client: Client, http: HttpMock):
     assert error.body == without_id
 
 
-# AC-001-3c: a symbol that isn't a string, or is blank, raises before any request
+# A symbol that isn't a string, or is blank, raises before any request
 
 
 @pytest.mark.parametrize("lookup", SYMBOL_LOOKUPS)
@@ -294,7 +294,7 @@ def test_a_blank_symbol_raises_before_any_request(
     assert_nothing_logged(caplog)
 
 
-# AC-001-4: a pair by its id
+# A pair by its id
 
 
 def test_an_id_finds_its_pair(client: Client, http: HttpMock):
@@ -307,7 +307,7 @@ def test_an_id_finds_its_pair(client: Client, http: HttpMock):
     assert sent_requests(http) == [("GET", PAIRS_URL)]
 
 
-# AC-001-4b: an unknown id raises naming it; a 404 is the request path's
+# An unknown id raises naming it; a 404 is the request path's
 
 
 def test_an_unknown_id_raises_naming_it(client: Client, http: HttpMock):
@@ -331,7 +331,7 @@ def test_a_pairs_read_answered_404_raises_the_request_paths_error(client: Client
     assert raised.value.status == 404
 
 
-# AC-001-5: nothing is remembered; each call asks again
+# Nothing is remembered; each call asks again
 
 
 def test_each_pairs_call_sends_a_new_request(client: Client, http: HttpMock):

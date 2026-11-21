@@ -1,4 +1,4 @@
-"""Crypto historicals (ST-002, #74): bars as models, ``minute`` accepted, bad arguments refused.
+"""Crypto historicals (#74): bars as models, ``minute`` accepted, bad arguments refused.
 
 The interval, span and bounds are checked before any request, the pairs read included.
 """
@@ -52,7 +52,7 @@ def series(**fields: Any) -> dict[str, Any]:
     return {**fixture("get_crypto_historicals", "002"), **fields}
 
 
-# AC-002-3: the defaults are sent, and each data point reads as a bar
+# The defaults are sent, and each data point reads as a bar
 
 
 def test_the_committed_historicals_read_as_bars(client: Client, http: HttpMock):
@@ -91,7 +91,7 @@ def test_the_bars_keep_robinhoods_order_and_carry_the_series_symbol(client: Clie
     assert [bar.raw for bar in bars] == points
 
 
-# AC-002-3b: every listed interval, span and bounds is accepted and sent
+# Every listed interval, span and bounds is accepted and sent
 
 
 @pytest.mark.parametrize("interval", INTERVALS)
@@ -137,7 +137,7 @@ def test_bounds_other_than_extended_and_trading_take_any_span(
     )
 
 
-# AC-002-3c: a bad argument raises ValueError before any request, nothing logged
+# A bad argument raises ValueError before any request, nothing logged
 
 INTERVAL_LIST = ", ".join(INTERVALS)
 SPAN_LIST = ", ".join(SPANS)
@@ -224,7 +224,7 @@ def test_a_bad_symbol_raises_before_any_request(client: Client, http: HttpMock):
     assert http.calls == []
 
 
-# AC-002-3d: an unknown symbol sends no historicals request
+# An unknown symbol sends no historicals request
 
 
 def test_an_unknown_symbol_sends_no_historicals_request(client: Client, http: HttpMock):
@@ -237,7 +237,7 @@ def test_an_unknown_symbol_sends_no_historicals_request(client: Client, http: Ht
     assert sent_requests(http) == [("GET", PAIRS_URL)]
 
 
-# AC-002-3e: an empty series is []; an answer without a data_points list raises
+# An empty series is []; an answer without a data_points list raises
 
 
 def test_an_empty_series_reads_an_empty_list(client: Client, http: HttpMock):

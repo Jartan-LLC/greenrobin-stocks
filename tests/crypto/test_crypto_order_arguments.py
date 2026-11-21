@@ -1,4 +1,4 @@
-"""Crypto order arguments (ST-003, #59, #44): every impossible argument refused before any request.
+"""Crypto order arguments (#59, #44): every impossible argument refused before any request.
 
 "Before any request" is ``http.calls == []``: not even the account read is sent.
 """
@@ -156,7 +156,7 @@ def refused(
     assert_nothing_logged(caplog)
 
 
-# AC-003-1: floats, booleans, malformed and non-finite strings, for each numeric argument
+# Floats, booleans, malformed and non-finite strings, for each numeric argument
 
 
 @pytest.mark.parametrize(
@@ -204,7 +204,7 @@ def test_a_number_of_the_wrong_type_or_form_is_refused(  # noqa: PLR0913, PLR091
     refused(http, caplog, lambda: call(client, value), error, rf"^{name} {detail}")
 
 
-# AC-003-2: zero and negative numbers are refused; a zero limit price is never a market order
+# Zero and negative numbers are refused; a zero limit price is never a market order
 
 
 @pytest.mark.parametrize(
@@ -262,7 +262,7 @@ def test_a_limit_method_refuses_none_as_its_limit_price(
     )
 
 
-# AC-003-3: side and amount_in outside their values; the 3.4.16 argument order
+# Side and amount_in outside their values; the 3.4.16 argument order
 
 
 @pytest.mark.parametrize("side", ["BUY", "hold", "", 1, None])
@@ -316,7 +316,7 @@ def test_the_checks_run_in_order_numbers_before_side(
     )
 
 
-# AC-003-3b: symbol and time_in_force
+# Symbol and time_in_force
 
 
 @pytest.mark.parametrize(
@@ -383,7 +383,7 @@ def test_a_time_in_force_that_is_not_a_str_is_refused(
     )
 
 
-# AC-003-4: options by position, jsonify and account_number fail at the call
+# Options by position, jsonify and account_number fail at the call
 
 
 @pytest.mark.parametrize(

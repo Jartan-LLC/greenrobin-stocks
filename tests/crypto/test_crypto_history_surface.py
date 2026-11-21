@@ -1,4 +1,4 @@
-"""The crypto history and cancel methods' surface (CAP-003): names, signatures, guard, docs.
+"""The crypto history and cancel methods' surface: names, signatures, guard, docs.
 
 The whole-surface test (``tests/client/test_surface.py``) also checks these methods against
 the convention, and the two clients' parity, with no edit.
@@ -18,7 +18,7 @@ from tests.crypto.support import ORDER_ID_A, on_client
 
 pytestmark = pytest.mark.unit
 
-# Each method, its parameters after self, and its return annotation (SD-1).
+# Each method, its parameters after self, and its return annotation.
 SIGNATURES: dict[str, tuple[list[tuple[str, object]], object]] = {
     "get_all_crypto_orders": ([], list[CryptoOrder]),
     "get_all_open_crypto_orders": ([], list[CryptoOrder]),
@@ -32,7 +32,7 @@ MIXINS = [
     pytest.param(_crypto.SyncMethods, id="SyncMethods"),
     pytest.param(_crypto.AsyncMethods, id="AsyncMethods"),
 ]
-# AC-001-7, AC-002-4: the five names, their signatures, no info
+# The five names, their signatures, no info
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -103,7 +103,7 @@ def test_crypto_order_declares_the_four_history_fields_after_updated_at():
     assert all(names.index(name) > names.index("updated_at") for name in history_fields)
 
 
-# AC-001-5, AC-002-3: every method refuses a client not logged in, before any request
+# Every method refuses a client not logged in, before any request
 
 GUARDED: list[Any] = [
     pytest.param(on_client(lambda c: c.get_all_crypto_orders()), id="get_all_crypto_orders"),
@@ -132,7 +132,7 @@ def test_each_method_needs_a_logged_in_client(
     assert http.calls == []
 
 
-# AC-001-8 docs, AC-002-5 (SD-6): what each docstring states, the same on both mixins
+# What each docstring states, the same on both mixins
 
 
 def doc_of(mixin: type, name: str) -> str:

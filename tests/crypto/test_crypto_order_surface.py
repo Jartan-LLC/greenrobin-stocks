@@ -1,4 +1,4 @@
-"""The crypto order methods' public surface (ST-001 to ST-003): names, signatures, docs, exports.
+"""The crypto order methods' public surface: names, signatures, docs, exports.
 
 The whole-surface test (``tests/client/test_surface.py``) also checks every method and
 exported class here against the convention, and the two clients' parity, with no edit.
@@ -32,7 +32,7 @@ pytestmark = pytest.mark.unit
 EMPTY = inspect.Parameter.empty
 KEYWORD = inspect.Parameter.KEYWORD_ONLY
 POSITIONAL = inspect.Parameter.POSITIONAL_OR_KEYWORD
-# Each method's parameters after self: name, kind and default (SD-1, "s2-general").
+# Each method's parameters after self: name, kind and default.
 SIGNATURES: dict[str, list[tuple[str, Any, Any]]] = {
     **{
         f"order_{side}_crypto_by_quantity": [
@@ -99,7 +99,7 @@ def doc_of(cls: type, name: str) -> str:
     return " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
 
 
-# AC-001-1, AC-003-6: the nine names on both clients, coroutines on the async one
+# The nine names on both clients, coroutines on the async one
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -129,7 +129,7 @@ def test_the_numeric_parameters_take_decimal_str_or_int(cls: type[Client] | type
     assert hints["side"] is str
 
 
-# AC-001-5, AC-002-5, AC-003-8: what each docstring says
+# What each docstring says
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -282,7 +282,7 @@ def test_the_data_error_takes_keywords_only():
     ]
 
 
-# CD-7: the guard on each method, before any request
+# The guard on each method, before any request
 
 GUARDED: list[Any] = [
     pytest.param(
@@ -335,7 +335,7 @@ def test_each_order_method_needs_a_logged_in_client(
     assert http.calls == []
 
 
-# CD-4: the slot keeps no state and adds no client doc
+# The slot keeps no state and adds no client doc
 
 
 def test_the_slot_still_adds_no_client_doc_and_sets_up_no_state():

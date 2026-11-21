@@ -1,4 +1,4 @@
-"""Exact crypto increment and sizing arithmetic (CAP-012, #70, #44): PD-3 of the order plan."""
+"""Exact crypto increment and sizing arithmetic (#70, #44)."""
 
 import ast
 import decimal

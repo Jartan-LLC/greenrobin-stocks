@@ -1,4 +1,4 @@
-"""Exact crypto order requests (ST-002, SC-2): one test per branch, and by-dollar sizing.
+"""Exact crypto order requests: one test per branch, and by-dollar sizing.
 
 Each branch, every wrapper and ``order_crypto``'s four on each side, sends its reads in
 order and one POST whose URL and every body key and value are asserted, with prices below
@@ -44,7 +44,7 @@ def register(http: HttpMock, branch: Branch) -> None:
     http.post(ORDERS_URL, json=order_reply())
 
 
-# AC-002-4: every branch's URL, request order and every body key and value
+# Every branch's URL, request order and every body key and value
 
 
 @pytest.mark.parametrize("branch", BRANCHES)
@@ -117,7 +117,7 @@ def test_a_string_time_in_force_is_sent_as_given(
     assert posted_body(http)["time_in_force"] == time_in_force
 
 
-# AC-002-3: by-dollar quantities, rounded up at the reference price, buys and sells alike
+# By-dollar quantities, rounded up at the reference price, buys and sells alike
 
 
 @pytest.mark.parametrize(
@@ -192,7 +192,7 @@ def test_the_reference_price_decides_the_step_count(  # noqa: PLR0913, PLR0917 -
     assert quantity * Decimal(quoted) >= Decimal(amount)
 
 
-# AC-002-3b: an amount that divides exactly gives exactly that many steps, not one more
+# An amount that divides exactly gives exactly that many steps, not one more
 
 
 @pytest.mark.parametrize(
@@ -229,7 +229,7 @@ def test_an_exact_market_division_gives_exactly_that_many_steps(client: Client, 
     assert (body["price"], body["quantity"]) == ("0.05", "20")
 
 
-# AC-002-3c: an over-held by-dollar sell is sent as computed; Robinhood's rejection raises
+# An over-held by-dollar sell is sent as computed; Robinhood's rejection raises
 
 
 def test_an_over_held_by_dollar_sell_is_sent_and_its_rejection_raises(

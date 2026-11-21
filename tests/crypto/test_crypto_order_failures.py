@@ -1,4 +1,4 @@
-"""Crypto order failures (ST-003, #45, #68): one POST, never resent, and every failure raises.
+"""Crypto order failures (#45, #68): one POST, never resent, and every failure raises.
 
 A timeout, a transport error or a rejection of the order's POST raises the request path's
 exception after exactly one POST; a failed pairs or quote read raises before any POST.
@@ -49,7 +49,7 @@ def register(http: HttpMock, branch: Branch) -> None:
     register_order_reads(http, quote=order_quote() if branch.market else None)
 
 
-# AC-003-5: a timeout or transport error on the POST raises after exactly one POST
+# A timeout or transport error on the POST raises after exactly one POST
 
 
 @pytest.mark.parametrize(
@@ -84,7 +84,7 @@ def test_a_post_that_times_out_or_fails_is_sent_once(  # noqa: PLR0913, PLR0917 
     assert_not_logged_instead(caplog)
 
 
-# AC-003-5b: a 400 in the committed rejection's shape raises with its status and body
+# A 400 in the committed rejection's shape raises with its status and body
 
 
 @pytest.mark.parametrize("branch", BRANCHES)
@@ -112,7 +112,7 @@ def test_a_rejected_post_raises_with_status_and_body(
     assert_not_logged_instead(caplog)
 
 
-# AC-003-5c: a server error raises after exactly one POST; a 503 is never retried
+# A server error raises after exactly one POST; a 503 is never retried
 
 
 @pytest.mark.parametrize("status", [500, 502, 503, 504])
@@ -143,7 +143,7 @@ def test_a_503_with_retry_after_is_still_sent_once(client: Client, http: HttpMoc
     assert count(http, "POST", ORDERS_URL) == 1
 
 
-# AC-003-5d: a failed pairs or quote read raises, and no POST is sent
+# A failed pairs or quote read raises, and no POST is sent
 
 
 @pytest.mark.parametrize("failure", PAGE_FAILURES)
