@@ -366,6 +366,17 @@ def test_more_than_100_digits_on_a_side(value: object) -> None:
     assert_not_chained(info.value)
 
 
+@pytest.mark.parametrize("value", TOO_LONG)
+def test_plain_decimal_refuses_more_than_100_digits_on_a_side(value: object) -> None:
+    number = value if isinstance(value, Decimal) else Decimal(str(value))
+
+    with pytest.raises(
+        ValueError,
+        match=r"^a number to write must have at most 100 digits on each side of the decimal point$",
+    ):
+        plain_decimal(number)
+
+
 @pytest.mark.parametrize("value", LONGEST)
 def test_100_digits_on_a_side_accepted(value: str) -> None:
     checked = check_number(value, "amount")

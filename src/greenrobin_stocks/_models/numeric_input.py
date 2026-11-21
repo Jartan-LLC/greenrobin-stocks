@@ -20,7 +20,8 @@ rounded, whatever the caller's decimal context.
 - A number with more than 100 digits before or after the decimal point, when written
   without an exponent, raises the built-in ``ValueError`` naming the argument:
   :func:`plain_decimal` writes every digit, so ``"1E+999999999"`` would take a billion
-  characters.
+  characters. :func:`plain_decimal` refuses such a number itself too, so one that didn't
+  come through the rule can't stall it either.
 
 Response values follow their own rule, in :mod:`greenrobin_stocks._models.number_fields`:
 there a string must use ASCII digits, with no whitespace or underscores, since anything
@@ -113,15 +114,18 @@ def check_number(value: object, name: str) -> Decimal:
 
 
 def plain_decimal(value: Decimal) -> str:
-    """Write a checked value in fixed-point notation, for a request.
+    """Write a finite number in fixed-point notation, for a request.
 
     Args:
-        value: A value :func:`check_number` returned.
+        value: A finite ``Decimal``, such as one :func:`check_number` returned.
 
     Returns:
         Every digit of ``value``, with no exponent and no rounding, trailing zeros and
-        the sign kept. It reads back as an equal ``Decimal``. The result for any other
-        input is unspecified.
+        the sign kept. It reads back as an equal ``Decimal``.
+
+    Raises:
+        ValueError: ``value`` has more than 100 digits before or after the decimal
+            point, which :func:`check_number` refuses already.
 
     >>> plain_decimal(Decimal("1E+3"))
     '1000'
@@ -131,7 +135,7 @@ def plain_decimal(value: Decimal) -> str:
     '1.50'
     """
     with localcontext(_CONTEXT):
-        return format(value, "f")
+        return format(_check_size(value, "a number to write"), "f")
 
 
 def _type_error(name: str, value: object) -> TypeError:
