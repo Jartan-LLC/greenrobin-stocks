@@ -64,8 +64,10 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
-            ValueError: ``dir_path`` is empty, or ``file_name`` has a root, a drive or a
-                ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is sent.
+            ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
+                anything but ASCII letters and digits, or ``file_name`` has a root, a drive
+                or a ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is
+                sent.
             FileNotFoundError: ``dir_path`` doesn't exist; nothing is created.
             OSError: The file couldn't be written.
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -231,8 +233,10 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
-            ValueError: ``dir_path`` is empty, or ``file_name`` has a root, a drive or a
-                ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is sent.
+            ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds
+                anything but ASCII letters and digits, or ``file_name`` has a root, a drive
+                or a ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is
+                sent.
             FileNotFoundError: ``dir_path`` doesn't exist; nothing is created.
             OSError: The file couldn't be written.
             LoginRequiredError: The client isn't logged in; nothing is sent.

@@ -46,8 +46,9 @@ def stock_export(
 
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
-        ValueError: ``dir_path`` is empty, or ``file_name`` would place the file outside it or
-            has no name to put ``.csv`` on; nothing is sent.
+        ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds anything but
+            ASCII letters and digits, or ``file_name`` would place the file outside it or has
+            no name to put ``.csv`` on; nothing is sent.
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("stock", check_file_name(file_name), state.clock.now())
@@ -74,8 +75,8 @@ def option_export(
 
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
-        ValueError: ``dir_path`` is empty, or ``file_name`` would place the file outside it or
-            has no name to put ``.csv`` on; nothing is sent.
+        ValueError: ``dir_path`` or ``account_number`` is empty, or ``file_name`` would place
+            the file outside it or has no name to put ``.csv`` on; nothing is sent.
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("option", check_file_name(file_name), state.clock.now())

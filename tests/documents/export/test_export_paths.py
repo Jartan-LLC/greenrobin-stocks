@@ -284,3 +284,14 @@ def test_an_account_number_of_the_wrong_type_raises_before_any_request(
 
     assert http.calls == []
     assert files_under(tmp_path) == []
+
+
+@pytest.mark.parametrize("kind", EXPORTS[:2])
+def test_an_empty_account_number_raises_before_any_request(
+    client: Client, http: HttpMock, tmp_path: Path, kind: Export
+):
+    with pytest.raises(ValueError, match=r"^account_number must .*empty"):
+        export(client, kind, tmp_path, account_number="")
+
+    assert http.calls == []
+    assert files_under(tmp_path) == []
