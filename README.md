@@ -6,8 +6,8 @@
 
 <!-- start: included in docs/index.md -->
 
-An unofficial Python client for Robinhood's private API. Log in, read account, market and
-crypto data, and place stock, option and crypto orders.
+An unofficial Python client for Robinhood's private API. Log in, read account, market, crypto
+and futures data, place stock, option and crypto orders, and stream live quotes.
 
 ## Disclaimer
 
