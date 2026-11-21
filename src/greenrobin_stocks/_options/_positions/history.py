@@ -1,10 +1,9 @@
 """An option's price history: its keywords, the path to its one request, and its bars.
 
 The method takes its three options as keywords through ``OptionHistoricalsKeywords``, so
-its signature meets the size rules with no ``noqa`` (#19). Every keyword is checked here,
-before the option is looked up: an unknown one raises ``TypeError`` as Python would, and
-a value outside 3.4.16's lists raises ``ValueError`` instead of logging and returning
-``[None]``.
+its signature meets the size rules with no ``noqa``. Every keyword is checked here, before
+the option is looked up: an unknown one raises ``TypeError`` as Python would, and a value
+outside its list raises ``ValueError``.
 """
 
 from collections.abc import Mapping

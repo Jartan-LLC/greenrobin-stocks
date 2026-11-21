@@ -60,10 +60,10 @@ class SyncMethods(SyncCore):
         """Read the market data of one contract on each ticker.
 
         Each ticker's option is looked up as ``get_option_instrument_data`` does, then the
-        market data of every option found is read at most 17 options per request. Each
-        ticker is trimmed, upper-cased and asked once. Nothing is remembered: every call
-        asks Robinhood. Read a field of each result, ``[q.ask_price for q in result]``,
-        where 3.4.16 took ``info=``.
+        market data of every option found is read in batches, several options per request.
+        Each ticker is trimmed, upper-cased and asked once. Nothing is remembered: every
+        call asks Robinhood. Each result is a model: read a field of each, such as
+        ``[q.ask_price for q in result]``.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers, each looked up
         on every chain its index record lists; a contract two of those chains list raises
@@ -112,8 +112,8 @@ class SyncMethods(SyncCore):
 
         Each ticker's options are searched as ``find_tradable_options`` does; a result of
         another expiration date is left out. Then the market data of every option kept is
-        read at most 17 options per request. Each ticker is trimmed, upper-cased and asked
-        once. Nothing is remembered: every call asks Robinhood.
+        read in batches, several options per request. Each ticker is trimmed, upper-cased
+        and asked once. Nothing is remembered: every call asks Robinhood.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -151,9 +151,9 @@ class SyncMethods(SyncCore):
         """Find each ticker's tradable options of one strike, with their market data.
 
         Each ticker's options are searched as ``find_tradable_options`` does, every
-        expiration date kept. Then the market data of every option found is read at most
-        17 options per request. Each ticker is trimmed, upper-cased and asked once.
-        Nothing is remembered: every call asks Robinhood.
+        expiration date kept. Then the market data of every option found is read in
+        batches, several options per request. Each ticker is trimmed, upper-cased and asked
+        once. Nothing is remembered: every call asks Robinhood.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -192,8 +192,8 @@ class SyncMethods(SyncCore):
 
         Each ticker's options are searched as ``find_tradable_options`` does; a result of
         another expiration date is left out. Then the market data of every option kept is
-        read at most 17 options per request. Each ticker is trimmed, upper-cased and asked
-        once. Nothing is remembered: every call asks Robinhood.
+        read in batches, several options per request. Each ticker is trimmed, upper-cased
+        and asked once. Nothing is remembered: every call asks Robinhood.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -232,11 +232,11 @@ class SyncMethods(SyncCore):
 
         Each ticker's options are searched as ``find_tradable_options`` does, with the
         filters given; with ``expiration_date``, a result of another date is left out.
-        Then the market data of every option kept is read at most 17 options per request,
-        and a result is kept when its chance of profit, compared as a ``Decimal``, lies
-        between the floor and the ceiling, both included; one whose chance is absent is
-        left out. Each ticker is trimmed, upper-cased and asked once. Nothing is
-        remembered: every call asks Robinhood.
+        Then the market data of every option kept is read in batches, several options per
+        request, and a result is kept when its chance of profit, compared as a
+        ``Decimal``, lies between the floor and the ceiling, both included; one whose
+        chance is absent is left out. Each ticker is trimmed, upper-cased and asked once.
+        Nothing is remembered: every call asks Robinhood.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.

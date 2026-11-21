@@ -105,9 +105,9 @@ class QuotedOption:
     """An option a finder found, with its market data.
 
     ``.option`` and ``.quote`` each keep their own ``.raw``. ``.raw`` here is the option's
-    record updated with its market-data entry, the dictionary 3.4.16's finders returned,
-    so ``result.raw["ask_price"]`` reads what ``info="ask_price"`` gave. Where both
-    payloads have a key, such as ``state``, ``.raw`` holds the market data's.
+    record updated with its market-data entry, so ``result.raw["ask_price"]`` reads the
+    entry's ask price. Where both payloads have a key, such as ``state``, ``.raw`` holds
+    the market data's.
 
     Attributes:
         option: The option, as the search answered it.

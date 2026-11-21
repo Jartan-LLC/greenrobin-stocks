@@ -46,8 +46,8 @@ def ids(count: int, start: int = 0) -> list[str]:
 
 
 def answer_in_chunks(http: HttpMock, option_ids: list[str]) -> None:
-    for start in range(0, len(option_ids), 17):
-        answer_market_data(http, option_ids[start : start + 17])
+    for start in range(0, len(option_ids), MARKET_DATA_BATCH):
+        answer_market_data(http, option_ids[start : start + MARKET_DATA_BATCH])
 
 
 @pytest.mark.parametrize(("count", "requests"), [(0, 0), (1, 1), (17, 1), (18, 2), (35, 3)])
@@ -60,8 +60,8 @@ def test_n_options_take_one_request_per_seventeen(
     quotes = read(client, asked)
 
     sent_urls = market_data_requests(http)
-    assert len(sent_urls) == requests == math.ceil(count / 17)
-    assert all(len(urls) <= 17 for urls in sent_urls)
+    assert len(sent_urls) == requests == math.ceil(count / MARKET_DATA_BATCH)
+    assert all(len(urls) <= MARKET_DATA_BATCH for urls in sent_urls)
     assert [url for urls in sent_urls for url in urls] == [instrument_url(i) for i in asked]
     assert len(http.calls) == requests
     assert [quote.instrument_id for quote in quotes] == asked

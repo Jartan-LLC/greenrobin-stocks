@@ -1,7 +1,7 @@
 """The profitability finder: options whose chance of profit lies in a range, as ``Decimal``s.
 
 It takes its options as keywords, as 3.4.16 did, so its signature meets the size rules
-with no ``noqa`` (#19). Every keyword is checked here, before anything is sent: an unknown
+with no ``noqa``. Every keyword is checked here, before anything is sent: an unknown
 one raises ``TypeError`` as Python would, and the bounds go through the numeric-input
 rule, since a ``float`` can't be compared exactly.
 """

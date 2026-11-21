@@ -1,9 +1,9 @@
 """The one routine that reads option market data, for many options in few requests.
 
 Market data goes out in batches of instrument URLs, each built from the option's id, so
-no option record is read just to learn its URL (#74). Each entry is matched to its option
-by the id it names, never by its position, and an option asked for with no entry fails the
-whole call, so no option's data is dropped silently (#71).
+no option record is read just to learn its URL. Each entry is matched to its option by the
+id it names, never by its position, and an option asked for with no entry fails the whole
+call, so no option's data is dropped silently.
 """
 
 from collections.abc import Mapping, Sequence
