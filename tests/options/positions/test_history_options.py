@@ -7,9 +7,12 @@ import pytest
 
 from greenrobin_stocks import Client, RequestRefusedError
 from greenrobin_stocks._options._positions.history import (
+    _ACCEPTED,
+    _DEFAULTS,
     BOUNDS,
     INTERVALS,
     SPANS,
+    OptionHistoricalsKeywords,
     check_history_options,
 )
 from tests.conftest import HttpMock
@@ -45,6 +48,12 @@ def test_the_lists_are_3_4_16s_in_order():
         ACCEPTED["span"],
         ACCEPTED["bounds"],
     ) == (INTERVALS, SPANS, BOUNDS)
+
+
+def test_the_typed_keywords_are_the_ones_checked_and_defaulted_in_order():
+    keys = list(OptionHistoricalsKeywords.__annotations__)
+    assert keys == list(_ACCEPTED) == list(_DEFAULTS) == ["interval", "span", "bounds"]
+    assert all(_DEFAULTS[key] in _ACCEPTED[key] for key in keys)
 
 
 @pytest.mark.parametrize(

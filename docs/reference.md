@@ -9,5 +9,5 @@ Import every name from `greenrobin_stocks`; the package's modules are private.
 ```{eval-rst}
 .. automodule:: greenrobin_stocks
    :members:
-   :inherited-members: BaseException, Exception, object
+   :inherited-members: BaseException, Exception, dict, object
 ```
