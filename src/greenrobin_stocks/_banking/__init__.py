@@ -1,4 +1,4 @@
-"""The banking package: banking, transfers, notifications and the other money-movement reads.
+"""The banking package: linked bank accounts, transfers and the account's activity reads.
 
 The banking area adds to ``Client``, ``AsyncClient`` and the package exports from this
 package only. It fills the five names every slot has, which the composition

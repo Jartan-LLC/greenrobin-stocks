@@ -43,7 +43,7 @@ NEW_NAMES = ["check_transfer_account", "UNLISTED_MESSAGE", "IRA_MESSAGE", "UNTYP
 
 ACCOUNT_PHRASES = [
     "``account_number``",
-    "the account the bank relationship is linked to",
+    "the request names no account",
     "reads the account listing first",
     "an IRA",
     "an account whose type Robinhood didn't send",

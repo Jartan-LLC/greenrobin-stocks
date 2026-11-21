@@ -1,6 +1,6 @@
 """Transfers: deposits, withdrawals and unlinking.
 
-The three methods are on both clients, each guarded and run over one routine of
+The methods are on both clients, each guarded and run over one routine of
 ``routines``. The records come from ``greenrobin_stocks._banking._bank_records``; this
 sub-package never imports the slot, which imports it. The two mixins hold the same methods
 with the same docstrings, and nothing else.
@@ -45,12 +45,14 @@ class SyncMethods(SyncCore):
             amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
                 zero and with at most two decimal places as written. It is sent as
                 written and never rounded; ``"10.500"`` is refused.
-            account_number: The brokerage account the money goes into, its
-                ``Account.account_number``. Omitted or ``None``, the transfer acts on the
-                account the bank relationship is linked to, as in 3.4.16. Given, the call
-                reads the account listing first, and refuses an IRA, an account whose type
-                Robinhood didn't send and a number the listing doesn't hold before the
-                transfer is sent; the number then goes into the request as ``account_id``.
+            account_number: The brokerage account to move the money into, its
+                ``Account.account_number``. Omitted or ``None``, the request names no
+                account, and Robinhood chooses the account. Given, the call reads the
+                account listing first, and refuses an IRA, an account whose type Robinhood
+                didn't send and a number the listing doesn't hold before the transfer is
+                sent; the number then goes into the request as ``account_id``, the field
+                Robinhood's transfer records name the account by. No live transfer has yet
+                shown that Robinhood reads that field when a transfer is made.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -106,12 +108,14 @@ class SyncMethods(SyncCore):
             amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
                 zero and with at most two decimal places as written. It is sent as
                 written and never rounded; ``"10.500"`` is refused.
-            account_number: The brokerage account the money comes from, its
-                ``Account.account_number``. Omitted or ``None``, the transfer acts on the
-                account the bank relationship is linked to, as in 3.4.16. Given, the call
-                reads the account listing first, and refuses an IRA, an account whose type
-                Robinhood didn't send and a number the listing doesn't hold before the
-                transfer is sent; the number then goes into the request as ``account_id``.
+            account_number: The brokerage account to move the money from, its
+                ``Account.account_number``. Omitted or ``None``, the request names no
+                account, and Robinhood chooses the account. Given, the call reads the
+                account listing first, and refuses an IRA, an account whose type Robinhood
+                didn't send and a number the listing doesn't hold before the transfer is
+                sent; the number then goes into the request as ``account_id``, the field
+                Robinhood's transfer records name the account by. No live transfer has yet
+                shown that Robinhood reads that field when a transfer is made.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -196,12 +200,14 @@ class AsyncMethods(AsyncCore):
             amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
                 zero and with at most two decimal places as written. It is sent as
                 written and never rounded; ``"10.500"`` is refused.
-            account_number: The brokerage account the money goes into, its
-                ``Account.account_number``. Omitted or ``None``, the transfer acts on the
-                account the bank relationship is linked to, as in 3.4.16. Given, the call
-                reads the account listing first, and refuses an IRA, an account whose type
-                Robinhood didn't send and a number the listing doesn't hold before the
-                transfer is sent; the number then goes into the request as ``account_id``.
+            account_number: The brokerage account to move the money into, its
+                ``Account.account_number``. Omitted or ``None``, the request names no
+                account, and Robinhood chooses the account. Given, the call reads the
+                account listing first, and refuses an IRA, an account whose type Robinhood
+                didn't send and a number the listing doesn't hold before the transfer is
+                sent; the number then goes into the request as ``account_id``, the field
+                Robinhood's transfer records name the account by. No live transfer has yet
+                shown that Robinhood reads that field when a transfer is made.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -257,12 +263,14 @@ class AsyncMethods(AsyncCore):
             amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
                 zero and with at most two decimal places as written. It is sent as
                 written and never rounded; ``"10.500"`` is refused.
-            account_number: The brokerage account the money comes from, its
-                ``Account.account_number``. Omitted or ``None``, the transfer acts on the
-                account the bank relationship is linked to, as in 3.4.16. Given, the call
-                reads the account listing first, and refuses an IRA, an account whose type
-                Robinhood didn't send and a number the listing doesn't hold before the
-                transfer is sent; the number then goes into the request as ``account_id``.
+            account_number: The brokerage account to move the money from, its
+                ``Account.account_number``. Omitted or ``None``, the request names no
+                account, and Robinhood chooses the account. Given, the call reads the
+                account listing first, and refuses an IRA, an account whose type Robinhood
+                didn't send and a number the listing doesn't hold before the transfer is
+                sent; the number then goes into the request as ``account_id``, the field
+                Robinhood's transfer records name the account by. No live transfer has yet
+                shown that Robinhood reads that field when a transfer is made.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:

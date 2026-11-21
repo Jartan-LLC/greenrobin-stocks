@@ -2,9 +2,10 @@
 
 Every check of an argument runs before the routine's first effect, so a refused argument
 sends nothing. A transfer given an account number reads the account listing before its
-POST, and sends nothing when the listing refuses the account. Each routine sends one POST
-and never sends it again; none logs, retries or remembers anything. Only a transfer's
-timeout is caught, to say the money may have moved.
+POST, and sends nothing when the listing refuses the account. Each routine sends its POST
+once; the request path sends it once more only after a 401, with the renewed session. None
+logs or remembers anything. Only a transfer's timeout is caught, to say the money may have
+moved.
 """
 
 from decimal import Decimal

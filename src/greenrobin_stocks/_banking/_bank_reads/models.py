@@ -9,8 +9,8 @@ class UnifiedTransfer(Model):
     """One transfer between accounts, from Robinhood's unified transfer list.
 
     The fields follow the shape other libraries report for this endpoint. The originating
-    and receiving account ids and types name each side's account; whether those ids equal
-    ``Account.account_number`` awaits a read-only capture.
+    and receiving account ids and types name each side's account; nothing shows those ids
+    equal ``Account.account_number``.
 
     Attributes:
         id: The transfer's id, as text.
