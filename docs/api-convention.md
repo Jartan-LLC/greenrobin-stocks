@@ -455,8 +455,8 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   which lists the options matching an expiration date and a strike, returns `[]` when nothing
   matches.
 - A collection read that finds no record, such as the positions of an empty account, returns `[]`.
-- A call for one record the caller doesn't name, such as the latest notification, returns `None`
-  when there is none, and its return annotation includes `None`.
+- A call for one record the caller doesn't name, such as the login's crypto account, returns
+  `None` when there is none, and its return annotation includes `None`.
 - No call returns `None`, `[]` or a partial result to signal a failure, and apart from a local
   step after Robinhood has acted, no call logs a failure instead of raising.
 
