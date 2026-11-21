@@ -2,6 +2,15 @@
 
 Open orders and cancel-all read only the orders updated in the last 365 days,
 counted in US Eastern Time, and compute the bound without a time-zone database.
+
+The bound keeps a read from paging through every order an account ever placed. Robinhood
+documents that a good-til-canceled limit order expires 90 days after it is placed, in its
+glossary entry "Good-til-canceled (GTC)"
+(https://robinhood.com/us/en/support/articles/360001215323/) and in its Customer Agreement
+(https://cdn.robinhood.com/assets/robinhood/legal/Robinhood-Customer-Agreement.pdf), so 365
+days covers those several times over. It documents no expiry for good-til-canceled
+stop-loss, stop-limit or trailing-stop orders: one last updated more than 365 days ago can
+still be open, and falls outside the window.
 """
 
 import datetime

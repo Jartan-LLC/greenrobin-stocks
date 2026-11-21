@@ -39,11 +39,8 @@ WINDOW_PHRASES = (
     "365 days",
     "365 days and 12 hours",
     "US Eastern Time",
-    "Good-til-canceled (GTC)",
-    "https://robinhood.com/us/en/support/articles/360001215323/",
-    "Customer Agreement",
-    "https://cdn.robinhood.com/assets/robinhood/legal/Robinhood-Customer-Agreement.pdf",
-    "90 days",
+    "last updated more than 365 days ago",
+    "90-day",
     "stop-loss, stop-limit or trailing-stop",
     "every account",
     "cancel",
@@ -51,7 +48,8 @@ WINDOW_PHRASES = (
 
 
 def doc(name: str) -> str:
-    return getattr(Client, name).__doc__ or ""
+    """The method's docstring with its line breaks and indents collapsed to single spaces."""
+    return " ".join((getattr(Client, name).__doc__ or "").split())
 
 
 # The login guard
@@ -125,7 +123,7 @@ def test_no_function_of_cancels_silences_a_size_rule():
 
 @pytest.mark.parametrize("name", WINDOW_METHODS)
 @pytest.mark.parametrize("phrase", WINDOW_PHRASES)
-def test_each_window_docstring_states_the_window_and_its_sources(name: str, phrase: str):
+def test_each_window_docstring_states_the_window_and_what_it_leaves_out(name: str, phrase: str):
     assert phrase in doc(name)
 
 

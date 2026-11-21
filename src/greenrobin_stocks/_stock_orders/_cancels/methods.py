@@ -22,14 +22,10 @@ class SyncMethods(SyncCore):
 
         An order is open when it has a ``cancel`` URL. Only the orders updated in the last
         365 days, counted in US Eastern Time, are read: the read starts 365 days and 12 hours
-        before the call, so a daylight-saving change can't shorten the window. Robinhood
-        documents that a good-til-canceled limit order expires 90 days after it is placed,
-        in its glossary entry "Good-til-canceled (GTC)"
-        (https://robinhood.com/us/en/support/articles/360001215323/) and in its
-        Customer Agreement
-        (https://cdn.robinhood.com/assets/robinhood/legal/Robinhood-Customer-Agreement.pdf).
-        It documents no expiry for GTC stop-loss, stop-limit or trailing-stop orders, so the
-        window covers several times the documented maximum.
+        before the call, so a daylight-saving change can't shorten the window. An open order
+        last updated more than 365 days ago is not returned. Robinhood documents a 90-day
+        expiry for good-til-canceled limit orders, and none for stop-loss, stop-limit or
+        trailing-stop orders, so such an order can be a good-til-canceled stop.
 
         With no ``account_number``, the open orders of every account are read; with one,
         only that account's.
@@ -80,14 +76,10 @@ class SyncMethods(SyncCore):
         The open orders are those Robinhood still lets you cancel, read as
         ``get_all_open_stock_orders`` reads them. Only the orders updated in the last
         365 days, counted in US Eastern Time, are read: the read starts 365 days and 12 hours
-        before the call, so a daylight-saving change can't shorten the window. Robinhood
-        documents that a good-til-canceled limit order expires 90 days after it is placed,
-        in its glossary entry "Good-til-canceled (GTC)"
-        (https://robinhood.com/us/en/support/articles/360001215323/) and in its
-        Customer Agreement
-        (https://cdn.robinhood.com/assets/robinhood/legal/Robinhood-Customer-Agreement.pdf).
-        It documents no expiry for GTC stop-loss, stop-limit or trailing-stop orders, so the
-        window covers several times the documented maximum.
+        before the call, so a daylight-saving change can't shorten the window. An open order
+        last updated more than 365 days ago is neither read nor cancelled. Robinhood documents
+        a 90-day expiry for good-til-canceled limit orders, and none for stop-loss,
+        stop-limit or trailing-stop orders, so such an order can be a good-til-canceled stop.
 
         With no ``account_number``, the open orders of every account are cancelled; with
         one, only that account's. Each order is cancelled by its id, with the POST
@@ -124,14 +116,10 @@ class AsyncMethods(AsyncCore):
 
         An order is open when it has a ``cancel`` URL. Only the orders updated in the last
         365 days, counted in US Eastern Time, are read: the read starts 365 days and 12 hours
-        before the call, so a daylight-saving change can't shorten the window. Robinhood
-        documents that a good-til-canceled limit order expires 90 days after it is placed,
-        in its glossary entry "Good-til-canceled (GTC)"
-        (https://robinhood.com/us/en/support/articles/360001215323/) and in its
-        Customer Agreement
-        (https://cdn.robinhood.com/assets/robinhood/legal/Robinhood-Customer-Agreement.pdf).
-        It documents no expiry for GTC stop-loss, stop-limit or trailing-stop orders, so the
-        window covers several times the documented maximum.
+        before the call, so a daylight-saving change can't shorten the window. An open order
+        last updated more than 365 days ago is not returned. Robinhood documents a 90-day
+        expiry for good-til-canceled limit orders, and none for stop-loss, stop-limit or
+        trailing-stop orders, so such an order can be a good-til-canceled stop.
 
         With no ``account_number``, the open orders of every account are read; with one,
         only that account's.
@@ -184,14 +172,10 @@ class AsyncMethods(AsyncCore):
         The open orders are those Robinhood still lets you cancel, read as
         ``get_all_open_stock_orders`` reads them. Only the orders updated in the last
         365 days, counted in US Eastern Time, are read: the read starts 365 days and 12 hours
-        before the call, so a daylight-saving change can't shorten the window. Robinhood
-        documents that a good-til-canceled limit order expires 90 days after it is placed,
-        in its glossary entry "Good-til-canceled (GTC)"
-        (https://robinhood.com/us/en/support/articles/360001215323/) and in its
-        Customer Agreement
-        (https://cdn.robinhood.com/assets/robinhood/legal/Robinhood-Customer-Agreement.pdf).
-        It documents no expiry for GTC stop-loss, stop-limit or trailing-stop orders, so the
-        window covers several times the documented maximum.
+        before the call, so a daylight-saving change can't shorten the window. An open order
+        last updated more than 365 days ago is neither read nor cancelled. Robinhood documents
+        a 90-day expiry for good-til-canceled limit orders, and none for stop-loss,
+        stop-limit or trailing-stop orders, so such an order can be a good-til-canceled stop.
 
         With no ``account_number``, the open orders of every account are cancelled; with
         one, only that account's. Each order is cancelled by its id, with the POST
