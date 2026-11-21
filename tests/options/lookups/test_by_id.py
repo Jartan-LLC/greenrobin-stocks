@@ -14,6 +14,8 @@ from greenrobin_stocks import (
     OptionInstrument,
     OptionNotFoundError,
     RequestRefusedError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
 )
 from tests.conftest import HttpMock
 from tests.options.lookups.fixtures import (
@@ -105,11 +107,10 @@ def without(field: str) -> dict[str, Any]:
     [
         (page(option()), "id"),
         ({}, "id"),
-        ([option()], "id"),
         (without("id"), "id"),
         (without("url"), "url"),
     ],
-    ids=["list-page", "empty-object", "json-list", "no-id", "no-url"],
+    ids=["list-page", "empty-object", "no-id", "no-url"],
 )
 def test_an_answer_without_an_id_or_url_raises_naming_the_field(
     client: Client, http: HttpMock, answer: Any, field: str
@@ -122,13 +123,21 @@ def test_an_answer_without_an_id_or_url_raises_naming_the_field(
     assert (raised.value.field, raised.value.subject) == (field, OPTION_ID)
 
 
-def test_the_record_of_another_option_raises_naming_the_id(client: Client, http: HttpMock):
-    http.get(OPTION_URL, json={**option(), "id": OTHER_OPTION_ID})
+def test_an_answer_that_isnt_an_object_is_unreadable(client: Client, http: HttpMock):
+    http.get(OPTION_URL, json=[option()])
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnreadableFieldError):
         client.get_option_instrument_data_by_id(OPTION_ID)
 
-    assert (raised.value.field, raised.value.subject) == ("id", OPTION_ID)
+
+def test_the_record_of_another_option_is_unexpected(client: Client, http: HttpMock):
+    answer = {**option(), "id": OTHER_OPTION_ID}
+    http.get(OPTION_URL, json=answer)
+
+    with pytest.raises(UnexpectedResponseError, match=r": the record of another option$") as raised:
+        client.get_option_instrument_data_by_id(OPTION_ID)
+
+    assert (raised.value.status, raised.value.body) == (None, answer)
     assert sent(http) == [BY_ID]
 
 

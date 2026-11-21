@@ -49,7 +49,11 @@ class SyncMethods(SyncCore):
             NoTradableChainError: The symbol has no tradable chain; no chain request is sent.
             AmbiguousOptionError: An index lists several chains and not exactly one carries
                 its own symbol.
-            IncompleteResponseError: The chain answer isn't a record with an ``id``.
+            UnexpectedResponseError: An index's record or chain page isn't the one asked
+                for.
+            IncompleteResponseError: The chain has no ``id``, or an index's chain has no
+                ``symbol``.
+            UnreadableFieldError: The chain answer isn't an object, or a field can't be read.
             RequestFailedError: A request failed.
         """
         return self._run(chain_for_symbol(self._state, symbol))
@@ -91,6 +95,7 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain; no option request is
                 sent.
+            UnexpectedResponseError: An answer isn't the shape the call reads.
             RequestFailedError: A page failed; no partial list is returned.
         """
         return self._run(
@@ -140,6 +145,7 @@ class SyncMethods(SyncCore):
                 sent.
             OptionNotFoundError: No option matches.
             AmbiguousOptionError: Several options match, in one chain or in two.
+            UnexpectedResponseError: An answer isn't the shape the lookup reads.
             IncompleteResponseError: The match has no ``id`` or no ``url``.
             RequestFailedError: A request failed.
         """
@@ -162,8 +168,9 @@ class SyncMethods(SyncCore):
             TypeError: ``option_id`` isn't a ``str``; nothing is sent.
             ValueError: ``option_id`` isn't an id; nothing is sent.
             OptionNotFoundError: Robinhood has no option of that id.
-            IncompleteResponseError: The answer isn't a record with an ``id`` and a ``url``,
-                or is the record of another option.
+            UnexpectedResponseError: The answer is the record of another option.
+            IncompleteResponseError: The record has no ``id`` or no ``url``.
+            UnreadableFieldError: The answer isn't an object, or a field can't be read.
             RequestFailedError: Any other request failure.
         """
         return self._run(option_for_id(self._state, option_id))
@@ -214,7 +221,11 @@ class AsyncMethods(AsyncCore):
             NoTradableChainError: The symbol has no tradable chain; no chain request is sent.
             AmbiguousOptionError: An index lists several chains and not exactly one carries
                 its own symbol.
-            IncompleteResponseError: The chain answer isn't a record with an ``id``.
+            UnexpectedResponseError: An index's record or chain page isn't the one asked
+                for.
+            IncompleteResponseError: The chain has no ``id``, or an index's chain has no
+                ``symbol``.
+            UnreadableFieldError: The chain answer isn't an object, or a field can't be read.
             RequestFailedError: A request failed.
         """
         return await self._run(chain_for_symbol(self._state, symbol))
@@ -253,6 +264,7 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain; no option request is
                 sent.
+            UnexpectedResponseError: An answer isn't the shape the call reads.
             RequestFailedError: A page failed; no partial list is returned.
         """
         return await self._run(
@@ -297,6 +309,7 @@ class AsyncMethods(AsyncCore):
                 sent.
             OptionNotFoundError: No option matches.
             AmbiguousOptionError: Several options match, in one chain or in two.
+            UnexpectedResponseError: An answer isn't the shape the lookup reads.
             IncompleteResponseError: The match has no ``id`` or no ``url``.
             RequestFailedError: A request failed.
         """
@@ -317,8 +330,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``option_id`` isn't a ``str``; nothing is sent.
             ValueError: ``option_id`` isn't an id; nothing is sent.
             OptionNotFoundError: Robinhood has no option of that id.
-            IncompleteResponseError: The answer isn't a record with an ``id`` and a ``url``,
-                or is the record of another option.
+            UnexpectedResponseError: The answer is the record of another option.
+            IncompleteResponseError: The record has no ``id`` or no ``url``.
+            UnreadableFieldError: The answer isn't an object, or a field can't be read.
             RequestFailedError: Any other request failure.
         """
         return await self._run(option_for_id(self._state, option_id))

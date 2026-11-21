@@ -4,7 +4,7 @@ The resolver and the pick are the only routines that know how a symbol reaches i
 every lookup goes through them.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import (
@@ -39,7 +39,8 @@ def resolve_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
         UnknownSymbolError: Robinhood has no instrument, or no index record, for the symbol.
         NoTradableChainError: The instrument or index record has no tradable chain; no
             chain request is sent.
-        IncompleteResponseError: As ``instrument_for_symbol`` or ``index_chains`` raises it.
+        UnexpectedResponseError: As ``instrument_for_symbol`` or ``index_chains`` raises it.
+        IncompleteResponseError: As ``index_chains`` raises it.
     """
     if is_index_symbol(symbol):
         return (yield from index_chains(state, symbol))
@@ -89,7 +90,10 @@ def chain_for_symbol(state: ClientState, symbol: str) -> Routine[OptionChain]:
         ValueError: ``symbol`` is empty after trimming; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol.
         NoTradableChainError: The symbol has no tradable chain, after one request.
-        IncompleteResponseError: The chain answer isn't a record with an ``id``.
+        UnexpectedResponseError: As ``resolve_chains`` raises it.
+        IncompleteResponseError: The chain has no ``id``; also as ``resolve_chains``
+            raises it.
+        UnreadableFieldError: The chain answer isn't an object, or a field can't be read.
     """
     sent = normalize_symbol(symbol)
     refs = yield from resolve_chains(state, sent)
@@ -97,8 +101,6 @@ def chain_for_symbol(state: ClientState, symbol: str) -> Routine[OptionChain]:
     if ref.record is not None:
         return ref.record
     answer = yield from request(state, "GET", OPTION_CHAINS + ref.id + "/")
-    if not isinstance(answer, Mapping):
-        raise IncompleteResponseError("id", subject=sent)
     chain = build(OptionChain, answer)
     if chain.id is None:
         raise IncompleteResponseError("id", subject=sent)
@@ -120,7 +122,8 @@ def chain_id_for_symbol(state: ClientState, symbol: str) -> Routine[str]:
         ValueError: ``symbol`` is empty after trimming; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol.
         NoTradableChainError: The symbol has no tradable chain.
-        IncompleteResponseError: As ``instrument_for_symbol`` raises it.
+        UnexpectedResponseError: As ``resolve_chains`` raises it.
+        IncompleteResponseError: As ``resolve_chains`` raises it.
     """
     sent = normalize_symbol(symbol)
     refs = yield from resolve_chains(state, sent)
@@ -140,6 +143,7 @@ def group_id_for_symbol(state: ClientState, symbol: str) -> Routine[str]:
     Raises:
         IncompleteResponseError: The chain has no underlying instruments, or the first has
             no ``id``; also as ``chain_for_symbol`` raises it.
+        UnexpectedResponseError: As ``chain_for_symbol`` raises it.
     """
     sent = normalize_symbol(symbol)
     chain = yield from chain_for_symbol(state, sent)

@@ -12,10 +12,10 @@ import pytest
 from greenrobin_stocks import (
     AmbiguousOptionError,
     Client,
-    IncompleteResponseError,
     NoTradableChainError,
     OptionNotFoundError,
     OptionQuote,
+    UnexpectedResponseError,
     UnknownSymbol,
 )
 from tests.conftest import HttpMock
@@ -144,7 +144,7 @@ def answer_two_matches(http: HttpMock) -> None:
 
 WHOLE_CALL_FAILURES: dict[str, tuple[Callable[[HttpMock], None], type[Exception]]] = {
     "no-chains": (answer_no_chains, NoTradableChainError),
-    "missing-chain": (answer_missing_chain, IncompleteResponseError),
+    "missing-chain": (answer_missing_chain, UnexpectedResponseError),
     "no-match": (answer_no_match, OptionNotFoundError),
     "two-matches": (answer_two_matches, AmbiguousOptionError),
 }

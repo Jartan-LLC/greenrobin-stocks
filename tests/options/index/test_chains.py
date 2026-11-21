@@ -163,7 +163,7 @@ def no_chains(record: dict[str, Any]) -> dict[str, Any]:
     ("results", "error"),
     [
         ([], UnknownSymbolError),
-        ([index_record("SPX", [CHAIN_A]), index_record("SPX", [CHAIN_B])], IncompleteResponseError),
+        ([index_record("SPX", [CHAIN_A]), index_record("SPX", [CHAIN_B])], UnexpectedResponseError),
         ([no_chains(index_record("SPX", []))], NoTradableChainError),
     ],
     ids=["unknown", "two-records", "no-chains"],
@@ -193,17 +193,18 @@ def test_a_record_read_failure_stops_after_one_request(
     ],
     ids=["empty", "another-id", "twice"],
 )
-def test_a_listed_chain_missing_from_its_page_is_incomplete(
+def test_a_listed_chain_missing_from_its_page_is_unexpected(
     client: Client, http: HttpMock, method: str, answer: dict[str, Any]
 ):
     answer_index(http, "SPX", [CHAIN_A, CHAIN_B])
     answer_chain(http, CHAIN_A, "SPX")
     http.get(OPTION_CHAINS, query={"ids": CHAIN_B}, json=answer)
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError) as raised:
         METHODS[method](client, "SPX")
 
-    assert (raised.value.field, raised.value.subject) == ("chain", f"SPX chain {CHAIN_B}")
+    assert str(raised.value).endswith("/options/chains/: no single chain of the listed id")
+    assert (raised.value.status, raised.value.body) == (None, answer["results"])
     assert sent(http) == TWO_CHAIN_REQUESTS
 
 
@@ -225,7 +226,7 @@ def test_the_first_chains_failure_stops_before_the_second_read(client: Client, h
     answer_index(http, "SPX", [CHAIN_A, CHAIN_B])
     http.get(OPTION_CHAINS, query={"ids": CHAIN_A}, json=page())
 
-    with pytest.raises(IncompleteResponseError):
+    with pytest.raises(UnexpectedResponseError):
         client.get_chains("SPX")
     assert sent(http) == [index_request("SPX"), chain_request(CHAIN_A)]
 

@@ -13,11 +13,11 @@ import pytest
 from greenrobin_stocks import (
     AmbiguousOptionError,
     Client,
-    IncompleteResponseError,
     NoTradableChainError,
     OptionInstrument,
     OptionNotFoundError,
     RequestRefusedError,
+    UnexpectedResponseError,
     UnknownSymbolError,
 )
 from greenrobin_stocks._options import option_for_contract, option_id_for_contract
@@ -213,7 +213,7 @@ def answer_failed_search(http: HttpMock) -> None:
 FAILURES: dict[str, tuple[Callable[[HttpMock], None], type[Exception]]] = {
     "unknown": (answer_unknown, UnknownSymbolError),
     "no-chains": (answer_no_chains, NoTradableChainError),
-    "missing-chain": (answer_missing_chain, IncompleteResponseError),
+    "missing-chain": (answer_missing_chain, UnexpectedResponseError),
     "500": (answer_failed_search, RequestRefusedError),
 }
 

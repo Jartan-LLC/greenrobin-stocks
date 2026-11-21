@@ -19,6 +19,7 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     UnexpectedResponseError,
     UnknownSymbolError,
+    UnreadableFieldError,
 )
 from tests.conftest import HttpMock
 from tests.options.lookups.fixtures import (
@@ -115,14 +116,8 @@ def test_an_unknown_symbol_raises_after_one_request(client: Client, http: HttpMo
 # Chain answer gaps
 
 
-@pytest.mark.parametrize(
-    "answer",
-    [page(chain()), {}, [chain()]],
-    ids=["list-page", "empty-object", "json-list"],
-)
-def test_a_chain_answer_that_isnt_a_chain_record_raises(
-    client: Client, http: HttpMock, answer: Any
-):
+@pytest.mark.parametrize("answer", [page(chain()), {}], ids=["list-page", "empty-object"])
+def test_a_chain_answer_without_an_id_raises(client: Client, http: HttpMock, answer: Any):
     answer_instrument(http)
     http.get(CHAIN_URL, json=answer)
 
@@ -130,6 +125,14 @@ def test_a_chain_answer_that_isnt_a_chain_record_raises(
         client.get_chains("AAPL")
 
     assert (raised.value.field, raised.value.subject) == ("id", "AAPL")
+
+
+def test_a_chain_answer_that_isnt_an_object_is_unreadable(client: Client, http: HttpMock):
+    answer_instrument(http)
+    http.get(CHAIN_URL, json=[chain()])
+
+    with pytest.raises(UnreadableFieldError):
+        client.get_chains("AAPL")
 
 
 def test_the_chain_id_helper_returns_the_tradable_chain_id_after_one_request(

@@ -203,6 +203,7 @@ class SyncMethods(SyncCore):
                 requested.
             OptionNotFoundError: No option matches the contract; no history is requested.
             AmbiguousOptionError: Several options match; no history is requested.
+            UnexpectedResponseError: An answer of the lookup isn't the shape it reads.
             IncompleteResponseError: The option found has no ``id``, or the history
                 answer has no ``data_points`` list.
             UnreadableFieldError: The history answer can't be read.
@@ -389,6 +390,7 @@ class AsyncMethods(AsyncCore):
                 requested.
             OptionNotFoundError: No option matches the contract; no history is requested.
             AmbiguousOptionError: Several options match; no history is requested.
+            UnexpectedResponseError: An answer of the lookup isn't the shape it reads.
             IncompleteResponseError: The option found has no ``id``, or the history
                 answer has no ``data_points`` list.
             UnreadableFieldError: The history answer can't be read.

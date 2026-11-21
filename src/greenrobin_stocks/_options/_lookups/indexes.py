@@ -22,7 +22,7 @@ from greenrobin_stocks._models.base import Model, build, converted_field, text_f
 from greenrobin_stocks._options._lookups.errors import NoTradableChainError
 from greenrobin_stocks._options._lookups.models import ChainRef, OptionChain
 from greenrobin_stocks._options._lookups.urls import INDEXES, OPTION_CHAINS
-from greenrobin_stocks._request import paginate
+from greenrobin_stocks._request import UnexpectedResponseError, paginate
 
 INDEX_SYMBOLS: Final = ("SPX", "NDX", "VIX", "RUT", "XSP")
 
@@ -88,11 +88,12 @@ def index_chain_ids(state: ClientState, symbol: str) -> Routine[list[str]]:
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
         ValueError: ``symbol`` is blank or isn't one of the five; nothing is sent.
         UnknownSymbolError: Robinhood has no record for the index.
-        IncompleteResponseError: The answer holds more than one record, an item that isn't
-            a record, or the record of another symbol.
+        UnexpectedResponseError: The answer isn't a page of results; or it holds more than
+            one record, an item that isn't an object, or the record of another index, its
+            ``body`` then the records read and its ``status`` ``None``.
         NoTradableChainError: The record lists no chain.
         UnreadableFieldError: ``tradable_chain_ids`` isn't a list of ids.
-        RequestFailedError: The request failed, or its answer isn't a page of results.
+        RequestFailedError: The request failed.
     """
     asked = normalize_symbol(symbol)
     if not is_index_symbol(asked):
@@ -102,12 +103,14 @@ def index_chain_ids(state: ClientState, symbol: str) -> Routine[list[str]]:
     if not results:
         raise UnknownSymbolError(asked)
     item = results[0]
-    if len(results) > 1 or not isinstance(item, Mapping):
-        raise IncompleteResponseError("results", subject=asked)
+    if len(results) > 1:
+        raise _unexpected(INDEXES, results, "more than one index record")
+    if not isinstance(item, Mapping):
+        raise _unexpected(INDEXES, results, "a result isn't an object")
     record = build(IndexRecord, item)
     # The record is another index's: its chains would give another index's options.
     if record.symbol is not None and record.symbol != asked:
-        raise IncompleteResponseError("symbol", subject=asked)
+        raise _unexpected(INDEXES, results, "the record of another index")
     if not record.tradable_chain_ids:
         raise NoTradableChainError(asked)
     distinct: dict[str, str] = {}
@@ -128,15 +131,16 @@ def index_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
         symbol and the chain.
 
     Raises:
-        IncompleteResponseError: A listed chain's page doesn't hold exactly one chain of
-            that id, or the chain has no ``symbol``; no later chain is read. Also as
-            ``index_chain_ids`` raises it.
+        UnexpectedResponseError: A listed chain's answer isn't a page of results, or
+            doesn't hold exactly one chain of that id, its ``body`` then the page's records;
+            no later chain is read. Also as ``index_chain_ids`` raises it.
+        IncompleteResponseError: A listed chain has no ``symbol``; no later chain is read.
         TypeError: As ``index_chain_ids`` raises it.
         ValueError: As ``index_chain_ids`` raises it.
         UnknownSymbolError: As ``index_chain_ids`` raises it.
         NoTradableChainError: As ``index_chain_ids`` raises it.
         UnreadableFieldError: A chain can't be read; also as ``index_chain_ids`` raises it.
-        RequestFailedError: A request failed, or its answer isn't a page of results.
+        RequestFailedError: A request failed.
     """
     asked = normalize_symbol(symbol)
     chain_ids = yield from index_chain_ids(state, asked)
@@ -146,7 +150,7 @@ def index_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
         items = yield from paginate(state, OPTION_CHAINS, params={"ids": chain_id})
         found = [item for item in items if _is_chain(item, chain_id)]
         if len(found) != 1:
-            raise IncompleteResponseError("chain", subject=subject)
+            raise _unexpected(OPTION_CHAINS, items, "no single chain of the listed id")
         chain = build(OptionChain, found[0])
         if chain.symbol is None:
             raise IncompleteResponseError("symbol", subject=subject)
@@ -160,3 +164,8 @@ def _is_chain(item: object, chain_id: str) -> bool:
         return False
     found = cast("Mapping[str, object]", item).get("id")
     return isinstance(found, str) and found.lower() == chain_id.lower()
+
+
+def _unexpected(url: str, records: object, detail: str) -> UnexpectedResponseError:
+    """The refusal of a page of records that isn't the one record asked for."""
+    return UnexpectedResponseError(method="GET", url=url, body=records, detail=detail)

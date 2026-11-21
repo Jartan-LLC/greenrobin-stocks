@@ -10,11 +10,10 @@ from collections.abc import Mapping, Sequence
 from typing import cast
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import IncompleteResponseError
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._options._lookups import OptionNotFoundError, option_instrument_url
 from greenrobin_stocks._options._quotes.models import OptionQuote
-from greenrobin_stocks._request import request
+from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, request
 
 OPTION_MARKET_DATA = "https://api.robinhood.com/marketdata/options/"
 # The most instrument URLs upstream reports Robinhood accepting in one request.
@@ -35,8 +34,9 @@ def quotes_for_options(state: ClientState, option_ids: Sequence[str]) -> Routine
         One quote per id given, in the order given; ``[]`` with no request for no id.
 
     Raises:
-        IncompleteResponseError: An answer isn't an object with a ``results`` list, or
-            holds two entries for one option.
+        UnexpectedResponseError: An answer isn't an object with a ``results`` list, or
+            holds two entries for one option; its ``body`` is the answer and its ``status``
+            ``None``.
         OptionNotFoundError: An answer has no entry for an option asked.
         UnreadableFieldError: An entry can't be read.
         RequestFailedError: A request failed.
@@ -53,20 +53,18 @@ def quotes_for_options(state: ClientState, option_ids: Sequence[str]) -> Routine
     return [quotes[option_id.lower()] for option_id in option_ids]
 
 
-def _matched(chunk: Sequence[str], answer: object) -> dict[str, OptionQuote]:
+def _matched(chunk: Sequence[str], answer: JSONValue | None) -> dict[str, OptionQuote]:
     """Each option of ``chunk`` with the entry naming it; an entry for no option asked is ignored."""
-    results = (
-        cast("Mapping[str, object]", answer).get("results") if isinstance(answer, Mapping) else None
-    )
+    results = answer.get("results") if isinstance(answer, dict) else None
     if not isinstance(results, list):
-        raise IncompleteResponseError("results")
+        raise _unexpected(answer, "no results list")
     found: dict[str, OptionQuote] = {}
     for item in cast("list[object]", results):
         option_id = _named_id(item)
         if option_id is None or option_id not in chunk:
             continue
         if option_id in found:
-            raise IncompleteResponseError("results", subject=option_id)
+            raise _unexpected(answer, "two entries for one option")
         found[option_id] = build(OptionQuote, item)
     for option_id in chunk:
         if option_id not in found:
@@ -80,3 +78,7 @@ def _named_id(item: object) -> str | None:
         return None
     option_id = cast("Mapping[str, object]", item).get("instrument_id")
     return option_id.lower() if isinstance(option_id, str) else None
+
+
+def _unexpected(answer: object, detail: str) -> UnexpectedResponseError:
+    return UnexpectedResponseError(method="GET", url=OPTION_MARKET_DATA, body=answer, detail=detail)

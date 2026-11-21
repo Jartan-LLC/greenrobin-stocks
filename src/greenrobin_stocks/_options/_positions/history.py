@@ -134,6 +134,7 @@ def option_history(
         NoTradableChainError: As the lookup raises it; no history is requested.
         OptionNotFoundError: As the lookup raises it; no history is requested.
         AmbiguousOptionError: As the lookup raises it; no history is requested.
+        UnexpectedResponseError: As the lookup raises it.
         IncompleteResponseError: As the lookup raises it, or the answer has no
             ``data_points`` list.
         UnreadableFieldError: As ``history_bars`` raises it.

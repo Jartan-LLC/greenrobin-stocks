@@ -12,7 +12,6 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
-    IncompleteResponseError,
     OptionNotFoundError,
     OptionQuote,
     RequestRefusedError,
@@ -176,14 +175,15 @@ def test_a_later_batchs_entry_for_an_earlier_option_is_ignored(client: Client, h
     assert str(quotes[0].ask_price) == "1.00"
 
 
-def test_two_entries_for_one_option_fail_naming_it(client: Client, http: HttpMock):
+def test_two_entries_for_one_option_are_unexpected(client: Client, http: HttpMock):
     first, second = ids(2)
-    answer_market_data(http, [first, second], json=batch(entry(first), entry(second), entry(first)))
+    answer = batch(entry(first), entry(second), entry(first))
+    answer_market_data(http, [first, second], json=answer)
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError, match=r": two entries for one option$") as raised:
         read(client, [first, second])
 
-    assert (raised.value.field, raised.value.subject) == ("results", first)
+    assert (raised.value.status, raised.value.body) == (None, answer)
 
 
 @pytest.mark.parametrize(
@@ -193,10 +193,11 @@ def test_an_answer_without_a_results_list_fails(client: Client, http: HttpMock, 
     [asked] = ids(1)
     answer_market_data(http, [asked], json=answer)
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError) as raised:
         read(client, [asked])
 
-    assert (raised.value.field, raised.value.subject) == ("results", None)
+    assert str(raised.value).endswith("/marketdata/options/: no results list")
+    assert (raised.value.status, raised.value.body) == (None, answer)
 
 
 @pytest.mark.parametrize(

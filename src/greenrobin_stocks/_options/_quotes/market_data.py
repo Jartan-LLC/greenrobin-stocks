@@ -33,7 +33,7 @@ def market_data_by_id(state: ClientState, option_id: object) -> Routine[OptionQu
         TypeError: ``option_id`` isn't a ``str``; nothing is sent.
         ValueError: ``option_id`` isn't an id; nothing is sent.
         OptionNotFoundError: The answer has no entry for the option.
-        IncompleteResponseError: As ``quotes_for_options`` raises it.
+        UnexpectedResponseError: As ``quotes_for_options`` raises it.
         UnreadableFieldError: The entry can't be read.
         RequestFailedError: The request failed.
     """
@@ -71,6 +71,7 @@ def market_data_for_contract(
         NoTradableChainError: A ticker has no tradable chain; no market data is read.
         OptionNotFoundError: No option matches on a ticker, or an entry is missing.
         AmbiguousOptionError: Several options match on a ticker; no market data is read.
+        UnexpectedResponseError: An answer isn't the shape the call reads.
         IncompleteResponseError: An answer lacks a field the call needs.
         UnreadableFieldError: A record can't be read.
         RequestFailedError: A request failed.

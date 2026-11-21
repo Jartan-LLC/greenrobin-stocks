@@ -168,6 +168,7 @@ def option_for_contract(
         NoTradableChainError: The symbol has no tradable chain, after one request.
         OptionNotFoundError: No search result matches.
         AmbiguousOptionError: Several search results match.
+        UnexpectedResponseError: As ``resolve_chains`` raises it.
         IncompleteResponseError: A match has no ``id`` or no ``url``.
         RequestFailedError: A page failed.
     """
@@ -194,6 +195,7 @@ def find_contract(
         NoTradableChainError: The symbol has no tradable chain, after one request.
         OptionNotFoundError: No search result matches.
         AmbiguousOptionError: Several search results match.
+        UnexpectedResponseError: As ``resolve_chains`` raises it.
         IncompleteResponseError: A match has no ``id`` or no ``url``.
         RequestFailedError: A page failed.
     """

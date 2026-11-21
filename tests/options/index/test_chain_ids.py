@@ -10,7 +10,6 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
-    IncompleteResponseError,
     NoTradableChainError,
     RequestRefusedError,
     UnexpectedResponseError,
@@ -102,23 +101,27 @@ def test_no_record_is_an_unknown_symbol(client: Client, http: HttpMock):
 
 
 @pytest.mark.parametrize(
-    ("results", "field"),
+    ("results", "reason"),
     [
-        ([index_record("SPX", [CHAIN_A]), index_record("SPX", [CHAIN_B])], "results"),
-        (["not an object"], "results"),
-        ([index_record("NDX", [CHAIN_A])], "symbol"),
+        (
+            [index_record("SPX", [CHAIN_A]), index_record("SPX", [CHAIN_B])],
+            "more than one index record",
+        ),
+        (["not an object"], "a result isn't an object"),
+        ([index_record("NDX", [CHAIN_A])], "the record of another index"),
     ],
     ids=["two-records", "not-an-object", "another-index"],
 )
-def test_an_answer_that_is_not_one_record_for_the_index_is_incomplete(
-    client: Client, http: HttpMock, results: list[Any], field: str
+def test_an_answer_that_is_not_one_record_for_the_index_is_unexpected(
+    client: Client, http: HttpMock, results: list[Any], reason: str
 ):
     answer(http, page(*results))
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError) as raised:
         chain_ids(client, "SPX")
 
-    assert (raised.value.field, raised.value.subject) == (field, "SPX")
+    assert str(raised.value).endswith(f"/indexes/: {reason}")
+    assert (raised.value.status, raised.value.body) == (None, results)
     assert sent(http) == [index_request("SPX")]
 
 
