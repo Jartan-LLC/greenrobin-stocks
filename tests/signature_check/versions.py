@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 # Copied from ci/versions.py, which decides "Latest" for release.yml: the check must agree
 # with it on what a release is, and tests/ can't import ci/ (the sdist leaves ci/ out).
-# PEP 440's own pattern (its Appendix B), without the leading `v` the tag loses.
+# tests/ci/test_signature_versions.py checks that the two read every version alike.
 _PEP_440 = re.compile(
     r"""
     (?:(?P<epoch>[0-9]+)!)?
@@ -23,7 +23,6 @@ _PEP_440 = re.compile(
     """,
     re.VERBOSE | re.IGNORECASE,
 )
-# The pattern semver.org gives for SemVer 2.0.0.
 _SEMVER = re.compile(
     r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
     r"(?:-(?P<prerelease>(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)"
