@@ -1,4 +1,4 @@
-"""The id, state, boolean, date and timestamp kinds, and an area's own conversions.
+"""The text, id, state, boolean, date and timestamp kinds, and an area's own conversions.
 
 Each specifier declares a field of its kind on a ``Model`` and is declared to return the
 kind's value type or ``None``, so a type checker checks the field's annotation against it.
@@ -27,6 +27,27 @@ _TIMESTAMP_PATTERN = re.compile(
 )
 _MAX_OFFSET_HOURS = 23
 _MAX_OFFSET_MINUTES = 59
+
+
+def _read_text(value: object) -> str:
+    if not isinstance(value, str):
+        raise TypeError
+    return value
+
+
+_TEXT = FieldKind("a string", _read_text)
+
+
+def text_field() -> str | None:
+    """Declare a text field: a JSON string, read as the ``str`` sent.
+
+    Any other value can't be read (``expected a string``): a number, a boolean, an object
+    or a list. ``" "`` is present and reads ``" "``.
+
+    Returns:
+        The field's declaration, for a class attribute annotated ``str | None``.
+    """
+    return kind_field(_TEXT)
 
 
 def _read_id(value: object) -> str:
@@ -106,7 +127,7 @@ def state_field(states: type[_S]) -> _S | None:
         return members[value]
 
     name = getattr(states, "__name__", repr(states))
-    return kind_field(FieldKind(f"one of the {name} values", read_state, lambda: error))
+    return kind_field(FieldKind(f"one of the {name} values", read_state, error))
 
 
 def _read_boolean(value: object) -> bool:

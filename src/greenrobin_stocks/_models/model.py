@@ -37,19 +37,18 @@ class FieldKind:
             and returns the field's value. Any ``Exception`` it raises means it can't read
             that value; ``build`` raises ``UnreadableFieldError`` instead, without the value
             and without chaining the exception.
-        declaration_error: Says what is wrong with the specifier's argument, or returns
-            ``None``. Called when the model class is defined; ``None`` when the specifier
-            takes no argument.
+        declaration_error: What is wrong with the specifier's argument, raised as a
+            ``TypeError`` when the model class is defined; ``None`` when nothing is.
     """
 
     description: str
     convert: Callable[[Any], object]
-    declaration_error: Callable[[], str | None] | None = None
+    declaration_error: str | None = None
 
 
 @dataclasses.dataclass(frozen=True)
 class _NestedKind:
-    model: object
+    model: type["Model"]
     many: bool
 
 
@@ -67,27 +66,6 @@ def kind_field(kind: FieldKind) -> None:
         kind: The field's kind.
     """
     return dataclasses.field(default=None, metadata={_KIND: kind})
-
-
-def _read_text(value: object) -> str:
-    if not isinstance(value, str):
-        raise TypeError
-    return value
-
-
-_TEXT = FieldKind("a string", _read_text)
-
-
-def text_field() -> str | None:
-    """Declare a text field: a JSON string, read as the ``str`` sent.
-
-    Any other value can't be read (``expected a string``): a number, a boolean, an object
-    or a list. ``" "`` is present and reads ``" "``.
-
-    Returns:
-        The field's declaration, for a class attribute annotated ``str | None``.
-    """
-    return kind_field(_TEXT)
 
 
 def model_field(model: type[_M]) -> _M | None:
@@ -183,6 +161,7 @@ def _declared_kind(cls: type[Model], field: dataclasses.Field[Any]) -> FieldKind
         raise TypeError(msg)
     kind = field.metadata.get(_KIND)
     if isinstance(kind, _NestedKind):
+        # A caller that doesn't run a type checker can pass anything.
         if not _is_model_class(kind.model):
             msg = f"{where}: {kind.model!r} is not a model class"
             raise TypeError(msg)
@@ -190,9 +169,8 @@ def _declared_kind(cls: type[Model], field: dataclasses.Field[Any]) -> FieldKind
     if not isinstance(kind, FieldKind):
         msg = f"{where}: set the field to its kind's specifier, such as text_field()"
         raise TypeError(msg)
-    error = kind.declaration_error() if kind.declaration_error else None
-    if error is not None:
-        msg = f"{where}: {error}"
+    if kind.declaration_error is not None:
+        msg = f"{where}: {kind.declaration_error}"
         raise TypeError(msg)
     return kind
 
@@ -280,11 +258,10 @@ def _convert(kind: FieldKind, value: object) -> tuple[bool, object]:
 
 
 def _read_nested(kind: _NestedKind, value: object, path: str) -> object:
-    model = cast("type[Model]", kind.model)
     if not kind.many:
-        return _build(model, value, path)
+        return _build(kind.model, value, path)
     if not isinstance(value, list):
         msg = f"{path}: expected {_OBJECTS}"
         raise UnreadableFieldError(msg)
     items = cast("list[object]", value)
-    return [_build(model, item, f"{path}[{index}]") for index, item in enumerate(items)]
+    return [_build(kind.model, item, f"{path}[{index}]") for index, item in enumerate(items)]
