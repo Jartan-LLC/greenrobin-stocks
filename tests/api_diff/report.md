@@ -166,6 +166,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `AsyncClient`: client
 - `GreenrobinStocksError`: exception
 - `LoginRequiredError`: exception
+- `CancelAllError`: exception
 - `ConnectionFailedError`: exception
 - `RequestFailedError`: exception
 - `RequestRefusedError`: exception
