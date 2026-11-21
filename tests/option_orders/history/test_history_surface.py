@@ -54,7 +54,7 @@ ACCOUNT_METHODS = (
     "get_all_open_option_orders",
     "cancel_all_option_orders",
 )
-WINDOW_METHODS = ("get_all_open_option_orders", "cancel_all_option_orders")
+ACCOUNT_ONLY_METHODS = ("get_all_open_option_orders", "cancel_all_option_orders")
 RETURNS: dict[str, object] = {
     "get_all_option_orders": list[OptionOrder],
     "get_option_order_info": OptionOrder,
@@ -124,8 +124,8 @@ def test_the_history_takes_its_filters_keyword_only_with_default_none():
         assert parameters[name].default is None
 
 
-@pytest.mark.parametrize("name", WINDOW_METHODS)
-def test_the_window_methods_take_the_account_keyword_only_with_default_none(name: str):
+@pytest.mark.parametrize("name", ACCOUNT_ONLY_METHODS)
+def test_the_account_only_methods_take_the_account_keyword_only_with_default_none(name: str):
     parameters = inspect.signature(getattr(Client, name)).parameters
 
     assert list(parameters) == ["self", "account_number"]
@@ -210,16 +210,23 @@ def test_the_option_order_docstring_names_an_undeclared_key():
     assert "form_source" not in field_names(models.OptionOrder)
 
 
-@pytest.mark.parametrize("name", WINDOW_METHODS)
-def test_the_window_methods_state_the_window_its_source_and_its_reason(name: str):
-    doc = text_of(getattr(Client, name).__doc__)
+def test_the_open_orders_docstring_states_the_window_its_source_and_its_reason():
+    doc = text_of(Client.get_all_open_option_orders.__doc__)
 
     assert "since 365 days and 12 hours before the call" in doc
     assert '"Placing an options trade"' in doc
     assert "https://robinhood.com/us/en/support/articles/placing-an-options-trade/" in doc
     assert "90 days" in doc
-    assert "a window too short can leave a resting order that cancel-all neither lists" in doc
+    assert "a window too short can leave a resting order unlisted" in doc
     assert "one too long only costs pages of history" in doc
+    assert "``cancel_all_option_orders`` reads the whole history" in doc
+
+
+def test_the_cancel_all_docstring_says_it_reads_the_whole_history():
+    doc = text_of(Client.cancel_all_option_orders.__doc__)
+
+    assert "It reads the whole order history" in doc
+    assert "more than 365 days ago" in doc
 
 
 @pytest.mark.parametrize("name", ACCOUNT_METHODS)
@@ -236,9 +243,11 @@ def test_the_cancel_docstrings_state_what_they_return_and_where_they_stop():
 
     assert "``None`` when Robinhood's answer is empty" in one
     assert "by each order's id" in every
-    assert "The first failure stops the run" in every
-    assert "already cancelled stay cancelled" in every
-    assert "IncompleteResponseError" in every
+    assert "A failed cancel doesn't stop the rest" in every
+    assert "an order that filled between the read and its cancel" in every
+    assert "The orders cancelled stay cancelled" in every
+    for raised in ("IncompleteResponseError", "CancelAllError"):
+        assert f"{raised}:" in every
 
 
 # No records of the slot's own, and no leak of an account number or an order id

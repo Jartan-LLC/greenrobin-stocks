@@ -108,7 +108,8 @@ def test_an_account_number_is_sent_beside_the_bound(client: Client, http: HttpMo
 def test_cancel_all_reads_and_cancels_only_the_given_accounts_orders(
     client: Client, http: HttpMock
 ):
-    query = {"account_numbers": ACCOUNT_1, **BOUNDED}
+    # Cancel-all reads the whole history: the account filter alone, with no bound.
+    query = {"account_numbers": ACCOUNT_1}
     order = open_order(0)
     http.get(OPTION_ORDERS_URL, query=query, json=page(order))
     http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})

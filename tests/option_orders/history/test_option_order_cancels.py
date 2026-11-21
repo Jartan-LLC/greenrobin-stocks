@@ -1,7 +1,8 @@
 """Cancels on both clients: one body-less POST per order, sent once, raising on failure.
 
-Every POST goes to the cancel URL built from the order's id; cancel-all cancels the open
-orders it read, in order, and stops at the first failure.
+Every POST goes to the cancel URL built from the order's id. Cancel-all reads the whole
+history and tries every open order it read, in order; if a cancel failed, it raises
+``CancelAllError`` after the last one.
 """
 
 from typing import Any
@@ -10,9 +11,11 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import (
+    CancelAllError,
     Client,
     IncompleteResponseError,
     OptionOrder,
+    RequestFailedError,
     RequestRefusedError,
     RequestTimeoutError,
     UnreadableFieldError,
@@ -25,8 +28,10 @@ from tests.option_orders.history.fixtures import (
     ORDER_ID,
     REFUSAL,
     REFUSED_IDS,
+    all_orders,
     bodies,
     cancel_request,
+    cancel_url_empty_order,
     cancelled_answer,
     open_order,
     open_order_without_id,
@@ -36,7 +41,11 @@ from tests.option_orders.history.fixtures import (
 
 pytestmark = pytest.mark.unit
 
+# The open-order read's bound at the harness clock's default instant; cancel-all sends none.
 BOUNDED_READ = ("GET", OPTION_ORDERS_URL, {"updated_at[gte]": "2022-11-14T10:13:20Z"})
+WHOLE_READ: tuple[str, str, dict[str, str]] = ("GET", OPTION_ORDERS_URL, {})
+# The request path names a URL with every id segment redacted.
+REDACTED_CANCEL_URL = f"{OPTION_ORDERS_URL}{{id}}/cancel/"
 FAILURES = [
     pytest.param({"status": 400, "json": REFUSAL}, RequestRefusedError, id="refused"),
     pytest.param({"status": 500, "json": {"detail": "x"}}, RequestRefusedError, id="500"),
@@ -45,7 +54,7 @@ FAILURES = [
 
 
 def register_open_orders(http: HttpMock, *orders: dict[str, Any]) -> None:
-    http.get(OPTION_ORDERS_URL, query=dict(BOUNDED_READ[2]), json=page(*orders))
+    http.get(OPTION_ORDERS_URL, query={}, json=page(*orders))
 
 
 # cancel_option_order
@@ -116,7 +125,7 @@ def test_an_order_id_that_isnt_a_string_sends_nothing(
     assert http.calls == []
 
 
-# cancel_all_option_orders
+# cancel_all_option_orders: one read of the whole history, then a POST per open order
 
 
 def test_cancel_all_reads_once_then_cancels_each_open_order_by_id_in_order(
@@ -131,11 +140,35 @@ def test_cancel_all_reads_once_then_cancels_each_open_order_by_id_in_order(
 
     assert [order.raw for order in orders] == [first, second]
     assert requests(http) == [
-        BOUNDED_READ,
+        WHOLE_READ,
         cancel_request(first["id"]),
         cancel_request(second["id"]),
     ]
     assert bodies(http)[1:] == [b"", b""]
+
+
+def test_cancel_all_cancels_an_open_order_older_than_the_window_the_open_read_skips(
+    client: Client, http: HttpMock
+):
+    # Robinhood filters by updated_at[gte]: the bounded read leaves the old order out.
+    old, recent = open_order(0), open_order(2)
+    old["updated_at"] = "2021-03-04T15:00:00.000000Z"
+    http.get(OPTION_ORDERS_URL, query=dict(BOUNDED_READ[2]), json=page(recent))
+    register_open_orders(http, old, recent)
+    for order in (old, recent):
+        http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
+
+    listed = client.get_all_open_option_orders()
+    cancelled = client.cancel_all_option_orders()
+
+    assert [order.id for order in listed] == [recent["id"]]
+    assert [order.id for order in cancelled] == [old["id"], recent["id"]]
+    assert requests(http) == [
+        BOUNDED_READ,
+        WHOLE_READ,
+        cancel_request(old["id"]),
+        cancel_request(recent["id"]),
+    ]
 
 
 def test_cancel_all_posts_to_the_ids_url_never_to_the_answers_cancel_url(
@@ -148,7 +181,18 @@ def test_cancel_all_posts_to_the_ids_url_never_to_the_answers_cancel_url(
 
     client.cancel_all_option_orders()
 
-    assert requests(http) == [BOUNDED_READ, cancel_request(order["id"])]
+    assert requests(http) == [WHOLE_READ, cancel_request(order["id"])]
+
+
+def test_cancel_all_skips_the_orders_with_no_cancel_url(client: Client, http: HttpMock):
+    closed, opened = all_orders()[1], open_order(2)
+    register_open_orders(http, closed, cancel_url_empty_order(), opened)
+    http.post(f"{OPTION_ORDERS_URL}{opened['id']}/cancel/", json={})
+
+    orders = client.cancel_all_option_orders()
+
+    assert [order.id for order in orders] == [opened["id"]]
+    assert requests(http) == [WHOLE_READ, cancel_request(opened["id"])]
 
 
 def test_cancel_all_with_no_open_order_returns_nothing_and_posts_nothing(
@@ -157,40 +201,96 @@ def test_cancel_all_with_no_open_order_returns_nothing_and_posts_nothing(
     register_open_orders(http)
 
     assert client.cancel_all_option_orders() == []
-    assert requests(http) == [BOUNDED_READ]
+    assert requests(http) == [WHOLE_READ]
 
 
 @pytest.mark.parametrize(("reply", "error"), FAILURES)
-def test_cancel_all_stops_at_the_first_failed_cancel(
+def test_cancel_all_tries_every_order_after_a_failed_cancel(
     client: Client, http: HttpMock, reply: dict[str, object], error: type[Exception]
 ):
     orders = [open_order(0), open_order(2), open_order(4)]
+    ids = [order["id"] for order in orders]
     register_open_orders(http, *orders)
-    http.post(f"{OPTION_ORDERS_URL}{orders[0]['id']}/cancel/", json={})
-    http.post(f"{OPTION_ORDERS_URL}{orders[1]['id']}/cancel/", **reply)
-    http.post(f"{OPTION_ORDERS_URL}{orders[2]['id']}/cancel/", json={})
+    http.post(f"{OPTION_ORDERS_URL}{ids[0]}/cancel/", json={})
+    http.post(f"{OPTION_ORDERS_URL}{ids[1]}/cancel/", **reply)
+    http.post(f"{OPTION_ORDERS_URL}{ids[2]}/cancel/", json={})
 
-    with pytest.raises(error) as raised:
+    with pytest.raises(CancelAllError) as raised:
         client.cancel_all_option_orders()
 
-    if isinstance(raised.value, RequestRefusedError):
-        assert raised.value.status == reply["status"]
-        assert raised.value.body == reply["json"]
-    assert requests(http) == [
-        BOUNDED_READ,
-        cancel_request(orders[0]["id"]),
-        cancel_request(orders[1]["id"]),
-    ]
+    assert (raised.value.cancelled_ids, raised.value.failed_ids) == (
+        (ids[0], ids[2]),
+        (ids[1],),
+    )
+    assert type(raised.value.__cause__) is error
+    assert requests(http) == [WHOLE_READ, *(cancel_request(order_id) for order_id in ids)]
+
+
+def test_an_order_filled_between_the_read_and_its_cancel_is_named_failed(
+    client: Client, http: HttpMock
+):
+    # Robinhood refuses the cancel of an order that filled after the history was read.
+    orders = [open_order(0), open_order(2), open_order(4)]
+    ids = [order["id"] for order in orders]
+    register_open_orders(http, *orders)
+    http.post(f"{OPTION_ORDERS_URL}{ids[0]}/cancel/", status=400, json=REFUSAL)
+    http.post(f"{OPTION_ORDERS_URL}{ids[1]}/cancel/", json={})
+    http.post(f"{OPTION_ORDERS_URL}{ids[2]}/cancel/", body=b"")
+
+    with pytest.raises(CancelAllError) as raised:
+        client.cancel_all_option_orders()
+
+    error = raised.value
+    assert (error.cancelled_ids, error.failed_ids) == ((ids[1], ids[2]), (ids[0],))
+    assert (error.method, error.url, error.status, error.body) == (
+        "POST",
+        REDACTED_CANCEL_URL,
+        400,
+        REFUSAL,
+    )
+    assert isinstance(error, RequestFailedError)
+    assert not isinstance(error, RequestRefusedError)
+    for order_id in ids:
+        assert order_id not in str(error)
+
+
+def test_the_first_of_several_failed_cancels_is_the_cause(client: Client, http: HttpMock):
+    orders = [open_order(0), open_order(2), open_order(4)]
+    ids = [order["id"] for order in orders]
+    register_open_orders(http, *orders)
+    http.post(f"{OPTION_ORDERS_URL}{ids[0]}/cancel/", body=httpx2.ReadTimeout("synthetic"))
+    http.post(f"{OPTION_ORDERS_URL}{ids[1]}/cancel/", status=400, json=REFUSAL)
+    http.post(f"{OPTION_ORDERS_URL}{ids[2]}/cancel/", json={})
+
+    with pytest.raises(CancelAllError) as raised:
+        client.cancel_all_option_orders()
+
+    error = raised.value
+    assert (error.cancelled_ids, error.failed_ids) == ((ids[2],), (ids[0], ids[1]))
+    assert type(error.__cause__) is RequestTimeoutError
+    assert str(error).endswith("2 of 3 cancels failed, the first with RequestTimeoutError")
+    assert requests(http) == [WHOLE_READ, *(cancel_request(order_id) for order_id in ids)]
+
+
+def test_cancel_all_does_not_read_a_cancels_answer(client: Client, http: HttpMock):
+    orders = [open_order(0), open_order(2)]
+    register_open_orders(http, *orders)
+    http.post(f"{OPTION_ORDERS_URL}{orders[0]['id']}/cancel/", json=[])
+    http.post(f"{OPTION_ORDERS_URL}{orders[1]['id']}/cancel/", json={"legs": "not legs"})
+
+    cancelled = client.cancel_all_option_orders()
+
+    assert [order.id for order in cancelled] == [order["id"] for order in orders]
 
 
 def test_cancel_all_raises_with_no_post_when_the_read_fails(client: Client, http: HttpMock):
-    http.get(OPTION_ORDERS_URL, query=dict(BOUNDED_READ[2]), status=500, json={"detail": "x"})
+    http.get(OPTION_ORDERS_URL, query=dict(WHOLE_READ[2]), status=500, json={"detail": "x"})
 
     with pytest.raises(RequestRefusedError) as raised:
         client.cancel_all_option_orders()
 
     assert raised.value.status == 500
-    assert requests(http) == [BOUNDED_READ]
+    assert requests(http) == [WHOLE_READ]
 
 
 def test_cancel_all_raises_before_any_post_when_an_open_order_has_no_id(
@@ -204,4 +304,4 @@ def test_cancel_all_raises_before_any_post_when_an_open_order_has_no_id(
         client.cancel_all_option_orders()
 
     assert raised.value.field == "id"
-    assert requests(http) == [BOUNDED_READ]
+    assert requests(http) == [WHOLE_READ]

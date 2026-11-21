@@ -1,4 +1,4 @@
-"""The open-order window: how far back the open-order reads look, from the client's clock."""
+"""The open-order window: how far back the open-order read looks, from the client's clock."""
 
 import datetime
 import math
@@ -8,7 +8,7 @@ WINDOW_DAYS: Final = 365
 
 
 def open_window_start(now: float) -> str:
-    """Return the ``updated_at[gte]`` bound the open-order reads send.
+    """Return the ``updated_at[gte]`` bound the open-order read sends.
 
     The bound is ``now``, rounded down to the second, less ``WINDOW_DAYS`` days and 12
     hours, written as a UTC timestamp. The window must reach at least ``WINDOW_DAYS``

@@ -220,12 +220,14 @@ def test_the_cancel_routine_posts_once(client: Client, http: HttpMock):
     assert requests(http) == [cancel_request(ORDER_ID)]
 
 
-def test_the_cancel_all_routine_cancels_each_open_order(client: Client, http: HttpMock):
+def test_the_cancel_all_routine_reads_the_whole_history_and_cancels_each_open_order(
+    client: Client, http: HttpMock
+):
     order = open_order(0)
-    http.get(OPTION_ORDERS_URL, query=BOUNDED, json=page(order))
+    http.get(OPTION_ORDERS_URL, query={}, json=page(order))
     http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
 
     orders = client._run(cancel_open_option_orders(client._state))
 
     assert [o.raw for o in orders] == [order]
-    assert requests(http) == [("GET", OPTION_ORDERS_URL, BOUNDED), cancel_request(order["id"])]
+    assert requests(http) == [("GET", OPTION_ORDERS_URL, {}), cancel_request(order["id"])]

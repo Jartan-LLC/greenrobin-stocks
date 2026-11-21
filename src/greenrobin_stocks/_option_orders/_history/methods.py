@@ -83,10 +83,11 @@ class SyncMethods(SyncCore):
         support article
         (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says a
         good-til-canceled option order stays open for 90 days. The window is longer because
-        the errors are unequal: a window too short can leave a resting order that cancel-all
-        neither lists nor cancels, while one too long only costs pages of history. With no
-        ``account_number``, every account's open orders are read; with one, only that
-        account's.
+        the errors are unequal: a window too short can leave a resting order unlisted, while
+        one too long only costs pages of history. An open order last updated before the
+        window is not returned; ``cancel_all_option_orders`` reads the whole history, so it
+        cancels such an order too. With no ``account_number``, every account's open orders
+        are read; with one, only that account's.
 
         Args:
             account_number: Only this account's open orders; ``""`` is refused.
@@ -133,32 +134,35 @@ class SyncMethods(SyncCore):
     def cancel_all_option_orders(self, *, account_number: str | None = None) -> list[OptionOrder]:
         """Cancel every open option order, by each order's id, in the order read.
 
-        The open orders are read as ``get_all_open_option_orders`` reads them: only the
-        orders updated since 365 days and 12 hours before the call. Robinhood's
-        "Placing an options trade" support article
-        (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says a
-        good-til-canceled option order stays open for 90 days. The window is longer because
-        the errors are unequal: a window too short can leave a resting order that cancel-all
-        neither lists nor cancels, while one too long only costs pages of history. With no
+        It reads the whole order history, not only the window ``get_all_open_option_orders``
+        reads, so it also cancels an open order last updated more than 365 days ago. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
-        account's. Each cancel is one POST, sent once. The first failure stops the run and
-        raises; the orders already cancelled stay cancelled.
+        account's. Every open order needs an id before the first cancel. Each cancel is
+        one POST, sent once and never resent, even after a timeout, and its answer is not
+        read. A failed cancel doesn't stop the rest: every open order read is tried, then
+        ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
+        that filled between the read and its cancel. The orders cancelled stay cancelled.
 
         Args:
             account_number: Only this account's open orders; ``""`` is refused.
 
         Returns:
-            The open orders, as read before cancelling; ``[]`` when none is open.
+            The open orders, as read before cancelling, when every cancel succeeded; ``[]``
+            when none is open, and then no cancel is sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` is ``""``; nothing is sent.
-            IncompleteResponseError: An open order has no id; nothing is cancelled.
-            RequestFailedError: The read or a cancel failed; no later cancel is sent. Its
-                kind, such as ``RequestRefusedError`` for an error status, with its status
-                and body, or ``RequestTimeoutError``, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            IncompleteResponseError: An open order has no id; no cancel is sent.
+            CancelAllError: At least one cancel failed, after every cancel was sent; the
+                first failure is its ``__cause__``.
+            RequestFailedError: The history read failed; no cancel is sent. Its kind, such
+                as ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a page that
+                can't be read, says how.
+            UnreadableFieldError: The history holds a value a field can't read; no cancel
+                is sent.
         """
         return self._run(cancel_open_option_orders(self._state, account_number=account_number))
 
@@ -231,10 +235,11 @@ class AsyncMethods(AsyncCore):
         support article
         (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says a
         good-til-canceled option order stays open for 90 days. The window is longer because
-        the errors are unequal: a window too short can leave a resting order that cancel-all
-        neither lists nor cancels, while one too long only costs pages of history. With no
-        ``account_number``, every account's open orders are read; with one, only that
-        account's.
+        the errors are unequal: a window too short can leave a resting order unlisted, while
+        one too long only costs pages of history. An open order last updated before the
+        window is not returned; ``cancel_all_option_orders`` reads the whole history, so it
+        cancels such an order too. With no ``account_number``, every account's open orders
+        are read; with one, only that account's.
 
         Args:
             account_number: Only this account's open orders; ``""`` is refused.
@@ -283,32 +288,35 @@ class AsyncMethods(AsyncCore):
     ) -> list[OptionOrder]:
         """Cancel every open option order, by each order's id, in the order read.
 
-        The open orders are read as ``get_all_open_option_orders`` reads them: only the
-        orders updated since 365 days and 12 hours before the call. Robinhood's
-        "Placing an options trade" support article
-        (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says a
-        good-til-canceled option order stays open for 90 days. The window is longer because
-        the errors are unequal: a window too short can leave a resting order that cancel-all
-        neither lists nor cancels, while one too long only costs pages of history. With no
+        It reads the whole order history, not only the window ``get_all_open_option_orders``
+        reads, so it also cancels an open order last updated more than 365 days ago. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
-        account's. Each cancel is one POST, sent once. The first failure stops the run and
-        raises; the orders already cancelled stay cancelled.
+        account's. Every open order needs an id before the first cancel. Each cancel is
+        one POST, sent once and never resent, even after a timeout, and its answer is not
+        read. A failed cancel doesn't stop the rest: every open order read is tried, then
+        ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
+        that filled between the read and its cancel. The orders cancelled stay cancelled.
 
         Args:
             account_number: Only this account's open orders; ``""`` is refused.
 
         Returns:
-            The open orders, as read before cancelling; ``[]`` when none is open.
+            The open orders, as read before cancelling, when every cancel succeeded; ``[]``
+            when none is open, and then no cancel is sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` is ``""``; nothing is sent.
-            IncompleteResponseError: An open order has no id; nothing is cancelled.
-            RequestFailedError: The read or a cancel failed; no later cancel is sent. Its
-                kind, such as ``RequestRefusedError`` for an error status, with its status
-                and body, or ``RequestTimeoutError``, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            IncompleteResponseError: An open order has no id; no cancel is sent.
+            CancelAllError: At least one cancel failed, after every cancel was sent; the
+                first failure is its ``__cause__``.
+            RequestFailedError: The history read failed; no cancel is sent. Its kind, such
+                as ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a page that
+                can't be read, says how.
+            UnreadableFieldError: The history holds a value a field can't read; no cancel
+                is sent.
         """
         return await self._run(
             cancel_open_option_orders(self._state, account_number=account_number)
