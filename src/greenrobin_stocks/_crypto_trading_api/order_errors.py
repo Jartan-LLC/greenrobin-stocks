@@ -56,6 +56,13 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
     exception raised so is also the kind the request path or the model base gives the
     failure, so ``except RequestTimeoutError`` catches a timeout as on any request.
 
+    An interrupted placement raises none of these, and so carries no id: a cancelled task, a
+    timeout around an ``AsyncClient`` call (``asyncio.timeout``, ``asyncio.wait_for``) or
+    ``KeyboardInterrupt`` propagates as it is, and the POST may already have gone out. Before
+    placing the order again, note the time before each placement, then read
+    ``get_all_crypto_api_orders(created_at_start=...)`` from that time and look for an order
+    with the same symbol, side and amount.
+
     Attributes:
         client_order_id: The client order id the POST carried.
     """

@@ -369,8 +369,9 @@ class SyncMethods(SyncCore):
         Two requests are sent, in this order: the read of the pair, for its increments, then
         one POST of the order. The order is sent once and never again: after a failure, look
         for the exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before
-        placing the order again. Every value is sent as given, or refused, and never
-        rounded: ``quantity`` must be a whole multiple of the pair's ``asset_increment``.
+        placing the order again. An interrupted call raises no such exception:
+        ``CryptoApiOrderSentError`` says what to check then. Every value is sent as given, or
+        refused, and never rounded: ``quantity`` must be a whole multiple of the pair's ``asset_increment``.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
@@ -415,10 +416,11 @@ class SyncMethods(SyncCore):
         Two requests are sent, in this order: the read of the pair, for its increments, then
         one POST of the order. The order is sent once and never again: after a failure, look
         for the exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before
-        placing the order again. Every value is sent as given, or refused, and never
-        rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
-        a dollar amount and ``limit_price`` of its ``quote_increment``. The official API
-        takes no time in force on a limit order.
+        placing the order again. An interrupted call raises no such exception:
+        ``CryptoApiOrderSentError`` says what to check then. Every value is sent as given, or
+        refused, and never rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
+        a dollar amount and ``limit_price`` of its ``quote_increment``. The v1 endpoint this
+        sends to takes no time in force on a limit order.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
@@ -474,8 +476,9 @@ class SyncMethods(SyncCore):
         Two requests are sent, in this order: the read of the pair, for its increments, then
         one POST of the order. The order is sent once and never again: after a failure, look
         for the exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before
-        placing the order again. Every value is sent as given, or refused, and never
-        rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
+        placing the order again. An interrupted call raises no such exception:
+        ``CryptoApiOrderSentError`` says what to check then. Every value is sent as given, or
+        refused, and never rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
         a dollar amount and ``stop_price`` of its ``quote_increment``.
 
         Args:
@@ -535,8 +538,9 @@ class SyncMethods(SyncCore):
         Two requests are sent, in this order: the read of the pair, for its increments, then
         one POST of the order. The order is sent once and never again: after a failure, look
         for the exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before
-        placing the order again. Every value is sent as given, or refused, and never
-        rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
+        placing the order again. An interrupted call raises no such exception:
+        ``CryptoApiOrderSentError`` says what to check then. Every value is sent as given, or
+        refused, and never rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
         a dollar amount, ``limit_price`` and ``stop_price`` of its ``quote_increment``.
 
         Args:
@@ -761,7 +765,9 @@ class AsyncMethods(AsyncCore):
         The pair is read, then one POST is sent, once. Every value is sent as given and
         never rounded: ``quantity`` must be a whole multiple of the pair's
         ``asset_increment``. After a failure, look for the exception's ``client_order_id``
-        in ``get_all_crypto_api_orders()`` before placing the order again.
+        in ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task
+        or a timeout around the call raises no such exception: ``CryptoApiOrderSentError``
+        says what to check then.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``.
@@ -797,7 +803,9 @@ class AsyncMethods(AsyncCore):
         never rounded: a quantity must be a whole multiple of the pair's
         ``asset_increment``, and a dollar amount and ``limit_price`` of its
         ``quote_increment``. After a failure, look for the exception's ``client_order_id``
-        in ``get_all_crypto_api_orders()`` before placing the order again.
+        in ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task
+        or a timeout around the call raises no such exception: ``CryptoApiOrderSentError``
+        says what to check then.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``.
@@ -845,7 +853,9 @@ class AsyncMethods(AsyncCore):
         never rounded: a quantity must be a whole multiple of the pair's
         ``asset_increment``, and a dollar amount and ``stop_price`` of its
         ``quote_increment``. After a failure, look for the exception's ``client_order_id``
-        in ``get_all_crypto_api_orders()`` before placing the order again.
+        in ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task
+        or a timeout around the call raises no such exception: ``CryptoApiOrderSentError``
+        says what to check then.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``.
@@ -896,7 +906,9 @@ class AsyncMethods(AsyncCore):
         never rounded: a quantity must be a whole multiple of the pair's
         ``asset_increment``, and a dollar amount, ``limit_price`` and ``stop_price`` of its
         ``quote_increment``. After a failure, look for the exception's ``client_order_id``
-        in ``get_all_crypto_api_orders()`` before placing the order again.
+        in ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task
+        or a timeout around the call raises no such exception: ``CryptoApiOrderSentError``
+        says what to check then.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``.

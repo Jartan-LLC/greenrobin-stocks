@@ -403,7 +403,11 @@ the POST is one of the seven below: each is also the kind the request path or th
 gives the failure, so `except RequestTimeoutError` still catches a timeout, and one `except
 CryptoApiOrderSentError` catches them all. The order is never sent again: look for its
 `client_order_id` among the orders `get_all_crypto_api_orders()` returns before placing the
-order again ([`CryptoApiOrderSentError`](project:#greenrobin_stocks.CryptoApiOrderSentError)).
+order again. An interrupted placement raises none of these and carries no id: a cancelled
+task, a timeout around an `AsyncClient` call or `KeyboardInterrupt` propagates as it is, after
+the POST may have gone out. Then read `get_all_crypto_api_orders(created_at_start=...)` from
+a time noted before the placement, and look for an order with the same symbol, side and amount
+([`CryptoApiOrderSentError`](project:#greenrobin_stocks.CryptoApiOrderSentError)).
 
 ### CryptoApiOrderRefusedError
 
