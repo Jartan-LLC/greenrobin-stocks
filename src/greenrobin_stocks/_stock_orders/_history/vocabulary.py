@@ -7,6 +7,7 @@ failure propagate as the request path raised it.
 
 from typing import Final
 
+from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import paginate, request
@@ -67,22 +68,27 @@ def list_stock_orders(
 ) -> Routine[list[StockOrder]]:
     """Read every page of the stock orders list, each order as a model.
 
+    ``account_number`` is checked before the first request, so an empty value, from an unset
+    variable say, can't go out as an empty filter: cancel-all reads its orders here, and
+    whether Robinhood takes an empty filter as no filter is unknown.
+
     Args:
         state: The client's state.
-        account_number: Only this account's orders, sent as given; every account's when
-            ``None``.
+        account_number: Only this account's orders; every account's when ``None``.
         start_date: Only orders updated at or after it, sent as given.
 
     Returns:
         Every order, in Robinhood's order; ``[]`` for none.
 
     Raises:
+        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         RequestFailedError: A page's request failed; no partial list is returned.
         UnreadableFieldError: An order holds a field the model can't read.
     """
     params: dict[str, str] = {}
     if account_number is not None:
-        params["account_numbers"] = account_number
+        params["account_numbers"] = check_account_number(account_number)
     if start_date is not None:
         params["updated_at[gte]"] = start_date
     items = yield from paginate(state, ORDERS_URL, params=params or None)

@@ -223,6 +223,23 @@ def test_the_filters_are_sent_as_given_and_nothing_else(
     assert requests(http)[1:] == LIST_REQUESTS[1:]
 
 
+BAD_ACCOUNT_NUMBERS = [
+    pytest.param("", ValueError, id="empty"),
+    pytest.param("\u00c41234567", ValueError, id="non-ascii"),
+    pytest.param(12345678, TypeError, id="non-str"),
+]
+
+
+@pytest.mark.parametrize(("account_number", "error"), BAD_ACCOUNT_NUMBERS)
+def test_a_bad_account_number_is_refused_before_any_request(
+    client: Client, http: HttpMock, account_number: object, error: type[Exception]
+):
+    with pytest.raises(error, match=r"^account_number must be"):
+        client.get_all_stock_orders(account_number=account_number)  # pyright: ignore[reportArgumentType]
+
+    assert requests(http) == []
+
+
 def test_completed_orders_give_what_the_export_needs_with_no_further_request(
     client: Client, http: HttpMock
 ):

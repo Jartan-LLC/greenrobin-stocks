@@ -108,6 +108,24 @@ def test_an_account_number_is_sent_as_the_account_filter(client: Client, http: H
     assert requests(http) == [bounded_read(query)]
 
 
+BAD_ACCOUNT_NUMBERS = [
+    pytest.param("", ValueError, id="empty"),
+    pytest.param("\u00c41234567", ValueError, id="non-ascii"),
+    pytest.param(12345678, TypeError, id="non-str"),
+]
+
+
+@pytest.mark.parametrize("name", WINDOW_METHODS)
+@pytest.mark.parametrize(("account_number", "error"), BAD_ACCOUNT_NUMBERS)
+def test_a_bad_account_number_is_refused_before_any_request(
+    client: Client, http: HttpMock, name: str, account_number: object, error: type[Exception]
+):
+    with pytest.raises(error, match=r"^account_number must be"):
+        getattr(client, name)(account_number=account_number)
+
+    assert requests(http) == []
+
+
 # Nothing remembered
 
 

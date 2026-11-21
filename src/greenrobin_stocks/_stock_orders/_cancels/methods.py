@@ -42,6 +42,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -101,6 +103,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             IncompleteResponseError: An open order has no ``id``; nothing is cancelled.
             RequestFailedError: The read or a cancel failed; no later cancel is sent. Its
                 kind, such as ``RequestRefusedError`` for an error status, says how.
@@ -140,6 +144,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -201,6 +207,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             IncompleteResponseError: An open order has no ``id``; nothing is cancelled.
             RequestFailedError: The read or a cancel failed; no later cancel is sent. Its
                 kind, such as ``RequestRefusedError`` for an error status, says how.

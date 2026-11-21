@@ -36,6 +36,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status,
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or
@@ -124,6 +126,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
+            TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status,
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or

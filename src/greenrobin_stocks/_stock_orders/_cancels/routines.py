@@ -23,13 +23,14 @@ def open_orders(state: ClientState, account_number: str | None) -> Routine[list[
 
     Args:
         state: The client's state; its clock gives the window's start.
-        account_number: Only this account's orders, sent as given; every account's when
-            ``None``.
+        account_number: Only this account's orders; every account's when ``None``.
 
     Returns:
         The orders whose ``cancel`` is set, in the order read; ``[]`` for none.
 
     Raises:
+        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         RequestFailedError: A page's request failed; no partial list is returned.
         UnreadableFieldError: An order holds a field the model can't read.
     """
@@ -76,6 +77,8 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
         The open orders, as read before cancelling.
 
     Raises:
+        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         IncompleteResponseError: An open order has no ``id``; nothing is cancelled.
         RequestFailedError: The read, or a cancel, failed; no later cancel is sent.
         UnreadableFieldError: An order or a cancel's answer holds a value the model can't
