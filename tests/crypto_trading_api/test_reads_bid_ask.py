@@ -14,8 +14,8 @@ import pytest
 from greenrobin_stocks import (
     Client,
     CryptoApiBidAsk,
-    IncompleteResponseError,
     RequestRefusedError,
+    UnexpectedResponseError,
     UnknownSymbol,
     UnreadableFieldError,
 )
@@ -120,34 +120,49 @@ def test_a_bad_symbol_raises_before_anything_is_sent(
 
 
 @pytest.mark.parametrize(
-    ("results", "subject"),
+    ("results", "detail"),
     [
-        pytest.param([quote("BTC-USD"), quote("ETH-USD")], None, id="not-asked"),
-        pytest.param([quote("BTC-USD"), quote("BTC-USD")], "BTC-USD", id="twice"),
-        pytest.param([quote("BTC-USD", symbol=None)], None, id="no-symbol"),
+        pytest.param(
+            [quote("BTC-USD"), quote("ETH-USD")],
+            "a result's symbol matches no symbol sent",
+            id="not-asked",
+        ),
+        pytest.param(
+            [quote("BTC-USD"), quote("BTC-USD")], "two results have the same symbol", id="twice"
+        ),
+        pytest.param(
+            [quote("BTC-USD", symbol=None)],
+            "a result's symbol matches no symbol sent",
+            id="no-symbol",
+        ),
+        pytest.param(["synthetic"], "a result isn't an object", id="not-an-object"),
     ],
 )
-def test_a_result_that_doesnt_fit_raises_incomplete_response(
-    client: Client, http: HttpMock, results: list[Any], subject: str | None
+def test_a_result_that_doesnt_fit_raises_unexpected_response(
+    client: Client, http: HttpMock, results: list[Any], detail: str
 ):
     http.get(BID_ASK, query={"symbol": "BTC-USD"}, json={"results": results})
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError) as raised:
         keyed(client).get_crypto_api_best_bid_ask("BTC-USD")
 
-    assert (raised.value.field, raised.value.subject) == ("symbol", subject)
+    assert str(raised.value).endswith(f": {detail}")
+    assert raised.value.status is None
+    assert raised.value.body == {"results": results}
+    assert raised.value.url == f"{OFFICIAL_HOST}/api/{{id}}/crypto/marketdata/best_bid_ask/"
 
 
 @pytest.mark.parametrize("answer", [{}, {"results": None}, ["synthetic"]])
-def test_an_answer_without_a_results_list_raises_incomplete_response(
+def test_an_answer_without_a_results_list_raises_unexpected_response(
     client: Client, http: HttpMock, answer: object
 ):
     http.get(BID_ASK, query={"symbol": "BTC-USD"}, json=answer)
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError) as raised:
         keyed(client).get_crypto_api_best_bid_ask("BTC-USD")
 
-    assert (raised.value.field, raised.value.subject) == ("results", None)
+    assert str(raised.value).endswith(": no results list")
+    assert (raised.value.status, raised.value.body) == (None, answer)
 
 
 def test_a_timestamp_without_a_zone_names_the_field(client: Client, http: HttpMock):

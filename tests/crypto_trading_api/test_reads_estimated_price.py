@@ -5,7 +5,7 @@ keys check. The answer must hold exactly one estimate for the symbol, side and q
 sent; a quantity answered as a JSON number matches at the float's precision. Robinhood
 documents no answer form for an unknown symbol, so no answer is mapped to
 ``UnknownSymbolError``: Robinhood's refusal raises as the request path raises it, and an
-answer without the entry raises ``IncompleteResponseError``.
+answer without the entry raises ``UnexpectedResponseError``.
 """
 
 import json
@@ -20,6 +20,7 @@ from greenrobin_stocks import (
     CryptoApiKeysMissingError,
     IncompleteResponseError,
     RequestRefusedError,
+    UnexpectedResponseError,
 )
 from greenrobin_stocks._crypto_trading_api.reads import ESTIMATED_PRICE_PATH
 from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
@@ -192,13 +193,14 @@ def test_the_arguments_are_checked_in_order_before_the_keys(
     assert http.calls == []
 
 
-def test_an_answer_without_the_entry_raises_naming_the_symbol(client: Client, http: HttpMock):
+def test_an_answer_without_the_entry_raises_unexpected_response(client: Client, http: HttpMock):
     answers(http, "1", [])
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError) as raised:
         keyed(client).get_crypto_api_estimated_price("BTC-USD", "1", "ask")
 
-    assert (raised.value.field, raised.value.subject) == ("results", "BTC-USD")
+    assert str(raised.value).endswith(": not exactly one estimate")
+    assert (raised.value.status, raised.value.body) == (None, {"results": []})
 
 
 def test_a_refusal_of_an_unknown_symbol_raises_as_the_request_path_does(
@@ -216,37 +218,50 @@ def test_a_refusal_of_an_unknown_symbol_raises_as_the_request_path_does(
 
 
 @pytest.mark.parametrize(
-    "results",
+    ("results", "detail"),
     [
-        pytest.param([estimate("1"), estimate("1")], id="two"),
-        pytest.param([estimate("1", name="ETH-USD")], id="another-symbol"),
-        pytest.param([estimate("1", side="bid")], id="another-side"),
-        pytest.param([estimate("1.0001")], id="another-quantity"),
-        pytest.param([estimate(1.0001)], id="another-json-number-quantity"),
-        pytest.param([estimate(None)], id="no-quantity"),
+        pytest.param([estimate("1"), estimate("1")], "not exactly one estimate", id="two"),
+        pytest.param([estimate("1", name="ETH-USD")], "isn't for the symbol", id="another-symbol"),
+        pytest.param([estimate("1", side="bid")], "isn't for the symbol", id="another-side"),
+        pytest.param([estimate("1.0001")], "isn't for the symbol", id="another-quantity"),
+        pytest.param([estimate(1.0001)], "isn't for the symbol", id="another-json-number-quantity"),
     ],
 )
-def test_an_answer_that_isnt_the_estimate_asked_raises_incomplete_response(
-    client: Client, http: HttpMock, results: list[Any]
+def test_an_answer_that_isnt_the_estimate_asked_raises_unexpected_response(
+    client: Client, http: HttpMock, results: list[Any], detail: str
 ):
     answers(http, "1", results)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        keyed(client).get_crypto_api_estimated_price("BTC-USD", "1", "ask")
+
+    assert detail in str(raised.value)
+    assert (raised.value.status, raised.value.body) == (None, {"results": results})
+
+
+@pytest.mark.parametrize("field", ["symbol", "side", "quantity"])
+def test_an_estimate_without_a_field_it_is_matched_by_raises_incomplete_response(
+    client: Client, http: HttpMock, field: str
+):
+    answers(http, "1", [{**estimate("1"), field: None}])
 
     with pytest.raises(IncompleteResponseError) as raised:
         keyed(client).get_crypto_api_estimated_price("BTC-USD", "1", "ask")
 
-    assert (raised.value.field, raised.value.subject) == ("results", "BTC-USD")
+    assert (raised.value.field, raised.value.subject) == (field, "BTC-USD")
 
 
 @pytest.mark.parametrize("answer", [{}, {"results": {}}, ["synthetic"]])
-def test_an_answer_without_a_results_list_raises_naming_the_symbol(
+def test_an_answer_without_a_results_list_raises_unexpected_response(
     client: Client, http: HttpMock, answer: object
 ):
     http.get(ESTIMATE, json=answer)
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError) as raised:
         keyed(client).get_crypto_api_estimated_price("BTC-USD", "1", "ask")
 
-    assert (raised.value.field, raised.value.subject) == ("results", "BTC-USD")
+    assert str(raised.value).endswith(": no results list")
+    assert (raised.value.status, raised.value.body) == (None, answer)
 
 
 # A JSON-number quantity matches at the float's precision
@@ -277,5 +292,5 @@ def test_a_quantity_that_differs_within_float_precision_doesnt_match(
 ):
     raw_answer(http, "0.123456789013")
 
-    with pytest.raises(IncompleteResponseError):
+    with pytest.raises(UnexpectedResponseError):
         keyed(client).get_crypto_api_estimated_price("BTC-USD", Decimal("0.123456789012"), "ask")

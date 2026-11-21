@@ -12,7 +12,6 @@ import pytest
 from greenrobin_stocks import (
     Client,
     CryptoApiTradingPair,
-    IncompleteResponseError,
     RequestFailedError,
     UnexpectedResponseError,
     UnknownSymbol,
@@ -261,29 +260,45 @@ def test_a_bad_symbol_raises_before_anything_is_sent(
 
 
 @pytest.mark.parametrize(
-    ("results", "subject"),
+    ("results", "detail"),
     [
-        pytest.param([pair("BTC-USD"), pair("ETH-USD")], None, id="not-asked"),
-        pytest.param([pair("BTC-USD"), pair("BTC-USD")], "BTC-USD", id="twice"),
-        pytest.param([pair("BTC-USD", symbol=None)], None, id="no-symbol"),
-        pytest.param([pair("BTC-USD", symbol="")], None, id="empty-symbol"),
-        pytest.param(["synthetic"], None, id="not-an-object"),
+        pytest.param(
+            [pair("BTC-USD"), pair("ETH-USD")],
+            "a result's symbol matches no symbol sent",
+            id="not-asked",
+        ),
+        pytest.param(
+            [pair("BTC-USD"), pair("BTC-USD")], "two results have the same symbol", id="twice"
+        ),
+        pytest.param(
+            [pair("BTC-USD", symbol=None)],
+            "a result's symbol matches no symbol sent",
+            id="no-symbol",
+        ),
+        pytest.param(
+            [pair("BTC-USD", symbol="")],
+            "a result's symbol matches no symbol sent",
+            id="empty-symbol",
+        ),
+        pytest.param(["synthetic"], "a result isn't an object", id="not-an-object"),
     ],
 )
-def test_a_result_that_doesnt_fit_raises_incomplete_response(
-    client: Client, http: HttpMock, results: list[Any], subject: str | None
+def test_a_result_that_doesnt_fit_raises_unexpected_response(
+    client: Client, http: HttpMock, results: list[Any], detail: str
 ):
     http.get(PAIRS, query={"symbol": "BTC-USD"}, json=page(results))
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError) as raised:
         keyed(client).get_crypto_api_trading_pairs_by_symbols("BTC-USD")
 
-    assert (raised.value.field, raised.value.subject) == ("symbol", subject)
+    assert str(raised.value).endswith(f": {detail}")
+    assert (raised.value.status, raised.value.body) == (None, results)
+    assert raised.value.url == f"{OFFICIAL_HOST}/api/{{id}}/crypto/trading/trading_pairs/"
 
 
-def test_a_duplicate_across_pages_raises_incomplete_response(client: Client, http: HttpMock):
+def test_a_duplicate_across_pages_raises_unexpected_response(client: Client, http: HttpMock):
     http.get(PAIRS, query={"symbol": "BTC-USD"}, json=page([pair("BTC-USD")], PAGE_2))
     http.get(PAGE_2, json=page([pair("BTC-USD")]))
 
-    with pytest.raises(IncompleteResponseError, match="'BTC-USD'"):
+    with pytest.raises(UnexpectedResponseError, match=r"two results have the same symbol$"):
         keyed(client).get_crypto_api_trading_pairs_by_symbols("BTC-USD")

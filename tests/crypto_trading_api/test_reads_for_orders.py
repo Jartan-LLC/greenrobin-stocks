@@ -16,8 +16,8 @@ from greenrobin_stocks import (
     CryptoApiKeysMissingError,
     CryptoApiKeysRefusedError,
     CryptoApiTradingPair,
-    IncompleteResponseError,
     RequestFailedError,
+    UnexpectedResponseError,
     UnknownSymbol,
     _crypto_trading_api,
 )
@@ -103,7 +103,7 @@ def test_no_symbols_give_an_empty_list_and_send_nothing(client: Client, http: Ht
 def test_a_result_for_a_symbol_not_asked_raises(client: Client, http: HttpMock):
     http.get(PAIRS, json=page([pair("ETH-USD")]))
 
-    with pytest.raises(IncompleteResponseError):
+    with pytest.raises(UnexpectedResponseError):
         pairs_for(keyed(client), ("BTC-USD",))
 
 

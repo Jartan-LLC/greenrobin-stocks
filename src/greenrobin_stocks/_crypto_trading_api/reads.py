@@ -5,7 +5,9 @@ Every read sends only signed GETs to the v1 endpoints, through ``signed_request`
 endpoints or the session's request path. A paginated read follows every ``next`` link and
 returns every page's results, or raises. Several symbols go in the path's query, the
 ``symbol`` key repeated once per symbol, and come back matched by their ``symbol`` field,
-in the order asked, an unknown one marked ``UnknownSymbol`` in its place.
+in the order asked, an unknown one marked ``UnknownSymbol`` in its place. An answer of
+another shape than the read asked for raises ``UnexpectedResponseError`` with no status; a
+field missing from an answer of the right shape raises ``IncompleteResponseError``.
 
 ``trading_pairs_for_symbols``, the read the orders build on, is in no ``__all__``.
 """
@@ -24,7 +26,11 @@ from greenrobin_stocks._crypto_trading_api.read_models import (
     CryptoApiHolding,
     CryptoApiTradingPair,
 )
-from greenrobin_stocks._crypto_trading_api.signed import signed_pages, signed_request
+from greenrobin_stocks._crypto_trading_api.signed import (
+    OFFICIAL_HOST,
+    signed_pages,
+    signed_request,
+)
 from greenrobin_stocks._market_data import (
     IncompleteResponseError,
     Symbols,
@@ -34,7 +40,7 @@ from greenrobin_stocks._market_data import (
 )
 from greenrobin_stocks._models.base import Model, build
 from greenrobin_stocks._models.numeric_input import plain_decimal
-from greenrobin_stocks._request import JSONValue
+from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
 
 _M = TypeVar("_M", bound=Model)
 
@@ -52,33 +58,43 @@ def _symbols_query(symbols: Iterable[str]) -> str:
     return urlencode([("symbol", symbol) for symbol in symbols])
 
 
-def _results(answer: JSONValue | None, *, subject: str | None = None) -> list[JSONValue]:
+def _unexpected(path: str, body: object, detail: str) -> UnexpectedResponseError:
+    return UnexpectedResponseError(method="GET", url=OFFICIAL_HOST + path, body=body, detail=detail)
+
+
+def _results(answer: JSONValue | None, path: str) -> list[JSONValue]:
+    """Return the answer's ``results`` list.
+
+    Raises:
+        UnexpectedResponseError: The answer isn't an object with a ``results`` list.
+    """
     results = answer.get("results") if isinstance(answer, dict) else None
     if not isinstance(results, list):
-        raise IncompleteResponseError("results", subject=subject)
+        raise _unexpected(path, answer, "no results list")
     return results
 
 
 def _by_symbol(
-    symbols: Sequence[str], items: Iterable[JSONValue], model: type[_M]
+    symbols: Sequence[str], items: Sequence[JSONValue], model: type[_M], *, path: str, body: object
 ) -> list[_M | UnknownSymbol]:
     """Match each result to the symbol its ``symbol`` field names, never by position.
 
     Raises:
-        IncompleteResponseError: A result names no symbol, a symbol not asked, or a symbol
-            another result already answered.
+        UnexpectedResponseError: A result isn't an object, names no symbol or a symbol not
+            asked, or names a symbol another result already answered; the error's
+            ``body`` is ``body``.
     """
     asked = set(symbols)
     found: dict[str, _M] = {}
     for item in items:
-        symbol = item.get("symbol") if isinstance(item, dict) else None
-        if not isinstance(symbol, str) or not symbol:
-            raise IncompleteResponseError("symbol")
-        if symbol not in asked:
-            # The unasked symbol is a value from the answer, so the error names none.
-            raise IncompleteResponseError("symbol")
+        if not isinstance(item, dict):
+            raise _unexpected(path, body, "a result isn't an object")
+        symbol = item.get("symbol")
+        # The detail is fixed: a symbol not asked is a value from the answer.
+        if not isinstance(symbol, str) or symbol not in asked:
+            raise _unexpected(path, body, "a result's symbol matches no symbol sent")
         if symbol in found:
-            raise IncompleteResponseError("symbol", subject=symbol)
+            raise _unexpected(path, body, "two results have the same symbol")
         found[symbol] = build(model, item)
     return [found[symbol] if symbol in found else UnknownSymbol(symbol) for symbol in symbols]
 
@@ -97,20 +113,20 @@ def trading_pairs_for_symbols(
         leaves it out. ``[]``, with nothing sent, for no symbols.
 
     Raises:
-        IncompleteResponseError: A result names no symbol, one not asked, or one twice.
         UnreadableFieldError: A pair holds a value its model can't read.
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered a page 401.
         RequestRefusedError: Robinhood refused a page with another status.
         UnexpectedResponseError: A page isn't an object with a ``results`` list, or its
-            ``next`` link leaves the official host.
+            ``next`` link leaves the official host; or a result isn't an object, or names
+            no symbol, one not asked, or one twice.
         RequestTimeoutError: A page got no answer in time.
         ConnectionFailedError: A page couldn't reach Robinhood.
     """
     if not symbols:
         return []
     items = yield from signed_pages(state, f"{TRADING_PAIRS_PATH}?{_symbols_query(symbols)}")
-    return _by_symbol(symbols, items, CryptoApiTradingPair)
+    return _by_symbol(symbols, items, CryptoApiTradingPair, path=TRADING_PAIRS_PATH, body=items)
 
 
 def read_account(state: ClientState) -> Routine[CryptoApiAccount]:
@@ -162,7 +178,8 @@ def _best_bid_ask(
     answer = yield from signed_request(
         state, "GET", f"{BEST_BID_ASK_PATH}?{_symbols_query(symbols)}"
     )
-    return _by_symbol(symbols, _results(answer), CryptoApiBidAsk)
+    results = _results(answer, BEST_BID_ASK_PATH)
+    return _by_symbol(symbols, results, CryptoApiBidAsk, path=BEST_BID_ASK_PATH, body=answer)
 
 
 def _same_quantity(estimate: CryptoApiEstimatedPrice, quantity: Decimal) -> bool:
@@ -187,16 +204,23 @@ def _estimated_price(
         ]
     )
     answer = yield from signed_request(state, "GET", f"{ESTIMATED_PRICE_PATH}?{query}")
-    results = _results(answer, subject=checked_symbol)
+    results = _results(answer, ESTIMATED_PRICE_PATH)
     if len(results) != 1:
-        raise IncompleteResponseError("results", subject=checked_symbol)
+        raise _unexpected(ESTIMATED_PRICE_PATH, answer, "not exactly one estimate")
     estimate = build(CryptoApiEstimatedPrice, results[0])
+    for field in ("symbol", "side", "quantity"):
+        if getattr(estimate, field) is None:
+            raise IncompleteResponseError(field, subject=checked_symbol)
     if (
         estimate.symbol != checked_symbol
         or estimate.side != checked_side
         or not _same_quantity(estimate, checked_quantity)
     ):
-        raise IncompleteResponseError("results", subject=checked_symbol)
+        raise _unexpected(
+            ESTIMATED_PRICE_PATH,
+            answer,
+            "the estimate isn't for the symbol, side and quantity sent",
+        )
     return estimate
 
 
@@ -261,12 +285,12 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``input_symbols`` or one of its items isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming; nothing is sent.
-            IncompleteResponseError: A result names no symbol, one not asked, or one twice.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host.
+                ``next`` link leaves the official host; or a result isn't an object, or
+                names no symbol, one not asked, or one twice.
             UnreadableFieldError: A pair holds a value its model can't read.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.
@@ -311,12 +335,12 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``input_symbols`` or one of its items isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming; nothing is sent.
-            IncompleteResponseError: The answer has no ``results`` list, or a result names
-                no symbol, one not asked, or one twice.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request with another status.
-            UnexpectedResponseError: The answer isn't JSON.
+            UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or a
+                result isn't an object, or names no symbol, one not asked, or one twice;
+                ``status`` is ``None`` unless the answer isn't JSON.
             UnreadableFieldError: A result holds a value its model can't read.
             RequestTimeoutError: No answer came in time.
             ConnectionFailedError: The request couldn't reach Robinhood.
@@ -347,13 +371,16 @@ class SyncMethods(SyncCore):
             ValueError: ``symbol`` is empty after trimming, ``quantity`` isn't a finite
                 decimal number greater than zero, or ``side`` is neither ``"bid"`` nor
                 ``"ask"``; nothing is sent.
-            IncompleteResponseError: The answer doesn't hold exactly one estimate for the
-                symbol, side and quantity sent, a symbol Robinhood leaves out included.
+            IncompleteResponseError: The estimate has no ``symbol``, ``side`` or
+                ``quantity``.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request with another status, an
                 unknown symbol it refuses included.
-            UnexpectedResponseError: The answer isn't JSON.
+            UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or
+                doesn't hold exactly one estimate for the symbol, side and quantity sent, a
+                symbol Robinhood leaves out included; ``status`` is ``None`` unless the answer
+                isn't JSON.
             UnreadableFieldError: The estimate holds a value its model can't read.
             RequestTimeoutError: No answer came in time.
             ConnectionFailedError: The request couldn't reach Robinhood.
@@ -408,9 +435,10 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``input_symbols`` or one of its items isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming; nothing is sent.
-            IncompleteResponseError: A result names no symbol, one not asked, or one twice.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            UnexpectedResponseError: A page is unusable, or a result names no symbol, one not
+                asked, or one twice.
         """
         return await self._run(_trading_pairs_by_symbols(self._state, input_symbols))
 
@@ -444,9 +472,9 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``input_symbols`` or one of its items isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming; nothing is sent.
-            IncompleteResponseError: The answer doesn't fit the symbols sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            UnexpectedResponseError: The answer doesn't fit the symbols sent.
         """
         return await self._run(_best_bid_ask(self._state, input_symbols))
 
@@ -469,9 +497,11 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
             ValueError: An argument has a value it can't take; nothing is sent.
-            IncompleteResponseError: The answer doesn't hold exactly one estimate for the
-                symbol, side and quantity sent.
+            IncompleteResponseError: The estimate has no ``symbol``, ``side`` or
+                ``quantity``.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
+            UnexpectedResponseError: The answer doesn't hold exactly one estimate for the
+                symbol, side and quantity sent.
         """
         return await self._run(_estimated_price(self._state, symbol, quantity, side))

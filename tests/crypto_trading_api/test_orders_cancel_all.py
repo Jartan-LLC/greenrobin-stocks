@@ -15,6 +15,7 @@ from greenrobin_stocks import (
     Client,
     ConnectionFailedError,
     CryptoApiOrder,
+    IncompleteResponseError,
     RequestRefusedError,
     RequestTimeoutError,
     UnexpectedResponseError,
@@ -210,8 +211,6 @@ def test_cancel_all_does_not_read_a_cancels_answer(client: Client, http: HttpMoc
 @pytest.mark.parametrize(
     "unusable",
     [
-        pytest.param({"id": None}, id="null"),
-        pytest.param({"id": ""}, id="empty"),
         pytest.param({"id": "a/b"}, id="slash"),
         pytest.param({"id": ".."}, id="dot-dot"),
     ],
@@ -224,18 +223,30 @@ def test_cancel_all_refuses_an_unusable_id_before_any_cancel(
     with pytest.raises(UnexpectedResponseError) as raised:
         keyed(client).cancel_all_crypto_api_orders()
 
-    assert str(raised.value).endswith(": open order's id field is absent or unusable")
+    assert str(raised.value).endswith(": open order's id can't name an order")
     assert raised.value.method == "GET"
     assert raised.value.url == "https://trading.robinhood.com/api/{id}/crypto/trading/orders/"
+    assert raised.value.status is None
+    assert raised.value.body == order(**unusable)
     assert methods_sent(http) == [("GET", ORDERS)]
 
 
-def test_cancel_all_refuses_an_absent_id_before_any_cancel(client: Client, http: HttpMock):
-    without_id = {key: value for key, value in order().items() if key != "id"}
+@pytest.mark.parametrize(
+    "without_id",
+    [
+        pytest.param({key: value for key, value in order().items() if key != "id"}, id="absent"),
+        pytest.param(order(id=None), id="null"),
+        pytest.param(order(id=""), id="empty"),
+    ],
+)
+def test_cancel_all_refuses_an_order_with_no_id_before_any_cancel(
+    client: Client, http: HttpMock, without_id: dict[str, Any]
+):
     http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="A"), without_id]))
 
-    with pytest.raises(UnexpectedResponseError) as raised:
+    with pytest.raises(IncompleteResponseError) as raised:
         keyed(client).cancel_all_crypto_api_orders()
 
-    assert raised.value.body == without_id
+    assert raised.value.field == "id"
+    assert raised.value.subject == ORDERS_URL
     assert methods_sent(http) == [("GET", ORDERS)]

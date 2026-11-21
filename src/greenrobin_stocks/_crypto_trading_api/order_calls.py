@@ -30,7 +30,12 @@ from greenrobin_stocks._crypto_trading_api.order_models import CryptoApiOrder
 from greenrobin_stocks._crypto_trading_api.read_models import CryptoApiTradingPair
 from greenrobin_stocks._crypto_trading_api.reads import trading_pairs_for_symbols
 from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, signed_pages, signed_request
-from greenrobin_stocks._market_data import UnknownSymbol, UnknownSymbolError, normalize_symbol
+from greenrobin_stocks._market_data import (
+    IncompleteResponseError,
+    UnknownSymbol,
+    UnknownSymbolError,
+    normalize_symbol,
+)
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._request import (
@@ -350,14 +355,17 @@ def _open_order_id(order: CryptoApiOrder) -> str:
     """Return the id an open order is cancelled by.
 
     Raises:
-        UnexpectedResponseError: The order's ``id`` is absent, or can't name an order.
+        IncompleteResponseError: The order has no ``id``.
+        UnexpectedResponseError: The order's ``id`` can't name an order.
     """
-    if order.id is None or not _is_usable_order_id(order.id):
+    if order.id is None:
+        raise IncompleteResponseError("id", subject=OFFICIAL_HOST + ORDERS_PATH)
+    if not _is_usable_order_id(order.id):
         raise UnexpectedResponseError(
             method="GET",
             url=OFFICIAL_HOST + ORDERS_PATH,
             body=order.raw,
-            detail="open order's id field is absent or unusable",
+            detail="open order's id can't name an order",
         )
     return order.id
 
@@ -776,9 +784,10 @@ class SyncMethods(SyncCore):
             with no cancel sent, when none is open.
 
         Raises:
-            UnexpectedResponseError: An open order's ``id`` field is absent or can't name an
-                order, and no cancel is sent; or a page isn't an object with a ``results``
-                list, or its ``next`` link leaves the official host.
+            IncompleteResponseError: An open order has no ``id``; no cancel is sent.
+            UnexpectedResponseError: An open order's ``id`` can't name an order, and no
+                cancel is sent; or a page isn't an object with a ``results`` list, or its
+                ``next`` link leaves the official host.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401) on
                 the read; no cancel is sent.
@@ -1106,8 +1115,9 @@ class AsyncMethods(AsyncCore):
             The open orders as read before cancelling, when every cancel succeeded.
 
         Raises:
-            UnexpectedResponseError: An open order's ``id`` field is absent or unusable, and
-                no cancel is sent; or a page of the read is unusable.
+            IncompleteResponseError: An open order has no ``id``; no cancel is sent.
+            UnexpectedResponseError: An open order's ``id`` can't name an order, and no
+                cancel is sent; or a page of the read is unusable.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401) on
                 the read.
