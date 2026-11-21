@@ -536,18 +536,17 @@ rh.load_crypto_api_keys()
 ```
 
 `save_crypto_api_keys` writes `<session_path>/robinhood<session_name>.crypto-api-keys.json`,
-beside the session file, so by default `~/.tokens/robinhood.crypto-api-keys.json`; pass `path=`
-to save or load another file. The file holds the private key, which lets anyone who reads it
+beside the session file, so by default `robinhood.crypto-api-keys.json` in `~/.tokens`; pass
+`path=` to save or load another file. The file holds the private key, which lets anyone who reads it
 trade crypto on your account. Never share it, never copy it into a repository, and never commit
 it: add `*.crypto-api-keys.json` to your `.gitignore`. It is written as the session file is,
 mode `0600` after every write (see [The session file](#the-session-file)). Loading doesn't check
 its mode, so make a copied or restored file private yourself.
 
 A client holds its keys alone; no other client sees them. A `crypto_api` call on a client with no
-keys raises [`CryptoApiKeysMissingError`](project:#greenrobin_stocks.CryptoApiKeysMissingError)
-and sends nothing. When Robinhood refuses the keys, for a key it doesn't know, a disabled one or
-a machine clock that is off, the call raises
-[`CryptoApiKeysRefusedError`](project:#greenrobin_stocks.CryptoApiKeysRefusedError).
+keys raises `CryptoApiKeysMissingError` and sends nothing. When Robinhood refuses the keys, for a
+key it doesn't know, a disabled one or a machine clock that is off, the call raises
+`CryptoApiKeysRefusedError`; [Error handling](project:error-handling.md) describes both.
 
 These calls are not yet proven against Robinhood;
 [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says what is unchecked.
