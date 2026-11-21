@@ -5,8 +5,12 @@ constructors by export name. A change breaks when an existing caller could fail 
 Allowed: a new export, model class or client method; a new parameter with a default that is
 keyword-only, or positional placed after every positional parameter the release has that is
 still positional; a default added to a required parameter; a keyword-only parameter made
-positional-or-keyword, placed the same way. Annotations, the order of keyword-only parameters
-and the coroutine flag are never compared. Every other difference breaks.
+positional-or-keyword, placed the same way. Annotations and the order of keyword-only
+parameters are never compared, nor the coroutine flag: a method turned ``async`` is a behaviour
+change, left to the clients' tests. Every other difference breaks, a positional-only
+parameter made positional-or-keyword included. That one breaks a caller only when the
+callable also takes ``**kwargs`` and the caller passes that name as a keyword; the rule reports
+it either way.
 """
 
 from collections.abc import Iterator

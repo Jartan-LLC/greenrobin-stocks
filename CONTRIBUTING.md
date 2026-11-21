@@ -31,8 +31,9 @@ make check
 ```
 
 Runs CI's lint, typecheck, test, build and docs checks: the pre-commit hooks, pyright,
-the unit suite, `uv build`, `twine check` and the Sphinx build of `docs/` (`make docs`,
-which builds the site into `docs/_build/html`).
+the unit suite, the check of public signatures against the last release tag, two builds
+compared byte for byte, `twine check` and the Sphinx build of `docs/` (`make docs`, which
+builds the site into `docs/_build/html`).
 It also runs the dependency audit, which is advisory. `make test` fails when the unit
 suite's total coverage is below the floor, `COVERAGE_FLOOR` in the `Makefile`.
 

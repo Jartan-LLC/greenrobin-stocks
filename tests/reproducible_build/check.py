@@ -11,8 +11,8 @@ from the first with every time shifted two days. It builds the first copy with
 fresh output directory, with the environment as inherited. When both builds hold the same
 one wheel and one sdist, byte for byte, it copies the first build's pair into ``dist/`` for
 ``twine check`` and exits 0. Otherwise it names every difference, or the step that failed,
-on stderr, writes nothing to ``dist/`` and exits 1. Importing this module only defines
-names.
+on stderr and exits 1; only a failure while copying into ``dist/`` can leave a file of this
+run there. Importing this module only defines names.
 """
 
 import contextlib
