@@ -24,8 +24,9 @@ construction hook registers), ``keyfile`` (the private key file beside the sessi
 holdings, best bid and ask and estimated prices), ``order_models`` (the order and its
 configuration and fills), ``order_errors`` (the unusable-pair error, and the exceptions
 raised once an order's POST has gone out) and ``order_calls`` (the order mixins: placing,
-listing, reading and cancelling orders). ``SyncMethods`` and ``AsyncMethods`` here derive from the ``methods``, ``reads``
-and ``order_calls`` mixins in that order; at import, a member two define fails naming it.
+listing, reading and cancelling orders). ``SyncMethods`` and ``AsyncMethods`` here derive
+from the ``methods``, ``reads`` and ``order_calls`` mixins in that order; at import, a member
+two define fails naming it.
 
 ``signed`` holds the routines the reads and orders send through, in no ``__all__``:
 ``OFFICIAL_HOST``, ``signed_request`` and ``signed_pages``, each refusing before any effect

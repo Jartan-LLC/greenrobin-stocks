@@ -366,12 +366,12 @@ class SyncMethods(SyncCore):
     ) -> CryptoApiOrder:
         """Place a market order for a quantity of a crypto pair through the official API.
 
-        Two requests are sent, in this order: the read of the pair, for its increments, then
-        one POST of the order. The order is sent once and never again: after a failure, look
-        for the exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before
-        placing the order again. An interrupted call raises no such exception:
-        ``CryptoApiOrderSentError`` says what to check then. Every value is sent as given, or
-        refused, and never rounded: ``quantity`` must be a whole multiple of the pair's ``asset_increment``.
+        Two requests are sent, in this order: the read of the pair, for its increments, then one
+        POST of the order. The order is sent once and never again: after a failure, look for the
+        exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before placing the order
+        again. An interrupted call raises no such exception: ``CryptoApiOrderSentError`` says what
+        to check then. Every value is sent as given, or refused, and never rounded: ``quantity``
+        must be a whole multiple of the pair's ``asset_increment``.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
@@ -413,14 +413,14 @@ class SyncMethods(SyncCore):
     ) -> CryptoApiOrder:
         """Place a limit order for a crypto pair, by quantity or dollar amount, through the official API.
 
-        Two requests are sent, in this order: the read of the pair, for its increments, then
-        one POST of the order. The order is sent once and never again: after a failure, look
-        for the exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before
-        placing the order again. An interrupted call raises no such exception:
-        ``CryptoApiOrderSentError`` says what to check then. Every value is sent as given, or
-        refused, and never rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
-        a dollar amount and ``limit_price`` of its ``quote_increment``. The v1 endpoint this
-        sends to takes no time in force on a limit order.
+        Two requests are sent, in this order: the read of the pair, for its increments, then one
+        POST of the order. The order is sent once and never again: after a failure, look for the
+        exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before placing the order
+        again. An interrupted call raises no such exception: ``CryptoApiOrderSentError`` says what
+        to check then. Every value is sent as given, or refused, and never rounded: a quantity must
+        be a whole multiple of the pair's ``asset_increment``, and a dollar amount and
+        ``limit_price`` of its ``quote_increment``. The v1 endpoint this sends to takes no time in
+        force on a limit order.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
@@ -473,13 +473,13 @@ class SyncMethods(SyncCore):
     ) -> CryptoApiOrder:
         """Place a stop-loss order for a crypto pair, by quantity or dollar amount, through the official API.
 
-        Two requests are sent, in this order: the read of the pair, for its increments, then
-        one POST of the order. The order is sent once and never again: after a failure, look
-        for the exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before
-        placing the order again. An interrupted call raises no such exception:
-        ``CryptoApiOrderSentError`` says what to check then. Every value is sent as given, or
-        refused, and never rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
-        a dollar amount and ``stop_price`` of its ``quote_increment``.
+        Two requests are sent, in this order: the read of the pair, for its increments, then one
+        POST of the order. The order is sent once and never again: after a failure, look for the
+        exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before placing the order
+        again. An interrupted call raises no such exception: ``CryptoApiOrderSentError`` says what
+        to check then. Every value is sent as given, or refused, and never rounded: a quantity must
+        be a whole multiple of the pair's ``asset_increment``, and a dollar amount and
+        ``stop_price`` of its ``quote_increment``.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
@@ -535,13 +535,13 @@ class SyncMethods(SyncCore):
     ) -> CryptoApiOrder:
         """Place a stop-limit order for a crypto pair, by quantity or dollar amount, through the official API.
 
-        Two requests are sent, in this order: the read of the pair, for its increments, then
-        one POST of the order. The order is sent once and never again: after a failure, look
-        for the exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before
-        placing the order again. An interrupted call raises no such exception:
-        ``CryptoApiOrderSentError`` says what to check then. Every value is sent as given, or
-        refused, and never rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
-        a dollar amount, ``limit_price`` and ``stop_price`` of its ``quote_increment``.
+        Two requests are sent, in this order: the read of the pair, for its increments, then one
+        POST of the order. The order is sent once and never again: after a failure, look for the
+        exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before placing the order
+        again. An interrupted call raises no such exception: ``CryptoApiOrderSentError`` says what
+        to check then. Every value is sent as given, or refused, and never rounded: a quantity must
+        be a whole multiple of the pair's ``asset_increment``, and a dollar amount, ``limit_price``
+        and ``stop_price`` of its ``quote_increment``.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
