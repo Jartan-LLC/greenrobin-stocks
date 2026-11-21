@@ -13,6 +13,9 @@ from greenrobin_stocks._models.model import FieldKind, kind_field
 # ASCII digits only: Decimal alone also reads "1_000", " 5 " and non-ASCII digits.
 _NUMBER_PATTERN = re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?")
 
+# No real count comes near it; int() of a value like "1E+999999999" would build every digit.
+_COUNT_LIMIT = Decimal("1E+100")
+
 
 def _read_number(value: object) -> Decimal:
     if isinstance(value, Decimal):
@@ -38,6 +41,8 @@ def _read_number(value: object) -> Decimal:
 
 def _read_count(value: object) -> int:
     number = _read_number(value)
+    if number.copy_abs() >= _COUNT_LIMIT:
+        raise ValueError
     # int() and == are exact; % and quantize would raise under a small precision.
     count = int(number)
     if number != count:
@@ -81,8 +86,8 @@ def count_field() -> int | None:
 
     Reads what ``number_field`` reads, when its value is integral: ``"1234.000000"``,
     ``1234.0`` and ``Decimal("1234.00")`` all read ``1234``. A fractional part
-    (``"1234.5"``) or any value ``number_field`` refuses can't be read
-    (``expected a whole number``).
+    (``"1234.5"``), a count of more than 100 digits, or any value ``number_field`` refuses
+    can't be read (``expected a whole number``).
 
     Example:
         >>> from greenrobin_stocks._models.base import Model, build, count_field

@@ -192,6 +192,20 @@ def test_a_count_with_a_fractional_part_raises_naming_the_field(sent: object):
         build(SampleNumbers, {"volume": sent})
 
 
+@pytest.mark.parametrize(
+    "sent",
+    ["1E+999999999", Decimal("1E+999999999"), "-1E+100", 10**100],
+    ids=["str-huge-exponent", "decimal-huge-exponent", "str-101-digits", "int-101-digits"],
+)
+def test_a_count_of_more_than_100_digits_raises_without_building_it(sent: object):
+    with pytest.raises(UnreadableFieldError, match=expected_message("volume", "a whole number")):
+        build(SampleNumbers, {"volume": sent})
+
+
+def test_a_count_of_100_digits_reads():
+    assert build(SampleNumbers, {"volume": "9" * 100}).volume == 10**100 - 1
+
+
 # Missing, null and "" read None
 
 
