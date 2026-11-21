@@ -17,6 +17,10 @@ rounded, whatever the caller's decimal context.
   message names the argument and says how to pass the value instead.
 - A string that doesn't read as a finite number, or a non-finite ``Decimal``, raises the
   built-in ``ValueError`` naming the argument.
+- A number with more than 100 digits before or after the decimal point, when written
+  without an exponent, raises the built-in ``ValueError`` naming the argument:
+  :func:`plain_decimal` writes every digit, so ``"1E+999999999"`` would take a billion
+  characters.
 
 >>> check_number(Decimal("0.38"), "limit_price")
 Decimal('0.38')
@@ -59,6 +63,8 @@ _CONTEXT = Context(
     flags=[],
     traps=[InvalidOperation],
 )
+_MAX_DIGITS = 100
+_LIMIT = Decimal(f"1E+{_MAX_DIGITS}")
 
 
 def check_number(value: object, name: str) -> Decimal:
@@ -76,7 +82,8 @@ def check_number(value: object, name: str) -> Decimal:
         TypeError: ``value`` is a ``bool``, a ``float`` or any type other than
             ``Decimal``, ``str`` or an integral type.
         ValueError: ``value`` is a string that doesn't read as a finite decimal number,
-            or a non-finite ``Decimal``.
+            a non-finite ``Decimal``, or a number with more than 100 digits before or
+            after the decimal point.
 
     >>> check_number("1.50", "limit_price")
     Decimal('1.50')
@@ -86,7 +93,7 @@ def check_number(value: object, name: str) -> Decimal:
     ValueError: amount must be a finite decimal number, not 'abc'
     """
     if isinstance(value, Decimal | str):
-        return _read_exact(value, name)
+        return _check_size(_read_exact(value, name), name)
     if isinstance(value, bool) or not isinstance(value, numbers.Integral):
         raise _type_error(name, value)
     try:
@@ -96,7 +103,7 @@ def check_number(value: object, name: str) -> Decimal:
         # A registered type that can't give its ``int`` is refused like any other type.
         raise _type_error(name, value) from None
     with localcontext(_CONTEXT):
-        return Decimal(integer)
+        return _check_size(Decimal(integer), name)
 
 
 def plain_decimal(value: Decimal) -> str:
@@ -145,6 +152,17 @@ def _read_exact(value: Decimal | str, name: str) -> Decimal:
         if not result.is_finite():
             raise _value_error(name, value)
     return result
+
+
+def _check_size(number: Decimal, name: str) -> Decimal:
+    exponent = number.as_tuple().exponent
+    # A finite number's exponent is an int; the check only narrows the type.
+    places = -exponent if isinstance(exponent, int) else 0
+    if number.copy_abs() >= _LIMIT or places > _MAX_DIGITS:
+        # The value isn't shown: an int this long would fill the message.
+        msg = f"{name} must have at most {_MAX_DIGITS} digits on each side of the decimal point"
+        raise ValueError(msg)
+    return number
 
 
 def _value_error(name: str, value: Decimal | str) -> ValueError:

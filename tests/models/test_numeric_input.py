@@ -108,6 +108,16 @@ NON_FINITE = [
     pytest.param(Decimal("sNaN"), id="Decimal-sNaN"),
     pytest.param(Decimal("Infinity"), id="Decimal-Infinity"),
 ]
+TOO_LONG = [
+    pytest.param("1E+999999999", id="str-huge-exponent"),
+    pytest.param(Decimal("-1E+999999999"), id="Decimal-huge-exponent"),
+    pytest.param("1E-999999999", id="str-tiny-exponent"),
+    pytest.param("0E-101", id="zero-101-places"),
+    pytest.param(10**100, id="int-101-digits"),
+    pytest.param("0." + "0" * 100 + "1", id="str-101-places"),
+]
+# The longest each side may be: 100 digits before the decimal point, 100 after.
+LONGEST = ["9" * 100, "0." + "0" * 99 + "1", "0E+999999999"]
 # (checked input, plain string).
 PLAIN = [
     pytest.param(Decimal("1E+3"), "1000", id="1E+3"),
@@ -342,6 +352,25 @@ def test_value_error_is_builtin(value: object) -> None:
     assert type(info.value) is ValueError
     assert not isinstance(info.value, decimal.InvalidOperation)
     assert_not_chained(info.value)
+
+
+@pytest.mark.parametrize("value", TOO_LONG)
+def test_more_than_100_digits_on_a_side(value: object) -> None:
+    with pytest.raises(
+        ValueError,
+        match=r"^amount must have at most 100 digits on each side of the decimal point$",
+    ) as info:
+        check_number(value, "amount")
+
+    assert type(info.value) is ValueError
+    assert_not_chained(info.value)
+
+
+@pytest.mark.parametrize("value", LONGEST)
+def test_100_digits_on_a_side_accepted(value: str) -> None:
+    checked = check_number(value, "amount")
+
+    assert Decimal(plain_decimal(checked)) == checked
 
 
 # --- The contract, privacy and imports -----------------------------------------------
