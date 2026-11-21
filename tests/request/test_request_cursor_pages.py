@@ -1,4 +1,4 @@
-"""Paginated reads in cursor mode (R-69): each page's ``next`` sent back as a query parameter.
+"""Paginated reads in cursor mode: each page's ``next`` sent back as a query parameter.
 
 Every later page is requested at the first page's URL, with the first page's params and
 the cursor; no link is followed. A ``next`` that is not a non-empty string is refused

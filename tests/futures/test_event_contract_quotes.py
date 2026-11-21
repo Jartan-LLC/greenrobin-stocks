@@ -1,6 +1,6 @@
-"""Event-contract quotes (ST-001): one contract by id, and several by id in one request.
+"""Event-contract quotes: one contract by id, and several by id in one request.
 
-Payloads keep the finding's ``## Event contracts`` ``#### quote`` shape
+Payloads keep the shape of Robinhood's event-contract quote answer
 (``tests/futures/fixtures/event_contract_payloads.py``): items holding the quote under their
 own ``data`` key, or the quote itself. Every case runs on both clients.
 """
@@ -48,7 +48,7 @@ def register_quotes(http: HttpMock, ids: str, *items: Any) -> None:
     http.get(QUOTES_URL, query={"ids": ids}, json=quotes_answer(*items))
 
 
-# AC-001-3: a quote reads as a model; a price below $1 reads exactly
+# A quote reads as a model; a price below $1 reads exactly
 
 
 @pytest.mark.parametrize("wrapped", [True, False], ids=["under-data", "bare"])
@@ -66,7 +66,7 @@ def test_a_quote_by_id_reads_as_a_model(client: Client, http: HttpMock, wrapped:
     assert found.raw["synthetic_extra"] == "kept in raw"
     assert sent_requests(http) == [("GET", QUOTES_URL)]
     assert sent_query(http) == {"ids": CONTRACT_ID}
-    # The finding names the contract-protected header for futures only.
+    # Only futures requests are known to carry the contract-protected header.
     assert sent_header(http, "rh-contract-protected") == [None]
 
 
@@ -79,7 +79,7 @@ def test_a_price_sent_as_a_decimal_string_reads_exactly(client: Client, http: Ht
     assert price.as_tuple() == Decimal("0.010").as_tuple()
 
 
-# AC-001-3b: a quote for a contract that doesn't exist raises
+# A quote for a contract that doesn't exist raises
 
 
 @pytest.mark.parametrize(
@@ -105,7 +105,7 @@ def test_a_404_quote_raises_chained_from_the_refusal(client: Client, http: HttpM
     assert isinstance(raised.value.__cause__, RequestRefusedError)
 
 
-# AC-001-14: several quotes in one request, matched by id, in the order asked
+# Several quotes in one request, matched by id, in the order asked
 
 
 def test_a_batch_sends_one_request_and_matches_by_id_not_position(client: Client, http: HttpMock):
@@ -124,7 +124,7 @@ def test_a_batch_sends_one_request_and_matches_by_id_not_position(client: Client
     assert len(http.calls) == 1
 
 
-# AC-001-14b: a left-out or null contract is reported
+# A left-out or null contract is reported
 
 
 def test_a_left_out_or_null_contract_gets_its_report(client: Client, http: HttpMock):
@@ -137,7 +137,7 @@ def test_a_left_out_or_null_contract_gets_its_report(client: Client, http: HttpM
     assert found[2] == UnknownContract("event contracts", contract_id=THIRD_ID)
 
 
-# AC-001-14c: an answer not one to one raises as malformed
+# An answer not one to one raises as malformed
 
 
 @pytest.mark.parametrize(
@@ -164,7 +164,7 @@ def test_a_malformed_answer_raises(client: Client, http: HttpMock, answer: Any):
         client.get_event_contract_quotes_by_id([CONTRACT_ID])
 
 
-# AC-001-14d: no ids send nothing; a bad id is refused before sending; failures raise
+# No ids send nothing; a bad id is refused before sending; failures raise
 
 
 def test_no_ids_return_an_empty_list_and_send_nothing(client: Client, http: HttpMock):
@@ -221,7 +221,7 @@ def test_a_failed_request_raises(
     assert_not_logged_instead(caplog)
 
 
-# AC-001-5: each call asks again
+# Each call asks again
 
 
 def test_each_call_sends_a_new_request(client: Client, http: HttpMock):

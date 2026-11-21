@@ -1,4 +1,4 @@
-"""In-process checks of the futures case module (LD-6) against an autospec ``Client``.
+"""In-process checks of the futures case module against an autospec ``Client``.
 
 Each case runs against a ``create_autospec`` stand-in for ``Client``, which records the
 calls and checks their arguments against the real signatures. Sources are models built
@@ -29,8 +29,8 @@ _CONTRACT = build(FuturesContract, {"id": _ID_1, "productId": _PRODUCT})
 _CONTRACTS = [_CONTRACT, build(FuturesContract, {"id": _ID_2, "productId": _PRODUCT})]
 _EVENT_QUOTES = [build(EventContractQuote, {"instrument_id": _EVENT_ID})]
 
-# method -> (source value, expected call). Written out by hand from LD-6, so no
-# expectation is derived from the module under test.
+# method -> (source value, expected call). Written out by hand, so no expectation
+# is derived from the module under test.
 EXPECTED: dict[str, tuple[object, Any]] = {
     "get_futures_contract": (None, call.get_futures_contract("ESZ26")),
     "get_futures_quote": (None, call.get_futures_quote("ESZ26")),
@@ -43,7 +43,7 @@ EXPECTED: dict[str, tuple[object, Any]] = {
         _EVENT_QUOTES,
         call.get_event_contract_quote_by_id(_EVENT_ID),
     ),
-    # ST-002's account reads take no input and no source.
+    # The account reads take no input and no source.
     "load_futures_profile": (None, call.load_futures_profile()),
     "get_open_futures_positions": (None, call.get_open_futures_positions()),
     "get_all_futures_orders": (None, call.get_all_futures_orders()),
@@ -60,7 +60,7 @@ SOURCES = {
     "get_event_contract_quote_by_id": "get_event_contract_quotes_by_id",
 }
 BUILT_READS = tuple(EXPECTED)
-# The reads' cases; the orders scope adds to the same module.
+# The reads' cases; the orders' cases are in the same module.
 OWN_CASES = [c for c in futures.CASES if c.method in EXPECTED]
 
 

@@ -1,9 +1,8 @@
 # ruff: noqa: N815 -- a model's fields are named as their payload keys, camelCase on Ceres
 """The event-contract models: a quote; the account, its positions and its orders.
 
-Each rests on its entry of the reachability finding
-(``specs/release-4.0.0/futures-and-event-contracts.md``, ``## Event contracts``). No
-contract model exists: the finding shows no contract lookup or listing for event contracts.
+Each follows the shape of Robinhood's answer to its read. No contract model exists: no known
+Robinhood endpoint looks up or lists event contracts.
 """
 
 import datetime
@@ -30,7 +29,7 @@ __all__: list[str] = [
 class EventContractQuote(Model):
     """An event contract's quote, with its exact Yes ask price.
 
-    Robinhood's quote holds more keys than the finding names; they stay in ``.raw``. Every
+    Robinhood's quote holds more keys than the model declares; they stay in ``.raw``. Every
     field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
 
     Attributes:
@@ -50,7 +49,7 @@ class EventContractQuote(Model):
 class EventContractAccount(Model):
     """The login's event-contract account: its entry of Robinhood's Ceres accounts list.
 
-    The finding shows no balance field on the list, so none is declared; every key
+    Robinhood's answers show no balance field on the list, so none is declared; every key
     Robinhood sends stays in ``.raw``. Every field is ``None`` when Robinhood leaves it out,
     sends ``null`` or sends ``""``.
 

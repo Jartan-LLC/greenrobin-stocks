@@ -1,13 +1,10 @@
-"""The futures read routines, their URLs, the tick and step functions and the account (LI-002).
+"""The futures read routines, their URLs, the tick and step functions and the account.
 
 Each read is a routine over a client's ``ClientState``, so the futures methods and the
 futures order routines compose them with ``yield from``. Every request carries
 ``Rh-Contract-Protected: true``, which every public source sets for the futures endpoints.
 The argument checks run at the top of each routine, before its first request. No routine
 logs, retries or remembers an answer.
-
-Each URL and answer shape rests on its ``#### <surface>`` entry under ``## Futures`` of
-``specs/release-4.0.0/futures-and-event-contracts.md``.
 """
 
 from decimal import Decimal
@@ -215,8 +212,8 @@ def read_futures_quotes_by_id(
 ) -> Routine[list[FuturesQuote | UnknownContract]]:
     """Read the quotes of every distinct id of ``contract_ids``, in one request.
 
-    The finding shows no limit on the ids of one request and no pages, so one request
-    carries them all. ``[]`` asked sends nothing.
+    No limit on the ids of one request and no pages are known, so one request carries
+    them all. ``[]`` asked sends nothing.
 
     Raises:
         UnexpectedResponseError: The answer has no ``data`` list, holds a quote for an id
@@ -230,12 +227,12 @@ def read_futures_quotes_by_id(
     return (yield from _read_quotes(state, ids))
 
 
-def futures_price_ticks(contract: FuturesContract, price: Decimal) -> tuple[Decimal, ...]:  # noqa: ARG001 -- LI-002's frozen signature
+def futures_price_ticks(contract: FuturesContract, price: Decimal) -> tuple[Decimal, ...]:  # noqa: ARG001 -- a fixed signature for the futures orders
     """Return the price ticks that apply to ``price`` on ``contract``: here, none.
 
-    Robinhood's futures contract carries no tick field (the finding's ``Price tick:``; the
-    tick is on the product's ``priceIncrements``, whose format isn't shown), so there is
-    no tick to give and the result is ``()``.
+    Robinhood's futures contract carries no tick field (the tick is on the product's
+    ``priceIncrements``, whose format isn't shown), so there is no tick to give and the
+    result is ``()``.
 
     Args:
         contract: The contract.
@@ -247,10 +244,10 @@ def futures_price_ticks(contract: FuturesContract, price: Decimal) -> tuple[Deci
     return ()
 
 
-def futures_quantity_step(contract: FuturesContract) -> Decimal | None:  # noqa: ARG001 -- LI-002's frozen signature
+def futures_quantity_step(contract: FuturesContract) -> Decimal | None:  # noqa: ARG001 -- a fixed signature for the futures orders
     """Return the quantity step of ``contract``: here, ``None``.
 
-    Robinhood's futures contract carries no step field (the finding's ``Quantity step:``).
+    Robinhood's futures contract carries no step field.
 
     Args:
         contract: The contract.
@@ -270,7 +267,7 @@ def _account_url(account: FuturesAccount, tail: str) -> str:
 def resolve_futures_account(
     state: ClientState, account_number: str | None = None
 ) -> Routine[FuturesAccount | None]:
-    """Resolve the login's futures account, or the one tied to ``account_number`` (LD-4).
+    """Resolve the login's futures account, or the one tied to ``account_number``.
 
     It reads every page of the Ceres accounts list. With no number, the first ``FUTURES``
     entry, in Robinhood's order, is the login's; a given number is checked before anything
@@ -296,7 +293,7 @@ def read_futures_positions(
 ) -> Routine[list[FuturesPosition]]:
     """Read every page of ``account``'s positions, each as Robinhood sends it.
 
-    No quantity field is shown, so none is filtered on (operator ruling R-69 item 2).
+    No quantity field is shown, so none is filtered on.
 
     Raises:
         UnexpectedResponseError: ``account`` has no id, sending nothing; also as
@@ -311,8 +308,8 @@ def read_futures_orders(state: ClientState, account: FuturesAccount) -> Routine[
     """Read every order of ``account``, complete or raising, in Robinhood's order.
 
     Each page after the first sends the previous page's ``next`` cursor back as ``cursor``,
-    beside ``contractType=OUTRIGHT``. There is no open-only flag: the finding shows the
-    ``orderState`` filter but not which states are open (operator ruling R-69 item 3).
+    beside ``contractType=OUTRIGHT``. There is no open-only flag: Robinhood's ``orderState``
+    filter is known, but not which states are open.
 
     Raises:
         UnexpectedResponseError: ``account`` has no id, sending nothing; a page can't be

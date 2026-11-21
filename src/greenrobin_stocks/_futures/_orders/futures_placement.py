@@ -1,12 +1,10 @@
-"""The futures cancel: its URL and its routine, over the reads' account resolution (LI-002).
+"""The futures cancel: its URL and its routine, over the reads' account resolution.
 
-The cancel rests on the ``#### cancel one`` entry under ``## Futures`` of
-``specs/release-4.0.0/futures-and-event-contracts.md``: ``POST
-https://api.robinhood.com/ceres/v1/orders/{order_id}/cancel/`` with a JSON body holding
-``accountId``, the futures account's id, answered with an order in the orders read's
-fields. It carries the header every futures request carries. The finding shows no order
-the library can check against a tick and a step, and no open set a cancel-all could read,
-so this module holds the cancel of one order only.
+The cancel is ``POST https://api.robinhood.com/ceres/v1/orders/{order_id}/cancel/`` with a
+JSON body holding ``accountId``, the futures account's id, answered with an order in the
+orders read's fields. It carries the header every futures request carries. Robinhood's
+answers show no order the library can check against a tick and a step, and no open set a
+cancel-all could read, so this module holds the cancel of one order only.
 """
 
 from greenrobin_stocks._core import ClientState, Routine

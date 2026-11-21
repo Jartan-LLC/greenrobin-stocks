@@ -17,7 +17,7 @@ from greenrobin_stocks import (
 )
 from tests.conftest import HttpMock
 
-# How a request can fail (AC-001-4): an HTTP error, a timeout, a transport error or a
+# How a request can fail: an HTTP error, a timeout, a transport error or a
 # malformed body. No status the request path retries.
 FAILURES: list[Any] = [
     pytest.param(({"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError), id="500"),

@@ -15,8 +15,7 @@ from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
 
 __all__: list[str] = ["UnknownContract", "UnknownContractError"]
 
-# The one list of a login's Ceres accounts, futures and event contracts alike (the
-# finding's ``#### account`` entries).
+# The one list of a login's Ceres accounts, futures and event contracts alike.
 ACCOUNTS_URL = "https://api.robinhood.com/ceres/v1/accounts/"
 
 # One contract id, or several, as a batched quote read's ``contract_ids`` takes them.
@@ -246,7 +245,7 @@ def product_account(
     With ``account_number`` ``None``, the first entry of the type, in Robinhood's order, is
     the login's. A number, already checked by ``check_account_number``, ties to an entry
     whose ``rhsAccountNumber`` (the brokerage account's) or ``rhfAccountNumber`` equals it,
-    the two link fields the finding shows.
+    the two link fields Robinhood's answers show.
 
     Args:
         entries: Every page's entries of the accounts list.

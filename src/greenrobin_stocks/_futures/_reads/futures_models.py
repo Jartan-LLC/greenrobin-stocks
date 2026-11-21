@@ -1,10 +1,9 @@
 # ruff: noqa: N815 -- a model's fields are named as their payload keys, which are camelCase here
 """The futures models: a contract and its quote; the account, its positions, orders and P&L.
 
-Each model rests on its entry of the reachability finding
-(``specs/release-4.0.0/futures-and-event-contracts.md``, ``## Futures``). The quote read's
-keys are snake_case and every other read's camelCase, so the fields are too: the model base
-names each field as its payload key.
+Each model follows the shape of Robinhood's answer to its read. The quote read's keys are
+snake_case and every other read's camelCase, so the fields are too: the model base names
+each field as its payload key.
 """
 
 import datetime
@@ -120,9 +119,9 @@ class FuturesQuote(Model):
 class FuturesAccount(Model):
     """The login's futures account: its entry of Robinhood's Ceres accounts list.
 
-    The finding shows no balance or margin field on the list, so none is declared; every
-    key Robinhood sends stays in ``.raw``. Every field is ``None`` when Robinhood leaves it
-    out, sends ``null`` or sends ``""``.
+    Robinhood's answers show no balance or margin field on the list, so none is declared;
+    every key Robinhood sends stays in ``.raw``. Every field is ``None`` when Robinhood
+    leaves it out, sends ``null`` or sends ``""``.
 
     Attributes:
         id: The account's id, a hyphenated UUID: the one the account's positions, orders
@@ -195,9 +194,9 @@ class FuturesOrderLeg(Model):
 class FuturesOrder(Model):
     """One futures order, as ``get_all_futures_orders`` reads it.
 
-    The order's side is its legs'; the finding shows no order type field. Every field is
-    ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``; every other key
-    stays in ``.raw``.
+    The order's side is its legs'; Robinhood's answers show no order type field. Every field
+    is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``; every other
+    key stays in ``.raw``.
 
     Attributes:
         orderId: The order's id, a hyphenated UUID.

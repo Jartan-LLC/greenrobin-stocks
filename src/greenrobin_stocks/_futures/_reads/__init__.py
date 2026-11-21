@@ -1,13 +1,13 @@
-"""The futures slot's reads (CAP-018 Scope 2): futures and event-contract reads.
+"""The futures slot's reads: futures and event-contract reads.
 
 This sub-package holds the read methods of ``SyncMethods`` and ``AsyncMethods``, one module
-set per product the reachability finding shows (``futures_*`` then ``event_contract_*``),
+set per product Robinhood serves reads for (``futures_*`` then ``event_contract_*``),
 and the slot's shared vocabulary in ``errors``. Its mixins derive from the products' in that
 order, and ``__all__`` merges ``errors``' then each product's models'. At import, a member
 two products define, or one defines beside the core base, and a class two of them export,
 fail naming it.
 
-The futures orders (``_orders``) import the routines from the product modules (LI-002); no
+The futures orders (``_orders``) import the routines from the product modules; no
 routine is exported.
 """
 

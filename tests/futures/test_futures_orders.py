@@ -1,6 +1,6 @@
-"""Futures orders (ST-002) on both clients: every page, by Robinhood's cursor.
+"""Futures orders on both clients: every page, by Robinhood's cursor.
 
-Payloads keep the finding's ``#### orders`` shape (``tests/futures/fixtures/futures_payloads.py``):
+Payloads keep Robinhood's orders answer shape (``tests/futures/fixtures/futures_payloads.py``):
 camelCase orders in a ``results`` list, and ``next`` a cursor token sent back as the
 ``cursor`` query parameter beside ``contractType=OUTRIGHT`` on every page.
 """
@@ -59,7 +59,7 @@ def futures_account(http: HttpMock) -> None:
     http.get(ACCOUNTS_URL, json=page(account()))
 
 
-# AC-002-3: every page's orders as models
+# Every page's orders as models
 
 
 @pytest.mark.usefixtures("futures_account")
@@ -128,7 +128,7 @@ def test_an_orders_fields_read_exactly(client: Client, http: HttpMock):
         assert str(money.amount) == text
 
 
-# AC-002-3b: an account with no order
+# An account with no order
 
 
 @pytest.mark.usefixtures("futures_account")
@@ -139,7 +139,7 @@ def test_an_account_with_no_order_reads_an_empty_list(client: Client, http: Http
     assert len(http.calls) == 2
 
 
-# LI-002: the routine takes the resolved account and no open-only flag (R-69 item 3)
+# The routine takes the resolved account and no open-only flag
 
 
 def test_the_routine_reads_the_orders_of_the_account_it_is_given(client: Client, http: HttpMock):
@@ -164,7 +164,7 @@ def test_the_routine_refuses_an_account_without_an_id(client: Client, http: Http
     assert http.calls == []
 
 
-# AC-002-6: a failure raises, never None or the pages read
+# A failure raises, never None or the pages read
 
 
 @pytest.mark.usefixtures("futures_account")

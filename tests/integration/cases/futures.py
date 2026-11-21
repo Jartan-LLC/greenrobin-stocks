@@ -1,16 +1,16 @@
-"""Read cases and never-call entries of the futures slot (CAP-018, #84).
+"""Read cases and never-call entries of the futures area (#84).
 
 Contract inputs never come from the account, so these cases run on a login without a
-futures or event-contract account. ``FUTURES_SYMBOL`` is the public contract the finding
-names (``ESZ26``, expiring 2026-12-18; after that, the next contract's symbol in the same
-form): the lookup reads it, the listing reads its product's contracts, and the id reads
-take theirs from the listing. The finding names no public event-contract id (ids come from
-Robinhood's public prediction-markets page when it is read), so ``EVENT_CONTRACT_IDS`` is
-empty: the batched case then reads ``[]`` with nothing sent, and the single case reports
+futures or event-contract account. ``FUTURES_SYMBOL`` is a public contract (``ESZ26``,
+expiring 2026-12-18; after that, the next contract's symbol in the same form): the lookup
+reads it, the listing reads its product's contracts, and the id reads take theirs from the
+listing. No public event-contract id is known in advance (ids come from Robinhood's public
+prediction-markets page when it is read), so ``EVENT_CONTRACT_IDS`` is empty: the batched
+case then reads ``[]`` with nothing sent, and the single case reports
 ``skipped: nothing to read`` through it.
 
 The account reads take no input. On a login without the product they report ``None`` or a
-count of 0 (operator ruling R-50 item 1), the answer the read-only capture showed (R-68).
+count of 0, the answer the read-only capture showed.
 """
 
 from typing import TypeVar, cast

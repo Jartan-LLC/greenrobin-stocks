@@ -1,4 +1,4 @@
-"""The futures package (CAP-018): futures and event contracts (#84), a Could.
+"""The futures package: futures and event contracts (#84).
 
 This slot adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. It fills the five names every slot has, which the composition
@@ -15,8 +15,8 @@ only. It fills the five names every slot has, which the composition
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 
 The slot is composed from two sub-packages, each with its own mixins, ``__all__`` and
-``CLIENT_DOC``: ``_reads`` (futures and event-contract reads, Scope 2) and ``_orders``
-(orders and cancels, Scope 3). This module is their only composition: the mixins derive
+``CLIENT_DOC``: ``_reads`` (futures and event-contract reads) and ``_orders`` (orders and
+cancels). This module is their only composition: the mixins derive
 from ``_reads``' then ``_orders``', and ``__all__`` and ``CLIENT_DOC`` merge theirs in the
 same order. At import, a member both sub-packages define, or one defines beside the core
 base, and a class both export, fail naming it.

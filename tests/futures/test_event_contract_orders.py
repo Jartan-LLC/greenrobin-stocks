@@ -1,6 +1,6 @@
-"""Event-contract orders (ST-002) on both clients.
+"""Event-contract orders on both clients.
 
-Payloads keep the finding's ``## Event contracts`` ``#### orders`` shape
+Payloads keep the shape of Robinhood's event-contract orders answer
 (``tests/futures/fixtures/event_contract_payloads.py``): ``contract_type=EVENT_CONTRACT``
 and ``page_size`` sent, a ``results`` list of orders with ``orderId``, their legs and the
 position effect.
@@ -41,9 +41,6 @@ def event_contract_account(http: HttpMock) -> None:
     http.get(ACCOUNTS_URL, json=page(account()))
 
 
-# AC-002-3, AC-002-3b
-
-
 @pytest.mark.usefixtures("event_contract_account")
 def test_the_orders_read_as_models(client: Client, http: HttpMock):
     sent = order()
@@ -81,9 +78,6 @@ def test_an_account_with_no_order_reads_an_empty_list(client: Client, http: Http
 
 def test_the_routines_parameters_are_the_state_and_the_account():
     assert list(inspect.signature(read_event_contract_orders).parameters) == ["state", "account"]
-
-
-# AC-002-6
 
 
 @pytest.mark.usefixtures("event_contract_account")

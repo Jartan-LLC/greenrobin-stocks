@@ -1,6 +1,6 @@
-"""Futures contract lookups and listing (ST-001), and the tick and step functions (LI-002).
+"""Futures contract lookups and listing, and the tick and step functions.
 
-Payloads keep the finding's ``#### contract lookup`` and ``#### contract listing`` shapes
+Payloads keep the shapes of Robinhood's contract lookup and contract listing answers
 (``tests/futures/fixtures/futures_payloads.py``). Every case runs on both clients.
 """
 
@@ -74,7 +74,7 @@ def _assert_contract(found: FuturesContract, sent: dict[str, Any]) -> None:
     assert found.raw["syntheticExtra"] == "kept in raw"
 
 
-# AC-001-1: a lookup by symbol, and by id, returns the contract model
+# A lookup by symbol, and by id, returns the contract model
 
 
 def test_a_lookup_by_symbol_reads_the_result_as_a_contract(client: Client, http: HttpMock):
@@ -99,7 +99,7 @@ def test_a_lookup_by_id_reads_the_bare_answer_as_a_contract(client: Client, http
     assert sent_header(http, HEADER[0]) == [HEADER[1]]
 
 
-# AC-001-1b: exact numbers, dates and timestamps; no tick or step on the contract
+# Exact numbers, dates and timestamps; no tick or step on the contract
 
 
 def test_the_multiplier_dates_and_timestamp_read_exactly(client: Client, http: HttpMock):
@@ -123,7 +123,7 @@ def test_the_contract_carries_no_tick_or_step_so_none_applies():
     assert futures_quantity_step(found) is None
 
 
-# LI-002: the lookup routines, driven as the orders scope drives them
+# The lookup routines, driven as the futures orders drive them
 
 
 def test_the_lookup_routines_return_the_contract(client: Client, http: HttpMock):
@@ -138,7 +138,7 @@ def test_the_lookup_routines_return_the_contract(client: Client, http: HttpMock)
     assert (by_symbol.id, by_id.id) == (CONTRACT_ID, CONTRACT_ID)
 
 
-# AC-001-1c: an unknown contract raises, naming what was asked
+# An unknown contract raises, naming what was asked
 
 UNKNOWN_SYMBOL_ANSWERS: list[Any] = [
     pytest.param({"status": 404, "json": {"detail": "Not found."}}, id="404"),
@@ -198,7 +198,7 @@ def test_a_lookup_answer_that_isnt_an_object_raises_as_malformed(
         call(client)
 
 
-# AC-001-1d: an identifier is refused before any request
+# An identifier is refused before any request
 
 REFUSED: list[Any] = [
     pytest.param(5, TypeError, r"^symbol must be a str, not int$", id="int"),
@@ -235,7 +235,7 @@ def test_a_bad_id_is_refused_before_sending(
     assert http.calls == []
 
 
-# AC-001-2: the listing, by contract ids and by product ids, from every page
+# The listing, by contract ids and by product ids, from every page
 
 
 def test_the_listing_by_contract_ids_sends_them_comma_separated(client: Client, http: HttpMock):
@@ -280,7 +280,7 @@ def test_the_listing_reads_every_page_in_order(client: Client, http: HttpMock):
     assert sent_header(http, HEADER[0]) == [HEADER[1], HEADER[1]]
 
 
-# AC-001-2b: criteria nothing matches return []
+# Criteria nothing matches return []
 
 
 def test_criteria_nothing_matches_return_an_empty_list(client: Client, http: HttpMock):
@@ -332,7 +332,7 @@ def test_a_bad_criterion_is_refused_before_sending(
     assert http.calls == []
 
 
-# AC-001-2c: a later page that fails raises, never the pages read
+# A later page that fails raises, never the pages read
 
 
 @pytest.mark.parametrize("failure", FAILURES)
@@ -356,7 +356,7 @@ def test_a_failing_later_page_raises(
     assert_not_logged_instead(caplog)
 
 
-# AC-001-4: a failed lookup raises the request path's exception; a bad value names its field
+# A failed lookup raises the request path's exception; a bad value names its field
 
 LOOKUPS: list[Any] = [
     pytest.param(on_client(lambda c: c.get_futures_contract("ESZ26")), id="by-symbol"),
@@ -407,7 +407,7 @@ def test_an_absent_field_reads_none(client: Client, http: HttpMock):
     assert (found.multiplier, found.settlementDate) == (None, None)
 
 
-# AC-001-5: nothing is remembered; each call asks again
+# Nothing is remembered; each call asks again
 
 
 def test_a_lookup_asks_again_after_a_success_and_after_a_failure(client: Client, http: HttpMock):

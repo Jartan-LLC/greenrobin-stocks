@@ -1,7 +1,6 @@
-"""Synthetic event-contract payloads in the shape of the finding's ``## Event contracts`` quote.
+"""Synthetic event-contract payloads in the shapes of Robinhood's event-contract answers.
 
-Every id and value is made up. The shape keeps the ``#### quote`` entry of
-``specs/release-4.0.0/futures-and-event-contracts.md``: a ``data`` list whose items hold the
+Every id and value is made up. A quote read's answer is a ``data`` list whose items hold the
 quote under their own ``data`` key, or are the quote itself.
 """
 
@@ -14,7 +13,7 @@ SECOND_ID = "e0e0e0e0-0000-4000-8000-000000000002"
 
 
 def quote(contract_id: str = CONTRACT_ID, **fields: Any) -> dict[str, Any]:
-    """An event-contract quote; ``yes_ask_price`` a JSON number below $1, as the finding shows."""
+    """An event-contract quote; ``yes_ask_price`` a JSON number below $1, as Robinhood sends it."""
     return {
         "instrument_id": contract_id,
         "symbol": "SYNTHETIC-YES",
@@ -26,11 +25,11 @@ def quote(contract_id: str = CONTRACT_ID, **fields: Any) -> dict[str, Any]:
 
 
 def quotes_answer(*items: Any) -> dict[str, Any]:
-    """A ``#### quote`` answer: a ``data`` list."""
+    """A quote read's answer: a ``data`` list."""
     return {"data": list(items)}
 
 
-# ST-002: the account, positions and orders entries.
+# The account, positions and orders entries.
 
 API = "https://api.robinhood.com"
 ACCOUNTS_URL = f"{API}/ceres/v1/accounts/"
@@ -49,7 +48,7 @@ def orders_url(account_id: str = ACCOUNT_ID) -> str:
 
 
 def account(account_type: str = "SWAP", **fields: Any) -> dict[str, Any]:
-    """An entry of ``#### account``'s ``results`` list."""
+    """An entry of the accounts list's ``results``."""
     entry: dict[str, Any] = {
         "id": ACCOUNT_ID,
         "accountType": account_type,
@@ -61,17 +60,17 @@ def account(account_type: str = "SWAP", **fields: Any) -> dict[str, Any]:
 
 
 def page(*results: dict[str, Any], next_value: str | None = None) -> dict[str, Any]:
-    """A ``results`` page; the finding shows no ``next`` for event contracts' reads."""
+    """A ``results`` page; no ``next`` is known for event contracts' reads."""
     return {"next": next_value, "results": list(results)}
 
 
 def position(**fields: Any) -> dict[str, Any]:
-    """A ``#### positions`` record: ``contractId`` is the one field shown."""
+    """A positions record: ``contractId`` is the one field shown."""
     return {"contractId": CONTRACT_ID, "syntheticExtra": "kept in raw", **fields}
 
 
 def order(**fields: Any) -> dict[str, Any]:
-    """A ``#### orders`` record: ``orderId``, its legs and the position effect."""
+    """An order record: ``orderId``, its legs and the position effect."""
     return {
         "orderId": ORDER_ID,
         "orderLegs": [{"contractId": CONTRACT_ID, "orderSide": "BUY"}],

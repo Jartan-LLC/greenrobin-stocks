@@ -1,12 +1,12 @@
-"""The futures orders' public surface (CAP-003 ST-002, #84): the cancel, its exception, its entries.
+"""The futures orders' public surface (#84): the cancel, its exception, its entries.
 
-The merged finding shows a futures ``cancel one`` and ``account``, so ``cancel_futures_order``
-is built. Cancel-all isn't: the reads give no ``open_only`` flag (operator ruling R-69 item
-3) and the futures orders entry's ``States:`` names no cancellable state, so no open set
-can be read (LD-2, PD-4). Event contracts show no cancel, and ST-001 built no order.
+Robinhood serves a futures cancel of one order and a futures account, so
+``cancel_futures_order`` is built. Cancel-all isn't: the reads give no ``open_only`` flag and
+no known futures order state is named cancellable, so no open set can be read. Event
+contracts show no cancel, and no order placement is built for either product.
 
-Every assertion names this story's own method, exception, entries and changelog line, or is
-a subset check (R-37 item 3). The whole-surface test (``tests/client/test_surface.py``)
+Every assertion names the orders' own method, exception, entries and changelog line, or is
+a subset check. The whole-surface test (``tests/client/test_surface.py``)
 checks them against the convention and the two clients' parity with no edit.
 """
 
@@ -40,8 +40,8 @@ CHANGELOG = Path(__file__).parents[2] / "CHANGELOG.md"
 
 CANCELS = ("cancel_futures_order",)
 EXPORTS = ("NoContractAccountError",)
-# LD-2 names of rows not built: cancel-all (no open set), the event-contract cancels (no
-# ``cancel one`` shown) and, from ST-001, every order and its data exception.
+# Names not built: cancel-all (no open set), the event-contract cancels (no cancel shown)
+# and every order and its data exception.
 ABSENT_METHODS = (
     "cancel_all_futures_orders",
     "cancel_event_contract_order",
@@ -72,7 +72,7 @@ def _orders_modules() -> list[ModuleType]:
     ]
 
 
-# AC-002-5: the same name and parameters on both clients
+# The same name and parameters on both clients
 
 
 @pytest.mark.parametrize("name", CANCELS)
@@ -96,11 +96,11 @@ def test_the_cancel_takes_order_id_and_no_account_number(
     ]
 
 
-# LD-2, AC-002-10: the names of rows not built are absent
+# The names not built are absent
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_names_of_rows_not_built_are_absent(cls: type):
+def test_the_names_not_built_are_absent(cls: type):
     assert [name for name in ABSENT_METHODS if hasattr(cls, name)] == []
     assert set(ABSENT_EXPORTS).isdisjoint(greenrobin_stocks.__all__)
 
@@ -111,7 +111,7 @@ def test_the_reads_give_cancel_all_no_open_set():
     assert "open_only" not in parameters
 
 
-# LI-004: the exception, exported and on the base
+# The exception, exported and on the base
 
 
 @pytest.mark.parametrize("name", EXPORTS)
@@ -145,7 +145,7 @@ def test_the_no_account_message_names_the_product(product: str, message: str):
     assert error.args == (message,)
 
 
-# R-35 item 3: no module-level name under the orders is a 3.4.16 inventory name
+# No module-level name under the orders is a name 3.4.16 exported
 
 
 def test_no_module_level_name_under_orders_is_a_removed_name():
@@ -155,7 +155,7 @@ def test_no_module_level_name_under_orders_is_a_removed_name():
     assert {*CANCELS, *EXPORTS} & set(REMOVED_NAMES) == set()
 
 
-# AC-002-8: never called live, as an order, and none uncovered
+# Never called live, as an order, and none uncovered
 
 
 def test_the_cancel_is_never_called_as_an_order_and_not_uncovered():
@@ -165,7 +165,7 @@ def test_the_cancel_is_never_called_as_an_order_and_not_uncovered():
     assert set(CANCELS).isdisjoint(registry.uncovered(Client, registry.collect()))
 
 
-# AC-002-6, LD-6: what the docstring says
+# What the docstring says
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -185,7 +185,7 @@ def test_the_cancel_docstring_says_what_ld6_asks(cls: type):
         assert f"{raised}:" in doc
 
 
-# AC-002-9: the changelog's [Unreleased] names the cancel, its product and #84
+# The changelog's [Unreleased] names the cancel, its product and #84
 
 
 def _unreleased_items() -> list[str]:

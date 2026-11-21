@@ -1,10 +1,9 @@
-"""Event-contract positions (ST-002) on both clients.
+"""Event-contract positions on both clients.
 
-Payloads keep the finding's ``## Event contracts`` ``#### positions`` shape
+Payloads keep the shape of Robinhood's event-contract positions answer
 (``tests/futures/fixtures/event_contract_payloads.py``): ``contract_type=EVENT_CONTRACT``
 and ``page_size`` sent, a ``results`` list of positions whose one shown field is
-``contractId``. No quantity field is shown, so none is filtered on (operator ruling R-69
-item 2).
+``contractId``. No quantity field is shown, so none is filtered on.
 """
 
 import pytest
@@ -32,9 +31,6 @@ def event_contract_account(http: HttpMock) -> None:
     http.get(ACCOUNTS_URL, json=page(account()))
 
 
-# AC-002-2, AC-002-2b
-
-
 @pytest.mark.usefixtures("event_contract_account")
 def test_the_positions_read_as_models(client: Client, http: HttpMock):
     first, second = position(), position(contractId=SECOND_ID)
@@ -54,9 +50,6 @@ def test_an_account_with_no_position_reads_an_empty_list(client: Client, http: H
     http.get(positions_url(), json=page())
 
     assert client.get_open_event_contract_positions() == []
-
-
-# AC-002-6
 
 
 @pytest.mark.usefixtures("event_contract_account")

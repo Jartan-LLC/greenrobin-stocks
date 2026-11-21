@@ -1,7 +1,7 @@
-"""Futures cancel-one (ST-002, #84) on both clients: one POST from the order id, never resent.
+"""Futures cancel-one (#84) on both clients: one POST from the order id, never resent.
 
-The cancel resolves the login's futures account, then sends one POST to the finding's
-``#### cancel one`` endpoint, built from the caller's order id, with the account's id in
+The cancel resolves the login's futures account, then sends one POST to the cancel
+endpoint, built from the caller's order id, with the account's id in
 its body. With no futures account it raises ``NoContractAccountError`` after the accounts
 read alone. Every failure raises after exactly one cancel POST; nothing is logged in place
 of raising, and every request is answered by the suite mock.
@@ -62,7 +62,7 @@ def cancel_posts(http: HttpMock) -> list[tuple[str, str, Any]]:
     return [p for p in posts(http) if "/cancel/" in p[1]]
 
 
-# AC-002-1: one POST to the cancel endpoint, with the account's id; None or the order
+# One POST to the cancel endpoint, with the account's id; None or the order
 
 
 @pytest.mark.usefixtures("futures_account")
@@ -125,7 +125,7 @@ def test_the_cancel_acts_on_the_first_futures_account(client: Client, http: Http
     assert posts(http) == [("POST", cancel_url(), {"accountId": ACCOUNT_ID})]
 
 
-# AC-002-3b: the URL is built from the caller's id, never from a reply
+# The URL is built from the caller's id, never from a reply
 
 
 @pytest.mark.usefixtures("futures_account")
@@ -138,7 +138,7 @@ def test_the_cancel_url_is_built_from_the_trimmed_order_id(client: Client, http:
     assert [url for _, url, _ in posts(http)] == [cancel_url(other)]
 
 
-# AC-002-1b, AC-002-1c: a refused or failed cancel raises, after exactly one POST
+# A refused or failed cancel raises, after exactly one POST
 
 
 @pytest.mark.usefixtures("futures_account")
@@ -189,7 +189,7 @@ def test_a_cancel_that_times_out_or_fails_is_sent_once(
     assert_not_logged_instead(caplog)
 
 
-# AC-002-1d: an order id that can't name one order is refused before any request
+# An order id that can't name one order is refused before any request
 
 
 @pytest.mark.parametrize(
@@ -216,7 +216,7 @@ def test_a_bad_order_id_is_refused_before_any_request(
     assert http.calls == []
 
 
-# AC-002-2: no futures account raises before any cancel; no empty account id is sent
+# No futures account raises before any cancel; no empty account id is sent
 
 
 @pytest.mark.parametrize(
@@ -265,7 +265,7 @@ def test_a_failed_accounts_read_raises_with_no_cancel(client: Client, http: Http
     assert cancel_posts(http) == []
 
 
-# AC-002-4: the login guard
+# The login guard
 
 
 def test_a_client_not_logged_in_sends_nothing(logged_out_client: Client, http: HttpMock):

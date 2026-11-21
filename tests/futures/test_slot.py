@@ -1,7 +1,7 @@
-"""The futures slot's composition (LI-003): ``_reads`` then ``_orders``, and ``_orders``' shape.
+"""The futures slot's composition: ``_reads`` then ``_orders``, and ``_orders``' shape.
 
 The assertions read the composition's order and ``_orders``' names, never the full member
-or export list either sub-package holds, which the orders scope extends.
+or export list either sub-package holds.
 """
 
 from unittest import mock

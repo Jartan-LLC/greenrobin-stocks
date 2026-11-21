@@ -1,9 +1,9 @@
-"""Futures positions and P&L (ST-002) on both clients.
+"""Futures positions and P&L on both clients.
 
-Payloads keep the finding's ``#### positions`` and ``#### P&L`` shapes
+Payloads keep the shapes of Robinhood's positions and P&L answers
 (``tests/futures/fixtures/futures_payloads.py``). Neither shows a field: every source keeps
 a position raw, and the P&L read's body isn't shown, so both models hold ``.raw`` only, and
-no quantity filter is applied (operator ruling R-69 items 2 and 4).
+no quantity filter is applied.
 """
 
 import pytest
@@ -38,7 +38,7 @@ def futures_account(http: HttpMock) -> None:
     http.get(ACCOUNTS_URL, json=page(account()))
 
 
-# AC-002-2, AC-002-2c: every page's positions, none dropped
+# Every page's positions, none dropped
 
 
 @pytest.mark.usefixtures("futures_account")
@@ -64,7 +64,7 @@ def test_the_positions_of_every_page_read_as_models(client: Client, http: HttpMo
     assert sent_header(http, HEADER[0]) == [HEADER[1]] * 3
 
 
-# AC-002-2b: an account with no position
+# An account with no position
 
 
 @pytest.mark.usefixtures("futures_account")
@@ -74,7 +74,7 @@ def test_an_account_with_no_position_reads_an_empty_list(client: Client, http: H
     assert client.get_open_futures_positions() == []
 
 
-# AC-002-6: a failure raises, never the pages read
+# A failure raises, never the pages read
 
 
 @pytest.mark.usefixtures("futures_account")
@@ -104,7 +104,7 @@ def test_a_position_that_isnt_an_object_raises(client: Client, http: HttpMock):
         client.get_open_futures_positions()
 
 
-# AC-002-4: the P&L read, a model holding .raw
+# The P&L read, a model holding .raw
 
 
 @pytest.mark.usefixtures("futures_account")

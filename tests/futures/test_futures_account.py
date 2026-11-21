@@ -1,9 +1,9 @@
-"""The futures account (ST-002) and its resolution, LD-4's every branch, on both clients.
+"""The futures account and every branch of its resolution, on both clients.
 
-Payloads keep the finding's ``#### account`` shape (``tests/futures/fixtures/futures_payloads.py``):
+Payloads keep Robinhood's accounts answer shape (``tests/futures/fixtures/futures_payloads.py``):
 one ``results`` list of every Ceres account, ``FUTURES`` marking the futures one, paged by a
 ``next`` link. With no futures account, every account-scoped read answers ``[]`` or ``None``
-from the accounts read alone: no request names an account id (AC-002-5).
+from the accounts read alone: no request names an account id.
 """
 
 from collections.abc import Callable
@@ -52,7 +52,7 @@ def resolve(client: Client, account_number: Any = None) -> FuturesAccount | None
     return client._run(resolve_futures_account(client._state, account_number))
 
 
-# AC-002-1: the account reads as a model
+# The account reads as a model
 
 
 def test_the_futures_account_reads_as_a_model(client: Client, http: HttpMock):
@@ -92,7 +92,7 @@ def test_the_first_futures_account_in_robinhoods_order_is_the_logins(
     assert found.id == SECOND_ACCOUNT_ID
 
 
-# AC-002-1b: no futures account reads None, and raises nothing
+# No futures account reads None, and raises nothing
 
 
 @pytest.mark.parametrize(
@@ -111,7 +111,7 @@ def test_no_futures_account_reads_none(client: Client, http: HttpMock, answer: d
     assert len(http.calls) == 1
 
 
-# LD-4: a given account number
+# A given account number
 
 
 @pytest.mark.parametrize("number", [BROKERAGE_NUMBER, FUTURES_NUMBER], ids=["rhs", "rhf"])
@@ -158,7 +158,7 @@ def test_no_number_resolves_to_the_logins_futures_account(client: Client, http: 
     assert found.id == ACCOUNT_ID
 
 
-# AC-002-5, LD-4: with no futures account, no request names an account id
+# With no futures account, no request names an account id
 
 ACCOUNT_SCOPED: list[Any] = [
     pytest.param(on_client(lambda c: c.get_open_futures_positions()), [], id="positions"),
@@ -195,7 +195,7 @@ def test_a_futures_account_without_an_id_raises_naming_the_field(
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 
-# AC-002-6: a failure raises, never None
+# A failure raises, never None
 
 
 @pytest.mark.parametrize("failure", FAILURES)
@@ -237,7 +237,7 @@ def test_an_entry_that_isnt_an_object_raises(client: Client, http: HttpMock):
         client.load_futures_profile()
 
 
-# AC-001-5's rule here too: every call reads again
+# Every call reads again
 
 
 def test_every_call_reads_the_account_again(client: Client, http: HttpMock):

@@ -1,7 +1,7 @@
-"""Futures quotes (ST-001): one contract by symbol or id, and several by id in one request.
+"""Futures quotes: one contract by symbol or id, and several by id in one request.
 
-Payloads keep the finding's ``#### quote`` shape: a ``data`` list of ``{status, data}``
-items, snake_case quotes (``tests/futures/fixtures/futures_payloads.py``). Every case runs
+Payloads keep Robinhood's quote answer shape: a ``data`` list of ``{status, data}`` items,
+snake_case quotes (``tests/futures/fixtures/futures_payloads.py``). Every case runs
 on both clients.
 """
 
@@ -59,7 +59,7 @@ def register_quotes(http: HttpMock, ids: str, *items: Any) -> None:
     http.get(QUOTES_URL, query={"ids": ids}, json=quotes_answer(*items))
 
 
-# AC-001-3: a quote reads as a model with exact prices and whole sizes
+# A quote reads as a model with exact prices and whole sizes
 
 
 def test_a_quote_by_id_reads_as_a_model(client: Client, http: HttpMock):
@@ -137,7 +137,7 @@ def test_the_quote_routine_refuses_a_contract_without_an_id(client: Client, http
     assert http.calls == []
 
 
-# AC-001-3b: a quote for a contract that doesn't exist raises
+# A quote for a contract that doesn't exist raises
 
 
 def test_a_quote_for_an_unknown_symbol_sends_no_quote_request(client: Client, http: HttpMock):
@@ -180,7 +180,7 @@ def test_a_quote_for_another_id_raises_as_malformed(client: Client, http: HttpMo
         client.get_futures_quote_by_id(CONTRACT_ID)
 
 
-# AC-001-14: several quotes in one request, matched by id, in the order asked
+# Several quotes in one request, matched by id, in the order asked
 
 
 def test_a_batch_sends_one_request_and_matches_by_id_not_position(client: Client, http: HttpMock):
@@ -212,7 +212,7 @@ def test_a_batch_of_one_str_is_one_id(client: Client, http: HttpMock):
     assert [q.instrument_id for q in found if isinstance(q, FuturesQuote)] == [CONTRACT_ID]
 
 
-# AC-001-14b: a left-out or null contract is reported, never raised for or dropped
+# A left-out or null contract is reported, never raised for or dropped
 
 
 def test_a_left_out_or_null_contract_gets_its_report(client: Client, http: HttpMock):
@@ -251,7 +251,7 @@ def test_a_batch_answered_with_an_error_raises_for_the_whole_call(client: Client
     assert raised.value.status == 400
 
 
-# AC-001-14c: an answer that doesn't match the ids sent one to one raises as malformed
+# An answer that doesn't match the ids sent one to one raises as malformed
 
 
 @pytest.mark.parametrize(
@@ -282,7 +282,7 @@ def test_a_malformed_quotes_answer_raises(client: Client, http: HttpMock, answer
         client.get_futures_quotes_by_id([CONTRACT_ID])
 
 
-# AC-001-14d: no ids send nothing; a bad item is refused before sending; failures raise
+# No ids send nothing; a bad item is refused before sending; failures raise
 
 
 @pytest.mark.parametrize("ids", [[], ()], ids=["list", "tuple"])
@@ -356,7 +356,7 @@ def test_a_failed_quote_request_raises(
     assert_not_logged_instead(caplog)
 
 
-# AC-001-5: each call asks again
+# Each call asks again
 
 
 def test_each_batch_call_sends_a_new_request(client: Client, http: HttpMock):

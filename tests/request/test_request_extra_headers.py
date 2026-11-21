@@ -1,4 +1,4 @@
-"""A request's own headers (R-67): sent beside the package headers, on every send it makes.
+"""A request's own headers: sent beside the package headers, on every send it makes.
 
 Headers are read from the requests the suite mock received.
 """

@@ -1,14 +1,13 @@
-"""The futures slot's orders (CAP-018 Scope 3): futures and event-contract orders and cancels.
+"""The futures slot's orders: futures and event-contract orders and cancels.
 
-Created empty by the reads, with the five names the slot composes; the orders scope fills
-it from its own modules, over the reads' routines (LI-002), and changes neither the slot's
-composition nor ``_reads``. A product's modules (``<product>_placement``,
-``<product>_methods``) exist only where the reachability finding lets it build an order or
-a cancel: today the futures cancel. ``errors`` holds the product-neutral exception and
-``checks`` the checks both products would share. The mixins derive from the products'
-methods, futures then event contracts, and ``__all__`` lists ``errors``' exports. At
-import, a member two products define, or one defines beside the core base, and a class two
-modules export, fail naming it.
+It holds the five names the slot composes, filled from its own modules over the reads'
+routines, and changes neither the slot's composition nor ``_reads``. A product's modules
+(``<product>_placement``, ``<product>_methods``) exist only where Robinhood's known
+endpoints let it build an order or a cancel: today the futures cancel. ``errors`` holds the
+product-neutral exception and ``checks`` the checks both products would share. The mixins
+derive from the products' methods, futures then event contracts, and ``__all__`` lists
+``errors``' exports. At import, a member two products define, or one defines beside the
+core base, and a class two modules export, fail naming it.
 """
 
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401

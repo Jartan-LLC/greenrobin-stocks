@@ -1,8 +1,7 @@
-"""Synthetic futures payloads in the shapes of the reachability finding's ``## Futures`` entries.
+"""Synthetic futures payloads in the shapes of Robinhood's futures answers.
 
-Every id and value is made up. Each builder cites the ``#### <surface>`` entry of
-``specs/release-4.0.0/futures-and-event-contracts.md`` whose shape it keeps; ``fields``
-replace keys, and a value of ``REMOVED`` leaves its key out.
+Every id and value is made up. Each builder names the read whose answer shape it keeps;
+``fields`` replace keys, and a value of ``REMOVED`` leaves its key out.
 """
 
 from typing import Any
@@ -35,7 +34,7 @@ def contract_by_id_url(contract_id: str) -> str:
 
 
 def contract(**fields: Any) -> dict[str, Any]:
-    """A contract, in ``#### contract lookup``'s camelCase response keys."""
+    """A contract, in the contract lookup's camelCase response keys."""
     return _apply(
         {
             "id": CONTRACT_ID,
@@ -64,12 +63,12 @@ def lookup_answer(**fields: Any) -> dict[str, Any]:
 
 
 def contracts_page(*contracts: dict[str, Any], next_link: str | None = None) -> dict[str, Any]:
-    """A ``#### contract listing`` answer: a ``results`` list, with a ``next`` link."""
+    """A contract listing answer: a ``results`` list, with a ``next`` link."""
     return {"next": next_link, "previous": None, "results": list(contracts)}
 
 
 def quote(contract_id: str = CONTRACT_ID, **fields: Any) -> dict[str, Any]:
-    """A quote, in ``#### quote``'s snake_case response keys."""
+    """A quote, in the quote read's snake_case response keys."""
     return _apply(
         {
             "instrument_id": contract_id,
@@ -92,7 +91,7 @@ def quote(contract_id: str = CONTRACT_ID, **fields: Any) -> dict[str, Any]:
 
 
 def quotes_answer(*items: Any) -> dict[str, Any]:
-    """A ``#### quote`` answer: a ``status`` and a ``data`` list of ``{status, data}`` items."""
+    """A quote read's answer: a ``status`` and a ``data`` list of ``{status, data}`` items."""
     return {"status": "SUCCESS", "data": list(items)}
 
 
@@ -101,7 +100,7 @@ def item(payload: Any) -> dict[str, Any]:
     return {"status": "SUCCESS", "data": payload}
 
 
-# ST-002: the account, positions, orders and P&L entries.
+# The account, positions, orders and P&L entries.
 
 ACCOUNTS_URL = f"{API}/ceres/v1/accounts/"
 ACCOUNT_ID = "f0f0f0f0-0000-4000-8000-0000000000c1"
@@ -127,7 +126,7 @@ def pnl_url(account_id: str = ACCOUNT_ID) -> str:
 
 
 def account(account_type: str = "FUTURES", **fields: Any) -> dict[str, Any]:
-    """An entry of ``#### account``'s ``results`` list."""
+    """An entry of the accounts list's ``results``."""
     return _apply(
         {
             "id": ACCOUNT_ID,
@@ -146,17 +145,17 @@ def page(*results: dict[str, Any], next_value: str | None = None) -> dict[str, A
 
 
 def position(**fields: Any) -> dict[str, Any]:
-    """A ``#### positions`` record: no field is shown, so these keys are made up and stay raw."""
+    """A positions record: no field is shown, so these keys are made up and stay raw."""
     return _apply({"contractId": CONTRACT_ID, "syntheticQuantity": "-2"}, fields)
 
 
 def amount(value: str, currency: str = "USD") -> dict[str, Any]:
-    """An ``amount`` decimal string and its ``currency``, as ``#### orders`` nests them."""
+    """An ``amount`` decimal string and its ``currency``, as the orders read nests them."""
     return {"amount": value, "currency": currency}
 
 
 def order(order_id: str = ORDER_ID, **fields: Any) -> dict[str, Any]:
-    """An order, in ``#### orders``'s camelCase response keys."""
+    """An order, in the orders read's camelCase response keys."""
     return _apply(
         {
             "orderId": order_id,
@@ -191,5 +190,5 @@ def order(order_id: str = ORDER_ID, **fields: Any) -> dict[str, Any]:
 
 
 def pnl(**fields: Any) -> dict[str, Any]:
-    """A ``#### P&L`` answer: its response isn't shown, so these keys are made up and stay raw."""
+    """A P&L answer: its response isn't shown, so these keys are made up and stay raw."""
     return _apply({"syntheticTotal": "-12.50"}, fields)

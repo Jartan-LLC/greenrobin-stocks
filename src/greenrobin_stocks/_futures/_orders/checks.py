@@ -1,4 +1,4 @@
-"""The product-neutral checks the futures orders run before sending (LD-5).
+"""The product-neutral checks the futures orders run before sending.
 
 Neither existing order-id check fits a futures cancel: the reads' identifier check refuses
 ``,`` but lets ``.`` and ``..`` through, and the crypto and stock checks don't trim, so an

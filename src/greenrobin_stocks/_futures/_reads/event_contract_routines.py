@@ -1,13 +1,12 @@
-"""The event-contract read routines, their URLs, and the account (LI-002).
+"""The event-contract read routines, their URLs, and the account.
 
-The quote reads take contract ids only: the finding shows no lookup, listing or symbol
-form for event contracts, so no routine reads a contract (operator ruling R-67 item 2).
+The quote reads take contract ids only: no known Robinhood endpoint looks up, lists or
+takes a symbol for event contracts, so no routine reads a contract.
 Each read is a routine over a client's ``ClientState``; the argument checks run before its
 first request, and no routine logs, retries or remembers an answer.
 
-Each URL and answer shape rests on its ``#### <surface>`` entry under ``## Event contracts``
-of ``specs/release-4.0.0/futures-and-event-contracts.md``. The finding shows the
-``Rh-Contract-Protected`` header on futures requests only, so these send none.
+Only Robinhood's futures requests are known to carry the ``Rh-Contract-Protected`` header,
+so these send none.
 """
 
 from greenrobin_stocks._accounts import check_account_number
@@ -86,8 +85,8 @@ def read_event_contract_quotes_by_id(
 ) -> Routine[list[EventContractQuote | UnknownContract]]:
     """Read the quotes of every distinct id of ``contract_ids``, in one request.
 
-    The finding shows no limit on the ids of one request and no pages, so one request
-    carries them all. ``[]`` asked sends nothing.
+    No limit on the ids of one request and no pages are known, so one request carries
+    them all. ``[]`` asked sends nothing.
 
     Raises:
         UnexpectedResponseError: The answer has no ``data`` list, holds a quote for an id
@@ -110,10 +109,10 @@ def _account_url(account: EventContractAccount, tail: str) -> str:
 def resolve_event_contract_account(
     state: ClientState, account_number: str | None = None
 ) -> Routine[EventContractAccount | None]:
-    """Resolve the login's event-contract account, or the one tied to ``account_number`` (LD-4).
+    """Resolve the login's event-contract account, or the one tied to ``account_number``.
 
     As ``resolve_futures_account``, for the ``SWAP`` entry of the same accounts list; a
-    ``FUTURES`` entry isn't taken for it, since the finding doesn't show event contracts
+    ``FUTURES`` entry isn't taken for it, since no known source shows event contracts
     trading from a futures account. ``None`` when there is no such entry.
 
     Raises:
@@ -132,9 +131,9 @@ def resolve_event_contract_account(
 def read_event_contract_positions(
     state: ClientState, account: EventContractAccount
 ) -> Routine[list[EventContractPosition]]:
-    """Read ``account``'s event-contract positions, sending the finding's parameters.
+    """Read ``account``'s event-contract positions, with Robinhood's own query parameters.
 
-    The finding shows no pagination: a ``next`` link is followed as the request path
+    No pagination is known for this read: a ``next`` link is followed as the request path
     follows one, and any other ``next`` raises rather than leave pages unread.
 
     Raises:
@@ -152,8 +151,8 @@ def read_event_contract_orders(
 ) -> Routine[list[EventContractOrder]]:
     """Read every order of ``account``, complete or raising, in Robinhood's order.
 
-    The finding shows no open-order filter, so there is no open-only flag, and no
-    pagination: paged as ``read_event_contract_positions`` is.
+    No open-order filter is known, so there is no open-only flag, and no pagination is
+    known: paged as ``read_event_contract_positions`` is.
 
     Raises:
         UnexpectedResponseError: ``account`` has no id, sending nothing; also as

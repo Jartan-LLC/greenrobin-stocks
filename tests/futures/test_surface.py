@@ -1,6 +1,6 @@
-"""The futures reads' public surface (ST-001, ST-002): names, parameters, exports, the guard.
+"""The futures reads' public surface: names, parameters, exports, the guard.
 
-Every assertion is about this story's own names, or a subset check (R-37 item 3). The
+Every assertion is about this package's own names, or a subset check. The
 whole-surface test (``tests/client/test_surface.py``) also checks every method and exported
 class here against the convention, and the two clients' parity, with no edit.
 """
@@ -34,7 +34,7 @@ pytestmark = pytest.mark.unit
 
 ID = "f0f0f0f0-0000-4000-8000-000000000001"
 
-# Each built row's method (the finding shows it), with its leading parameter.
+# Each read method built, with its leading parameter.
 METHODS = {
     "get_futures_contract": "symbol",
     "get_futures_contract_by_id": "contract_id",
@@ -45,8 +45,8 @@ METHODS = {
     "get_event_contract_quote_by_id": "contract_id",
     "get_event_contract_quotes_by_id": "contract_ids",
 }
-# ST-002's built rows: each method takes no parameter, and the product its docstring names
-# as missing when it says what the method returns with no account (AC-002-7).
+# The account reads: each method takes no parameter, and the product its docstring names
+# as missing when it says what the method returns with no account.
 ACCOUNT_METHODS = {
     "load_futures_profile": "futures",
     "get_open_futures_positions": "futures",
@@ -74,8 +74,8 @@ EXPORTS = {
     "EventContractOrderLeg": "model",
     "EventContractOrder": "model",
 }
-# LD-2 and PD-3 names of rows the finding doesn't show for ST-001: no futures lookup of
-# several symbols; for event contracts no lookup, listing or symbol form (R-67 item 2).
+# Names of reads no known endpoint serves: no futures lookup of several symbols; for event
+# contracts no lookup, listing or symbol form.
 ABSENT_METHODS = (
     "get_futures_quotes",
     "get_event_contract_contract",
@@ -83,9 +83,9 @@ ABSENT_METHODS = (
     "get_event_contract_contracts",
     "get_event_contract_quote",
     "get_event_contract_quotes",
-    # ST-002: one order isn't shown for either product, P&L not for event contracts; no
+    # One order isn't shown for either product, P&L not for event contracts; no
     # open-orders read: the event-contract filter isn't shown, and which futures states are
-    # open isn't (operator ruling R-69 item 3).
+    # open isn't.
     "get_futures_order_info",
     "get_event_contract_order_info",
     "get_event_contract_pnl",
@@ -113,7 +113,8 @@ ABSENT_ROUTINES = {
         "read_event_contract_pnl",
     ),
 }
-LI_002 = {
+# The routines the futures orders import from the reads.
+SHARED_ROUTINES = {
     futures_routines: (
         "read_futures_contract",
         "read_futures_contract_by_id",
@@ -128,7 +129,7 @@ LI_002 = {
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 
 
-# AC-001-6: names and parameters, the same on both clients
+# Names and parameters, the same on both clients
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -218,7 +219,7 @@ def test_the_account_resolutions_take_an_optional_account_number(routine: Callab
     ]
 
 
-# AC-001-6, AC-001-12: own classes exported; unshown rows' names absent
+# Own classes exported; the names of reads not built absent
 
 
 @pytest.mark.parametrize("name", EXPORTS)
@@ -248,12 +249,12 @@ def test_the_report_is_a_frozen_dataclass():
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", ABSENT_METHODS)
-def test_an_unshown_rows_method_is_absent(cls: type, name: str):
+def test_an_unbuilt_method_is_absent(cls: type, name: str):
     assert not hasattr(cls, name)
 
 
 @pytest.mark.parametrize("name", ABSENT_EXPORTS)
-def test_an_unshown_rows_class_is_absent(name: str):
+def test_an_unbuilt_class_is_absent(name: str):
     assert name not in greenrobin_stocks.__all__
     assert not hasattr(greenrobin_stocks, name)
 
@@ -261,17 +262,19 @@ def test_an_unshown_rows_class_is_absent(name: str):
 @pytest.mark.parametrize(
     ("module", "name"), [(m, n) for m, names in ABSENT_ROUTINES.items() for n in names]
 )
-def test_an_unshown_rows_routine_is_absent(module: Any, name: str):
+def test_an_unbuilt_routine_is_absent(module: Any, name: str):
     assert not hasattr(module, name)
 
 
-@pytest.mark.parametrize(("module", "name"), [(m, n) for m, names in LI_002.items() for n in names])
-def test_each_li_002_function_exists_and_is_private(module: Any, name: str):
+@pytest.mark.parametrize(
+    ("module", "name"), [(m, n) for m, names in SHARED_ROUTINES.items() for n in names]
+)
+def test_each_shared_routine_exists_and_is_private(module: Any, name: str):
     assert inspect.isfunction(getattr(module, name))
     assert name not in greenrobin_stocks.__all__
 
 
-# R-35 item 3: no own name is a 3.4.16 inventory name
+# No own name is a name 3.4.16 exported
 
 
 def _futures_modules() -> list[ModuleType]:
@@ -330,7 +333,7 @@ def test_each_method_needs_a_logged_in_client(
     assert http.calls == []
 
 
-# LD-5: the exception and the report name what was asked
+# The exception and the report name what was asked
 
 
 def test_the_exception_for_a_symbol():

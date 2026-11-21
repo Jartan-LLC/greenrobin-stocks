@@ -1,10 +1,10 @@
-"""The event-contract account (ST-002) and its resolution, LD-4's every branch, on both clients.
+"""The event-contract account and every branch of its resolution, on both clients.
 
-Payloads keep the finding's ``## Event contracts`` ``#### account`` shape
+Payloads keep Robinhood's accounts answer shape
 (``tests/futures/fixtures/event_contract_payloads.py``): the Ceres accounts list the futures
-read uses, ``SWAP`` marking the event-contract account. A futures account isn't one: the
-finding doesn't show event contracts trading from it. With no ``SWAP`` entry, the
-account-scoped reads answer ``[]`` from the accounts read alone (AC-002-5).
+read uses, ``SWAP`` marking the event-contract account. A futures account isn't one: no
+known source shows event contracts trading from it. With no ``SWAP`` entry, the
+account-scoped reads answer ``[]`` from the accounts read alone.
 """
 
 from collections.abc import Callable
@@ -36,7 +36,7 @@ def resolve(client: Client, account_number: Any = None) -> EventContractAccount 
     return client._run(resolve_event_contract_account(client._state, account_number))
 
 
-# AC-002-1: the account reads as a model
+# The account reads as a model
 
 
 def test_the_event_contract_account_reads_as_a_model(client: Client, http: HttpMock):
@@ -54,11 +54,11 @@ def test_the_event_contract_account_reads_as_a_model(client: Client, http: HttpM
     )
     assert found.rhfAccountNumber is None
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
-    # The finding shows the header on futures requests only.
+    # Only futures requests are known to carry the header.
     assert sent_header(http, "rh-contract-protected") == [None]
 
 
-# AC-002-1b: no event-contract account reads None; a futures account isn't one
+# No event-contract account reads None; a futures account isn't one
 
 
 @pytest.mark.parametrize(
@@ -77,7 +77,7 @@ def test_no_event_contract_account_reads_none(
     assert len(http.calls) == 1
 
 
-# LD-4: a given account number
+# A given account number
 
 
 def test_a_given_number_resolves_to_the_account_it_ties_to(client: Client, http: HttpMock):
@@ -107,7 +107,7 @@ def test_a_bad_number_is_refused_before_anything_is_sent(client: Client, http: H
     assert http.calls == []
 
 
-# AC-002-5, LD-4: with no event-contract account, no request names an account id
+# With no event-contract account, no request names an account id
 
 ACCOUNT_SCOPED: list[Any] = [
     pytest.param(on_client(lambda c: c.get_open_event_contract_positions()), id="positions"),
@@ -136,7 +136,7 @@ def test_an_event_contract_account_without_an_id_raises_naming_the_field(
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 
-# AC-002-6: a failure raises, never None
+# A failure raises, never None
 
 
 @pytest.mark.parametrize("failure", FAILURES)
