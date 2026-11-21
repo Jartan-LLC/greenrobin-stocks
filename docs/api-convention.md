@@ -327,6 +327,9 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   raises when any of its pages fails; it never returns the pages it got.
 - An input the library can check before sending, such as a number of a type it doesn't accept or
   a price off the increment Robinhood accepts, raises before anything is sent.
+- Once Robinhood has acted on a call (placed an order, issued tokens), a local step that fails
+  afterwards, such as saving the session or writing a file, is logged and doesn't raise: the call
+  returns what Robinhood answered.
 - A call that resolves each thing the caller names to its record (a symbol to its instrument, an
   order ID to its order, an option's symbol, expiration date, strike and type to the option)
   raises when one of them matches nothing. A lookup for several symbols (instruments, quotes,
@@ -341,15 +344,17 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
 - A collection read that finds no record, such as the positions of an empty account, returns `[]`.
 - A call for one record the caller doesn't name, such as the latest notification, returns `None`
   when there is none, and its return annotation includes `None`.
-- No call returns `None`, `[]` or a partial result to signal a failure, and no call logs an error
-  instead of raising.
+- No call returns `None`, `[]` or a partial result to signal a failure, and apart from a local
+  step after Robinhood has acted, no call logs a failure instead of raising.
 
 **Applies to:** every public method.
 
 **Reason:** in 3.4.16 a failed request logged an error and returned `None` or a list holding
 `None`, so a caller couldn't tell "nothing there" from "the request failed", and a wrong symbol
 looked like an empty result. Here an empty result means there is nothing, and every failure
-reaches the caller as an exception.
+reaches the caller as an exception, except a local failure after Robinhood has acted:
+raising before a request costs nothing, while raising after it would hide what Robinhood did, so
+the caller would lose tokens Robinhood issued or retry an order it already placed.
 
 **Mark:** Review
 
