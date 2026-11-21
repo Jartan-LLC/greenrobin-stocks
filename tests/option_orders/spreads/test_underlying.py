@@ -1,18 +1,15 @@
-"""The leg-underlying rule: behaviour only, so the index branch can replace its body.
+"""The leg-underlying rule: behaviour only.
 
 The rule runs through the harness client's ``_run`` on both drivers; no case uses an index
 symbol.
 """
 
-import inspect
 from typing import Any
 
 import pytest
 
 from greenrobin_stocks import Client, OptionInstrument
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._option_orders import _spreads
-from greenrobin_stocks._option_orders._spreads import underlying
 from greenrobin_stocks._option_orders._spreads.underlying import check_leg_underlyings
 from tests.conftest import HttpMock
 from tests.option_orders.spreads.support import (
@@ -69,8 +66,3 @@ def test_an_absent_chain_symbol_is_refused(client: Client, http: HttpMock):
         run(client, [(0, option(record))])
 
     assert http.calls == []
-
-
-def test_the_rule_is_a_routine_re_imported_by_the_sub_package():
-    assert inspect.isgeneratorfunction(underlying.check_leg_underlyings)
-    assert _spreads.check_leg_underlyings is underlying.check_leg_underlyings

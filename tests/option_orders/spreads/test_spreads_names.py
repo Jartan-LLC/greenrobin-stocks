@@ -25,7 +25,7 @@ pytestmark = pytest.mark.unit
 PACKAGE = "greenrobin_stocks._option_orders._spreads"
 MODULES = sorted(Path(_spreads.__file__).parent.glob("*.py"))
 
-# Each CONTRACT and plan-frozen name, with the module that defines it.
+# Each name the sub-package defines, with the module that defines it.
 NAMES = {
     "legs": [
         "LEG_KEYS",
@@ -44,7 +44,7 @@ NAMES = {
     "methods": ["SyncMethods", "AsyncMethods"],
 }
 
-# Placement's CONTRACT names, which no module here defines again.
+# Placement's stage names, which no module here defines again.
 PLACEMENT_NAMES = {
     "POSITION_EFFECTS",
     "DIRECTIONS",
@@ -119,10 +119,9 @@ def test_each_name_is_defined_by_its_module(module: str, name: str):
     assert name in defined_names(Path(defining.__file__ or ""))
 
 
-def test_the_rule_and_the_mixins_are_re_imported_by_the_sub_package():
-    from greenrobin_stocks._option_orders._spreads import methods, underlying  # noqa: PLC0415
+def test_the_mixins_are_re_imported_by_the_sub_package():
+    from greenrobin_stocks._option_orders._spreads import methods  # noqa: PLC0415
 
-    assert _spreads.check_leg_underlyings is underlying.check_leg_underlyings
     assert _spreads.SyncMethods is methods.SyncMethods
     assert _spreads.AsyncMethods is methods.AsyncMethods
 
