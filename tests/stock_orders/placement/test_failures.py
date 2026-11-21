@@ -1,4 +1,4 @@
-"""Every stock order method against a refusal, a server error and a timeout on its POST.
+"""Every stock order method against a refusal, a server error, a retry-later and a timeout on its POST.
 
 On both clients, each case answers the reads and fails the one POST; the method raises the
 request path's exception, sends that POST once and waits for no retry. Each runs inside the leak
@@ -11,7 +11,7 @@ from typing import Any
 import httpx2
 import pytest
 
-from greenrobin_stocks import Client, RequestRefusedError, RequestTimeoutError
+from greenrobin_stocks import Client, RequestRefusedError, RequestTimeoutError, RetryLaterError
 from greenrobin_stocks._stock_orders._history import ORDERS_URL
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
@@ -41,6 +41,8 @@ REFUSALS = [
     pytest.param((400, rejection("price", "synthetic: price not accepted")), id="400-price"),
     pytest.param((500, {"detail": "synthetic: server error"}), id="500"),
 ]
+# Each asks for a short wait, which a GET would take and retry; an order POST never does.
+RETRY_LATER = [pytest.param(429, id="429"), pytest.param(503, id="503")]
 
 
 def answer_reads(http: HttpMock) -> None:
@@ -90,5 +92,24 @@ def test_a_timed_out_post_raises_timed_out_after_one_attempt(
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, None, None)
     assert str(error).startswith(f"Timed out: POST {ORDERS_URL}")
+    assert requests(http) == PLACEMENT_REQUESTS
+    assert harness_run.clock.waits == []
+
+
+@pytest.mark.parametrize("status", RETRY_LATER)
+@pytest.mark.parametrize("call", CALLS, ids=call_ids)
+def test_a_retry_later_on_the_post_raises_at_once_after_one_post(
+    client: Client, http: HttpMock, harness_run: HarnessRun, call: Call, status: int
+):
+    answer_reads(http)
+    answer_post(
+        http, status=status, json={"detail": "synthetic: retry later"}, headers={"Retry-After": "1"}
+    )
+
+    with pytest.raises(RetryLaterError) as raised, leak_check(*PLANTED):
+        place(client, call)
+
+    error = raised.value
+    assert (error.method, error.url, error.status) == ("POST", ORDERS_URL, status)
     assert requests(http) == PLACEMENT_REQUESTS
     assert harness_run.clock.waits == []
