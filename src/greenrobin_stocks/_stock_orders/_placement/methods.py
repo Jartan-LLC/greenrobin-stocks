@@ -56,7 +56,7 @@ class SyncMethods(SyncCore):
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -120,7 +120,7 @@ class SyncMethods(SyncCore):
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -186,7 +186,7 @@ class SyncMethods(SyncCore):
             amount_in_dollars: The amount to buy, in dollars; at least $1.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -325,7 +325,7 @@ class SyncMethods(SyncCore):
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -400,7 +400,7 @@ class SyncMethods(SyncCore):
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -480,7 +480,7 @@ class SyncMethods(SyncCore):
             trail_type: ``"percentage"`` or ``"amount"``.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -548,7 +548,7 @@ class SyncMethods(SyncCore):
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -611,7 +611,7 @@ class SyncMethods(SyncCore):
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -677,7 +677,7 @@ class SyncMethods(SyncCore):
             amount_in_dollars: The amount to sell, in dollars; at least $1.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -821,7 +821,7 @@ class SyncMethods(SyncCore):
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -896,7 +896,7 @@ class SyncMethods(SyncCore):
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -976,7 +976,7 @@ class SyncMethods(SyncCore):
             trail_type: ``"percentage"`` or ``"amount"``.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -1059,7 +1059,7 @@ class SyncMethods(SyncCore):
             trail_type: ``"percentage"`` or ``"amount"``.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -1224,7 +1224,7 @@ class AsyncMethods(AsyncCore):
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -1288,7 +1288,7 @@ class AsyncMethods(AsyncCore):
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -1354,7 +1354,7 @@ class AsyncMethods(AsyncCore):
             amount_in_dollars: The amount to buy, in dollars; at least $1.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -1493,7 +1493,7 @@ class AsyncMethods(AsyncCore):
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -1568,7 +1568,7 @@ class AsyncMethods(AsyncCore):
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -1648,7 +1648,7 @@ class AsyncMethods(AsyncCore):
             trail_type: ``"percentage"`` or ``"amount"``.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -1716,7 +1716,7 @@ class AsyncMethods(AsyncCore):
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -1779,7 +1779,7 @@ class AsyncMethods(AsyncCore):
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -1845,7 +1845,7 @@ class AsyncMethods(AsyncCore):
             amount_in_dollars: The amount to sell, in dollars; at least $1.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -1989,7 +1989,7 @@ class AsyncMethods(AsyncCore):
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -2064,7 +2064,7 @@ class AsyncMethods(AsyncCore):
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -2144,7 +2144,7 @@ class AsyncMethods(AsyncCore):
             trail_type: ``"percentage"`` or ``"amount"``.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
@@ -2227,7 +2227,7 @@ class AsyncMethods(AsyncCore):
             trail_type: ``"percentage"`` or ``"amount"``.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
-            market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+            market_hours: ``"regular_hours"`` only.
 
         Returns:
             The order Robinhood accepted, as a ``StockOrder``.
