@@ -179,6 +179,6 @@ class RemovedNameError(GreenrobinStocksError, ImportError):
         super().__init__(
             f"greenrobin_stocks.{name} was removed in 4.0.0: use greenrobin_stocks.Client"
             " (rh = greenrobin_stocks.Client()) and see the migration guide,"
-            " docs/migrating.md",
+            " https://jartan-llc.github.io/greenrobin-stocks/migrating.html",
             name="greenrobin_stocks",
         )
