@@ -7,7 +7,6 @@ the suite mock. ``main`` is only checked for what it passes, with ``run_setup`` 
 
 import io
 import logging
-import os
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -40,12 +39,6 @@ PLANTED_BODY = "body-Wt3Ek9"
 OLD_ACCESS_TOKEN = "acc-Lo4Pf2"  # noqa: S105 -- synthetic
 OLD_REFRESH_TOKEN = "ref-Ci6Vn3"  # noqa: S105 -- synthetic
 RAW_PASSWORD = "pw-${ROBINHOOD_USERNAME}"  # noqa: S105 -- synthetic, never interpolated
-
-
-@pytest.fixture(autouse=True)
-def _profile_is_home(http: HttpMock, monkeypatch: pytest.MonkeyPatch) -> None:
-    # Windows' Path.home() reads USERPROFILE; the root isolation sets HOME only.
-    monkeypatch.setenv("USERPROFILE", os.environ["HOME"])
 
 
 @pytest.fixture

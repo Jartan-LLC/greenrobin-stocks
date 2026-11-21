@@ -34,12 +34,6 @@ CHECK = ("GET", wire.CHECK_URL)
 TOKEN = ("POST", wire.TOKEN_URL)
 
 
-@pytest.fixture(autouse=True)
-def _profile_is_home(http: HttpMock, monkeypatch: pytest.MonkeyPatch) -> None:
-    # Windows' Path.home() reads USERPROFILE; the root isolation sets HOME only.
-    monkeypatch.setenv("USERPROFILE", os.environ["HOME"])
-
-
 def record(
     *,
     access_token: str | None = PLANTED_ACCESS_TOKEN,
@@ -102,6 +96,11 @@ def assert_prompts_restored(saved: tuple[object, object]) -> None:
 
 def prompts() -> tuple[object, object]:
     return builtins.input, getpass.getpass
+
+
+def test_live_clients_default_location_is_the_temporary_home_on_every_platform() -> None:
+    # live_client() stores under Path.home(), which Windows reads from USERPROFILE.
+    assert os.environ["USERPROFILE"] == os.environ["HOME"]
 
 
 @pytest.mark.parametrize(
