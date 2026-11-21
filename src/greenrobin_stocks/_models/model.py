@@ -138,9 +138,9 @@ class Model:
         """Make the subclass a frozen dataclass and check its declaration.
 
         Raises:
-            TypeError: A field is named ``raw``, isn't set to a specifier, or has a
-                specifier argument its kind refuses; the message starts with
-                ``<Class>.<field>:``.
+            TypeError: A field is named ``raw`` or ``_payload``, isn't set to a
+                specifier, or has a specifier argument its kind refuses; the message
+                starts with ``<Class>.<field>:``.
         """
         super().__init_subclass__(**kwargs)
         dataclasses.dataclass(cls, init=False, repr=False, eq=False, frozen=True)
@@ -156,8 +156,8 @@ class Model:
 
 def _declared_kind(cls: type[Model], field: dataclasses.Field[Any]) -> FieldKind | _NestedKind:
     where = f"{cls.__name__}.{field.name}"
-    if field.name == "raw":
-        msg = f"{where}: a model can't declare raw, which holds the payload"
+    if field.name in {"raw", "_payload"}:
+        msg = f"{where}: a model can't declare {field.name}, which holds the payload"
         raise TypeError(msg)
     kind = field.metadata.get(_KIND)
     if isinstance(kind, _NestedKind):

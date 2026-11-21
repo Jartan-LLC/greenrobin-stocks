@@ -119,6 +119,13 @@ def test_a_field_named_raw_is_refused():
             raw: str | None = text_field()  # pyright: ignore[reportIncompatibleMethodOverride, reportAssignmentType]
 
 
+def test_a_field_named_payload_is_refused():
+    with pytest.raises(TypeError, match=r"^Bad\._payload: "):
+
+        class Bad(Model):  # pyright: ignore[reportUnusedClass]
+            _payload: str | None = text_field()  # pyright: ignore[reportIncompatibleVariableOverride]
+
+
 def test_an_annotated_attribute_without_a_specifier_is_refused():
     with pytest.raises(TypeError, match=r"^Bad\.symbol: "):
 
