@@ -1,10 +1,11 @@
-"""Futures cancel-one (#84) on both clients: one POST from the order id, never resent.
+"""Futures cancel-one (#84) on both clients: a POST from the order id, resent only after a 401.
 
-The cancel resolves the login's futures account, then sends one POST to the cancel
-endpoint, built from the caller's order id, with the account's id in
-its body. With no futures account it raises ``NoContractAccountError`` after the accounts
-read alone. Every failure raises after exactly one cancel POST; nothing is logged in place
-of raising, and every request is answered by the suite mock.
+The cancel resolves the login's futures account, then sends a POST to the cancel endpoint,
+built from the caller's order id, with the account's id in its body. With no futures
+account it raises ``NoContractAccountError`` after the accounts read alone. A 401 gets the
+session hook's renewal and one resend, as every hooked request does; every other failure
+raises after exactly one cancel POST. Nothing is logged in place of raising, and every
+request is answered by the suite mock.
 """
 
 from typing import Any
@@ -25,6 +26,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
+from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock, posts
 from tests.futures.fixtures.futures_cancels import (
     REDACTED_CANCEL_URL,
@@ -49,6 +51,7 @@ from tests.futures.support import (
     sent_requests,
     watch_logs,
 )
+from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 
 pytestmark = pytest.mark.unit
 
@@ -189,6 +192,42 @@ def test_a_cancel_that_times_out_or_fails_is_sent_once(
     assert_not_logged_instead(caplog)
 
 
+# A 401 gets the session hook's renewal and one resend, and no more
+
+
+@pytest.mark.usefixtures("futures_account")
+def test_a_cancel_answered_401_is_sent_once_more_with_the_renewed_session(
+    client: Client, http: HttpMock
+):
+    http.post(cancel_url(), status=401, json={"detail": "synthetic: expired"})
+    http.post(cancel_url(), json=cancelled_order())
+    install_session_hook(client._state, RecordingHook(http, unauthorized=renew))
+
+    found = client.cancel_futures_order(ORDER_ID)
+
+    assert found is not None
+    assert found.orderId == ORDER_ID
+    assert cancel_posts(http) == [("POST", cancel_url(), {"accountId": ACCOUNT_ID})] * 2
+    first, resent = (c.request for c in http.calls if "/cancel/" in str(c.request.url))
+    assert first.headers["Authorization"] != RENEWED_AUTHORIZATION
+    assert resent.headers["Authorization"] == RENEWED_AUTHORIZATION
+
+
+@pytest.mark.usefixtures("futures_account")
+def test_a_cancel_answered_401_twice_raises_after_two_posts(client: Client, http: HttpMock):
+    http.post(cancel_url(), status=401, json=REFUSAL)
+    http.post(cancel_url(), status=401, json=REFUSAL)
+    # Answers a third POST, so only the request path's limit keeps it unsent.
+    http.post(cancel_url(), json=cancelled_order())
+    install_session_hook(client._state, RecordingHook(http, unauthorized=renew))
+
+    with pytest.raises(RequestRefusedError) as caught:
+        client.cancel_futures_order(ORDER_ID)
+
+    assert (caught.value.status, caught.value.body) == (401, REFUSAL)
+    assert len(cancel_posts(http)) == 2
+
+
 # An order id that can't name one order is refused before any request
 
 
@@ -199,13 +238,25 @@ def test_a_cancel_that_times_out_or_fails_is_sent_once(
         (7, TypeError, r"^order_id must be a str, not int$"),
         ("", ValueError, r"^order_id is empty after trimming$"),
         ("  \t ", ValueError, r"^order_id is empty after trimming$"),
-        ("a/b", ValueError, r"^order_id must not hold any of / \? #$"),
-        ("a?b", ValueError, r"^order_id must not hold any of / \? #$"),
-        ("a#b", ValueError, r"^order_id must not hold any of / \? #$"),
+        ("a/b", ValueError, r"^order_id must not hold any of / \? # ,$"),
+        ("a?b", ValueError, r"^order_id must not hold any of / \? # ,$"),
+        ("a#b", ValueError, r"^order_id must not hold any of / \? # ,$"),
+        ("a,b", ValueError, r"^order_id must not hold any of / \? # ,$"),
         (".", ValueError, r"^order_id must not be \. or \.\.$"),
         (" .. ", ValueError, r"^order_id must not be \. or \.\.$"),
     ],
-    ids=["none", "int", "empty", "blank", "slash", "query", "fragment", "dot", "dot-dot"],
+    ids=[
+        "none",
+        "int",
+        "empty",
+        "blank",
+        "slash",
+        "query",
+        "fragment",
+        "comma",
+        "dot",
+        "dot-dot",
+    ],
 )
 def test_a_bad_order_id_is_refused_before_any_request(
     client: Client, http: HttpMock, order_id: Any, error: type[Exception], message: str
@@ -251,6 +302,18 @@ def test_a_futures_account_without_an_id_sends_no_cancel(
     http.get(ACCOUNTS_URL, json=page(account(id=account_id)))
 
     with pytest.raises(UnexpectedResponseError, match="the futures account has no id"):
+        client.cancel_futures_order(ORDER_ID)
+
+    assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
+
+
+@pytest.mark.parametrize("account_id", ["synthetic/id", ".."], ids=["slash", "dot-dot"])
+def test_a_futures_account_id_that_isnt_a_uuid_sends_no_cancel(
+    client: Client, http: HttpMock, account_id: str
+):
+    http.get(ACCOUNTS_URL, json=page(account(id=account_id)))
+
+    with pytest.raises(UnreadableFieldError, match=r"^FuturesAccount\.id: "):
         client.cancel_futures_order(ORDER_ID)
 
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]

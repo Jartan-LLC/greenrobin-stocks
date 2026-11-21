@@ -1,29 +1,21 @@
-"""The futures read routines, their URLs, the tick and step functions and the account.
+"""The futures read routines, their URLs and the account.
 
 Each read is a routine over a client's ``ClientState``, so the futures methods and the
-futures order routines compose them with ``yield from``. Every request carries
-``Rh-Contract-Protected: true``, which every public source sets for the futures endpoints.
-The argument checks run at the top of each routine, before its first request. No routine
-logs, retries or remembers an answer.
+futures order routines compose them with ``yield from``. Every futures request carries
+``Rh-Contract-Protected: true``. The argument checks run at the top of each routine, before
+its first request. No routine logs, retries or remembers an answer.
 """
-
-from decimal import Decimal
 
 from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._futures._reads.errors import (
-    ACCOUNTS_URL,
+from greenrobin_stocks._futures._reads.accounts import ACCOUNTS_URL, account_url, product_account
+from greenrobin_stocks._futures._reads.checks import (
     ContractIds,
-    UnknownContract,
-    UnknownContractError,
-    account_path_id,
     checked_contract_id,
     checked_contract_ids,
     checked_symbol,
-    matched_by_id,
-    product_account,
-    quote_payloads,
 )
+from greenrobin_stocks._futures._reads.errors import Product, UnknownContract, UnknownContractError
 from greenrobin_stocks._futures._reads.futures_models import (
     FuturesAccount,
     FuturesContract,
@@ -32,6 +24,7 @@ from greenrobin_stocks._futures._reads.futures_models import (
     FuturesPosition,
     FuturesQuote,
 )
+from greenrobin_stocks._futures._reads.quotes import matched_by_id, quote_payloads, read_quote_by_id
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
     JSONValue,
@@ -41,7 +34,7 @@ from greenrobin_stocks._request import (
     request,
 )
 
-PRODUCT = "futures"
+PRODUCT: Product = "futures"
 HEADERS = {"Rh-Contract-Protected": "true"}
 CONTRACTS_URL = "https://api.robinhood.com/arsenal/v1/futures/contracts"
 QUOTES_URL = "https://api.robinhood.com/marketdata/futures/quotes/v1/"
@@ -87,7 +80,8 @@ def read_futures_contract(state: ClientState, symbol: object) -> Routine[Futures
         UnknownContractError: Robinhood answers 404, or with no contract.
         UnexpectedResponseError: The answer isn't an object, or its ``result`` isn't one.
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-        ValueError: ``symbol`` is empty or holds ``/``, ``?``, ``#`` or ``,``; nothing is sent.
+        ValueError: ``symbol`` is empty, holds ``/``, ``?``, ``#`` or ``,``, or is ``.`` or ``..``;
+            nothing is sent.
     """
     sent = checked_symbol(symbol)
     url = contract_by_symbol_url(sent)
@@ -107,8 +101,8 @@ def read_futures_contract_by_id(
         UnknownContractError: Robinhood answers 404, or with no contract.
         UnexpectedResponseError: The answer isn't an object.
         TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-        ValueError: ``contract_id`` is empty or holds ``/``, ``?``, ``#`` or ``,``; nothing
-            is sent.
+        ValueError: ``contract_id`` is empty, holds ``/``, ``?``, ``#`` or ``,``, or is ``.`` or
+            ``..``; nothing is sent.
     """
     sent = checked_contract_id(contract_id)
     url = contract_by_id_url(sent)
@@ -129,7 +123,8 @@ def read_futures_contracts(
     Raises:
         TypeError: Both criteria are ``None``, or one isn't a ``str`` or an iterable of
             ``str``; nothing is sent.
-        ValueError: An id is empty or holds ``/``, ``?``, ``#`` or ``,``; nothing is sent.
+        ValueError: An id is empty, holds ``/``, ``?``, ``#`` or ``,``, or is ``.`` or ``..``;
+            nothing is sent.
     """
     if contract_ids is None and product_ids is None:
         msg = "give contract_ids, product_ids or both"
@@ -172,19 +167,10 @@ def read_futures_quote_by_id(state: ClientState, contract_id: object) -> Routine
         UnexpectedResponseError: The answer has no ``data`` list, holds a quote for another
             id, or two quotes.
         TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-        ValueError: ``contract_id`` is empty or holds ``/``, ``?``, ``#`` or ``,``; nothing
-            is sent.
+        ValueError: ``contract_id`` is empty, holds ``/``, ``?``, ``#`` or ``,``, or is ``.``
+            or ``..``; nothing is sent.
     """
-    sent = checked_contract_id(contract_id)
-    try:
-        (entry,) = yield from _read_quotes(state, [sent])
-    except RequestRefusedError as refusal:
-        if refusal.status != _NOT_FOUND:
-            raise
-        raise UnknownContractError(product=PRODUCT, contract_id=sent) from refusal
-    if isinstance(entry, UnknownContract):
-        raise UnknownContractError(product=PRODUCT, contract_id=sent)
-    return entry
+    return (yield from read_quote_by_id(state, _read_quotes, contract_id, product=PRODUCT))
 
 
 def read_futures_quote(state: ClientState, contract: FuturesContract) -> Routine[FuturesQuote]:
@@ -219,49 +205,13 @@ def read_futures_quotes_by_id(
         UnexpectedResponseError: The answer has no ``data`` list, holds a quote for an id
             not asked, or two for one id.
         TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing is sent.
-        ValueError: An id is empty or holds ``/``, ``?``, ``#`` or ``,``; nothing is sent.
+        ValueError: An id is empty, holds ``/``, ``?``, ``#`` or ``,``, or is ``.`` or ``..``;
+            nothing is sent.
     """
     ids = checked_contract_ids(contract_ids)
     if not ids:
         return []
     return (yield from _read_quotes(state, ids))
-
-
-def futures_price_ticks(contract: FuturesContract, price: Decimal) -> tuple[Decimal, ...]:  # noqa: ARG001 -- a fixed signature for the futures orders
-    """Return the price ticks that apply to ``price`` on ``contract``: here, none.
-
-    Robinhood's futures contract carries no tick field (the tick is on the product's
-    ``priceIncrements``, whose format isn't shown), so there is no tick to give and the
-    result is ``()``.
-
-    Args:
-        contract: The contract.
-        price: The price an order would send.
-
-    Returns:
-        ``()``.
-    """
-    return ()
-
-
-def futures_quantity_step(contract: FuturesContract) -> Decimal | None:  # noqa: ARG001 -- a fixed signature for the futures orders
-    """Return the quantity step of ``contract``: here, ``None``.
-
-    Robinhood's futures contract carries no step field.
-
-    Args:
-        contract: The contract.
-
-    Returns:
-        ``None``.
-    """
-    return None
-
-
-def _account_url(account: FuturesAccount, tail: str) -> str:
-    """Return an account-scoped URL; an account without a usable id raises, sending nothing."""
-    account_id = account_path_id(account.id, product=PRODUCT)
-    return f"https://api.robinhood.com/ceres/v1/accounts/{account_id}/{tail}"
 
 
 def resolve_futures_account(
@@ -299,7 +249,7 @@ def read_futures_positions(
         UnexpectedResponseError: ``account`` has no id, sending nothing; also as
             ``paginate`` raises it.
     """
-    url = _account_url(account, "positions/")
+    url = account_url(account.id, "positions/", product=PRODUCT)
     items = yield from paginate(state, url, headers=HEADERS)
     return [build(FuturesPosition, item) for item in items]
 
@@ -315,7 +265,7 @@ def read_futures_orders(state: ClientState, account: FuturesAccount) -> Routine[
         UnexpectedResponseError: ``account`` has no id, sending nothing; a page can't be
             read, or its ``next`` isn't a cursor; also as ``paginate`` raises it.
     """
-    url = _account_url(account, "orders")
+    url = account_url(account.id, "orders", product=PRODUCT)
     items = yield from paginate(
         state, url, params={"contractType": "OUTRIGHT"}, headers=HEADERS, cursor_param="cursor"
     )
@@ -330,7 +280,7 @@ def read_futures_pnl(state: ClientState, account: FuturesAccount) -> Routine[Fut
             ``request`` raises it.
         UnreadableFieldError: The answer isn't an object.
     """
-    url = _account_url(account, "pnl_cost_basis")
+    url = account_url(account.id, "pnl_cost_basis", product=PRODUCT)
     answer = yield from request(state, "GET", url, headers=HEADERS)
     return build(FuturesPnl, answer)
 

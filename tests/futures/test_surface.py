@@ -118,8 +118,6 @@ SHARED_ROUTINES = {
     futures_routines: (
         "read_futures_contract",
         "read_futures_contract_by_id",
-        "futures_price_ticks",
-        "futures_quantity_step",
         "read_futures_quote",
         "resolve_futures_account",
         "read_futures_orders",

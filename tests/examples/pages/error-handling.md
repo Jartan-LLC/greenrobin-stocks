@@ -305,10 +305,10 @@ and lower-cased, or `None`. After a 404, Robinhood's answer is the chained `__ca
 
 ### NoContractAccountError
 
-Derives from `GreenrobinStocksError` only. The login has no account for the product, so its
-order can't be cancelled; after the product's account read, nothing else is sent, and no
-request names an empty account id. `product` is `"futures"` or `"event contracts"`. Open the
-account in Robinhood before trading the product
+Derives from `GreenrobinStocksError` only. `cancel_futures_order` found no futures account
+for the login, so it can't cancel the order; after the futures account read, nothing else is
+sent, and no request names an empty account id. `product` is `"futures"`. Open a futures
+account in Robinhood before trading futures
 ([`NoContractAccountError`](project:#greenrobin_stocks.NoContractAccountError)).
 
 ## Values refused before sending

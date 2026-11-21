@@ -11,31 +11,21 @@ so these send none.
 
 from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._futures._reads.errors import (
-    ACCOUNTS_URL,
-    ContractIds,
-    UnknownContract,
-    UnknownContractError,
-    account_path_id,
-    checked_contract_id,
-    checked_contract_ids,
-    matched_by_id,
-    product_account,
-    quote_payloads,
-)
+from greenrobin_stocks._futures._reads.accounts import ACCOUNTS_URL, account_url, product_account
+from greenrobin_stocks._futures._reads.checks import ContractIds, checked_contract_ids
+from greenrobin_stocks._futures._reads.errors import Product, UnknownContract
 from greenrobin_stocks._futures._reads.event_contract_models import (
     EventContractAccount,
     EventContractOrder,
     EventContractPosition,
     EventContractQuote,
 )
+from greenrobin_stocks._futures._reads.quotes import matched_by_id, quote_payloads, read_quote_by_id
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import RequestRefusedError, paginate, request
+from greenrobin_stocks._request import paginate, request
 
-PRODUCT = "event contracts"
+PRODUCT: Product = "event contracts"
 QUOTES_URL = "https://api.robinhood.com/marketdata/event/contract/quotes/v1/"
-
-_NOT_FOUND = 404
 
 
 def _read_quotes(
@@ -65,19 +55,10 @@ def read_event_contract_quote_by_id(
         UnexpectedResponseError: The answer has no ``data`` list, holds a quote for another
             id, or two quotes.
         TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-        ValueError: ``contract_id`` is empty or holds ``/``, ``?``, ``#`` or ``,``; nothing
-            is sent.
+        ValueError: ``contract_id`` is empty, holds ``/``, ``?``, ``#`` or ``,``, or is ``.`` or
+            ``..``; nothing is sent.
     """
-    sent = checked_contract_id(contract_id)
-    try:
-        (entry,) = yield from _read_quotes(state, [sent])
-    except RequestRefusedError as refusal:
-        if refusal.status != _NOT_FOUND:
-            raise
-        raise UnknownContractError(product=PRODUCT, contract_id=sent) from refusal
-    if isinstance(entry, UnknownContract):
-        raise UnknownContractError(product=PRODUCT, contract_id=sent)
-    return entry
+    return (yield from read_quote_by_id(state, _read_quotes, contract_id, product=PRODUCT))
 
 
 def read_event_contract_quotes_by_id(
@@ -92,18 +73,13 @@ def read_event_contract_quotes_by_id(
         UnexpectedResponseError: The answer has no ``data`` list, holds a quote for an id
             not asked, or two for one id.
         TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing is sent.
-        ValueError: An id is empty or holds ``/``, ``?``, ``#`` or ``,``; nothing is sent.
+        ValueError: An id is empty, holds ``/``, ``?``, ``#`` or ``,``, or is ``.`` or ``..``;
+            nothing is sent.
     """
     ids = checked_contract_ids(contract_ids)
     if not ids:
         return []
     return (yield from _read_quotes(state, ids))
-
-
-def _account_url(account: EventContractAccount, tail: str) -> str:
-    """Return an account-scoped URL; an account without a usable id raises, sending nothing."""
-    account_id = account_path_id(account.id, product=PRODUCT)
-    return f"https://api.robinhood.com/ceres/v1/accounts/{account_id}/{tail}"
 
 
 def resolve_event_contract_account(
@@ -140,7 +116,7 @@ def read_event_contract_positions(
         UnexpectedResponseError: ``account`` has no id, sending nothing; also as
             ``paginate`` raises it.
     """
-    url = _account_url(account, "positions")
+    url = account_url(account.id, "positions", product=PRODUCT)
     params = {"contract_type": "EVENT_CONTRACT", "page_size": "200"}
     items = yield from paginate(state, url, params=params)
     return [build(EventContractPosition, item) for item in items]
@@ -158,7 +134,7 @@ def read_event_contract_orders(
         UnexpectedResponseError: ``account`` has no id, sending nothing; also as
             ``paginate`` raises it.
     """
-    url = _account_url(account, "orders")
+    url = account_url(account.id, "orders", product=PRODUCT)
     params = {"contract_type": "EVENT_CONTRACT", "page_size": "100"}
     items = yield from paginate(state, url, params=params)
     return [build(EventContractOrder, item) for item in items]

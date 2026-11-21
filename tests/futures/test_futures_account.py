@@ -195,6 +195,21 @@ def test_a_futures_account_without_an_id_raises_naming_the_field(
     assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
 
 
+@pytest.mark.parametrize(
+    "call", [p.values[0] for p in ACCOUNT_SCOPED], ids=["positions", "orders", "pnl"]
+)
+@pytest.mark.parametrize("account_id", ["synthetic/id", "synthetic?id", ".."], ids=str)
+def test_a_futures_account_id_that_isnt_a_uuid_raises_before_it_reaches_a_url(
+    client: Client, http: HttpMock, call: Callable[[Client], object], account_id: str
+):
+    http.get(ACCOUNTS_URL, json=page(account(id=account_id)))
+
+    with pytest.raises(UnreadableFieldError, match=r"^FuturesAccount\.id: "):
+        call(client)
+
+    assert sent_requests(http) == [("GET", ACCOUNTS_URL)]
+
+
 # A failure raises, never None
 
 

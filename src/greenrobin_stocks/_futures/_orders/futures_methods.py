@@ -16,9 +16,10 @@ class SyncMethods(SyncCore):
         """Cancel one futures order of the login's futures account, by its id.
 
         The cancel acts on a real order: there is no sandbox. It reads the login's futures
-        account, then sends one POST to Robinhood's cancel endpoint for the id, with the
-        account's id in its body. The POST is sent once and never resent, even after a
-        timeout: when it fails, read the orders with ``get_all_futures_orders`` before
+        account, then sends a POST to Robinhood's cancel endpoint for the id, with the
+        account's id in its body. The POST is never sent twice after a timeout, a lost
+        connection or any answer but a 401; after a 401 it is sent once more with the renewed
+        session. When it fails, read the orders with ``get_all_futures_orders`` before
         cancelling again.
 
         Args:
@@ -34,15 +35,15 @@ class SyncMethods(SyncCore):
             NoContractAccountError: The login has no futures account; nothing is sent after
                 the accounts read.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty once trimmed, holds ``/``, ``?`` or ``#``, or is
-                ``.`` or ``..``, which would name another resource than the order; nothing is
-                sent.
+            ValueError: ``order_id`` is empty once trimmed, holds ``/``, ``?``, ``#`` or ``,``,
+                or is ``.`` or ``..``; nothing is sent.
             RequestFailedError: A request failed: its kind, such as ``RequestRefusedError``
                 for a refusal with Robinhood's status and body, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
             UnreadableFieldError: Robinhood's answer isn't an order object, or holds a value
-                a field can't read; raised after the one POST.
+                a field can't read; raised after the POST. Also when the futures account's
+                fields can't be read, with no cancel sent.
             UnexpectedResponseError: Also when the futures account has no id; nothing
                 further is sent.
         """
@@ -57,9 +58,10 @@ class AsyncMethods(AsyncCore):
         """Cancel one futures order of the login's futures account, by its id.
 
         The cancel acts on a real order: there is no sandbox. It reads the login's futures
-        account, then sends one POST to Robinhood's cancel endpoint for the id, with the
-        account's id in its body. The POST is sent once and never resent, even after a
-        timeout: when it fails, read the orders with ``get_all_futures_orders`` before
+        account, then sends a POST to Robinhood's cancel endpoint for the id, with the
+        account's id in its body. The POST is never sent twice after a timeout, a lost
+        connection or any answer but a 401; after a 401 it is sent once more with the renewed
+        session. When it fails, read the orders with ``get_all_futures_orders`` before
         cancelling again.
 
         Args:
@@ -75,15 +77,15 @@ class AsyncMethods(AsyncCore):
             NoContractAccountError: The login has no futures account; nothing is sent after
                 the accounts read.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty once trimmed, holds ``/``, ``?`` or ``#``, or is
-                ``.`` or ``..``, which would name another resource than the order; nothing is
-                sent.
+            ValueError: ``order_id`` is empty once trimmed, holds ``/``, ``?``, ``#`` or ``,``,
+                or is ``.`` or ``..``; nothing is sent.
             RequestFailedError: A request failed: its kind, such as ``RequestRefusedError``
                 for a refusal with Robinhood's status and body, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
             UnreadableFieldError: Robinhood's answer isn't an order object, or holds a value
-                a field can't read; raised after the one POST.
+                a field can't read; raised after the POST. Also when the futures account's
+                fields can't be read, with no cancel sent.
             UnexpectedResponseError: Also when the futures account has no id; nothing
                 further is sent.
         """

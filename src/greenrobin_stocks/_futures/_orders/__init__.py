@@ -1,13 +1,10 @@
-"""The futures slot's orders: futures and event-contract orders and cancels.
+"""The futures slot's orders: the futures cancel and the exception it raises.
 
-It holds the five names the slot composes, filled from its own modules over the reads'
-routines, and changes neither the slot's composition nor ``_reads``. A product's modules
-(``<product>_placement``, ``<product>_methods``) exist only where Robinhood's known
-endpoints let it build an order or a cancel: today the futures cancel. ``errors`` holds the
-product-neutral exception and ``checks`` the checks both products would share. The mixins
-derive from the products' methods, futures then event contracts, and ``__all__`` lists
-``errors``' exports. At import, a member two products define, or one defines beside the
-core base, and a class two modules export, fail naming it.
+It holds the names the slot composes, filled from its own modules over the reads' routines,
+and changes neither the slot's composition nor ``_reads``. ``futures_placement`` holds the
+cancel's routine, ``futures_methods`` the clients' methods over it, and ``errors`` the
+exception, which ``__all__`` lists. At import, a member defined beside the core base, or a
+class two modules export, fails naming it.
 """
 
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401

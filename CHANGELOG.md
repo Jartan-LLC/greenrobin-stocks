@@ -120,42 +120,30 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `get_option_market_data` and the option order methods) accept the index options SPX, NDX,
   VIX, RUT and XSP (#83).
 - Crypto historicals take `interval="minute"` (#74).
-- Futures reads on both clients (#84), built from public evidence and not yet confirmed
-  against Robinhood: `get_futures_contract(symbol)` and `get_futures_contract_by_id(contract_id)`
-  return a `FuturesContract`; `get_futures_contracts(*, contract_ids=None, product_ids=None)`
-  lists the futures contracts with those ids or of those products; `get_futures_quote(symbol)`
-  and `get_futures_quote_by_id(contract_id)` return a `FuturesQuote`, with exact prices; and
-  `get_futures_quotes_by_id(contract_ids)` reads several futures quotes in one request, a
-  contract Robinhood has no quote for reported as an `UnknownContract`. A futures contract
-  that doesn't exist raises `UnknownContractError`.
-- Event-contract quotes on both clients (#84), built from public evidence and not yet
-  confirmed against Robinhood: `get_event_contract_quote_by_id(contract_id)` returns an
-  `EventContractQuote`, its Yes ask price exact, and `get_event_contract_quotes_by_id(contract_ids)`
-  reads several event-contract quotes in one request, a contract with no quote reported as an
-  `UnknownContract`; an unknown event contract raises `UnknownContractError`.
-- Futures account reads on both clients (#84), built from public evidence and not yet
-  confirmed against Robinhood: `load_futures_profile()` returns the login's
-  `FuturesAccount`; `get_open_futures_positions()` returns a `FuturesPosition` per position,
-  read through `.raw` because no position field is public; `get_all_futures_orders()`
-  returns every `FuturesOrder`, with its `FuturesOrderLeg` legs, `FuturesAmount` fees and
-  `FuturesRealizedPnl`, exact; and `get_futures_pnl()` returns a `FuturesPnl`, read through
-  `.raw`. With no futures account, `load_futures_profile()` and `get_futures_pnl()` return
-  `None` and the positions and orders `[]`.
-- Event-contract account reads on both clients (#84), built from public evidence and not yet
-  confirmed against Robinhood: `load_event_contract_profile()` returns the login's
-  `EventContractAccount`; `get_open_event_contract_positions()` returns an
-  `EventContractPosition` per position, with its contract id; and
-  `get_all_event_contract_orders()` returns every `EventContractOrder`, with its
-  `EventContractOrderLeg` legs. With no event-contract account, the account read returns
-  `None` and the positions and orders `[]`.
-- Futures order cancels on both clients (#84), built from public evidence and not yet
-  confirmed against Robinhood: `cancel_futures_order(order_id)` cancels one order of the
-  login's futures account with one POST, never resent, and returns the `FuturesOrder`
-  Robinhood sends back, or `None`. With no futures account it raises
-  `NoContractAccountError`, the exception futures and event-contract orders raise when the
-  login lacks the product's account, and sends no cancel. There is no futures cancel-all and
-  no event-contract cancel: public evidence doesn't show which futures orders are open, or
-  an event-contract cancel request.
+- Futures and event contracts on both clients (#84), built from public evidence and not yet
+  confirmed against Robinhood. `get_futures_contract(symbol)` and
+  `get_futures_contract_by_id(contract_id)` return a `FuturesContract`, and
+  `get_futures_contracts(*, contract_ids=None, product_ids=None)` lists the contracts with
+  those ids or of those products. `get_futures_quote(symbol)` and
+  `get_futures_quote_by_id(contract_id)` return a `FuturesQuote`, and
+  `get_event_contract_quote_by_id(contract_id)` an `EventContractQuote`, with exact prices;
+  `get_futures_quotes_by_id(contract_ids)` and `get_event_contract_quotes_by_id(contract_ids)`
+  read several quotes in one request, a contract with no quote reported as an
+  `UnknownContract`. A futures or event contract that doesn't exist raises
+  `UnknownContractError`. `load_futures_profile()` returns the login's `FuturesAccount`,
+  `get_open_futures_positions()` a `FuturesPosition` per position, `get_all_futures_orders()`
+  every `FuturesOrder`, with its `FuturesOrderLeg` legs, `FuturesAmount` fees and
+  `FuturesRealizedPnl`, and `get_futures_pnl()` a `FuturesPnl`; read positions and P&L
+  through `.raw`, since none of their fields is public. `load_event_contract_profile()`,
+  `get_open_event_contract_positions()` and `get_all_event_contract_orders()` return the
+  login's `EventContractAccount`, an `EventContractPosition` per position, and every
+  `EventContractOrder` with its `EventContractOrderLeg` legs. With no account for the
+  product, the profile and P&L reads return `None` and the positions and orders `[]`.
+  `cancel_futures_order(order_id)` cancels one order of the login's futures account and
+  returns the `FuturesOrder` Robinhood sends back, or `None`; its POST is sent once more after
+  a 401 and never again otherwise. With no futures account it raises
+  `NoContractAccountError` and sends no cancel. There is no futures order placement or
+  cancel-all, and no event-contract cancel.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,

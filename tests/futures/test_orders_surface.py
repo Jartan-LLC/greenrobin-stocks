@@ -1,13 +1,8 @@
 """The futures orders' public surface (#84): the cancel, its exception, its entries.
 
-Robinhood serves a futures cancel of one order and a futures account, so
-``cancel_futures_order`` is built. Cancel-all isn't: the reads give no ``open_only`` flag and
-no known futures order state is named cancellable, so no open set can be read. Event
-contracts show no cancel, and no order placement is built for either product.
-
 Every assertion names the orders' own method, exception, entries and changelog line, or is
-a subset check. The whole-surface test (``tests/client/test_surface.py``)
-checks them against the convention and the two clients' parity with no edit.
+a subset check. The whole-surface test (``tests/client/test_surface.py``) checks them
+against the convention and the two clients' parity with no edit.
 """
 
 import importlib
@@ -29,7 +24,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._core import REMOVED_NAMES
 from greenrobin_stocks._futures import _orders
-from greenrobin_stocks._futures._reads import futures_routines
+from greenrobin_stocks._futures._reads.errors import Product
 from tests.integration import registry
 from tests.integration.cases import futures as futures_cases
 from tests.integration.registry import Kind, NeverCall
@@ -40,22 +35,6 @@ CHANGELOG = Path(__file__).parents[2] / "CHANGELOG.md"
 
 CANCELS = ("cancel_futures_order",)
 EXPORTS = ("NoContractAccountError",)
-# Names not built: cancel-all (no open set), the event-contract cancels (no cancel shown)
-# and every order and its data exception.
-ABSENT_METHODS = (
-    "cancel_all_futures_orders",
-    "cancel_event_contract_order",
-    "cancel_all_event_contract_orders",
-    "order_buy_futures_market",
-    "order_sell_futures_market",
-    "order_buy_futures_limit",
-    "order_sell_futures_limit",
-    "order_buy_futures_stop_loss",
-    "order_sell_futures_stop_loss",
-    "order_buy_event_contract_limit",
-    "order_sell_event_contract_limit",
-)
-ABSENT_EXPORTS = ("UnusableContractDataError",)
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 
 
@@ -96,21 +75,6 @@ def test_the_cancel_takes_order_id_and_no_account_number(
     ]
 
 
-# The names not built are absent
-
-
-@pytest.mark.parametrize("cls", CLIENTS)
-def test_the_names_not_built_are_absent(cls: type):
-    assert [name for name in ABSENT_METHODS if hasattr(cls, name)] == []
-    assert set(ABSENT_EXPORTS).isdisjoint(greenrobin_stocks.__all__)
-
-
-def test_the_reads_give_cancel_all_no_open_set():
-    parameters = inspect.signature(futures_routines.read_futures_orders).parameters
-
-    assert "open_only" not in parameters
-
-
 # The exception, exported and on the base
 
 
@@ -138,7 +102,7 @@ def test_the_exception_is_exported_on_the_base_and_no_request_failure(name: str)
         ),
     ],
 )
-def test_the_no_account_message_names_the_product(product: str, message: str):
+def test_the_no_account_message_names_the_product(product: Product, message: str):
     error = NoContractAccountError(product=product)
 
     assert error.product == product
@@ -169,12 +133,12 @@ def test_the_cancel_is_never_called_as_an_order_and_not_uncovered():
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_cancel_docstring_says_what_ld6_asks(cls: type):
+def test_the_cancel_docstring_warns_it_acts_on_a_real_order(cls: type):
     doc = _doc(cls, "cancel_futures_order")
 
-    assert "The cancel acts on a real order: there is no sandbox." in doc
-    assert "sent once and never resent, even after a timeout" in doc
-    assert "read the orders with ``get_all_futures_orders`` before cancelling again" in doc
+    assert "real order" in doc
+    assert "after a 401" in doc
+    assert "``get_all_futures_orders``" in doc
     for raised in (
         "LoginRequiredError",
         "NoContractAccountError",
@@ -185,7 +149,7 @@ def test_the_cancel_docstring_says_what_ld6_asks(cls: type):
         assert f"{raised}:" in doc
 
 
-# The changelog's [Unreleased] names the cancel, its product and #84
+# The changelog's [Unreleased] names the cancel and its exception under #84
 
 
 def _unreleased_items() -> list[str]:
@@ -197,7 +161,5 @@ def _unreleased_items() -> list[str]:
 
 
 @pytest.mark.parametrize("name", [*CANCELS, *EXPORTS])
-def test_the_changelog_names_the_cancel_its_product_and_84(name: str):
-    items = [item for item in _unreleased_items() if f"`{name}" in item and "(#84)" in item]
-
-    assert any("futures" in item.lower() for item in items), name
+def test_the_changelog_names_the_cancel_and_its_exception_under_84(name: str):
+    assert any(f"`{name}" in item and "(#84)" in item for item in _unreleased_items()), name

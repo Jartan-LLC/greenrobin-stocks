@@ -1,4 +1,4 @@
-"""Futures contract lookups and listing, and the tick and step functions.
+"""Futures contract lookups and listing.
 
 Payloads keep the shapes of Robinhood's contract lookup and contract listing answers
 (``tests/futures/fixtures/futures_payloads.py``). Every case runs on both clients.
@@ -22,12 +22,9 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._futures._reads.futures_routines import (
-    futures_price_ticks,
-    futures_quantity_step,
     read_futures_contract,
     read_futures_contract_by_id,
 )
-from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
 from tests.futures.fixtures.futures_payloads import (
     CONTRACT_BY_SYMBOL_URL,
@@ -99,7 +96,7 @@ def test_a_lookup_by_id_reads_the_bare_answer_as_a_contract(client: Client, http
     assert sent_header(http, HEADER[0]) == [HEADER[1]]
 
 
-# Exact numbers, dates and timestamps; no tick or step on the contract
+# Exact numbers, dates and timestamps
 
 
 def test_the_multiplier_dates_and_timestamp_read_exactly(client: Client, http: HttpMock):
@@ -114,13 +111,6 @@ def test_the_multiplier_dates_and_timestamp_read_exactly(client: Client, http: H
     assert found.customerLastCloseDate == datetime.date(2026, 12, 17)
     assert found.firstTradeDate == datetime.date(2025, 9, 19)
     assert found.settlementStartTime == datetime.datetime(2026, 12, 18, 14, 30, tzinfo=datetime.UTC)
-
-
-def test_the_contract_carries_no_tick_or_step_so_none_applies():
-    found = build(FuturesContract, contract(priceTick="0.25", tickSize="0.25"))
-
-    assert futures_price_ticks(found, Decimal("6012.25")) == ()
-    assert futures_quantity_step(found) is None
 
 
 # The lookup routines, driven as the futures orders drive them
@@ -208,6 +198,10 @@ REFUSED: list[Any] = [
         pytest.param(f"ES{c}Z26", ValueError, r"^symbol must not hold any of / \? # ,$", id=c)
         for c in "/?#,"
     ),
+    *(
+        pytest.param(dots, ValueError, r"^symbol must not be \. or \.\.$", id=dots)
+        for dots in (".", " .. ")
+    ),
 ]
 
 
@@ -223,8 +217,8 @@ def test_a_bad_symbol_is_refused_before_sending(
 
 @pytest.mark.parametrize(
     ("value", "error"),
-    [(5, TypeError), ("", ValueError), (f"{CONTRACT_ID}/x", ValueError)],
-    ids=["int", "empty", "slash"],
+    [(5, TypeError), ("", ValueError), (f"{CONTRACT_ID}/x", ValueError), ("..", ValueError)],
+    ids=["int", "empty", "slash", "dot-dot"],
 )
 def test_a_bad_id_is_refused_before_sending(
     client: Client, http: HttpMock, value: Any, error: type[Exception]
