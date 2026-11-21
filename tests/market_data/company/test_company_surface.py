@@ -114,7 +114,7 @@ def test_the_historicals_options_are_keyword_only_with_the_3_4_16_defaults():
             assert parameters[name].annotation == annotation
 
 
-def test_the_models_are_exported_in_the_contracts_order():
+def test_the_models_are_exported_in_the_listed_order():
     assert [name for name in _company.__all__ if name in EXPORTS] == EXPORTS
     assert [name for name in greenrobin_stocks.__all__ if name in EXPORTS] == EXPORTS
 

@@ -21,7 +21,7 @@ _BAD_REQUEST = 400
 _NO_PARAMS: Mapping[str, str] = MappingProxyType({})
 
 
-def assemble(  # noqa: PLR0913 -- the CONTRACT's parameters, plus the error's field
+def assemble(  # noqa: PLR0913 -- what to match, how to key, build and mark it, and the field
     sent: list[str],
     results: object,
     *,
@@ -66,7 +66,7 @@ def assemble(  # noqa: PLR0913 -- the CONTRACT's parameters, plus the error's fi
     return [build(matched[value]) if value in matched else missing(value) for value in sent]
 
 
-def read_by_symbols(  # noqa: PLR0913 -- the CONTRACT's parameters, plus the field and params
+def read_by_symbols(  # noqa: PLR0913 -- the batched read, assemble's callbacks and field, params
     state: ClientState,
     url: str,
     symbols: list[str],

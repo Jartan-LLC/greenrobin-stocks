@@ -61,7 +61,7 @@ def test_an_unknown_symbol_is_a_frozen_value_naming_its_symbol():
         marker.symbol = "YYYY"  # pyright: ignore[reportAttributeAccessIssue] -- proving it frozen
 
 
-def test_not_found_and_instrument_ref_are_frozen_with_the_contract_fields():
+def test_not_found_and_instrument_ref_are_frozen_with_their_fields():
     assert [f.name for f in dataclasses.fields(NotFound)] == ["value"]
     assert [f.name for f in dataclasses.fields(InstrumentRef)] == ["symbol", "id", "url"]
     ref = InstrumentRef(symbol="AAPL", id=AAPL_ID, url=AAPL_URL)

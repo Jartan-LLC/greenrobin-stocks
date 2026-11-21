@@ -715,7 +715,7 @@ def test_the_quote_classes_are_exported_and_documented():
         assert inspect.getdoc(cls)
 
 
-def test_the_lookups_exports_are_in_the_contracts_order():
+def test_the_lookups_exports_are_in_the_listed_order():
     assert _lookups.__all__ == list(EXPORTS)
 
 
