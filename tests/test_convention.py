@@ -497,7 +497,8 @@ def test_unresolved_part_gets_no_rule_line_but_other_parts_do():
     lines = _failure(get_prices).splitlines()  # pyright: ignore[reportUnknownArgumentType]
 
     assert lines[1].startswith("return annotation: cannot resolve annotation")
-    assert lines[2:] == [f"{_rule_line('R-5', "parameter 'info'")}is not allowed"]
+    info_line = _rule_line("R-5", "parameter 'info'")
+    assert lines[2:] == [f"{info_line}is not allowed"]
 
 
 def test_quoted_annotation_under_future_import_is_resolved():
