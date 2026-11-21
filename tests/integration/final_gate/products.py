@@ -35,6 +35,26 @@ class ProductQuote:
 
 
 @dataclass(frozen=True)
+class ProductOrder:
+    """The one buy limit a product step places, as the tool chose it.
+
+    Both the cost check and the placing read this one value, so neither can take the
+    quantity for the price.
+
+    Attributes:
+        contract: The contract the owner named for the product.
+        quantity: The contract's smallest order quantity.
+        price: The buy limit's price, far below the market.
+        account_number: The gate account's number.
+    """
+
+    contract: str
+    quantity: Decimal
+    price: Decimal
+    account_number: str
+
+
+@dataclass(frozen=True)
 class ProductStep:
     """One product's resting buy limit, declared by its writer; the tool does the rest.
 
@@ -44,9 +64,8 @@ class ProductStep:
             enabled.
         quote: Reads a named contract's quote and price tick.
         smallest_quantity: Reads a named contract's smallest order quantity.
-        most_cost: The most a buy limit at a price (first) for a quantity (second) can cost.
-        place_buy_limit: Places one buy limit of a contract, quantity and price in the gate
-            account, by its number, and returns the order's id.
+        most_cost: The most an order can cost.
+        place_buy_limit: Places an order and returns its id.
         order_state: Re-reads an order, by its id, as one of the tool's order states.
         cancel: Cancels an order by its id.
     """
@@ -55,8 +74,8 @@ class ProductStep:
     account: Callable[[Client], object | None]
     quote: Callable[[Client, str], ProductQuote]
     smallest_quantity: Callable[[Client, str], Decimal]
-    most_cost: Callable[[Decimal, Decimal], Decimal]
-    place_buy_limit: Callable[[Client, str, Decimal, Decimal, str], str]
+    most_cost: Callable[[ProductOrder], Decimal]
+    place_buy_limit: Callable[[Client, ProductOrder], str]
     order_state: Callable[[Client, str], OrderState]
     cancel: Callable[[Client, str], None]
 

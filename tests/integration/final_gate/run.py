@@ -49,7 +49,7 @@ from tests.integration.final_gate.output import (
     step_line,
     stop_lines,
 )
-from tests.integration.final_gate.products import ProductStep
+from tests.integration.final_gate.products import ProductOrder, ProductStep
 from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
     STOCK_QUANTITY_STEP,
@@ -810,14 +810,11 @@ class _Run:
             raise _Skip(price)
         self._check_far(PriceSide.BELOW, price, quote)
         quantity = self._read(lambda: product.smallest_quantity(client, contract), NO_QUOTE)
-        most = product.most_cost(price, quantity)
+        order = ProductOrder(contract, quantity, price, self._number)
+        most = product.most_cost(order)
         self._check_cash(most)
         screen = self._screen(step, most, cancel_at_once=True)
-        order_id = self._send(
-            step,
-            screen,
-            lambda: product.place_buy_limit(client, contract, quantity, price, self._number),
-        )
+        order_id = self._send(step, screen, lambda: product.place_buy_limit(client, order))
         if not order_id:
             raise _Stop(step.name, "order answer without an id")
 

@@ -38,7 +38,12 @@ from tests.integration.conftest import (
 )
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import CANCEL_NOTE, SCREEN_CLOSE, SCREEN_OPEN
-from tests.integration.final_gate.products import ProductQuote, ProductStep, collect_product_steps
+from tests.integration.final_gate.products import (
+    ProductOrder,
+    ProductQuote,
+    ProductStep,
+    collect_product_steps,
+)
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import OrderState, order_state
 from tests.integration.final_gate.steps import STEPS, Section
@@ -83,12 +88,12 @@ def read_quote(client: Client, contract: str) -> ProductQuote:
     )
 
 
-def place(client: Client, contract: str, quantity: Decimal, price: Decimal, account: str) -> str:
+def place(client: Client, order: ProductOrder) -> str:
     body = {
-        "contract": contract,
-        "quantity": str(quantity),
-        "price": str(price),
-        "account": account,
+        "contract": order.contract,
+        "quantity": str(order.quantity),
+        "price": str(order.price),
+        "account": order.account_number,
     }
     answer = http_of(client).post(ORDERS_URL, json=body)
     answer.raise_for_status()
@@ -106,16 +111,16 @@ def cancel(client: Client, order_id: str) -> None:
     http_of(client).post(f"{ORDERS_URL}{order_id}/cancel/").raise_for_status()
 
 
-def futures_cost(price: Decimal, quantity: Decimal) -> Decimal:
-    return price * quantity * MULTIPLIER
+def futures_cost(order: ProductOrder) -> Decimal:
+    return order.price * order.quantity * MULTIPLIER
 
 
-def settled_cost(_price: Decimal, _quantity: Decimal) -> Decimal:
+def settled_cost(_order: ProductOrder) -> Decimal:
     """Exactly the gate account's settled cash."""
     return SETTLED
 
 
-def beyond_settled_cost(_price: Decimal, _quantity: Decimal) -> Decimal:
+def beyond_settled_cost(_order: ProductOrder) -> Decimal:
     """One cent more than the gate account's settled cash."""
     return SETTLED + Decimal("0.01")
 
@@ -417,7 +422,10 @@ def test_a_product_order_rests_at_half_the_bid_through_the_screen_and_is_cancell
     # THEN shown on the approval screen with the step's own cost and the cancel note
     screen = ran.lines[ran.lines.index(SCREEN_OPEN) : ran.lines.index(SCREEN_CLOSE) + 1]
     assert f"step: {LINE_NAME}" in screen
-    assert f"most it can cost: {futures_cost(FAR_PRICE, Decimal(1))}" in screen
+    assert (
+        f"most it can cost: {futures_cost(ProductOrder(CONTRACT, Decimal(1), FAR_PRICE, GATE.number))}"
+        in screen
+    )
     assert CANCEL_NOTE in screen
     assert screen.count(SCREEN_OPEN) == 1
     # THEN cancelled by its id, and confirmed
@@ -451,7 +459,7 @@ def test_a_product_order_its_safeguards_refuse_is_skipped_with_nothing_sent(  # 
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
     quote: tuple[str | None, str | None, str | None],
-    most_cost: Callable[[Decimal, Decimal], Decimal],
+    most_cost: Callable[[ProductOrder], Decimal],
     outcome: str,
 ) -> None:
     # GIVEN
@@ -545,7 +553,7 @@ def test_a_stray_order_request_from_a_product_read_is_refused_with_nothing_sent(
 ) -> None:
     # GIVEN a product whose account read also places an order
     def placing_account(client: Client) -> object | None:
-        place(client, CONTRACT, Decimal(1), FAR_PRICE, GATE.number)
+        place(client, ProductOrder(CONTRACT, Decimal(1), FAR_PRICE, GATE.number))
         return read_account(client)
 
     product_replies(http)
