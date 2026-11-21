@@ -45,8 +45,7 @@ dev = [
     "pytest>=9.2.0,<10",            # test runner
     "pytest-cov>=7.1.0,<8",         # per-module branch coverage of the unit suite
     "pyright==1.1.414",             # static type checker; every release is 1.1.x
-    # The integration tests' module-level imports.
-    "python-dotenv>=1.2.4,<2",      # loads the checkout's .env
+    "python-dotenv>=1.2.4,<2",      # the live suite's session setup reads the checkout's .env
 ]
 # Docs site toolchain (Sphinx + MyST + furo).
 docs = [

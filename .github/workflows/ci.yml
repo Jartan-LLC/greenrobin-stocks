@@ -200,6 +200,7 @@ jobs:
           activate-environment: true
           cache-suffix: ${{ matrix.leg }}-py${{ matrix.python-version }}
 
+      # --python, or the tracked .python-version would make every leg 3.13.
       - run: uv sync --locked --python "$PYTHON_VERSION"
         env:
           PYTHON_VERSION: ${{ matrix.python-version }}

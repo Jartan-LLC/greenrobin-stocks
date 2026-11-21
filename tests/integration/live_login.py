@@ -38,6 +38,9 @@ def _stop(*_args: object, **_kwargs: object) -> NoReturn:
 def log_in(client: Client) -> None:
     """Log ``client`` in from its stored session, or raise ``SessionStop``.
 
+    For the call, ``builtins.input`` and ``getpass.getpass`` raise ``SessionStop`` in the
+    whole process, every thread included; both are restored when it returns or raises.
+
     Args:
         client: A logged-out client the caller built, storing its session.
 
