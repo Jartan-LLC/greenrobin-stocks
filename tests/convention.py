@@ -328,12 +328,16 @@ def _resolve(
         return annotation
     try:
         # The text is the test author's own source, evaluated where it was written.
-        return eval(annotation, globalns)  # noqa: S307
+        resolved = eval(annotation, globalns)  # noqa: S307
+        # Under `from __future__ import annotations`, a quoted annotation arrives quoted twice.
+        if isinstance(resolved, str):
+            resolved = eval(resolved, globalns)  # noqa: S307
     except Exception as exc:
         unresolved[part] = (
             f"{part}: cannot resolve annotation {annotation!r}: {type(exc).__name__}: {exc}"
         )
         return annotation
+    return resolved
 
 
 def _parameter_part(name: str) -> str:

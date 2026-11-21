@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from tests import convention_future_samples
 from tests.convention import _RULES, assert_follows_convention
 
 pytestmark = pytest.mark.unit
@@ -344,3 +345,12 @@ def _local_class_method() -> object:
 def test_method_of_local_class_fails():
     with pytest.raises(AssertionError, match=r"cannot determine whether .* takes a receiver"):
         assert_follows_convention(_local_class_method())
+
+
+def test_quoted_annotation_under_future_import_is_resolved():
+    message = _failure(convention_future_samples.get_name)
+
+    assert message.splitlines()[1:] == [
+        f"{_rule_line('R-2', 'return annotation')}mentions typing.Any"
+    ]
+    assert assert_follows_convention(convention_future_samples.get_quotes) is None
