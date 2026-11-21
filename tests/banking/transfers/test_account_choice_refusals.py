@@ -1,4 +1,4 @@
-"""An account number refused before the transfer is sent (ST-005 AC-005-2, AC-005-4; D-2, D-3).
+"""An account number refused before the transfer is sent.
 
 A number that isn't ASCII letters and digits is refused before any request. A number the
 listing types as an IRA, leaves untyped or doesn't hold is refused after the listing's read,
@@ -49,14 +49,14 @@ REFUSED_STRINGS = ["", "12-34", "ab cd", "12/34", "1234\n", "١٢٣"]
 REFUSED_TYPES = [123, True, b"123"]
 VALUE_MESSAGE = "account_number must be a non-empty string of ASCII letters and digits only"
 TYPE_MESSAGE = "account_number must be a string of ASCII letters and digits"
-# Past account_id's 64-character schema limit, so it can't be a listed account's (D-4).
+# Past account_id's 64-character schema limit, so it can't be a listed account's.
 LONG_NUMBER = "A1" * 32 + "B"
 
 
 def assert_refused_after_the_listing(
     error: BaseException, http: HttpMock, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """D-3: only the listing was read, nothing was POSTed, nothing chained or logged."""
+    """Only the listing was read, nothing was POSTed, nothing chained or logged."""
     assert requests_sent(http) == [LISTING_GET]
     assert error.__cause__ is None
     assert error.__context__ is None
@@ -70,7 +70,7 @@ def refused(client: Client, name: str, number: str) -> ValueError:
     return raised.value
 
 
-# AC-005-2: CAP-007's rule, before any request
+# The account-number rule, before any request
 
 
 @pytest.mark.parametrize("value", REFUSED_STRINGS, ids=repr)
@@ -100,7 +100,7 @@ def test_a_number_that_is_not_a_str_is_refused_with_type_error(
     assert_refused_quietly(raised.value, http, caplog)
 
 
-# D-2: the relationship, then the amount, then the number
+# The relationship, then the amount, then the number
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
@@ -139,7 +139,7 @@ def test_a_refused_amount_is_reported_before_a_refused_number(  # noqa: PLR0913,
     assert_refused_quietly(raised.value, http, caplog)
 
 
-# AC-005-4 per SC-1: an IRA is refused after the listing, before the POST
+# An IRA is refused after the listing, before the POST
 
 
 @pytest.mark.parametrize("number", [ROTH_NUMBER, TRADITIONAL_NUMBER], ids=["roth", "traditional"])
@@ -158,7 +158,7 @@ def test_an_ira_number_is_refused_after_the_listing_and_nothing_is_posted(
     assert_refused_after_the_listing(error, http, caplog)
 
 
-# D-3: an account whose type Robinhood didn't send
+# An account whose type Robinhood didn't send
 
 
 @pytest.mark.parametrize("how", ["absent", "null", "empty"])
@@ -176,7 +176,7 @@ def test_an_account_with_no_type_is_refused_after_the_listing(
     assert_refused_after_the_listing(error, http, caplog)
 
 
-# D-3: a number the listing doesn't hold
+# A number the listing doesn't hold
 
 
 @pytest.mark.parametrize(
@@ -212,7 +212,7 @@ def test_the_long_number_is_65_ascii_letters_and_digits():
     assert (len(LONG_NUMBER), LONG_NUMBER.isascii(), LONG_NUMBER.isalnum()) == (65, True, True)
 
 
-# D-3: the same number listed twice, once as an IRA or untyped
+# The same number listed twice, once as an IRA or untyped
 
 
 @pytest.mark.parametrize(

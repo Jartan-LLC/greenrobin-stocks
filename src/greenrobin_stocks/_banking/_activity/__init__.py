@@ -1,4 +1,4 @@
-"""Activity (CAP-008 Scope 3): card transactions, payments, fees, referrals and devices.
+"""Activity: card transactions, payments, fees, referrals and devices.
 
 The seven reads are on both clients, each guarded and one line over ``reads.read_records``,
 which returns every page or raises. The eleven models of ``models`` are this

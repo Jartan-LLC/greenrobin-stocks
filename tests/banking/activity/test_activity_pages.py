@@ -1,4 +1,4 @@
-"""Every page or an exception, for each of the seven activity reads (AC-001-1c, 5, AC-002-4).
+"""Every page or an exception, for each of the seven activity reads.
 
 The records here declare none of a model's fields, so one synthetic record suits every
 read; a ``marker`` in ``raw`` shows which page each model came from. Page two answers a

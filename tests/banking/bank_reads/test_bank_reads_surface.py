@@ -1,9 +1,9 @@
 """The four bank reads' surface, ``UnifiedTransfer``'s export and the sub-package's shape.
 
-AC-001-6, 7 and AC-002-4 to 6: logged-out calls send nothing, the signatures and return
-annotations are the stories', ``UnifiedTransfer`` is exported and on the reference page,
-and ``get_wire_transfers`` is gone. The shape cases pin this sub-package's own names, and
-``BankAccount``'s added fields only after Scope 1's five, never its whole field list.
+Logged-out calls send nothing, the signatures and return annotations are pinned,
+``UnifiedTransfer`` is exported and on the reference page, and ``get_wire_transfers`` is
+gone. The shape cases pin this sub-package's own names, and ``BankAccount``'s added fields
+only after its first five, never its whole field list.
 """
 
 import ast
@@ -70,7 +70,7 @@ PHRASES = {
     ],
     "get_unified_transfers": ["both sides' account ids and types"],
 }
-SCOPE_1_FIELDS = ["id", "url", "account", "state", "unlinked_at"]
+FIRST_FIELDS = ["id", "url", "account", "state", "unlinked_at"]
 ADDED_FIELDS = [
     "unlink",
     "verification_method",
@@ -130,7 +130,7 @@ def defined_names(module: ModuleType) -> set[str]:
     return names
 
 
-# AC-001-6, AC-002-4: the login guard runs first
+# The login guard runs first
 
 
 @pytest.mark.parametrize(("name", "kwargs"), READS, ids=READ_NAMES)
@@ -143,7 +143,7 @@ def test_a_read_on_a_client_not_logged_in_sends_nothing(
     assert http.calls == []
 
 
-# AC-001-7, AC-002-5: signatures and return annotations
+# Signatures and return annotations
 
 
 @pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
@@ -190,7 +190,7 @@ def test_info_is_refused_before_anything_is_sent(
     assert http.calls == []
 
 
-# AC-002-5b: the export and the reference page
+# The export and the reference page
 
 
 def test_unified_transfer_is_exported_from_the_package():
@@ -230,7 +230,7 @@ def test_the_page_documents_bank_accounts_added_fields(page: dict[str, str]):
         assert name in section, name
 
 
-# AC-002-6: the wire-transfer read is removed
+# The wire-transfer read is removed
 
 
 def test_get_wire_transfers_is_on_neither_client(client: Client):
@@ -260,7 +260,7 @@ def test_each_list_read_docstring_states_every_page_empty_and_its_failures(
     [(name, phrase) for name, phrases in PHRASES.items() for phrase in phrases],
 )
 @pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
-def test_the_read_docstrings_say_what_the_stories_ask(cls: type, name: str, phrase: str):
+def test_each_read_docstring_states_its_own_phrases(cls: type, name: str, phrase: str):
     assert phrase in flat_doc(getattr(cls, name))
 
 
@@ -311,18 +311,18 @@ def test_the_sub_package_has_no_docstring_section_and_no_construction_hook():
     assert not hasattr(_bank_reads, "construct")
 
 
-# Scope 1's BankAccount fields first, this scope's after them
+# BankAccount's first five fields first, the bank reads' added ones after them
 
 
-def test_bank_account_keeps_scope_1s_fields_first_and_adds_the_thirteen_after_them():
+def test_bank_account_keeps_its_first_five_fields_and_adds_the_thirteen_after_them():
     names = field_names(BankAccount)
 
-    assert names[: len(SCOPE_1_FIELDS)] == SCOPE_1_FIELDS
-    added = [name for name in names[len(SCOPE_1_FIELDS) :] if name in ADDED_FIELDS]
+    assert names[: len(FIRST_FIELDS)] == FIRST_FIELDS
+    added = [name for name in names[len(FIRST_FIELDS) :] if name in ADDED_FIELDS]
     assert added == ADDED_FIELDS
 
 
-# R-35 item 3: no 3.4.16 inventory name at module level
+# No 3.4.16 inventory name at module level
 
 
 @pytest.mark.parametrize("module", MODULES, ids=lambda m: m.__name__)

@@ -1,9 +1,10 @@
-"""A transfer sends to the account it names, after reading the listing (ST-005 AC-005-1b, 3).
+"""A transfer sends to the account it names, after reading the listing.
 
-Without ``account_number`` a transfer sends exactly Scope 1's one POST. With a listed
-individual account's number it reads the listing first, then sends one POST holding Scope
-1's four fields and ``account_id``, the number unchanged. Nothing is remembered between
-calls. Every request is answered by the suite mock, which fails any unmocked one.
+Without ``account_number`` a transfer sends exactly the one POST it sends without account
+choice. With a listed individual account's number it reads the listing first, then sends
+one POST holding the same four fields and ``account_id``, the number unchanged. Nothing is
+remembered between calls. Every request is answered by the suite mock, which fails any
+unmocked one.
 """
 
 from decimal import Decimal
@@ -40,7 +41,7 @@ POST = ("POST", TRANSFERS_URL)
 FOUR_KEYS = ["ach_relationship", "amount", "direction", "ref_id"]
 
 
-# AC-005-1b: without account_number, Scope 1's request exactly
+# Without account_number, the plain transfer's request exactly
 
 
 @pytest.mark.parametrize("given", [False, True], ids=["omitted", "none"])
@@ -62,7 +63,7 @@ def test_a_transfer_without_an_account_sends_only_the_four_field_post(
     assert (body["amount"], body["direction"]) == ("100", direction)
 
 
-# AC-005-3, D-4: the listed individual account, sent as account_id
+# The listed individual account, sent as account_id
 
 
 @pytest.mark.parametrize(("name", "direction"), TRANSFERS)
@@ -121,7 +122,7 @@ def test_an_individual_account_listed_twice_is_sent_once(client: Client, http: H
     assert form(http.calls[1])["account_id"] == INDIVIDUAL_NUMBER
 
 
-# AD-3: nothing remembered between calls
+# Nothing remembered between calls
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)

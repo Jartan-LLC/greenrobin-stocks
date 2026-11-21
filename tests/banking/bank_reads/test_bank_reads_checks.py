@@ -1,4 +1,4 @@
-"""Refused inputs: a bank id or a direction the reads can't send (AC-001-4c, AC-002-2, 2b).
+"""Refused inputs: a bank id or a direction the reads can't send.
 
 Each refusal raises before anything is sent and logs nothing. A ``ValueError``'s message is
 the fixed constant, so it can't hold the value given; the equality is the proof, since a
@@ -41,9 +41,6 @@ def watch_logs(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG, logger="greenrobin_stocks")
 
 
-# AC-001-4c
-
-
 @pytest.mark.parametrize("bank_id", REFUSED_BANK_IDS)
 def test_a_malformed_bank_id_is_refused_with_the_fixed_message(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, bank_id: str
@@ -71,9 +68,6 @@ def test_a_bank_id_that_is_not_a_str_is_refused_naming_the_type_only(
     assert_refused_quietly(caught.value, http, caplog)
 
 
-# AC-002-2
-
-
 @pytest.mark.parametrize("direction", REFUSED_DIRECTIONS, ids=repr)
 def test_a_direction_other_than_none_or_received_is_refused_with_the_fixed_message(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, direction: object
@@ -84,9 +78,6 @@ def test_a_direction_other_than_none_or_received_is_refused_with_the_fixed_messa
     assert caught.value.args == (DIRECTION_MESSAGE,)
     assert str(caught.value) == DIRECTION_MESSAGE
     assert_refused_quietly(caught.value, http, caplog)
-
-
-# AC-002-2b
 
 
 def test_a_direction_passed_by_position_is_refused(client: Client, http: HttpMock):

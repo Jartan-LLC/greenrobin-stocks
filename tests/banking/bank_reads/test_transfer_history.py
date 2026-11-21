@@ -1,4 +1,4 @@
-"""Bank and unified transfer history as models (ST-002 AC-002-1 to 1d, AC-002-3 to 3c).
+"""Bank and unified transfer history as models.
 
 Bank transfers in either direction read as ``BankTransfer``, unified transfers as
 ``UnifiedTransfer``; each read sends one GET with no query to its own URL, follows every
@@ -46,9 +46,6 @@ DIRECTIONS: list[tuple[dict[str, str], str]] = [
 DIRECTION_IDS = ["made", "received"]
 
 
-# AC-002-1
-
-
 def test_a_bank_transfer_reads_as_a_bank_transfer(client: Client, http: HttpMock):
     http.get(BANK_TRANSFERS, json=page(transfer_record()))
 
@@ -64,9 +61,6 @@ def test_a_bank_transfer_reads_as_a_bank_transfer(client: Client, http: HttpMock
     assert transfer.raw == transfer_record()
 
 
-# AC-002-1b
-
-
 def test_received_transfers_are_read_from_the_received_list_only(client: Client, http: HttpMock):
     http.get(RECEIVED_TRANSFERS, json=page(transfer_record(id="RECEIVED1")))
 
@@ -78,17 +72,11 @@ def test_received_transfers_are_read_from_the_received_list_only(client: Client,
     assert transfers[0].amount == Decimal("25.10")
 
 
-# AC-002-1c
-
-
-def test_the_committed_bank_transfer_page_reads_empty(client: Client, http: HttpMock):
+def test_the_captured_bank_transfer_page_reads_empty(client: Client, http: HttpMock):
     http.get(BANK_TRANSFERS, json=fixture("get_bank_transfers"))
 
     assert client.get_bank_transfers() == []
     only_get(http, BANK_TRANSFERS)
-
-
-# AC-002-1d
 
 
 @pytest.mark.parametrize(("kwargs", "url"), DIRECTIONS, ids=DIRECTION_IDS)
@@ -105,9 +93,6 @@ def test_two_pages_in_either_direction_are_returned_after_two_gets(
     assert len(http.calls) == 2
     assert_first_get(http.calls[0], url)
     assert str(http.calls[1].request.url) == link
-
-
-# AC-002-3
 
 
 def test_a_unified_transfer_reads_as_a_unified_transfer(client: Client, http: HttpMock):
@@ -128,9 +113,6 @@ def test_a_unified_transfer_reads_as_a_unified_transfer(client: Client, http: Ht
         getattr(transfer, "extra")  # noqa: B009 -- the lookup is the case
 
 
-# AC-002-3b
-
-
 def test_two_bonfire_pages_are_returned_after_two_gets(client: Client, http: HttpMock):
     link = f"{UNIFIED_TRANSFERS}?cursor=page2"
     http.get(UNIFIED_TRANSFERS, json=page(unified_record(id="U1"), link=link))
@@ -143,9 +125,6 @@ def test_two_bonfire_pages_are_returned_after_two_gets(client: Client, http: Htt
     assert_first_get(http.calls[0], UNIFIED_TRANSFERS)
     assert str(http.calls[1].request.url) == link
     assert http.calls[1].request.url.host == "bonfire.robinhood.com"
-
-
-# AC-002-3c
 
 
 def test_a_unified_record_holding_only_an_id_reads_every_other_field_absent(

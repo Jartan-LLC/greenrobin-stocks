@@ -1,9 +1,10 @@
-"""Scope 1's amount and failure cases again, with an account number given (ST-005 AC-005-5).
+"""The plain transfer's amount and failure cases again, with an account number given.
 
 With the listed individual account's number, an accepted amount is sent after the listing,
-a refused one sends nothing, not even the listing, and a POST that fails raises Scope 1's
-exception after exactly one POST, the timeout with its warning. A listing that fails raises
-the request path's own exception, without the transfer warning, and nothing is POSTed.
+a refused one sends nothing, not even the listing, and a POST that fails raises the plain
+transfer's exception after exactly one POST, the timeout with its warning. A listing that
+fails raises the request path's own exception, without the transfer warning, and nothing is
+POSTed.
 """
 
 import decimal
@@ -55,7 +56,7 @@ def send(client: Client, name: str, amount: object = "100") -> object:
     return transfer_with_account(client, name, RELATIONSHIP_URL, amount, INDIVIDUAL_NUMBER)
 
 
-# AC-002-1: accepted amounts, sent after the listing
+# Accepted amounts, sent after the listing
 
 
 @pytest.mark.parametrize(("amount", "expected"), ACCEPTED, ids=[e for _, e in ACCEPTED])
@@ -73,7 +74,7 @@ def test_an_accepted_amount_is_sent_as_its_plain_string_after_the_listing(
     assert (body["amount"], body["account_id"]) == (expected, INDIVIDUAL_NUMBER)
 
 
-# AC-002-2 to 5: refused amounts send nothing, not even the listing
+# Refused amounts send nothing, not even the listing
 
 
 @pytest.mark.parametrize(
@@ -121,7 +122,7 @@ def test_the_amount_checks_answer_the_same_under_a_small_caller_context_with_an_
     assert http.calls == []
 
 
-# AC-004-1 to 3d: a failed POST raises after exactly one POST, after the listing
+# A failed POST raises after exactly one POST, after the listing
 
 POST_FAILURES = [
     ("400", {"status": 400, "json": {"detail": "synthetic refusal"}}, RequestRefusedError),
@@ -199,7 +200,7 @@ def test_a_timed_out_post_raises_the_warning_after_the_listing_and_one_post(
     assert_not_sent_again(client, http)
 
 
-# D-2: a listing that fails raises the request path's own exception, and nothing is POSTed
+# A listing that fails raises the request path's own exception, and nothing is POSTed
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)

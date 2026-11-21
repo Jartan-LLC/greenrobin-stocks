@@ -1,4 +1,4 @@
-"""Transfer arguments refused before anything is sent (ST-001 AC-001-3 to 4, ST-002).
+"""Transfer arguments refused before anything is sent.
 
 Each refusal raises before the first request, logs nothing and chains nothing. The area's
 own messages are fixed texts that never hold the value given.
@@ -29,7 +29,7 @@ pytestmark = pytest.mark.unit
 
 RELATIONSHIPS = f"{API}/ach/relationships/"
 
-# AC-001-3: every value that can't be a linked relationship's URL
+# Every value that can't be a linked relationship's URL
 REFUSED_URLS = [
     ("empty", ""),
     ("bare-id", RELATIONSHIP_ID),
@@ -63,7 +63,7 @@ def test_a_relationship_that_is_not_a_linked_accounts_url_is_refused(
     assert_refused_quietly(raised.value, http, caplog)
 
 
-# AC-001-3b: a relationship that isn't a str
+# A relationship that isn't a str
 
 
 def not_strings() -> list[object]:
@@ -96,7 +96,7 @@ def test_the_relationship_is_checked_before_the_amount(
     assert_refused_quietly(raised.value, http, caplog)
 
 
-# AC-002-2: types the numeric-input rule refuses
+# Types the numeric-input rule refuses
 
 
 @pytest.mark.parametrize("amount", [100.0, 0.1, True, None, []], ids=repr)
@@ -112,7 +112,7 @@ def test_an_amount_of_a_refused_type_raises_type_error(
     assert_refused_quietly(raised.value, http, caplog, own=False)
 
 
-# AC-002-3: malformed and non-finite amounts
+# Malformed and non-finite amounts
 
 
 @pytest.mark.parametrize(
@@ -130,7 +130,7 @@ def test_a_malformed_or_non_finite_amount_raises_value_error(
     assert_refused_quietly(raised.value, http, caplog, own=False)
 
 
-# AC-002-4: zero and negative amounts
+# Zero and negative amounts
 
 NOT_POSITIVE = [0, "0.00", "-0", "-5", Decimal("-0.01")]
 
@@ -149,7 +149,7 @@ def test_an_amount_not_greater_than_zero_is_refused(
     assert_refused_quietly(raised.value, http, caplog)
 
 
-# AC-002-5: more than two decimal places as written, in any decimal context
+# More than two decimal places as written, in any decimal context
 
 TOO_PRECISE = ["0.001", "10.005", "10.500", Decimal("1E-3")]
 
@@ -184,7 +184,7 @@ def test_the_amount_checks_answer_the_same_under_a_small_caller_context(
     assert http.calls == []
 
 
-# AC-001-4: the login guard
+# The login guard
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)

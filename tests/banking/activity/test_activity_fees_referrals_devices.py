@@ -1,7 +1,7 @@
-"""Subscription fees, referrals and notification devices (CAP-003 ST-002).
+"""Subscription fees, referrals and notification devices.
 
-Each read sends one GET with no query string and returns its models from the committed
-page; fields the stories keep out of attributes stay in ``raw``. Every case runs on both
+Each read sends one GET with no query string and returns its models from the captured
+page; fields not declared as attributes stay in ``raw``. Every case runs on both
 clients.
 """
 
@@ -35,10 +35,10 @@ from tests.conftest import HttpMock
 pytestmark = pytest.mark.unit
 
 UTC = datetime.timedelta(0)
-# The committed fixtures' synthetic timestamps all name this instant.
+# The captured fixtures' synthetic timestamps all name this instant.
 STAMP = datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.UTC)
 
-# The reward-stock fields some committed referrals send as null.
+# The reward-stock fields some captured referrals send as null.
 NULLABLE_STOCK_FIELDS = [
     "symbol",
     "cost_basis",
@@ -56,10 +56,10 @@ def assert_utc(stamp: datetime.datetime | None) -> None:
     assert stamp.utcoffset() == UTC
 
 
-# AC-002-1: subscription fees from the committed page
+# Subscription fees from the captured page
 
 
-def test_the_committed_fee_page_reads_one_subscription_fee_per_record(
+def test_the_captured_fee_page_reads_one_subscription_fee_per_record(
     client: Client, http: HttpMock
 ):
     records = fixture("get_subscription_fees")["results"]
@@ -93,10 +93,10 @@ def test_the_committed_fee_page_reads_one_subscription_fee_per_record(
     assert second.refunds == []
 
 
-# AC-002-2: referrals from the committed page
+# Referrals from the captured page
 
 
-def test_the_committed_referral_page_reads_one_referral_per_record(client: Client, http: HttpMock):
+def test_the_captured_referral_page_reads_one_referral_per_record(client: Client, http: HttpMock):
     records = fixture("get_referrals")["results"]
     http.get(REFERRALS_URL, json=fixture("get_referrals"))
 
@@ -154,10 +154,10 @@ def test_a_referrals_cash_reward_and_other_user_are_in_raw_only(client: Client, 
         getattr(referral.reward, "cash")  # noqa: B009 -- the lookup is the case
 
 
-# AC-002-2b: null reward-stock fields read as absent
+# Null reward-stock fields read as absent
 
 
-def test_the_committed_referrals_with_null_stock_fields_read_them_absent(
+def test_the_captured_referrals_with_null_stock_fields_read_them_absent(
     client: Client, http: HttpMock
 ):
     records = fixture("get_referrals")["results"]
@@ -166,7 +166,7 @@ def test_the_committed_referrals_with_null_stock_fields_read_them_absent(
         for index, record in enumerate(records)
         if any(record["reward"]["stocks"][0][f] is None for f in NULLABLE_STOCK_FIELDS)
     ]
-    assert nulled, "the committed page holds referrals whose stock fields are null"
+    assert nulled, "the captured page holds referrals whose stock fields are null"
     http.get(REFERRALS_URL, json=fixture("get_referrals"))
 
     referrals = client.get_referrals()
@@ -182,10 +182,10 @@ def test_the_committed_referrals_with_null_stock_fields_read_them_absent(
                 assert getattr(stock, field) is None
 
 
-# AC-002-3: notification devices from the committed page
+# Notification devices from the captured page
 
 
-def test_the_committed_device_page_reads_two_devices_after_one_get(client: Client, http: HttpMock):
+def test_the_captured_device_page_reads_two_devices_after_one_get(client: Client, http: HttpMock):
     body = fixture("get_notifications")
     assert body["next"] == ""
     records = body["results"]
@@ -208,7 +208,7 @@ def test_the_committed_device_page_reads_two_devices_after_one_get(client: Clien
                 getattr(device, name)
 
 
-# AC-002-5: fee and referral fields that can't be read
+# Fee and referral fields that can't be read
 
 
 def _fee(**overrides: Any) -> dict[str, Any]:
@@ -281,7 +281,7 @@ def test_an_unreadable_field_raises_naming_its_path_without_the_value(
     assert case.value not in caught.value.args[0]
 
 
-# AC-002-5b: states never seen read as sent
+# States never seen read as sent
 
 
 def test_a_fee_state_never_seen_reads_as_sent(client: Client, http: HttpMock):

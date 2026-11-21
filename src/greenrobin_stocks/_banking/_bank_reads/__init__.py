@@ -1,4 +1,4 @@
-"""Bank reads (CAP-008 Scope 2): linked bank accounts and the transfer history.
+"""Bank reads: linked bank accounts and the transfer history.
 
 The four reads are on both clients, each guarded and one line over a routine of
 ``reads``, whose input checks run before anything is sent. ``UnifiedTransfer`` is this

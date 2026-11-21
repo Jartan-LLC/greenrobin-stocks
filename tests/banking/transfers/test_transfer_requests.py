@@ -1,4 +1,4 @@
-"""Deposits and withdrawals send 3.4.16's request and return a transfer (ST-001, ST-002).
+"""Deposits and withdrawals send 3.4.16's request and return a transfer.
 
 A valid transfer sends one form-encoded POST to ``ach/transfers/`` holding exactly the
 four fields 3.4.16 sent, the amount as the numeric-input rule's plain string, and returns
@@ -27,7 +27,7 @@ from tests.conftest import UUID, HttpMock
 pytestmark = pytest.mark.unit
 
 
-# AC-001-1, AC-001-1b: one POST, form-encoded, exactly the four fields
+# One POST, form-encoded, exactly the four fields
 
 
 @pytest.mark.parametrize(("name", "direction"), TRANSFERS)
@@ -51,7 +51,7 @@ def test_a_transfer_sends_one_form_post_with_exactly_the_four_fields(
     assert UUID.match(body["ref_id"])
 
 
-# AC-001-1c: a fresh ref_id per call
+# A fresh ref_id per call
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
@@ -65,7 +65,7 @@ def test_two_transfers_send_different_ref_ids(client: Client, http: HttpMock, na
     assert first != second
 
 
-# AC-001-2: the reply as a BankTransfer, extras in .raw
+# The reply as a BankTransfer, extras in .raw
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
@@ -95,7 +95,7 @@ def test_a_transfer_returns_the_reply_as_a_bank_transfer(client: Client, http: H
     assert result.raw == transfer_reply()
 
 
-# AC-001-2b: 3.4.16's reply
+# 3.4.16's reply
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
@@ -116,7 +116,7 @@ def test_a_reply_with_only_id_and_state_leaves_the_rest_absent(
     )
 
 
-# AC-001-2c: no record sent back gives None, after the one POST
+# No record sent back gives None, after the one POST
 
 
 @pytest.mark.parametrize(
@@ -135,7 +135,7 @@ def test_a_transfer_answered_with_no_record_returns_none(
     only_call(http)
 
 
-# AC-002-1: accepted amounts, sent as the rule's plain string, in any decimal context
+# Accepted amounts, sent as the rule's plain string, in any decimal context
 
 ACCEPTED = [
     (Decimal("100.50"), "100.50"),
@@ -175,7 +175,7 @@ def test_an_accepted_amount_is_sent_the_same_under_a_small_caller_context(
     assert form(only_call(http))["amount"] == expected
 
 
-# AC-002-6: no upper bound
+# No upper bound
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)

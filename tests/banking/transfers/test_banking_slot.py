@@ -1,8 +1,8 @@
-"""The banking slot composed from ``_transfers``, ``_bank_reads`` and ``_activity`` (SD-1).
+"""The banking slot composed from ``_transfers``, ``_bank_reads`` and ``_activity``.
 
-These cases pin Scope 1's own composition and exports only. The other writers of the slot
-(Scope 2 in ``_bank_reads`` and ``BankAccount``'s fields, Scope 3 in ``_activity``) add
-members, exports and docstring sections, which keep every case here true.
+These cases pin the composition and the shared records' exports only. The other
+sub-packages (``_bank_reads``, which also adds ``BankAccount``'s fields, and ``_activity``)
+add members, exports and docstring sections, which keep every case here true.
 """
 
 from pathlib import Path
@@ -77,7 +77,7 @@ def test_the_construction_hook_registers_nothing():
         cast("httpx2.Client", state.http).close()
 
 
-# The slots for later writers
+# The other two sub-packages
 
 
 @pytest.mark.parametrize("sub", [_bank_reads, _activity], ids=lambda m: m.__name__)

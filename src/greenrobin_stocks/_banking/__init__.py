@@ -1,8 +1,8 @@
 """The banking package: banking, transfers, notifications and the other money-movement reads.
 
-CAP-008 adds to ``Client``, ``AsyncClient`` and the package exports from this package
-only. It fills the five names every slot has, which the composition (``_clients.py``) and
-the package root read the same way in each slot:
+The banking area adds to ``Client``, ``AsyncClient`` and the package exports from this
+package only. It fills the five names every slot has, which the composition
+(``_clients.py``) and the package root read the same way in each slot:
 
 - ``SyncMethods``: ``Client``'s methods from this slot.
 - ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the
@@ -16,12 +16,12 @@ the package root read the same way in each slot:
 
 The slot is composed from three sub-packages, each with its own mixins, ``__all__`` and
 ``CLIENT_DOC``, around the shared records of ``_bank_records``: ``_transfers`` (deposits,
-withdrawals and unlinking, CAP-008 Scope 1), ``_bank_reads`` (bank accounts and transfer
-history, Scope 2) and ``_activity`` (activity reads, Scope 3). This module is their only
-composition: the mixins derive from the three sub-packages' in that order, ``__all__``
-merges ``_bank_records``' and theirs in the same order, and ``CLIENT_DOC`` joins their
-non-empty sections. At import, a member two sub-packages define, or one defines beside the
-core base, and a class two parts export, fail naming it.
+withdrawals and unlinking), ``_bank_reads`` (bank accounts and transfer history) and
+``_activity`` (activity reads). This module is their only composition: the mixins derive
+from the three sub-packages' in that order, ``__all__`` merges ``_bank_records``' and
+theirs in the same order, and ``CLIENT_DOC`` joins their non-empty sections. At import, a
+member two sub-packages define, or one defines beside the core base, and a class two parts
+export, fail naming it.
 
 Nothing is remembered: the construction hook is empty and the slot has no state.
 """

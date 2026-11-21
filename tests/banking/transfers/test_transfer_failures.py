@@ -1,4 +1,4 @@
-"""A refused, failed or unanswered transfer raises after one POST (ST-004, #68).
+"""A refused, failed or unanswered transfer raises after one POST (#68).
 
 Every failure raises the request path's or the model base's exception after exactly one
 POST, without waiting, and the transfer is never sent again. A timeout says the transfer
@@ -37,7 +37,7 @@ READ_URL = f"{API}/user/"
 
 
 def assert_not_sent_again(client: Client, http: HttpMock) -> None:
-    """AC-004-4: the client's next read adds only its own request."""
+    """The client's next read adds only its own request."""
     http.get(READ_URL, json={"id": "synthetic"})
     before = len(http.calls)
 
@@ -52,7 +52,7 @@ def assert_one_post(http: HttpMock) -> None:
     assert (call.request.method, str(call.request.url)) == ("POST", TRANSFERS_URL)
 
 
-# AC-004-1: a refusal carries Robinhood's status and body
+# A refusal carries Robinhood's status and body
 
 
 @pytest.mark.parametrize("status", [400, 403])
@@ -73,7 +73,7 @@ def test_a_refused_transfer_raises_with_status_and_body(
     assert_not_sent_again(client, http)
 
 
-# AC-004-2, AC-004-2b: a 5xx or a 429 raises at once, without waiting
+# A 5xx or a 429 raises at once, without waiting
 
 
 @pytest.mark.parametrize(
@@ -104,7 +104,7 @@ def test_a_server_error_or_rate_limit_raises_after_one_post_without_waiting(  # 
     assert_not_sent_again(client, http)
 
 
-# AC-004-3: a timeout says the transfer may have been made
+# A timeout says the transfer may have been made
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
@@ -136,7 +136,7 @@ def test_a_timed_out_transfer_raises_the_warning_with_no_status_body_or_chain(
     assert_not_sent_again(client, http)
 
 
-# AC-004-3b to 3d: a dropped connection or an unreadable reply
+# A dropped connection or an unreadable reply
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)

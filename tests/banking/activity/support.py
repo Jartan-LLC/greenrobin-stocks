@@ -1,6 +1,6 @@
 """Shared values for the activity cases: the seven URLs, fixture copies and synthetic pages.
 
-Every payload is a copy of a committed fixture (synthetic values) or a synthetic record
+Every payload is a copy of a captured fixture (synthetic values) or a synthetic record
 built here. The URLs are written out apart from the library's own, so a test pins the URL
 each read sends to.
 """
@@ -46,12 +46,12 @@ READ_NAMES = [name for name, _, _ in READS]
 
 
 def fixture(name: str) -> dict[str, Any]:
-    """A fresh copy of the committed page of the read ``name``, so a test may change it."""
+    """A fresh copy of the captured page of the read ``name``, so a test may change it."""
     return json.loads((FIXTURES / name / "001.json").read_text())
 
 
 def first_record(name: str) -> dict[str, Any]:
-    """A fresh copy of the first record of the committed page of the read ``name``."""
+    """A fresh copy of the first record of the captured page of the read ``name``."""
     return fixture(name)["results"][0]
 
 

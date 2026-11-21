@@ -1,4 +1,4 @@
-"""Transfers (CAP-008 Scope 1, later Scope 4): deposits, withdrawals and unlinking.
+"""Transfers: deposits, withdrawals and unlinking.
 
 The three methods are on both clients, each guarded and run over one routine of
 ``routines``. The records come from ``greenrobin_stocks._banking._bank_records``; this

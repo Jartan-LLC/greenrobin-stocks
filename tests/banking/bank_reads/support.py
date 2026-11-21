@@ -1,6 +1,6 @@
 """Shared values for the bank-read cases: the URLs, fixture copies and synthetic records.
 
-Every payload is a copy of a committed fixture (synthetic values) or a synthetic record
+Every payload is a copy of a captured fixture (synthetic values) or a synthetic record
 built here, unified transfers in the shape other libraries report. The URLs are written out
 apart from the library's own, so a test pins the URL each read sends to, and the messages
 are copied as literals, so a test pins their text.
@@ -49,7 +49,7 @@ READ_NAMES = [name for name, _ in READS]
 
 
 def fixture(name: str) -> dict[str, Any]:
-    """A fresh parse of the committed reply of the read ``name``, so a test may change it."""
+    """A fresh parse of the captured reply of the read ``name``, so a test may change it."""
     return json.loads((FIXTURES / name / "001.json").read_text())
 
 

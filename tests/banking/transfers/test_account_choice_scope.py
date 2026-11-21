@@ -1,4 +1,4 @@
-"""What account choice leaves out: leaks, records of its own, public names (ST-005, D-5).
+"""What account choice leaves out: leaks, records of its own, public names.
 
 A transfer with ``account_number`` and each of its refusals leak no account number into a
 log record or an exception; the slot logs nothing of its own; the new routine and messages
@@ -147,7 +147,7 @@ def test_no_module_level_name_of_the_routines_is_a_removed_name():
     assert names & REMOVED_NAMES == set()
 
 
-# D-5: both clients' docstrings say what account_number does
+# Both clients' docstrings say what account_number does
 
 
 @pytest.mark.parametrize("phrase", ACCOUNT_PHRASES)

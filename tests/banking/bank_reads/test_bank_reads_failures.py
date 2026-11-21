@@ -1,4 +1,4 @@
-"""Every page or an exception, and unreadable values that raise (AC-001-2, 4b, 5, AC-002-1d, 3d).
+"""Every page or an exception, and unreadable values that raise.
 
 A failed or malformed page raises the request path's exception and returns no list, for
 each of the four list reads; a failed details read raises with Robinhood's status and body;
@@ -48,9 +48,6 @@ def assert_value_absent(error: UnreadableFieldError, value: str) -> None:
     assert value not in error.args[0]
 
 
-# AC-001-2, AC-002-1d
-
-
 def test_a_failed_second_page_raises_and_returns_no_list(
     client: Client, http: HttpMock, list_read: ListRead
 ):
@@ -78,7 +75,7 @@ def test_a_first_page_without_results_raises(client: Client, http: HttpMock, lis
     only_get(http, url)
 
 
-# AC-001-4b and the details read's malformed answers
+# An unknown bank id, and the details read's malformed answers
 
 
 def test_an_unknown_bank_id_raises_with_the_status_and_body(client: Client, http: HttpMock):
@@ -112,9 +109,6 @@ def test_a_details_answer_that_is_not_an_object_raises_naming_the_model(
     assert str(caught.value).startswith("BankAccount")
 
 
-# AC-001-5
-
-
 @pytest.mark.parametrize(("field", "value"), [("initial_deposit", "abc"), ("verified", "maybe")])
 def test_an_unreadable_listed_bank_account_field_raises_without_the_value(
     client: Client, http: HttpMock, field: str, value: str
@@ -139,9 +133,6 @@ def test_an_unreadable_bank_account_detail_raises_without_the_value(
 
     assert str(caught.value).startswith(f"BankAccount.{field}:")
     assert_value_absent(caught.value, value)
-
-
-# AC-002-3d
 
 
 def test_an_unreadable_unified_amount_raises_without_the_value(client: Client, http: HttpMock):

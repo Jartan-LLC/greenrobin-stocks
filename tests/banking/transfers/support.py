@@ -1,6 +1,6 @@
 """Shared values for the transfer and unlink cases: the fixture copy and synthetic replies.
 
-The one linked relationship is the committed fixture's copy (synthetic values); every
+The one linked relationship is the captured fixture's copy (synthetic values); every
 transfer and unlink reply is built here. The URLs are written out apart from the library's
 own, so a test pins the URL a call sends to, and the messages are copied as literals, so a
 test pins their text.
@@ -112,8 +112,8 @@ def assert_refused_quietly(
 ) -> None:
     """A refusal sent nothing and logged nothing; one of the area's own chains nothing.
 
-    The numeric-input rule's errors (``own=False``) are CAP-004's, which keeps the decimal
-    module's signal as context and suppresses it from the traceback.
+    The numeric-input rule's errors (``own=False``) come from ``_models.numeric_input``,
+    which keeps the decimal module's signal as context and suppresses it from the traceback.
     """
     assert http.calls == []
     assert package_records(caplog) == []

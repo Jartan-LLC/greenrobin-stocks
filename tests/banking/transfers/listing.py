@@ -1,6 +1,6 @@
-"""Shared values for the account-choice cases (ST-005): the listing copy and its variants.
+"""Shared values for the account-choice cases: the listing copy and its variants.
 
-The listing is the committed IRA listing's copy (synthetic values): one individual account,
+The listing is the captured IRA listing's copy (synthetic values): one individual account,
 one Roth IRA and one traditional IRA. Variants are built from a fresh copy. The listing's
 URL and query are written out apart from the library's own, so a test pins the request a
 transfer with ``account_number`` reads first, and the messages are copied as literals, so a

@@ -1,9 +1,9 @@
 """The seven activity reads' surface, their models' exports and the sub-package's shape.
 
-AC-001-7 to 9 and AC-002-6 to 9: logged-out calls send nothing, the reads take no
-parameter and declare a list of their model, the docstrings say what the stories ask, the
-eleven models are exported, and ``get_latest_notification`` is gone. The shape cases pin
-this sub-package's own names only.
+Logged-out calls send nothing, the reads take no parameter and declare a list of their
+model, the docstrings say what each read returns and raises, the eleven models are
+exported, and ``get_latest_notification`` is gone. The shape cases pin this sub-package's
+own names only.
 """
 
 import ast
@@ -90,7 +90,7 @@ def defined_names(module: ModuleType) -> set[str]:
     return names
 
 
-# AC-001-7, AC-002-6: the login guard runs first
+# The login guard runs first
 
 
 @pytest.mark.parametrize("name", READ_NAMES)
@@ -103,7 +103,7 @@ def test_a_read_on_a_client_not_logged_in_sends_nothing(
     assert http.calls == []
 
 
-# AC-001-8, AC-002-7: signatures and return annotations
+# Signatures and return annotations
 
 
 @pytest.mark.parametrize(("name", "url", "model"), READS, ids=READ_NAMES)
@@ -135,7 +135,7 @@ def test_each_model_is_exported_from_the_package(name: str):
     assert getattr(greenrobin_stocks, name) is getattr(_activity, name)
 
 
-# AC-001-9, AC-002-8: what the docstrings say
+# What the docstrings say
 
 
 @pytest.mark.parametrize("phrase", EVERY_READ_PHRASES)
@@ -152,7 +152,7 @@ def test_each_read_docstring_states_every_page_empty_and_its_failures(
     [(name, phrase) for name, phrases in READ_PHRASES.items() for phrase in phrases],
 )
 @pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
-def test_the_read_docstrings_say_what_the_stories_ask(cls: type, name: str, phrase: str):
+def test_each_read_docstring_states_its_own_phrases(cls: type, name: str, phrase: str):
     assert phrase in flat_doc(getattr(cls, name))
 
 
@@ -166,7 +166,7 @@ def test_the_two_mixins_document_each_read_the_same_way_with_no_example(name: st
     assert ">>>" not in sync_doc
 
 
-# AC-002-9: the latest-notification read is removed
+# The latest-notification read is removed
 
 
 def test_get_latest_notification_is_on_neither_client(client: Client):
@@ -205,7 +205,7 @@ def test_each_mixin_defines_exactly_the_seven_reads(mixin: type):
     assert own == sorted(READ_NAMES)
 
 
-# R-35 item 3: no 3.4.16 inventory name at module level
+# No 3.4.16 inventory name at module level
 
 
 @pytest.mark.parametrize("module", [_activity, models, reads], ids=lambda m: m.__name__)

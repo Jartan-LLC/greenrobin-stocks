@@ -1,4 +1,4 @@
-"""Unlinking a bank account by a checked id (ST-003).
+"""Unlinking a bank account by a checked id.
 
 Unlink sends one body-less POST to the relationship's ``unlink/`` path and returns the
 record Robinhood sends back as a ``BankAccount``, or ``None``. A bank id that could change
@@ -50,7 +50,7 @@ def assert_one_unlink_post(http: HttpMock) -> None:
     assert "Content-Type" not in call.request.headers
 
 
-# AC-003-1: one body-less POST; {} gives a BankAccount with every field absent
+# One body-less POST; {} gives a BankAccount with every field absent
 
 
 def test_unlink_sends_one_body_less_post_and_reads_an_empty_record(client: Client, http: HttpMock):
@@ -64,7 +64,7 @@ def test_unlink_sends_one_body_less_post_and_reads_an_empty_record(client: Clien
     assert_one_unlink_post(http)
 
 
-# AC-003-1b, RECORDS: a relationship record in the fixture's shape
+# A relationship record in the fixture's shape
 
 
 def test_unlink_reads_the_relationship_record_robinhood_sends_back(client: Client, http: HttpMock):
@@ -86,7 +86,7 @@ def test_unlink_reads_the_relationship_record_robinhood_sends_back(client: Clien
     assert result.raw == record
 
 
-# AC-003-1c: no record sent back gives None
+# No record sent back gives None
 
 
 @pytest.mark.parametrize(
@@ -102,7 +102,7 @@ def test_unlink_answered_with_no_record_returns_none(
     assert_one_unlink_post(http)
 
 
-# AC-003-2: a bank id that could change the request's path
+# A bank id that could change the request's path
 
 
 @pytest.mark.parametrize(
@@ -136,7 +136,7 @@ def test_a_bank_id_that_is_not_a_str_is_refused_with_type_error(
     assert_refused_quietly(raised.value, http, caplog)
 
 
-# AC-003-3, AC-003-3b: failures raise after the one POST, unchanged
+# Failures raise after the one POST, unchanged
 
 
 def test_a_refused_unlink_raises_with_status_and_body(
@@ -169,7 +169,7 @@ def test_a_timed_out_unlink_raises_without_the_transfer_warning(
     assert_no_banking_record(caplog)
 
 
-# AC-003-4: the login guard
+# The login guard
 
 
 def test_unlink_on_a_client_not_logged_in_sends_nothing(logged_out_client: Client, http: HttpMock):

@@ -1,4 +1,4 @@
-"""Card transactions, stock loan, interest and margin-interest payments (CAP-003 ST-001).
+"""Card transactions, stock loan, interest and margin-interest payments.
 
 Each read sends one GET with no query string and returns its models; the card read never
 sends the stray ``type`` parameter (#18). Every case runs on both clients.
@@ -61,7 +61,7 @@ def assert_unreadable(error: UnreadableFieldError, path: str, value: str) -> Non
     assert value not in error.args[0]
 
 
-# AC-001-1: one card record, read as a model
+# One card record, read as a model
 
 
 def test_a_card_record_is_read_as_a_card_transaction(client: Client, http: HttpMock):
@@ -92,10 +92,10 @@ def test_a_card_record_is_read_as_a_card_transaction(client: Client, http: HttpM
         getattr(transaction, "merchant")  # noqa: B009 -- the lookup is the case
 
 
-# AC-001-1b: #18, the committed card page sends no type parameter
+# #18, the captured card page sends no type parameter
 
 
-def test_the_card_read_sends_no_type_parameter_and_reads_the_committed_page_empty(
+def test_the_card_read_sends_no_type_parameter_and_reads_the_captured_page_empty(
     client: Client, http: HttpMock
 ):
     http.get(CARD_TRANSACTIONS_URL, json=fixture("get_card_transactions"))
@@ -108,7 +108,7 @@ def test_the_card_read_sends_no_type_parameter_and_reads_the_committed_page_empt
     assert b"type" not in sent.request.url.query
 
 
-# AC-001-2: stock loan payments, every field in raw
+# Stock loan payments, every field in raw
 
 
 def test_a_stock_loan_record_is_kept_whole_in_raw(client: Client, http: HttpMock):
@@ -123,17 +123,17 @@ def test_a_stock_loan_record_is_kept_whole_in_raw(client: Client, http: HttpMock
     assert payments[0].raw == record
 
 
-def test_the_committed_stock_loan_page_reads_empty(client: Client, http: HttpMock):
+def test_the_captured_stock_loan_page_reads_empty(client: Client, http: HttpMock):
     http.get(STOCK_LOAN_PAYMENTS_URL, json=fixture("get_stock_loan_payments"))
 
     assert client.get_stock_loan_payments() == []
     only_get(http, STOCK_LOAN_PAYMENTS_URL)
 
 
-# AC-001-3: interest payments from the committed page
+# Interest payments from the captured page
 
 
-def test_the_committed_interest_page_reads_as_one_interest_payment(client: Client, http: HttpMock):
+def test_the_captured_interest_page_reads_as_one_interest_payment(client: Client, http: HttpMock):
     record = first_record("get_interest_payments")
     http.get(INTEREST_PAYMENTS_URL, json=fixture("get_interest_payments"))
 
@@ -161,7 +161,7 @@ def test_the_committed_interest_page_reads_as_one_interest_payment(client: Clien
     assert payment.raw == record
 
 
-# AC-001-3b: an interest amount that can't be read
+# An interest amount that can't be read
 
 
 def test_an_interest_amount_that_is_not_an_object_raises_naming_the_field(
@@ -190,7 +190,7 @@ def test_an_unreadable_nested_interest_amount_raises_naming_its_path(
     assert_unreadable(caught.value, "InterestPayment.amount.amount", "abc")
 
 
-# AC-001-4: margin interest charges, every field in raw
+# Margin interest charges, every field in raw
 
 
 def test_a_margin_interest_record_is_kept_whole_in_raw(client: Client, http: HttpMock):
@@ -205,14 +205,14 @@ def test_a_margin_interest_record_is_kept_whole_in_raw(client: Client, http: Htt
     assert charges[0].raw == record
 
 
-def test_the_committed_margin_interest_page_reads_empty(client: Client, http: HttpMock):
+def test_the_captured_margin_interest_page_reads_empty(client: Client, http: HttpMock):
     http.get(MARGIN_INTEREST_URL, json=fixture("get_margin_interest"))
 
     assert client.get_margin_interest() == []
     only_get(http, MARGIN_INTEREST_URL)
 
 
-# AC-001-6: card fields that can't be read
+# Card fields that can't be read
 
 
 @pytest.mark.parametrize(
@@ -230,7 +230,7 @@ def test_an_unreadable_card_field_raises_naming_the_model_and_field(
     assert_unreadable(caught.value, f"CardTransaction.{field}", value)
 
 
-# AC-001-6b: absent fields and values never seen
+# Absent fields and values never seen
 
 
 def test_a_card_record_holding_only_an_id_reads_every_other_field_absent(

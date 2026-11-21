@@ -1,8 +1,8 @@
-"""Linked bank accounts and one bank account's details as ``BankAccount`` models (ST-001).
+"""Linked bank accounts and one bank account's details as ``BankAccount`` models.
 
-AC-001-1 to 1e, AC-001-3 and AC-001-4: one GET with no query, every declared field read as
-the committed copy holds it, every page, unlinked relationships listed, the brokerage
-account matched to the account listing, and nothing remembered between calls. Values are
+One GET with no query, every declared field read as the captured copy holds it, every page,
+unlinked relationships listed, the brokerage account matched to the account listing, and
+nothing remembered between calls. Values are
 compared by key and never printed.
 """
 
@@ -46,12 +46,12 @@ AS_SENT = [
     "source_type",
     "has_outgoing_wire_details",
 ]
-# The committed copy's timestamps are written with this offset.
+# The captured copy's timestamps are written with this offset.
 FIXTURE_OFFSET = timedelta(hours=-4)
 
 
-def assert_reads_the_committed_record(account: BankAccount, record: dict[str, Any]) -> None:
-    """Every declared field of ``account`` reads as the committed ``record`` holds it."""
+def assert_reads_the_captured_record(account: BankAccount, record: dict[str, Any]) -> None:
+    """Every declared field of ``account`` reads as the captured ``record`` holds it."""
     for key in AS_SENT:
         assert getattr(account, key) == record[key], key
     assert isinstance(account.initial_deposit, Decimal)
@@ -65,17 +65,14 @@ def assert_reads_the_committed_record(account: BankAccount, record: dict[str, An
     assert account.raw == record
 
 
-# AC-001-1
-
-
-def test_the_committed_listing_reads_as_one_bank_account(client: Client, http: HttpMock):
+def test_the_captured_listing_reads_as_one_bank_account(client: Client, http: HttpMock):
     http.get(RELATIONSHIPS, json=fixture("get_linked_bank_accounts"))
 
     accounts = client.get_linked_bank_accounts()
 
     only_get(http, RELATIONSHIPS)
     assert [type(account) for account in accounts] == [BankAccount]
-    assert_reads_the_committed_record(accounts[0], relationship())
+    assert_reads_the_captured_record(accounts[0], relationship())
 
 
 def test_the_null_and_nested_fields_are_reachable_through_raw_only(client: Client, http: HttpMock):
@@ -90,9 +87,6 @@ def test_the_null_and_nested_fields_are_reachable_through_raw_only(client: Clien
             getattr(account, key)
 
 
-# AC-001-1b
-
-
 def test_account_and_routing_numbers_keep_their_leading_zeros(client: Client, http: HttpMock):
     record = relationship() | {"bank_routing_number": "021000021", "bank_account_number": "0042"}
     http.get(RELATIONSHIPS, json=page(record))
@@ -101,9 +95,6 @@ def test_account_and_routing_numbers_keep_their_leading_zeros(client: Client, ht
 
     assert account.bank_routing_number == "021000021"
     assert account.bank_account_number == "0042"
-
-
-# AC-001-1c, AC-001-1d
 
 
 def test_two_pages_are_returned_in_page_order_after_two_gets(client: Client, http: HttpMock):
@@ -129,9 +120,6 @@ def test_an_empty_listing_reads_as_an_empty_list(client: Client, http: HttpMock)
     only_get(http, RELATIONSHIPS)
 
 
-# AC-001-1e
-
-
 def test_an_unlinked_relationship_is_listed_beside_a_linked_one(client: Client, http: HttpMock):
     unlinked = relationship() | {
         "id": "33333333-3333-4333-8333-333333333333",
@@ -150,9 +138,6 @@ def test_an_unlinked_relationship_is_listed_beside_a_linked_one(client: Client, 
     assert unlinked_at.utcoffset() == timedelta(0)
 
 
-# AC-001-3
-
-
 def test_a_bank_accounts_account_is_a_listed_brokerage_accounts_url(client: Client, http: HttpMock):
     entries = [
         {"account_number": "900000001", "url": f"{ACCOUNTS}900000001/"},
@@ -169,17 +154,14 @@ def test_a_bank_accounts_account_is_a_listed_brokerage_accounts_url(client: Clie
     assert listed[0].url != account.account
 
 
-# AC-001-4
-
-
-def test_one_bank_accounts_details_read_as_the_committed_record(client: Client, http: HttpMock):
+def test_one_bank_accounts_details_read_as_the_captured_record(client: Client, http: HttpMock):
     http.get(info_url(RELATIONSHIP_ID), json=fixture("get_bank_account_info"))
 
     account = client.get_bank_account_info(RELATIONSHIP_ID)
 
     only_get(http, info_url(RELATIONSHIP_ID))
     assert isinstance(account, BankAccount)
-    assert_reads_the_committed_record(account, fixture("get_bank_account_info"))
+    assert_reads_the_captured_record(account, fixture("get_bank_account_info"))
 
 
 # NO-STATE

@@ -1,8 +1,8 @@
-"""The transfer and unlink methods' surface on both clients (AC-001-5 to 7, AC-003-5, 5b).
+"""The transfer and unlink methods' surface on both clients.
 
 The misspelt withdrawal name is gone, the three methods take the arguments 3.4.16 took
 minus ``info``, declare their returns, follow the convention, match across the clients, and
-document what the stories ask them to say.
+document their amount and failure rules and their returns.
 """
 
 import inspect
@@ -23,7 +23,7 @@ from tests.convention import assert_follows_convention
 pytestmark = pytest.mark.unit
 
 CLASSES = [Client, AsyncClient]
-# Each method's positional parameters, its keyword-only ones (AC-005-1) and its return.
+# Each method's positional parameters, its keyword-only ones and its return.
 SIGNATURES: dict[str, tuple[list[str], list[str], object]] = {
     "deposit_funds_to_robinhood_account": (
         ["ach_relationship", "amount"],
@@ -67,7 +67,7 @@ def flat_doc(obj: object) -> str:
     return " ".join((inspect.getdoc(obj) or "").split())
 
 
-# AC-001-5: the misspelt name is gone, with no alias
+# The misspelt name is gone, with no alias
 
 
 def test_the_misspelt_withdrawal_name_is_on_neither_client(client: Client):
@@ -80,7 +80,7 @@ def test_the_misspelt_withdrawal_name_raises_the_removed_name_error_from_the_pac
         getattr(greenrobin_stocks, "withdrawl_funds_to_bank_account")  # noqa: B009 -- the lookup is the case
 
 
-# AC-001-6, AC-003-5: signatures and return annotations
+# Signatures and return annotations
 
 
 @pytest.mark.parametrize("name", list(SIGNATURES))
@@ -122,7 +122,7 @@ def test_info_is_refused_before_anything_is_sent(
     assert http.calls == []
 
 
-# AC-001-7, AC-003-5b: the models are exported
+# The models are exported
 
 
 @pytest.mark.parametrize("model", [BankTransfer, BankAccount], ids=lambda m: m.__name__)
@@ -131,7 +131,7 @@ def test_the_models_are_exported_from_the_package(model: type):
     assert getattr(greenrobin_stocks, model.__name__) is model
 
 
-# AC-002-7, AC-004-5, AC-003-5: what the docstrings say
+# What the docstrings say
 
 
 @pytest.mark.parametrize("phrase", TRANSFER_PHRASES)
