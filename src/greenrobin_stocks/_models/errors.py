@@ -13,16 +13,4 @@ class UnreadableFieldError(GreenrobinStocksError):
     response that isn't a JSON object gives ``StockOrder: expected a JSON object``. It leaves
     out the value, which may be account data, and chains no other exception, so a logged
     traceback carries none either. The response itself stays out of it.
-
-    Example:
-        A sample model, read from a response whose ``symbol`` is a number:
-
-        >>> from greenrobin_stocks._models.base import Model, build, text_field
-        >>> class Quote(Model):
-        ...     symbol: str | None = text_field()
-        >>> try:
-        ...     build(Quote, {"symbol": 5})
-        ... except UnreadableFieldError as error:
-        ...     print(error)
-        Quote.symbol: expected a string
     """

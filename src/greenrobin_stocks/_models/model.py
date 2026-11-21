@@ -220,6 +220,18 @@ def build(model: type[_M], payload: object) -> _M:
     Raises:
         UnreadableFieldError: ``payload`` isn't a ``Mapping``, or holds a value the first
             unreadable field's kind can't read.
+
+    Example:
+        A response whose ``symbol`` is a number:
+
+        >>> from greenrobin_stocks._models.base import Model, build, text_field
+        >>> class Quote(Model):
+        ...     symbol: str | None = text_field()
+        >>> try:
+        ...     build(Quote, {"symbol": 5})
+        ... except UnreadableFieldError as error:
+        ...     print(error)
+        Quote.symbol: expected a string
     """
     return _build(model, payload, model.__name__)
 
