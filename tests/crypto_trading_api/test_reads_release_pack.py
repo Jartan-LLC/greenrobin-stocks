@@ -1,4 +1,4 @@
-"""The changelog's ``[Unreleased]`` names #86's six reads and five models (AC-001-8, AC-002-6).
+"""The changelog's ``[Unreleased]`` names #86's six reads and five models.
 
 The check reads only the items naming #86 and naming one of these reads, so other writers'
 lines never affect it.

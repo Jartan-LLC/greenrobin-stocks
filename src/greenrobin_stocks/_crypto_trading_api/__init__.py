@@ -27,11 +27,11 @@ and ``order_calls`` (the two order mixins: placing, listing, reading and cancell
 orders). ``SyncMethods`` and ``AsyncMethods`` here derive from the ``methods``, ``reads``
 and ``order_calls`` mixins in that order; at import, a member two define fails naming it.
 
-``signed`` holds LI-002, the routines later scopes' reads and orders send through, in no
-``__all__``: ``OFFICIAL_HOST``, ``signed_request`` and ``signed_pages``, each refusing
-before any effect when the client holds no keys, and raising ``CryptoApiKeysRefusedError``
-on a 401. ``reads`` holds LI-003 for the orders scope, also in no ``__all__``:
-``trading_pairs_for_symbols`` and ``read_account``.
+``signed`` holds the routines the reads and orders send through, in no ``__all__``:
+``OFFICIAL_HOST``, ``signed_request`` and ``signed_pages``, each refusing before any effect
+when the client holds no keys, and raising ``CryptoApiKeysRefusedError`` on a 401. ``reads``
+holds the reads the orders build on, also in no ``__all__``: ``trading_pairs_for_symbols``
+and ``read_account``.
 """
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore, check_members

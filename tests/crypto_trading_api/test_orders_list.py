@@ -1,4 +1,4 @@
-"""The order list and the open orders (ST-002 AC-002-1 to AC-002-1e; SD-8) on both clients.
+"""The order list and the open orders on both clients.
 
 Every page is a signed GET to the v1 orders path; the filters go on the first page only, and
 later pages follow ``next`` as given. A failing page raises and returns nothing.
@@ -39,7 +39,7 @@ def ids(orders: list[CryptoApiOrder]) -> list[str | None]:
     return [o.id for o in orders]
 
 
-# AC-002-1: every order from every page, flat, in Robinhood's order
+# Every order from every page, flat, in Robinhood's order
 
 
 def test_every_order_from_three_pages_in_order(
@@ -69,7 +69,7 @@ def test_no_orders_give_an_empty_list(client: Client, http: HttpMock):
     assert keyed(client).get_all_crypto_api_orders() == []
 
 
-# AC-002-1b: a page that fails, has no results, or links off the host
+# A page that fails, has no results, or links off the host
 
 
 def read_all(client: Client) -> object:
@@ -124,7 +124,7 @@ def test_a_next_link_off_the_host_is_never_sent(
     assert len(http.calls) == 1
 
 
-# AC-002-1c: each filter, sent only when given, on the first page only
+# Each filter, sent only when given, on the first page only
 
 # Each filter: the argument given, and the query parameter it sends.
 FILTER_CASES: list[tuple[str, str, str, str]] = [
@@ -170,7 +170,7 @@ def test_every_filter_together(client: Client, http: HttpMock):
     assert [key for key, _ in call.request.url.params.multi_items()] == list(query)
 
 
-# AC-002-1d: a filter refused before anything is sent
+# A filter refused before anything is sent
 
 
 @pytest.mark.parametrize(
@@ -233,7 +233,7 @@ def test_a_filter_value_refused_raises_value_error_and_sends_nothing(
     assert http.calls == []
 
 
-# AC-002-1e: the open orders, over every page, unfiltered
+# The open orders, over every page, unfiltered
 
 
 def test_open_orders_are_every_state_but_the_ended_ones_from_every_page(

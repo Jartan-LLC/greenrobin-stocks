@@ -1,8 +1,8 @@
-"""The five read models (SD-3): the v1 field names, their kinds, ``None`` and ``.raw``.
+"""The five read models: the v1 field names, their kinds, ``None`` and ``.raw``.
 
 The models are read here with the model base's ``build``, from synthetic payloads in the
-record's v1 shapes; the read tests check each method returns them. Every assertion is about
-this scope's own models and fields, or a subset check (R-37 item 3).
+v1 shapes; the read tests check each method returns them. Every assertion is about
+these models and fields, or a subset check.
 """
 
 from datetime import UTC, datetime
@@ -24,7 +24,7 @@ pytestmark = pytest.mark.unit
 
 TEXT, NUMBER, BOOLEAN, TIMESTAMP = "text", "number", "boolean", "timestamp"
 
-# SD-3's table: each model's v1 fields and their kinds.
+# Each model's v1 fields and their kinds.
 FIELDS: dict[type[Model], dict[str, str]] = {
     CryptoApiAccount: {
         "account_number": TEXT,

@@ -1,4 +1,4 @@
-"""Giving keys to a client (ST-002 AC-002-1 to AC-002-2b, SD-2, SD-3) on both clients."""
+"""Giving keys to a client on both clients."""
 
 import base64
 import re
@@ -57,7 +57,7 @@ BAD_PRIVATE_KEYS = {
     # The same bytes as the fake key, with a non-zero padding bit: not its canonical text.
     "non-canonical": FAKE_PRIVATE_KEY[:-2] + "F=",
     "non-ascii": "é" * 44,
-    # PyNaCl refuses a seed that isn't 32 bytes (AC-002-2b).
+    # PyNaCl refuses a seed that isn't 32 bytes.
     "31-bytes": base64.b64encode(bytes(31)).decode("ascii"),
     "64-bytes": base64.b64encode(bytes(64)).decode("ascii"),
 }

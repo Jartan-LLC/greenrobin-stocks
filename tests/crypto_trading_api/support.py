@@ -1,14 +1,14 @@
 """Plainly fake Crypto Trading API keys, and clients holding them, for the slot's tests.
 
-The test half of LI-002: the later scopes' tests import it too. The API key is ``rh-api-``
-and an all-zero UUID, and the private key is the standard base64 text of a fixed 32-byte
-seed that spells out it is fake; neither was ever a Robinhood key. The leak check matches
-planted values as substrings, so plant ``FAKE_API_KEY`` and ``PLANTED_PRIVATE_KEY`` (the
-private key without its ``=`` padding): both are letters, digits and ``-`` only. A sent
-signature's base64 may hold ``+`` and ``/``, so plant its ``signature_segments``.
+The official-API tests import it. The API key is ``rh-api-`` and an all-zero UUID, and the
+private key is the standard base64 text of a fixed 32-byte seed that spells out it is fake;
+neither was ever a Robinhood key. The leak check matches planted values as substrings, so
+plant ``FAKE_API_KEY`` and ``PLANTED_PRIVATE_KEY`` (the private key without its ``=``
+padding): both are letters, digits and ``-`` only. A sent signature's base64 may hold ``+``
+and ``/``, so plant its ``signature_segments``.
 
 ``build_keyed_client`` builds a harness client holding the fake keys, and ``assert_signed``
-checks one request the mock received against the record's signing rule.
+checks one request the mock received against the official API's signing rule.
 """
 
 import asyncio

@@ -1,4 +1,4 @@
-"""No key or signature in a log record, an exception or a ``repr`` (AC-002-7, AC-003-7).
+"""No key or signature in a log record, an exception or a ``repr``.
 
 Each case runs on both clients. The signed case plants each signature the client sends:
 Ed25519 signs deterministically, so the case computes them beforehand from the fake key,
@@ -107,7 +107,7 @@ def test_no_public_attribute_of_the_client_holds_a_key(
         check.inspect({name: value for name, value in vars(client).items() if name[:1] != "_"})
 
 
-# AC-003-7: signed requests that succeed, retry, are refused, time out and redirect
+# Signed requests that succeed, retry, are refused, time out and redirect
 
 PATHS = {
     "success": "/api/v1/crypto/trading/accounts/",

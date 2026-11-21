@@ -14,7 +14,7 @@ from nacl.signing import SigningKey
 
 from greenrobin_stocks._core import ClientState
 
-# A header value carries visible ASCII unchanged; the record leaves the older keys' form open.
+# A header value carries visible ASCII unchanged; no public source states the older keys' form.
 _VISIBLE_ASCII = frozenset(chr(code) for code in range(ord("!"), ord("~") + 1))
 
 

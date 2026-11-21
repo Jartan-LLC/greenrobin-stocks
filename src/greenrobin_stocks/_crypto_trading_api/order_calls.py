@@ -1,9 +1,9 @@
 """Crypto orders through the official Crypto Trading API: placed exactly as asked, sent once.
 
-Every call uses the v1 endpoints, signed through LI-002, and none falls back to the app's
+Every call uses the v1 endpoints, signed through ``signed``, and none falls back to the app's
 private crypto endpoints or the session's request path. A placement checks its input in
 two stages before its POST: first everything that needs no data, before any request; then,
-after LI-003's read of the pair, each value against the pair's increment, exactly, never
+after the pair's read, each value against the pair's increment, exactly, never
 rounding. The POST carries a fresh client order id and goes out once; every failure after it
 carries that id (``order_errors``).
 
@@ -41,7 +41,7 @@ ORDER_TYPES = ("limit", "market", "stop_limit", "stop_loss")
 ORDER_STATES = ("open", "canceled", "partially_filled", "filled", "failed")
 ENDED_STATES = ("canceled", "filled", "failed")
 
-# The list filters that take one of the record's values, each with its query key.
+# The list filters that take one of the official API's values, each with its query key.
 _CHOSEN_FILTERS = {
     "side": (SIDES, "side"),
     "order_type": (ORDER_TYPES, "type"),
@@ -305,7 +305,7 @@ def _query(filters: Sequence[tuple[str, object]]) -> dict[str, str]:
     Raises:
         TypeError: A filter isn't ``None`` and isn't a ``str``.
         ValueError: A time bound or ``symbol`` is empty after trimming, or a ``side``,
-            ``order_type`` or ``state`` isn't one of the record's values.
+            ``order_type`` or ``state`` isn't one of the official API's values.
     """
     query: dict[str, str] = {}
     for name, value in filters:
@@ -619,7 +619,7 @@ class SyncMethods(SyncCore):
             )
         )
 
-    def get_all_crypto_api_orders(  # noqa: PLR0913 -- one keyword per filter the record gives
+    def get_all_crypto_api_orders(  # noqa: PLR0913 -- one keyword per filter the API takes
         self,
         *,
         created_at_start: str | None = None,
@@ -968,7 +968,7 @@ class AsyncMethods(AsyncCore):
             )
         )
 
-    async def get_all_crypto_api_orders(  # noqa: PLR0913 -- one keyword per filter the record gives
+    async def get_all_crypto_api_orders(  # noqa: PLR0913 -- one keyword per filter the API takes
         self,
         *,
         created_at_start: str | None = None,

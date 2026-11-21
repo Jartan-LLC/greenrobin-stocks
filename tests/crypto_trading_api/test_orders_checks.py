@@ -1,4 +1,4 @@
-"""Placement checks before the POST (ST-001 AC-001-4 to AC-001-5b; SD-4) on both clients.
+"""Placement checks before the POST on both clients.
 
 Stage 1 refuses input that needs no data before any request; stage 2 refuses a value off
 the pair's increment, an unknown symbol and an unusable increment after the pair read and
@@ -82,7 +82,7 @@ def cases(names: tuple[str, ...]) -> list[Any]:
     ]
 
 
-# AC-001-4: the numeric rule, before anything is sent
+# The numeric rule, before anything is sent
 
 
 @pytest.mark.parametrize(
@@ -116,7 +116,7 @@ def test_a_number_the_numeric_rule_refuses_raises_naming_it_and_sends_nothing(
     assert http.calls == []
 
 
-# AC-001-4b: zero or below, the choices and the symbol, before anything is sent
+# Zero or below, the choices and the symbol, before anything is sent
 
 
 @pytest.mark.parametrize("value", ["0", 0, "-0.000001"])
@@ -235,7 +235,7 @@ def test_a_keyless_client_refuses_bad_input_first_then_sends_nothing(
     assert http.calls == []
 
 
-# AC-001-5: a value off the pair's increment, after the pair read and before any POST
+# A value off the pair's increment, after the pair read and before any POST
 
 OFF_INCREMENT = [
     pytest.param(
@@ -308,7 +308,7 @@ def test_a_value_is_never_rounded_onto_the_increment(client: Client, http: HttpM
     assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
 
 
-# AC-001-5b: an unknown symbol, and an increment that can't be used
+# An unknown symbol, and an increment that can't be used
 
 
 @pytest.mark.parametrize("method", DEFAULTS)

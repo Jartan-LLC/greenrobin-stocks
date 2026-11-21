@@ -1,8 +1,8 @@
-"""The estimated-price read (ST-002 AC-002-2 to AC-002-2e, SD-6) on both clients.
+"""The estimated-price read on both clients.
 
 Every argument is checked, in argument order, before anything is sent, and before the
 keys check. The answer must hold exactly one estimate for the symbol, side and quantity
-sent; a quantity answered as a JSON number matches at the float's precision (OQ-001).
+sent; a quantity answered as a JSON number matches at the float's precision.
 The record shows no answer form for an unknown symbol (CTA-ERR-UNKNOWN-SYMBOL), so no
 answer is mapped to ``UnknownSymbolError``: Robinhood's refusal raises as the request
 path raises it, and an answer without the entry raises ``IncompleteResponseError``.
@@ -64,7 +64,7 @@ def answers(http: HttpMock, quantity: str, results: list[Any], *, side: str = "a
     )
 
 
-# AC-002-2: one estimate, the quantity sent exactly as given
+# One estimate, the quantity sent exactly as given
 
 
 def test_the_quantity_is_sent_as_its_plain_decimal_never_rounded(
@@ -108,7 +108,7 @@ def test_an_int_a_str_and_a_decimal_are_accepted(
     assert result.side == "bid"
 
 
-# AC-002-2b: the quantity refused before anything is sent
+# The quantity refused before anything is sent
 
 
 @pytest.mark.parametrize(
@@ -134,7 +134,7 @@ def test_a_bad_quantity_raises_naming_it_and_sends_nothing(
     assert http.calls == []
 
 
-# AC-002-2c: the side refused before anything is sent
+# The side refused before anything is sent
 
 
 @pytest.mark.parametrize(
@@ -157,7 +157,7 @@ def test_a_bad_side_raises_listing_both_sides_and_sends_nothing(
     assert http.calls == []
 
 
-# AC-002-2d: the symbol refused before sending; an unknown one raises
+# The symbol refused before sending; an unknown one raises
 
 
 @pytest.mark.parametrize(
@@ -212,7 +212,7 @@ def test_a_refusal_of_an_unknown_symbol_raises_as_the_request_path_does(
     assert raised.value.status == 404
 
 
-# AC-002-2e: an answer that isn't exactly the estimate asked for
+# An answer that isn't exactly the estimate asked for
 
 
 @pytest.mark.parametrize(
@@ -249,7 +249,7 @@ def test_an_answer_without_a_results_list_raises_naming_the_symbol(
     assert (raised.value.field, raised.value.subject) == ("results", "BTC-USD")
 
 
-# SD-6: a JSON-number quantity matches at the float's precision
+# A JSON-number quantity matches at the float's precision
 
 
 def raw_answer(http: HttpMock, quantity_text: str) -> None:

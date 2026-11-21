@@ -157,7 +157,7 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
             or ``User-Agent``, in any letter case.
         signer: Signs each send, for the signed mode; ``None``, the default, sends the
             request with the client's login.
-        non_json_ok: For the signed mode only (R-77): ``True`` takes a 2xx answer whose
+        non_json_ok: For the signed mode only: ``True`` takes a 2xx answer whose
             body isn't JSON, an empty one included, as success and returns ``None``, as a
             POST answered with no body does; a JSON body is still decoded, and a status
             outside 200 to 299 still raises. ``False``, the default, raises

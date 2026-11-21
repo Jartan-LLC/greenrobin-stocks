@@ -1,4 +1,4 @@
-"""Failures once the order's POST has gone out (ST-001 AC-001-6 to AC-001-6c; SD-6) on both clients.
+"""Failures once the order's POST has gone out on both clients.
 
 Each failure raises its exported subclass: catchable as the request path's or the model
 base's kind, and as ``CryptoApiOrderSentError``, carrying the client order id the POST sent,
@@ -252,7 +252,7 @@ def test_an_unreadable_answer_names_the_model_and_field_without_the_value(
     assert "synthetic" not in str(raised.value)
 
 
-# AC-001-6b: a 401, no keys, and failures before the POST
+# A 401, no keys, and failures before the POST
 
 
 @pytest.mark.parametrize(
@@ -334,7 +334,7 @@ def test_an_exception_before_the_post_names_no_client_order_id(
     assert posts_sent(http) == 0
 
 
-# AC-001-6c: the session is never used
+# The session is never used
 
 
 @pytest.mark.parametrize(

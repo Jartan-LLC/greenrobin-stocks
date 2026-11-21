@@ -1,10 +1,10 @@
-"""The signed mode (R-73 A-1): a request or a paged read signed by a signer the routine gives.
+"""The signed mode: a request or a paged read signed by a signer the routine gives.
 
 Each case runs on both clients through the harness. The signer here is a fake that records
 each ``SigningInput`` it gets and returns made-up ``x-`` headers, a new signature per call;
 no Ed25519. The redirect cases also run on a client with its own httpx2 client and one on a
-caller-built httpx2 client. The last cases cover the signed mode's ``non_json_ok`` opt-in
-(R-77), which takes a 2xx answer whose body isn't JSON as success.
+caller-built httpx2 client. The last cases cover the signed mode's ``non_json_ok`` opt-in,
+which takes a 2xx answer whose body isn't JSON as success.
 """
 
 import json
@@ -55,7 +55,7 @@ HOLDINGS = f"{OFFICIAL}/api/v2/crypto/trading/holdings/"
 ORDERS = f"{OFFICIAL}/api/v2/crypto/trading/orders/"
 ORDER: dict[str, JSONValue] = {"symbol": "BTC-USD", "side": "buy", "quantity": "0.0001"}
 DATA = {"ok": True}
-# R-73's probe: a refused key is answered 401 with a text/plain body.
+# A refused key is answered 401 with a text/plain body.
 REFUSED_KEY = "An API credential matching the passed in api key was not found."
 
 # The planted key and signature: letters, digits and "-" only, as the leak check asks.
@@ -410,9 +410,9 @@ def test_the_signed_headers_values_are_in_no_record_or_exception(
     assert any(r.name.startswith("greenrobin_stocks") for r in check.records)
 
 
-# (8) R-77 (#86 ask A-4): a signed call may opt in to take a 2xx answer that isn't JSON as success
+# (8) A signed call may opt in to take a 2xx answer that isn't JSON as success (#86)
 
-# The record's v1 cancel answer (CTA-EP-ORDER-CANCEL-FIELDS): 200, text/plain, a sentence.
+# The v1 cancel answer: 200, text/plain, a sentence.
 CANCEL = f"{ORDERS}synthetic-order-1/cancel/"
 SUBMITTED = "Cancel request has been submitted for order synthetic-order-1"
 CANCELED: dict[str, JSONValue] = {"id": "synthetic-order-1", "state": "canceled"}

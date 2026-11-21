@@ -1,4 +1,4 @@
-"""LI-003, the reads the official API's order scope builds on, run through each client's driver.
+"""The reads the official API's orders build on, run through each client's driver.
 
 ``trading_pairs_for_symbols`` takes symbols already normalized and sends them as given;
 ``read_account`` is the account read. Both are v1 and package-private.

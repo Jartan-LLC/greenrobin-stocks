@@ -1,4 +1,4 @@
-"""The changelog's ``[Unreleased]`` names #86's order methods and their exports (AC-001-10, AC-002-8).
+"""The changelog's ``[Unreleased]`` names #86's order methods and their exports.
 
 The check reads only the items naming #86 and naming one of these methods, so other
 writers' lines never affect it.

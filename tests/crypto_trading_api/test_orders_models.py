@@ -1,8 +1,8 @@
-"""The order models (ST-001 AC-001-3b; SD-7), read from the record's v1 order shape.
+"""The order models, read from the v1 order shape.
 
-Decimal strings keep every digit and trailing zero; the record's JSON-number fields
+Decimal strings keep every digit and trailing zero; the v1 order's JSON-number fields
 (``average_price``, ``filled_asset_quantity``) keep at most 15 significant digits here and
-are compared by value, since a JSON number decodes as a float (OQ-004).
+are compared by value, since a JSON number decodes as a float.
 """
 
 from datetime import UTC, datetime, timedelta, timezone

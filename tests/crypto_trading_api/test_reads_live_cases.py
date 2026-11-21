@@ -1,10 +1,10 @@
-"""The official API's live case module (SD-8, SD-9; AC-001-7 and AC-002-5 as R-57 item 4 reads them).
+"""The official API's live case module.
 
 Each case's call runs in-process against a ``create_autospec`` stand-in for ``Client``,
 which records the calls and checks their arguments against the real signatures, in both
 modes. Then every case of the module runs in no-access mode through the live runner, on a
-harness ``Client`` whose mock answers each signed GET 401 with a plain-text body, as the
-operator's R-73 probe saw. The assertions name this module's cases and entries only.
+harness ``Client`` whose mock answers each signed GET 401 with a plain-text body, as
+Robinhood answers a refused key. The assertions name this module's cases and entries only.
 """
 
 import json
@@ -335,7 +335,7 @@ def test_every_case_reports_no_access_on_a_401_mock_with_signed_gets_only(
     client = refused_client(http, tmp_path, clock)
     runner = CaseRunner(registry.Registry(module.CASES, module.NEVER_CALL), client)
     try:
-        # Scope 3's own cases only: later scopes add cases here and prove them in their own tests.
+        # The reads' own cases only: the orders' cases here are proven in their own tests.
         own = [case for case in module.CASES if case.method == LOAD or case.method in READS]
         outcomes = {case.method: runner.outcome(case) for case in own}
     finally:

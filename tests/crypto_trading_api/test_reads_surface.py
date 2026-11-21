@@ -1,8 +1,7 @@
-"""The reads' public surface (ST-001 AC-001-6, ST-002 AC-002-4, the CONTRACT), as frozen.
+"""The reads' public surface, as frozen.
 
-Every assertion is about this scope's six methods and five models, or a subset check
-(R-37 item 3). The whole-surface test (``tests/client/test_surface.py``) also checks the
-methods against the convention and the clients' parity, with no edit.
+Every assertion is about the six read methods and five models, or a subset check. The
+whole-surface test (``tests/client/test_surface.py``) also checks the methods against the convention and the clients' parity, with no edit.
 """
 
 import importlib
@@ -38,7 +37,7 @@ KEYWORD = inspect.Parameter.POSITIONAL_OR_KEYWORD
 EMPTY = inspect.Parameter.empty
 SYMBOLS = str | Iterable[str]
 
-# The CONTRACT's signatures: each parameter after self, and the return annotation.
+# The signatures: each parameter after self, and the return annotation.
 METHODS: dict[str, tuple[list[tuple[str, object]], object]] = {
     "get_crypto_api_account": ([], CryptoApiAccount),
     "get_crypto_api_trading_pairs": ([], list[CryptoApiTradingPair]),
@@ -73,7 +72,7 @@ def parameters(method: object) -> list[tuple[str, inspect._ParameterKind, object
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
-def test_each_read_has_the_contract_signature(cls: type[Client] | type[AsyncClient], name: str):
+def test_each_read_has_its_frozen_signature(cls: type[Client] | type[AsyncClient], name: str):
     expected, returns = METHODS[name]
     method = getattr(cls, name)
 
@@ -115,7 +114,7 @@ def test_each_model_is_exported_from_the_package_through_the_slot(model: type[Mo
     assert issubclass(model, Model)
 
 
-def test_the_slot_composes_both_scopes_mixins():
+def test_the_slot_composes_the_read_mixins():
     for composed, mixin in (
         (_crypto_trading_api.SyncMethods, reads.SyncMethods),
         (_crypto_trading_api.AsyncMethods, reads.AsyncMethods),

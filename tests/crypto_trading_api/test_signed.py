@@ -1,4 +1,4 @@
-"""Signed requests to the official API (ST-003 AC-003-1 to AC-003-6, SD-5) on both clients.
+"""Signed requests to the official API on both clients.
 
 Each case runs on ``Client`` and ``AsyncClient`` through the harness, on its ``FakeClock``,
 and checks each send's headers with the support module's ``assert_signed``, which verifies
@@ -48,7 +48,7 @@ HOLDINGS = OFFICIAL_HOST + HOLDINGS_PATH
 ORDERS = OFFICIAL_HOST + ORDERS_PATH
 ORDER: dict[str, JSONValue] = {"symbol": "BTC-USD", "side": "buy", "quantity": "0.0001"}
 DATA: dict[str, JSONValue] = {"account_number": "synthetic-1", "status": "active"}
-# R-73's probe: a refused key is answered 401 with a text/plain body.
+# Robinhood answers a refused key 401 with a text/plain body.
 REFUSED_TEXT = "An API credential matching the passed in api key was not found."
 REFUSED_JSON: dict[str, JSONValue] = {"type": "client_error", "errors": [{"detail": "refused"}]}
 PHRASE = "Robinhood refused the API key or the signature"
@@ -68,7 +68,7 @@ def pages(client: Client, path: str, **parts: object) -> list[JSONValue]:
     return client._run(signed_pages(client._state, path, **parts))  # pyright: ignore[reportArgumentType]
 
 
-# AC-003-1, AC-003-1b: the host and the exact signed headers
+# The host and the exact signed headers
 
 
 def check_exact_headers(client: Client, run: HarnessRun, http: HttpMock) -> None:
@@ -112,7 +112,7 @@ def test_a_json_body_is_signed_as_the_bytes_sent(
     )
 
 
-# AC-003-1c: each retry signed with its own timestamp
+# Each retry signed with its own timestamp
 
 
 @pytest.mark.parametrize("status", [429, 503])
@@ -131,7 +131,7 @@ def test_each_retry_is_signed_with_its_own_timestamp(
     assert first.request.headers["x-signature"] != second.request.headers["x-signature"]
 
 
-# AC-003-1d: each page signed over its own path and query; off-host links refused
+# Each page signed over its own path and query; off-host links refused
 
 
 def test_each_page_is_signed_over_its_own_path_and_query(
@@ -174,7 +174,7 @@ def test_a_next_link_off_the_official_host_raises_before_it_is_sent(
     assert len(http.calls) == 1
 
 
-# AC-003-2: no session Authorization, no hook call, no refresh or login request
+# No session Authorization, no hook call, no refresh or login request
 
 
 @pytest.mark.parametrize("status", [200, 401])
@@ -197,7 +197,7 @@ def test_a_signed_request_carries_no_authorization_and_calls_no_hook(
     assert harness_run.client._state.logged_in
 
 
-# AC-003-3: a 401 raises the keys-refused error with status and body, sent once
+# A 401 raises the keys-refused error with status and body, sent once
 
 
 @pytest.mark.parametrize(
@@ -240,7 +240,7 @@ def test_a_401_on_a_page_raises_the_keys_refused_error(client: Client, http: Htt
     assert len(http.calls) == 1
 
 
-# AC-003-4: no keys, nothing sent
+# No keys, nothing sent
 
 
 def test_without_keys_the_missing_error_is_raised_and_nothing_is_sent(
@@ -254,7 +254,7 @@ def test_without_keys_the_missing_error_is_raised_and_nothing_is_sent(
     assert http.calls == []
 
 
-# AC-003-5: a redirect raises and its target receives nothing; a 403 stays the general error
+# A redirect raises and its target receives nothing; a 403 stays the general error
 
 
 @pytest.mark.parametrize("method", ["GET", "POST"])
@@ -284,7 +284,7 @@ def test_a_403_raises_the_general_refused_error(client: Client, http: HttpMock):
     assert len(http.calls) == 1
 
 
-# AC-003-6: every other failure as the request path raises it
+# Every other failure as the request path raises it
 
 
 @pytest.mark.parametrize(
@@ -321,9 +321,9 @@ def test_a_post_answered_500_is_sent_once(client: Client, http: HttpMock, status
     assert call.request.headers["User-Agent"].startswith("greenrobin-stocks/")
 
 
-# R-77 (#86 ask A-4): non_json_ok is forwarded to the request path
+# The non_json_ok flag is forwarded to the request path
 
-# The record's v1 cancel answer (CTA-EP-ORDER-CANCEL-FIELDS): 200, text/plain, a sentence.
+# The v1 cancel answer: 200, text/plain, a sentence.
 CANCEL_PATH = "/api/v1/crypto/trading/orders/synthetic-order-1/cancel/"
 SUBMITTED = "Cancel request has been submitted for order synthetic-order-1"
 
@@ -345,7 +345,7 @@ def test_without_non_json_ok_a_200_text_answer_still_raises_unexpected(
         send(keyed(client), "POST", CANCEL_PATH)
 
 
-# PD-5: the path guard, before the keys are read
+# The path guard, before the keys are read
 
 
 @pytest.mark.parametrize(

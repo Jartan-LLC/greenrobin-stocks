@@ -1,6 +1,6 @@
-"""The slot's public surface (AC-002-8, the CONTRACT): its methods and exports, as frozen.
+"""The slot's public surface: its methods and exports, as frozen.
 
-Every assertion is about this scope's own names, or a subset check (R-37 item 3). The
+Every assertion is about the key methods and the exports, or a subset check. The
 whole-surface test (``tests/client/test_surface.py``) also checks the methods against the
 convention, and the two clients' parity, with no edit.
 """
@@ -34,7 +34,7 @@ EXPORTS = {
     "CryptoApiKeysMissingError": GreenrobinStocksError,
     "CryptoApiKeysRefusedError": RequestRefusedError,
 }
-# LI-002: package-private, for later scopes' reads and orders.
+# Package-private, for the reads and orders.
 ROUTINES = ("OFFICIAL_HOST", "signed_request", "signed_pages")
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 PATH = str | os.PathLike[str] | None
@@ -148,7 +148,7 @@ def test_the_official_api_routines_are_in_no_all():
         assert name not in getattr(signed, "__all__", ())
 
 
-# R-35 item 3: no 3.4.16 inventory name at module level under the slot
+# No 3.4.16 inventory name at module level under the slot
 
 
 @pytest.mark.parametrize("module", own_modules())

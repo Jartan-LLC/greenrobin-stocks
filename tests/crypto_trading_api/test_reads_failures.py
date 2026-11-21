@@ -1,4 +1,4 @@
-"""Failures of every read (ST-001 AC-001-5, AC-001-5b, ST-002 AC-002-3, SD-7) on both clients.
+"""Failures of every read on both clients.
 
 Each case runs over the six reads: no keys, a 401, the request path's other failures, a
 field the model can't read, and a logged-in client whose session the reads never use.

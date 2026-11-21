@@ -1,4 +1,4 @@
-"""The account read (ST-001 AC-001-1, AC-001-1b's fallback, SD-6) on both clients.
+"""The account read on both clients.
 
 The record shows no answer for keys whose user has no crypto account (CTA-ERR-NO-ACCOUNT),
 so the read never returns ``None``: it returns the account or raises.

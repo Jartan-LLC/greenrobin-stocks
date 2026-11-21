@@ -1,8 +1,7 @@
-"""The orders' public surface (ST-001 AC-001-1, AC-001-7, AC-001-8; the CONTRACT), as frozen.
+"""The orders' public surface, as frozen.
 
-Every assertion is about this scope's methods, models and exceptions, or a subset check
-(R-37 item 3). The whole-surface test (``tests/client/test_surface.py``) also checks the
-methods against the convention and the clients' parity, with no edit.
+Every assertion is about the order methods, models and exceptions, or a subset check. The
+whole-surface test (``tests/client/test_surface.py``) also checks the methods against the convention and the clients' parity, with no edit.
 """
 
 import importlib
@@ -69,7 +68,7 @@ def keyword(name: str, default: object) -> tuple[str, inspect._ParameterKind, ob
 AMOUNT_IN = keyword("amount_in", "quantity")
 TIME_IN_FORCE = keyword("time_in_force", "gtc")
 
-# The CONTRACT's signatures: each parameter after self, and the return annotation.
+# The signatures: each parameter after self, and the return annotation.
 PLACEMENTS: dict[str, tuple[list[tuple[str, inspect._ParameterKind, object, object]], object]] = {
     "order_crypto_api_market": (
         [positional("symbol", str), positional("quantity", NUMBER), positional("side", str)],
@@ -150,12 +149,12 @@ def parameters(method: object) -> list[tuple[str, inspect._ParameterKind, object
     return [(p.name, p.kind, p.default, p.annotation) for p in signature.parameters.values()]
 
 
-# AC-001-1, AC-001-8: the signatures, on both clients
+# The signatures, on both clients
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
-def test_each_method_has_the_contract_signature(cls: type[Client] | type[AsyncClient], name: str):
+def test_each_method_has_its_frozen_signature(cls: type[Client] | type[AsyncClient], name: str):
     expected, returns = METHODS[name]
     method = getattr(cls, name)
 
@@ -215,7 +214,7 @@ def test_the_slot_composes_the_order_mixins():
             assert getattr(composed, name) is vars(mixin)[name]
 
 
-# AC-001-8: the models and exceptions, exported
+# The models and exceptions, exported
 
 
 @pytest.mark.parametrize("cls", [*MODELS, *EXCEPTIONS], ids=lambda c: c.__name__)
@@ -262,7 +261,7 @@ def test_no_module_level_name_of_the_orders_is_a_removed_name(module: str):
     assert names.isdisjoint(REMOVED_NAMES)
 
 
-# AC-001-7: what each placement's docstring tells a caller
+# What each placement's docstring tells a caller
 
 PLACEMENT_STATEMENTS = (
     "POST",
@@ -289,7 +288,7 @@ def test_each_placement_docstring_says_the_requests_rounding_increments_and_reco
         assert "quote_increment" in doc
 
 
-# AC-002-6b, AC-002-3b: what each call's docstring tells a caller
+# What each call's docstring tells a caller
 
 CALL_STATEMENTS: dict[str, tuple[str, ...]] = {
     "get_all_crypto_api_orders": (

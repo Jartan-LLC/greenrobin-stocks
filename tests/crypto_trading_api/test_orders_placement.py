@@ -1,4 +1,4 @@
-"""Exact placement requests (ST-001 AC-001-2, AC-001-2b, AC-001-3; SD-3, SD-5) on both clients.
+"""Exact placement requests on both clients.
 
 Each branch (kind, amount form and side) sends exactly two requests: the signed GET of the
 pair, then one signed POST to the v1 orders path, whose body is checked byte for byte. Every
@@ -118,10 +118,10 @@ BRANCHES = [pytest.param((side, *market(side)), id=f"market-{side}") for side in
 ]
 
 
-# AC-001-2: the fourteen branches, each exactly the pair GET and one POST
+# The fourteen branches, each exactly the pair GET and one POST
 
 
-def test_the_record_allows_fourteen_branches():
+def test_there_are_fourteen_branches():
     assert len(BRANCHES) == 14
 
 
@@ -160,7 +160,7 @@ def test_each_branch_sends_the_pair_read_then_one_exact_signed_post(
     assert placed.client_order_id == CLIENT_ORDER_ID
 
 
-# AC-001-2b: a dollar amount goes in quote_amount, and no quantity is computed
+# A dollar amount goes in quote_amount, and no quantity is computed
 
 
 DOLLAR_AMOUNTS: list[Place] = [
@@ -189,7 +189,7 @@ def test_a_dollar_amount_is_sent_as_given_and_no_quantity_is_computed(
     assert "asset_quantity" not in config
 
 
-# AC-001-3: a fresh client order id per placement, echoed on the order returned
+# A fresh client order id per placement, echoed on the order returned
 
 
 def echoing(request: httpx2.Request) -> httpx2.Response:

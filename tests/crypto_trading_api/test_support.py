@@ -1,4 +1,4 @@
-"""The support module's own guarantees (LI-002's test half), which later scopes rely on."""
+"""The support module's own guarantees, which the other official-API tests rely on."""
 
 import re
 from typing import cast

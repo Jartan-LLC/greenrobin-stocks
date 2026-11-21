@@ -1,14 +1,14 @@
 """Crypto data through the official Crypto Trading API: the account, pairs, holdings and prices.
 
-Every read sends only signed GETs to the v1 endpoints, through LI-002's
-``signed_request`` and ``signed_pages``; none falls back to the app's private crypto
+Every read sends only signed GETs to the v1 endpoints, through ``signed_request`` and
+``signed_pages``; none falls back to the app's private crypto
 endpoints or the session's request path. A paginated read follows every ``next`` link and
 returns every page's results, or raises. Several symbols go in the path's query, the
 ``symbol`` key repeated once per symbol, and come back matched by their ``symbol`` field,
 in the order asked, an unknown one marked ``UnknownSymbol`` in its place.
 
-LI-003, for the official API's order scope, is ``trading_pairs_for_symbols`` and
-``read_account``, in no ``__all__``.
+``trading_pairs_for_symbols`` and ``read_account``, the reads the orders build on, are in no
+``__all__``.
 """
 
 from collections.abc import Iterable, Sequence

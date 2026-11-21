@@ -1,8 +1,8 @@
-"""The best bid and ask read (ST-002 AC-002-1, SD-4, SD-5) on both clients.
+"""The best bid and ask read on both clients.
 
 One signed GET with the symbols' query and no paging; the results are matched by symbol
 through the same rules as the by-symbols pair read. The prices are JSON numbers in v1, so
-the fixtures keep them to at most 15 significant digits (OQ-001's default).
+the fixtures keep them to at most 15 significant digits.
 """
 
 from datetime import UTC, datetime

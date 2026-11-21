@@ -2,8 +2,8 @@
 
 Holds no test. The pair is ``DOGE-USD``, whose ``quote_increment`` of ``0.000001`` allows a
 sub-$1 price and whose ``asset_increment`` is ``1``. Every id is a made-up UUID and no
-account number is real. Numbers the record gives as JSON numbers keep at most 15
-significant digits, since a JSON number decodes as a float (OQ-004).
+account number is real. Numbers v1 gives as JSON numbers keep at most 15
+significant digits, since a JSON number decodes as a float.
 """
 
 import json
@@ -56,7 +56,7 @@ def page(results: list[Any], next_link: str | None = None) -> dict[str, Any]:
 
 
 def order(**fields: Any) -> dict[str, Any]:
-    """A v1 order in the record's shape, open, with one fill; ``fields`` replace keys."""
+    """A synthetic v1 order, open, with one fill; ``fields`` replace keys."""
     answer = {
         "id": ORDER_ID,
         "account_number": ACCOUNT_NUMBER,

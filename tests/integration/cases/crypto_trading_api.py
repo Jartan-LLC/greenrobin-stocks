@@ -1,4 +1,4 @@
-"""Read cases and never-call entries of the official Crypto Trading API slot (CAP-020, #86).
+"""Read cases and never-call entries of the official Crypto Trading API area (#86).
 
 ``set_crypto_api_keys`` and ``save_crypto_api_keys`` are never called: they set or store
 the official API's credentials, the session kind. The four official-API placements, the
@@ -59,7 +59,7 @@ class NoAccessRefused:
     """A read case's value in no-access mode: Robinhood refused the made-up keys."""
 
 
-class FakeKeysAccepted(Exception):  # noqa: N818 -- a failed case, named by the plan (PD-5)
+class FakeKeysAccepted(Exception):  # noqa: N818 -- a failed case
     """A read returned an answer to made-up keys that no credential can match."""
 
 

@@ -1,4 +1,4 @@
-"""Cancel-all (ST-002 AC-002-3c to AC-002-3g; SD-8) on both clients.
+"""Cancel-all on both clients.
 
 The open orders are read first, every page; each open order's id is checked before any
 cancel; then each is cancelled once, in the order read, and the first failure stops the rest.
@@ -44,7 +44,7 @@ def cancel_path(order_id: str) -> tuple[str, str]:
     return ("POST", f"{ORDERS}{order_id}/cancel/")
 
 
-# AC-002-3c: read, then one cancel per open order, in the order read
+# Read, then one cancel per open order, in the order read
 
 
 def test_cancel_all_reads_then_cancels_each_open_order_once_in_order(
@@ -75,7 +75,7 @@ def test_cancel_all_reads_then_cancels_each_open_order_once_in_order(
         assert_signed_request(call.request, harness_run.clock.now())
 
 
-# AC-002-3d: nothing open, nothing cancelled
+# Nothing open, nothing cancelled
 
 
 @pytest.mark.parametrize(
@@ -94,7 +94,7 @@ def test_cancel_all_with_no_open_order_sends_no_cancel(
     assert methods_sent(http) == [("GET", ORDERS)]
 
 
-# AC-002-3e: a failed read sends no cancel
+# A failed read sends no cancel
 
 
 @pytest.mark.parametrize(
@@ -117,7 +117,7 @@ def test_cancel_all_raises_a_failed_read_and_sends_no_cancel(
     assert all(call.request.method == "GET" for call in http.calls)
 
 
-# AC-002-3f: the first failed cancel stops the rest
+# The first failed cancel stops the rest
 
 
 @pytest.mark.parametrize(
@@ -151,7 +151,7 @@ def test_cancel_all_stops_at_the_first_failed_cancel(
     assert methods_sent(http) == [("GET", ORDERS), cancel_path("A"), cancel_path("B")]
 
 
-# AC-002-3g: an open order whose id can't be cancelled by, before any cancel
+# An open order whose id can't be cancelled by, before any cancel
 
 
 @pytest.mark.parametrize(

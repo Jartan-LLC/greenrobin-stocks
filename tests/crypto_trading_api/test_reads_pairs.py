@@ -1,4 +1,4 @@
-"""The trading-pair reads (ST-001 AC-001-2 to AC-001-3d, SD-4, SD-5) on both clients.
+"""The trading-pair reads on both clients.
 
 Every request is checked as the mock received it: a signed GET to the v1 path, with the
 exact query, and no body. Pages follow ``next`` links on the official host only.
@@ -37,7 +37,7 @@ NO_QUERY: dict[str, str] = {}
 
 
 def pair(name: str, /, **fields: Any) -> dict[str, Any]:
-    """A v1 pair in the record's shape: decimal strings with trailing zeros kept."""
+    """A synthetic v1 pair: decimal strings with trailing zeros kept."""
     asset, _, quote = name.partition("-")
     return {
         "symbol": name,
@@ -79,7 +79,7 @@ def three_pages(http: HttpMock, *, query: dict[str, Any], results: list[list[Any
     http.get(PAGE_3, json=page(results[2]))
 
 
-# AC-001-2: every pair from every page, flat, in Robinhood's order
+# Every pair from every page, flat, in Robinhood's order
 
 
 def test_every_pair_from_three_pages_in_order_with_exact_increments(
@@ -112,16 +112,13 @@ def test_every_pair_from_three_pages_in_order_with_exact_increments(
     )
 
 
-# AC-001-2c
-
-
 def test_no_pairs_give_an_empty_list(client: Client, http: HttpMock):
     http.get(PAIRS, query=NO_QUERY, json=page([]))
 
     assert keyed(client).get_crypto_api_trading_pairs() == []
 
 
-# AC-001-2b: a page that fails, has no results, or links off the host raises
+# A page that fails, has no results, or links off the host raises
 
 
 def read_all(client: Client) -> object:
@@ -176,7 +173,7 @@ def test_a_next_link_off_the_host_is_never_sent(client: Client, http: HttpMock, 
     assert len(http.calls) == 1
 
 
-# AC-001-3: the pairs of the symbols named
+# The pairs of the symbols named
 
 
 def test_one_str_is_one_symbol_trimmed_and_upper_cased(
@@ -220,7 +217,7 @@ def test_symbols_are_sent_once_in_first_asked_order_and_matched_by_symbol(
     )
 
 
-# AC-001-3b: a symbol the answer leaves out is marked in place
+# A symbol the answer leaves out is marked in place
 
 
 def test_a_symbol_left_out_holds_unknown_symbol_in_its_place(client: Client, http: HttpMock):
@@ -234,7 +231,7 @@ def test_a_symbol_left_out_holds_unknown_symbol_in_its_place(client: Client, htt
     assert len(pairs) == 2
 
 
-# AC-001-3c: nothing sent for no symbols or a bad one
+# Nothing sent for no symbols or a bad one
 
 
 def test_an_empty_iterable_returns_an_empty_list_and_sends_nothing(client: Client, http: HttpMock):
@@ -260,7 +257,7 @@ def test_a_bad_symbol_raises_before_anything_is_sent(
     assert http.calls == []
 
 
-# AC-001-3d: an answer that doesn't fit the symbols sent
+# An answer that doesn't fit the symbols sent
 
 
 @pytest.mark.parametrize(

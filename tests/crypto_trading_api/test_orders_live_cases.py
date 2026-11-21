@@ -1,10 +1,10 @@
-"""The orders' live cases and never-call entries (ST-001 AC-001-9, ST-002 AC-002-7; SD-9), in-process.
+"""The orders' live cases and never-call entries, in-process.
 
 Each read case's call runs against a ``create_autospec`` stand-in for ``Client``, in both
-modes. Then this scope's three cases run in no-access mode through the live runner, on a
+modes. Then the orders' three cases run in no-access mode through the live runner, on a
 harness ``Client`` whose mock answers each signed GET 401 with a plain-text body. The
-assertions name this scope's cases and entries only, or check a subset (R-37 item 3): the
-live case module and the registry hold other scopes' declarations too.
+assertions name the orders' cases and entries only, or check a subset: the live case
+module and the registry hold other declarations too.
 """
 
 import json
@@ -196,7 +196,7 @@ def test_no_access_mode_lets_any_other_failure_through(method: str, tmp_path: Pa
     assert raised.value is forbidden
 
 
-# This scope's cases, through the live runner, on a 401 mock
+# The orders' cases, through the live runner, on a 401 mock
 
 
 @pytest.fixture

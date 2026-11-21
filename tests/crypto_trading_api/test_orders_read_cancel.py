@@ -1,7 +1,7 @@
-"""One order read and one cancel (ST-002 AC-002-2 to AC-002-3b, AC-002-4; SD-8) on both clients.
+"""One order read and one cancel on both clients.
 
 The read is one signed GET and the cancel one signed POST with no body. Only the cancel takes
-a 2xx answer that isn't JSON, the v1 API's sentence, as success (R-77); the read still
+a 2xx answer that isn't JSON, the v1 API's sentence, as success; the read still
 raises for it.
 """
 
@@ -42,7 +42,7 @@ NOT_FOUND = {"type": "client_error", "errors": [{"attr": None, "detail": "Not fo
 SUBMITTED = f"Cancel request has been submitted for order {ORDER_ID}"
 
 
-# AC-002-2: one order, one signed GET
+# One order, one signed GET
 
 
 def test_one_order_is_one_signed_get(client: Client, harness_run: HarnessRun, http: HttpMock):
@@ -61,7 +61,7 @@ def test_one_order_is_one_signed_get(client: Client, harness_run: HarnessRun, ht
     assert_signed_request(call.request, harness_run.clock.now())
 
 
-# AC-002-2b: an order Robinhood doesn't know
+# An order Robinhood doesn't know
 
 
 def test_an_unknown_order_raises_refused_with_status_and_body(client: Client, http: HttpMock):
@@ -80,7 +80,7 @@ def test_a_text_answer_to_the_read_still_raises(client: Client, http: HttpMock):
         keyed(client).get_crypto_api_order_info(ORDER_ID)
 
 
-# AC-002-3: the cancel, one signed POST with no body
+# The cancel, one signed POST with no body
 
 
 def test_a_cancel_is_one_signed_post_with_no_body(
@@ -132,7 +132,7 @@ def test_a_cancel_answered_with_json_that_isnt_an_order_raises(client: Client, h
         keyed(client).cancel_crypto_api_order(ORDER_ID)
 
 
-# AC-002-3b: a failed cancel raises its kind and is never resent
+# A failed cancel raises its kind and is never resent
 
 
 @pytest.mark.parametrize(
@@ -165,7 +165,7 @@ def test_a_cancel_failure_raises_its_kind_after_one_post(
     assert methods_sent(http) == [("POST", f"{ORDERS}{ORDER_ID}/cancel/")]
 
 
-# AC-002-4: an order id refused before anything is sent
+# An order id refused before anything is sent
 
 
 def read(client: Client, order_id: object) -> object:

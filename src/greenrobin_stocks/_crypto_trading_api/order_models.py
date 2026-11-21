@@ -2,7 +2,7 @@
 
 Each model keeps the field names Robinhood's v1 order uses. Numbers read as exact
 ``Decimal``; a side, a type or a state reads as the text Robinhood sent, since an order in
-a state the record doesn't list still counts as open. Every field is ``None`` when Robinhood
+a state this library doesn't know still counts as open. Every field is ``None`` when Robinhood
 leaves it out, sends ``null`` or sends ``""``, and ``.raw`` holds the answer as received.
 """
 

@@ -1,4 +1,4 @@
-"""The key file (ST-002 AC-002-3 to AC-002-5c, SD-4) on both clients."""
+"""The key file on both clients."""
 
 import fnmatch
 import json
@@ -62,7 +62,7 @@ class _Fspath:
         return self.value
 
 
-# Saving: where, what, and without keys (AC-002-3, AC-002-3b)
+# Saving: where, what, and without keys
 
 
 def test_save_writes_both_keys_in_the_session_directory(logged_out_client: Client, key_dir: Path):
@@ -166,7 +166,7 @@ def test_save_without_keys_raises_the_missing_error_and_writes_nothing(
     assert not key_dir.exists()
 
 
-# The file's modes and whole replacement (AC-002-4, AC-002-4b): the session file's cases
+# The file's modes and whole replacement: the session file's cases
 
 
 @posix_modes
@@ -235,7 +235,7 @@ def test_a_failed_write_leaves_the_old_file_whole_and_no_other(
     assert saved(target) == file_of(OTHER_API_KEY, OTHER_PRIVATE_KEY)
 
 
-# Loading (AC-002-5 to AC-002-5c)
+# Loading
 
 
 @pytest.mark.parametrize("before", ["none", "held"])

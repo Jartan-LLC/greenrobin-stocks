@@ -1,7 +1,7 @@
-"""The holdings read (ST-001 AC-001-4, SD-4) on both clients: every page, or a raise.
+"""The holdings read on both clients: every page, or a raise.
 
 v1 writes the two quantities as JSON numbers, so the fixtures keep them to at most 15
-significant digits and compare them by value (OQ-001's default).
+significant digits and compare them by value.
 """
 
 from decimal import Decimal

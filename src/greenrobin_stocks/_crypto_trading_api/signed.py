@@ -1,9 +1,9 @@
-"""Signed requests to the official Crypto Trading API: the routines later scopes send through.
+"""Signed requests to the official Crypto Trading API: what the reads and orders send through.
 
-``signed_request`` and ``signed_pages`` (LI-002) send through the request path's signed
+``signed_request`` and ``signed_pages`` send through the request path's signed
 mode, which builds each send without the session's ``Authorization``, calls no session
 hook and follows no redirect, and calls the signer once per send, retries and pages
-included. The signer here adds the three headers the record gives: ``x-api-key``,
+included. The signer here adds the three headers the official API requires: ``x-api-key``,
 ``x-timestamp`` (whole Unix seconds from the send's ``now``) and ``x-signature`` (the
 standard base64 of the Ed25519 signature over the API key, the timestamp, the path with
 its query, the method and the body bytes, joined with no separator). It reads no clock
@@ -71,7 +71,7 @@ def _keys_refused(refused: RequestRefusedError) -> CryptoApiKeysRefusedError:
     )
 
 
-def signed_request(  # noqa: PLR0913 -- the request's parts, each a keyword a scope may pass
+def signed_request(  # noqa: PLR0913 -- the request's parts, each a keyword a caller may pass
     state: ClientState,
     method: Method,
     path: str,
