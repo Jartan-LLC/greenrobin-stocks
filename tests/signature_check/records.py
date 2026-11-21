@@ -21,8 +21,8 @@ _EXPORT_KINDS = cast("tuple[ExportKind, ...]", get_args(ExportKind))
 _PARAMETER_KINDS = cast("tuple[ParameterKind, ...]", get_args(ParameterKind))
 
 # A problem that concerns only an annotation hides nothing the rule compares, so it doesn't
-# make the surface unreadable (operator ruling R-79). Any other wording blocks, so a change
-# in the reader's wording fails safe.
+# make the surface unreadable. Any other wording blocks, so a change in the reader's wording
+# fails safe.
 _IDENTIFIER = r"[A-Za-z_][A-Za-z0-9_]*"
 _ANNOTATION_ONLY = re.compile(
     rf"{_IDENTIFIER}\.{_IDENTIFIER}: (?:parameter {_IDENTIFIER}|return): "

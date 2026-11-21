@@ -6,9 +6,9 @@ Run from the directory holding the ``tests`` package::
 
 With ``SOURCE``, a directory holding a ``greenrobin_stocks`` package, that directory goes
 ahead of every other import path entry and the package read must come from it; without it,
-the installed package is read. The surface is read with the API diff report's reader
-(I-016-001), plus the constructors of the exported exceptions and other non-model classes,
-read by the same reader's per-class function. It writes the JSON on stdout and exits 0, or
+the installed package is read. The surface is read with the API diff report's reader, plus
+the constructors of the exported exceptions and other non-model classes, read by the same
+reader's per-class function. It writes the JSON on stdout and exits 0, or
 writes the error on stderr and exits 1. Importing this module only defines names: the
 package and the reader are imported when it runs.
 """
