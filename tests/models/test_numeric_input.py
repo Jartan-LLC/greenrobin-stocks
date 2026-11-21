@@ -1,4 +1,6 @@
-"""The caller numeric-input rule (I-004-002, #44): one test per AC of CAP-002 ST-001 and ST-002."""
+"""The caller numeric-input rule (#44): accepted and refused types, the exact value and its
+plain string.
+"""
 
 import ast
 import decimal
@@ -81,7 +83,7 @@ OTHER_TYPES = [
 ]
 REFUSED_TYPES = BOOLS + FLOATS + OTHER_TYPES
 
-# AC-002-1 and AC-002-1b: (input, str() of the result). Each is also its plain string.
+# (input, str() of the result). Each is also its plain string.
 EXACT = [
     pytest.param(Decimal("0.3800"), "0.3800", id="Decimal-0.3800"),
     pytest.param("0.3800", "0.3800", id="str-0.3800"),
@@ -106,7 +108,7 @@ NON_FINITE = [
     pytest.param(Decimal("sNaN"), id="Decimal-sNaN"),
     pytest.param(Decimal("Infinity"), id="Decimal-Infinity"),
 ]
-# AC-002-2: (checked input, plain string).
+# (checked input, plain string).
 PLAIN = [
     pytest.param(Decimal("1E+3"), "1000", id="1E+3"),
     pytest.param(Decimal("1E-7"), "0.0000001", id="1E-7"),
@@ -123,7 +125,7 @@ def assert_not_chained(exc: BaseException) -> None:
     assert exc.__context__ is None or exc.__suppress_context__
 
 
-# --- ST-001: accepted and refused types ---------------------------------------------
+# --- Accepted and refused types --------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -232,7 +234,7 @@ def test_type_error_is_builtin(value: object) -> None:
     assert_not_chained(info.value)
 
 
-# --- ST-002: the exact value and its plain string -----------------------------------
+# --- The exact value and its plain string ----------------------------------------
 
 
 @pytest.mark.parametrize(("value", "expected"), EXACT)

@@ -1,5 +1,5 @@
 """The model base's rules, proved on sample models: no test here makes a request or needs a
-client (AC-001-10).
+client.
 """
 
 import copy
@@ -34,7 +34,7 @@ def payload_with(field: str, value: object) -> dict[str, object]:
     return {} if value is MISSING else {field: value}
 
 
-# AC-001-1, AC-001-1b: declared fields read by attribute; an undeclared one raises
+# Declared fields read by attribute; an undeclared one raises
 
 
 def test_declared_fields_read_as_sent():
@@ -51,7 +51,7 @@ def test_an_undeclared_field_raises_attribute_error():
         order.quantity  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]  # noqa: B018
 
 
-# AC-001-2, AC-001-2b: missing, null and "" read None; anything else is present
+# Missing, null and "" read None; anything else is present
 
 
 @pytest.mark.parametrize("field", ["symbol", "execution", "executions"])
@@ -71,7 +71,7 @@ def test_blank_text_empty_list_and_empty_object_are_present():
     assert (order.execution.symbol, order.execution.side) == (None, None)
 
 
-# AC-001-2c: a text field reads only a string
+# A text field reads only a string
 
 
 @pytest.mark.parametrize("value", [5, 0, 0.0, True, False, {}, []])
@@ -80,7 +80,7 @@ def test_a_text_field_refuses_a_value_that_is_not_a_string(value: object):
         build(SampleOrder, {"symbol": value})
 
 
-# AC-001-3, AC-001-3b: unknown keys build and stay reachable through .raw
+# Unknown keys build and stay reachable through .raw
 
 
 def test_unknown_keys_build_and_are_reachable_through_raw():
@@ -109,7 +109,7 @@ def test_an_unknown_key_named_raw_leaves_raw_the_whole_payload():
     assert order.raw["raw"] == "sample"
 
 
-# AC-001-3c and the declaration checks: a bad declaration fails when its class is defined
+# The declaration checks: a bad declaration fails when its class is defined
 
 
 def test_a_field_named_raw_is_refused():
@@ -166,7 +166,7 @@ def test_a_class_variable_is_not_a_field():
     assert order.limit == 5
 
 
-# AC-001-4, AC-001-4b: .raw is the payload, as received and unchanged
+# .raw is the payload, as received and unchanged
 
 
 def test_raw_is_the_payload_as_received():
@@ -209,7 +209,7 @@ def test_building_leaves_the_payload_unchanged():
     assert payload == before
 
 
-# AC-001-5, AC-001-5b, AC-001-5c: nested models and lists of them
+# Nested models and lists of them
 
 
 def test_nested_objects_and_lists_read_as_models_with_their_own_raw():
@@ -255,7 +255,7 @@ def test_a_list_element_that_is_not_an_object_raises_naming_its_index(element: o
         build(SampleOrder, {"executions": [{"symbol": "ABCD"}, element]})
 
 
-# AC-001-7: a payload that isn't an object
+# A payload that isn't an object
 
 
 @pytest.mark.parametrize("payload", [[], [{"symbol": "ABCD"}], "x", None, 5])
@@ -264,7 +264,7 @@ def test_a_payload_that_is_not_an_object_raises_naming_the_model(payload: object
         build(SampleOrder, payload)
 
 
-# SD-5: printed form, equality, hashing, mutation and inheritance
+# Printed form, equality, hashing, mutation and inheritance
 
 
 def test_a_model_prints_as_an_object_without_its_values():

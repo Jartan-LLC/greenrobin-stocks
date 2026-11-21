@@ -1,5 +1,5 @@
 """The number and count kinds' rules, proved on a sample model: no test here makes a request
-or needs a client (AC-002-7).
+or needs a client.
 """
 
 import decimal
@@ -47,7 +47,7 @@ def default_context() -> Generator[None, None, None]:
     yield
 
 
-# AC-002-1 to AC-002-1e: numbers read as exact Decimals from their written form
+# Numbers read as exact Decimals from their written form
 
 
 @pytest.mark.parametrize(
@@ -106,7 +106,7 @@ def test_the_sum_of_two_number_fields_is_a_decimal():
     assert total == Decimal("3.30")
 
 
-# AC-002-2, AC-002-2b: counts read as int from any integral value
+# Counts read as int from any integral value
 
 
 @pytest.mark.parametrize(
@@ -136,7 +136,7 @@ def test_a_large_count_reads_its_exact_int(context: Context):
     assert volume == 12345678901234567890
 
 
-# AC-002-3 to AC-002-3d: values the kinds can't read raise naming the field
+# Values the kinds can't read raise naming the field
 
 FIELDS = [("price", "a decimal number"), ("volume", "a whole number")]
 
@@ -192,7 +192,7 @@ def test_a_count_with_a_fractional_part_raises_naming_the_field(sent: object):
         build(SampleNumbers, {"volume": sent})
 
 
-# AC-002-4: missing, null and "" read None
+# Missing, null and "" read None
 
 
 @pytest.mark.parametrize("field", ["price", "volume"])

@@ -24,7 +24,7 @@ def raised_by(model: type[Model], payload: object) -> UnreadableFieldError:
     return info.value
 
 
-# AC-001-6 and ERROR-CLASS: one class on the library base, raised with its message only
+# One class on the library base, raised with its message only
 
 
 def test_the_exception_derives_from_the_library_base_only():
@@ -40,7 +40,7 @@ def test_the_message_names_the_model_the_field_and_the_expected_kind():
     assert exc.args == (str(exc),)
 
 
-# AC-001-6b: inside a nested model or a list element, the path from the outer model
+# Inside a nested model or a list element, the path from the outer model
 
 
 @pytest.mark.parametrize(
@@ -59,7 +59,7 @@ def test_a_nested_failure_gives_the_path_from_the_outer_model(
     assert str(raised_by(SampleOrder, payload)) == message
 
 
-# AC-001-6c: no payload value and no caught exception reaches the exception
+# No payload value and no caught exception reaches the exception
 
 
 def leaky(value: object) -> object:
@@ -119,7 +119,7 @@ def test_built_inside_a_handler_the_context_is_the_callers_error():
     assert MARKER not in formatted(exc)
 
 
-# AC-001-6d: one exception, for the first unreadable field in declaration order
+# One exception, for the first unreadable field in declaration order
 
 
 @pytest.mark.parametrize(
@@ -136,7 +136,7 @@ def test_two_unreadable_fields_raise_once_for_the_first_declared(
     assert str(raised_by(SampleOrder, payload)).startswith(message)
 
 
-# ERROR-EXPORT: one class, from the package, the slot and the base
+# One class, from the package, the slot and the base
 
 
 def test_the_exception_is_exported_from_the_package_and_the_slot():
@@ -155,7 +155,7 @@ def test_a_caller_imports_it_from_the_package():
     assert namespace["UnreadableFieldError"] is UnreadableFieldError
 
 
-# AC-001-9: the docstring says what the message names and that the value is left out
+# The docstring says what the message names and that the value is left out
 
 
 def test_the_docstring_says_the_message_names_the_field_and_leaves_out_the_value():

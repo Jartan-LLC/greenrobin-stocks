@@ -1,5 +1,5 @@
 """The id, state, boolean, date, timestamp and area-conversion kinds, proved on a sample
-model: no test here makes a request or needs a client (AC-003-10).
+model: no test here makes a request or needs a client.
 """
 
 import datetime
@@ -63,7 +63,7 @@ def refuses(field: str, value: object, expected: str) -> None:
     assert str(info.value) == message
 
 
-# AC-003-1, AC-003-1b: an id is a hyphenated UUID, read as sent
+# An id is a hyphenated UUID, read as sent
 
 ID = "0f8fad5b-d9cb-469f-a165-70867728950e"
 
@@ -102,7 +102,7 @@ def test_an_id_that_is_not_a_hyphenated_uuid_raises(value: object):
     refuses("id", value, "a hyphenated UUID")
 
 
-# AC-003-2, AC-003-2b: a state reads the declared member for the exact string sent
+# A state reads the declared member for the exact string sent
 
 
 def test_a_declared_state_reads_its_member():
@@ -163,7 +163,7 @@ def test_a_bad_state_type_is_refused_when_the_class_is_defined(states: Any, reas
     assert reason in str(info.value)
 
 
-# AC-003-3, AC-003-3b: a boolean reads only a JSON boolean
+# A boolean reads only a JSON boolean
 
 
 @pytest.mark.parametrize("value", [True, False])
@@ -176,7 +176,7 @@ def test_a_value_that_is_not_a_json_boolean_raises(value: object):
     refuses("cancelled", value, "true or false")
 
 
-# AC-003-4, AC-003-4b: a date is YYYY-MM-DD
+# A date is YYYY-MM-DD
 
 
 def test_a_date_reads_as_a_date():
@@ -204,7 +204,7 @@ def test_a_value_that_is_not_a_date_raises(value: object):
     refuses("date", value, "a date (YYYY-MM-DD)")
 
 
-# AC-003-5 to AC-003-5c and the offset bounds: a timestamp keeps its offset
+# A timestamp keeps its offset, and the offset bounds
 
 
 @pytest.mark.parametrize(
@@ -302,7 +302,7 @@ def test_a_value_that_is_not_a_timestamp_with_a_zone_raises(value: object):
     refuses("created_at", value, "a timestamp with a time zone")
 
 
-# AC-003-6 to AC-003-6c: a conversion an area declares itself
+# A conversion an area declares itself
 
 
 def test_an_area_conversion_reads_what_it_returns():
@@ -365,7 +365,7 @@ def test_a_conversion_without_a_qualname_is_described_by_its_type():
         build(Called, {"ratio": "x"})
 
 
-# AC-003-7: each kind, missing, null or "", reads None
+# Each kind, missing, null or "", reads None
 
 
 @pytest.mark.parametrize("field", VALUE_FIELDS)

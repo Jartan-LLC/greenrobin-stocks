@@ -1,5 +1,5 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=true
-"""AC-002-5: strict type checking sees a number field as ``Decimal | None`` and a count as
+"""Strict type checking sees a number field as ``Decimal | None`` and a count as
 ``int | None``.
 
 ``make check`` runs pyright over this file. The rule enabled above makes an ignore that

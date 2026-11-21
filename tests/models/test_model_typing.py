@@ -1,5 +1,5 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=true
-"""AC-001-8: strict type checking sees each declared field's type with ``None``.
+"""Strict type checking sees each declared field's type with ``None``.
 
 ``make check`` runs pyright over this file. The rule enabled above makes an ignore that
 suppresses nothing an error, so if pyright stopped reporting the mismatched annotation
