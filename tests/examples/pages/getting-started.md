@@ -69,8 +69,14 @@ asyncio.run(main())
 
 ## Next steps
 
+- [Limitations](project:limitations.md): there is no sandbox, and what is not yet proven
+  against Robinhood.
 - [Authentication](project:authentication.md): logging in without approval, stored sessions
   and keeping a session alive.
 - [Migrating from robin_stocks 3.4.0](project:migrating.md): for robin_stocks users, the
   changes to make to an existing program.
+- [Examples](project:examples.md): programs for common tasks on both clients.
+- [Error handling](project:error-handling.md): what each exception means and what to do.
+- [Troubleshooting](project:troubleshooting.md): login approval, session renewal, rate
+  limits, timeouts and logging.
 - [Reference](project:reference.md): every method of `Client` and `AsyncClient`.

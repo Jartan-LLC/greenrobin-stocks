@@ -100,7 +100,7 @@ pip install greenrobin-stocks
 ```
 
 Requires Python 3.11 or later.
-[Getting started](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/getting-started.md)
+[Getting started](https://jartan-llc.github.io/greenrobin-stocks/getting-started.html)
 walks through a first program.
 
 ## Quick start
@@ -149,8 +149,13 @@ asyncio.run(main())
 
 ## Documentation
 
-- [Documentation](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/index.md): getting started and the API reference. `make docs`
-  builds the site into `docs/_build/html`.
+- [Documentation](https://jartan-llc.github.io/greenrobin-stocks/):
+  [limitations](https://jartan-llc.github.io/greenrobin-stocks/limitations.html),
+  [getting started](https://jartan-llc.github.io/greenrobin-stocks/getting-started.html),
+  [examples](https://jartan-llc.github.io/greenrobin-stocks/examples.html),
+  [error handling](https://jartan-llc.github.io/greenrobin-stocks/error-handling.html),
+  [troubleshooting](https://jartan-llc.github.io/greenrobin-stocks/troubleshooting.html) and the
+  [API reference](https://jartan-llc.github.io/greenrobin-stocks/reference.html). `make docs` builds the site into `docs/_build/html`.
 - [CONTRIBUTING.md](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CONTRIBUTING.md): setup and the checks a change must pass.
 - [CHANGELOG.md](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CHANGELOG.md): what changes in each release, and what to change when
   upgrading.

@@ -2,3 +2,5 @@
 
 # This repository is private, so its URLs answer an unauthenticated link check with 404.
 ^https://github\.com/Jartan-LLC/greenrobin-stocks
+# Its Pages site is deployed only once the repository is public (pages.yml).
+^https://jartan-llc\.github\.io/greenrobin-stocks
