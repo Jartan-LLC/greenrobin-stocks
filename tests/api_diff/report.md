@@ -66,7 +66,7 @@ Each name in 3.4.16's `__all__`. A kept name is a method of both `Client` and `A
 | `get_instrument_by_url` | kept |  |  |  |
 | `get_instruments_by_symbols` | kept |  |  |  |
 | `get_interest_payments` | kept |  |  |  |
-| `get_latest_notification` | removed |  | its notification_tracker endpoint answers 404 at the baseline, and nothing replaces it | the goal's removal rule |
+| `get_latest_notification` | removed |  | its notification_tracker endpoint answers 404 at the baseline, and nothing replaces it | dead-endpoint removal |
 | `get_latest_price` | kept |  |  |  |
 | `get_linked_bank_accounts` | kept |  |  |  |
 | `get_margin_calls` | kept |  |  |  |
@@ -107,7 +107,7 @@ Each name in 3.4.16's `__all__`. A kept name is a method of both `Client` and `A
 | `get_top_movers_sp500` | kept |  |  |  |
 | `get_total_dividends` | kept |  |  |  |
 | `get_watchlist_by_name` | kept |  |  |  |
-| `get_wire_transfers` | removed |  | its wire/transfers endpoint answers 404 at the baseline, and nothing replaces it | the goal's removal rule |
+| `get_wire_transfers` | removed |  | its wire/transfers endpoint answers 404 at the baseline, and nothing replaces it | dead-endpoint removal |
 | `load_account_profile` | kept |  |  |  |
 | `load_basic_profile` | kept |  |  |  |
 | `load_crypto_profile` | kept |  |  |  |

@@ -1,10 +1,11 @@
-"""The package's public surface as plain records, and each record's report line (I-016-001).
+"""The package's public surface as plain records, and each record's report line.
 
 :func:`read_surface` reads the imported ``greenrobin_stocks``: its exports with their kinds,
 and every public method of ``Client`` and ``AsyncClient`` with its parameters, return
 annotation and coroutine flag, as text. :func:`render` turns one record into its line in
 ``tests/api_diff/report.md``. The API diff report's check compares those lines with the
-report; CAP-022's signature check compares two surfaces' records field by field.
+report; the signature check (``tests/signature_check``) compares two surfaces' records field
+by field.
 
 Text is built from resolved objects by fixed rules, never from ``str(inspect.signature())``,
 whose output names private module paths and differs between interpreters. A package class

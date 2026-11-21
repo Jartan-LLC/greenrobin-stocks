@@ -1,4 +1,4 @@
-"""The API diff report's check (CAP-016 ST-002): ``report.md`` against the package.
+"""The API diff report's check: ``report.md`` against the package.
 
 ``test_report_matches_the_package`` compares the whole report with the package as it is
 when the suite runs, so a later writer that adds, renames, removes or changes a public name
@@ -355,7 +355,7 @@ def check_report(text: str, surface: Surface, removed: AbstractSet[str]) -> None
         raise AssertionError("\n".join([FAILURE_HEADER, *found]))
 
 
-# The live check: AC-001-1 to AC-001-5, AC-002-1
+# The live check
 
 
 def test_report_matches_the_package():
@@ -427,9 +427,6 @@ def test_clean_report_has_no_discrepancy():
     assert compare(BASE_REPORT) == []
 
 
-# AC-002-2, AC-002-2b, AC-002-2c
-
-
 def test_export_missing():
     text = replaced("- `SampleSide`: type\n", "")
 
@@ -461,9 +458,6 @@ def test_export_not_exported():
 )
 def test_export_wrong_kind(old: str, new: str, expected: str):
     assert compare(replaced(old, new)) == [expected]
-
-
-# AC-002-3, AC-002-3b, AC-002-3c
 
 
 @pytest.mark.parametrize(
@@ -514,9 +508,6 @@ def test_method_signature_differs(package: str, listed: str):
     found = compare(replaced(package, listed))
 
     assert found == [f"correct, {client}.get_sample: listed {listed}, package {package}"]
-
-
-# AC-002-4, AC-002-4b
 
 
 def test_removed_name_without_row():
@@ -796,7 +787,7 @@ def test_surface_problems():
     assert compare_report(BASE_REPORT, surface, SAMPLE_REMOVED) == [f"correct, {problem}"]
 
 
-# AC-002-5, AC-002-6: one failure, every discrepancy, in a fixed order
+# One failure, every discrepancy, in a fixed order
 
 ORDER_REPORT = """\
 # API changes
