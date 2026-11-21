@@ -1,12 +1,16 @@
-"""The live run's pytest wiring: its fixtures, ``test_read``'s cases and the report scrubbing.
+"""The integration tests' pytest wiring: the live run's, and the final gate's offline scaffolding.
 
-The run logs in once, through the run configuration's client source, before the first item
+The live run's part is its fixtures, ``test_read``'s cases and the report scrubbing. The run
+logs in once, through the run configuration's client source, before the first item
 that needs the client; a session that can't be renewed, or any other login failure, stops
 the run before any case. Every integration-marked item's report holds report terms only:
 its captured output and log records go, a failure reads as its failure line, and its
 warnings are ignored, so the warnings summary can't quote a value. Unmarked items keep
 pytest's own report. This file adds no option and no hook spec; run configuration comes
 from ``-p`` plugins (``tests.integration.live_run``).
+
+The final gate's part serves its offline tests: ``final_gate_setup`` builds the tool's
+collaborators on the suite mock, and ``final_gate_scenario`` plants a whole run's replies.
 """
 
 import datetime

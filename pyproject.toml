@@ -125,7 +125,7 @@ ban-relative-imports = "all"
 # D203/D211 and D212/D213 pairs.
 convention = "google"
 
-# The coverage floor and its Makefile and CI wiring are set separately.
+# The coverage floor is the Makefile's COVERAGE_FLOOR.
 [tool.coverage.run]
 branch = true
 source = ["greenrobin_stocks"]

@@ -3,7 +3,7 @@
 Every test not marked ``integration`` runs with HOME and USERPROFILE (which Windows'
 ``Path.home()`` reads instead) in one temporary directory, and every httpx2 request
 answered by the suite's mock instead of the network. The live tests opt out
-entirely: they log in once per class and reuse the real stored session.
+entirely: they reach the real account through the operator's stored session.
 """
 
 from collections.abc import Iterator
