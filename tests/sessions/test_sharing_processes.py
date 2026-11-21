@@ -8,6 +8,9 @@ clocks, because their file-lock waits go through the client's clock. They inheri
 test's ``HOME`` and ``USERPROFILE``, and the session file is under ``tmp_path``. Barriers,
 joins and the endpoint's hold are bounded, so a deadlock fails the case instead of hanging.
 
+One more case kills a process while it holds the session file's lock, and the parent then
+takes the lock within a bound.
+
 ``make test`` runs these cases; CI's macOS and Windows legs run them too.
 """
 
@@ -21,6 +24,7 @@ from typing import Protocol, cast
 import httpx2
 import pytest
 
+from greenrobin_stocks import Client
 from greenrobin_stocks._core import SystemClock, set_clock
 from greenrobin_stocks._sessions import store
 from greenrobin_stocks._sessions.state import SessionRecord
@@ -36,10 +40,12 @@ from tests.sessions.cross_process import (
     SharerResult,
     bearer,
     forwarding_handler,
+    hold_lock,
     locked_load,
     remote_endpoint,
     rotated_pair,
     run_sharer,
+    sends_nothing,
 )
 from tests.sessions.renewal_support import bound_clients
 from tests.sessions.support import PLANTED_DEVICE_TOKEN
@@ -50,6 +56,9 @@ PROCESSES = 3
 # The pause between two of the parent's loads, so the children get the file's lock too.
 LOAD_PAUSE_SECONDS = 0.01
 NEW = bearer(rotated_pair(1)[0])
+# How long the parent may wait for a killed holder's file lock, in seconds. POSIX frees it when
+# the process exits; Windows frees it after a delay that depends on the system's load.
+RELEASE_SECONDS = 5.0
 
 
 @pytest.fixture
@@ -125,6 +134,23 @@ def run_sharers(manager: EndpointManager, session_dir: Path) -> RunSharers:
         return cast("list[SharerResult]", list(results))
 
     return run
+
+
+class LockWaitExceededError(Exception):
+    """A ``BoundedClock``'s waits added up to more than its bound."""
+
+
+class BoundedClock(SystemClock):
+    """A real clock whose waits raise ``LockWaitExceededError`` past ``bound`` seconds in all."""
+
+    def __init__(self, bound: float) -> None:
+        self._left = bound
+
+    def sleep(self, seconds: float) -> None:
+        self._left -= seconds
+        if self._left < 0:
+            raise LockWaitExceededError
+        super().sleep(seconds)
 
 
 def write_session(session_file: Path, *, expires_in: int | None = None) -> None:
@@ -231,3 +257,42 @@ def test_loads_see_a_whole_session_while_processes_rotate_it(
         assert loaded is not None
         assert (loaded.access_token, loaded.refresh_token) in issued
         assert loaded.device_token == PLANTED_DEVICE_TOKEN
+
+
+# A process killed while it holds the file lock
+
+
+def test_a_process_killed_holding_the_file_lock_doesnt_block_the_next_one(
+    session_file: Path,
+) -> None:
+    # GIVEN a stored session, and a spawned process that took its locks and holds them, so a
+    # load in the parent can't take the file lock without waiting
+    write_session(session_file)
+    context = multiprocessing.get_context("spawn")
+    held = context.Event()
+    holder = context.Process(target=hold_lock, args=(session_file, held))
+    loader = build_client(Client, handler=sends_nothing, logged_in=False)
+    try:
+        holder.start()
+        assert held.wait(WAIT_SECONDS), "the holder never took the lock"
+        set_clock(loader._state, BoundedClock(0.0))
+        with pytest.raises(LockWaitExceededError):
+            support.run_on(loader, lambda _: locked_load(session_file))
+
+        # WHEN the holder is killed, with no chance to release anything
+        holder.kill()
+        holder.join(WAIT_SECONDS)
+        assert not holder.is_alive()
+
+        # THEN the parent takes the lock within the bound and finds the session whole
+        set_clock(loader._state, BoundedClock(RELEASE_SECONDS))
+        loaded = support.run_on(loader, lambda _: locked_load(session_file))
+    finally:
+        if holder.is_alive():
+            holder.kill()
+            holder.join()
+        cast("httpx2.Client", loader._state.http).close()
+    assert isinstance(holder, SpawnProcess)
+    assert holder.exitcode not in (None, 0)
+    assert loaded is not None
+    assert (loaded.access_token, loaded.refresh_token) == INITIAL_PAIR

@@ -18,7 +18,8 @@ In-process tests use ``handle`` (a ``MockTransport`` handler for a ``Client``) o
 ``handle_async`` (for an ``AsyncClient``, waiting on the event loop instead of blocking it).
 Across processes, ``EndpointManager`` serves one endpoint from a ``spawn`` manager process;
 ``run_sharer`` is the child target, whose client forwards each request to the endpoint's
-proxy, so the endpoint is the only transport a child has. Every token is synthetic, of
+proxy, so the endpoint is the only transport a child has. ``hold_lock`` is the target of a
+child that takes the session file's locks and holds them until it is killed. Every token is synthetic, of
 letters, digits and ``-``; session files live under the test's ``tmp_path``.
 
 The module holds definitions only: pytest imports it under ``--doctest-modules``, and every
@@ -28,15 +29,18 @@ The module holds definitions only: pytest imports it under ``--doctest-modules``
 import asyncio
 import json
 import threading
+import time
 from collections.abc import MutableSequence
 from dataclasses import dataclass
 from multiprocessing.managers import SyncManager
+from multiprocessing.synchronize import Event
 from pathlib import Path
 from typing import Literal, Protocol, cast
 
 import httpx2
 import pytest
 
+from greenrobin_stocks import Client
 from greenrobin_stocks._core import ClientState, Routine, SystemClock, set_clock
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._sessions import renewal, store, wire
@@ -418,3 +422,22 @@ def _share(client: GuardedClient, barrier: threading.Barrier, mode: Mode) -> Sha
         outcome,
         None if kind is None else kind.value,
     )
+
+
+def hold_lock(session_file: Path, held: Event) -> None:
+    """A child process's work: take the session file's locks as a client does, and keep them.
+
+    It sets ``held`` once it holds both, then sleeps without releasing them, for the parent to
+    kill it. Its client sends nothing.
+    """
+    client = build_client(Client, handler=sends_nothing, logged_in=False)
+    set_clock(client._state, SystemClock())
+    client._run(store.locked(session_file))
+    held.set()
+    time.sleep(WAIT_SECONDS)
+
+
+def sends_nothing(request: httpx2.Request) -> httpx2.Response:
+    """A ``MockTransport`` handler for a client that must send nothing: any request fails."""
+    msg = f"a client that sends nothing sent {request.method} {request.url}"
+    raise AssertionError(msg)
