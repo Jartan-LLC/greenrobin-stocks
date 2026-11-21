@@ -317,8 +317,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
+                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
                 nothing sent; or a price or quantity is off the pair's increment, raised after the
                 account and pairs reads, no quote or order sent.
@@ -357,18 +357,12 @@ class SyncMethods(SyncCore):
         for the pair, then one POST of the order. With no crypto account it raises
         ``NoCryptoAccountError`` after the account read and sends nothing else.
 
-        A price or quantity you give is sent exactly as written; one off the pair's increment
-        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
-        ``ValueError``, never rounded.
-
         The price sent is the ask rounded up to the pair's price increment, so the price sent never
         makes the order stricter than the quote; Robinhood sets the fill price.
 
         The quantity sent is the dollar amount divided by the reference price, rounded up to the
         pair's quantity step: never under the amount, and over it by less than one quantity step at
-        the reference price, which is the ask as read. A sell rounded up may ask for more than you
-        hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
-        whole position, sell it with ``order_sell_crypto_by_quantity``.
+        the reference price, which is the ask as read.
 
         The order is sent once and never resent after a timeout: when a call raises a
         ``RequestFailedError``, check the open orders before placing it again.
@@ -386,11 +380,10 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
+                nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is empty;
+                nothing is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -504,9 +497,7 @@ class SyncMethods(SyncCore):
 
         The quantity sent is the dollar amount divided by the reference price, rounded up to the
         pair's quantity step: never under the amount, and over it by less than one quantity step at
-        the reference price, which is the limit price. A sell rounded up may ask for more than you
-        hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
-        whole position, sell it with ``order_sell_crypto_by_quantity``.
+        the reference price, which is the limit price.
 
         The order is sent once and never resent after a timeout: when a call raises a
         ``RequestFailedError``, check the open orders before placing it again.
@@ -589,8 +580,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
+                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
                 nothing sent; or a price or quantity is off the pair's increment, raised after the
                 account and pairs reads, no quote or order sent.
@@ -629,10 +620,6 @@ class SyncMethods(SyncCore):
         for the pair, then one POST of the order. With no crypto account it raises
         ``NoCryptoAccountError`` after the account read and sends nothing else.
 
-        A price or quantity you give is sent exactly as written; one off the pair's increment
-        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
-        ``ValueError``, never rounded.
-
         The price sent is the bid rounded down to the pair's price increment, so the price sent
         never makes the order stricter than the quote; Robinhood sets the fill price.
 
@@ -658,11 +645,10 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
+                nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is empty;
+                nothing is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -883,8 +869,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
+                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
                 ``side`` or ``amount_in`` outside its values, nothing sent; or a price or quantity
                 is off the pair's increment, raised after the account and pairs reads, no quote or
@@ -1309,8 +1295,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
+                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
                 nothing sent; or a price or quantity is off the pair's increment, raised after the
                 account and pairs reads, no quote or order sent.
@@ -1349,18 +1335,12 @@ class AsyncMethods(AsyncCore):
         for the pair, then one POST of the order. With no crypto account it raises
         ``NoCryptoAccountError`` after the account read and sends nothing else.
 
-        A price or quantity you give is sent exactly as written; one off the pair's increment
-        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
-        ``ValueError``, never rounded.
-
         The price sent is the ask rounded up to the pair's price increment, so the price sent never
         makes the order stricter than the quote; Robinhood sets the fill price.
 
         The quantity sent is the dollar amount divided by the reference price, rounded up to the
         pair's quantity step: never under the amount, and over it by less than one quantity step at
-        the reference price, which is the ask as read. A sell rounded up may ask for more than you
-        hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
-        whole position, sell it with ``order_sell_crypto_by_quantity``.
+        the reference price, which is the ask as read.
 
         The order is sent once and never resent after a timeout: when a call raises a
         ``RequestFailedError``, check the open orders before placing it again.
@@ -1378,11 +1358,10 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
+                nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is empty;
+                nothing is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1496,9 +1475,7 @@ class AsyncMethods(AsyncCore):
 
         The quantity sent is the dollar amount divided by the reference price, rounded up to the
         pair's quantity step: never under the amount, and over it by less than one quantity step at
-        the reference price, which is the limit price. A sell rounded up may ask for more than you
-        hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
-        whole position, sell it with ``order_sell_crypto_by_quantity``.
+        the reference price, which is the limit price.
 
         The order is sent once and never resent after a timeout: when a call raises a
         ``RequestFailedError``, check the open orders before placing it again.
@@ -1581,8 +1558,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
+                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
                 nothing sent; or a price or quantity is off the pair's increment, raised after the
                 account and pairs reads, no quote or order sent.
@@ -1621,10 +1598,6 @@ class AsyncMethods(AsyncCore):
         for the pair, then one POST of the order. With no crypto account it raises
         ``NoCryptoAccountError`` after the account read and sends nothing else.
 
-        A price or quantity you give is sent exactly as written; one off the pair's increment
-        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
-        ``ValueError``, never rounded.
-
         The price sent is the bid rounded down to the pair's price increment, so the price sent
         never makes the order stricter than the quote; Robinhood sets the fill price.
 
@@ -1650,11 +1623,10 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
+                nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is empty;
+                nothing is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1875,8 +1847,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
+                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
                 ``side`` or ``amount_in`` outside its values, nothing sent; or a price or quantity
                 is off the pair's increment, raised after the account and pairs reads, no quote or

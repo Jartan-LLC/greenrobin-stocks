@@ -90,6 +90,9 @@ BY_DOLLAR = {
     "order_buy_crypto_limit_by_price": "the limit price",
     "order_sell_crypto_limit_by_price": "the limit price",
 }
+# A market by-dollar order sends a computed price and quantity only: no caller value to refuse.
+MARKET_BY_DOLLAR = ("order_buy_crypto_by_price", "order_sell_crypto_by_price")
+LIMIT = tuple(name for name in METHODS if "_limit" in name)
 EXPORTS = ("CryptoOrder", "NoCryptoAccountError", "UnusableCryptoDataError")
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]
 
@@ -134,14 +137,13 @@ def test_the_numeric_parameters_take_decimal_str_or_int(cls: type[Client] | type
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
-def test_each_docstring_states_the_no_account_increment_and_send_once_rules(cls: type, name: str):
+def test_each_docstring_states_the_no_account_and_send_once_rules(cls: type, name: str):
     doc = doc_of(cls, name)
 
     assert (
         "With no crypto account it raises ``NoCryptoAccountError`` after the account read "
         "and sends nothing else." in doc
     )
-    assert "is refused with ``ValueError``, never rounded." in doc
     assert "The order is sent once and never resent after a timeout" in doc
     assert "check the open orders before placing it again" in doc
     raises = doc.split(" Raises: ", maxsplit=1)[1]
@@ -159,6 +161,26 @@ def test_each_docstring_states_the_no_account_increment_and_send_once_rules(cls:
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_a_docstring_states_the_increment_rule_only_where_the_caller_gives_a_value(
+    cls: type, name: str
+):
+    doc = doc_of(cls, name)
+    gives_a_value = name not in MARKET_BY_DOLLAR
+
+    assert ("is refused with ``ValueError``, never rounded." in doc) == gives_a_value
+    assert ("off the pair's increment" in doc.split(" Raises: ", maxsplit=1)[1]) == gives_a_value
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_only_a_limit_docstring_refuses_a_none_limit_price(cls: type, name: str):
+    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
+
+    assert ("a required limit price is ``None``" in raises) == (name in LIMIT)
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", [*MARKET, "order_crypto"])
 def test_a_market_docstring_states_the_rounding_direction_and_why(cls: type, name: str):
     doc = doc_of(cls, name)
@@ -172,8 +194,11 @@ def test_a_market_docstring_states_the_rounding_direction_and_why(cls: type, nam
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", [*BY_DOLLAR, "order_crypto"])
-def test_a_by_dollar_docstring_states_the_bound_reference_and_over_held_sell(cls: type, name: str):
+def test_a_by_dollar_docstring_states_the_bound_reference_and_any_over_held_sell(
+    cls: type, name: str
+):
     doc = doc_of(cls, name)
+    sells = "_sell_" in name or name == "order_crypto"
 
     assert (
         "never under the amount, and over it by less than one quantity step at the "
@@ -182,8 +207,8 @@ def test_a_by_dollar_docstring_states_the_bound_reference_and_over_held_sell(cls
     references = BY_DOLLAR.values() if name == "order_crypto" else [BY_DOLLAR[name]]
     for reference in references:
         assert reference in doc.split("which is ", maxsplit=1)[1]
-    assert "that is left to Robinhood's answer" in doc
-    assert "``order_sell_crypto_by_quantity``" in doc
+    assert ("that is left to Robinhood's answer" in doc) == sells
+    assert ("``order_sell_crypto_by_quantity``" in doc) == sells
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
