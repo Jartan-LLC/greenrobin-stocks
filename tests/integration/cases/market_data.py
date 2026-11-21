@@ -7,9 +7,10 @@ never calls.
 """
 
 import datetime
-from typing import TypeVar, cast
+from typing import cast
 
 from greenrobin_stocks import StockInstrument
+from tests.integration.cases import given
 from tests.integration.registry import CaseContext, NeverCall, ReadCase
 
 STOCK = "AAPL"
@@ -19,17 +20,10 @@ DIRECTION = "up"
 
 _INSTRUMENTS = "get_instruments_by_symbols"
 
-_T = TypeVar("_T")
-
 
 def _today() -> str:
     # The local date, as date.today() gives it, from a timezone-aware clock reading.
     return datetime.datetime.now(datetime.UTC).astimezone().date().isoformat()
-
-
-def _given(value: _T | None) -> _T:
-    # A None field still reaches the method, whose own argument check fails the case.
-    return cast("_T", value)
 
 
 def _instrument(ctx: CaseContext) -> StockInstrument:
@@ -59,27 +53,27 @@ CASES: tuple[ReadCase, ...] = (
     ReadCase(_INSTRUMENTS, lambda ctx: ctx.client.get_instruments_by_symbols(STOCK)),
     ReadCase(
         "get_instrument_by_url",
-        lambda ctx: ctx.client.get_instrument_by_url(_given(_instrument(ctx).url)),
+        lambda ctx: ctx.client.get_instrument_by_url(given(_instrument(ctx).url)),
         source=_INSTRUMENTS,
     ),
     ReadCase(
         "get_name_by_url",
-        lambda ctx: ctx.client.get_name_by_url(_given(_instrument(ctx).url)),
+        lambda ctx: ctx.client.get_name_by_url(given(_instrument(ctx).url)),
         source=_INSTRUMENTS,
     ),
     ReadCase(
         "get_symbol_by_url",
-        lambda ctx: ctx.client.get_symbol_by_url(_given(_instrument(ctx).url)),
+        lambda ctx: ctx.client.get_symbol_by_url(given(_instrument(ctx).url)),
         source=_INSTRUMENTS,
     ),
     ReadCase(
         "get_stock_quote_by_id",
-        lambda ctx: ctx.client.get_stock_quote_by_id(_given(_instrument(ctx).id)),
+        lambda ctx: ctx.client.get_stock_quote_by_id(given(_instrument(ctx).id)),
         source=_INSTRUMENTS,
     ),
     ReadCase(
         "get_pricebook_by_id",
-        lambda ctx: ctx.client.get_pricebook_by_id(_given(_instrument(ctx).id)),
+        lambda ctx: ctx.client.get_pricebook_by_id(given(_instrument(ctx).id)),
         source=_INSTRUMENTS,
     ),
     ReadCase("get_quotes", lambda ctx: ctx.client.get_quotes(STOCK)),

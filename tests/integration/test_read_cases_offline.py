@@ -1,11 +1,11 @@
-"""Every read case of the ten 4.0.0 case modules run offline: C1 on 200 answers, C2 on 400s.
+"""Every read case of every 4.0.0 case module run offline: C1 on 200 answers, C2 on 400s.
 
 Each run is a child ``python -m pytest -m integration`` of ``test_read`` alone, through
 ``run_offline``, with verbose reporting, on a scenario that is also loaded as a plugin: C1 on
 ``reads_success``'s generic page, C2 on ``reads_refused``'s 400 with a planted body. Whatever
-each case's outcome, every request is a GET, no never-call method of the ten modules is
+each case's outcome, every request is a GET, no never-call method of those modules is
 called at any depth, every case reports a line, and the whole output holds no planted value.
-The assertions name the ten modules' cases and entries only.
+The assertions name those modules' cases and entries only.
 """
 
 import json
