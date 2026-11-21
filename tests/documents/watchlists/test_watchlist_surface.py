@@ -26,6 +26,7 @@ from greenrobin_stocks import (
     _documents,
 )
 from greenrobin_stocks._documents import _watchlists
+from greenrobin_stocks._documents._watchlists import lists
 from greenrobin_stocks._models.base import build
 
 pytestmark = pytest.mark.unit
@@ -96,14 +97,13 @@ EXPORTS = [
     "UnknownSymbolsError",
 ]
 
-# The package-private names the list management imports from the sub-package root.
+# The package-private names every watchlist module imports from lists.py.
 SHARED_NAMES = [
     "LISTS_URL",
     "ITEMS_URL",
     "check_name",
     "read_watchlists",
-    "resolve_watchlist",
-    "list_id_of",
+    "resolve_list_id",
 ]
 
 PACKAGE = Path(_watchlists.__file__).parent
@@ -235,12 +235,12 @@ def test_the_edit_reply_declares_no_field_and_keeps_the_reply():
     assert not hasattr(edit, "anything")
 
 
-# The shared names: bound at the sub-package root, in no __all__
+# The shared names: defined in lists.py, in no __all__
 
 
 @pytest.mark.parametrize("name", SHARED_NAMES)
-def test_the_shared_names_are_bound_and_not_exported(name: str):
-    assert hasattr(_watchlists, name)
+def test_the_shared_names_are_defined_and_not_exported(name: str):
+    assert hasattr(lists, name)
     assert name not in _watchlists.__all__
     assert name not in _documents.__all__
     assert name not in greenrobin_stocks.__all__
@@ -248,13 +248,13 @@ def test_the_shared_names_are_bound_and_not_exported(name: str):
 
 
 def test_the_two_urls_are_robinhoods_watchlist_endpoints():
-    assert _watchlists.LISTS_URL == "https://api.robinhood.com/midlands/lists/default/"
-    assert _watchlists.ITEMS_URL == "https://api.robinhood.com/midlands/lists/items/"
+    assert lists.LISTS_URL == "https://api.robinhood.com/midlands/lists/default/"
+    assert lists.ITEMS_URL == "https://api.robinhood.com/midlands/lists/items/"
 
 
 @pytest.mark.parametrize("value", ["Tech", " My List ", "x"])
 def test_the_name_check_passes_a_name_through_unchanged(value: str):
-    assert _watchlists.check_name(value) is value
+    assert lists.check_name(value) is value
 
 
 @pytest.mark.parametrize(
@@ -262,12 +262,12 @@ def test_the_name_check_passes_a_name_through_unchanged(value: str):
 )
 def test_the_name_check_refuses_a_non_string(value: object):
     with pytest.raises(TypeError, match=rf"^new_name must be a str, not {type(value).__name__}$"):
-        _watchlists.check_name(value, argument="new_name")
+        lists.check_name(value, argument="new_name")
 
 
 def test_the_name_check_refuses_an_empty_name():
     with pytest.raises(ValueError, match=r"^name is empty$"):
-        _watchlists.check_name("")
+        lists.check_name("")
 
 
 # Imports: the stdlib, the core, the request path, the model base, the market data slot

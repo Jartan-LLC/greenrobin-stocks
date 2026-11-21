@@ -4,8 +4,7 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._documents._watchlists.lists import (
     ITEMS_URL,
     check_name,
-    list_id_of,
-    resolve_watchlist,
+    resolve_list_id,
 )
 from greenrobin_stocks._documents._watchlists.models import WatchlistItem
 from greenrobin_stocks._models.base import build
@@ -20,6 +19,6 @@ def watchlist_items(state: ClientState, name: str) -> Routine[list[WatchlistItem
         ValueError: ``name`` is empty; nothing is sent.
     """
     check_name(name)
-    watchlist = yield from resolve_watchlist(state, name)
-    items = yield from paginate(state, ITEMS_URL, params={"list_id": list_id_of(watchlist, name)})
+    list_id = yield from resolve_list_id(state, name)
+    items = yield from paginate(state, ITEMS_URL, params={"list_id": list_id})
     return [build(WatchlistItem, item) for item in items]

@@ -16,10 +16,9 @@ from greenrobin_stocks import (
     RequestRefusedError,
     UnknownWatchlistError,
     UnreadableFieldError,
-    Watchlist,
     WatchlistItem,
 )
-from greenrobin_stocks._documents._watchlists import resolve_watchlist
+from greenrobin_stocks._documents._watchlists.lists import resolve_list_id
 from tests.conftest import HttpMock
 from tests.documents.watchlists.support import (
     ITEM_1,
@@ -305,17 +304,15 @@ def test_a_failed_lists_read_raises_with_no_items_request(client: Client, http: 
     assert sent(http) == [f"GET {LISTS_URL}"]
 
 
-# The resolution the list management uses returns the list, its id present
+# The resolution every edit and the list management use returns the matched list's id
 
 
-def test_the_resolution_returns_the_matched_list(client: Client, http: HttpMock):
+def test_the_resolution_returns_the_matched_lists_id(client: Client, http: HttpMock):
     register_lists(http, [watchlist(LIST_2, "Energy"), watchlist(LIST_1, "Tech")])
 
-    match = client._run(resolve_watchlist(client._state, "Tech"))
+    list_id = client._run(resolve_list_id(client._state, "Tech"))
 
-    assert type(match) is Watchlist
-    assert match.id == LIST_1
-    assert match.display_name == "Tech"
+    assert list_id == LIST_1
     assert sent(http) == [f"GET {LISTS_URL}"]
 
 
@@ -323,7 +320,7 @@ def test_the_resolution_refuses_a_matched_list_without_an_id(client: Client, htt
     register_lists(http, [watchlist(LIST_1, "Tech", id=None)])
 
     with pytest.raises(IncompleteResponseError) as excinfo:
-        client._run(resolve_watchlist(client._state, "Tech"))
+        client._run(resolve_list_id(client._state, "Tech"))
 
     assert (excinfo.value.field, excinfo.value.subject) == ("id", "Tech")
     assert len(http.calls) == 1

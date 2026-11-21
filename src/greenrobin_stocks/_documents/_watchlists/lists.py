@@ -44,19 +44,8 @@ def read_watchlists(state: ClientState) -> Routine[list[Watchlist]]:
     return [build(Watchlist, item) for item in items]
 
 
-def list_id_of(watchlist: Watchlist, name: str) -> str:
-    """Return the id of the list named ``name``, which a read or an edit needs.
-
-    Raises:
-        IncompleteResponseError: The list has no ``id``.
-    """
-    if watchlist.id is None:
-        raise IncompleteResponseError("id", subject=name)
-    return watchlist.id
-
-
-def resolve_watchlist(state: ClientState, name: str) -> Routine[Watchlist]:
-    """Read the lists and return the one whose ``display_name`` is exactly ``name``.
+def resolve_list_id(state: ClientState, name: str) -> Routine[str]:
+    """Read the lists and return the id of the one whose ``display_name`` is exactly ``name``.
 
     Nothing is sent after the lists read. The caller checks ``name`` first.
 
@@ -72,5 +61,6 @@ def resolve_watchlist(state: ClientState, name: str) -> Routine[Watchlist]:
     if len(matches) > 1:
         raise AmbiguousWatchlistError(name)
     (match,) = matches
-    list_id_of(match, name)
-    return match
+    if match.id is None:
+        raise IncompleteResponseError("id", subject=name)
+    return match.id

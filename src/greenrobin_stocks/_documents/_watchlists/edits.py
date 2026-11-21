@@ -7,8 +7,7 @@ from greenrobin_stocks._documents._watchlists.errors import UnknownSymbolsError
 from greenrobin_stocks._documents._watchlists.lists import (
     ITEMS_URL,
     check_name,
-    list_id_of,
-    resolve_watchlist,
+    resolve_list_id,
 )
 from greenrobin_stocks._documents._watchlists.models import WatchlistEdit
 from greenrobin_stocks._market_data import (
@@ -45,8 +44,7 @@ def edit_symbols(
     list_name = check_name(name)
     if not symbols:
         return []
-    watchlist = yield from resolve_watchlist(state, list_name)
-    list_id = list_id_of(watchlist, list_name)
+    list_id = yield from resolve_list_id(state, list_name)
     refs = yield from instrument_refs_for_symbols(state, symbols)
     unknown = [ref.symbol for ref in refs if isinstance(ref, UnknownSymbol)]
     if unknown:

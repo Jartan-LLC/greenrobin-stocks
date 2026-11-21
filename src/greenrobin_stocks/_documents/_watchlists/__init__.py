@@ -6,10 +6,9 @@ this package's mixins and ``__all__``.
 
 The methods of ``SyncMethods`` and ``AsyncMethods`` are each guarded and one line over a
 routine: ``lists.py`` holds the routines every method shares, ``items.py`` the items read and
-``edits.py`` the symbol edits; ``management`` creates, renames and deletes. It imports these
-package-private names from here: ``LISTS_URL``, ``ITEMS_URL``, ``check_name``,
-``read_watchlists``, ``resolve_watchlist`` and ``list_id_of``. They are in no ``__all__``, so
-neither the package root nor the reference page shows them.
+``edits.py`` the symbol edits; ``management`` creates, renames and deletes. Each module imports
+the shared routines from ``lists.py``, not from this root: the root imports those modules while
+it initialises.
 
 This sub-package imports the stdlib, ``greenrobin_stocks._core``,
 ``greenrobin_stocks._request``, ``greenrobin_stocks._models.base`` and the market data
@@ -17,8 +16,8 @@ slot's root, ``greenrobin_stocks._market_data``; never the documents composition
 another sub-package.
 """
 
-# The package-private names are bound with a redundant alias, the form type checkers and
-# ruff's F401 read as an explicit re-export.
+# The exported names are bound with a redundant alias, the form type checkers and ruff's F401
+# read as an explicit re-export.
 
 from collections.abc import Iterable
 
@@ -34,14 +33,7 @@ from greenrobin_stocks._documents._watchlists.errors import (
     UnknownWatchlistError as UnknownWatchlistError,
 )
 from greenrobin_stocks._documents._watchlists.items import watchlist_items
-from greenrobin_stocks._documents._watchlists.lists import ITEMS_URL as ITEMS_URL
-from greenrobin_stocks._documents._watchlists.lists import LISTS_URL as LISTS_URL
-from greenrobin_stocks._documents._watchlists.lists import check_name as check_name
-from greenrobin_stocks._documents._watchlists.lists import list_id_of as list_id_of
-from greenrobin_stocks._documents._watchlists.lists import read_watchlists as read_watchlists
-from greenrobin_stocks._documents._watchlists.lists import (
-    resolve_watchlist as resolve_watchlist,
-)
+from greenrobin_stocks._documents._watchlists.lists import read_watchlists
 from greenrobin_stocks._documents._watchlists.management import (
     create_list,
     delete_list,
