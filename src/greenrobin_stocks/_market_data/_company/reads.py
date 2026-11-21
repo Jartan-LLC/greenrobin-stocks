@@ -22,13 +22,9 @@ from greenrobin_stocks._market_data._company.urls import (
     ratings_url,
     splits_url,
 )
-from greenrobin_stocks._market_data._lookups import (
-    IncompleteResponseError,
-    instrument_id_for_symbol,
-    normalize_symbol,
-)
+from greenrobin_stocks._market_data._lookups import instrument_id_for_symbol, normalize_symbol
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import JSONValue, paginate, request
+from greenrobin_stocks._request import paginate, request
 
 
 def ratings(state: ClientState, symbol: str) -> Routine[RatingOverview]:
@@ -55,21 +51,11 @@ def splits(state: ClientState, symbol: str) -> Routine[list[Split]]:
     return [build(Split, item) for item in items]
 
 
-def _earnings_results(answer: JSONValue | None, symbol: str) -> list[JSONValue]:
-    results = answer.get("results") if isinstance(answer, dict) else None
-    if not isinstance(results, list):
-        raise IncompleteResponseError("results", subject=symbol)
-    # A further page would be dropped unread, so an answer that links one is refused.
-    if isinstance(answer, dict) and answer.get("next") not in (None, ""):
-        raise IncompleteResponseError("next", subject=symbol)
-    return results
-
-
 def earnings(state: ClientState, symbol: str) -> Routine[list[Earnings]]:
-    """``get_earnings``: one request; an empty answer is checked with one lookup."""
+    """``get_earnings``: every page; an empty answer is checked with one lookup."""
     sent = normalize_symbol(symbol)
-    answer = yield from request(state, "GET", EARNINGS, params={"symbol": sent})
-    records = [build(Earnings, item) for item in _earnings_results(answer, sent)]
+    items = yield from paginate(state, EARNINGS, params={"symbol": sent})
+    records = [build(Earnings, item) for item in items]
     if not records:
         yield from instrument_id_for_symbol(state, sent)
     return records

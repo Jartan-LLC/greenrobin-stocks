@@ -120,7 +120,7 @@ class SyncMethods(SyncCore):
         return self._run(events(self._state, symbol))
 
     def get_earnings(self, symbol: str) -> list[Earnings]:
-        """Read a stock's earnings by quarter, with one request.
+        """Read a stock's earnings by quarter, every page of them.
 
         An empty answer costs one more request, to tell a symbol Robinhood doesn't know
         from a stock with no earnings.
@@ -135,9 +135,7 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
-            IncompleteResponseError: The answer has no ``results`` list, or links a
-                further page.
-            RequestFailedError: A request failed.
+            RequestFailedError: A request failed; no partial list is returned.
         """
         return self._run(earnings(self._state, symbol))
 
@@ -285,9 +283,7 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
-            IncompleteResponseError: The answer has no ``results`` list, or links a
-                further page.
-            RequestFailedError: A request failed.
+            RequestFailedError: A request failed; no partial list is returned.
         """
         return await self._run(earnings(self._state, symbol))
 

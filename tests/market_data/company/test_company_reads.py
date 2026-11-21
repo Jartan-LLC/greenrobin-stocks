@@ -19,7 +19,6 @@ from greenrobin_stocks import (
     EarningsCall,
     EarningsEps,
     EarningsReport,
-    IncompleteResponseError,
     NewsArticle,
     OptionEvent,
     Rating,
@@ -27,6 +26,7 @@ from greenrobin_stocks import (
     RatingSummary,
     RequestRefusedError,
     Split,
+    UnexpectedResponseError,
     UnknownSymbolError,
 )
 from greenrobin_stocks._models.base import UnreadableFieldError
@@ -221,24 +221,16 @@ def test_earnings_read_one_request_as_models_with_their_kinds(client: Client, ht
 
 
 @pytest.mark.parametrize(
-    ("answer", "field"),
-    [
-        ([], "results"),
-        ({"next": None}, "results"),
-        ({"results": {}}, "results"),
-        ({"results": [], "next": "https://api.robinhood.com/marketdata/earnings/?page=2"}, "next"),
-    ],
-    ids=["list", "no-results", "results-not-a-list", "next"],
+    "answer",
+    [[], {"next": None}, {"results": {}}],
+    ids=["list", "no-results", "results-not-a-list"],
 )
-def test_an_earnings_answer_of_another_shape_raises(
-    client: Client, http: HttpMock, answer: Any, field: str
-):
+def test_an_earnings_answer_of_another_shape_raises(client: Client, http: HttpMock, answer: Any):
     answer_earnings(http, json=answer)
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError):
         client.get_earnings("AAPL")
 
-    assert (raised.value.field, raised.value.subject) == (field, "AAPL")
     assert len(http.calls) == 1
 
 
@@ -322,6 +314,7 @@ def test_splits_read_the_lookup_then_the_splits_as_models(client: Client, http: 
 
 PAGED: dict[str, tuple[str, Callable[[], dict[str, Any]]]] = {
     "get_events": (EVENTS, event),
+    "get_earnings": (EARNINGS, lambda: load("get_earnings")["results"][0]),
     "get_splits": (splits_url(), lambda: load("get_splits", 2)["results"][0]),
     "get_news": (news_url(), lambda: load("get_news")["results"][0]),
 }
