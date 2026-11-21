@@ -130,6 +130,11 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `refresh_token()`, `keep_alive_age`, logout and why `mfa_code` is gone (#62); and a page
   listing what became of each name the private 3.4.16 build exported, with every 4.0.0 method's
   signature.
+- Documentation pages: limitations (no sandbox, every order is real, and what is not yet proven
+  against Robinhood); examples that run as written on `Client` and `AsyncClient`, for
+  holdings, quotes, placing, looking up and cancelling a limit order and catching a refused
+  order; error handling, with an entry for every exception the library raises; and
+  troubleshooting for login approval, session renewal, rate limits, timeouts and logging.
 - `SECURITY.md` states a first response to a private report within 7 days, and which versions
   get security fixes.
 
