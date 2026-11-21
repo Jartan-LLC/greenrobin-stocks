@@ -7,6 +7,7 @@ exact requests on the suite mock, which fails a request nothing registered.
 """
 
 import asyncio
+import importlib.metadata
 
 import pytest
 
@@ -18,6 +19,11 @@ from tests.harness import build_client
 pytestmark = pytest.mark.unit
 
 REMOVED = ["get_top_100", "get_top_movers", "get_all_stocks_from_market_tag"]
+# The error names the published guide, which an installed package can reach; its docs/ can't.
+DOCUMENTATION_URL = dict(
+    entry.split(", ", 1)
+    for entry in importlib.metadata.metadata("greenrobin-stocks").get_all("Project-URL", [])
+)["Documentation"]
 
 
 @pytest.mark.parametrize("name", REMOVED)
@@ -58,5 +64,5 @@ def test_the_root_points_a_removed_function_to_client(name: str):
     message = str(raised.value)
     assert f"greenrobin_stocks.{name} " in message
     assert "greenrobin_stocks.Client" in message
-    assert "docs/migrating.md" in message
+    assert f"{DOCUMENTATION_URL}migrating.html" in message
     assert name not in greenrobin_stocks.__all__
