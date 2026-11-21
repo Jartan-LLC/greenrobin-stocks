@@ -39,7 +39,8 @@ def option_for_id(state: ClientState, option_id: str) -> Routine[OptionInstrumen
         TypeError: ``option_id`` isn't a ``str``; nothing is sent.
         ValueError: ``option_id`` isn't in id form; nothing is sent.
         OptionNotFoundError: Robinhood answers 404 for the id.
-        IncompleteResponseError: The answer isn't a record with an ``id`` and a ``url``.
+        IncompleteResponseError: The answer isn't a record with an ``id`` and a ``url``,
+            or is the record of another option.
         RequestFailedError: Any other request failure.
     """
     sent = check_instrument_id(option_id, argument="option_id")
@@ -50,7 +51,8 @@ def option_for_id(state: ClientState, option_id: str) -> Routine[OptionInstrumen
     if not isinstance(answer, Mapping):
         raise IncompleteResponseError("id", subject=sent)
     option = build(OptionInstrument, answer)
-    if option.id is None:
+    # The record of another option would have an order built on the wrong contract.
+    if option.id is None or option.id.lower() != sent:
         raise IncompleteResponseError("id", subject=sent)
     if option.url is None:
         raise IncompleteResponseError("url", subject=sent)

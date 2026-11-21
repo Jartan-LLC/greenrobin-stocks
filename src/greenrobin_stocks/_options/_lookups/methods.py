@@ -162,7 +162,8 @@ class SyncMethods(SyncCore):
             TypeError: ``option_id`` isn't a ``str``; nothing is sent.
             ValueError: ``option_id`` isn't an id; nothing is sent.
             OptionNotFoundError: Robinhood has no option of that id.
-            IncompleteResponseError: The answer isn't a record with an ``id`` and a ``url``.
+            IncompleteResponseError: The answer isn't a record with an ``id`` and a ``url``,
+                or is the record of another option.
             RequestFailedError: Any other request failure.
         """
         return self._run(option_for_id(self._state, option_id))
@@ -316,7 +317,8 @@ class AsyncMethods(AsyncCore):
             TypeError: ``option_id`` isn't a ``str``; nothing is sent.
             ValueError: ``option_id`` isn't an id; nothing is sent.
             OptionNotFoundError: Robinhood has no option of that id.
-            IncompleteResponseError: The answer isn't a record with an ``id`` and a ``url``.
+            IncompleteResponseError: The answer isn't a record with an ``id`` and a ``url``,
+                or is the record of another option.
             RequestFailedError: Any other request failure.
         """
         return await self._run(option_for_id(self._state, option_id))

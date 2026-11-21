@@ -20,6 +20,7 @@ from tests.options.lookups.fixtures import (
     CHAIN_ID,
     OPTION_ID,
     OPTION_URL,
+    OTHER_OPTION_ID,
     Sent,
     option,
     page,
@@ -119,3 +120,21 @@ def test_an_answer_without_an_id_or_url_raises_naming_the_field(
         client.get_option_instrument_data_by_id(OPTION_ID)
 
     assert (raised.value.field, raised.value.subject) == (field, OPTION_ID)
+
+
+def test_the_record_of_another_option_raises_naming_the_id(client: Client, http: HttpMock):
+    http.get(OPTION_URL, json={**option(), "id": OTHER_OPTION_ID})
+
+    with pytest.raises(IncompleteResponseError) as raised:
+        client.get_option_instrument_data_by_id(OPTION_ID)
+
+    assert (raised.value.field, raised.value.subject) == ("id", OPTION_ID)
+    assert sent(http) == [BY_ID]
+
+
+def test_the_record_naming_the_id_in_upper_case_is_the_option(client: Client, http: HttpMock):
+    http.get(OPTION_URL, json={**option(), "id": OPTION_ID.upper()})
+
+    found = client.get_option_instrument_data_by_id(OPTION_ID)
+
+    assert found.url == OPTION_URL
