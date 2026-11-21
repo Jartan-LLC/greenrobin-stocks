@@ -1,6 +1,6 @@
-"""Single-leg option order placement (CAP-011 Scope 2).
+"""Single-leg option order placement.
 
-Created empty by Scope 1; Scope 2 owns it. It imports the option-order vocabulary from
+It imports the option-order vocabulary from
 ``greenrobin_stocks._option_orders._history``, never from ``greenrobin_stocks._option_orders``,
 which imports this package.
 

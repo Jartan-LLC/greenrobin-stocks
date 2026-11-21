@@ -1,6 +1,6 @@
 """The placement tests' fixtures, synthetic variants, replies and request records.
 
-``fixtures/`` holds copies of the committed payloads in ``specs/public-release/fixtures/``:
+``fixtures/`` holds copies of scrubbed captures of Robinhood's answers:
 the option lookup's instrument and search pages, its by-id record, an order answer, and the
 account listing with the scrubbed account number replaced by a distinct synthetic number per
 account, in every string it appears in. Each loader parses its file afresh, so a case that
@@ -30,7 +30,7 @@ ACCOUNTS_URL = f"{API}/accounts/"
 DEFAULT, SECOND, THIRD = NUMBERS = ("900000001", "900000002", "900000003")
 ACCOUNT_URLS = tuple(f"{ACCOUNTS_URL}{number}/" for number in NUMBERS)
 
-# The committed option: AAPL, 2026-01-02, strike 122.5555, a call.
+# The captured option: AAPL, 2026-01-02, strike 122.5555, a call.
 OPTION_ID = "58ed3651-0ef6-5622-97ba-9152a88f9150"
 OPTION_URL = f"{OPTION_INSTRUMENTS}{OPTION_ID}/"
 CHAIN_ID = "a50bba50-4c31-5da0-93db-f4b4d3781d5c"
@@ -45,7 +45,7 @@ CONTRACT_QUERY = {
     "type": OPTION_TYPE,
 }
 
-# The committed ticks, and a synthetic schedule whose two ticks differ.
+# The captured ticks, and a synthetic schedule whose two ticks differ.
 COMMITTED_TICKS = {"above_tick": "0.05", "below_tick": "0.05", "cutoff_price": "1.55"}
 SPLIT_TICKS = {"above_tick": "0.05", "below_tick": "0.01", "cutoff_price": "3.00"}
 
@@ -61,12 +61,12 @@ def load(name: str, n: int = 1) -> Any:
 
 
 def instrument_page() -> dict[str, Any]:
-    """The committed ``instruments/?symbol=AAPL`` page, with the AAPL chain id."""
+    """The captured ``instruments/?symbol=AAPL`` page, with the AAPL chain id."""
     return load("get_option_instrument_data")
 
 
 def option_record(min_ticks: object = ...) -> dict[str, Any]:
-    """The committed option record, read by id; ``min_ticks`` replaced when given."""
+    """The captured option record, read by id; ``min_ticks`` replaced when given."""
     record: dict[str, Any] = load("get_option_instrument_data_by_id")
     if min_ticks is not ...:
         record["min_ticks"] = min_ticks
@@ -74,7 +74,7 @@ def option_record(min_ticks: object = ...) -> dict[str, Any]:
 
 
 def option_page(min_ticks: object = ...) -> dict[str, Any]:
-    """The committed one-result search page; its option's ``min_ticks`` replaced when given."""
+    """The captured one-result search page; its option's ``min_ticks`` replaced when given."""
     page: dict[str, Any] = load("get_option_instrument_data", 2)
     if min_ticks is not ...:
         page["results"][0]["min_ticks"] = min_ticks
@@ -82,7 +82,7 @@ def option_page(min_ticks: object = ...) -> dict[str, Any]:
 
 
 def order_answer() -> dict[str, Any]:
-    """The committed order record, the answer to a placement."""
+    """The captured order record, the answer to a placement."""
     return load("get_option_order_info")
 
 
@@ -115,7 +115,7 @@ def marked(*markers: bool) -> list[dict[str, Any]]:
 
 
 def listing_page(listed: list[dict[str, Any]]) -> dict[str, Any]:
-    """One page of ``listed`` in the committed listing's shape."""
+    """One page of ``listed`` in the captured listing's shape."""
     return {"next": None, "previous": None, "results": listed}
 
 
@@ -153,7 +153,7 @@ def answer_account(http: HttpMock, number: str) -> None:
 
 
 def answer_post(http: HttpMock, number: str | None = None, **reply: Any) -> None:
-    """Answer the order POST, by default with the committed order record."""
+    """Answer the order POST, by default with the captured order record."""
     query = {} if number is None else {"account_numbers": number}
     http.post(ORDERS_URL, query=query, **(reply or {"json": order_answer()}))
 
@@ -232,7 +232,7 @@ PRICE_NAMES: dict[str, tuple[str, ...]] = {
 }
 
 
-# Per-method helpers (Task 2)
+# Per-method helpers
 
 METHODS = [name for name, _, _ in CALLS]
 CALL_BY_NAME: dict[str, Call] = {call[0]: call for call in CALLS}

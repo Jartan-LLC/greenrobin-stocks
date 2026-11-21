@@ -1,4 +1,4 @@
-"""The effectful stages (PD-7) on both drivers: the option lookup, the send step, placement.
+"""The effectful stages on both drivers: the option lookup, the send step, placement.
 
 Each routine runs through the harness client's ``_run``, so on the ``AsyncClient`` run the
 awaiting driver runs it. The option and account joins run on the real lookup and selection

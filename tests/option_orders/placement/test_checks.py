@@ -1,4 +1,4 @@
-"""The option-order vocabulary and stage-1 checks (PD-3), each pure and run directly."""
+"""The option-order vocabulary and stage-1 checks, each pure and run directly."""
 
 import dataclasses
 from decimal import Decimal

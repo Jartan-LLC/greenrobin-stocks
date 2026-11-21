@@ -1,4 +1,4 @@
-"""The option-order body (PD-6): every field, per kind and for two legs, compared whole."""
+"""The option-order body: every field, per kind and for two legs, compared whole."""
 
 import json
 import uuid

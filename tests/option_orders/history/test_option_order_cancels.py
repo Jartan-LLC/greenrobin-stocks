@@ -1,4 +1,4 @@
-"""ST-002's cancels on both clients: one body-less POST per order, sent once, raising on failure.
+"""Cancels on both clients: one body-less POST per order, sent once, raising on failure.
 
 Every POST goes to the cancel URL built from the order's id; cancel-all cancels the open
 orders it read, in order, and stops at the first failure.

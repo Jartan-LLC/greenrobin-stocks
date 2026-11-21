@@ -1,9 +1,8 @@
 """The account and option joins on the real providers, through the methods, on both clients.
 
-CAP-002 ST-001 AC-001-6 and AC-001-6b, ST-003 AC-003-4. The account is chosen by the merged
-selection operations over the copied listing; the option by the merged lookups over the copied
-lookup fixtures, never a stub. Each provider failure reaches the caller unchanged with no order
-POST, and an option failure with no account read.
+The account is chosen by the real selection operations over the copied listing; the option
+by the real lookups over the copied lookup fixtures, never a stub. Each provider failure
+reaches the caller unchanged with no order POST, and an option failure with no account read.
 """
 
 from typing import Any
@@ -48,7 +47,7 @@ pytestmark = pytest.mark.unit
 OTHER_ID = "00000000-0000-4000-8000-000000000002"
 
 
-# AC-001-6b: the default account
+# The default account
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -88,7 +87,7 @@ def test_a_given_account_answered_404_raises_its_refusal_and_sends_no_order(
     assert posts(http) == []
 
 
-# AC-001-6: the option
+# The option
 
 
 def search_page(*results: dict[str, Any]) -> dict[str, Any]:

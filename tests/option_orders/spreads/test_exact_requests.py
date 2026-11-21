@@ -1,5 +1,4 @@
-"""The exact requests of each method branch and leg form (AC-001-3 to AC-001-5, AC-003-1 to
-AC-003-2b, AC-002-9c), every case on both clients through the harness.
+"""The exact requests of each method branch and leg form, on both clients through the harness.
 
 The whole request list is asserted by equality, never a prefix; each POST body is compared
 whole after its ``ref_id`` is checked as a UUID4 and set apart.
@@ -60,7 +59,7 @@ def set_apart(sent: list[Sent]) -> tuple[list[Sent], str]:
 
 
 def spread(client: Client, **keywords: Any) -> OptionOrder:
-    """AC-001-3's call, ``keywords`` replacing its keywords."""
+    """The base spread's call, ``keywords`` replacing its keywords."""
     values: dict[str, Any] = {"spread": contract_legs(), **keywords}
     return client.order_option_spread("aapl", 2, "debit", "0.35", **values)
 

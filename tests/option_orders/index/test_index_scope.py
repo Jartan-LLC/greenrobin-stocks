@@ -1,9 +1,9 @@
 """The index branch's shape: one routine body, two imports, no own name and no own log record.
 
-The rule stays the generator function spreads froze, re-imported by ``_spreads``; its module
-imports CAP-009's two index operations at module level and nothing interim; it defines no
-3.4.16 inventory name (operator ruling R-35 item 3); and an index spread with a leg by id
-emits no record from the option-order slot's loggers.
+The rule stays one generator function, re-imported by ``_spreads``; its module imports the
+options slot's two index operations at module level and nothing interim; it defines no 3.4.16
+inventory name; and an index spread with a leg by id emits no record from the option-order
+slot's loggers.
 """
 
 import ast

@@ -1,4 +1,4 @@
-"""CAP-001's surface: the login guard, signatures, filters, exports, docstrings, records and leaks."""
+"""The history surface: login guard, signatures, filters, exports, docstrings, records and leaks."""
 
 import dataclasses
 import inspect
@@ -64,7 +64,7 @@ RETURNS: dict[str, object] = {
 }
 EXPORTS = ["OptionOrder", "OptionOrderLeg", "OptionOrderExecution"]
 HISTORY_DIR = Path(_history.__file__).parent
-# The slot root and _history only: each sibling sub-package is its owner's to prove (R-37).
+# The slot root and _history only: each sibling sub-package's own tests cover it.
 OWN_MODULES = sorted([HISTORY_DIR.parent / "__init__.py", *HISTORY_DIR.rglob("*.py")])
 SIZE_RULE_NOQA = re.compile(r"noqa: .*(PLR0911|PLR0912|PLR0913|PLR0915|C901)")
 
@@ -79,7 +79,7 @@ def text_of(doc: str | None) -> str:
     return " ".join((doc or "").split())
 
 
-# The login guard (AC-001-6, AC-002-6)
+# The login guard
 
 
 @pytest.mark.parametrize(("name", "arguments"), CALLS)
@@ -92,7 +92,7 @@ def test_each_method_raises_on_a_logged_out_client_and_sends_nothing(
     assert http.calls == []
 
 
-# The convention and the signatures (AC-001-4, AC-002-7)
+# The convention and the signatures
 
 
 @pytest.mark.parametrize("mixin", [_history.SyncMethods, _history.AsyncMethods])
@@ -148,7 +148,7 @@ def test_no_function_of_history_or_the_slot_root_silences_a_size_rule():
         assert not SIZE_RULE_NOQA.search(path.read_text(encoding="utf-8")), path
 
 
-# The filters, checked before anything is sent (HD-4)
+# The filters, checked before anything is sent
 
 
 @pytest.mark.parametrize("name", ACCOUNT_METHODS)
@@ -181,7 +181,7 @@ def test_a_start_date_that_isnt_a_string_is_refused_and_sends_nothing(
     assert http.calls == []
 
 
-# Exports and docstrings (AC-001-8, AC-001-3, AC-002-1c, AC-002-3)
+# Exports and docstrings
 
 
 def test_the_models_are_exported_from_the_package_in_order():

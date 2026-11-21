@@ -1,4 +1,4 @@
-"""Index spreads with legs named by contract: the exact requests (CAP-004 ST-002 AC-002-1, -1b).
+"""Index spreads with legs named by contract: the exact requests.
 
 On two-chain SPX each leg's contract matches once, leg 0 on SPX's own chain and leg 1 on its
 SPXW chain; the requests are each leg's index lookup in leg order, the listing and one POST.

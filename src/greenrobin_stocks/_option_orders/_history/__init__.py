@@ -1,9 +1,9 @@
-"""Option order history, open orders and cancels (CAP-011 Scope 1), and the option-order vocabulary.
+"""Option order history, open orders and cancels, and the option-order vocabulary.
 
 This sub-package holds the history and cancel methods of ``SyncMethods`` and
 ``AsyncMethods``, the ``OptionOrder`` model and its nested models, and the vocabulary every
-option-order scope shares: ``OPTION_ORDERS_URL``, ``check_option_order_id``,
-``build_option_order``, ``list_option_orders`` and ``read_option_order`` (I-011-001).
+option-order sub-package shares: ``OPTION_ORDERS_URL``, ``check_option_order_id``,
+``build_option_order``, ``list_option_orders`` and ``read_option_order``.
 
 ``_placement`` and ``_spreads`` import the vocabulary from here; every other slot imports
 it from ``greenrobin_stocks._option_orders``, which re-imports it. Only the classes in

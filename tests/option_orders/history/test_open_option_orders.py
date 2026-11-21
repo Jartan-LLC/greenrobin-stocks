@@ -1,4 +1,4 @@
-"""ST-002's open option orders on both clients: one bounded read, kept when ``cancel_url`` is set.
+"""Open option orders on both clients: one bounded read, kept when ``cancel_url`` is set.
 
 The bound comes from the client's clock: the harness's fake clock at its default instant,
 or one a case pins with ``set_clock``.

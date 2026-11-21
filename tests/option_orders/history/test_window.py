@@ -1,4 +1,4 @@
-"""The open-order window's bound: 365 days and 12 hours before the clock's now (ruling R-32).
+"""The open-order window's bound: 365 days and 12 hours before the clock's now.
 
 Each case is ``(now, bound, earliest, latest)``: ``earliest`` and ``latest`` are 366 and
 365 calendar days before ``now`` in US Eastern Time, measured with a time-zone database

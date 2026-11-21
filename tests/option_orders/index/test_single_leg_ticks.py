@@ -1,4 +1,4 @@
-"""An index option's price is checked on that option's own ticks (CAP-004 ST-001 AC-001-5, -5b).
+"""An index option's price is checked on that option's own ticks.
 
 Tick option A ticks in ``0.05`` below a ``3.00`` cutoff and ``0.10`` at or above it; tick option
 B in ``0.01`` below it. Both are synthetic XSP options, ordered by contract (through XSP's

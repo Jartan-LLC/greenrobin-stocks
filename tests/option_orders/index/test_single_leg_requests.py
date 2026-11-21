@@ -1,9 +1,8 @@
-"""Single-leg orders on an index option: the exact requests of every branch (CAP-004 ST-001).
+"""Single-leg orders on an index option: the exact requests of every branch.
 
-AC-001-1 to AC-001-2b and AC-001-4, on both clients over the real placement, CAP-009 index
-lookup and account selection: the whole request list by equality, sub-$1 prices, ``ref_id``
-checked as a UUID4 and compared away. Every request is served by the suite mock, which fails
-the run on any request it has no reply for.
+On both clients over the real placement, index lookup and account selection: the whole request
+list by equality, sub-$1 prices, ``ref_id`` checked as a UUID4 and compared away. Every request
+is served by the suite mock, which fails the run on any request it has no reply for.
 """
 
 import pytest

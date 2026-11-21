@@ -1,7 +1,7 @@
-"""The leg-underlying rule (SP-6): behaviour only, so the index branch can replace its body.
+"""The leg-underlying rule: behaviour only, so the index branch can replace its body.
 
 The rule runs through the harness client's ``_run`` on both drivers; no case uses an index
-symbol (PD-8).
+symbol.
 """
 
 import inspect

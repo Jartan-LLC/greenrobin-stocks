@@ -1,11 +1,11 @@
 """Every method against a refused, failed, timed-out or unreadable order POST, on both clients.
 
-CAP-002 ST-002 AC-002-8 and AC-002-8b, ST-003 AC-003-5. Each case serves the lookup and the
-listing, the default listed last, and fails the one POST: the method raises the request path's
-exception after exactly that POST and waits for no retry. A refused POST and an off-tick refusal
-run inside the leak check with the listing's synthetic numbers and URLs planted, and with a given
-account number; no record from placement's own loggers is emitted. Every request is served by
-the suite mock, which fails the run on an unmatched one (PROOF-OFFLINE).
+Each case serves the lookup and the listing, the default listed last, and fails the one POST:
+the method raises the request path's exception after exactly that POST and waits for no retry.
+A refused POST and an off-tick refusal run inside the leak check with the listing's synthetic
+numbers and URLs planted, and with a given account number; no record from placement's own
+loggers is emitted. Every request is served by the suite mock, which fails the run on an
+unmatched one.
 """
 
 import logging
@@ -65,7 +65,7 @@ def one_post(http: HttpMock, name: str) -> None:
     assert sent[-1] == order_post(sent[-1][3])
 
 
-# AC-002-8: a refusal carries Robinhood's status and body
+# A refusal carries Robinhood's status and body
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -96,7 +96,7 @@ def test_a_refused_post_raises_its_status_and_body_after_one_post(  # noqa: PLR0
     assert harness_run.clock.waits == []
 
 
-# AC-002-8b: a timeout or a failed connection, never resent
+# A timeout or a failed connection, never resent
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -132,7 +132,7 @@ def test_a_post_that_times_out_or_cant_connect_raises_after_one_post(  # noqa: P
     assert harness_run.clock.waits == []
 
 
-# PD-7: an answer that isn't an order object
+# An answer that isn't an order object
 
 
 @pytest.mark.parametrize("name", METHODS)

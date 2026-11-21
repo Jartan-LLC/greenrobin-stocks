@@ -1,4 +1,4 @@
-"""The login guard on the three spread methods (AC-001-2): nothing is sent logged out."""
+"""The login guard on the three spread methods: nothing is sent logged out."""
 
 import pytest
 

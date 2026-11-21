@@ -1,6 +1,6 @@
-"""The three spread methods' signatures on both clients (AC-001-1, AC-001-1b, AC-001-6).
+"""The three spread methods' signatures on both clients.
 
-Only this scope's three methods are checked; the whole-surface test checks the rest.
+Only this sub-package's three methods are checked; the whole-surface test checks the rest.
 """
 
 import inspect

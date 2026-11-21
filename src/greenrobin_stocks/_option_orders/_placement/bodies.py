@@ -44,7 +44,7 @@ def new_ref_id() -> str:
     return str(uuid.uuid4())
 
 
-def build_order_body(  # noqa: PLR0913 -- one argument per body field OO-5 fixes
+def build_order_body(  # noqa: PLR0913 -- one argument per order body field
     *,
     account_url: str,
     direction: str,

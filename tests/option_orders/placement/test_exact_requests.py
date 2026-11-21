@@ -1,10 +1,9 @@
-"""The exact requests of every branch, sub-$1 prices, on both clients (SC-2).
+"""The exact requests of every branch, sub-$1 prices, on both clients.
 
-CAP-002 ST-001 AC-001-3 to AC-001-6 and ST-003 AC-003-2 to AC-003-3. Each case serves the real
-option lookup and account selection from the copied fixtures, the default account listed last,
-and asserts the whole request list by equality: the lookup's reads, the listing, one POST. The
-expected bodies are written out below as the stories give them; ``ref_id`` is checked as a UUID4
-and then compared away.
+Each case serves the real option lookup and account selection from the copied fixtures, the
+default account listed last, and asserts the whole request list by equality: the lookup's reads,
+the listing, one POST. The expected bodies are written out below in full; ``ref_id`` is checked
+as a UUID4 and then compared away.
 """
 
 import uuid
@@ -45,7 +44,7 @@ pytestmark = pytest.mark.unit
 
 
 def body(side: str, position_effect: str, direction: str, **fields: str) -> dict[str, Any]:
-    """AC-001-3's body with the leg's side, effect and direction, ``fields`` replacing or adding."""
+    """The order body with the leg's side, effect and direction, ``fields`` replacing or adding."""
     return {
         "account": ACCOUNT_URLS[0],
         "direction": direction,
@@ -99,9 +98,6 @@ def expected_requests(name: str, posted: Sent) -> list[Sent]:
     return [*lookup_requests(name), LISTING, posted]
 
 
-# AC-001-3, AC-001-4, AC-003-2, AC-003-2b
-
-
 @pytest.mark.parametrize("name", CONTRACT_METHODS)
 def test_each_contract_branch_sends_the_lookup_the_listing_and_one_exact_post(
     client: Client, http: HttpMock, name: str
@@ -117,9 +113,6 @@ def test_each_contract_branch_sends_the_lookup_the_listing_and_one_exact_post(
     assert order.raw == order_answer()
 
 
-# AC-001-5, AC-003-3
-
-
 @pytest.mark.parametrize("name", ID_METHODS)
 def test_each_by_id_branch_reads_the_option_by_id_only_and_sends_its_twins_body(
     client: Client, http: HttpMock, name: str
@@ -133,9 +126,6 @@ def test_each_by_id_branch_reads_the_option_by_id_only_and_sends_its_twins_body(
     assert sent_body(sent[-1]) == BODIES[contract_twin(name)]
     assert isinstance(order, OptionOrder)
     assert order.raw == order_answer()
-
-
-# AC-003-2c
 
 
 @pytest.mark.parametrize("name", MARKET_METHODS)
@@ -165,9 +155,6 @@ def test_the_default_listed_first_is_the_account_sent(client: Client, http: Http
     assert ACCOUNT_URLS[0].endswith(f"/{DEFAULT}/")
 
 
-# AC-001-3b
-
-
 @pytest.mark.parametrize("name", METHODS)
 def test_a_given_account_is_read_alone_and_sent_in_the_query_and_the_body(
     client: Client, http: HttpMock, name: str
@@ -183,9 +170,6 @@ def test_a_given_account_is_read_alone_and_sent_in_the_query_and_the_body(
     assert sent_body(sent[-1])["account"] == ACCOUNT_URLS[1]
 
 
-# AC-001-3c
-
-
 @pytest.mark.parametrize("name", METHODS)
 def test_two_calls_bodies_differ_only_in_ref_id(client: Client, http: HttpMock, name: str):
     answer_placement(http, name)
@@ -198,7 +182,7 @@ def test_two_calls_bodies_differ_only_in_ref_id(client: Client, http: HttpMock, 
     assert {**first, "ref_id": None} == {**second, "ref_id": None}
 
 
-# AC-001-4, AC-003-2b: time_in_force sent as given
+# time_in_force sent as given
 
 
 @pytest.mark.parametrize(
@@ -223,7 +207,7 @@ def test_time_in_force_is_sent_as_given(
     assert requests(http)[-1][3]["time_in_force"] == time_in_force
 
 
-# AC-002-6b: the caller's digits, never reformatted
+# The caller's digits, never reformatted
 
 
 @pytest.mark.parametrize("name", ["order_buy_option_limit", "order_sell_option_limit_by_id"])
@@ -251,7 +235,7 @@ def test_a_whole_quantity_is_sent_as_given(
     assert requests(http)[-1][3]["quantity"] == sent
 
 
-# AC-001-6: no leg is the bare list URL or None
+# No leg is the bare list URL or None
 
 
 @pytest.mark.parametrize("name", METHODS)

@@ -1,7 +1,7 @@
-"""Stage 1 of a spread (SP-2, SP-3, SP-5's first check): pure, so no client is needed.
+"""Stage 1 of a spread: pure, so no client is needed.
 
 ``spread_order`` is called as a method calls it; each refusal is asserted with its exact
-built-in class and the parts of its message the stories require.
+built-in class and the required parts of its message.
 """
 
 import dataclasses
@@ -34,7 +34,7 @@ KEYS_LISTED = "expiration_date, strike, option_type, option_id, effect, action, 
 
 
 def order(**arguments: object) -> SpreadSpec:
-    """``spread_order`` with AC-001-3's valid arguments, ``arguments`` replacing them."""
+    """``spread_order`` with the base spread's valid arguments, ``arguments`` replacing them."""
     values: dict[str, Any] = {
         "symbol": " aapl ",
         "quantity": 2,
@@ -57,7 +57,7 @@ def refused(error: type[Exception], **arguments: object) -> str:
 
 
 def with_leg(leg: object, position: int = 1) -> list[object]:
-    """AC-001-3's legs with ``leg`` at ``position``."""
+    """The base spread's legs with ``leg`` at ``position``."""
     legs: list[object] = list(contract_legs())
     legs[position] = leg
     return legs
@@ -309,7 +309,7 @@ def test_a_non_str_id_gets_no_repeat_key_and_is_left_to_the_lookup():
     assert spec.legs[0].target == IdTarget(7)  # type: ignore[arg-type]
 
 
-# SP-3's order: the first failure wins
+# Check order: the first failure wins
 
 
 @pytest.mark.parametrize(

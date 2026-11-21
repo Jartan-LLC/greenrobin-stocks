@@ -1,4 +1,4 @@
-"""The two-pass leg resolver (SP-4) and the found-option checks (SP-5, SP-7's narrowing).
+"""The two-pass leg resolver and the found-option checks.
 
 The resolver runs through the harness client's ``_run`` on both drivers over the real
 lookups. Its close and forwarding cases wrap the real ``find_option``, so the wrapper sees

@@ -1,8 +1,8 @@
-"""Decimal places and the option tick rule (PD-5), exact under any caller decimal context.
+"""Decimal places and the option tick rule, exact under any caller decimal context.
 
-The worked values are the stories' (AC-002-6b to AC-002-6d). Every case runs again inside a
-caller context of precision 2, rounding down, ``InvalidOperation`` untrapped and ``Inexact``
-trapped, and must give the same outcome and leave that context and its flags unchanged.
+Every case runs again inside a caller context of precision 2, rounding down,
+``InvalidOperation`` untrapped and ``Inexact`` trapped, and must give the same outcome and
+leave that context and its flags unchanged.
 """
 
 import decimal
@@ -40,7 +40,7 @@ def test_places_refuses_a_value_that_isnt_finite():
         places(Decimal("NaN"))
 
 
-# The committed ticks: 0.05 below and above 1.55 (AC-002-6b)
+# The captured ticks: 0.05 below and above 1.55
 
 
 @pytest.mark.parametrize("price", ["0.35", "0.350", "1.60", "1.55", "1234.55"])
@@ -68,7 +68,7 @@ def test_the_refusal_shows_the_price_as_given():
         check_tick(Decimal("0.370"), "price", schedule(below_tick="0.10", cutoff_price="3"))
 
 
-# Differing ticks: 0.01 below 3.00, 0.05 at or above (AC-002-6c)
+# Differing ticks: 0.01 below 3.00, 0.05 at or above
 
 
 @pytest.mark.parametrize("price", ["0.37", "3.05", "3.00", "2.99"])
@@ -88,7 +88,7 @@ def test_a_price_at_or_above_the_cutoff_takes_the_above_tick():
     assert type(raised.value) is ValueError
 
 
-# No tick applies: whole cents is the whole rule (AC-002-6d)
+# No tick applies: whole cents is the whole rule
 
 
 @pytest.mark.parametrize(

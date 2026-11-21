@@ -1,6 +1,6 @@
 """The spread tests' fixtures, synthetic variants, legs, replies and request records.
 
-``fixtures/`` holds copies of the committed payloads in ``specs/public-release/fixtures/``:
+``fixtures/`` holds copies of scrubbed captures of Robinhood's answers:
 the option lookup's instrument and search pages, its by-id record, an order answer, and the
 account listing with the scrubbed account number replaced by a distinct synthetic number
 per account, in every string it appears in. Beside them, synthetic variants in the same
@@ -32,7 +32,7 @@ ACCOUNT_URLS = tuple(f"{ACCOUNTS_URL}{number}/" for number in NUMBERS)
 
 CHAIN_ID = "a50bba50-4c31-5da0-93db-f4b4d3781d5c"
 EXPIRATION = "2026-01-02"
-# The committed option: AAPL, 2026-01-02, strike 122.5555, a call.
+# The captured option: AAPL, 2026-01-02, strike 122.5555, a call.
 OPTION_ID = "58ed3651-0ef6-5622-97ba-9152a88f9150"
 OPTION_URL = f"{OPTION_INSTRUMENTS}{OPTION_ID}/"
 STRIKE = "122.5555"
@@ -54,12 +54,12 @@ def _read(relative: str) -> Any:
 
 
 def instrument_page() -> dict[str, Any]:
-    """The committed ``instruments/?symbol=AAPL`` page, with the AAPL chain id."""
+    """The captured ``instruments/?symbol=AAPL`` page, with the AAPL chain id."""
     return _read("get_option_instrument_data/001.json")
 
 
 def option_page() -> dict[str, Any]:
-    """The committed one-result search page, holding the committed option."""
+    """The captured one-result search page, holding the captured option."""
     return _read("get_option_instrument_data/002.json")
 
 
@@ -69,7 +69,7 @@ def second_page() -> dict[str, Any]:
 
 
 def option_record() -> dict[str, Any]:
-    """The committed option record, read by id."""
+    """The captured option record, read by id."""
     return _read("get_option_instrument_data_by_id/001.json")
 
 
@@ -84,7 +84,7 @@ def foreign_record() -> dict[str, Any]:
 
 
 def order_answer() -> dict[str, Any]:
-    """The committed order record, the answer to a placement."""
+    """The captured order record, the answer to a placement."""
     return _read("get_option_order_info/001.json")
 
 
@@ -119,7 +119,7 @@ def account_record(number: str) -> dict[str, Any]:
 
 
 def contract_leg(strike: object = STRIKE, **keys: object) -> dict[str, object]:
-    """A leg naming its option by contract: by default the committed call, open, buy."""
+    """A leg naming its option by contract: by default the captured call, open, buy."""
     return {
         "expiration_date": EXPIRATION,
         "strike": strike,
@@ -132,22 +132,22 @@ def contract_leg(strike: object = STRIKE, **keys: object) -> dict[str, object]:
 
 
 def id_leg(option_id: object = OPTION_ID, **keys: object) -> dict[str, object]:
-    """A leg naming its option by id: by default the committed option, open, buy."""
+    """A leg naming its option by id: by default the captured option, open, buy."""
     return {"option_id": option_id, "effect": "open", "action": "buy", "ratio_quantity": 1, **keys}
 
 
 def contract_legs() -> list[dict[str, object]]:
-    """AC-001-3's legs: buy the committed call, sell the second, both by contract."""
+    """The base spread's legs: buy the captured call, sell the second, both by contract."""
     return [contract_leg(), contract_leg(SECOND_STRIKE, action="sell")]
 
 
 def id_legs() -> list[dict[str, object]]:
-    """AC-003-2's legs: the same two options, both by id."""
+    """The same two options, both by id."""
     return [id_leg(), id_leg(SECOND_ID, action="sell")]
 
 
 def mixed_legs() -> list[dict[str, object]]:
-    """AC-003-2b's legs: the first by contract, the second by id."""
+    """The same two options, the first by contract, the second by id."""
     return [contract_leg(), id_leg(SECOND_ID, action="sell")]
 
 
@@ -178,7 +178,7 @@ def answer_search(http: HttpMock, strike: str, **reply: Any) -> None:
 
 
 def answer_contract_lookups(http: HttpMock) -> None:
-    """Answer both of AC-001-3's contract legs' lookups."""
+    """Answer both of the base spread's contract legs' lookups."""
     answer_instrument(http)
     answer_search(http, STRIKE)
     answer_search(http, SECOND_STRIKE)
@@ -203,13 +203,13 @@ def answer_account(http: HttpMock, number: str, **reply: Any) -> None:
 
 
 def answer_post(http: HttpMock, number: str | None = None, **reply: Any) -> None:
-    """Answer the order POST, by default with the committed order record."""
+    """Answer the order POST, by default with the captured order record."""
     query = {} if number is None else {"account_numbers": number}
     http.post(ORDERS_URL, query=query, **(reply or {"json": order_answer()}))
 
 
 def answer_spread(http: HttpMock, number: str | None = None) -> None:
-    """Answer AC-001-3's whole spread: both contract lookups, the account, the POST."""
+    """Answer the whole base spread: both contract lookups, the account, the POST."""
     answer_contract_lookups(http)
     if number is None:
         answer_listing(http)
@@ -282,7 +282,7 @@ def expected_body(
     price: str = "0.35",
     ratios: tuple[int, int] = (1, 1),
 ) -> dict[str, Any]:
-    """AC-001-3's body, ``ref_id`` left out for the caller to compare apart."""
+    """The base spread's body, ``ref_id`` left out for the caller to compare apart."""
     return {
         "account": account,
         "direction": direction,
@@ -311,7 +311,7 @@ def expected_body(
 
 
 # One valid sub-$1 call per method: (name, positional arguments, keywords). The legs are
-# AC-001-3's, built afresh by the caller.
+# the base spread's, built afresh by the caller.
 
 Call: TypeAlias = tuple[str, tuple[object, ...], dict[str, object]]
 

@@ -1,4 +1,4 @@
-"""ST-001's option order history on both clients: every page as ``OptionOrder`` models, or raising.
+"""Option order history on both clients: every page as ``OptionOrder`` models, or raising.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent.

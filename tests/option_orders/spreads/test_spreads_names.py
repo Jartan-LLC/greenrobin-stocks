@@ -1,9 +1,9 @@
-"""The sub-package's names and the structure rules its modules keep (PD-2, PD-4, PD-9).
+"""The sub-package's names and the structure rules its modules keep.
 
 The source rules are read from every module of ``_spreads/`` with ``ast``: no logging, no
-import outside the providers the architecture lists, ``try`` only in the resolver, effects
+import outside the allowed providers, ``try`` only in the resolver, effects
 only in the routines' modules, no copy of a placement name, no size-rule ``noqa`` beyond
-``PLR0913`` with its reason, and no module-level name from the 3.4.16 inventory (R-35).
+``PLR0913`` with its reason, and no module-level name from the 3.4.16 inventory.
 """
 
 import ast

@@ -1,9 +1,8 @@
-"""Index spread refusals: ambiguity across chains, the net price, and CAP-003's leg rules.
+"""Index spread refusals: ambiguity across chains, the net price, and the spread leg rules.
 
-CAP-004 ST-002 AC-002-4 and AC-002-5 on both clients: a contract leg two chains of SPX list
-raises CAP-009's ``AmbiguousOptionError``; the net price keeps the whole-cents rule with no leg
-tick; every CAP-003 refusal family, one representative case each, holds on ``"SPX"`` and sends
-nothing, the ``indexes/`` read included.
+On both clients: a contract leg two chains of SPX list raises ``AmbiguousOptionError``; the
+net price keeps the whole-cents rule with no leg tick; every spread refusal family, one
+representative case each, holds on ``"SPX"`` and sends nothing, the ``indexes/`` read included.
 """
 
 from typing import Any

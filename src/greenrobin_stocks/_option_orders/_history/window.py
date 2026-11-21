@@ -4,7 +4,7 @@ import datetime
 import math
 from typing import Final
 
-# Ruling R-32: open orders and cancel-all read the orders of the last 365 days.
+# Open orders and cancel-all read the orders of the last 365 days.
 WINDOW_DAYS: Final = 365
 
 

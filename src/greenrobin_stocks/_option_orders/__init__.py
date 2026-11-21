@@ -1,6 +1,6 @@
 """The option orders package: option order placement, queries and cancels.
 
-CAP-011 adds to ``Client``, ``AsyncClient`` and the package exports from this package
+The slot adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. It fills the five names every slot has, which the composition (``_clients.py``) and
 the package root read the same way in each slot:
 
@@ -16,8 +16,8 @@ the package root read the same way in each slot:
 
 The slot is composed from three sub-packages, each with its own mixins, ``__all__`` and
 ``CLIENT_DOC``: ``_history`` (order history, open orders, cancels and the shared
-option-order vocabulary, CAP-011 Scope 1), ``_placement`` (single-leg placement, Scope 2)
-and ``_spreads`` (spreads, Scope 3). This module is their only composition: the mixins
+option-order vocabulary), ``_placement`` (single-leg placement) and ``_spreads``
+(spreads). This module is their only composition: the mixins
 derive from the three sub-packages' in that order, and ``__all__`` and ``CLIENT_DOC`` merge
 theirs in the same order. At import, a member two sub-packages define, or one defines
 beside the core base, and a class two of them export, fail naming it.

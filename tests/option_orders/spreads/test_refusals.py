@@ -1,4 +1,4 @@
-"""Refusals through the methods on both clients (AC-002-1 to AC-002-12, AC-003-3 to AC-003-6).
+"""Refusals through the methods on both clients.
 
 Each stage-1 refusal class is shown on ``order_option_spread`` and on a wrapper, sending no
 request; a lookup's input refusal of any leg in any position sends nothing; the checks that
@@ -34,7 +34,7 @@ pytestmark = pytest.mark.unit
 
 
 def place(client: Client, name: str, **overrides: Any) -> object:
-    """Call ``name`` with AC-001-3's valid arguments, ``overrides`` replacing them."""
+    """Call ``name`` with the base spread's valid arguments, ``overrides`` replacing them."""
     values: dict[str, Any] = {
         "symbol": "aapl",
         "quantity": 2,

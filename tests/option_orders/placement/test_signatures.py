@@ -1,9 +1,9 @@
-"""CAP-002 ST-001 AC-001-1, AC-001-1b and ST-003 AC-003-1: the twelve signatures and the convention.
+"""The twelve signatures and the convention.
 
-The table below is AC-001-1's and AC-003-1's, written out. The convention checker runs on each
-method; the merged whole-surface test checks every client method unedited. Placement's own
-mixins define exactly these twelve ``order_*`` methods (operator ruling R-37 item 3: the check
-is on placement's members, never on a client's whole list).
+The table below holds the expected signatures, written out. The convention checker runs on each
+method; the whole-surface test checks every client method unedited. Placement's own
+mixins define exactly these twelve ``order_*`` methods (the check is on
+placement's members, never on a client's whole list).
 """
 
 import inspect
@@ -159,7 +159,7 @@ def test_each_method_follows_the_convention(mixin: type, name: str):
     assert_follows_convention(getattr(mixin, name))
 
 
-# AC-001-1b: the 3.4.16 call shapes fail before any request
+# The 3.4.16 call shapes fail before any request
 
 
 @pytest.mark.parametrize("name", CONTRACT_METHODS)

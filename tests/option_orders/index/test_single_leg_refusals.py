@@ -1,8 +1,7 @@
 """Refusals before any request, the login guard, and failed POSTs, on index orders.
 
-CAP-004 ST-001 AC-001-5c and AC-001-5d, and ST-002 AC-002-5's POST failures, on both clients:
-each refusal sends nothing, the ``indexes/`` read included; a refused, failed, timed-out or
-unconnected POST raises the request path's exception after exactly one POST.
+On both clients, each refusal sends nothing, the ``indexes/`` read included; a refused, failed,
+timed-out or unconnected POST raises the request path's exception after exactly one POST.
 """
 
 from decimal import Decimal

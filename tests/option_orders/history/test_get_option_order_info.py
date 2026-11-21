@@ -1,4 +1,4 @@
-"""ST-001's one-order read on both clients: one GET of ``options/orders/<id>/``, or raising."""
+"""The one-order read on both clients: one GET of ``options/orders/<id>/``, or raising."""
 
 import datetime
 from decimal import Decimal

@@ -1,10 +1,10 @@
-"""Index spread legs named by id: checked against the chains the index lists (ST-002).
+"""Index spread legs named by id: checked against the chains the index lists.
 
-CAP-004 ST-002 AC-002-2 to AC-002-3c through the spread methods on both clients, and the rule
-(``check_leg_underlyings``) run directly through ``client._run`` on both drivers: for one of the
-five index symbols, a leg by id is accepted when its option's ``chain_id`` is among the index
-record's ``tradable_chain_ids``, at the cost of one ``indexes/`` read sent only when an id leg
-exists; for every other symbol the chain-symbol rule holds, with no ``indexes/`` read.
+Through the spread methods on both clients, and the rule (``check_leg_underlyings``) run
+directly through ``client._run`` on both drivers: for one of the five index symbols, a leg by id
+is accepted when its option's ``chain_id`` is among the index record's ``tradable_chain_ids``,
+at the cost of one ``indexes/`` read sent only when an id leg exists; for every other symbol the
+chain-symbol rule holds, with no ``indexes/`` read.
 """
 
 from typing import Any

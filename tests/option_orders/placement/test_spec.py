@@ -1,4 +1,4 @@
-"""The spec maker ``single_leg_order``: checked values per kind and target, in PD-3's order.
+"""The spec maker ``single_leg_order``: checked values per kind and target, in signature order.
 
 Each refusal is the first failing argument in signature order: a call with two bad
 arguments raises the earlier one's refusal.
@@ -137,7 +137,7 @@ def test_the_by_id_twin_takes_no_option_type_and_refuses_nothing_about_one():
     assert built.target == IdTarget(OPTION_ID)
 
 
-# PD-3's order: the first failing argument in signature order raises
+# The first failing argument in signature order raises
 
 
 @pytest.mark.parametrize(

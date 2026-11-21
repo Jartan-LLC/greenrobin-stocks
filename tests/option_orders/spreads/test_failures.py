@@ -1,4 +1,4 @@
-"""The order POST's failures (AC-002-10, AC-002-10b), the answer's reading, and what a
+"""The order POST's failures, the answer's reading, and what a
 spread logs and says (no account number leaks, no record of the sub-package's own).
 
 Each failure case runs on ``order_option_spread`` and on a wrapper, on both clients, and

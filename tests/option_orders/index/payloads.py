@@ -1,7 +1,7 @@
 """Synthetic index payloads for the index order tests, and the copies they are built from.
 
-No committed fixture holds an index record, an index chain, an index option or an index
-order, so these builders make them in the committed shapes with made-up values only: an
+No captured fixture holds an index record, an index chain, an index option or an index
+order, so these builders make them in the captured shapes with made-up values only: an
 ``indexes/`` page wrapping one record with ``symbol`` and ``tradable_chain_ids``; chain
 pages of ``get_chains/002.json``'s shape; option search pages of
 ``find_tradable_options/003.json``'s shape and by-id records of
@@ -9,10 +9,10 @@ pages of ``get_chains/002.json``'s shape; option search pages of
 ``chain_id``, ``chain_symbol`` and ticks; the account listing of
 ``load_account_profile/001.json`` with its scrubbed number replaced by a synthetic number per
 account in every string it appears in; and the order answer of
-``get_option_order_info/001.json``. The copies under ``fixtures/`` are byte for byte those of
-``specs/public-release/fixtures/`` but for those account numbers. Each loader parses its file
-afresh, so a case that edits its copy never changes another case's. URLs are written here as
-literals, not read from the code under test.
+``get_option_order_info/001.json``. The copies under ``fixtures/`` are byte for byte the captures
+but for those account numbers. Each loader parses its file afresh, so a case that edits its
+copy never changes another case's. URLs are written here as literals, not read from the code
+under test.
 """
 
 import json
@@ -67,7 +67,7 @@ SPXW_CHAIN = synthetic_id("SPXW chain")
 XSP_CHAIN = CHAINS["XSP"]
 AAPL_CHAIN = synthetic_id("AAPL chain")
 
-# Ticks: the committed option's, tick option A's two bands and tick option B's cent band.
+# Ticks: the captured option's, tick option A's two bands and tick option B's cent band.
 COMMITTED_TICKS = {"above_tick": "0.05", "below_tick": "0.05", "cutoff_price": "1.55"}
 TICKS_A = {"above_tick": "0.10", "below_tick": "0.05", "cutoff_price": "3.00"}
 TICKS_B = {"above_tick": "0.05", "below_tick": "0.01", "cutoff_price": "3.00"}
@@ -122,14 +122,14 @@ def _option_fields(option: Option) -> dict[str, Any]:
 
 
 def search_record(option: Option) -> dict[str, Any]:
-    """``option`` as a search result, in the committed search result's shape."""
+    """``option`` as a search result, in the captured search result's shape."""
     record = _read("find_tradable_options/003.json")["results"][0]
     record.update(_option_fields(option))
     return record
 
 
 def by_id_record(option: Option, **changes: Any) -> dict[str, Any]:
-    """``option`` read by id, in the committed by-id record's shape, then ``changes``."""
+    """``option`` read by id, in the captured by-id record's shape, then ``changes``."""
     record = _read("get_option_instrument_data_by_id/001.json")
     record.update(_option_fields(option))
     record.update(changes)
@@ -158,14 +158,14 @@ def index_page(symbol: str, chain_ids: list[str], **overrides: Any) -> dict[str,
 
 
 def chain_page(chain_id: str, symbol: str) -> dict[str, Any]:
-    """The ``options/chains/?ids=`` page holding one chain of the committed chain's shape."""
+    """The ``options/chains/?ids=`` page holding one chain of the captured chain's shape."""
     record = _read("get_chains/002.json")
     record.update(id=chain_id, symbol=symbol)
     return page(record)
 
 
 def order_answer() -> dict[str, Any]:
-    """The committed order record, the answer to a placement."""
+    """The captured order record, the answer to a placement."""
     return _read("get_option_order_info/001.json")
 
 
@@ -253,7 +253,7 @@ def answer_account(http: HttpMock, number: str) -> None:
 
 
 def answer_post(http: HttpMock, number: str | None = None, **reply: Any) -> None:
-    """Answer the order POST, by default with the committed order record."""
+    """Answer the order POST, by default with the captured order record."""
     query = {} if number is None else {"account_numbers": number}
     http.post(ORDERS_URL, query=query, **(reply or {"json": order_answer()}))
 

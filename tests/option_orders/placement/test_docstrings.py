@@ -1,7 +1,7 @@
 """Each method's docstring states its rules, equal on both clients and on the reference page.
 
-CAP-002 ST-001 AC-001-8, ST-002 AC-002-10, ST-003 AC-003-7. Each rule is a phrase the docstring
-must hold, compared with whitespace collapsed, so a rewrap doesn't break it.
+Each rule is a phrase the docstring must hold, compared with whitespace collapsed, so a rewrap
+doesn't break it.
 """
 
 import importlib.util

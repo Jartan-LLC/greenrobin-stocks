@@ -1,4 +1,4 @@
-"""The joins on the real providers (AC-001-5, AC-001-5b, AC-003-4b), on both clients.
+"""The joins on the real providers, on both clients.
 
 The account join runs on the real account selection, the option join on the real lookups,
 never a stub. A lookup failure on the second leg follows the first leg's reads and reaches

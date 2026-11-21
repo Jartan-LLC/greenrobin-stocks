@@ -1,6 +1,6 @@
-"""Single-leg orders on an index listing several chains, and CAP-009's lookup failures.
+"""Single-leg orders on an index listing several chains, and the index lookup's failures.
 
-CAP-004 ST-001 AC-001-3 and AC-001-3b, on both clients over the real CAP-009 index path:
+On both clients over the real index lookup path:
 "two-chain SPX" is a record for ``SPX`` listing its own chain, then its daily ``SPXW`` chain.
 """
 

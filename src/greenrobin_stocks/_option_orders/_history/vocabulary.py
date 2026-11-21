@@ -1,6 +1,6 @@
 """The option-order vocabulary: the orders URL, the order-id check, the model build and the two reads.
 
-Single-leg placement, spreads and the CSV export call these (I-011-001). The routines
+Single-leg placement, spreads and the CSV export call these. The routines
 check their inputs before their first request, keep nothing, and let every request and page
 failure propagate as the request path raised it.
 """

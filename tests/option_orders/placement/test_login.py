@@ -1,4 +1,4 @@
-"""CAP-002 ST-001 AC-001-2 and ST-003 AC-003-4: every method checks the login before any request.
+"""Every method checks the login before any request.
 
 Each of the twelve, ``order_sell_option_stop_limit`` and its twin included (#28), is called with
 otherwise valid arguments on a client that isn't logged in, on both clients. The mock serves

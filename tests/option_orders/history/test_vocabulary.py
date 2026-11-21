@@ -1,4 +1,4 @@
-"""The option-order vocabulary other scopes call (I-011-001) and the cancel routines, on both drivers.
+"""The option-order vocabulary other code calls and the cancel routines, on both drivers.
 
 The five vocabulary names are imported from ``greenrobin_stocks._option_orders``, the path
 other slots use; every routine runs through the harness client's ``_run``, so on the

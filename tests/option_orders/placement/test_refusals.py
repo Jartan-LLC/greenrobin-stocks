@@ -1,10 +1,10 @@
 """Every stage-1 refusal sends nothing, and an off-tick price stops after the lookup's reads.
 
-CAP-002 ST-002 AC-002-1 to AC-002-7 and ST-003 AC-003-5, on both clients through the methods.
-A stage-1 case serves every read and the POST and asserts ``http.calls == []``, so only the
-refusal keeps the transport empty. A tick case serves the same, then asserts the requests are
-the lookup's alone: no account read, no POST. Each refusal is shown on every method that takes
-the argument; the ``_by_id`` twins take all but ``option_type`` and ``strike`` (AC-002-7).
+Every case runs on both clients through the methods. A stage-1 case serves every read and the
+POST and asserts ``http.calls == []``, so only the refusal keeps the transport empty. A tick
+case serves the same, then asserts the requests are the lookup's alone: no account read, no
+POST. Each refusal is shown on every method that takes the argument; the ``_by_id`` twins take
+all but ``option_type`` and ``strike``.
 """
 
 from decimal import Decimal
@@ -58,7 +58,7 @@ def refused(client: Client, http: HttpMock, name: str, **overrides: object) -> N
     place(client, name, **overrides)
 
 
-# AC-002-1: the numeric-input rule on every number
+# The numeric-input rule on every number
 
 
 @pytest.mark.parametrize(("name", "argument"), number_arguments())
@@ -100,7 +100,7 @@ def test_a_string_that_isnt_a_finite_number_raises_value_error_and_sends_nothing
     assert http.calls == []
 
 
-# AC-002-2: whole, positive contracts
+# Whole, positive contracts
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -129,7 +129,7 @@ def test_a_whole_quantity_is_accepted(client: Client, http: HttpMock, name: str,
     assert requests(http)[-1][3]["quantity"] == "2"
 
 
-# AC-002-3: positive prices
+# Positive prices
 
 
 @pytest.mark.parametrize(("name", "argument"), price_arguments())
@@ -145,7 +145,7 @@ def test_a_price_zero_or_below_is_refused_and_sends_nothing(  # noqa: PLR0913, P
     assert http.calls == []
 
 
-# AC-002-6: whole cents, before any request
+# Whole cents, before any request
 
 
 @pytest.mark.parametrize(("name", "argument"), price_arguments())
@@ -161,7 +161,7 @@ def test_a_price_finer_than_a_cent_is_refused_and_sends_nothing(
     assert http.calls == []
 
 
-# AC-002-4: choices, exact members only
+# Choices, exact members only
 
 
 CHOICES = [
@@ -224,7 +224,7 @@ def test_an_option_type_that_isnt_a_str_raises_type_error_and_sends_nothing(
     assert http.calls == []
 
 
-# AC-002-5: a buy pays a premium, a sell receives one
+# A buy pays a premium, a sell receives one
 
 SIDE_RULE = "but a buy pays a premium ('debit') and a sell receives one ('credit')"
 
@@ -249,7 +249,7 @@ def test_a_sell_marked_debit_is_refused_and_sends_nothing(
     assert http.calls == []
 
 
-# account_number, checked before any request (AC-001-6b, selection's check)
+# account_number, checked before any request (selection's check)
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -266,7 +266,7 @@ def test_a_refused_account_number_sends_nothing(
     assert http.calls == []
 
 
-# PD-3: signature order, the first failure raised
+# Signature order, the first failure raised
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -311,7 +311,7 @@ def test_the_limit_price_is_checked_before_the_stop_price(
     assert http.calls == []
 
 
-# AC-002-6b to AC-002-6e: the option's tick, after the lookup's reads
+# The option's tick, after the lookup's reads
 
 
 def answer_ticked(http: HttpMock, name: str, min_ticks: object) -> None:

@@ -1,8 +1,8 @@
-"""The option order history's fixtures, copied byte for byte from ``specs/public-release/fixtures/``.
+"""Order history fixtures, copied byte for byte from scrubbed captures of Robinhood's answers.
 
 Each ``load`` parses the file afresh, so a case that edits its copy into a synthetic variant
-never changes another case's. Every variant keeps the committed shape and takes synthetic
-values only. No committed order is open (each has ``cancel_url`` ``null``), so the open
+never changes another case's. Every variant keeps the captured shape and takes synthetic
+values only. No captured order is open (each has ``cancel_url`` ``null``), so the open
 orders are variants.
 """
 
@@ -39,22 +39,22 @@ def load(name: str, n: int = 1) -> Any:
 
 
 def list_page() -> dict[str, Any]:
-    """The committed orders list: one page of eight orders, filled and cancelled."""
+    """The captured orders list: one page of eight orders, filled and cancelled."""
     return load("get_all_option_orders")
 
 
 def all_orders() -> list[dict[str, Any]]:
-    """The committed list's orders, in list order."""
+    """The captured list's orders, in list order."""
     return list_page()["results"]
 
 
 def first_order() -> dict[str, Any]:
-    """The committed list's first order: filled, one leg with one execution."""
+    """The captured list's first order: filled, one leg with one execution."""
     return all_orders()[0]
 
 
 def one_order() -> dict[str, Any]:
-    """The committed one-order read."""
+    """The captured one-order read."""
     return load("get_option_order_info")
 
 
@@ -62,7 +62,7 @@ ONE_ORDER_URL = f"{OPTION_ORDERS_URL}{one_order()['id']}/"
 
 
 def page(*orders: dict[str, Any], link: str | None = None) -> dict[str, Any]:
-    """A page of ``orders`` in the committed page shape."""
+    """A page of ``orders`` in the captured page shape."""
     return {"next": link, "previous": None, "results": list(orders)}
 
 
@@ -70,13 +70,13 @@ def page(*orders: dict[str, Any], link: str | None = None) -> dict[str, Any]:
 
 
 def two_pages() -> tuple[dict[str, Any], dict[str, Any]]:
-    """The committed list split in two pages, five orders then three, linked by ``next``."""
+    """The captured list split in two pages, five orders then three, linked by ``next``."""
     orders = all_orders()
     return page(*orders[:5], link=PAGE_2_URL), page(*orders[5:])
 
 
 def open_order(n: int = 0) -> dict[str, Any]:
-    """Committed order ``n``, made open: ``queued``, with a ``cancel_url`` for its id."""
+    """Captured order ``n``, made open: ``queued``, with a ``cancel_url`` for its id."""
     order = all_orders()[n]
     order["state"] = "queued"
     order["cancel_url"] = f"{OPTION_ORDERS_URL}{order['id']}/cancel/"

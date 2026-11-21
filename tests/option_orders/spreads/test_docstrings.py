@@ -1,6 +1,6 @@
-"""The three methods' docstrings (AC-001-8, AC-002-11): phrases, never the whole text.
+"""The three methods' docstrings: phrases, never the whole text.
 
-Index orders later extend these docstrings, so only what the stories require is checked.
+Index orders later extend these docstrings, so only the required phrases are checked.
 """
 
 import inspect
@@ -52,7 +52,7 @@ def test_each_docstring_is_the_same_on_both_clients(name: str):
 
 @pytest.mark.parametrize("phrase", PHRASES)
 @pytest.mark.parametrize("name", METHOD_NAMES)
-def test_each_docstring_states_what_the_stories_require(name: str, phrase: str):
+def test_each_docstring_states_its_required_phrases(name: str, phrase: str):
     assert phrase in (inspect.getdoc(getattr(Client, name)) or "")
 
 

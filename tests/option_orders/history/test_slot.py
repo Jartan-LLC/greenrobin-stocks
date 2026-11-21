@@ -1,7 +1,7 @@
-"""The option-orders slot composed from ``_history``, ``_placement`` and ``_spreads`` (OO-1, HD-1, HD-2).
+"""The option-orders slot composed from ``_history``, ``_placement`` and ``_spreads``.
 
 Only the shape the composition reads is asserted of ``_placement`` and ``_spreads``: their
-owners prove their content (R-37), so no case here breaks when they fill them.
+own tests prove their content, so no case here breaks when that content grows.
 """
 
 from pathlib import Path
@@ -85,7 +85,7 @@ def test_each_vocabulary_name_is_one_object_on_both_import_paths_and_never_expor
         assert name not in namespace.__all__
 
 
-# HD-1: clashes between this slot's sub-packages, refused by name and owners
+# Clashes between this slot's sub-packages, refused by name and owners
 
 
 class SampleHistory(SyncCore):
@@ -133,7 +133,7 @@ def test_the_shipped_slot_passes_its_own_checks():
     check_exports((sub.__name__, vars(sub), sub.__all__) for sub in SUBPACKAGES)
 
 
-# Import direction (OO-1, HD-2)
+# Import direction
 
 
 def modules_of(sub: str) -> list[Path]:

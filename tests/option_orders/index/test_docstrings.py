@@ -1,4 +1,4 @@
-"""The order methods' docstrings state the index rules (CAP-004 AC-001-6, AC-002-6).
+"""The order methods' docstrings state the index rules.
 
 Phrases only, never a whole docstring, compared with whitespace collapsed so a rewrap doesn't
 break them, on ``Client`` and ``AsyncClient``.
