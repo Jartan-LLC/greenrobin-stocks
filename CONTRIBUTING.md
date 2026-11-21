@@ -32,13 +32,22 @@ make check
 
 Runs CI's lint, typecheck, test, build and docs checks: the pre-commit hooks, pyright,
 the unit suite, `uv build`, `twine check` and the Sphinx build of `docs/` (`make docs`).
-It also runs the dependency audit, which is advisory. CI alone runs the tests on each
-supported Python and builds the dev container when a change touches its inputs.
+It also runs the dependency audit, which is advisory. `make test` fails when the unit
+suite's total coverage is below the floor, `COVERAGE_FLOOR` in the `Makefile`.
+
+CI runs the unit suite on Python 3.11 and 3.14, and builds the dev container when a change
+touches its inputs. `make test-versions` runs the unit suite, coverage floor included, on
+each supported Python, 3.11 to 3.14; uv fetches a version you don't have.
 
 `make check` doesn't run the integration tests: they log in to a real Robinhood account.
 A PR doesn't need them run; a maintainer runs them (`make test-integration`) when a change
-calls for it. They read their credentials from `.env`; copy [`.env.example`](.env.example)
-to start it. `.gitignore` keeps `.env` out of commits.
+calls for it. They log in only from the stored session, and stop when it can't be renewed.
+To store one, copy [`.env.example`](.env.example) to `.env`, fill in the account's username
+and password, and run `python -m tests.integration.setup_session` from the checkout root,
+then approve the login in the Robinhood app. `.gitignore` keeps `.env` out of commits. A run
+of `make test-integration` also renews the stored session and rewrites its file.
+`make drift-check` runs only the read cases, as a read-only check of Robinhood's answers
+against the library's models.
 
 Don't run them, or any call that places, changes or cancels an order or moves money,
 against a live account unless a maintainer asks you to: those calls act on the account you
