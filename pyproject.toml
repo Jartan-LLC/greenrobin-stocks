@@ -77,8 +77,6 @@ exclude = ["tests/ci"]
 
 [tool.ruff]
 target-version = "py311"
-# ci/ runs on ubuntu-24.04's python3, 3.12.
-per-file-target-version = { "ci/**" = "py312" }
 line-length = 100
 
 # Comprehensive lint: bugs, security, perf, modernization, imports, naming.
@@ -167,10 +165,11 @@ reportPrivateUsage = false
 reportUnnecessaryIsInstance = false
 reportUnnecessaryComparison = false
 
-# ci/ runs on ubuntu-24.04's python3, 3.12.
+# ci/ runs on ubuntu-24.04's python3 (3.12), and tests/ci/ runs it on every supported
+# Python, so it is checked at the floor. Its scripts import each other by module name, which
+# needs ci/ as their import root.
 [[tool.pyright.executionEnvironments]]
 root = "ci"
-pythonVersion = "3.12"
 
 [tool.codespell]
 # Skip generated/legal/vendored text. Add false positives via:
