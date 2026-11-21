@@ -160,3 +160,11 @@ def test_example(block: Block, http: HttpMock, monkeypatch: pytest.MonkeyPatch) 
     # temporary directory, and a block that logs in writes its session file there.
     monkeypatch.setenv("USERPROFILE", os.environ["HOME"])
     run_block(block, http)
+
+
+def test_the_readme_and_the_pages_have_runnable_blocks() -> None:
+    # With no blocks, test_example is reported as skipped rather than failed.
+    paths = {block.path for block in BLOCKS}
+
+    assert "README.md" in paths
+    assert any(path.startswith(f"{PAGES}/") for path in paths)
