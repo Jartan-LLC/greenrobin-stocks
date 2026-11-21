@@ -301,6 +301,33 @@ def test_a_101_without_a_network_stream_raises_httpx2s_protocol_error_into_the_r
     )
 
 
+@pytest.mark.parametrize("kind", KINDS)
+def test_an_opening_answered_with_a_redirect_returns_it_and_sends_nothing_to_its_location(
+    kind: Kind,
+):
+    # GIVEN an opening answered 302 to another host, on a client that follows redirects
+    sent: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request)
+        if request.url.host == "stream.example.test":
+            return httpx2.Response(302, headers={"Location": "wss://elsewhere.example.test/"})
+        return httpx2.Response(403)
+
+    state = build_client(Client if kind == "sync" else AsyncClient, handler=handler)._state
+
+    def routine() -> Routine[int]:
+        request = build_request(state, "GET", STREAM_URL, params=None, json=None, data=None)
+        answer = yield from open_connection(request, SUBPROTOCOLS)
+        assert isinstance(answer, httpx2.Response)
+        return answer.status_code
+
+    # THEN the 302 is the answer, and the subprotocols, the access token among them, went
+    # only to the stream's address
+    assert run(kind, state, routine()) == 302
+    assert [str(request.url) for request in sent] == [STREAM_URL]
+
+
 # Messages
 
 

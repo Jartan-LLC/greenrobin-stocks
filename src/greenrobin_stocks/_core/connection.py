@@ -3,9 +3,11 @@
 An opening sends the routine's request, a GET built on the client's httpx2 client, with the
 WebSocket handshake headers added, so the request keeps its own headers and bound. On 101
 the answer is a connection of the driver's kind; on any other status it is the response,
-read and closed, for the routine to judge. httpx2's own ping keepalive is off: liveness is
-the routine's bounded wait on the client's clock, and a periodic message is the routine's
-send after a silent wait.
+read and closed, for the routine to judge. A redirect is that response too, never followed,
+whatever the httpx2 client's setting: the subprotocols may carry a credential, and httpx2
+drops only ``Authorization`` and ``Cookie`` when it follows a redirect to another host.
+httpx2's own ping keepalive is off: liveness is the routine's bounded wait on the client's
+clock, and a periodic message is the routine's send after a silent wait.
 
 A connection hands its received text messages to waits one at a time, in order. A wait
 ends with the next message; with ``Quiet.SILENT`` once its bound has passed on the client's
@@ -484,7 +486,7 @@ def open_sync(
         httpx2.ProtocolError: The 101 answer carries no network stream.
     """
     request.headers.update(handshake_headers(subprotocols))
-    response = http.send(request, stream=True)
+    response = http.send(request, stream=True, follow_redirects=False)
     if response.status_code != SWITCHING_PROTOCOLS:
         try:
             response.read()
@@ -508,7 +510,7 @@ async def open_async(
         httpx2.ProtocolError: The 101 answer carries no network stream.
     """
     request.headers.update(handshake_headers(subprotocols))
-    response = await http.send(request, stream=True)
+    response = await http.send(request, stream=True, follow_redirects=False)
     if response.status_code != SWITCHING_PROTOCOLS:
         try:
             await response.aread()
