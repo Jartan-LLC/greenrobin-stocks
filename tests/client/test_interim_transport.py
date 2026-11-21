@@ -3,7 +3,7 @@
 Each expected value is the literal one 3.4.16 sent or returned, where httpx2's own
 meaning differs: ``None`` and ``True`` in a query or form body, a URL's own query beside a
 payload, a final 3xx, redirects, timeouts, the session and login-flow headers, and the
-types returned. The file holds only interim tests: CAP-023 deletes it whole with the
+types returned. The file holds only interim tests: it goes whole with the
 interim session.
 """
 

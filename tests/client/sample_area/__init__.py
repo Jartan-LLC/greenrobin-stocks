@@ -100,4 +100,4 @@ class AsyncMethods(AsyncCore):
 
 
 def construct(state: ClientState) -> None:
-    """The sample slot's construction hook; no constructor calls it (PD-5)."""
+    """The sample slot's construction hook; no constructor calls it."""

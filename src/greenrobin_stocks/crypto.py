@@ -10,7 +10,7 @@ from greenrobin_stocks.globals import login_required
 from greenrobin_stocks.orders import round_price
 from greenrobin_stocks.request import (
     JSONObject,
-    _open_orders,  # pyright: ignore[reportPrivateUsage] -- the stock, option and crypto open-order functions share it until CAP-003 makes the request path private (#60)
+    _open_orders,  # pyright: ignore[reportPrivateUsage] -- the stock, option and crypto open-order functions share it until the request path becomes private (#60)
     filter_data,
     inputs_to_set,
     request_get,

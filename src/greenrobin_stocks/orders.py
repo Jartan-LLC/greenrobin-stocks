@@ -11,7 +11,7 @@ from greenrobin_stocks.globals import login_required
 from greenrobin_stocks.profiles import load_account_profile
 from greenrobin_stocks.request import (
     JSONObject,
-    _open_orders,  # pyright: ignore[reportPrivateUsage] -- the stock, option and crypto open-order functions share it until CAP-003 makes the request path private (#60)
+    _open_orders,  # pyright: ignore[reportPrivateUsage] -- the stock, option and crypto open-order functions share it until the request path becomes private (#60)
     error_argument_not_key_in_dictionary,
     filter_data,
     request_get,

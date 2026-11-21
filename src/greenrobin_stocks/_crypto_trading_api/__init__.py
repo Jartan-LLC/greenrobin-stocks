@@ -1,8 +1,8 @@
-"""The Crypto Trading API slot (CAP-020): the Crypto Trading API (a Could: the slot stays empty if it never runs).
+"""The Crypto Trading API package: Robinhood's official Crypto Trading API.
 
-CAP-020 adds to ``Client``, ``AsyncClient`` and the package exports from this package
-only. Created empty, it fills the five names every slot has, which the composition
-(``_clients.py``) and the package root read the same way in each slot:
+It adds to ``Client``, ``AsyncClient`` and the package exports from this package only. It
+fills the five names every slot has, which the composition (``_clients.py``) and the package
+root read the same way in each slot:
 
 - ``SyncMethods``: ``Client``'s methods from this slot.
 - ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the

@@ -1,6 +1,6 @@
-"""The banking slot (CAP-008): banking, transfers, notifications and the other money-movement reads.
+"""The banking package: banking, transfers, notifications and the other money-movement reads.
 
-CAP-008 adds to ``Client``, ``AsyncClient`` and the package exports from this package
+It adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. Created empty, it fills the five names every slot has, which the composition
 (``_clients.py``) and the package root read the same way in each slot:
 

@@ -1,6 +1,6 @@
-"""The documents slot (CAP-013): documents, watchlists and CSV export.
+"""The documents package: documents, watchlists and CSV export.
 
-CAP-013 adds to ``Client``, ``AsyncClient`` and the package exports from this package
+It adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. Created empty, it fills the five names every slot has, which the composition
 (``_clients.py``) and the package root read the same way in each slot:
 

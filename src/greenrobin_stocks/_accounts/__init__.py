@@ -1,6 +1,6 @@
-"""The accounts slot (CAP-007): profiles, positions, portfolio, holdings and the other account reads.
+"""The accounts package: profiles, positions, portfolio, holdings and the other account reads.
 
-CAP-007 adds to ``Client``, ``AsyncClient`` and the package exports from this package
+It adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. Created empty, it fills the five names every slot has, which the composition
 (``_clients.py``) and the package root read the same way in each slot:
 

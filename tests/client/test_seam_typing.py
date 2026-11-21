@@ -1,5 +1,5 @@
 # pyright: reportUnnecessaryTypeIgnoreComment=true
-"""AC-003-3: strict type checking sees a slot's contributions on both clients and its exports.
+"""Strict type checking sees a slot's contributions on both clients and its exports.
 
 ``make check`` runs pyright over this file. The rule enabled above makes an ignore that
 suppresses nothing an error, so if the unknown-argument call below stopped being reported,

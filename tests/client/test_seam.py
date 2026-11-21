@@ -134,7 +134,7 @@ def test_the_slot_import_rule_refuses_the_root_the_clients_and_interim_modules()
         assert not is_slot_import_forbidden(allowed), allowed
 
 
-# AC-003-1: the sample method on both clients, sent through the client it was called on
+# The sample method on both clients, sent through the client it was called on
 
 
 def test_the_sample_method_is_a_method_on_client_and_a_coroutine_method_on_async_client():
@@ -168,7 +168,7 @@ def test_each_client_sends_the_sample_request_through_its_own_http_client():
         assert (quote.symbol, quote.price) == ("AAPL", "187.2500")
 
 
-# AC-003-1b: the guarded sample method
+# The guarded sample method
 
 
 def test_the_guarded_sample_method_raises_and_sends_nothing_until_logged_in():
@@ -191,7 +191,7 @@ def test_the_guarded_sample_method_raises_and_sends_nothing_until_logged_in():
     assert async_transport.urls == [f"{sample_area.URL}account/"]
 
 
-# AC-003-1c: a clash with another mixin, the core base or the client fails, naming both owners
+# A clash with another mixin, the core base or the client fails, naming both owners
 
 
 class QuoteAgain(SyncCore):
@@ -289,7 +289,7 @@ def test_the_shipped_and_sample_compositions_pass_the_member_check():
     check_members(sample_package.Client, SyncCore, [*SHIPPED_MIXINS, sample_area.SyncMethods])
 
 
-# AC-003-2: the sample's model, exception and export resolve and are listed
+# The sample's model, exception and export resolve and are listed
 
 
 @pytest.mark.parametrize("name", SAMPLE_EXPORTS)
@@ -306,7 +306,7 @@ def test_the_sample_exports_follow_the_roots_own_in_all():
     assert greenrobin_stocks.__all__[: len(ROOT_EXPORTS)] == ROOT_EXPORTS
 
 
-# AC-003-2b: a duplicate or a 3.4.16 export fails naming it
+# A duplicate or a 3.4.16 export fails naming it
 
 
 def export_groups(

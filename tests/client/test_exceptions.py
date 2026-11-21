@@ -25,7 +25,7 @@ pytestmark = pytest.mark.unit
 URL = f"{API}/sample/"
 
 
-# AC-001-1, AC-001-4: one exported base, documented as the base of the library's own classes
+# One exported base, documented as the base of the library's own classes
 
 
 def test_the_base_is_exported_and_is_an_exception():
@@ -42,7 +42,7 @@ def test_the_base_docstring_names_the_library_classes_and_excludes_built_ins():
     assert "do not derive from it" in doc
 
 
-# AC-001-2, AC-001-2b: every exception class a package module defines derives from the base
+# Every exception class a package module defines derives from the base
 
 
 def package_modules() -> list[ModuleType]:
@@ -92,7 +92,7 @@ def test_an_exception_class_off_the_base_is_found_and_named():
         assert_on_base([this_module])
 
 
-# AC-001-3: the clients' guard raises an exception on the base, message and no-send unchanged
+# The clients' guard raises an exception on the base, message and no-send unchanged
 
 
 def get(state: ClientState, url: str) -> Routine[httpx2.Response]:

@@ -1,6 +1,6 @@
-"""The futures slot (CAP-018): futures (a Could: the slot stays empty if it never runs).
+"""The futures slot: futures.
 
-CAP-018 adds to ``Client``, ``AsyncClient`` and the package exports from this package
+This slot adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. Created empty, it fills the five names every slot has, which the composition
 (``_clients.py``) and the package root read the same way in each slot:
 

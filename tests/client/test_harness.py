@@ -37,7 +37,7 @@ def harness_clients() -> tuple[type[Client], type[AsyncClient]]:
     return sample_package.Client, sample_package.AsyncClient
 
 
-# One case, two runs (AC-004-1, AC-004-2)
+# One case, two runs
 
 
 def test_a_case_runs_once_per_client_under_an_id_naming_it(
@@ -105,7 +105,7 @@ class TestTheAsyncRunAwaitsOnItsOwnLoop:
             assert loops == [None, None]
 
 
-# Logged in or not (AC-004-3, AC-004-3b)
+# Logged in or not
 
 
 def test_a_logged_in_client_runs_guarded_methods_with_synthetic_credentials(
@@ -277,7 +277,7 @@ def test_the_builder_sends_through_its_handler_in_a_child_process():
     assert json.loads(done.stdout) == [reply, reply]
 
 
-# The harness imports no interim module (D-5)
+# The harness imports no interim module
 
 
 def _imports_outside_the_clients(source: str) -> list[str]:
@@ -325,7 +325,7 @@ def test_the_import_check_names_an_interim_import(line: str, named: str):
     assert _imports_outside_the_clients(line) == [named]
 
 
-# Inner runs: what a case's own report says (AC-004-1b, AC-004-4b, AC-004-5, AC-004-7)
+# Inner runs: what a case's own report says
 
 _INNER_CONFTEST = """
 import pytest

@@ -17,7 +17,7 @@ import httpx2
 from greenrobin_stocks.globals import login_required
 from greenrobin_stocks.request import (
     JSONObject,
-    _raise_for_status,  # pyright: ignore[reportPrivateUsage] -- the interim status rule has one home until CAP-003
+    _raise_for_status,  # pyright: ignore[reportPrivateUsage] -- the interim status rule has one home until the request path is ported
     positions_url,
     redact_url,
     request_get,

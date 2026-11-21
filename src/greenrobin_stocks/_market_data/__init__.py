@@ -1,6 +1,6 @@
-"""The market data slot (CAP-006): instrument, quote and other stock and market data lookups.
+"""The market data package: instrument, quote and other stock and market data lookups.
 
-CAP-006 adds to ``Client``, ``AsyncClient`` and the package exports from this package
+It adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. Created empty, it fills the five names every slot has, which the composition
 (``_clients.py``) and the package root read the same way in each slot:
 

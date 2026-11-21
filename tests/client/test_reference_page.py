@@ -99,7 +99,7 @@ def words(text: str) -> str:
     return " ".join(text.replace('"', "").replace("``", "").split())
 
 
-# AC-003-4, AC-001-4: the shipped page documents exactly the exports and the clients' methods
+# The shipped page documents exactly the exports and the clients' methods
 
 
 @pytest.fixture(scope="module")
@@ -135,7 +135,7 @@ def test_the_page_shows_the_base_docstring(shipped: dict[str, str]):
     assert words(inspect.getdoc(GreenrobinStocksError) or "") in words(section)
 
 
-# AC-003-4c: the page's own text describes the exports and the clients only
+# The page's own text describes the exports and the clients only
 
 
 def test_the_page_text_describes_the_exports_and_the_clients():
@@ -147,7 +147,7 @@ def test_the_page_text_describes_the_exports_and_the_clients():
     assert "function" not in text
 
 
-# AC-003-4b: the same directive block over the sample package documents its contributions
+# The same directive block over the sample package documents its contributions
 
 
 SAMPLE = "tests.client.sample_package"

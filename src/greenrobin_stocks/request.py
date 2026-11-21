@@ -495,7 +495,7 @@ def error_must_be_nonzero(keyword: str) -> str:
     return f'Error: The input parameter "{keyword}" must be an integer larger than zero and non-negative'
 
 
-def _open_orders(orders: list[JSONObject] | list[None], cancel_key: str) -> list[JSONObject]:  # pyright: ignore[reportUnusedFunction] -- the stock, option and crypto open-order functions share it until CAP-003 makes the request path private (#60)
+def _open_orders(orders: list[JSONObject] | list[None], cancel_key: str) -> list[JSONObject]:  # pyright: ignore[reportUnusedFunction] -- the stock, option and crypto open-order functions share it until the request path becomes private (#60)
     """Returns the orders that can still be cancelled: those whose ``cancel_key`` is set."""
     open_orders: list[JSONObject] = []
     for item in orders:

@@ -1,7 +1,7 @@
 """Clients and the interim path keep apart: headers, session changes and login state.
 
-Interim only: this file imports the interim modules and holds nothing else, so CAP-023
-deletes it whole when it deletes them.
+Interim only: this file imports the interim modules and holds nothing else, so it goes
+whole when they do.
 """
 
 import httpx2

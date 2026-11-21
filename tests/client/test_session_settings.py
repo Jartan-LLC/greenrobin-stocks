@@ -1,8 +1,8 @@
 """The session settings on both constructors, handed unchanged to the ``_sessions`` hook.
 
 The constructors take the six settings and pass each, by keyword, to
-``_sessions.construct``, which a recorder replaces here; the hook's behaviour is CAP-005's. No
-test sends a request or imports an interim module.
+``_sessions.construct``, which a recorder replaces here; the hook's behaviour is the sessions
+package's. No test sends a request or imports an interim module.
 """
 
 import asyncio

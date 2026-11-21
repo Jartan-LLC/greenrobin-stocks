@@ -30,8 +30,8 @@ from greenrobin_stocks._core.state import ClientState
 _T = TypeVar("_T")
 
 # One lock per name for the process's life, and per loop for asyncio locks. That holds
-# while the names are session-file paths (CAP-005, the only consumer); a consumer naming
-# locks without bound would need entries dropped once released.
+# while the names are session-file paths (the sessions package, the only consumer); a
+# consumer naming locks without bound would need entries dropped once released.
 _registry_lock = threading.Lock()
 _thread_locks: dict[str, threading.Lock] = {}
 _loop_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, asyncio.Lock]] = (

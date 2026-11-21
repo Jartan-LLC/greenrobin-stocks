@@ -1,4 +1,4 @@
-"""The two drivers: each D-2 rule for answering a routine's effects, on both of them.
+"""The two drivers: each rule for answering a routine's effects, on both of them.
 
 Every test runs a routine on the sync driver and on the async one, over an httpx2 client
 built on a ``MockTransport``. No test imports an interim module.

@@ -1,4 +1,4 @@
-"""A test-side package: the shipped package with the sample slot composed in (ASM-1, PD-5).
+"""A test-side package: the shipped package with the sample slot composed in.
 
 Its clients derive from the shipped ones, so they reuse their constructors and never
 change them. Its exports and the checks it passes at import take the same static form as

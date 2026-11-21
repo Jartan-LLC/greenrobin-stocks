@@ -1,6 +1,6 @@
-"""The request path's slot (CAP-003): its settings, construction hook and doc fragments.
+"""The request path's package: its settings, construction hook and doc fragments.
 
-CAP-003 adds to ``Client``, ``AsyncClient`` and the package exports from this package
+It adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. It fills the five names every slot has, which the composition (``_clients.py``) and
 the package root read the same way in each slot:
 

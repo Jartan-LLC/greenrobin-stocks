@@ -82,7 +82,7 @@ def echo(request: httpx2.Request) -> httpx2.Response:
     return httpx2.Response(200, json={"path": request.url.path})
 
 
-# AC-002-1: an own httpx2 client with the default package headers
+# An own httpx2 client with the default package headers
 
 
 @pytest.mark.parametrize("build", [SampleClient, AsyncSampleClient], ids=["Client", "AsyncClient"])
@@ -110,7 +110,7 @@ def test_the_package_root_names_the_same_classes():
     assert greenrobin_stocks.AsyncClient is AsyncClient
 
 
-# AC-002-2, AC-002-2b: a header set on one client reaches only its own requests
+# A header set on one client reaches only its own requests
 
 
 PAIRS = [
@@ -142,7 +142,7 @@ def test_a_header_set_on_one_client_reaches_only_its_requests(
     assert "Authorization" not in b._state.headers()
 
 
-# AC-002-3, AC-002-3b: a caller-built httpx2 client's transport, hook and header apply
+# A caller-built httpx2 client's transport, hook and header apply
 
 
 def test_a_caller_built_client_carries_its_transport_hook_and_header_with_the_package_headers():
@@ -194,7 +194,7 @@ def test_a_caller_built_async_client_carries_its_transport_hook_and_header_with_
     assert request.headers["X-Robinhood-API-Version"] == DEFAULT_HEADERS["X-Robinhood-API-Version"]
 
 
-# AC-002-3c: two clients on one caller-built httpx2 client stay independent
+# Two clients on one caller-built httpx2 client stay independent
 
 
 def test_two_clients_on_one_caller_built_client_keep_their_own_login_and_headers():
@@ -235,7 +235,7 @@ def test_two_clients_on_one_caller_built_client_keep_their_own_login_and_headers
     assert not caller.follow_redirects
 
 
-# AC-002-4, AC-002-4c: the guard checks its own client
+# The guard checks its own client
 
 
 def test_a_guarded_method_runs_on_the_logged_in_client_and_raises_on_the_other(http: HttpMock):
@@ -291,7 +291,7 @@ def test_a_guarded_method_keeps_its_signature_name_and_coroutine_kind(
     assert inspect.iscoroutinefunction(method) is is_coroutine
 
 
-# AC-002-5: async clients don't block the event loop
+# Async clients don't block the event loop
 
 
 def test_two_async_clients_wait_on_their_transports_while_another_coroutine_runs():
@@ -334,7 +334,7 @@ def test_two_async_clients_wait_on_their_transports_while_another_coroutine_runs
     assert second.json() == {"path": "/b/"}
 
 
-# AC-002-6, AC-002-6b: the thread answer, documented and held
+# The thread answer, documented and held
 
 
 @pytest.mark.parametrize(
@@ -386,7 +386,7 @@ def test_one_client_shared_by_several_threads_gives_each_its_own_response():
     assert all(headers[f"X-Thread-{n}"] == str(n) for n in range(workers))
 
 
-# AC-002-8: a client's unmocked request fails its test
+# A client's unmocked request fails its test
 
 
 @pytest.mark.parametrize("build", [SampleClient, AsyncSampleClient], ids=["Client", "AsyncClient"])
@@ -425,7 +425,7 @@ def test_the_constructor_passes_timeout_to_the_request_hook_unchanged(
 
     monkeypatch.setattr(_request, "construct", record)
 
-    clients = [cls(), cls(timeout=None), cls(timeout=5)]  # pyright: ignore[reportArgumentType] -- None reaches the hook, which refuses it (R-27)
+    clients = [cls(), cls(timeout=None), cls(timeout=5)]  # pyright: ignore[reportArgumentType] -- None reaches the hook, which refuses it
 
     assert [state for state, _ in received] == [client._state for client in clients]
     timeouts = [timeout for _, timeout in received]
@@ -534,7 +534,7 @@ def test_both_constructors_take_the_same_parameters():
     assert "timeout: float = <default>," in str(inspect.signature(Client))
 
 
-# Closing (D-5)
+# Closing
 
 
 def test_close_closes_an_own_httpx2_client_and_leaves_a_caller_built_one_open():

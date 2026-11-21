@@ -1,4 +1,4 @@
-"""The whole-surface test (ST-005): every public callable against the convention, and parity.
+"""The whole-surface test: every public callable against the convention, and parity.
 
 ``test_public_surface`` reads the package's exports and the two clients when it runs, so a
 method, model or exception an area adds later is checked with no edit here. The other tests
@@ -45,7 +45,7 @@ def exported_package_classes() -> list[type]:
     return [value for value in exported if isinstance(value, type) and package_owned(value)]
 
 
-# AC-005-1, AC-005-2d, AC-005-3: the package passes
+# The package passes
 
 
 def test_public_surface():
@@ -81,7 +81,7 @@ def test_package_owned_is_the_package_and_its_modules():
     assert not package_owned(SampleOrder)
 
 
-# AC-005-1b: a contribution breaking a Checked rule, named on each client
+# A contribution breaking a Checked rule, named on each client
 
 
 def test_a_method_breaking_a2_is_named_on_each_client():
@@ -120,7 +120,7 @@ def test_an_exported_class_whose_classmethod_breaks_a2_is_named():
     )
 
 
-# AC-005-4: private names and members from outside the package are not handed over
+# Private names and members from outside the package are not handed over
 
 
 def test_private_methods_are_not_handed_to_the_checker(monkeypatch: pytest.MonkeyPatch):
@@ -153,7 +153,7 @@ def test_samples_whose_only_breaks_are_unchecked_members_pass():
     assert_parity(client, async_client)
 
 
-# AC-005-2: a method on one client only, named with the client lacking it
+# A method on one client only, named with the client lacking it
 
 
 def test_a_method_on_one_client_only_is_named_with_the_client_lacking_it():
@@ -169,7 +169,7 @@ def test_a_method_on_one_client_only_is_named_with_the_client_lacking_it():
     )
 
 
-# AC-005-2b: one parameter differing, named with its method
+# One parameter differing, named with its method
 
 
 @pytest.mark.parametrize(
@@ -216,7 +216,7 @@ def test_a_differing_parameter_is_named_with_its_method(
     assert str(failure.value) == f"Client and AsyncClient differ:\n{difference}"
 
 
-# AC-005-2c: coroutine-ness, named with the method
+# Coroutine-ness, named with the method
 
 
 @pytest.mark.parametrize(
@@ -243,7 +243,7 @@ def test_wrong_coroutine_ness_is_named_with_the_method(pair: surface_samples.Pai
     assert str(failure.value) == f"Client and AsyncClient differ:\n{difference}"
 
 
-# AC-005-2d: the constructors may differ only in http_client's type
+# The constructors may differ only in http_client's type
 
 
 def test_constructors_differing_in_another_parameters_type_fail():

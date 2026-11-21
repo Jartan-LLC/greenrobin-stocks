@@ -1,6 +1,6 @@
-"""The streaming slot (CAP-019): streaming (a Could: the slot stays empty if it never runs).
+"""The streaming slot: streaming quote updates.
 
-CAP-019 adds to ``Client``, ``AsyncClient`` and the package exports from this package
+This slot adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. Created empty, it fills the five names every slot has, which the composition
 (``_clients.py``) and the package root read the same way in each slot:
 

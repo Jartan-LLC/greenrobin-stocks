@@ -2,7 +2,7 @@
 
 Each pair of mixins contributes the way an area's slot does, and ``compose`` joins it into
 test-side ``Client`` and ``AsyncClient`` classes deriving from the shipped ones, through the
-member check the package runs (PD-5). The exported-class samples stand for a slot's models
+member check the package runs. The exported-class samples stand for a slot's models
 and exceptions. No sample method is ever called.
 """
 

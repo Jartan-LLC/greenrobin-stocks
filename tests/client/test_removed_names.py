@@ -30,7 +30,7 @@ def assert_points_to_client(error: BaseException, name: str) -> None:
     assert "docs/migrating.md" in message
 
 
-# AC-002-1, AC-002-1b, AC-002-1c: each removed name raises, both forms, caught by the base
+# Each removed name raises, both forms, caught by the base
 
 
 @pytest.mark.parametrize("name", sorted(REMOVED_NAMES))
@@ -49,7 +49,7 @@ def test_a_removed_name_raises_on_from_import(name: str):
     assert_points_to_client(raised.value, name)
 
 
-# AC-002-1d: a name never listed raises Python's ordinary errors
+# A name never listed raises Python's ordinary errors
 
 
 def test_a_never_listed_name_raises_the_ordinary_attribute_error():
@@ -72,7 +72,7 @@ def test_a_never_listed_name_raises_the_ordinary_import_error():
     assert "Client" not in str(raised.value)
 
 
-# AC-002-2, AC-002-2b: what the root exports
+# What the root exports
 
 
 def test_all_starts_with_the_clients_and_exceptions_and_holds_no_removed_name():
@@ -99,7 +99,7 @@ def test_star_import_binds_only_the_exports():
     assert set(namespace) == {*greenrobin_stocks.__all__, "__builtins__"}
 
 
-# AC-002-3 and the export check: no function, no duplicate, no removed name, no unbound name
+# The export check: no function, no duplicate, no removed name, no unbound name
 
 
 class Sample:
@@ -136,7 +136,7 @@ def test_the_export_check_refuses_an_unbound_name():
         check_exports([("sample", {}, ["Missing"])])
 
 
-# AC-002-4: the root loads no interim module and exposes no interim session or flag
+# The root loads no interim module and exposes no interim session or flag
 
 ROOT_PROBE = """
 import json, sys
