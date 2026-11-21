@@ -1,7 +1,8 @@
 """Stage 5 of stock placement: one request body per order kind, from a checked order and the reads.
 
-Every function here is pure. A caller number is sent as the numeric-input rule writes the
-checked value, never rounded. A number the library computes is put on its increment by
+Nothing here sends a request. ``build_body`` is not pure: it draws a random ``ref_id`` and
+writes ``bid_ask_timestamp`` in the host's local zone. A caller number is sent as the
+numeric-input rule writes the checked value, never rounded. A number the library computes is put on its increment by
 ``increments``: the market-buy collar is the ask rounded up; a trailing sell's stop is
 rounded up and a trailing buy's down, toward the market, and a trailing buy's limit is its
 stop times 1.05 rounded up; the informational ``ask_price`` and ``bid_price`` are rounded to
