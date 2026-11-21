@@ -103,8 +103,9 @@ def build_body(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:
 
     Raises:
         IncompleteResponseError: The quote lacks a price the order needs.
-        ValueError: The quote price a by-dollar order is sized at is zero or negative, or a
-            trailing sell's stop price would be at or below zero.
+        ValueError: The quote price a by-dollar order is sized at, or a market buy's collar
+            is set from, is zero or negative, or a trailing sell's stop price would be at or
+            below zero.
     """
     body: dict[str, JSONValue] = {
         "account": reads.account_url,
@@ -147,6 +148,11 @@ def _quantity(spec: OrderSpec, price: Decimal) -> str:
     if spec.amount_in_dollars is None:
         msg = "an order spec holds neither a quantity nor an amount"
         raise ValueError(msg)
+    return plain_decimal(dollar_quantity(spec.amount_in_dollars, _usable(spec, price)))
+
+
+def _usable(spec: OrderSpec, price: Decimal) -> Decimal:
+    """Return the quote price an order is computed from, refusing one not above zero."""
     if not price > 0:
         field = "ask_price" if spec.side == "buy" else "bid_price"
         msg = (
@@ -154,7 +160,7 @@ def _quantity(spec: OrderSpec, price: Decimal) -> str:
             f"is {plain_decimal(price)}"
         )
         raise ValueError(msg)
-    return plain_decimal(dollar_quantity(spec.amount_in_dollars, price))
+    return price
 
 
 def _kind_fields(spec: OrderSpec, ask: Decimal, tick: Decimal | None) -> dict[str, JSONValue]:
@@ -163,7 +169,7 @@ def _kind_fields(spec: OrderSpec, ask: Decimal, tick: Decimal | None) -> dict[st
     if spec.kind == "market":
         if spec.side == "sell":
             return {"type": "market", "trigger": "immediate"}
-        collar = plain_decimal(shape_price(ask, "up", tick=tick))
+        collar = plain_decimal(shape_price(_usable(spec, ask), "up", tick=tick))
         return {
             "type": "limit",
             "trigger": "immediate",

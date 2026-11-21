@@ -292,6 +292,25 @@ def test_a_zero_or_negative_quote_price_is_refused_after_the_quote_with_no_post(
     assert posts(http) == []
 
 
+@pytest.mark.parametrize("name", ["order_buy_market", "order_buy_fractional_by_quantity", "order"])
+@pytest.mark.parametrize("price", ["0.00", "-1"])
+def test_a_market_buy_against_a_zero_or_negative_ask_is_refused_with_no_post(
+    client: Client, http: HttpMock, name: str, price: str
+):
+    answer_listing(http)
+    answer_instrument(http)
+    answer_quote(http, ask=price)
+
+    with pytest.raises(ValueError, match=r"^no usable quote price") as raised:
+        place(client, name)
+
+    assert str(raised.value) == (
+        f"no usable quote price was returned: ask_price for {SYMBOL!r} is {price}"
+    )
+    assert requests(http) == [LISTING_REQUEST, instrument_request(), quote_request()]
+    assert posts(http) == []
+
+
 @pytest.mark.parametrize(
     ("name", "field"),
     [
