@@ -92,13 +92,15 @@ def test_no_string_literal_version_fails(tmp_path: Path, init: str, ref_type: st
         pytest.param((), id="none"),
         pytest.param(("tag",), id="one"),
         pytest.param(("tag", "v4.0.0", "extra"), id="three"),
+        pytest.param(("", "v4.0.0"), id="empty ref type"),
+        pytest.param(("Tag", "v4.0.0"), id="other ref type"),
     ],
 )
-def test_wrong_argument_count_prints_usage(tmp_path: Path, args: tuple[str, ...]) -> None:
+def test_bad_arguments_print_usage(tmp_path: Path, args: tuple[str, ...]) -> None:
     result = run(tmp_path, *args, init=declares("4.0.0"))
     assert result.returncode == 2
     assert result.stdout == ""
-    assert result.stderr == "usage: declared_version.py REF_TYPE REF_NAME\n"
+    assert result.stderr == "usage: declared_version.py tag|branch REF_NAME\n"
 
 
 def test_the_script_parses_for_python_3_11() -> None:

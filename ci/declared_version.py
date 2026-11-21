@@ -49,13 +49,15 @@ def main(argv: list[str]) -> int:
 
     Returns:
         The exit status: 0; 1 when there is no string-literal ``__version__``
-        or a tag isn't ``v`` and that version; 2 for bad arguments.
+        or a tag isn't ``v`` and that version; 2 for bad arguments, a ref type
+        other than ``tag`` or ``branch`` included, so an unknown one never skips
+        the tag check.
     """
     match argv:
-        case [ref_type, ref_name]:
+        case ["tag" | "branch" as ref_type, ref_name]:
             pass
         case _:
-            sys.stderr.write("usage: declared_version.py REF_TYPE REF_NAME\n")
+            sys.stderr.write("usage: declared_version.py tag|branch REF_NAME\n")
             return 2
     init = INIT.as_posix()
     version = declared_version(INIT.read_text(encoding="utf-8"))
