@@ -29,7 +29,7 @@ OPTION_COLUMNS = (
     "price",
     "processed_quantity",
 )
-CRYPTO_COLUMNS = STOCK_COLUMNS
+CRYPTO_COLUMNS = ("symbol", "date", "order_type", "side", "fees", "quantity", "average_price")
 
 # The fees cell of a crypto order whose payload has no fees key, as 3.4.16 writes it.
 MISSING_CRYPTO_FEES = "0.0"
@@ -48,14 +48,6 @@ def _is_unset(value: object) -> bool:
     return value is None or value == ""
 
 
-def is_written_stock(order: StockOrder) -> bool:
-    """Whether the stock export writes ``order``: filled and not cancellable, or cancelled with fills."""
-    state = order.raw.get("state")
-    if state == "cancelled":
-        return bool(order.executions)
-    return state == "filled" and _is_unset(order.raw.get("cancel"))
-
-
 def is_written_option(order: OptionOrder) -> bool:
     """Whether the option export writes ``order``: its state is ``filled``."""
     return order.raw.get("state") == "filled"
@@ -66,31 +58,30 @@ def is_written_crypto(order: CryptoOrder) -> bool:
     return order.raw.get("state") == "filled" and _is_unset(order.raw.get("cancel_url"))
 
 
-def stock_rows(order: StockOrder, symbol: str) -> list[list[str]]:
-    """Return a written stock order's rows: one per fill when cancelled, else one.
+def stock_rows(order: StockOrder) -> list[list[str]]:
+    """Return a stock order's rows, each but its symbol cell; ``[]`` when it isn't written.
 
-    A fill's row takes its own ``timestamp``, ``quantity`` and ``price``, and the order's
-    ``type``, ``side`` and ``fees``.
+    A ``filled`` order with no ``cancel`` is written as one row. A ``cancelled`` order is
+    written as one row per fill, which takes the fill's own ``timestamp``, ``quantity`` and
+    ``price``, and the order's ``type``, ``side`` and ``fees``; with no fill it isn't written.
+    No other order is written.
     """
     raw = order.raw
-    if raw.get("state") == "cancelled":
+    state = raw.get("state")
+    if state == "cancelled":
         return [
             [
-                symbol,
                 cell(execution.raw.get("timestamp")),
                 *_cells(raw, "type", "side", "fees"),
                 *_cells(execution.raw, "quantity", "price"),
             ]
             for execution in order.executions or []
         ]
-    return [
-        [
-            symbol,
-            *_cells(
-                raw, "last_transaction_at", "type", "side", "fees", "quantity", "average_price"
-            ),
+    if state == "filled" and _is_unset(raw.get("cancel")):
+        return [
+            _cells(raw, "last_transaction_at", "type", "side", "fees", "quantity", "average_price")
         ]
-    ]
+    return []
 
 
 def option_rows(order: OptionOrder) -> list[list[str]]:

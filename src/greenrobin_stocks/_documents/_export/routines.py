@@ -21,7 +21,6 @@ from greenrobin_stocks._documents._export.rows import (
     crypto_row,
     is_written_crypto,
     is_written_option,
-    is_written_stock,
     option_rows,
     stock_rows,
 )
@@ -54,12 +53,12 @@ def stock_export(
     name = csv_name("stock", check_file_name(file_name), state.clock.now())
     account = _check_account_number(account_number)
     orders = yield from list_stock_orders(state, account_number=account)
-    written = [order for order in orders if is_written_stock(order)]
-    symbols = yield from _stock_symbols(state, written)
+    written = [(order, rows) for order in orders if (rows := stock_rows(order))]
+    symbols = yield from _stock_symbols(state, [order for order, _ in written])
     rows = [
-        row
-        for order, symbol in zip(written, symbols, strict=True)
-        for row in stock_rows(order, symbol)
+        [symbol, *row]
+        for (_, order_rows), symbol in zip(written, symbols, strict=True)
+        for row in order_rows
     ]
     return (yield from blocking(csv_saver(directory, name, STOCK_COLUMNS, rows)))
 
