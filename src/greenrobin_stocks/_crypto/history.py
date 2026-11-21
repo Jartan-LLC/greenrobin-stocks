@@ -8,8 +8,8 @@ Robinhood left it out or sent ``null``; whether ``fees`` was absent or ``null`` 
 ``"fees" in order.raw``.
 
 An order is open when its ``cancel_url`` is set, whatever its ``state``; the URL is only
-read, never requested. No routine reads the crypto account, catches a request's or a
-model's exception, logs, retries or remembers an answer.
+read, never requested. No routine reads the crypto account, logs, retries or remembers an
+answer, and only cancel-all catches an exception: a failed cancel's, so it can try the rest.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
@@ -17,7 +17,13 @@ from greenrobin_stocks._crypto.models import CryptoOrder
 from greenrobin_stocks._crypto.placement import ORDERS_URL
 from greenrobin_stocks._crypto.reads import is_path_segment
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import UnexpectedResponseError, paginate, request
+from greenrobin_stocks._request import (
+    CancelAllError,
+    RequestFailedError,
+    UnexpectedResponseError,
+    paginate,
+    request,
+)
 
 
 def order_url(order_id: str) -> str:
@@ -88,15 +94,34 @@ def cancel_order(state: ClientState, order_id: object) -> Routine[CryptoOrder | 
 
 
 def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
-    """Cancel every open order by its id, in order; the first failure stops the rest.
+    """Cancel every open order by its id, in order, each once, whatever the others' outcome.
 
-    Every open order's id is checked before the first POST.
+    Every open order's id is checked before the first POST. A cancel's answer is not read,
+    so only a failed request counts as a failed cancel.
 
     Returns:
-        The open orders, as read before cancelling.
+        The open orders, as read before cancelling, when every cancel succeeded.
+
+    Raises:
+        CancelAllError: At least one cancel raised a ``RequestFailedError``; it is raised
+            after the last cancel, chained to the first failure.
     """
     orders = yield from read_open_orders(state)
     ids = [open_order_id(order) for order in orders]
+    cancelled: list[str] = []
+    failed: list[str] = []
+    first_failure: RequestFailedError | None = None
     for order_id in ids:
-        yield from cancel_order(state, order_id)
+        try:
+            yield from request(state, "POST", order_cancel_url(order_id))
+        except RequestFailedError as error:
+            failed.append(order_id)
+            if first_failure is None:
+                first_failure = error
+        else:
+            cancelled.append(order_id)
+    if first_failure is not None:
+        raise CancelAllError(
+            cancelled_ids=cancelled, failed_ids=failed, first_failure=first_failure
+        )
     return orders

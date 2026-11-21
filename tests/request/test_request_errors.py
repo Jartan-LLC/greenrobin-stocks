@@ -8,6 +8,7 @@ from collections.abc import Callable
 import pytest
 
 from greenrobin_stocks import (
+    CancelAllError,
     ConnectionFailedError,
     GreenrobinStocksError,
     RequestFailedError,
@@ -138,6 +139,11 @@ COPIES: dict[str, Callable[[RequestFailedError], object]] = {
             for cls in PHRASES
         ),
         RetryLaterError(method="GET", url=URL, status=429, body=REFUSAL, retry_after=2.5),
+        CancelAllError(
+            cancelled_ids=["a"],
+            failed_ids=["b"],
+            first_failure=RequestRefusedError(method="POST", url=URL, status=400, body=REFUSAL),
+        ),
     ],
     ids=lambda exc: type(exc).__name__,
 )
@@ -203,3 +209,54 @@ def test_retry_later_documents_the_retry_limits_from_the_constants():
     assert f"it waits {BACKOFF_TEXT} seconds in turn" in doc
     assert "retry_after:" in (inspect.getdoc(RetryLaterError) or "")
     assert "{" not in doc
+
+
+# CancelAllError: a request failure built from the first failed cancel, naming both lists
+
+
+def first_failure() -> RequestRefusedError:
+    return RequestRefusedError(method="post", url=ACCOUNT_URL, status=400, body=REFUSAL)
+
+
+def test_cancel_all_is_a_request_failure_of_no_single_kind():
+    exc = CancelAllError(cancelled_ids=[], failed_ids=["b"], first_failure=first_failure())
+
+    for caught in (CancelAllError, RequestFailedError, GreenrobinStocksError):
+        with pytest.raises(caught):
+            raise exc
+    assert [kind for kind in KINDS if isinstance(exc, kind)] == []
+
+
+def test_cancel_all_takes_keywords_only():
+    parameters = inspect.signature(CancelAllError).parameters
+
+    assert list(parameters) == ["cancelled_ids", "failed_ids", "first_failure"]
+    assert {p.kind for p in parameters.values()} == {inspect.Parameter.KEYWORD_ONLY}
+
+
+def test_cancel_all_holds_the_ids_and_the_first_failures_request_chained_as_cause():
+    cause = first_failure()
+    exc = CancelAllError(cancelled_ids=["a", "c"], failed_ids=["b"], first_failure=cause)
+
+    assert (exc.cancelled_ids, exc.failed_ids) == (("a", "c"), ("b",))
+    assert (exc.method, exc.url, exc.status, exc.body) == (
+        "POST",
+        REDACTED_ACCOUNT_URL,
+        400,
+        REFUSAL,
+    )
+    assert exc.__cause__ is cause
+    assert exc.__suppress_context__
+
+
+def test_cancel_all_message_counts_the_failures_and_names_no_id_or_body():
+    exc = CancelAllError(
+        cancelled_ids=["id-cancelled"], failed_ids=["id-failed"], first_failure=first_failure()
+    )
+
+    assert str(exc) == (
+        f"Cancel-all failed: POST {REDACTED_ACCOUNT_URL}, status 400: "
+        "1 of 2 cancels failed, the first with RequestRefusedError"
+    )
+    assert exc.args == (str(exc),)
+    assert_no_secret(exc, "id-cancelled", "id-failed", "buying power", QUERY_VALUE)

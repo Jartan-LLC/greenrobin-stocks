@@ -1,4 +1,4 @@
-"""What the request path adds to the public surface: the exported exceptions, nothing else."""
+"""What the request path adds to the public surface: its exported exceptions, nothing else."""
 
 import importlib.util
 import inspect
@@ -22,6 +22,7 @@ EXCEPTIONS = (
     "RequestTimeoutError",
     "ConnectionFailedError",
     "RetryLaterError",
+    "CancelAllError",
 )
 REQUEST_SOURCES = sorted((ROOT / "src" / "greenrobin_stocks" / "_request").rglob("*.py"))
 

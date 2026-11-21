@@ -1,5 +1,6 @@
 """The exceptions a request to Robinhood raises when it fails."""
 
+from collections.abc import Sequence
 from typing import ClassVar
 
 from greenrobin_stocks._core import GreenrobinStocksError
@@ -10,11 +11,12 @@ from greenrobin_stocks._request.settings import BACKOFF_TEXT, MAX_RETRIES, MAX_R
 class RequestFailedError(GreenrobinStocksError):
     """A request to Robinhood failed; catch it to handle every kind of request failure.
 
-    Each failure raises one of its kinds: ``RequestRefusedError``,
-    ``UnexpectedResponseError``, ``RequestTimeoutError`` or ``ConnectionFailedError``. The
-    message names the kind, the method, the redacted URL, the status when Robinhood
-    answered, and a short reason. It never holds the response body, a header value or a
-    query value, so it is safe to log; read the body from ``body``.
+    A failed request raises one of its kinds: ``RequestRefusedError``,
+    ``UnexpectedResponseError``, ``RequestTimeoutError`` or ``ConnectionFailedError``; a
+    cancel-all with a failed cancel raises ``CancelAllError``. The message names the kind,
+    the method, the redacted URL, the status when Robinhood answered, and a short reason.
+    It never holds the response body, a header value or a query value, so it is safe to
+    log; read the body from ``body``.
 
     Attributes:
         method: The request's method, upper-case, such as ``"GET"``.
@@ -202,3 +204,52 @@ RetryLaterError.__doc__ = (RetryLaterError.__doc__ or "").format(
     max_wait=f"{MAX_RETRY_WAIT:g}",
     backoff=BACKOFF_TEXT,
 )
+
+
+class CancelAllError(RequestFailedError):
+    """A cancel-all tried every open order it read, and at least one cancel failed.
+
+    Each cancel was sent once, whether or not an earlier one failed; none is resent. The
+    first failed cancel is the ``__cause__``, and ``method``, ``url``, ``status`` and
+    ``body`` are its own. A cancel that timed out or got an answer the call can't read may
+    still have gone through: read the open orders to see what is left. The message names
+    the first failed cancel and how many failed, never an order id.
+
+    Attributes:
+        cancelled_ids: The ids of the orders whose cancel Robinhood accepted, in the order
+            sent.
+        failed_ids: The ids of the orders whose cancel raised a ``RequestFailedError``, in
+            the order sent.
+    """
+
+    _phrase: ClassVar[str] = "Cancel-all failed"
+
+    def __init__(
+        self,
+        *,
+        cancelled_ids: Sequence[str],
+        failed_ids: Sequence[str],
+        first_failure: RequestFailedError,
+    ) -> None:
+        """Build the exception from the cancels' outcomes, chained to the first failure.
+
+        Args:
+            cancelled_ids: The ids whose cancel succeeded, in the order sent.
+            failed_ids: The ids whose cancel failed, in the order sent.
+            first_failure: The exception the first failed cancel raised; it becomes
+                ``__cause__``, and its method, URL, status and body become this one's.
+        """
+        self.cancelled_ids = tuple(cancelled_ids)
+        self.failed_ids = tuple(failed_ids)
+        total = len(self.cancelled_ids) + len(self.failed_ids)
+        super().__init__(
+            method=first_failure.method,
+            url=first_failure.url,
+            status=first_failure.status,
+            body=first_failure.body,
+            detail=(
+                f"{len(self.failed_ids)} of {total} cancels failed, "
+                f"the first with {type(first_failure).__name__}"
+            ),
+        )
+        self.__cause__ = first_failure

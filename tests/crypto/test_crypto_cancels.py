@@ -2,8 +2,9 @@
 
 A cancel returns ``None`` for an empty answer and the order Robinhood sends back otherwise;
 every failure raises after exactly one POST. Cancel-all reads the open orders, checks every
-id, then cancels each by its id, in order, and stops at the first failed cancel. Nothing is
-logged in place of raising, and every request is answered by the suite mock.
+id, then cancels each by its id, in order, once, and after a failed cancel still tries the
+rest, then raises ``CancelAllError``. Nothing is logged in place of raising, and every
+request is answered by the suite mock.
 """
 
 from typing import Any
@@ -12,6 +13,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import (
+    CancelAllError,
     Client,
     ConnectionFailedError,
     CryptoOrder,
@@ -206,45 +208,124 @@ def test_cancel_all_with_no_open_order_sends_no_post(
     assert sent_requests(http) == [("GET", ORDERS_URL)]
 
 
-# The first failed cancel raises and stops the rest
+# A failed cancel doesn't stop the rest; CancelAllError names both lists
+
+
+THREE_OPEN = page(open_order(ORDER_ID_A), open_order(ORDER_ID_B), open_order(ORDER_ID_C))
 
 
 @pytest.mark.parametrize(
-    ("reply", "error"),
+    ("reply", "kind"),
     [
         pytest.param({"status": 400, "json": REFUSAL}, RequestRefusedError, id="400"),
         pytest.param({"status": 500, "json": REFUSAL}, RequestRefusedError, id="500"),
+        pytest.param({"body": "<html>"}, UnexpectedResponseError, id="not-json"),
         pytest.param(
             {"body": httpx2.ReadTimeout("synthetic timeout")}, RequestTimeoutError, id="timeout"
         ),
+        pytest.param(
+            {"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError, id="connect"
+        ),
     ],
 )
-def test_cancel_all_stops_at_the_first_failed_cancel(
+def test_cancel_all_tries_every_order_after_a_failed_cancel(
     client: Client,
     http: HttpMock,
     caplog: pytest.LogCaptureFixture,
     reply: dict[str, Any],
-    error: type[Exception],
+    kind: type[Exception],
 ):
     watch_logs(caplog)
-    http.get(
-        ORDERS_URL,
-        query={},
-        json=page(open_order(ORDER_ID_A), open_order(ORDER_ID_B), open_order(ORDER_ID_C)),
-    )
+    http.get(ORDERS_URL, query={}, json=THREE_OPEN)
     http.post(order_cancel_url(ORDER_ID_A), json={})
     http.post(order_cancel_url(ORDER_ID_B), **reply)
     http.post(order_cancel_url(ORDER_ID_C), json={})
 
-    with pytest.raises(error) as caught:
+    with pytest.raises(CancelAllError) as caught:
         client.cancel_all_crypto_orders()
 
-    if "status" in reply:
-        assert isinstance(caught.value, RequestRefusedError)
-        assert (caught.value.status, caught.value.body) == (reply["status"], REFUSAL)
-    assert posts(http) == [order_cancel_url(ORDER_ID_A), order_cancel_url(ORDER_ID_B)]
-    assert count(http, "POST", order_cancel_url(ORDER_ID_C)) == 0
+    error = caught.value
+    assert (error.cancelled_ids, error.failed_ids) == ((ORDER_ID_A, ORDER_ID_C), (ORDER_ID_B,))
+    assert type(error.__cause__) is kind
+    assert error.__suppress_context__
+    assert posts(http) == [
+        order_cancel_url(ORDER_ID_A),
+        order_cancel_url(ORDER_ID_B),
+        order_cancel_url(ORDER_ID_C),
+    ]
     assert_not_logged_instead(caplog)
+
+
+def test_an_order_filled_between_the_read_and_its_cancel_is_named_failed(
+    client: Client, http: HttpMock
+):
+    # Robinhood refuses the cancel of an order that filled after the history was read.
+    http.get(ORDERS_URL, query={}, json=THREE_OPEN)
+    http.post(order_cancel_url(ORDER_ID_A), status=400, json=REFUSAL)
+    http.post(order_cancel_url(ORDER_ID_B), json={})
+    http.post(order_cancel_url(ORDER_ID_C))
+
+    with pytest.raises(CancelAllError) as caught:
+        client.cancel_all_crypto_orders()
+
+    error = caught.value
+    assert (error.cancelled_ids, error.failed_ids) == ((ORDER_ID_B, ORDER_ID_C), (ORDER_ID_A,))
+    assert (error.method, error.url, error.status, error.body) == (
+        "POST",
+        REDACTED_CANCEL_URL,
+        400,
+        REFUSAL,
+    )
+    assert str(error) == (
+        f"Cancel-all failed: POST {REDACTED_CANCEL_URL}, status 400: "
+        "1 of 3 cancels failed, the first with RequestRefusedError"
+    )
+    for order_id in (ORDER_ID_A, ORDER_ID_B, ORDER_ID_C):
+        assert order_id not in str(error)
+    assert not isinstance(error, RequestRefusedError)
+
+
+def test_the_first_of_several_failed_cancels_is_the_cause(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, query={}, json=THREE_OPEN)
+    http.post(order_cancel_url(ORDER_ID_A), body=httpx2.ReadTimeout("synthetic timeout"))
+    http.post(order_cancel_url(ORDER_ID_B), status=400, json=REFUSAL)
+    http.post(order_cancel_url(ORDER_ID_C), json={})
+
+    with pytest.raises(CancelAllError) as caught:
+        client.cancel_all_crypto_orders()
+
+    error = caught.value
+    assert (error.cancelled_ids, error.failed_ids) == ((ORDER_ID_C,), (ORDER_ID_A, ORDER_ID_B))
+    assert type(error.__cause__) is RequestTimeoutError
+    assert (error.status, error.body) == (None, None)
+    assert str(error).endswith("2 of 3 cancels failed, the first with RequestTimeoutError")
+    for order_id in (ORDER_ID_A, ORDER_ID_B, ORDER_ID_C):
+        assert count(http, "POST", order_cancel_url(order_id)) == 1
+
+
+def test_cancel_all_with_every_cancel_failed_names_none_cancelled(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, query={}, json=page(open_order(ORDER_ID_A), open_order(ORDER_ID_B)))
+    http.post(order_cancel_url(ORDER_ID_A), status=400, json=REFUSAL)
+    http.post(order_cancel_url(ORDER_ID_B), status=400, json=REFUSAL)
+
+    with pytest.raises(CancelAllError) as caught:
+        client.cancel_all_crypto_orders()
+
+    assert (caught.value.cancelled_ids, caught.value.failed_ids) == ((), (ORDER_ID_A, ORDER_ID_B))
+
+
+# A cancel's answer isn't read: an answer no order model reads is still a cancel
+
+
+def test_cancel_all_does_not_read_a_cancels_answer(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, query={}, json=page(open_order(ORDER_ID_A), open_order(ORDER_ID_B)))
+    http.post(order_cancel_url(ORDER_ID_A), json=[])
+    http.post(order_cancel_url(ORDER_ID_B), json={"state": ["not", "a", "state"]})
+
+    cancelled = client.cancel_all_crypto_orders()
+
+    assert [order.id for order in cancelled] == [ORDER_ID_A, ORDER_ID_B]
+    assert len(posts(http)) == 2
 
 
 # A failing history page sends no POST
