@@ -196,7 +196,7 @@ class _Skip(Exception):  # noqa: N818 -- a refusal by the tool, caught in the ru
         self.reason = reason
 
 
-class _Declined(Exception):  # noqa: N818 -- the owner's decline, caught in the run
+class _StepDeclined(Exception):  # noqa: N818 -- the owner's decline, caught in the run
     pass
 
 
@@ -339,7 +339,7 @@ class _Run:
             outcome = runner(step)
         except _Skip as skip:
             outcome = skipped(skip.reason)
-        except _Declined:
+        except _StepDeclined:
             outcome = DECLINED
         except _SectionEnd:
             return False
@@ -525,7 +525,7 @@ class _Run:
             with self._gate.armed(screen):
                 answer = place()
         except Declined:
-            raise _Declined from None
+            raise _StepDeclined from None
         except FullLoginRequiredError:
             raise
         except RequestRefusedError as exc:
@@ -691,14 +691,15 @@ class _Run:
     def _trailing_stop_sell(self, step: Step) -> str:
         symbol = self._held_symbol()
         self._stock_quote(symbol)
-        refusal = trail_far_enough(TRAIL_PERCENT)
+        trail = TRAIL_PERCENT
+        refusal = trail_far_enough(trail)
         if refusal is not None:
             raise _Skip(refusal)
         return self._rest(
             step,
             None,
             lambda: self._client.order_sell_trailing_stop(
-                symbol, 1, TRAIL_PERCENT, trail_type="percentage", account_number=self._number
+                symbol, 1, trail, trail_type="percentage", account_number=self._number
             ),
             self._stock_orders,
         )
