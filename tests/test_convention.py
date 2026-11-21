@@ -7,6 +7,7 @@ breaks a rule on purpose carries line-scoped suppressions for the lint it trips.
 import functools
 import re
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -147,7 +148,181 @@ def test_pair_ids_match_rule_table():
 
     assert len(ids) == len(set(ids))
     assert all(re.fullmatch(r"[NAR]-\d+", rule_id) for rule_id in ids)
-    assert set(PAIRS) == set(ids)
+    assert list(PAIRS) == ids
+
+
+CONVENTION_PAGE = Path(__file__).parent.parent / "docs" / "api-convention.md"
+RULE_HEADING = re.compile(r"([NAR]-\d+) (.+)")
+MARK = re.compile(r"\*\*Mark:\*\* (?:Review|Checked — constrains (.+))")
+
+
+def _checked_rules_on_page() -> list[tuple[str, str, tuple[str, ...]]]:
+    """(ID, title, parts) of every rule the page marks Checked, in page order."""
+    checked: list[tuple[str, str, tuple[str, ...]]] = []
+    for section in CONVENTION_PAGE.read_text(encoding="utf-8").split("\n### ")[1:]:
+        heading, _, body = section.partition("\n")
+        rule = RULE_HEADING.fullmatch(heading)
+        if rule is None:
+            continue
+        marks = [line for line in body.splitlines() if line.startswith("**Mark")]
+        assert len(marks) == 1, f"{heading}: expected one Mark line, found {marks}"
+        mark = MARK.fullmatch(marks[0])
+        assert mark is not None, f"{heading}: unreadable Mark line {marks[0]!r}"
+        if mark[1] is not None:
+            checked.append((rule[1], rule[2], tuple(mark[1].split(", "))))
+    return checked
+
+
+def test_rule_table_matches_page():
+    assert [(rule.id, rule.title, rule.parts) for rule in _RULES] == _checked_rules_on_page()
+
+
+# Failure branches beyond the pairs' samples
+
+
+def get_quote_by_position(symbol: str, /) -> int:
+    raise NotImplementedError
+
+
+def get_quotes_of(*symbols: str) -> list[int]:
+    raise NotImplementedError
+
+
+class Session:
+    def login(self, /, token: str | None = None) -> bool:
+        raise NotImplementedError
+
+
+class Builders:
+    class Client:
+        def __init__(self, /, timeout: float) -> None:
+            self.timeout = timeout
+
+    class AsyncClient:
+        def __init__(self, /, **settings: object) -> None:
+            self.settings = settings
+
+
+def order_sell_market(symbol: str, quantity: int, account_number: str | None = None) -> int:
+    raise NotImplementedError
+
+
+def order_sell_limit(
+    symbol: str, quantity: int, limit_price: float, *, account_number: str = ""
+) -> int:
+    raise NotImplementedError
+
+
+def get_news(symbol: str):
+    raise NotImplementedError
+
+
+def get_events(symbol: str) -> list[Any]:
+    raise NotImplementedError
+
+
+def get_watcher(symbol: str) -> Callable[[Any], int]:
+    raise NotImplementedError
+
+
+def getQuoteInfo(symbol: str, info: str = "") -> Any:  # noqa: N802
+    raise NotImplementedError
+
+
+@pytest.mark.parametrize(
+    ("sample", "expected"),
+    [
+        pytest.param(
+            get_quote_by_position,
+            [("A-2", "parameter 'symbol'", "is positional-only")],
+            id="A-2-positional-only",
+        ),
+        pytest.param(
+            get_quotes_of, [("A-2", "parameter 'symbols'", "is a *args parameter")], id="A-2-args"
+        ),
+        pytest.param(
+            Session.login,
+            [("A-2", "parameter 'token'", "has a default but is not keyword-only")],
+            id="A-2-login-exemption-is-username-and-password-only",
+        ),
+        pytest.param(
+            Builders.Client.__init__,
+            [
+                ("A-3", "parameter 'timeout'", "is not keyword-only"),
+                ("A-3", "parameter 'timeout'", "has no default"),
+            ],
+            id="A-3-positional-without-default",
+        ),
+        pytest.param(
+            Builders.AsyncClient.__init__,
+            [
+                ("A-3", "parameter 'settings'", "is not keyword-only"),
+                ("A-3", "parameter 'settings'", "has no default"),
+            ],
+            id="A-3-kwargs",
+        ),
+        pytest.param(
+            order_sell_market,
+            [
+                ("A-2", "parameter 'account_number'", "has a default but is not keyword-only"),
+                ("A-4", "parameter 'account_number'", "is not keyword-only"),
+            ],
+            id="A-4-positional",
+        ),
+        pytest.param(
+            order_sell_limit,
+            [("A-4", "parameter 'account_number'", "does not default to None")],
+            id="A-4-default-not-none",
+        ),
+        pytest.param(get_news, [("R-2", "return annotation", "is missing")], id="R-2-missing"),
+        pytest.param(
+            get_events, [("R-2", "return annotation", "mentions typing.Any")], id="R-2-nested-any"
+        ),
+        pytest.param(
+            get_watcher,
+            [("R-2", "return annotation", "mentions typing.Any")],
+            id="R-2-any-in-callable-parameters",
+        ),
+        pytest.param(
+            getQuoteInfo,
+            [
+                ("N-1", "method name", "'getQuoteInfo' is not snake_case"),
+                ("A-2", "parameter 'info'", "has a default but is not keyword-only"),
+                ("R-2", "return annotation", "mentions typing.Any"),
+                ("R-5", "parameter 'info'", "is not allowed"),
+            ],
+            id="several-rules-in-page-order",
+        ),
+    ],
+)
+def test_failure_lines(sample: Callable[..., object], expected: list[tuple[str, str, str]]):
+    lines = _failure(sample).splitlines()
+
+    assert lines[0] == sample.__qualname__
+    assert lines[1:] == [
+        f"{_rule_line(rule_id, part)}{detail}" for rule_id, part, detail in expected
+    ]
+
+
+def order_buy_crypto_by_price(
+    symbol: str, amount_in_dollars: float, *, time_in_force: str = "gtc"
+) -> int:
+    raise NotImplementedError
+
+
+def _get_prices(input_symbols: list[str]) -> dict[str, int]:
+    raise NotImplementedError
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [
+        pytest.param(order_buy_crypto_by_price, id="A-4-skips-crypto-orders"),
+        pytest.param(_get_prices, id="R-3-skips-private-methods"),
+    ],
+)
+def test_rule_does_not_apply(sample: Callable[..., object]):
+    assert assert_follows_convention(sample) is None
 
 
 # Coroutines
@@ -267,24 +442,6 @@ def test_init_judged_on_parameters_without_name_rule():
         assert all(": method name: " not in line for line in message.splitlines())
 
 
-# Several violations
-
-
-def getQuoteInfo(symbol: str, info: str = "") -> Any:  # noqa: N802
-    raise NotImplementedError
-
-
-def test_multi_violation_names_a_rule_and_part():
-    message = _failure(getQuoteInfo)
-    rule_lines = message.splitlines()[1:]
-
-    assert len(set(RULE_ID.findall(message))) >= 2
-    assert any(
-        re.match(r"[NAR]-\d+ .+: (method name|parameter '\w+'|return annotation): ", line)
-        for line in rule_lines
-    )
-
-
 # Objects that aren't functions or methods
 
 
@@ -331,6 +488,27 @@ def test_unresolvable_annotation_names_its_part(sample: Callable[..., object], l
     assert _has_line(_failure(sample), line)
 
 
+def get_prices(input_symbols: list[str], *, info: bool = False) -> "UndefinedType":  # noqa: F821  # pyright: ignore[reportUndefinedVariable, reportUnknownParameterType]
+    raise NotImplementedError
+
+
+def test_unresolved_part_gets_no_rule_line_but_other_parts_do():
+    # Unresolved, the return annotation would otherwise fail R-3 as "is not list[...]".
+    lines = _failure(get_prices).splitlines()  # pyright: ignore[reportUnknownArgumentType]
+
+    assert lines[1].startswith("return annotation: cannot resolve annotation")
+    assert lines[2:] == [f"{_rule_line('R-5', "parameter 'info'")}is not allowed"]
+
+
+def test_quoted_annotation_under_future_import_is_resolved():
+    message = _failure(convention_future_samples.get_name)
+
+    assert message.splitlines()[1:] == [
+        f"{_rule_line('R-2', 'return annotation')}mentions typing.Any"
+    ]
+    assert assert_follows_convention(convention_future_samples.get_quotes) is None
+
+
 # An owner the checker can't reach
 
 
@@ -345,12 +523,3 @@ def _local_class_method() -> object:
 def test_method_of_local_class_fails():
     with pytest.raises(AssertionError, match=r"cannot determine whether .* takes a receiver"):
         assert_follows_convention(_local_class_method())
-
-
-def test_quoted_annotation_under_future_import_is_resolved():
-    message = _failure(convention_future_samples.get_name)
-
-    assert message.splitlines()[1:] == [
-        f"{_rule_line('R-2', 'return annotation')}mentions typing.Any"
-    ]
-    assert assert_follows_convention(convention_future_samples.get_quotes) is None
