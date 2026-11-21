@@ -66,7 +66,7 @@ class _Feed:
         return self.buffer.popleft()
 
 
-def _wait(feed: _Feed) -> Routine[Received | None]:
+def _wait(feed: _Feed) -> Routine[Received]:
     """Wait for the next message until the first of the feed's two deadlines.
 
     Once the silent-stream bound has passed, the wait still takes a message that arrived
@@ -74,13 +74,13 @@ def _wait(feed: _Feed) -> Routine[Received | None]:
     nothing arrived.
 
     Returns:
-        The message, ``Quiet.SILENT`` or ``Quiet.STOPPED``; ``None`` once the silent-stream
-        bound has passed with no message, after sending a ``KEEPALIVE`` each time one is
-        due.
+        The message; ``Quiet.SILENT`` once a keepalive deadline passed, the ``KEEPALIVE``
+        sent if it was due; ``Quiet.STOPPED`` once the connection is stopped or closed.
 
     Raises:
         QuoteStreamEndedError: Robinhood closed the connection or sent a frame that isn't
             text, or the connection was lost.
+        QuoteStreamTimeoutError: The silent-stream bound passed with no message.
     """
     connection, clock = feed.subscription.connection, feed.state.clock
     now = clock.now()
@@ -99,7 +99,9 @@ def _wait(feed: _Feed) -> Routine[Received | None]:
     except HTTPXWSException as exc:
         failure = exc
     else:
-        return None if now >= silent_due and received is Quiet.SILENT else received
+        if now >= silent_due and received is Quiet.SILENT:
+            raise QuoteStreamTimeoutError(protocol.SILENT_SECONDS)
+        return received
     # Raised after the handler: Robinhood's close reason stays out of the chain.
     end = protocol.failed_receive(failure, feed.subscription.secrets)
     if end is None:
@@ -123,8 +125,6 @@ def next_updates(feed: _Feed) -> Routine[list[StockQuoteUpdate] | None]:
     """
     while True:
         received = yield from _wait(feed)
-        if received is None:
-            raise QuoteStreamTimeoutError(protocol.SILENT_SECONDS)
         if received is Quiet.STOPPED:
             return None
         if isinstance(received, Quiet):
