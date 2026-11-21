@@ -512,6 +512,19 @@ def test_unresolved_part_gets_no_rule_line_but_other_parts_do():
     assert lines[2:] == [f"{info_line}is not allowed"]
 
 
+def get_page(page: "UndefinedType" = 1) -> int:  # noqa: F821  # pyright: ignore[reportUndefinedVariable, reportUnknownParameterType]
+    raise NotImplementedError
+
+
+def test_unresolved_parameter_keeps_its_rule_lines():
+    # No Checked rule reads a parameter's annotation, so its other rules still judge it.
+    lines = _failure(get_page).splitlines()  # pyright: ignore[reportUnknownArgumentType]
+
+    assert lines[1].startswith("parameter 'page': cannot resolve annotation")
+    a2_line = _rule_line("A-2", "parameter 'page'")
+    assert lines[2:] == [f"{a2_line}has a default but is not keyword-only"]
+
+
 def test_quoted_annotation_under_future_import_is_resolved():
     message = _failure(convention_future_samples.get_name)
 

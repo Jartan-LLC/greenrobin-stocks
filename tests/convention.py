@@ -36,7 +36,8 @@ class _Judged:
 
     ``parameters`` exclude the receiver and hold resolved annotations. A parameter whose
     annotation didn't resolve keeps its place, so positional rules see the real positions, and
-    ``unresolved`` maps its part spelling to the message line that says why.
+    ``unresolved`` maps its part spelling to the message line that says why. Only the lines of
+    rules that read an annotation are withheld for such a part.
     """
 
     qualname: str
@@ -349,10 +350,16 @@ def _parameter_part(name: str) -> str:
     return f"parameter '{name}'"
 
 
+# The rule parts that read an annotation, spelled as the page spells them.
+_ANNOTATION_PARTS = frozenset({"parameter annotation", "return annotation"})
+
+
 def _violation_lines(judged: _Judged) -> Iterator[str]:
     for rule in _RULES:
         if not rule.applies(judged):
             continue
+        reads_annotation = not _ANNOTATION_PARTS.isdisjoint(rule.parts)
         for part, detail in rule.check(judged):
-            if part not in judged.unresolved:
+            # A line judging an annotation that didn't resolve would judge its text.
+            if not (reads_annotation and part in judged.unresolved):
                 yield f"{rule.id} {rule.title}: {part}: {detail}"
