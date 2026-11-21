@@ -291,6 +291,16 @@ def test_the_news_symbol_is_one_percent_encoded_path_segment(client: Client, htt
     assert only.request.url.raw_path == b"/midlands/news/BRK%2FB/"
 
 
+@pytest.mark.parametrize("symbol", [".", " .. "])
+def test_a_dot_segment_news_symbol_is_refused_before_any_request(
+    client: Client, http: HttpMock, symbol: str
+):
+    with pytest.raises(ValueError, match=r"^symbol can't be '\.' or '\.\.'$"):
+        client.get_news(symbol)
+
+    assert http.calls == []
+
+
 # Splits
 
 

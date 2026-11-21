@@ -153,7 +153,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming, or is ``.`` or ``..``; nothing
+                is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             RequestFailedError: A request failed; no partial list is returned.
         """
@@ -298,7 +299,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming, or is ``.`` or ``..``; nothing
+                is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             RequestFailedError: A request failed; no partial list is returned.
         """
