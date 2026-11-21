@@ -63,9 +63,10 @@ Before the first public release, the owner works through
 
 The tag starts two runs. `publish-pypi.yml` builds and checks the wheel and sdist, then
 uploads them to public PyPI from the `pypi` environment, by trusted publishing, with no
-stored password or token. `release.yml` waits up to 45 minutes for that run, a pending
-`pypi` approval included, then creates the GitHub Release carrying the files that run
-uploaded. A tag whose publish didn't succeed in that time gets no Release.
+stored password or token. The upload carries no PEP 740 attestations, so PyPI shows no
+provenance for the files: `uv publish` doesn't generate them. `release.yml` waits up to 45
+minutes for that run, a pending `pypi` approval included, then creates the GitHub Release
+carrying the files that run uploaded. A tag whose publish didn't succeed in that time gets no Release.
 
 1. Check that both runs succeeded:
 
