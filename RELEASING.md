@@ -294,7 +294,7 @@ In Settings > Advanced Security, enable Dependabot alerts, then Dependabot secur
 Both work on a private repository too. They come after the switch because each security update
 opens a pull request that runs CI, and CI minutes cost money only while the repository is private
 ([CI](docs/scaffold.md#ci)). Once they are on, `dependabot-automerge.yml` merges minor and
-patch updates by itself (step 14), so `main` can move without you.
+patch security updates by itself, as it already merges version updates (step 14).
 
 #### 8. Turn on private vulnerability reporting
 
@@ -351,8 +351,8 @@ or patch Dependabot pull request once its checks pass. Choose one:
 - Keep it on: those updates merge without you.
 - Turn it off, then Save: you review and merge Dependabot pull requests by hand.
 
-The decision is due now because step 7 starts the security updates that open those pull
-requests.
+The choice covers the weekly version updates, which already merge this way, and the security
+updates step 7 turned on.
 
 #### 15. Check that the docs site deploys, then point the README at it
 
