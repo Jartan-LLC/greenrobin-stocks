@@ -63,6 +63,10 @@ class SyncMethods(SyncCore):
             UnknownQuoteSymbolsError: Robinhood doesn't know one or more of the symbols;
                 nothing is subscribed, not even the known ones.
             IncompleteResponseError: The lookup or the stream token read lacks a field.
+            UnreadableFieldError: The stream token read's answer isn't a JSON object, or its
+                token isn't a string.
+            UnexpectedResponseError: The lookup's answer has no ``results`` list, or doesn't
+                match the symbols one to one.
             RequestFailedError: A request or the stream's opening failed, timed out or was
                 refused.
             QuoteStreamEndedError: Robinhood ended the stream, or refused a message or sent
@@ -109,6 +113,10 @@ class AsyncMethods(AsyncCore):
             UnknownQuoteSymbolsError: Robinhood doesn't know one or more of the symbols;
                 nothing is subscribed, not even the known ones.
             IncompleteResponseError: The lookup or the stream token read lacks a field.
+            UnreadableFieldError: The stream token read's answer isn't a JSON object, or its
+                token isn't a string.
+            UnexpectedResponseError: The lookup's answer has no ``results`` list, or doesn't
+                match the symbols one to one.
             RequestFailedError: A request or the stream's opening failed, timed out or was
                 refused.
             QuoteStreamEndedError: Robinhood ended the stream, or refused a message or sent

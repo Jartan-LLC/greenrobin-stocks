@@ -40,6 +40,7 @@ from greenrobin_stocks._market_data import (
     instrument_refs_for_symbols,
     normalize_symbols,
 )
+from greenrobin_stocks._models.base import UnreadableFieldError
 from greenrobin_stocks._request import (
     ConnectionFailedError,
     RequestRefusedError,
@@ -61,6 +62,8 @@ _T = TypeVar("_T")
 EMPTY_SET: Final = "stream_quotes needs at least one symbol; the set is empty"
 NOT_SWITCHED: Final = "the server didn't switch to a WebSocket"
 NO_HANDSHAKE: Final = "the stream didn't open within the read bound"
+_TOKEN_PATH: Final = ("data", "data", "token")
+_TOKEN_FIELD: Final = ".".join(_TOKEN_PATH)
 
 
 @dataclass(frozen=True)
@@ -94,6 +97,11 @@ def _access_token(built: httpx2.Request) -> str:
     return token if scheme.lower() == protocol.BEARER and token else scheme
 
 
+def _token_path(depth: int) -> str:
+    """The token read's answer, or the field ``depth`` keys into it, as an error names it."""
+    return ".".join(("stream token answer", *_TOKEN_PATH[:depth]))
+
+
 def read_stream_token(state: ClientState) -> Routine[str]:
     """Read the stream token with the client's session: one hooked GET.
 
@@ -103,15 +111,25 @@ def read_stream_token(state: ClientState) -> Routine[str]:
     Raises:
         IncompleteResponseError: The answer has no token, or an empty one (field
             ``data.data.token``, no value).
+        UnreadableFieldError: The answer, its ``data`` or its ``data.data`` isn't a JSON
+            object, or the token isn't a string.
         RequestFailedError: The request failed.
     """
     params = {"session_id": str(uuid.uuid4()), "session_type": "blackwidow"}
-    answer: object = yield from request(state, "GET", protocol.TOKEN_URL, params=params)
-    for key in ("data", "data", "token"):
-        answer = cast("dict[str, object]", answer).get(key) if isinstance(answer, dict) else None
-    if not isinstance(answer, str) or not answer:
-        raise IncompleteResponseError("data.data.token")
-    return answer
+    value: object = yield from request(state, "GET", protocol.TOKEN_URL, params=params)
+    for depth, key in enumerate(_TOKEN_PATH):
+        if not isinstance(value, dict):
+            msg = f"{_token_path(depth)}: expected a JSON object"
+            raise UnreadableFieldError(msg)
+        value = cast("dict[str, object]", value).get(key)
+        if value is None:
+            raise IncompleteResponseError(_TOKEN_FIELD)
+    if not isinstance(value, str):
+        msg = f"{_token_path(len(_TOKEN_PATH))}: expected a string"
+        raise UnreadableFieldError(msg)
+    if not value:
+        raise IncompleteResponseError(_TOKEN_FIELD)
+    return value
 
 
 def upgrade(state: ClientState) -> Routine[tuple[Connection, str]]:
@@ -278,6 +296,10 @@ def open_subscription(state: ClientState, input_symbols: object) -> Routine[Subs
         ValueError: A symbol is empty after trimming, or the set is empty; nothing is sent.
         UnknownQuoteSymbolsError: Robinhood doesn't know a symbol; nothing is opened.
         IncompleteResponseError: An answer lacks what the opening needs.
+        UnreadableFieldError: The token read's answer, or its token, isn't of the kind
+            expected.
+        UnexpectedResponseError: The lookup's answer has no ``results`` list, or doesn't
+            match the symbols one to one.
         RequestFailedError: A request, the upgrade or the handshake failed.
         QuoteStreamEndedError: The stream ended during the handshake.
     """

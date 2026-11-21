@@ -24,6 +24,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnknownQuoteSymbolsError,
     UnknownSymbolError,
+    UnreadableFieldError,
 )
 from greenrobin_stocks._core import ClientState, Routine, set_logged_in
 from greenrobin_stocks._request import RequestSettings, install_session_hook
@@ -162,9 +163,8 @@ def test_the_stream_token_is_read_with_a_new_session_id_and_sent_in_auth(subscri
     [
         pytest.param({"status": "SUCCESS"}, id="no-data"),
         pytest.param({"data": {"data": {"wss_url": messages.STREAM_URL}}}, id="no-token"),
+        pytest.param(messages.token_answer(None), id="null-token"),
         pytest.param(messages.token_answer(""), id="empty-token"),
-        pytest.param(messages.token_answer(12345), id="token-not-text"),
-        pytest.param({"data": ["not", "an", "object"]}, id="data-not-an-object"),
     ],
 )
 def test_a_missing_stream_token_raises_naming_the_field_and_opens_nothing(
@@ -178,6 +178,42 @@ def test_a_missing_stream_token_raises_naming_the_field_and_opens_nothing(
 
     assert excinfo.value.field == "data.data.token"
     assert str(excinfo.value) == "Robinhood's answer has no data.data.token"
+    assert subscriber.stream.openings == []
+
+
+@pytest.mark.parametrize(
+    ("answer", "message"),
+    [
+        pytest.param(
+            ["not", "an", "object"], "stream token answer: expected a JSON object", id="answer"
+        ),
+        pytest.param(
+            {"data": ["not", "an", "object"]},
+            "stream token answer.data: expected a JSON object",
+            id="data",
+        ),
+        pytest.param(
+            {"data": {"data": "not an object"}},
+            "stream token answer.data.data: expected a JSON object",
+            id="inner-data",
+        ),
+        pytest.param(
+            messages.token_answer(12345),
+            "stream token answer.data.data.token: expected a string",
+            id="token-not-text",
+        ),
+    ],
+)
+def test_a_stream_token_answer_of_the_wrong_kind_raises_unreadable_and_opens_nothing(
+    subscriber: Subscriber, answer: object, message: str
+):
+    subscriber.http.get(messages.QUOTES_URL, json=messages.quotes_answer(messages.SYMBOLS))
+    subscriber.http.get(messages.TOKEN_URL, json=answer)
+
+    with pytest.raises(UnreadableFieldError) as excinfo:
+        subscriber.subscribe()
+
+    assert str(excinfo.value) == message
     assert subscriber.stream.openings == []
 
 
@@ -293,7 +329,7 @@ def test_symbols_robinhood_reports_inactive_raise_as_unknown(subscriber: Subscri
             {"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError, id="refused"
         ),
         pytest.param({"body": httpx2.ReadTimeout("synthetic")}, RequestTimeoutError, id="timeout"),
-        pytest.param({"json": {"results": "not a list"}}, IncompleteResponseError, id="malformed"),
+        pytest.param({"json": {"results": "not a list"}}, UnexpectedResponseError, id="malformed"),
     ],
 )
 def test_a_failed_lookup_passes_its_exception_through_and_opens_nothing(
