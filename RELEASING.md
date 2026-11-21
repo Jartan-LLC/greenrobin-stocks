@@ -121,6 +121,10 @@ git push origin <commit SHA>:refs/heads/dry-run/<name>
 gh workflow run publish-pypi.yml --ref dry-run/<name>
 ```
 
+Start it only on a `dry-run/` branch: the `testpypi` environment admits no other branch, so a
+run on any other branch or on a tag fails before it uploads. Never push a `v*` tag to
+rehearse: a tag publishes to PyPI.
+
 The run builds and checks the wheel and sdist as a tag's run does, then uploads them to
 TestPyPI from the `testpypi` environment, by trusted publishing, under the version the commit
 declares. It never uploads to PyPI, and creates no tag and no GitHub Release. The `testpypi`
@@ -134,10 +138,6 @@ The owner does these steps once, in this order, to take the repository public an
 them. Start once the run's stacked draft pull requests are merged into `main`: from then on
 `main` carries the trusted-publishing workflows the steps rely on. A step number alone, such
 as step 19, is a step of this section; a step of another section is cited with that section.
-
-Start it only on a `dry-run/` branch: the `testpypi` environment admits no other branch, so a
-run on any other branch or on a tag fails before it uploads. Never push a `v*` tag to
-rehearse: a tag publishes to PyPI.
 
 ### Before the switch
 
