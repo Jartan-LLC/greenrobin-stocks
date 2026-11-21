@@ -26,6 +26,7 @@ class SyncMethods(SyncCore):
         last updated more than 365 days ago is not returned. Robinhood documents a 90-day
         expiry for good-til-canceled limit orders, and none for stop-loss, stop-limit or
         trailing-stop orders, so such an order can be a good-til-canceled stop.
+        ``cancel_all_stock_orders`` reads without this bound.
 
         With no ``account_number``, the open orders of every account are read; with one,
         only that account's.
@@ -73,13 +74,12 @@ class SyncMethods(SyncCore):
     def cancel_all_stock_orders(self, *, account_number: str | None = None) -> list[StockOrder]:
         """Cancel every open stock order, one at a time, in the order read.
 
-        The open orders are those Robinhood still lets you cancel, read as
-        ``get_all_open_stock_orders`` reads them. Only the orders updated in the last
-        365 days, counted in US Eastern Time, are read: the read starts 365 days and 12 hours
-        before the call, so a daylight-saving change can't shorten the window. An open order
-        last updated more than 365 days ago is neither read nor cancelled. Robinhood documents
-        a 90-day expiry for good-til-canceled limit orders, and none for stop-loss,
-        stop-limit or trailing-stop orders, so such an order can be a good-til-canceled stop.
+        The open orders are those Robinhood still lets you cancel: an order is open when it
+        has a ``cancel`` URL. Unlike ``get_all_open_stock_orders``, which reads only the
+        orders updated in the last 365 days, this reads the whole order history, every page
+        of it, so an open order last updated more than 365 days ago is cancelled too.
+        Robinhood documents no expiry for good-til-canceled stop-loss, stop-limit or
+        trailing-stop orders, so such an order can still be open.
 
         With no ``account_number``, the open orders of every account are cancelled; with
         one, only that account's. Every open order's id is checked before the first cancel.
@@ -104,10 +104,10 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: An open order has no ``id``; no cancel is sent.
             CancelAllError: At least one cancel failed, after every cancel was sent; the
                 first failure is its ``__cause__``.
-            RequestFailedError: The read failed; no cancel is sent. Its kind, such as
-                ``RequestRefusedError`` for an error status, says how.
-            UnreadableFieldError: The read holds a value a field can't read; no cancel is
-                sent.
+            RequestFailedError: A page's request failed; no cancel is sent. Its kind, such
+                as ``RequestRefusedError`` for an error status, says how.
+            UnreadableFieldError: The history holds a value a field can't read; no cancel
+                is sent.
         """
         return self._run(cancel_all(self._state, account_number))
 
@@ -127,6 +127,7 @@ class AsyncMethods(AsyncCore):
         last updated more than 365 days ago is not returned. Robinhood documents a 90-day
         expiry for good-til-canceled limit orders, and none for stop-loss, stop-limit or
         trailing-stop orders, so such an order can be a good-til-canceled stop.
+        ``cancel_all_stock_orders`` reads without this bound.
 
         With no ``account_number``, the open orders of every account are read; with one,
         only that account's.
@@ -176,13 +177,12 @@ class AsyncMethods(AsyncCore):
     ) -> list[StockOrder]:
         """Cancel every open stock order, one at a time, in the order read.
 
-        The open orders are those Robinhood still lets you cancel, read as
-        ``get_all_open_stock_orders`` reads them. Only the orders updated in the last
-        365 days, counted in US Eastern Time, are read: the read starts 365 days and 12 hours
-        before the call, so a daylight-saving change can't shorten the window. An open order
-        last updated more than 365 days ago is neither read nor cancelled. Robinhood documents
-        a 90-day expiry for good-til-canceled limit orders, and none for stop-loss,
-        stop-limit or trailing-stop orders, so such an order can be a good-til-canceled stop.
+        The open orders are those Robinhood still lets you cancel: an order is open when it
+        has a ``cancel`` URL. Unlike ``get_all_open_stock_orders``, which reads only the
+        orders updated in the last 365 days, this reads the whole order history, every page
+        of it, so an open order last updated more than 365 days ago is cancelled too.
+        Robinhood documents no expiry for good-til-canceled stop-loss, stop-limit or
+        trailing-stop orders, so such an order can still be open.
 
         With no ``account_number``, the open orders of every account are cancelled; with
         one, only that account's. Every open order's id is checked before the first cancel.
@@ -207,9 +207,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: An open order has no ``id``; no cancel is sent.
             CancelAllError: At least one cancel failed, after every cancel was sent; the
                 first failure is its ``__cause__``.
-            RequestFailedError: The read failed; no cancel is sent. Its kind, such as
-                ``RequestRefusedError`` for an error status, says how.
-            UnreadableFieldError: The read holds a value a field can't read; no cancel is
-                sent.
+            RequestFailedError: A page's request failed; no cancel is sent. Its kind, such
+                as ``RequestRefusedError`` for an error status, says how.
+            UnreadableFieldError: The history holds a value a field can't read; no cancel
+                is sent.
         """
         return await self._run(cancel_all(self._state, account_number))

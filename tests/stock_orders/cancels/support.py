@@ -29,6 +29,8 @@ ORDERS_URL = "https://api.robinhood.com/orders/"
 # The bound the harness's default fake clock (1_700_000_000.0) gives.
 BOUND = "2022-11-14T10:13:20Z"
 BOUNDED_QUERY = {"updated_at[gte]": BOUND}
+# Cancel-all's read of the whole history: no bound.
+FULL_QUERY: dict[str, str] = {}
 # A synthetic account number.
 ACCOUNT = "900000001"
 REFUSAL_BODY: dict[str, Any] = {"detail": "Order can't be cancelled."}
@@ -113,6 +115,11 @@ def _request(request: httpx2.Request) -> Request:
 def bounded_read(query: dict[str, str] | None = None) -> Request:
     """The one-page bounded read: its GET with ``query`` (the default bound by default)."""
     return ("GET", ORDERS_URL, BOUNDED_QUERY if query is None else query, b"")
+
+
+def full_read(query: dict[str, str] | None = None) -> Request:
+    """Cancel-all's one-page read of the whole history: its GET with ``query`` (none by default)."""
+    return ("GET", ORDERS_URL, FULL_QUERY if query is None else query, b"")
 
 
 def page_2_read() -> Request:

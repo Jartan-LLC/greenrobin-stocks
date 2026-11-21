@@ -14,7 +14,7 @@ from tests.client.test_seam import is_slot_import_forbidden
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.stock_orders.cancels.support import (
-    BOUNDED_QUERY,
+    FULL_QUERY,
     ORDERS_URL,
     cancel_answer,
     cancel_url,
@@ -25,7 +25,7 @@ from tests.stock_orders.cancels.support import (
 pytestmark = pytest.mark.unit
 
 METHODS = ("get_all_open_stock_orders", "cancel_stock_order", "cancel_all_stock_orders")
-WINDOW_METHODS = ("get_all_open_stock_orders", "cancel_all_stock_orders")
+ACCOUNT_METHODS = ("get_all_open_stock_orders", "cancel_all_stock_orders")
 CALLS = [
     pytest.param("get_all_open_stock_orders", (), id="get_all_open_stock_orders"),
     pytest.param("cancel_stock_order", ("synthetic-id",), id="cancel_stock_order"),
@@ -34,7 +34,7 @@ CALLS = [
 CANCELS_DIR = Path(_cancels.__file__).parent
 OWN_MODULES = sorted(CANCELS_DIR.rglob("*.py"))
 SIZE_RULE_NOQA = re.compile(r"noqa: .*(PLR0911|PLR0912|PLR0913|PLR0915|C901)")
-# Held literally by both window methods' docstrings.
+# Held literally by the open-orders read's docstring.
 WINDOW_PHRASES = (
     "365 days",
     "365 days and 12 hours",
@@ -44,6 +44,14 @@ WINDOW_PHRASES = (
     "stop-loss, stop-limit or trailing-stop",
     "every account",
     "cancel",
+    "``cancel_all_stock_orders`` reads without this bound",
+)
+# Held literally by cancel-all's docstring.
+CANCEL_ALL_PHRASES = (
+    "whole order history",
+    "last updated more than 365 days ago is cancelled too",
+    "stop-loss, stop-limit or trailing-stop",
+    "every account",
 )
 
 
@@ -89,8 +97,8 @@ def test_each_method_has_one_signature_and_docstring_on_both_clients(name: str):
     assert ">>>" not in sync_method.__doc__
 
 
-@pytest.mark.parametrize("name", WINDOW_METHODS)
-def test_the_window_methods_take_account_number_keyword_only_with_default_none(name: str):
+@pytest.mark.parametrize("name", ACCOUNT_METHODS)
+def test_the_account_methods_take_account_number_keyword_only_with_default_none(name: str):
     signature = inspect.signature(getattr(Client, name))
 
     assert list(signature.parameters) == ["self", "account_number"]
@@ -121,10 +129,15 @@ def test_no_function_of_cancels_silences_a_size_rule():
 # The docstrings
 
 
-@pytest.mark.parametrize("name", WINDOW_METHODS)
 @pytest.mark.parametrize("phrase", WINDOW_PHRASES)
-def test_each_window_docstring_states_the_window_and_what_it_leaves_out(name: str, phrase: str):
-    assert phrase in doc(name)
+def test_the_open_orders_docstring_states_the_window_and_what_it_leaves_out(phrase: str):
+    assert phrase in doc("get_all_open_stock_orders")
+
+
+@pytest.mark.parametrize("phrase", CANCEL_ALL_PHRASES)
+def test_cancel_alls_docstring_states_it_reads_the_whole_history(phrase: str):
+    assert phrase in doc("cancel_all_stock_orders")
+    assert "365 days and 12 hours" not in doc("cancel_all_stock_orders")
 
 
 def test_cancel_alls_docstring_says_how_a_failure_leaves_the_orders():
@@ -167,7 +180,7 @@ def test_cancels_logs_nothing_of_its_own(
 ):
     caplog.set_level(logging.DEBUG)
     (order,) = open_orders(1)
-    http.get(ORDERS_URL, query=BOUNDED_QUERY, json=page(order))
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(order))
     http.post(cancel_url(order["id"]), json=cancel_answer())
 
     client.cancel_all_stock_orders()

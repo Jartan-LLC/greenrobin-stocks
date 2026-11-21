@@ -6,8 +6,8 @@ from greenrobin_stocks import Client, RequestRefusedError, StockOrder
 from tests.conftest import HttpMock
 from tests.stock_orders.cancels.support import (
     ACCOUNT,
-    BOUND,
     BOUNDED_QUERY,
+    FULL_QUERY,
     ORDERS_URL,
     PAGE_2_URL,
     bounded_read,
@@ -22,7 +22,11 @@ from tests.stock_orders.cancels.support import (
 
 pytestmark = pytest.mark.unit
 
-WINDOW_METHODS = ["get_all_open_stock_orders", "cancel_all_stock_orders"]
+# Each method taking account_number, and the bound its read sends: cancel-all sends none.
+ACCOUNT_METHODS = [
+    pytest.param("get_all_open_stock_orders", BOUNDED_QUERY, id="get_all_open_stock_orders"),
+    pytest.param("cancel_all_stock_orders", FULL_QUERY, id="cancel_all_stock_orders"),
+]
 
 
 def test_only_the_orders_with_a_cancel_url_are_kept_in_read_order(client: Client, http: HttpMock):
@@ -89,18 +93,22 @@ def test_a_failed_second_page_raises_with_its_status_and_body_and_no_list(
 # Every account, or only the one given
 
 
-@pytest.mark.parametrize("name", WINDOW_METHODS)
-def test_no_account_number_sends_no_account_filter(client: Client, http: HttpMock, name: str):
-    http.get(ORDERS_URL, query=BOUNDED_QUERY, json=page(*orders(2)))
+@pytest.mark.parametrize(("name", "bound"), ACCOUNT_METHODS)
+def test_no_account_number_sends_no_account_filter(
+    client: Client, http: HttpMock, name: str, bound: dict[str, str]
+):
+    http.get(ORDERS_URL, query=bound, json=page(*orders(2)))
 
     assert getattr(client, name)() == []
 
-    assert requests(http) == [bounded_read({"updated_at[gte]": BOUND})]
+    assert requests(http) == [bounded_read(bound)]
 
 
-@pytest.mark.parametrize("name", WINDOW_METHODS)
-def test_an_account_number_is_sent_as_the_account_filter(client: Client, http: HttpMock, name: str):
-    query = {"updated_at[gte]": BOUND, "account_numbers": ACCOUNT}
+@pytest.mark.parametrize(("name", "bound"), ACCOUNT_METHODS)
+def test_an_account_number_is_sent_as_the_account_filter(
+    client: Client, http: HttpMock, name: str, bound: dict[str, str]
+):
+    query = {**bound, "account_numbers": ACCOUNT}
     http.get(ORDERS_URL, query=query, json=page(*orders(2)))
 
     assert getattr(client, name)(account_number=ACCOUNT) == []
@@ -115,7 +123,7 @@ BAD_ACCOUNT_NUMBERS = [
 ]
 
 
-@pytest.mark.parametrize("name", WINDOW_METHODS)
+@pytest.mark.parametrize("name", ["get_all_open_stock_orders", "cancel_all_stock_orders"])
 @pytest.mark.parametrize(("account_number", "error"), BAD_ACCOUNT_NUMBERS)
 def test_a_bad_account_number_is_refused_before_any_request(
     client: Client, http: HttpMock, name: str, account_number: object, error: type[Exception]

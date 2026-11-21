@@ -1,4 +1,4 @@
-"""The open-order window: 365 Eastern days back, from the client clock.
+"""The open-order window: 365 Eastern days back, from the client clock; cancel-all reads without it.
 
 The bound is checked as a pure function on instants on both sides of each daylight-saving
 change, against Eastern instants written with fixed offsets (no time-zone database), and
@@ -7,6 +7,7 @@ through the harness with the client's fake clock pinned.
 
 import datetime
 import re
+from typing import Any
 
 import pytest
 
@@ -17,10 +18,18 @@ from tests.conftest import HttpMock
 from tests.harness import FakeClock, HarnessRun
 from tests.stock_orders.cancels.support import (
     BOUND,
+    BOUNDED_QUERY,
     COPIES,
     FIXTURES,
+    FULL_QUERY,
     ORDERS_URL,
     bounded_read,
+    cancel,
+    cancel_answer,
+    cancel_url,
+    full_read,
+    made_open,
+    orders,
     page,
     requests,
 )
@@ -149,12 +158,44 @@ def test_the_bound_follows_the_clients_clock(
     assert requests(http) == [bounded_read({"updated_at[gte]": "2024-06-15T03:06:40Z"})]
 
 
-def test_cancel_all_reads_with_the_same_bound(client: Client, http: HttpMock):
-    http.get(ORDERS_URL, query={"updated_at[gte]": BOUND}, json=page())
+def test_cancel_all_reads_with_no_bound(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page())
 
     assert client.cancel_all_stock_orders() == []
 
-    assert requests(http) == [bounded_read()]
+    assert requests(http) == [full_read()]
+
+
+def old_open_stop() -> dict[str, Any]:
+    """A committed order made an open good-til-canceled stop, last updated 2021-06-01."""
+    order = made_open(orders(1)[0])
+    order.update(
+        type="market",
+        trigger="stop",
+        stop_price="10.00",
+        time_in_force="gtc",
+        state="confirmed",
+        updated_at="2021-06-01T14:30:00.000000Z",
+    )
+    return order
+
+
+def test_an_open_stop_older_than_the_window_is_cancelled_by_cancel_all_and_not_listed(
+    client: Client, http: HttpMock
+):
+    # Robinhood answers the bounded read without the old stop, and the full read with it.
+    stop = old_open_stop()
+    assert stop["updated_at"] < BOUND
+    http.get(ORDERS_URL, query=BOUNDED_QUERY, json=page())
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(stop))
+    http.post(cancel_url(stop["id"]), json=cancel_answer())
+
+    listed = client.get_all_open_stock_orders()
+    cancelled = client.cancel_all_stock_orders()
+
+    assert listed == []
+    assert [order.raw for order in cancelled] == [stop]
+    assert requests(http) == [bounded_read(), full_read(), cancel(stop["id"])]
 
 
 # The copied fixtures
