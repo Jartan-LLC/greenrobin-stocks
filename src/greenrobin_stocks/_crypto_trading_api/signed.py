@@ -1,9 +1,8 @@
 """Signed requests to the official Crypto Trading API: what the reads and orders send through.
 
-``signed_request`` and ``signed_pages`` send through the request path's signed
-mode, which builds each send without the session's ``Authorization``, calls no session
-hook and follows no redirect, and calls the signer once per send, retries and pages
-included. The signer here adds the three headers the official API requires: ``x-api-key``,
+``signed_request`` and ``signed_pages`` send through the request path's signed mode, which
+``_request/signing.py`` states. The signer here adds the three headers the official API
+requires: ``x-api-key``,
 ``x-timestamp`` (whole Unix seconds from the send's ``now``) and ``x-signature`` (the
 standard base64 of the Ed25519 signature over the API key, the timestamp, the path with
 its query, the method and the body bytes, joined with no separator). It reads no clock
@@ -14,6 +13,7 @@ Package-private: in no ``__all__``.
 
 import base64
 from collections.abc import Mapping
+from typing import TypeVar
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto_trading_api.errors import (
@@ -29,25 +29,35 @@ from greenrobin_stocks._request import (
     paginate,
     request,
 )
+from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST
 from greenrobin_stocks._request.values import Method, QueryParams
 
-OFFICIAL_HOST = "https://trading.robinhood.com"
+_T = TypeVar("_T")
+
+OFFICIAL_HOST = f"https://{SIGNED_PAGE_HOST}"
 
 # Without its leading slash a path would join onto the host name, sending the keys elsewhere.
 _PATH_PREFIX = "/api/"
 _UNAUTHORIZED = 401
 
 
-def _signer(state: ClientState, path: str) -> Signer:
-    """Check ``path``, read the client's keys once, and return the signer for this call.
+def _check_path(path: str) -> None:
+    """Refuse ``path`` unless it starts with ``/api/``.
 
     Raises:
         ValueError: ``path`` doesn't start with ``/api/``.
-        CryptoApiKeysMissingError: The client holds no keys.
     """
     if not path.startswith(_PATH_PREFIX):
         msg = "path must be the official API's path, starting /api/"
         raise ValueError(msg)
+
+
+def _signer(state: ClientState) -> Signer:
+    """Read the client's keys once and return the signer for this call.
+
+    Raises:
+        CryptoApiKeysMissingError: The client holds no keys.
+    """
     keys = state.get(CryptoTradingApiState).keys
     if keys is None:
         raise CryptoApiKeysMissingError
@@ -65,8 +75,23 @@ def _signed_headers(keys: CryptoApiKeys, signing: SigningInput) -> Mapping[str, 
     }
 
 
-def _keys_refused(refused: RequestRefusedError) -> CryptoApiKeysRefusedError:
-    return CryptoApiKeysRefusedError(
+def _keys_checked(routine: Routine[_T]) -> Routine[_T]:
+    """Run ``routine``, raising its 401 refusal as ``CryptoApiKeysRefusedError``.
+
+    Raises:
+        CryptoApiKeysRefusedError: ``routine`` raised a ``RequestRefusedError`` with status
+            401.
+    """
+    try:
+        result = yield from routine
+    except RequestRefusedError as error:
+        if error.status != _UNAUTHORIZED:
+            raise
+        refused = error
+    else:
+        return result
+    # Raised once the handler has exited, so the refusal chains nothing.
+    raise CryptoApiKeysRefusedError(
         method=refused.method, url=refused.url, status=refused.status, body=refused.body
     )
 
@@ -110,25 +135,18 @@ def signed_request(  # noqa: PLR0913 -- the request's parts, each a keyword a ca
         RequestTimeoutError: As ``request`` raises it.
         ConnectionFailedError: As ``request`` raises it.
     """
-    signer = _signer(state, path)
-    try:
-        answer = yield from request(
-            state,
-            method,
-            OFFICIAL_HOST + path,
-            params=params,
-            json=json,
-            signer=signer,
-            non_json_ok=non_json_ok,
-        )
-    except RequestRefusedError as error:
-        if error.status != _UNAUTHORIZED:
-            raise
-        refused = error
-    else:
-        return answer
-    # Raised once the handler has exited, so the refusal chains nothing.
-    raise _keys_refused(refused)
+    _check_path(path)
+    signer = _signer(state)
+    sent = request(
+        state,
+        method,
+        OFFICIAL_HOST + path,
+        params=params,
+        json=json,
+        signer=signer,
+        non_json_ok=non_json_ok,
+    )
+    return (yield from _keys_checked(sent))
 
 
 def signed_pages(
@@ -157,13 +175,7 @@ def signed_pages(
         RequestTimeoutError: As ``paginate`` raises it.
         ConnectionFailedError: As ``paginate`` raises it.
     """
-    signer = _signer(state, path)
-    try:
-        items = yield from paginate(state, OFFICIAL_HOST + path, params=params, signer=signer)
-    except RequestRefusedError as error:
-        if error.status != _UNAUTHORIZED:
-            raise
-        refused = error
-    else:
-        return items
-    raise _keys_refused(refused)
+    _check_path(path)
+    signer = _signer(state)
+    pages = paginate(state, OFFICIAL_HOST + path, params=params, signer=signer)
+    return (yield from _keys_checked(pages))
