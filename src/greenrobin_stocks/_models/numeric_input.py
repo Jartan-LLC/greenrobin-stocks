@@ -1,11 +1,11 @@
 """The caller numeric-input rule: every number sent to Robinhood is exact or refused.
 
-Each order and transfer method passes every numeric argument the caller gave through
-:func:`check_number` first, before its own checks (increments, signs, limits) and before
-any request, so a refusal always comes before anything is sent. It calls the rule only on
-a value the caller gave: an optional argument left as ``None`` is the method's to skip,
-since the rule refuses ``None``. It then writes :func:`plain_decimal` of the checked
-value into the request body or query.
+A method that sends a caller's number to Robinhood passes it through :func:`check_number`
+first, before its own checks (increments, signs, limits) and before any request, so a
+refusal always comes before anything is sent. It calls the rule only on a value the
+caller gave: an optional argument left as ``None`` is the method's to skip, since the
+rule refuses ``None``. It writes :func:`plain_decimal` of the checked value into the
+request body or query.
 
 The rule accepts a ``Decimal``, a ``str`` that reads as a finite decimal number (as
 ``Decimal`` reads it: surrounding whitespace, a sign, an exponent and digit underscores
