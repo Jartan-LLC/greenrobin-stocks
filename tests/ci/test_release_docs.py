@@ -1,9 +1,10 @@
 """Tests for the release documents' outline and the publish path, read as text.
 
-`RELEASING.md` has two owners: the per-release sections keep a fixed outline, so the
-one-time section after them can cite steps by section and number. The publish path
-(both release workflows, `ci/`, those per-release sections and `docs/scaffold.md`'s
-Publishing section) names no private index: only the one-time section may, to retire it.
+`RELEASING.md`'s per-release sections keep a fixed outline, so the one-time section
+after them can cite steps by section and number. The publish path (both release
+workflows, `ci/`, those per-release sections and `docs/scaffold.md`'s Publishing
+section) names no private index: only the one-time section may, to retire it. Every
+wait the documents state in minutes is the release job's ``WAIT_SECONDS``.
 """
 
 import re
@@ -16,7 +17,8 @@ pytestmark = pytest.mark.unit
 ROOT = Path(__file__).resolve().parents[2]
 RELEASING = ROOT / "RELEASING.md"
 SCAFFOLD = ROOT / "docs" / "scaffold.md"
-# The one-time section, appended after the per-release sections by its own owner.
+RELEASE_YML = ROOT / ".github" / "workflows" / "release.yml"
+# The one-time section, which the checked outline leaves out.
 ONE_TIME = "## Going public and the first release"
 OUTLINE = [
     "# Releasing",
@@ -29,6 +31,9 @@ OUTLINE = [
 _HEADING = re.compile(r"^#{1,6} ")
 _STEP = re.compile(r"^(\d+)\. ")
 _PRIVATE_INDEX = re.compile(r"greenseed|PRIVATE_PYPI", re.IGNORECASE)
+_WAIT_SECONDS = re.compile(r'^ +WAIT_SECONDS: "(\d+)"$', re.MULTILINE)
+# "45 minutes" or "45-minute", wrapped across lines or not.
+_MINUTES = re.compile(r"(\d+)(?:-|\s+)minutes?\b")
 
 Lines = list[tuple[int, str]]
 
@@ -171,3 +176,19 @@ def test_the_publishing_section_ends_at_the_next_level_2_heading() -> None:
         (4, "### Workflows"),
         (5, "row"),
     ]
+
+
+def test_every_wait_the_documents_state_is_the_release_job_s() -> None:
+    (seconds,) = _WAIT_SECONDS.findall(RELEASE_YML.read_text(encoding="utf-8"))
+    documents = {
+        "RELEASING.md": numbered(RELEASING),
+        "docs/scaffold.md": section(numbered(SCAFFOLD), "## Publishing"),
+    }
+    stated = {
+        name: [int(m) for m in _MINUTES.findall(" ".join(line for _, line in lines))]
+        for name, lines in documents.items()
+    }
+    assert all(stated.values())
+    assert {name: {m * 60 for m in found} for name, found in stated.items()} == {
+        name: {int(seconds)} for name in documents
+    }
