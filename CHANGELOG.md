@@ -64,8 +64,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `RequestRefusedError` (with `RetryLaterError` below it), `UnexpectedResponseError`,
   `RequestTimeoutError` and `ConnectionFailedError`, and `CancelAllError`, each carrying
   `method`, a redacted `url`, `status` and `body`; `UnreadableFieldError`;
-  `LoginRequiredError`, `FullLoginRequiredError` and `VerificationTimeoutError`; `UnknownSymbolError`, `UnknownSymbolsError` and
-  `IncompleteResponseError`; `UnknownMarketError`; `DefaultAccountError`;
+  `LoginRequiredError`, `FullLoginRequiredError` and `VerificationTimeoutError`;
+  `UnknownSymbolError`, `UnknownSymbolsError` and `IncompleteResponseError`;
+  `UnknownMarketError`; `DefaultAccountError`;
   `NoTradableChainError`, `OptionNotFoundError` and `AmbiguousOptionError`;
   `NoCryptoAccountError`, `UnknownCryptoPairError` and `UnusableCryptoDataError`;
   `UnknownWatchlistError` and `AmbiguousWatchlistError`.
@@ -140,8 +141,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   failure. A read over several pages returns every page or raises. `IncompleteResponseError`
   (a record lacks a field the call needs) and `UnreadableFieldError` (a field holds a value
   the library can't read, or an answer that should be one record isn't a JSON object) mean
-  Robinhood's data changed shape: retrying won't help, so report it. Neither is a `RequestFailedError`. Catch `GreenrobinStocksError` for every error the
-  library defines.
+  Robinhood's data changed shape: retrying won't help, so report it. Neither is a
+  `RequestFailedError`. Catch `GreenrobinStocksError` for every error the library defines.
 - Breaking: a call that looks up what you name raises when nothing matches:
   `UnknownSymbolError` for a symbol, `OptionNotFoundError` or `AmbiguousOptionError` for an
   option, `NoTradableChainError` for a symbol without an option chain,

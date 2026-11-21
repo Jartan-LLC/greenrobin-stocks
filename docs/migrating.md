@@ -264,9 +264,9 @@ rejection body. The exceptions come in three levels:
   several pages returns every page or raises.
 - `IncompleteResponseError`, for a record that lacks a field the call needs, and
   `UnreadableFieldError`, for a field whose value the library can't read or an answer that should
-  be one record and isn't a JSON object: Robinhood's data changed shape. Retrying won't help; report it on the
-  [issue tracker](https://github.com/Jartan-LLC/greenrobin-stocks/issues). Neither is a
-  `RequestFailedError`.
+  be one record and isn't a JSON object: Robinhood's data changed shape. Retrying won't help;
+  report it on the [issue tracker](https://github.com/Jartan-LLC/greenrobin-stocks/issues).
+  Neither is a `RequestFailedError`.
 - `GreenrobinStocksError`: every error the library defines, the two levels above included.
 
 The order methods' `jsonify` argument is gone: a refused order raises `RequestRefusedError`.
