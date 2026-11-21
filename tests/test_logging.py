@@ -1,9 +1,7 @@
-"""No log message holds the data issue #9 lists.
+"""A logged exception's traceback carries text its record's message does not.
 
-Each test drives a path that used to print an account number, a session value, a cookie,
-a header, a response body, a verification ID or a query string, with every one of them
-set to a known value, and checks the formatted log, tracebacks included, and each
-record's message and arguments for those values.
+A query string in an httpx2 error reaches the formatted log through the traceback alone, so
+a no-leak check has to read the formatted text, not each record's message.
 """
 
 import logging
@@ -15,13 +13,11 @@ from tests.conftest import API, HttpMock
 
 pytestmark = pytest.mark.unit
 
-ACCOUNT = "9ACCT0001"
 QUERY = "query-secret-0008"
-ACCOUNT_URL = f"{API}/accounts/{ACCOUNT}/"
 
 
 @pytest.fixture(autouse=True)
-def secret_session(caplog: pytest.LogCaptureFixture) -> None:
+def capture_all_levels(caplog: pytest.LogCaptureFixture) -> None:
     """Capture every level."""
     caplog.set_level(logging.DEBUG, logger="greenrobin_stocks")
 
@@ -29,7 +25,7 @@ def secret_session(caplog: pytest.LogCaptureFixture) -> None:
 def test_the_check_sees_exception_text_in_tracebacks(
     http: HttpMock, caplog: pytest.LogCaptureFixture
 ):
-    url = f"{ACCOUNT_URL}?secret={QUERY}"
+    url = f"{API}/accounts/?secret={QUERY}"
     http.get(url, status=404)
     with pytest.raises(httpx2.HTTPStatusError) as error:
         httpx2.get(url, timeout=1).raise_for_status()

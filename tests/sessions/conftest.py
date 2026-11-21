@@ -2,8 +2,7 @@
 
 The root conftest points ``HOME`` at a temporary directory, which Windows' ``Path.home()``
 ignores: it reads ``USERPROFILE``. So every test in this directory also gets ``USERPROFILE``
-set to that same directory. ``HOME`` itself is left as the root set it, which the interim
-login tests here read.
+set to that same directory. ``HOME`` itself is left as the root set it.
 """
 
 import os

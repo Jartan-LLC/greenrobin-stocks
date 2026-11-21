@@ -4,9 +4,9 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final
 
-# 3.4.16's interim session headers, in their order; the interim session sends them too.
-# Accept-Encoding leaves out 3.4.16's br: httpx2 decodes it only when brotli is installed,
-# which the package doesn't require, and passes an undecoded br body on to .json().
+# 3.4.16's headers, in 3.4.16's order. Accept-Encoding leaves out 3.4.16's br: httpx2
+# decodes it only when brotli is installed, which the package doesn't require, and passes an
+# undecoded br body on to .json().
 DEFAULT_HEADERS: Final[Mapping[str, str]] = MappingProxyType(
     {
         "Accept": "*/*",

@@ -18,8 +18,7 @@ conftest overrides ``harness_clients`` to run its cases on other compositions.
 
 ``build_client`` is the plain function behind the fixtures, usable without pytest, in a
 child process too. ``tests/conftest.py`` registers the fixtures, so a case in any file under
-``tests/`` needs no conftest edit. This module imports no interim module, so it keeps working
-when the interim path is removed.
+``tests/`` needs no conftest edit.
 """
 
 import asyncio
