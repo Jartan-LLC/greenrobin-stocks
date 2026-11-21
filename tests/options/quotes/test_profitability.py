@@ -127,6 +127,22 @@ def test_a_refused_bound_raises_naming_it_before_any_request(
     assert http.calls == []
 
 
+@pytest.mark.parametrize(
+    ("floor", "ceiling"),
+    [("0.6", "0.5"), ("1.5", None), (None, "-0.1")],
+    ids=["both", "floor-above-default-ceiling", "ceiling-below-default-floor"],
+)
+def test_a_floor_above_the_ceiling_is_refused_before_any_request(
+    client: Client, http: HttpMock, floor: str | None, ceiling: str | None
+):
+    bounds = {"profit_floor": floor, "profit_ceiling": ceiling}
+
+    with pytest.raises(ValueError, match=r"^profit_floor must not be above profit_ceiling"):
+        profitable(client, **{name: value for name, value in bounds.items() if value is not None})
+
+    assert http.calls == []
+
+
 def test_a_float_bound_gets_the_numeric_input_hint(client: Client, http: HttpMock):
     with pytest.raises(TypeError, match=r"Decimal|str") as raised:
         profitable(client, profit_floor=0.5)

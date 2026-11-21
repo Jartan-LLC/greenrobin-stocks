@@ -59,8 +59,8 @@ def check_profitability(options: Mapping[str, object]) -> ProfitRule:
         The rule the results are kept by.
 
     Raises:
-        ValueError: ``type_profit`` is neither of its two values, or a bound is a string
-            that isn't a finite number.
+        ValueError: ``type_profit`` is neither of its two values, a bound is a string that
+            isn't a finite number, or the floor is above the ceiling.
         TypeError: A bound of a type the numeric-input rule refuses, ``float``, ``bool``
             and ``None`` included.
     """
@@ -68,11 +68,13 @@ def check_profitability(options: Mapping[str, object]) -> ProfitRule:
     if field not in _PROFIT_FIELDS:
         msg = "type_profit must be 'chance_of_profit_short' or 'chance_of_profit_long'"
         raise ValueError(msg)
-    return ProfitRule(
-        cast("str", field),
-        check_number(options.get("profit_floor", 0), "profit_floor"),
-        check_number(options.get("profit_ceiling", 1), "profit_ceiling"),
-    )
+    floor = check_number(options.get("profit_floor", 0), "profit_floor")
+    ceiling = check_number(options.get("profit_ceiling", 1), "profit_ceiling")
+    # An empty range would read as "no option matches" after every request was sent.
+    if floor > ceiling:
+        msg = f"profit_floor must not be above profit_ceiling, got {floor} and {ceiling}"
+        raise ValueError(msg)
+    return ProfitRule(cast("str", field), floor, ceiling)
 
 
 def options_by_profitability(

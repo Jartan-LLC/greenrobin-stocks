@@ -264,8 +264,8 @@ class SyncMethods(SyncCore):
             TypeError: A keyword the finder doesn't take, or an argument of the wrong
                 type, a ``float`` or ``bool`` strike or bound included; nothing is sent.
             ValueError: A blank ticker, a malformed date, a strike or bound that isn't a
-                finite number, a type other than call or put, or another ``type_profit``;
-                nothing is sent.
+                finite number, a floor above the ceiling, a type other than call or put, or
+                another ``type_profit``; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
             OptionNotFoundError: Robinhood has no market data for an option found.
             IncompleteResponseError: An option found has no ``id``, or an answer lacks
@@ -489,8 +489,8 @@ class AsyncMethods(AsyncCore):
             TypeError: A keyword the finder doesn't take, or an argument of the wrong
                 type, a ``float`` or ``bool`` strike or bound included; nothing is sent.
             ValueError: A blank ticker, a malformed date, a strike or bound that isn't a
-                finite number, a type other than call or put, or another ``type_profit``;
-                nothing is sent.
+                finite number, a floor above the ceiling, a type other than call or put, or
+                another ``type_profit``; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
             OptionNotFoundError: Robinhood has no market data for an option found.
             IncompleteResponseError: An option found has no ``id``, or an answer lacks
