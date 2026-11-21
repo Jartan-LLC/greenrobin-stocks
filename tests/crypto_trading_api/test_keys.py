@@ -179,7 +179,7 @@ def test_the_api_key_value_is_checked_before_the_private_keys():
 
 
 def test_a_key_of_the_older_form_is_accepted():
-    # The record: keys issued before August 13, 2024 keep a form the docs don't describe.
+    # Keys issued before August 13, 2024 keep a form Robinhood's docs don't describe.
     keys = build_keys("Zm9vYmFyMTIzNDU2Nzg5MA~!", SLASHED)
 
     assert bytes(keys.signing_key) == SLASHED_SEED

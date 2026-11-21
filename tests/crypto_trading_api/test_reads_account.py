@@ -1,7 +1,7 @@
 """The account read on both clients.
 
-The record shows no answer for keys whose user has no crypto account (CTA-ERR-NO-ACCOUNT),
-so the read never returns ``None``: it returns the account or raises.
+Robinhood documents no answer for keys whose user has no crypto account, so the read never
+returns ``None``: it returns the account or raises.
 """
 
 import inspect
@@ -30,7 +30,7 @@ from tests.harness import HarnessRun
 pytestmark = pytest.mark.unit
 
 ACCOUNT = OFFICIAL_HOST + ACCOUNT_PATH
-# The record's v1 shape, synthetic values.
+# The v1 account's documented shape, synthetic values.
 PAYLOAD = {
     "account_number": "synthetic-crypto-0001",
     "status": "active",
