@@ -10,8 +10,7 @@ from greenrobin_stocks._request import request
 class DayTrade(Model):
     """One recent day trade, as Robinhood's day-trade record lists it.
 
-    It declares no field: no captured payload shows a day trade's fields yet, so its data
-    is in ``.raw`` until a capture does.
+    It declares no field; read its data from ``.raw``.
     """
 
 
@@ -19,7 +18,7 @@ class DayTradeHistory(Model):
     """One account's recent day trades, stocks and options apart.
 
     It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out or sends it null.
+    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
 
     Attributes:
         account_number: The number of the account the day trades are in.

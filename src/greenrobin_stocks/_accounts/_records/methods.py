@@ -361,8 +361,7 @@ class SyncMethods(SyncCore):
 
         With no account_number, the call reads the account Robinhood marks as the default,
         wherever it is listed, and raises DefaultAccountError when none or several are
-        marked. With one, it reads that account. The closed lots are empty until the order
-        settles.
+        marked. With one, it reads that account.
 
         Args:
             order_id: The order's id.
@@ -746,8 +745,7 @@ class AsyncMethods(AsyncCore):
 
         With no account_number, the call reads the account Robinhood marks as the default,
         wherever it is listed, and raises DefaultAccountError when none or several are
-        marked. With one, it reads that account. The closed lots are empty until the order
-        settles.
+        marked. With one, it reads that account.
 
         Args:
             order_id: The order's id.

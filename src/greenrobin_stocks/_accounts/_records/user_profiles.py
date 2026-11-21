@@ -24,7 +24,7 @@ class UserProfileOrigin(Model):
     """Where the login's user signed up from: a ``UserProfile``'s ``origin``.
 
     It declares the field below; every other key is in ``.raw``. The field may be ``None``
-    when Robinhood leaves it out or sends it null.
+    when Robinhood leaves it out, sends it null or sends an empty string.
 
     Attributes:
         locality: The locality the user signed up from.

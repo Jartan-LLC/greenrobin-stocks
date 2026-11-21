@@ -1,4 +1,4 @@
-"""Tax lots (#73) as response models: a stock's open lots, and the lots an order selected or closed.
+"""Tax lots as response models: a stock's open lots, and the lots an order selected or closed.
 
 Each read resolves its account once, then reads every page of its lots. The open-lot read
 also sends the stock's latest price, which Robinhood requires, written as ``lot_price``
@@ -114,8 +114,7 @@ class SelectedTaxLot(Model):
 class ClosedTaxLot(Model):
     """One tax lot a sell order closed.
 
-    It declares no field: Robinhood documents no closed-lot field and no payload shows one
-    yet, so its data is in ``.raw`` until a capture does.
+    It declares no field; read its data from ``.raw``.
     """
 
 

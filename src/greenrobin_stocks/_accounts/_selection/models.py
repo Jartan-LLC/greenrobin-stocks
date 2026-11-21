@@ -19,7 +19,7 @@ class AccountCashBalance(Model):
     """The cash balances of a cash account: an ``Account``'s ``cash_balances``.
 
     It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out or sends it null.
+    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
 
     Attributes:
         backup_withholding_total: Cash withheld for backup tax withholding.
@@ -92,7 +92,7 @@ class AccountMarginBalance(Model):
     """
 
 
-# The two values the library knows as IRAs; the IRA capture requested in #82 settles them.
+# The brokerage_account_type values Robinhood lists a traditional and a Roth IRA with.
 _IRA_BROKERAGE_ACCOUNT_TYPES = frozenset({"ira_traditional", "ira_roth"})
 
 
@@ -102,7 +102,7 @@ class Account(Model):
     ``brokerage_account_type`` tells account types apart, such as an individual account
     from an IRA. ``is_ira`` says whether the account is an IRA. It declares the fields
     below; every other key, such as ``nickname``, is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out or sends it null.
+    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
 
     Attributes:
         url: The account's URL, which orders send as their account.
@@ -231,7 +231,7 @@ class Portfolio(Model):
     """The portfolio profile of one account: its equity, market value and margin figures.
 
     It declares the fields below; every other key is in ``.raw``. Every field may be
-    ``None`` when Robinhood leaves it out or sends it null.
+    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
 
     Attributes:
         url: The portfolio's URL.

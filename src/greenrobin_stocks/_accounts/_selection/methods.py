@@ -12,6 +12,8 @@ from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, r
 
 
 def _account_profile(state: ClientState, account_number: str | None) -> Routine[Account]:
+    # Not resolve_account, which refuses an account with no number or URL: a profile read
+    # returns the account as Robinhood sends it.
     if account_number is None:
         return default_account((yield from list_accounts(state)))
     return (yield from read_account(state, account_number))

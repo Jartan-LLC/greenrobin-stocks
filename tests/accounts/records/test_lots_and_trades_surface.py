@@ -32,8 +32,8 @@ from tests.convention import assert_follows_convention
 pytestmark = pytest.mark.unit
 
 RECORDS_DIR = Path(_records.__file__).parent
-# The CONTRACT's export order for the whole sub-package.
-CONTRACT_EXPORTS = [
+# The whole sub-package's exports, in order.
+EXPECTED_EXPORTS = [
     "UserProfile",
     "UserProfileOrigin",
     "BasicProfile",
@@ -92,14 +92,14 @@ SETTLEMENT_RULE = "The closed lots are empty until the order settles."
 # The exports
 
 
-def test_the_sub_package_exports_the_contracts_fifteen_in_order():
-    assert in_order(_records.__all__, CONTRACT_EXPORTS)
+def test_the_sub_package_exports_its_fifteen_in_order():
+    assert in_order(_records.__all__, EXPECTED_EXPORTS)
     for name in EXPORTS:
         assert isinstance(getattr(_records, name), type), name
 
 
-def test_the_classes_are_exported_from_the_package_in_the_contracts_order():
-    assert in_order(greenrobin_stocks.__all__, CONTRACT_EXPORTS)
+def test_the_classes_are_exported_from_the_package_in_order():
+    assert in_order(greenrobin_stocks.__all__, EXPECTED_EXPORTS)
     for name in EXPORTS:
         assert getattr(greenrobin_stocks, name) is getattr(_records, name), name
 
@@ -216,8 +216,7 @@ def rules() -> dict[str, list[str]]:
     found = {name: [DEFAULT_RULE] for name in ("get_day_trades", "get_tax_lots", *ORDER_LOT_READS)}
     found["get_margin_calls"] = MARGIN_RULES
     found["get_tax_lots"].append(PRICE_RULE)
-    for name in ORDER_LOT_READS:
-        found[name].append(SETTLEMENT_RULE)
+    found["get_closed_tax_lots"].append(SETTLEMENT_RULE)
     return found
 
 

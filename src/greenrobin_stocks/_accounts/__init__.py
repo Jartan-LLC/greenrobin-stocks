@@ -29,9 +29,6 @@ Other slots import the account selection from here, where it is re-imported from
 instead, since this module imports them.
 """
 
-# The package-private names are re-imported with a redundant alias, the form type checkers
-# and ruff's F401 read as an explicit re-export.
-
 from greenrobin_stocks._accounts import _history, _holdings, _records, _selection
 
 # Each sub-package's exports, through these star imports (F403) and the merges below:
@@ -40,6 +37,9 @@ from greenrobin_stocks._accounts._history import *  # noqa: F403
 from greenrobin_stocks._accounts._holdings import *  # noqa: F403
 from greenrobin_stocks._accounts._records import *  # noqa: F403
 from greenrobin_stocks._accounts._selection import *  # noqa: F403
+
+# The package-private names are re-imported with a redundant alias, the form type checkers
+# and ruff's F401 read as an explicit re-export.
 from greenrobin_stocks._accounts._selection import (
     account_number_of as account_number_of,
 )

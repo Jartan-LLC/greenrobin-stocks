@@ -1,11 +1,8 @@
 """Account records: profiles, positions, dividends, trades and tax lots.
 
-This sub-package holds ``load_user_profile``, ``load_basic_profile``,
-``load_investment_profile``, ``load_security_profile``, ``get_all_positions``,
-``get_open_stock_positions``, ``get_dividends``, ``get_total_dividends``,
-``get_dividends_by_instrument``, ``get_day_trades``, ``get_margin_calls``,
-``build_user_profile``, ``get_tax_lots``, ``get_selected_tax_lots`` and
-``get_closed_tax_lots`` on ``SyncMethods`` and ``AsyncMethods``, and their models. It reads
+This sub-package holds the methods on ``SyncMethods`` and ``AsyncMethods`` that read the
+user's profiles, the positions, the dividends, the day trades and margin calls, the account
+summary and the tax lots, and their models. It reads
 symbols through the stock lookups of ``greenrobin_stocks._market_data``. It imports the
 account selection from ``greenrobin_stocks._accounts._selection``, never from
 ``greenrobin_stocks._accounts``, which imports this package.

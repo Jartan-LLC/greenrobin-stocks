@@ -261,6 +261,10 @@ def account_dividend_total(state: ClientState, account_number: str | None) -> Ro
 def instrument_summary(instrument: str, dividend_data: object) -> Routine[DividendSummary | None]:
     """Summarize one stock's dividends from the caller's list: a routine with no effect.
 
+    It is a routine, though it sends nothing, because every client method runs one, as
+    ``greenrobin_stocks._core.seam`` states; ``requires_login`` on the method keeps 3.4.16's
+    login check.
+
     Args:
         instrument: The stock's instrument URL.
         dividend_data: The caller's dividends; checked first.

@@ -10,8 +10,7 @@ from greenrobin_stocks._request import paginate
 class MarginCall(Model):
     """One margin call, as Robinhood's margin-call list gives it.
 
-    It declares no field: no captured payload shows a margin call's fields yet, so its
-    data is in ``.raw`` until a capture does.
+    It declares no field; read its data from ``.raw``.
     """
 
 
