@@ -14,6 +14,7 @@ from uuid import uuid4
 from greenrobin_stocks._accounts import check_account_number, list_accounts
 from greenrobin_stocks._banking._bank_records import (
     RELATIONSHIPS_URL,
+    TRANSFERS_URL,
     BankAccount,
     BankTransfer,
     check_bank_id,
@@ -24,7 +25,6 @@ from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
 from greenrobin_stocks._request import RequestTimeoutError, request
 
-TRANSFERS_URL = "https://api.robinhood.com/ach/transfers/"
 TIMEOUT_DETAIL = "the transfer may have been made: read the bank transfers before trying again"
 
 Direction = Literal["deposit", "withdraw"]

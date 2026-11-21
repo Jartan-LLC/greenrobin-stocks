@@ -5,25 +5,24 @@ call sends nothing on either client. A caller's bank id enters a URL only after
 ``check_bank_id``; a ``direction`` never enters one, it only picks one of two constants.
 """
 
-from typing import Final, TypeVar
+from typing import Final
 
 from greenrobin_stocks._banking._bank_reads.models import UnifiedTransfer
 from greenrobin_stocks._banking._bank_records import (
     RELATIONSHIPS_URL,
+    TRANSFERS_URL,
     BankAccount,
     BankTransfer,
     check_bank_id,
+    read_records,
 )
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._models.base import Model, build
-from greenrobin_stocks._request import paginate, request
+from greenrobin_stocks._models.base import build
+from greenrobin_stocks._request import request
 
-BANK_TRANSFERS_URL: Final[str] = "https://api.robinhood.com/ach/transfers/"
 RECEIVED_TRANSFERS_URL: Final[str] = "https://api.robinhood.com/ach/received/transfers/"
 UNIFIED_TRANSFERS_URL: Final[str] = "https://bonfire.robinhood.com/paymenthub/unified_transfers/"
 DIRECTION_MESSAGE: Final[str] = 'direction must be None or "received"'
-
-M = TypeVar("M", bound=Model)
 
 
 def transfers_url(direction: object) -> str:
@@ -43,22 +42,10 @@ def transfers_url(direction: object) -> str:
         ValueError: ``direction`` is anything else; the message never holds the value.
     """
     if direction is None:
-        return BANK_TRANSFERS_URL
+        return TRANSFERS_URL
     if isinstance(direction, str) and direction == "received":
         return RECEIVED_TRANSFERS_URL
     raise ValueError(DIRECTION_MESSAGE)
-
-
-def read_records(state: ClientState, url: str, model: type[M]) -> Routine[list[M]]:
-    """Read every page from ``url`` and build one ``model`` per record, in page order.
-
-    No query string is sent: the first GET is ``url`` as given, and each later page is its
-    ``next`` link. Records are built only after the last page, so a failed page raises the
-    request path's exception and an unreadable record raises ``UnreadableFieldError``;
-    neither returns a list.
-    """
-    items = yield from paginate(state, url)
-    return [build(model, item) for item in items]
 
 
 def read_linked_bank_accounts(state: ClientState) -> Routine[list[BankAccount]]:

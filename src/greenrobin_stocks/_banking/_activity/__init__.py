@@ -1,44 +1,24 @@
 """Activity: card transactions, payments, fees, referrals and devices.
 
-The seven reads are on both clients, each guarded and one line over ``reads.read_records``,
-which returns every page or raises. The eleven models of ``models`` are this
-sub-package's exports. It imports no sibling sub-package and never the slot, which imports
-it; the slot's composition, in ``greenrobin_stocks._banking``, isn't this sub-package's to
-edit. The two mixins hold the same methods with the same docstrings, and nothing else.
+The reads are on both clients, each guarded and one line over
+``greenrobin_stocks._banking._bank_records.read_records``, which returns every page or
+raises. The models of ``models`` are this sub-package's exports. It imports no sibling
+sub-package and never the slot, which imports it; the slot's composition, in
+``greenrobin_stocks._banking``, isn't this sub-package's to edit. The two mixins hold the same methods with the same docstrings, and nothing else.
 """
 
 from greenrobin_stocks._banking._activity.models import (
-    CardTransaction as CardTransaction,
-)
-from greenrobin_stocks._banking._activity.models import (
-    InterestPayment as InterestPayment,
-)
-from greenrobin_stocks._banking._activity.models import (
-    InterestPaymentAmount as InterestPaymentAmount,
-)
-from greenrobin_stocks._banking._activity.models import (
-    MarginInterestCharge as MarginInterestCharge,
-)
-from greenrobin_stocks._banking._activity.models import (
-    NotificationDevice as NotificationDevice,
-)
-from greenrobin_stocks._banking._activity.models import (
-    Referral as Referral,
-)
-from greenrobin_stocks._banking._activity.models import (
-    ReferralReward as ReferralReward,
-)
-from greenrobin_stocks._banking._activity.models import (
-    ReferralRewardStock as ReferralRewardStock,
-)
-from greenrobin_stocks._banking._activity.models import (
-    StockLoanPayment as StockLoanPayment,
-)
-from greenrobin_stocks._banking._activity.models import (
-    SubscriptionFee as SubscriptionFee,
-)
-from greenrobin_stocks._banking._activity.models import (
-    SubscriptionFeeRefund as SubscriptionFeeRefund,
+    CardTransaction,
+    InterestPayment,
+    InterestPaymentAmount,
+    MarginInterestCharge,
+    NotificationDevice,
+    Referral,
+    ReferralReward,
+    ReferralRewardStock,
+    StockLoanPayment,
+    SubscriptionFee,
+    SubscriptionFeeRefund,
 )
 from greenrobin_stocks._banking._activity.reads import (
     CARD_TRANSACTIONS_URL,
@@ -48,8 +28,8 @@ from greenrobin_stocks._banking._activity.reads import (
     REFERRALS_URL,
     STOCK_LOAN_PAYMENTS_URL,
     SUBSCRIPTION_FEES_URL,
-    read_records,
 )
+from greenrobin_stocks._banking._bank_records import read_records
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 
 # In the models' order of definition, not sorted.

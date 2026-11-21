@@ -67,6 +67,7 @@ ALLOWED_IMPORTS = (
     "greenrobin_stocks._core",
     "greenrobin_stocks._request",
     "greenrobin_stocks._models.base",
+    "greenrobin_stocks._banking._bank_records",
     "greenrobin_stocks._banking._activity",
 )
 

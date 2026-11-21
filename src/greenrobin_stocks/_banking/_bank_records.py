@@ -1,27 +1,33 @@
-"""The bank records the banking sub-packages share: two models and two input checks.
+"""What the banking sub-packages share: bank records, input checks, URLs and the paged read.
 
-``BankAccount`` and ``BankTransfer`` are exported. ``check_bank_id`` and
-``check_relationship_url`` are package-private: the sub-packages import them from here.
-Each check raises before anything is sent, with a fixed message that never holds the value.
+``BankAccount`` and ``BankTransfer`` are exported. ``check_bank_id``,
+``check_relationship_url``, ``read_records`` and the URLs are package-private: the
+sub-packages import them from here. Each check raises before anything is sent, with a fixed
+message that never holds the value.
 """
 
 import re
 from datetime import datetime
 from decimal import Decimal
+from typing import TypeVar
 
+from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
+    build,
     id_field,
     number_field,
     text_field,
     timestamp_field,
 )
+from greenrobin_stocks._request import paginate
 
 __all__ = ["BankAccount", "BankTransfer"]
 
 BANK_ID_RULE = r"[A-Za-z0-9-]+"
 RELATIONSHIPS_URL = "https://api.robinhood.com/ach/relationships/"
+TRANSFERS_URL = "https://api.robinhood.com/ach/transfers/"
 # The rule's classes are explicit ASCII ranges, and a full match refuses a trailing newline.
 _RELATIONSHIP_URL_RULE = re.escape(RELATIONSHIPS_URL) + BANK_ID_RULE + "/"
 
@@ -149,3 +155,18 @@ def check_relationship_url(value: object) -> str:
             "https://api.robinhood.com/ach/relationships/ then the account's id, then a slash"
         )
     return value
+
+
+M = TypeVar("M", bound=Model)
+
+
+def read_records(state: ClientState, url: str, model: type[M]) -> Routine[list[M]]:
+    """Read every page from ``url`` and build one ``model`` per record, in page order.
+
+    No query string is sent: the first GET is ``url`` as given, and each later page is its
+    ``next`` link. Records are built only after the last page, so a failed page raises the
+    request path's exception and an unreadable record raises ``UnreadableFieldError``;
+    neither returns a list.
+    """
+    items = yield from paginate(state, url)
+    return [build(model, item) for item in items]
