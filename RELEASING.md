@@ -383,7 +383,7 @@ The dry run doesn't exercise the GitHub Release step, which runs only on a `v*` 
 
 ```bash
 gh run view <run ID> --json headSha --jq .headSha
-echo "$sha"
+gh pr view <PR number> --json mergeCommit --jq .mergeCommit.oid   # the merge commit
 ```
 
 The two must match. If they differ, the run is not the rehearsal: delete the branch
@@ -452,6 +452,8 @@ reuse its version, and never push a tag to rehearse: a `v*` tag always publishes
   PyPI:
 
   ```bash
+  git fetch origin   # so the commit to tag exists locally
+  sha=$(gh pr view <PR number> --json mergeCommit --jq .mergeCommit.oid)   # the commit to tag
   git switch -c dry-run/4.0.0.dev1 "$sha"
   # set __version__ = "4.0.0.dev1" in src/greenrobin_stocks/__init__.py
   git commit -am "chore: rehearse 4.0.0 as 4.0.0.dev1"
