@@ -57,7 +57,7 @@ def send(client: Client, method: Method, url: str = URL) -> object:
     return client._run(request(client._state, method, url, json=body))
 
 
-# AC-004-1, AC-004-1b: the default hook
+# The default hook
 
 
 def test_with_the_default_hook_each_request_is_sent_once(client: Client, http: HttpMock):
@@ -83,7 +83,7 @@ def test_with_the_default_hook_a_401_is_sent_twice_then_refused(
     assert len(http.calls) == 2
 
 
-# AC-004-2: the pre-request call runs once before each send, for that client
+# The pre-request call runs once before each send, for that client
 
 
 def test_the_hook_runs_before_each_page(client: Client, http: HttpMock):
@@ -108,7 +108,7 @@ def test_the_hook_runs_before_each_retry(client: Client, http: HttpMock):
     assert hook.records == [("before", 0), ("before", 1), ("before", 2)]
 
 
-# AC-004-3: one 401 call, then one resend with the authorization the hook left
+# One 401 call, then one resend with the authorization the hook left
 
 
 @pytest.mark.parametrize("method", ["POST", "PATCH"])
@@ -127,7 +127,7 @@ def test_a_401_gets_one_hook_call_and_one_resend_with_the_new_authorization(
     assert (resent.url, resent.content) == (first.url, first.content)
 
 
-# AC-004-3b: a second 401 is refused, with no second 401 call
+# A second 401 is refused, with no second 401 call
 
 
 def test_a_second_401_is_refused_without_another_hook_call(client: Client, http: HttpMock):
@@ -144,7 +144,7 @@ def test_a_second_401_is_refused_without_another_hook_call(client: Client, http:
     assert [name for name, _ in hook.records].count("401") == 1
 
 
-# AC-004-3c: a hook's exception propagates unchanged, and nothing more is sent
+# A hook's exception propagates unchanged, and nothing more is sent
 
 
 def test_a_raising_pre_request_call_sends_nothing(client: Client, http: HttpMock):
@@ -172,7 +172,7 @@ def test_a_raising_401_call_stops_the_resend(client: Client, http: HttpMock):
     assert len(http.calls) == 1
 
 
-# AC-004-3d: a retry and the 401 resend compose on one GET
+# A retry and the 401 resend compose on one GET
 
 
 def test_a_retry_and_the_401_resend_compose(
@@ -189,7 +189,7 @@ def test_a_retry_and_the_401_resend_compose(
     assert harness_run.clock.waits == [1.0]
 
 
-# AC-004-4: the hook's own requests skip the hook and are not resent on a 401
+# The hook's own requests skip the hook and are not resent on a 401
 
 
 def test_a_request_from_the_pre_request_call_skips_the_hook(client: Client, http: HttpMock):
@@ -235,7 +235,7 @@ def test_a_401_to_the_hooks_own_request_is_refused_after_one_send(
     assert len(hook.records) == (1 if from_call == "before" else 2)
 
 
-# AC-004-4b: a request sent while the hook waits for another still calls the hook
+# A request sent while the hook waits for another still calls the hook
 
 
 def test_a_request_sent_while_the_hook_waits_still_calls_the_hook(
@@ -297,7 +297,7 @@ async def _async_a_then_b(  # noqa: PLR0913 -- the scenario's parts
     return (a, b), during
 
 
-# AC-004-5: only the client whose hook it is calls it
+# Only the client whose hook it is calls it
 
 
 def test_only_the_hooked_clients_requests_call_its_hook(
@@ -314,7 +314,7 @@ def test_only_the_hooked_clients_requests_call_its_hook(
     assert hook.states == [client._state]
 
 
-# AC-004-6: an AsyncClient awaits a waiting hook, and other tasks run meanwhile
+# An AsyncClient awaits a waiting hook, and other tasks run meanwhile
 
 
 def test_an_async_clients_waiting_hook_lets_other_tasks_run(http: HttpMock):
@@ -347,7 +347,7 @@ def test_an_async_clients_waiting_hook_lets_other_tasks_run(http: HttpMock):
     assert clock.waits == [1]
 
 
-# PROVIDER-ASKS (CAP-005): a refresh answered 429 raises at once; unhooked GETs are retried
+# A refresh answered 429 raises at once; unhooked GETs are retried
 
 
 def test_a_refresh_answered_429_raises_retry_later_and_the_request_is_never_sent(

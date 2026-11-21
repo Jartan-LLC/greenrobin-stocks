@@ -56,7 +56,7 @@ def section(text: str, title: str) -> str:
     return text[start : end if end != -1 else len(text)]
 
 
-# AC-001-1: the page is in the site's navigation, built with warnings as errors
+# The page is in the site's navigation, built with warnings as errors
 
 
 @pytest.mark.skipif(
@@ -83,7 +83,7 @@ def test_the_index_reaches_the_page_through_its_glob_not_by_name():
     assert "logging" not in index
 
 
-# AC-001-2, AC-002-5: the outline, in SD-4's order
+# The outline, in order
 
 
 def test_the_page_has_one_title_and_the_eight_sections_in_order():
@@ -93,7 +93,7 @@ def test_the_page_has_one_title_and_the_eight_sections_in_order():
     assert headings(text, 2) == list(SECTIONS)
 
 
-# AC-001-2: what the request path logs, as the code logs it
+# What the request path logs, as the code logs it
 
 
 @pytest.mark.parametrize(
@@ -134,7 +134,7 @@ def test_the_page_says_no_handler_is_added_and_python_writes_warnings_to_stderr(
     assert "stderr" in configuring
 
 
-# AC-002-4, AC-002-5: the never-logged values and the redaction rule
+# The never-logged values and the redaction rule
 
 
 def test_the_page_lists_every_never_logged_value():
@@ -153,7 +153,7 @@ def test_the_redaction_example_is_on_the_page_and_is_what_the_rule_gives():
     assert f"`{after}`" in never_logged
 
 
-# AC-002-5: how a contributor calls the leak check
+# How a contributor calls the leak check
 
 
 def test_the_page_shows_the_leak_check_import_with_and_without_pytest_raises():

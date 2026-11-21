@@ -45,7 +45,7 @@ def unexpected(client: Client, method: Method, url: str = URL) -> UnexpectedResp
     return raised.value
 
 
-# AC-001-1: a GET with query parameters returns the decoded object or list
+# A GET with query parameters returns the decoded object or list
 
 
 @pytest.mark.parametrize("body", [{"symbol": "AAPL", "price": "1.50"}, [{"id": 1}, 2, None]])
@@ -63,7 +63,7 @@ def test_a_get_sends_its_params_and_returns_the_decoded_body(
     assert dict(call.request.url.params) == {"symbol": "AAPL", "page_size": "2"}
 
 
-# AC-001-2: a POST sends its payload and returns the decoded object
+# A POST sends its payload and returns the decoded object
 
 
 def test_a_post_sends_its_json_payload_and_returns_the_decoded_object(
@@ -90,7 +90,7 @@ def test_a_post_sends_its_form_payload(client: Client, http: HttpMock):
     assert sent(call) == ("POST", URL, {"grant_type": "synthetic"})
 
 
-# AC-001-3, AC-001-3b: a DELETE's decoded object; an empty 2xx POST, PATCH or DELETE gives None
+# A DELETE's decoded object; an empty 2xx POST, PATCH or DELETE gives None
 
 
 def test_a_delete_returns_the_decoded_object(client: Client, http: HttpMock):
@@ -109,7 +109,7 @@ def test_an_empty_2xx_answer_to_a_post_patch_or_delete_is_no_value(
     assert client._run(request(client._state, method, URL)) is None
 
 
-# AC-001-4, AC-001-4b, AC-001-4c: a status outside 200-299 raises "Robinhood refused"
+# A status outside 200-299 raises "Robinhood refused"
 
 
 @pytest.mark.parametrize("status", [400, 403, 404, 500])
@@ -137,7 +137,7 @@ def test_a_post_rejection_3_4_16_returned_as_data_raises(
 
 
 def test_a_refusal_with_a_non_json_body_gives_the_body_as_received(client: Client, http: HttpMock):
-    # 502, not 503: a GET answered 503 is retried and then raises RetryLaterError (CAP-002).
+    # 502, not 503: a GET answered 503 is retried and then raises RetryLaterError.
     http.get(URL, status=502, body=HTML, headers={"Content-Type": "text/html"})
 
     exc = refused(client, "GET")
@@ -151,7 +151,7 @@ def test_a_refusal_with_an_empty_body_gives_an_empty_body(client: Client, http: 
     assert refused(client, "DELETE").body == ""
 
 
-# AC-001-5, AC-001-5b: a 2xx body the path can't use raises "unexpected answer"
+# A 2xx body the path can't use raises "unexpected answer"
 
 
 @pytest.mark.parametrize("body", [HTML, '{"results": [1, 2', "", " \n"])
@@ -177,7 +177,7 @@ def test_a_post_patch_or_delete_answered_with_a_non_empty_body_that_isnt_json_ra
     assert (exc.status, exc.body) == (201, HTML)
 
 
-# AC-001-7 (refused and unexpected): the message holds no account number, query value,
+# Refused and unexpected: the message holds no account number, query value,
 # body or header value
 
 
@@ -204,7 +204,7 @@ def test_an_unexpected_answer_message_holds_neither_ids_nor_query_nor_body(
     assert_no_secret(exc, HTML, "synthetic error page")
 
 
-# SD-8: the build keeps a URL's own query, the entry's params winning key by key
+# The build keeps a URL's own query, the entry's params winning key by key
 
 
 def test_a_urls_own_query_is_kept_and_an_entry_param_overrides_one_of_its_keys(
@@ -238,7 +238,7 @@ def test_a_urls_own_query_is_sent_when_no_params_are_given(client: Client, http:
     assert str(call.request.url) == f"{URL}?cursor=abc"
 
 
-# SD-8: no package-set Content-Type; httpx2 derives one from json= or data=
+# No package-set Content-Type; httpx2 derives one from json= or data=
 
 
 def test_a_get_carries_no_package_content_type(client: Client, http: HttpMock):

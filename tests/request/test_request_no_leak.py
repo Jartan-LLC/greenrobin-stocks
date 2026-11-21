@@ -243,13 +243,13 @@ def run_inside_the_check(case: Case, http: HttpMock, run: Callable[[Make], objec
                 run(make)
             check.inspect(raised.value)
 
-    # AC-002-2b: httpx2's record of every answered request and hop was inspected
+    # httpx2's record of every answered request and hop was inspected
     assert len(httpx2_records(check.records)) == answered(http)
     assert (answered(http) > 0) is case.answered
     assert logging_state() == before
 
 
-# AC-002-2, AC-002-2b: every path case is clean on both clients
+# Every path case is clean on both clients
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)
@@ -261,7 +261,7 @@ def test_a_path_case_through_the_harness_client_leaks_nothing(
     run_inside_the_check(case, http, lambda make: client._run(make(client._state)))
 
 
-# AC-002-2c: the same cases on a caller-built httpx2 client, which doesn't follow redirects
+# The same cases on a caller-built httpx2 client, which doesn't follow redirects
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.name)
@@ -303,7 +303,7 @@ def test_a_request_sent_outside_the_library_keeps_httpx2s_full_url(
     assert PLANTED_ACCOUNT_NUMBER in record.getMessage()
 
 
-# AC-002-3: each failure's message names the redacted URL and keeps the body as an attribute
+# Each failure's message names the redacted URL and keeps the body as an attribute
 
 
 FAILURES = [case for case in CASES if case.raises is not None]
@@ -330,7 +330,7 @@ def test_a_failure_names_the_redacted_url_and_keeps_its_body(
         assert PLANTED_ACCOUNT_NUMBER in str(exc.body)
 
 
-# AC-002-4: the redaction rule, in the record and in the message
+# The redaction rule, in the record and in the message
 
 
 def test_an_account_number_in_path_query_and_fragment_shows_as_the_rule_gives_it(

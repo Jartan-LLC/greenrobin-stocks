@@ -46,7 +46,7 @@ def unexpected(client: Client) -> UnexpectedResponseError:
     return raised.value
 
 
-# AC-002-1, AC-002-1b, AC-002-1c: pages read in order, the params on the first request only
+# Pages read in order, the params on the first request only
 
 
 def test_three_pages_are_read_in_order_with_the_params_on_the_first_request(
@@ -78,7 +78,7 @@ def test_a_single_empty_page_gives_an_empty_list(client: Client, http: HttpMock)
     assert read(client) == []
 
 
-# AC-002-2: a failed page raises its kind, naming that page, with no partial list
+# A failed page raises its kind, naming that page, with no partial list
 
 
 FAILURES = [
@@ -118,7 +118,7 @@ def test_a_failed_later_page_raises_its_kind_naming_that_page(
     assert_unchained(raised.value)
 
 
-# AC-002-3: a page without a results list, or not an object, is an unexpected answer
+# A page without a results list, or not an object, is an unexpected answer
 
 
 @pytest.mark.parametrize(
@@ -137,7 +137,7 @@ def test_a_page_without_a_results_list_raises_unexpected_with_its_status_and_bod
     assert str(exc) == f"Unexpected answer: GET {FIRST}, status 201: page has no results list"
 
 
-# AC-002-4: a next link off Robinhood's HTTPS hosts is refused, and nothing sent to it
+# A next link off Robinhood's HTTPS hosts is refused, and nothing sent to it
 
 
 @pytest.mark.parametrize(
@@ -196,7 +196,7 @@ def test_an_unparsable_schemeless_or_hostless_link_is_refused_without_an_origin(
     assert len(http.calls) == 1
 
 
-# AC-002-4b: links on robinhood.com and its subdomains are followed
+# Links on robinhood.com and its subdomains are followed
 
 
 @pytest.mark.parametrize("host", ["https://robinhood.com", API, NUMMUS])
@@ -209,7 +209,7 @@ def test_a_next_link_on_robinhood_is_followed(client: Client, http: HttpMock, ho
     assert str(http.calls[1].request.url) == link
 
 
-# SD-8: a caller-built client's default params never replace a link's own query
+# A caller-built client's default params never replace a link's own query
 
 
 def test_a_caller_built_clients_default_params_keep_each_links_query(

@@ -1,6 +1,6 @@
 """The session hook: what the request path calls before each request, and once on a 401.
 
-The session side (CAP-005) implements ``SessionHook`` and installs it for one client with
+The session side implements ``SessionHook`` and installs it for one client with
 ``install_session_hook``; until then each client holds ``NO_SESSION_HOOK``, which does
 nothing. Requests the hook sends itself pass ``hooked=False``, so it never re-enters itself.
 """

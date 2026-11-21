@@ -49,7 +49,7 @@ def timeout_entry(cls: type[Client | AsyncClient]) -> str:
     return " ".join(doc.split("timeout:")[1].split("session_path:")[0].split())
 
 
-# AC-001-1: every request kind is bounded by the default, which the reference entry states
+# Every request kind is bounded by the default, which the reference entry states
 
 
 def test_every_request_kind_on_the_harness_client_is_bounded_by_the_default(
@@ -81,7 +81,7 @@ def test_the_timeout_entry_states_the_default_in_seconds(cls: type[Client | Asyn
     assert "{" not in entry
 
 
-# AC-001-1b: a client's timeout= bounds all four waits of every request kind
+# A client's timeout= bounds all four waits of every request kind
 
 
 @pytest.mark.parametrize("seconds", [5, 0.5])
@@ -95,7 +95,7 @@ def test_a_clients_timeout_bounds_every_wait_of_every_kind(
     assert recorded_bounds(http) == [bounded(float(seconds))] * KIND_COUNT
 
 
-# AC-001-1c: two clients on one httpx2 client keep their own timeouts
+# Two clients on one httpx2 client keep their own timeouts
 
 
 def test_two_clients_sharing_an_httpx2_client_keep_their_own_timeouts(
@@ -113,7 +113,7 @@ def test_two_clients_sharing_an_httpx2_client_keep_their_own_timeouts(
     assert recorded_bounds(http) == [bounded(5.0), bounded(7.0), bounded(5.0)]
 
 
-# AC-001-1d: a timeout that isn't a positive, finite number is refused at build
+# A timeout that isn't a positive, finite number is refused at build
 
 
 @pytest.mark.parametrize(
@@ -148,7 +148,7 @@ def test_a_timeout_that_isnt_a_number_is_refused_with_type_error(
     assert http.calls == []
 
 
-# AC-001-2, AC-001-2b: a caller-built http_client keeps its bounds unless timeout= is passed
+# A caller-built http_client keeps its bounds unless timeout= is passed
 
 
 @pytest.mark.parametrize(
@@ -193,7 +193,7 @@ def test_a_passed_timeout_overrides_a_caller_built_clients_bounds(
     assert recorded_bounds(http) == [bounded(float(seconds))]
 
 
-# SD-1: both clients' docstrings state the request rules, written from the constants
+# Both clients' docstrings state the request rules, written from the constants
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])

@@ -87,7 +87,7 @@ def python(code: str, *args: str) -> str:
     return done.stdout
 
 
-# AC-001-7: importing the package and building both clients adds no handler and sets no level
+# Importing the package and building both clients adds no handler and sets no level
 
 
 def test_importing_and_building_both_clients_configures_no_logging():
@@ -106,7 +106,7 @@ def test_reloading_the_filter_module_keeps_one_filter():
     assert python(RELOAD).strip() == "['HttpxRecordFilter']"
 
 
-# SD-2: the filter rewrites URL arguments only inside the gate, and keeps every record
+# The filter rewrites URL arguments only inside the gate, and keeps every record
 
 
 def httpx2_record(*args: object) -> logging.LogRecord:

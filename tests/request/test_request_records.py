@@ -2,7 +2,7 @@
 
 Records are captured at DEBUG for every logger and only the ``greenrobin_stocks`` ones are
 compared, as ``(logger, level, message)``. Each case asserts one exact list, the same on the
-``[Client]`` and ``[AsyncClient]`` runs, so the two clients log alike (AC-001-6).
+``[Client]`` and ``[AsyncClient]`` runs, so the two clients log alike.
 """
 
 import email.utils
@@ -100,7 +100,7 @@ def hooked(client: Client, http: HttpMock, **calls: HookCall | None) -> Recordin
     return hook
 
 
-# AC-001-3: one DEBUG record per answered request and page, and nothing else
+# One DEBUG record per answered request and page, and nothing else
 
 
 def test_each_answered_request_and_page_gets_one_debug_record(
@@ -133,7 +133,7 @@ def test_the_record_names_the_redacted_url_without_ids_or_query(
     assert library(caplog) == [sent("GET", REDACTED_PLANTED_ACCOUNT_PATH, 200)]
 
 
-# AC-001-3b: a transport failure gets one DEBUG record naming the kind, nothing above DEBUG
+# A transport failure gets one DEBUG record naming the kind, nothing above DEBUG
 
 
 @pytest.mark.parametrize(
@@ -190,7 +190,7 @@ def test_an_exception_the_path_lets_through_gets_no_record(
     assert library(caplog) == []
 
 
-# AC-001-3c: a refused or undecodable answer gets only its DEBUG record
+# A refused or undecodable answer gets only its DEBUG record
 
 
 @pytest.mark.parametrize(
@@ -243,7 +243,7 @@ def test_a_followed_redirect_gets_one_record_for_the_asked_for_url(
     assert library(caplog) == [sent("GET", START, 200)]
 
 
-# AC-001-4: one INFO record before the retry's wait
+# One INFO record before the retry's wait
 
 
 class OrderClock:
@@ -281,7 +281,7 @@ def test_a_retried_get_gets_an_info_record_before_the_wait(
     assert clock.waits == [(2.0, 2)]  # waited after the INFO record, before the second send
 
 
-# AC-001-4c: a zero or past Retry-After names a wait of 0
+# A zero or past Retry-After names a wait of 0
 
 
 @pytest.mark.parametrize("past", [False, True], ids=["zero", "past-date"])
@@ -304,7 +304,7 @@ def test_a_retry_without_a_wait_names_a_wait_of_zero(
     ]
 
 
-# AC-001-4b: one INFO record per resend sent, none for an answer not resent
+# One INFO record per resend sent, none for an answer not resent
 
 
 def test_a_get_refused_until_retry_later_gets_one_info_per_resend(
@@ -340,7 +340,7 @@ def test_an_answer_not_resent_gets_no_info_record(
     assert library(caplog) == [sent(method, URL, 429)]
 
 
-# AC-001-5: one INFO record before the 401 resend
+# One INFO record before the 401 resend
 
 
 def test_the_401_resend_gets_one_info_record_between_its_sends(

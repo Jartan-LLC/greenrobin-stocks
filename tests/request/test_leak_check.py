@@ -1,6 +1,6 @@
 """The leak check's own tests: each place it inspects fails on a planted value, clean passes.
 
-The check is imported by its absolute name, as a test outside this epic's files would.
+The check is imported by its absolute name, as a test anywhere else in the suite would.
 """
 
 import asyncio
@@ -79,7 +79,7 @@ def passes(action: Callable[[], object]) -> None:
         action()
 
 
-# AC-002-1: imported by its absolute name, in a sync and an async test, and from a subprocess
+# Imported by its absolute name, in a sync and an async test, and from a subprocess
 
 
 def test_a_clean_block_passes_and_a_planted_one_fails_in_a_sync_test():
@@ -121,7 +121,7 @@ def test_a_subprocess_imports_the_check_without_the_library():
     assert done.stdout.strip() == "[]"
 
 
-# AC-002-1b, AC-002-1e: every logger, every level, every part of a record
+# Every logger, every level, every part of a record
 
 
 def test_a_value_in_the_message_fails_naming_logger_level_and_part():
@@ -217,7 +217,7 @@ def test_the_same_records_without_the_value_pass(emit: Callable[[], None]):
     passes(emit)
 
 
-# AC-002-1c: exceptions, their args and their chains
+# Exceptions, their args and their chains
 
 
 def raise_(exc: BaseException) -> Callable[[], None]:
@@ -301,7 +301,7 @@ def test_a_leaving_built_in_value_error_is_inspected():
         raise ValueError(f"quantity {CLEAN} refused")
 
 
-# AC-002-1d: a check that inspected nothing fails
+# A check that inspected nothing fails
 
 
 def test_an_empty_block_fails_saying_it_inspected_nothing():
@@ -332,7 +332,7 @@ def test_the_records_stay_readable_after_the_block():
     ]
 
 
-# AC-002-1f: the logging state is as before, after a pass, a failure and a leaving exception
+# The logging state is as before, after a pass, a failure and a leaving exception
 
 
 def test_the_logging_state_is_restored_whatever_the_block_does(

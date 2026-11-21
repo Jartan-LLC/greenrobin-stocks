@@ -40,7 +40,7 @@ PHRASES = {
 }
 
 
-# AC-001-8: the four kinds are siblings under the request-failure class, on the base
+# The four kinds are siblings under the request-failure class, on the base
 
 
 def test_the_request_failure_class_derives_from_the_library_base():
@@ -60,7 +60,7 @@ def test_each_kind_is_caught_by_the_request_failure_class_and_its_own_class_only
     assert [other for other in KINDS if isinstance(exc, other)] == [kind]
 
 
-# The constructor (SD-6): keyword-only, method upper-cased, url redacted, args the message
+# The constructor: keyword-only, method upper-cased, url redacted, args the message
 
 
 @pytest.mark.parametrize("cls", list(PHRASES), ids=lambda k: k.__name__)
@@ -116,7 +116,7 @@ def test_each_class_documents_when_it_is_raised(cls: type[RequestFailedError]):
     assert "Attributes:" in (inspect.getdoc(RequestFailedError) or "")
 
 
-# AC-002-5: RetryLaterError is a refusal, carrying the wait, safe to log
+# RetryLaterError is a refusal, carrying the wait, safe to log
 
 
 def test_retry_later_is_caught_as_a_refusal_and_a_request_failure():

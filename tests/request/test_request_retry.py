@@ -43,7 +43,7 @@ def http_date(seconds: float) -> str:
     return email.utils.formatdate(seconds, usegmt=True)
 
 
-# AC-002-1: a 429 with Retry-After: 2 waits 2 seconds, then the same GET again
+# A 429 with Retry-After: 2 waits 2 seconds, then the same GET again
 
 
 @pytest.mark.parametrize("status", RETRIED)
@@ -60,7 +60,7 @@ def test_a_get_answered_with_retry_after_seconds_waits_then_returns_the_retry(
     assert [str(call.request.url) for call in http.calls] == [QUERY_URL, QUERY_URL]
 
 
-# AC-002-1b: a Retry-After date waits until that date
+# A Retry-After date waits until that date
 
 
 def test_a_retry_after_date_waits_until_it(harness_run: HarnessRun, client: Client, http: HttpMock):
@@ -71,7 +71,7 @@ def test_a_retry_after_date_waits_until_it(harness_run: HarnessRun, client: Clie
     assert harness_run.clock.waits == [3.0]
 
 
-# AC-002-1c: a missing or unreadable Retry-After waits the first backoff step
+# A missing or unreadable Retry-After waits the first backoff step
 
 
 @pytest.mark.parametrize("header", [None, "soon", "-1", "1.5", ""], ids=repr)
@@ -87,7 +87,7 @@ def test_a_missing_or_unreadable_retry_after_waits_the_first_backoff_step(
     assert BACKOFF[0] > 0
 
 
-# AC-002-1d: a zero or past Retry-After retries without waiting
+# A zero or past Retry-After retries without waiting
 
 
 @pytest.mark.parametrize("past", [False, True], ids=["zero", "past-date"])
@@ -103,7 +103,7 @@ def test_a_zero_or_past_retry_after_retries_without_waiting(
     assert len(http.calls) == 2
 
 
-# AC-002-2: answered 429 or 503 every time, the GET gives up within both limits
+# Answered 429 or 503 every time, the GET gives up within both limits
 
 
 @pytest.mark.parametrize("status", RETRIED)
@@ -121,7 +121,7 @@ def test_a_get_refused_every_time_gives_up_within_the_limits(
     assert (exc.status, exc.body, exc.retry_after) == (status, {"attempt": MAX_RETRIES + 1}, 1.0)
 
 
-# AC-002-2b: a Retry-After longer than the wait left raises at once
+# A Retry-After longer than the wait left raises at once
 
 
 def test_a_retry_after_longer_than_the_total_wait_raises_at_once(
@@ -150,7 +150,7 @@ def test_a_retry_after_longer_than_the_wait_left_after_a_retry_raises(
     assert exc.retry_after == round(first)
 
 
-# AC-002-2c: without a readable Retry-After, the backoff runs and the exception carries no wait
+# Without a readable Retry-After, the backoff runs and the exception carries no wait
 
 
 @pytest.mark.parametrize("status", RETRIED)
@@ -167,7 +167,7 @@ def test_without_retry_after_the_backoff_runs_and_no_wait_is_carried(
     assert str(exc).endswith("no wait given")
 
 
-# AC-002-3: a POST, PATCH or DELETE answered 429 or 503 raises at once, carrying the wait
+# A POST, PATCH or DELETE answered 429 or 503 raises at once, carrying the wait
 
 
 @pytest.mark.parametrize("status", RETRIED)
@@ -184,7 +184,7 @@ def test_a_post_patch_or_delete_answered_429_or_503_raises_at_once_with_the_wait
     assert harness_run.clock.waits == []
 
 
-# AC-002-4: a document read and a later page are retried alone, each with its own budget
+# A document read and a later page are retried alone, each with its own budget
 
 
 def test_a_document_read_answered_429_is_retried(
@@ -293,7 +293,7 @@ def test_the_policy_never_retries_another_method(method: str):
     assert retry_wait(method=method, retries=0, waited=0.0, asked=0.0) is None
 
 
-# AC-002-6: an AsyncClient's retry wait lets other tasks run
+# An AsyncClient's retry wait lets other tasks run
 
 
 def test_another_task_runs_while_an_async_get_waits_to_retry(http: HttpMock):

@@ -47,7 +47,7 @@ def failing(
     return raised.value
 
 
-# AC-001-6: a timeout of any kind raises "timed out"
+# A timeout of any kind raises "timed out"
 
 
 @pytest.mark.parametrize("timeout", TIMEOUTS, ids=lambda t: t.__name__)
@@ -62,7 +62,7 @@ def test_a_timeout_raises_timed_out_naming_the_request_and_the_timeout(
     assert str(exc) == f"Timed out: {method} {URL}: {timeout.__name__}"
 
 
-# AC-001-6b: any other transport error raises "connection failed"
+# Any other transport error raises "connection failed"
 
 
 @pytest.mark.parametrize("error", CONNECTION_ERRORS, ids=lambda e: f"{type(e).__name__}-{e}")
@@ -76,7 +76,7 @@ def test_a_transport_error_raises_connection_failed_naming_the_request_and_the_e
     assert str(exc) == f"Connection failed: GET {URL}: {type(error).__name__}"
 
 
-# OQ-3: an answer httpx2 can't decode raises "unexpected answer" with no status or body
+# An answer httpx2 can't decode raises "unexpected answer" with no status or body
 
 
 @pytest.mark.parametrize("status", [200, 500])
@@ -90,7 +90,7 @@ def test_an_undecodable_body_raises_unexpected_without_status_or_body(
     assert str(exc) == f"Unexpected answer: GET {URL}: DecodingError"
 
 
-# AC-001-7 (both transport kinds): the message holds the redacted URL only
+# Both transport kinds: the message holds the redacted URL only
 
 
 @pytest.mark.parametrize(
@@ -114,7 +114,7 @@ def test_a_transport_failure_message_holds_neither_ids_nor_query_nor_headers(
     assert_no_secret(exc)
 
 
-# SD-4: anything else is not a request failure and reaches the caller as raised
+# Anything else is not a request failure and reaches the caller as raised
 
 
 def test_any_other_exception_propagates_as_the_same_object(client: Client, http: HttpMock):

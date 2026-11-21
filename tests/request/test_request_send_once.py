@@ -40,7 +40,7 @@ def send(client: Client, method: Method) -> None:
     client._run(request(client._state, method, URL, json=body))
 
 
-# AC-001-3, AC-001-3c: a timeout or transport error raises its kind after one request
+# A timeout or transport error raises its kind after one request
 
 
 @pytest.mark.parametrize(("failure", "kind"), TRANSPORT_FAILURES, ids=lambda f: f.__name__)
@@ -61,7 +61,7 @@ def test_a_post_patch_or_delete_whose_transport_fails_is_sent_once(
     assert len(http.calls) == 1
 
 
-# AC-001-3b, AC-001-3c: any status but 401 raises after one request, 429 and 503 included
+# Any status but 401 raises after one request, 429 and 503 included
 
 
 @pytest.mark.parametrize("status", REFUSALS)
@@ -81,7 +81,7 @@ def test_a_post_patch_or_delete_answered_any_status_but_401_is_sent_once(
     assert harness_run.clock.waits == []
 
 
-# AC-001-3d: a GET isn't sent again after a transport failure or a 500, 502 or 504
+# A GET isn't sent again after a transport failure or a 500, 502 or 504
 
 
 @pytest.mark.parametrize(("failure", "kind"), TRANSPORT_FAILURES, ids=lambda f: f.__name__)

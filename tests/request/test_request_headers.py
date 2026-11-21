@@ -67,7 +67,7 @@ def assert_form(request: httpx2.Request) -> None:
     assert dict(parse_qsl(request.content.decode())) == FORM
 
 
-# AC-003-1, AC-003-1b, AC-003-1e: the body's own type, whatever was sent before
+# The body's own type, whatever was sent before
 
 
 def test_a_json_post_is_labelled_json(client: Client, http: HttpMock):
@@ -109,7 +109,7 @@ def test_a_json_post_then_a_get_then_a_form_post_each_carry_their_own(
     assert_form(form_post)
 
 
-# AC-003-1c: a request without a body carries no Content-Type
+# A request without a body carries no Content-Type
 
 
 def test_bodyless_requests_carry_no_content_type(client: Client, http: HttpMock):
@@ -126,7 +126,7 @@ def test_bodyless_requests_carry_no_content_type(client: Client, http: HttpMock)
     assert [content_type(call.request) for call in http.calls] == [None] * 4
 
 
-# AC-003-1d: a JSON and a form POST in flight together each carry their own type
+# A JSON and a form POST in flight together each carry their own type
 
 
 def barrier_handler(http: HttpMock) -> Callable[[httpx2.Request], httpx2.Response]:
@@ -191,7 +191,7 @@ def test_concurrent_json_and_form_posts_on_one_async_client_from_two_tasks(http:
     assert_form(by_url[FORM_URL])
 
 
-# AC-003-2: one User-Agent, the library's, on every request kind
+# One User-Agent, the library's, on every request kind
 
 
 def test_every_request_kind_carries_one_library_user_agent(client: Client, http: HttpMock):
@@ -209,7 +209,7 @@ def test_the_library_user_agent_carries_the_installed_version():
     assert importlib.metadata.version("greenrobin-stocks") == greenrobin_stocks.__version__
 
 
-# AC-003-2b: a caller-built client's User-Agent gives way, and its headers stay as they were
+# A caller-built client's User-Agent gives way, and its headers stay as they were
 
 
 @pytest.mark.parametrize(
@@ -230,7 +230,7 @@ def test_a_caller_built_clients_user_agent_is_replaced_and_left_unchanged(
     assert http.calls[0].request.headers.get_list("user-agent") == [LIBRARY_AGENT]
 
 
-# AC-003-2c: a redirect hop carries the library's User-Agent too
+# A redirect hop carries the library's User-Agent too
 
 
 @pytest.mark.parametrize("follows", ["harness", "caller-built"])

@@ -48,7 +48,7 @@ def document(url: str = START):
     return make
 
 
-# AC-001-4d: a same-host redirect is followed as 3.4.16 followed it, judged by the final answer
+# A same-host redirect is followed as 3.4.16 followed it, judged by the final answer
 
 
 # (method, status, method of the request to the target, its body), as 3.4.16 sent them
@@ -97,7 +97,7 @@ def test_a_redirect_ending_in_a_refusal_raises_naming_the_routines_own_url(
     assert str(raised.value) == f"Robinhood refused: {method} {START}, status 400"
 
 
-# AC-001-4e: a redirect to another host carries no Authorization there
+# A redirect to another host carries no Authorization there
 
 
 def test_a_redirect_to_another_host_drops_the_authorization_header(
@@ -113,7 +113,7 @@ def test_a_redirect_to_another_host_drops_the_authorization_header(
     assert "Authorization" not in second.headers
 
 
-# AC-001-4f: a 3xx without Location is refused; too many redirects fail to connect
+# A 3xx without Location is refused; too many redirects fail to connect
 
 
 def test_a_redirect_without_location_is_refused_with_its_status(
@@ -143,7 +143,7 @@ def test_a_redirect_loop_raises_connection_failed(
     assert len(http.calls) == 21
 
 
-# AC-001-9c: a document redirected to a storage host returns that host's bytes
+# A document redirected to a storage host returns that host's bytes
 
 
 def test_a_document_redirected_to_another_host_returns_its_bytes_without_authorization(

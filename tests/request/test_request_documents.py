@@ -17,7 +17,7 @@ from tests.request.support import PDF, REFUSAL, URL, assert_unchained
 pytestmark = pytest.mark.unit
 
 
-# AC-001-9: a document read returns exactly the bytes answered
+# A document read returns exactly the bytes answered
 
 
 @pytest.mark.parametrize(
@@ -34,7 +34,7 @@ def test_a_document_read_returns_the_body_bytes_undecoded(
     assert type(result) is bytes
 
 
-# AC-001-9b: a refused, timed-out or unconnected document read raises the same kind
+# A refused, timed-out or unconnected document read raises the same kind
 
 
 def test_a_refused_document_read_raises_refused_with_status_and_body(

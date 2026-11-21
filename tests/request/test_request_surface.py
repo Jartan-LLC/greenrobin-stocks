@@ -26,7 +26,7 @@ EXCEPTIONS = (
 REQUEST_SOURCES = sorted((ROOT / "src" / "greenrobin_stocks" / "_request").rglob("*.py"))
 
 
-# AC-001-8b, AC-002-5b: the six classes are exported and documented on the reference page
+# The six classes are exported and documented on the reference page
 
 
 def test_the_six_exceptions_are_exported_from_the_package():
@@ -58,7 +58,7 @@ def test_the_reference_page_documents_each_exception(tmp_path: Path):
         assert first_line in words(page[f"greenrobin_stocks.{name}"]), name
 
 
-# AC-001-10: no public method sends an arbitrary request; the package exports no function
+# No public method sends an arbitrary request; the package exports no function
 
 
 def test_the_request_slot_adds_no_public_member_to_either_client():
@@ -72,7 +72,7 @@ def test_neither_client_has_a_public_request_method(cls: type[object]):
         assert not hasattr(cls, name), name
 
 
-# R-33: the user/ URL builder two areas call is the slot's, importable from it, exported nowhere
+# The user/ URL builder two areas call is the slot's, importable from it, exported nowhere
 
 
 def test_the_user_profile_url_is_the_slots_and_exported_nowhere():
@@ -83,7 +83,7 @@ def test_the_user_profile_url_is_the_slots_and_exported_nowhere():
     assert not hasattr(greenrobin_stocks, "user_profile_url")
 
 
-# AC-004-7: the session hook adds no public parameter, method or export
+# The session hook adds no public parameter, method or export
 
 
 HOOK_NAMES = ("SessionHook", "NO_SESSION_HOOK", "install_session_hook")
@@ -125,7 +125,7 @@ def test_the_package_exports_classes_only():
     ] == []
 
 
-# AC-001-11: no return, branch or statement limit is suppressed in the request path
+# No return, branch or statement limit is suppressed in the request path
 
 
 @pytest.mark.parametrize("path", REQUEST_SOURCES, ids=lambda p: p.name)
