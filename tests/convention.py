@@ -329,7 +329,10 @@ def _signature(obj: Callable[..., object]) -> inspect.Signature:
 def _resolve(
     annotation: object, part: str, globalns: dict[str, Any], unresolved: dict[str, str]
 ) -> object:
-    """Evaluate a string annotation; on failure, record a message line for ``part``."""
+    """Evaluate a string annotation; record a message line for ``part`` if it doesn't resolve.
+
+    An annotation with a quoted name inside it doesn't resolve either.
+    """
     resolved = annotation
     if isinstance(annotation, str):
         try:
@@ -356,9 +359,9 @@ def _resolve(
 def _nested_forward_reference(annotation: object) -> str | None:
     """The first quoted name among ``annotation``'s arguments, or ``None``.
 
-    Evaluating an annotation leaves a quoted name inside it, as in ``list["Quote"]``, a string
-    or ``ForwardRef``, which would hide an ``Any`` from R-2. A ``Literal``'s strings are values,
-    and an ``Annotated`` type's metadata is not a type.
+    Evaluating an annotation leaves a quoted name inside it unevaluated, as a string or a
+    ``ForwardRef`` (``list["Quote"]``), and left so it would hide an ``Any`` from R-2. A
+    ``Literal``'s strings are values, and an ``Annotated`` type's metadata is not a type.
     """
     if isinstance(annotation, list):
         arguments = tuple(typing.cast("list[object]", annotation))
