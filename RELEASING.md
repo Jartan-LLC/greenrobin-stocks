@@ -95,6 +95,21 @@ files can differ in bytes from the ones already uploaded.
 - A `release.yml` run that failed because the tag's distributions weren't published, a `pypi`
   approval given after its 45-minute wait included, gets a re-run of its failed jobs once the
   tag's `publish-pypi.yml` run has succeeded. That creates the Release.
+- A `release.yml` run that still fails once the publish run has succeeded leaves the files on
+  PyPI with no Release. Create it by hand from that run's files, the ones PyPI holds, never
+  from a new build. In a checkout of the tag:
+
+  ```bash
+  git switch --detach vX.Y.Z
+  gh run list --workflow publish-pypi.yml --event push --commit "$(git rev-parse 'vX.Y.Z^{commit}')"
+  gh run download <publish run ID> --name dist --dir /tmp/vX.Y.Z
+  python3 ci/release_notes.py X.Y.Z CHANGELOG.md >/tmp/vX.Y.Z-notes.md
+  gh release create vX.Y.Z /tmp/vX.Y.Z/* --title vX.Y.Z --notes-file /tmp/vX.Y.Z-notes.md --verify-tag --latest
+  ```
+
+  For a pre-release, pass `--prerelease` in place of `--latest`; for a full release whose
+  version is below an existing Release's, pass `--latest=false`. Then check the Release as
+  [After the tag](#after-the-tag) says.
 - A fault in the code needs a fix through a pull request, then a new version.
 
 ## Pre-releases
