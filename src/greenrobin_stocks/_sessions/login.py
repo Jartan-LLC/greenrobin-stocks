@@ -15,8 +15,8 @@ renewed; any other failure raises, the client logged out and the file kept.
 The token login builds the session from the tokens the caller holds and sends nothing.
 
 The full login posts the credentials to the token endpoint. A 403 naming a verification
-workflow runs the verification, then the re-login: wait 3 s and post the login again; while
-Robinhood answers it "still processing", wait 2 s, then 4 s, three re-logins at most. Every
+workflow runs the verification, then the re-login: post the login again after each of
+``RELOGIN_WAITS``, the next only while Robinhood answers it "still processing". Every
 request goes through the request path, unhooked; a failure propagates as it raised. Each
 decision on a refusal is taken in its ``except`` clause and acted on after the ``try``, so
 the slot's own exceptions chain nothing.
@@ -396,7 +396,7 @@ def relogin(state: ClientState, body: JSONValue) -> Routine[Answer]:
     """Post the login again after a completed verification, under the re-login waits.
 
     Raises:
-        VerificationTimeoutError: The third re-login was still processing.
+        VerificationTimeoutError: The last re-login was still processing.
         RequestFailedError: Another refusal or failure, as the request path raised it.
     """
     for seconds in RELOGIN_WAITS:

@@ -104,12 +104,13 @@ class SyncMethods(SyncCore):
         the token, the client is logged in from the stored session, with no approval and
         no prompt. When it answers 401, or the file holds no access token, the stored
         session is refreshed first, and a full login with the file's device token follows
-        only when the refresh fails. A full login posts the credentials. When
-        Robinhood asks to verify the login, approve it in the Robinhood app; when no approval comes within 120 seconds, or with ``force_sms``, the login
-        asks on the terminal for the code Robinhood sends by SMS. Once the login
-        succeeds, the client is logged in, and with ``store_session`` on its session is
-        written to the session file, readable by its owner only. When the login raises,
-        the client stays logged out and no session file is written.
+        only when the refresh fails. A full login posts the credentials. When Robinhood
+        asks to verify the login, approve it in the Robinhood app; when no approval comes
+        within 120 seconds, or with ``force_sms``, the login asks on the terminal for the
+        code Robinhood sends by SMS. Once the login succeeds, the client is logged in, and
+        with ``store_session`` on its session is written to the session file, readable by
+        its owner only. When the login raises, the client stays logged out and no session
+        file is written.
 
         Args:
             username: The Robinhood username; asked for on the terminal when not given.
@@ -232,12 +233,13 @@ class AsyncMethods(AsyncCore):
         the token, the client is logged in from the stored session, with no approval and
         no prompt. When it answers 401, or the file holds no access token, the stored
         session is refreshed first, and a full login with the file's device token follows
-        only when the refresh fails. A full login posts the credentials. When
-        Robinhood asks to verify the login, approve it in the Robinhood app; when no approval comes within 120 seconds, or with ``force_sms``, the login
-        asks on the terminal for the code Robinhood sends by SMS. Once the login
-        succeeds, the client is logged in, and with ``store_session`` on its session is
-        written to the session file, readable by its owner only. When the login raises,
-        the client stays logged out and no session file is written.
+        only when the refresh fails. A full login posts the credentials. When Robinhood
+        asks to verify the login, approve it in the Robinhood app; when no approval comes
+        within 120 seconds, or with ``force_sms``, the login asks on the terminal for the
+        code Robinhood sends by SMS. Once the login succeeds, the client is logged in, and
+        with ``store_session`` on its session is written to the session file, readable by
+        its owner only. When the login raises, the client stays logged out and no session
+        file is written.
 
         Args:
             username: The Robinhood username; asked for on the terminal when not given.

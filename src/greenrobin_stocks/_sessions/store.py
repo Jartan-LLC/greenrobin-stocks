@@ -120,7 +120,7 @@ def decode(data: bytes) -> SessionRecord | None:
         return None
     if not isinstance(payload, dict):
         return None
-    found = {key: value for key, value in payload.items() if value not in (None, "")}  # pyright: ignore[reportUnknownVariableType] -- JSON object values are untyped; _record checks each
+    found = {key: value for key, value in payload.items() if value not in (None, "")}  # pyright: ignore[reportUnknownVariableType] -- JSON values
     return _record(found)  # pyright: ignore[reportUnknownArgumentType] -- every value is checked there
 
 

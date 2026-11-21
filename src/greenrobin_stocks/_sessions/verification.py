@@ -115,7 +115,7 @@ def start_workflow(state: ClientState, *, device_token: str, workflow_id: str) -
 
 
 def read_challenge(state: ClientState, inquiries: str) -> Routine[Challenge]:
-    """Read the workflow until it holds a challenge to act on, every 5 s for at most 60 s.
+    """Read the workflow after each pause until it holds a challenge to act on or the wait ends.
 
     Returns:
         A validated challenge, an app prompt, or an issued SMS or email challenge.
@@ -144,7 +144,7 @@ def read_challenge(state: ClientState, inquiries: str) -> Routine[Challenge]:
 
 
 def wait_for_approval(state: ClientState, challenge: Challenge) -> Routine[bool]:
-    """Wait up to 120 s for the app approval, reading its status after each 15 s pause.
+    """Wait for the app approval, reading it after each pause until the approval wait ends.
 
     Returns:
         True on the first validated status, read no more; False when the wait ran out.
@@ -177,10 +177,12 @@ def fall_back_to_sms(state: ClientState, inquiries: str) -> Routine[Challenge]:
 
 
 def answer_code(state: ClientState, challenge: Challenge, inquiries: str) -> Routine[None]:
-    """Ask for the code and send it, again after each rejection while 60 s last; then continue.
+    """Ask for the code and send it, again after each rejection until the code wait ends.
+
+    Then tell the workflow to continue.
 
     Raises:
-        VerificationTimeoutError: A code was rejected after the 60 s.
+        VerificationTimeoutError: A code was rejected after the code wait ended.
     """
     url = wire.challenge_respond_url(challenge.id)
     prompt = f"Enter the {challenge.kind} verification code sent to your device: "
@@ -213,7 +215,7 @@ def send_code(state: ClientState, url: str, code: str) -> Routine[bool]:
 
 
 def wait_for_completion(state: ClientState, inquiries: str) -> Routine[None]:
-    """Tell the workflow to continue every 5 s until it reads approved, for at most 120 s.
+    """Tell the workflow to continue after each pause until it reads approved or the wait ends.
 
     Raises:
         VerificationTimeoutError: The workflow was not approved within the wait.

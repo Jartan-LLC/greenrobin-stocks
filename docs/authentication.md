@@ -3,7 +3,9 @@
 A `Client` or an `AsyncClient` logs in by itself: each holds its own login, so two clients in
 one process can log in as different users, or one can stay logged out. This page says how to
 log in, what the CAPTCHA token is for, how to log in without approving again, what the session
-file holds and how to keep it safe, how to log out, and why `mfa_code` is gone.
+file holds and how to keep it safe, how to log out, and why `mfa_code` is gone. It then says how
+a client renews its session: at login, during use, when several clients share the session
+file, from a scheduled job, and to keep an unused session alive.
 
 The examples use placeholders: replace `<username>`, `<password>` and the paths with your
 own. They are illustrations, not tests.
@@ -118,13 +120,12 @@ session (`LoginKind.STORED_SESSION`), with no approval and nothing asked on the 
 an unattended job logs in without anyone approving it, once a person has logged in once.
 
 When Robinhood answers that request 401, or the file holds no access token, the login first
-refreshes the stored session, as
-[Refreshing a stored session at login](#refreshing-a-stored-session-at-login) describes. Only
-when the refresh fails does it go on to a full login with your username and password, reusing
-the file's device token; its write replaces the file. A file that isn't a usable session (not JSON, no token type, or neither token) is logged
-at INFO without its content, and the login goes on to a full login. When the request fails in
-another way, such as a timeout, the login raises that exception and keeps the file, so a
-passing failure doesn't stop a job at a password prompt.
+refreshes the stored session, and goes on to a full login only when the refresh fails, as
+[Refreshing a stored session at login](#refreshing-a-stored-session-at-login) describes. A file
+that isn't a usable session (not JSON, no token type, or neither token) is logged at INFO
+without its content, and the login goes on to a full login. When the request fails in another
+way, such as a timeout, the login raises that exception and keeps the file, so a passing
+failure doesn't stop a job at a password prompt.
 
 A session file written by robin_stocks 3.4 is reused the same way, so upgrading doesn't send
 you through the app approval again.
@@ -271,9 +272,6 @@ it, with the same refresh, so a long-running job keeps working across token expi
   renews only this way; its first renewal records the `expires_in` Robinhood's answer
   carries.
 
-The 60 seconds cover a request's time in flight and a small difference between your clock and
-Robinhood's.
-
 Renewal never logs in with a password and never asks for anything. When it can't renew the
 session, the call raises `FullLoginRequiredError` for the same reasons as above, and its own
 request isn't sent or sent again. The client still reads logged in, and each later call that
@@ -344,12 +342,9 @@ working too, and its next renewal raises `FullLoginRequiredError`.
 What it raises, and what to do:
 
 - `FullLoginRequiredError`: the session can't be renewed, for the reasons in
-  [Refreshing a stored session at login](#refreshing-a-stored-session-at-login). A person must
-  run `login()`, which may need approval in the Robinhood app. Until then, or until another
-  client sharing the file saves a new pair, each call raises it again without sending
-  anything. The job should alert that person.
-- `RetryLaterError`: Robinhood answered the refresh 429 or 503 and didn't act on it. The
-  session and its file are unchanged, so run the job again later.
+  [Refreshing a stored session at login](#refreshing-a-stored-session-at-login). The job should
+  alert a person, who runs `login()`.
+- `RetryLaterError`: Robinhood didn't act on the refresh, so run the job again later.
 
 Scheduling the job is yours: a cron entry, a systemd timer or the Windows Task Scheduler. Run
 it more often than the session lasts.
@@ -363,12 +358,11 @@ session and the session is older than the age, the client first renews it, as it
 token nears expiry, and then sends the call with the new access token. So a script that runs
 every few days starts each run by renewing a session that has gone unused for days.
 
-The default age is 24 hours (`86400` seconds). It rests on two grounds: a session is reported
-to last about 5 to 8 days, so 24 hours is a fifth of the shortest report; and the login asks
-for a token lifetime of 86400 s by default (`expires_in`), so a session logged in with the
-default settings renews no more often than it already does when its token expires. Neither
-proves it: the default is unproven, because the tokens don't show how long the session lasts,
-and nobody has measured it.
+The default age is 24 hours (`86400` seconds). Robinhood doesn't say how long a session lasts,
+so the default is unproven. Sessions are reported to last about 5 to 8 days, and 24 hours is a
+fifth of the shortest report; it is also the token lifetime a login asks for by default
+(`expires_in`), so with the default settings it adds no renewals. If your sessions end sooner,
+choose a shorter age.
 
 Set a different age, or turn the keep-alive off with `keep_alive_age=None`, when you build the
 client, on `Client` and `AsyncClient` alike. The first client below renews its session once the
@@ -398,7 +392,7 @@ time, so it gets no keep-alive until its first renewal, on a 401 for example, re
 pair was issued; from then on its age counts from that renewal. A session with no refresh token
 or no device token can't be renewed, so the keep-alive leaves it alone.
 
-A keep-alive renewal raises what any renewal before a request raises, and the call's own request
-isn't sent: `FullLoginRequiredError` when the session can't be renewed, and `RetryLaterError`
-when Robinhood answers the refresh 429 or 503. With the default, the first call of a run on a
+A keep-alive renewal raises what any renewal before a request raises, as
+[Renewal during use](#renewal-during-use) says, and the call's own request isn't sent:
+`FullLoginRequiredError` or `RetryLaterError`. With the default, the first call of a run on a
 session older than 24 hours is where either can be raised.
