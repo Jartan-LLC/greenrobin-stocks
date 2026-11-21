@@ -488,8 +488,6 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   no list has, or two lists share, raises before anything is sent. Before, they passed
   `request_get` a data type it doesn't know, a mistyped name read no list's items, and the
   watchlist edits sent requests keyed by an empty id (#23)
-- `get_market_options`, which read the account's option orders instead of market options, is
-  removed: `get_all_option_orders` reads those orders (#24)
 - `get_option_market_data` returns `OptionQuote` models, so each field is an attribute. Before,
   it ignored `info` (#27)
 - `order_sell_option_stop_limit` checks that the client is logged in, as the other option
@@ -506,11 +504,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   Robinhood rejects (#48)
 - A page without a `results` list raises `UnexpectedResponseError`. Before, a page without
   `next` or `results` raised `KeyError` (#49)
-- `load_phoenix_account`, which called the retired phoenix.robinhood.com host, is removed (#51)
 - A form-encoded POST is labelled as a form. Before, it could go out labelled
   `application/json` (#52)
-- `get_top_100`, whose Robinhood tag answers 404, is removed with `get_top_movers` and
-  `get_all_stocks_from_market_tag` (#61)
 - The session file is 0600 after every write, whatever its mode before, and `~/.tokens` is
   created 0700. Before, an existing file kept its mode and the directory was created 0755
   (#67)
