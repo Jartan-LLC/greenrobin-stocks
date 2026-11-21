@@ -48,6 +48,9 @@ from greenrobin_stocks._market_data._lookups import (
     InstrumentRef as InstrumentRef,
 )
 from greenrobin_stocks._market_data._lookups import (
+    MismatchError as MismatchError,
+)
+from greenrobin_stocks._market_data._lookups import (
     NotFound as NotFound,
 )
 from greenrobin_stocks._market_data._lookups import (

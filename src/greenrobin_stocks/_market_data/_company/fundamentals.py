@@ -81,8 +81,8 @@ def fundamentals_for_refs(
 
     Raises:
         TypeError: ``refs`` isn't a sequence of ``InstrumentRef``; nothing is sent.
-        IncompleteResponseError: A record's ``instrument`` names no ref's instrument
-            (field ``instrument``), or the records don't match the refs one to one.
+        UnexpectedResponseError: A record's ``instrument`` names no ref's instrument, or
+            the records don't match the refs one to one.
         RequestFailedError: Any other request failure, for the whole call.
     """
     distinct = _checked_refs(refs)
@@ -124,8 +124,8 @@ def fundamentals_for_symbols(
     Raises:
         TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
         ValueError: A symbol is empty after trimming; nothing is sent.
-        IncompleteResponseError: An answer doesn't match the symbols one to one, or a quote
-            has no instrument.
+        IncompleteResponseError: A quote has no instrument.
+        UnexpectedResponseError: An answer doesn't match the symbols one to one.
         RequestFailedError: Any other request failure, for the whole call.
     """
     symbols = normalize_symbols(input_symbols)

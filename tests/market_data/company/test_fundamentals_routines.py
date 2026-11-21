@@ -13,7 +13,7 @@ import greenrobin_stocks
 from greenrobin_stocks import (
     Client,
     Fundamentals,
-    IncompleteResponseError,
+    UnexpectedResponseError,
     UnknownSymbol,
     _market_data,
 )
@@ -115,10 +115,10 @@ def test_a_repeated_symbol_keeps_its_first_ref_and_is_sent_once(client: Client, 
 def test_a_record_naming_no_ref_raises_on_its_instrument(client: Client, http: HttpMock):
     answer_fundamentals(http, "AAPL,MSFT", json=results(fundamentals("AAPL"), fundamentals("TSLA")))
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(
+        UnexpectedResponseError, match=r": a result's instrument matches no value sent$"
+    ):
         client._run(fundamentals_for_refs(client._state, [AAPL, MSFT]))
-
-    assert raised.value.field == "instrument"
 
 
 def test_a_null_item_and_the_inactive_report_give_markers(client: Client, http: HttpMock):

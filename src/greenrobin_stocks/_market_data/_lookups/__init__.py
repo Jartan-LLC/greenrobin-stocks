@@ -14,6 +14,7 @@ from ``greenrobin_stocks._market_data``, which re-imports them. Only the classes
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
 # read as an explicit re-export.
 
+from greenrobin_stocks._market_data._lookups.assembly import MismatchError as MismatchError
 from greenrobin_stocks._market_data._lookups.assembly import assemble as assemble
 from greenrobin_stocks._market_data._lookups.assembly import read_by_symbols as read_by_symbols
 from greenrobin_stocks._market_data._lookups.checks import (

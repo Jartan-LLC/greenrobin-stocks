@@ -45,7 +45,7 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming; nothing is sent.
-            IncompleteResponseError: An answer has no ``results`` list, or more than one
+            UnexpectedResponseError: An answer has no ``results`` list, or more than one
                 instrument for a symbol.
             RequestFailedError: A request failed, for the whole call.
         """
@@ -157,7 +157,7 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming; nothing is sent.
-            IncompleteResponseError: The quotes don't match the symbols one to one.
+            UnexpectedResponseError: The quotes don't match the symbols one to one.
             RequestFailedError: The request failed, a 400 other than Robinhood's report of
                 inactive instruments included.
         """
@@ -266,7 +266,8 @@ class SyncMethods(SyncCore):
                 empty after trimming; nothing is sent.
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             IncompleteResponseError: A known symbol's quote has no such price, naming the
-                symbol and the field; or the quotes don't match the symbols one to one.
+                symbol and the field.
+            UnexpectedResponseError: The quotes don't match the symbols one to one.
             RequestFailedError: The request failed.
         """
         return self._run(
@@ -297,7 +298,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming; nothing is sent.
-            IncompleteResponseError: An answer has no ``results`` list, or more than one
+            UnexpectedResponseError: An answer has no ``results`` list, or more than one
                 instrument for a symbol.
             RequestFailedError: A request failed, for the whole call.
         """
@@ -404,7 +405,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming; nothing is sent.
-            IncompleteResponseError: The quotes don't match the symbols one to one.
+            UnexpectedResponseError: The quotes don't match the symbols one to one.
             RequestFailedError: The request failed, a 400 other than Robinhood's report of
                 inactive instruments included.
         """
@@ -504,7 +505,8 @@ class AsyncMethods(AsyncCore):
                 empty after trimming; nothing is sent.
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             IncompleteResponseError: A known symbol's quote has no such price, naming the
-                symbol and the field; or the quotes don't match the symbols one to one.
+                symbol and the field.
+            UnexpectedResponseError: The quotes don't match the symbols one to one.
             RequestFailedError: The request failed.
         """
         return await self._run(

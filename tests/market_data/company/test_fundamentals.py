@@ -17,8 +17,8 @@ import greenrobin_stocks
 from greenrobin_stocks import (
     Client,
     Fundamentals,
-    IncompleteResponseError,
     RequestRefusedError,
+    UnexpectedResponseError,
     UnknownSymbol,
 )
 from tests.conftest import HttpMock
@@ -254,14 +254,16 @@ def test_a_bad_symbol_raises_before_any_request(
 
 # An answer that doesn't hold one record per symbol sent
 
+NO_MATCH = "a result's instrument matches no value sent"
+
 
 @pytest.mark.parametrize(
-    ("records", "field"),
+    ("records", "reason"),
     [
-        ([None], "results"),
-        ([None, None, None], "results"),
-        ([None, {"pe_ratio": "1"}], "instrument"),
-        ([None, {"instrument": "https://api.robinhood.com/quotes/AAPL/"}], "instrument"),
+        ([None], "results don't match the values sent one to one"),
+        ([None, None, None], "results don't match the values sent one to one"),
+        ([None, {"pe_ratio": "1"}], NO_MATCH),
+        ([None, {"instrument": "https://api.robinhood.com/quotes/AAPL/"}], NO_MATCH),
         (
             [
                 None,
@@ -269,33 +271,32 @@ def test_a_bad_symbol_raises_before_any_request(
                     "instrument": f"https://api.robinhood.com/instruments/{'0' * 8}-0000-0000-0000-{'0' * 12}/"
                 },
             ],
-            "instrument",
+            NO_MATCH,
         ),
-        ([None, {"instrument": "http://[::1"}], "instrument"),
-        ([None, "not an object"], "instrument"),
+        ([None, {"instrument": "http://[::1"}], NO_MATCH),
+        ([None, "not an object"], "a result isn't an object"),
     ],
     ids=["short", "long", "no-instrument", "not-instruments", "no-ref", "unparsable", "scalar"],
 )
 def test_records_that_dont_match_the_symbols_raise(
-    client: Client, http: HttpMock, records: list[Any], field: str
+    client: Client, http: HttpMock, records: list[Any], reason: str
 ):
     answer_quotes(http, "AAPL,MSFT", json=results(quote("AAPL"), quote("MSFT")))
     answer_fundamentals(http, "AAPL,MSFT", json={"results": records})
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError) as raised:
         client.get_fundamentals(["AAPL", "MSFT"])
 
-    assert raised.value.field == field
+    assert str(raised.value).endswith(f"/fundamentals/: {reason}")
+    assert (raised.value.status, raised.value.body) == (None, {"results": records})
 
 
 def test_two_records_for_one_instrument_raise(client: Client, http: HttpMock):
     answer_quotes(http, "AAPL,MSFT", json=results(quote("AAPL"), quote("MSFT")))
     answer_fundamentals(http, "AAPL,MSFT", json=results(fundamentals("AAPL"), fundamentals("AAPL")))
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError, match=r": two results have the same instrument$"):
         client.get_fundamentals(["AAPL", "MSFT"])
-
-    assert raised.value.field == "instrument"
 
 
 # A failure at either request raises the request path's exception

@@ -88,22 +88,25 @@ class UnknownSymbolError(GreenrobinStocksError):
 
 
 class IncompleteResponseError(GreenrobinStocksError):
-    """Robinhood's answer lacks a field or link the lookup needs, or doesn't fit the request.
+    """A record in Robinhood's answer lacks a field the call needs.
 
-    Raised for a missing name, symbol, id or price, and for a list answer whose entries
-    don't match the values sent one to one. The message names the field and what was
-    asked about, never a value from the answer.
+    Raised for a missing name, symbol, id or price in an answer that otherwise has the
+    shape the call reads; an answer of another shape, such as one without its ``results``
+    list or a list that doesn't match the values sent, raises ``UnexpectedResponseError``.
+    It isn't a ``RequestFailedError``: the request succeeded, and the exception has no
+    method, URL, status or body. The message names the field and what was asked about,
+    never a value from the answer.
 
     Example:
         >>> from greenrobin_stocks import IncompleteResponseError
         >>> str(IncompleteResponseError("name", subject="AAPL"))
         "Robinhood's answer for 'AAPL' has no name"
-        >>> str(IncompleteResponseError("results"))
-        "Robinhood's answer has no results"
+        >>> str(IncompleteResponseError("id"))
+        "Robinhood's answer has no id"
 
     Attributes:
-        field: The missing field or link, such as ``"name"`` or ``"results"``.
-        subject: The symbol, URL or market asked about, or ``None`` for a whole answer.
+        field: The missing field, such as ``"name"`` or ``"id"``.
+        subject: The symbol, URL or market asked about, or ``None`` when there is none.
     """
 
     def __init__(self, field: str, *, subject: str | None = None) -> None:

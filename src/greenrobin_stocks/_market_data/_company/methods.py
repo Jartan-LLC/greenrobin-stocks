@@ -38,7 +38,8 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming; nothing is sent.
-            IncompleteResponseError: An answer doesn't match the symbols one to one.
+            IncompleteResponseError: A symbol's quote has no instrument.
+            UnexpectedResponseError: An answer doesn't match the symbols one to one.
             RequestFailedError: A request failed, for the whole call.
         """
         return self._run(fundamentals_for_symbols(self._state, input_symbols))
@@ -74,7 +75,7 @@ class SyncMethods(SyncCore):
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming, an option isn't one of its
                 values, or ``bounds`` needs ``span="day"``; nothing is sent.
-            IncompleteResponseError: An answer doesn't match the symbols one to one.
+            UnexpectedResponseError: An answer doesn't match the symbols one to one.
             RequestFailedError: A request failed, for the whole call.
         """
         return self._run(
@@ -196,7 +197,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming; nothing is sent.
-            IncompleteResponseError: An answer doesn't match the symbols one to one.
+            IncompleteResponseError: A symbol's quote has no instrument.
+            UnexpectedResponseError: An answer doesn't match the symbols one to one.
             RequestFailedError: A request failed, for the whole call.
         """
         return await self._run(fundamentals_for_symbols(self._state, input_symbols))
@@ -228,7 +230,7 @@ class AsyncMethods(AsyncCore):
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming, an option isn't one of its
                 values, or ``bounds`` needs ``span="day"``; nothing is sent.
-            IncompleteResponseError: An answer doesn't match the symbols one to one.
+            UnexpectedResponseError: An answer doesn't match the symbols one to one.
             RequestFailedError: A request failed, for the whole call.
         """
         return await self._run(

@@ -59,7 +59,7 @@ def stock_historicals(
         TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
         ValueError: A symbol is empty after trimming, or an option is refused; nothing is
             sent.
-        IncompleteResponseError: An answer doesn't match the symbols one to one.
+        UnexpectedResponseError: An answer doesn't match the symbols one to one.
         RequestFailedError: Any other request failure, for the whole call.
     """
     symbols = normalize_symbols(input_symbols)

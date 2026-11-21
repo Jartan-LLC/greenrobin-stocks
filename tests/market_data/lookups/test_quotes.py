@@ -21,6 +21,7 @@ from greenrobin_stocks import (
     PricebookPrice,
     RequestRefusedError,
     StockQuote,
+    UnexpectedResponseError,
     UnknownSymbol,
     UnknownSymbolError,
 )
@@ -264,37 +265,38 @@ def test_a_bad_symbol_is_refused_before_any_request(
 
 
 @pytest.mark.parametrize(
-    ("results", "field"),
+    ("results", "reason"),
     [
-        ([quote()], "results"),
-        ([quote(), quote("MSFT", symbol="GOOG")], "symbol"),
-        ([quote(), quote()], "symbol"),
-        ([quote(), quote(symbol=None)], "symbol"),
-        ([quote(), "MSFT"], "symbol"),
-        ("results", "results"),
-        (None, "results"),
+        ([quote()], "results don't match the values sent one to one"),
+        ([quote(), quote("MSFT", symbol="GOOG")], "a result's symbol matches no value sent"),
+        ([quote(), quote()], "two results have the same symbol"),
+        ([quote(), quote(symbol=None)], "a result's symbol matches no value sent"),
+        ([quote(), "MSFT"], "a result isn't an object"),
+        ("results", "no results list"),
+        (None, "no results list"),
     ],
     ids=["one-fewer", "not-sent", "repeated", "no-symbol", "not-an-object", "a-str", "null"],
 )
 def test_results_not_one_to_one_with_the_symbols_raise(
-    client: Client, http: HttpMock, results: object, field: str
+    client: Client, http: HttpMock, results: object, reason: str
 ):
     answer_quotes(http, "AAPL,MSFT", json={"results": results})
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError) as raised:
         client.get_quotes(["AAPL", "MSFT"])
 
-    assert (raised.value.field, raised.value.subject) == (field, None)
+    assert str(raised.value).endswith(f"/quotes/: {reason}")
+    assert (raised.value.status, raised.value.body) == (None, {"results": results})
 
 
 @pytest.mark.parametrize("answer", [[], "results"], ids=["a-list", "a-str"])
 def test_an_answer_that_isnt_an_object_raises(client: Client, http: HttpMock, answer: object):
     answer_quotes(http, "AAPL", json=answer)
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError, match=r": no results list$") as raised:
         client.get_quotes("AAPL")
 
-    assert (raised.value.field, raised.value.subject) == ("results", None)
+    assert (raised.value.status, raised.value.body) == (None, answer)
 
 
 # One quote by id, or by symbol in two requests

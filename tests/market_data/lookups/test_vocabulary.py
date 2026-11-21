@@ -11,6 +11,7 @@ from greenrobin_stocks import GreenrobinStocksError
 from greenrobin_stocks._market_data import (
     IncompleteResponseError,
     InstrumentRef,
+    MismatchError,
     NotFound,
     UnknownSymbol,
     UnknownSymbolError,
@@ -92,10 +93,10 @@ def test_incomplete_response_error_names_the_field_and_the_subject():
 
 
 def test_incomplete_response_error_without_a_subject_names_the_whole_answer():
-    error = IncompleteResponseError("results")
+    error = IncompleteResponseError("id")
 
-    assert (error.field, error.subject) == ("results", None)
-    assert error.args == ("Robinhood's answer has no results",)
+    assert (error.field, error.subject) == ("id", None)
+    assert error.args == ("Robinhood's answer has no id",)
 
 
 # Input rules
@@ -284,30 +285,38 @@ def test_items_are_matched_by_key_not_position_and_a_null_item_gives_the_marker(
 
 
 @pytest.mark.parametrize(
-    "results",
-    [[{"symbol": "AAPL"}, None], {"results": []}, None],
+    ("results", "reason"),
+    [
+        ([{"symbol": "AAPL"}, None], "results don't match the values sent one to one"),
+        ({"results": []}, "no results list"),
+        (None, "no results list"),
+    ],
     ids=["shorter", "not-a-list", "none"],
 )
-def test_a_results_value_that_is_not_a_list_as_long_as_sent_is_refused(results: object):
-    with pytest.raises(IncompleteResponseError) as raised:
+def test_a_results_value_that_is_not_a_list_as_long_as_sent_is_refused(
+    results: object, reason: str
+):
+    with pytest.raises(MismatchError) as raised:
         run(results)
-    assert (raised.value.field, raised.value.subject) == ("results", None)
+    assert raised.value.args == (reason,)
 
 
 @pytest.mark.parametrize(
-    "results",
+    ("results", "reason"),
     [
-        [{"symbol": "AAPL"}, "MSFT", None],
-        [{"symbol": "AAPL"}, {"name": "x"}, None],
-        [{"symbol": "AAPL"}, {"symbol": "YYYY"}, None],
-        [{"symbol": "AAPL"}, {"symbol": "AAPL"}, None],
+        ([{"symbol": "AAPL"}, "MSFT", None], "a result isn't an object"),
+        ([{"symbol": "AAPL"}, {"name": "x"}, None], "a result's id matches no value sent"),
+        ([{"symbol": "AAPL"}, {"symbol": "YYYY"}, None], "a result's id matches no value sent"),
+        ([{"symbol": "AAPL"}, {"symbol": "AAPL"}, None], "two results have the same id"),
     ],
     ids=["not-an-object", "no-key", "key-not-sent", "repeated-key"],
 )
-def test_an_item_that_does_not_match_one_value_sent_is_refused_with_the_field(results: object):
-    with pytest.raises(IncompleteResponseError) as raised:
+def test_an_item_that_does_not_match_one_value_sent_is_refused_with_the_field(
+    results: object, reason: str
+):
+    with pytest.raises(MismatchError) as raised:
         run(results, field="id")
-    assert (raised.value.field, raised.value.subject) == ("id", None)
+    assert raised.value.args == (reason,)
 
 
 def test_a_build_error_propagates():

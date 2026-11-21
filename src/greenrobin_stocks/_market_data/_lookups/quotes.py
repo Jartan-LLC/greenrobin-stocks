@@ -155,7 +155,8 @@ def instrument_refs_for_symbols(
         TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
         ValueError: A symbol is empty after trimming; nothing is sent.
         IncompleteResponseError: A quote has no ``instrument_id`` or ``instrument``, naming
-            its symbol; or the answer doesn't match the symbols one to one.
+            its symbol.
+        UnexpectedResponseError: The answer doesn't match the symbols one to one.
         RequestFailedError: Any other request failure.
     """
     symbols = normalize_symbols(input_symbols)
@@ -180,7 +181,7 @@ def quotes_for_symbols(
     Raises:
         TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
         ValueError: A symbol is empty after trimming; nothing is sent.
-        IncompleteResponseError: The answer doesn't match the symbols one to one.
+        UnexpectedResponseError: The answer doesn't match the symbols one to one.
         RequestFailedError: Any other request failure, a 400 with another body included.
     """
     symbols = normalize_symbols(input_symbols)
@@ -203,7 +204,7 @@ def quote_for_symbol(state: ClientState, symbol: str) -> Routine[StockQuote]:
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
         ValueError: ``symbol`` is empty after trimming; nothing is sent.
         UnknownSymbolError: Robinhood has no quote for the symbol.
-        IncompleteResponseError: The answer doesn't match the symbol.
+        UnexpectedResponseError: The answer doesn't match the symbol.
         RequestFailedError: Any other request failure.
     """
     sent = normalize_symbol(symbol)

@@ -15,6 +15,7 @@ from greenrobin_stocks import (
     IncompleteResponseError,
     RequestRefusedError,
     StockQuote,
+    UnexpectedResponseError,
     UnknownSymbol,
     UnknownSymbolError,
 )
@@ -100,16 +101,21 @@ def test_read_by_symbols_sends_one_request_and_matches_by_its_key(client: Client
 def test_read_by_symbols_names_its_field_for_an_item_that_doesnt_match(
     client: Client, http: HttpMock
 ):
-    http.get(SAMPLE_URL, json={"results": [{"symbol": "AAPL", "amount": "1"}]})
+    answer = {"results": [{"symbol": "AAPL", "amount": "1"}]}
+    http.get(SAMPLE_URL, json=answer)
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=r"^Unexpected answer: GET https://api\.robinhood\.com/sample/: "
+        r"a result's ticker matches no value sent$",
+    ) as raised:
         client._run(
             read_by_symbols(
                 client._state, SAMPLE_URL, ["AAPL"], key=ticker, build=amount, field="ticker"
             )
         )
 
-    assert (raised.value.field, raised.value.subject) == ("ticker", None)
+    assert (raised.value.status, raised.value.body) == (None, answer)
 
 
 def test_read_by_symbols_carries_its_params_beside_the_symbols(client: Client, http: HttpMock):
@@ -176,10 +182,10 @@ def test_read_by_symbols_refuses_an_answer_that_isnt_an_object(
 ):
     http.get(SAMPLE_URL, json=answer)
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError, match=r": no results list$") as raised:
         client._run(read_by_symbols(client._state, SAMPLE_URL, ["AAPL"], key=ticker, build=amount))
 
-    assert (raised.value.field, raised.value.subject) == ("results", None)
+    assert (raised.value.status, raised.value.body) == (None, answer)
 
 
 def test_read_by_symbols_sends_nothing_for_no_symbols(client: Client, http: HttpMock):

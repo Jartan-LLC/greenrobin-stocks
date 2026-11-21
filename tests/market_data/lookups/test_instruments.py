@@ -236,12 +236,17 @@ def test_a_failed_request_raises_for_the_whole_call(
 
 
 def test_more_than_one_instrument_for_a_symbol_is_refused(client: Client, http: HttpMock):
-    answer_symbol(http, "AAPL", json=page(aapl(), msft()))
+    answer = page(aapl(), msft())
+    answer_symbol(http, "AAPL", json=answer)
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=r"^Unexpected answer: GET https://api\.robinhood\.com/instruments/: "
+        r"more than one instrument$",
+    ) as raised:
         client.get_instruments_by_symbols("AAPL")
 
-    assert (raised.value.field, raised.value.subject) == ("results", "AAPL")
+    assert (raised.value.status, raised.value.body) == (None, answer)
 
 
 @pytest.mark.parametrize("answer", [{"next": None}, {"results": None}, []], ids=repr)
@@ -250,10 +255,10 @@ def test_an_answer_without_a_results_list_is_refused(
 ):
     answer_symbol(http, "AAPL", json=answer)
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError, match=r": no results list$") as raised:
         client.get_instruments_by_symbols("AAPL")
 
-    assert (raised.value.field, raised.value.subject) == ("results", None)
+    assert (raised.value.status, raised.value.body) == (None, answer)
 
 
 # The name by symbol

@@ -13,6 +13,7 @@ from greenrobin_stocks import (
     IncompleteResponseError,
     RequestRefusedError,
     StockInstrument,
+    UnexpectedResponseError,
     UnknownSymbolError,
 )
 from greenrobin_stocks._market_data import (
@@ -72,12 +73,13 @@ def test_an_unknown_symbols_instrument_raises(client: Client, http: HttpMock):
 
 
 def test_two_instruments_for_one_symbol_raise(client: Client, http: HttpMock):
-    http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=page(aapl(), msft()))
+    answer = page(aapl(), msft())
+    http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=answer)
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError, match=r": more than one instrument$") as raised:
         client._run(instrument_for_symbol(client._state, "AAPL"))
 
-    assert (raised.value.field, raised.value.subject) == ("results", "AAPL")
+    assert (raised.value.url, raised.value.status, raised.value.body) == (INSTRUMENTS, None, answer)
 
 
 def test_a_bad_symbol_is_refused_before_any_request(client: Client, http: HttpMock):
@@ -199,19 +201,23 @@ def test_a_bad_id_anywhere_is_refused_before_any_request(
 def test_records_not_one_to_one_with_the_ids_raise(client: Client, http: HttpMock):
     http.get(INSTRUMENTS, query={"ids": f"{AAPL_ID},{MSFT_ID}"}, json=page(aapl()))
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(
+        UnexpectedResponseError, match=r": results don't match the values sent one to one$"
+    ) as raised:
         client._run(instruments_for_ids(client._state, [AAPL_ID, MSFT_ID]))
 
-    assert (raised.value.field, raised.value.subject) == ("results", None)
+    assert (raised.value.url, raised.value.status, raised.value.body) == (
+        INSTRUMENTS,
+        None,
+        [aapl()],
+    )
 
 
 def test_a_record_for_an_id_not_asked_raises_naming_the_id_field(client: Client, http: HttpMock):
     http.get(INSTRUMENTS, query={"ids": AAPL_ID}, json=page(msft()))
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(UnexpectedResponseError, match=r": a result's id matches no value sent$"):
         client._run(instruments_for_ids(client._state, [AAPL_ID]))
-
-    assert raised.value.field == "id"
 
 
 def test_a_failing_page_of_ids_raises(client: Client, http: HttpMock):

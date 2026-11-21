@@ -9,7 +9,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data._lookups.assembly import assemble
+from greenrobin_stocks._market_data._lookups.assembly import MismatchError, assemble
 from greenrobin_stocks._market_data._lookups.checks import (
     check_instrument_id,
     check_instrument_url,
@@ -25,7 +25,12 @@ from greenrobin_stocks._market_data._lookups.vocabulary import (
     normalize_symbols,
 )
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import RequestRefusedError, paginate, request
+from greenrobin_stocks._request import (
+    RequestRefusedError,
+    UnexpectedResponseError,
+    paginate,
+    request,
+)
 
 _NOT_FOUND = 404
 
@@ -35,12 +40,14 @@ def _instrument_or_none(state: ClientState, symbol: str) -> Routine[StockInstrum
     answer = yield from request(state, "GET", INSTRUMENTS, params={"symbol": symbol})
     results = answer.get("results") if isinstance(answer, dict) else None
     if not isinstance(results, list):
-        raise IncompleteResponseError("results")
-    if not results:
-        return None
+        raise UnexpectedResponseError(
+            method="GET", url=INSTRUMENTS, body=answer, detail="no results list"
+        )
     if len(results) > 1:
-        raise IncompleteResponseError("results", subject=symbol)
-    return build(StockInstrument, results[0])
+        raise UnexpectedResponseError(
+            method="GET", url=INSTRUMENTS, body=answer, detail="more than one instrument"
+        )
+    return build(StockInstrument, results[0]) if results else None
 
 
 def _build_instrument(item: Mapping[str, Any]) -> StockInstrument:
@@ -68,7 +75,8 @@ def instrument_for_symbol(state: ClientState, symbol: str) -> Routine[StockInstr
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
         ValueError: ``symbol`` is empty after trimming; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol.
-        IncompleteResponseError: The answer has no ``results`` list, or more than one.
+        UnexpectedResponseError: The answer has no ``results`` list, or more than one
+            instrument; its ``body`` is the answer and its ``status`` ``None``.
     """
     sent = normalize_symbol(symbol)
     instrument = yield from _instrument_or_none(state, sent)
@@ -91,8 +99,8 @@ def instrument_id_for_symbol(state: ClientState, symbol: str) -> Routine[str]:
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
         ValueError: ``symbol`` is empty after trimming; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol.
-        IncompleteResponseError: The instrument has no ``id``, or as
-            ``instrument_for_symbol`` raises it.
+        IncompleteResponseError: The instrument has no ``id``.
+        UnexpectedResponseError: As ``instrument_for_symbol`` raises it.
     """
     sent = normalize_symbol(symbol)
     instrument = yield from instrument_for_symbol(state, sent)
@@ -153,7 +161,8 @@ def instruments_for_ids(
     Raises:
         TypeError: An id isn't a ``str``; nothing is sent.
         ValueError: An id isn't in instrument-id form; nothing is sent.
-        IncompleteResponseError: The records don't match the ids sent one to one.
+        UnexpectedResponseError: The records don't match the ids sent one to one; its
+            ``body`` is every page's records and its ``status`` ``None``.
         RequestFailedError: Any request failure, for the whole call.
     """
     given = [
@@ -163,9 +172,14 @@ def instruments_for_ids(
     if not distinct:
         return []
     items = yield from paginate(state, INSTRUMENTS, params={"ids": ",".join(distinct)})
-    entries = assemble(
-        distinct, items, key=_record_id, build=_build_instrument, missing=NotFound, field="id"
-    )
+    try:
+        entries = assemble(
+            distinct, items, key=_record_id, build=_build_instrument, missing=NotFound, field="id"
+        )
+    except MismatchError as mismatch:
+        raise UnexpectedResponseError(
+            method="GET", url=INSTRUMENTS, body=items, detail=str(mismatch)
+        ) from None
     found = dict(zip(distinct, entries, strict=True))
     return [found[value] for value in given]
 

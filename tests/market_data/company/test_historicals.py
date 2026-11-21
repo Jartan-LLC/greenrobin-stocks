@@ -16,10 +16,10 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import (
     Client,
-    IncompleteResponseError,
     RequestRefusedError,
     StockHistoricalBar,
     StockHistoricalSeries,
+    UnexpectedResponseError,
     UnknownSymbol,
 )
 from tests.conftest import HttpMock
@@ -207,8 +207,10 @@ def test_entries_that_dont_match_the_symbols_raise(
 ):
     answer_historicals(http, "AAPL,MSFT", json={"results": records})
 
-    with pytest.raises(IncompleteResponseError):
+    with pytest.raises(UnexpectedResponseError) as raised:
         client.get_stock_historicals(["AAPL", "MSFT"])
+
+    assert (raised.value.status, raised.value.body) == (None, {"results": records})
 
 
 # Every accepted value sent as given

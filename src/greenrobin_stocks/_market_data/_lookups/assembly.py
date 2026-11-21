@@ -7,18 +7,23 @@ from collections.abc import Callable, Mapping
 from types import MappingProxyType
 from typing import Any, TypeVar, cast
 
-from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data._lookups.vocabulary import (
-    IncompleteResponseError,
-    UnknownSymbol,
-)
-from greenrobin_stocks._request import RequestRefusedError, request
+from greenrobin_stocks._core import ClientState, GreenrobinStocksError, Routine
+from greenrobin_stocks._market_data._lookups.vocabulary import UnknownSymbol
+from greenrobin_stocks._request import RequestRefusedError, UnexpectedResponseError, request
 
 _T = TypeVar("_T")
 _M = TypeVar("_M")
 
 _BAD_REQUEST = 400
 _NO_PARAMS: Mapping[str, str] = MappingProxyType({})
+
+
+class MismatchError(GreenrobinStocksError):
+    """``assemble``'s refusal of a list answer that doesn't match the values sent.
+
+    ``assemble`` holds no URL, so each caller raises ``UnexpectedResponseError`` in its
+    place, with the message as the reason; the message holds no value from the answer.
+    """
 
 
 def assemble(  # noqa: PLR0913 -- what to match, how to key, build and mark it, and the field
@@ -45,23 +50,26 @@ def assemble(  # noqa: PLR0913 -- what to match, how to key, build and mark it, 
         One entry per value sent, in order: its record, or its marker.
 
     Raises:
-        IncompleteResponseError: ``results`` isn't a list as long as ``sent`` (field
-            ``results``); or an item isn't an object, names no value, a value not sent or
-            one already matched (``field``).
+        MismatchError: ``results`` isn't a list as long as ``sent``; or an item isn't an
+            object, or its ``field`` names no value, a value not sent or one already matched.
     """
-    if not isinstance(results, list) or len(cast("list[object]", results)) != len(sent):
-        raise IncompleteResponseError("results")
+    if not isinstance(results, list):
+        raise MismatchError("no results list")
+    if len(cast("list[object]", results)) != len(sent):
+        raise MismatchError("results don't match the values sent one to one")
     wanted = set(sent)
     matched: dict[str, Mapping[str, Any]] = {}
     for item in cast("list[object]", results):
         if item is None:
             continue
         if not isinstance(item, Mapping):
-            raise IncompleteResponseError(field)
+            raise MismatchError("a result isn't an object")
         record = cast("Mapping[str, Any]", item)
         value = key(record)
-        if value is None or value not in wanted or value in matched:
-            raise IncompleteResponseError(field)
+        if value is None or value not in wanted:
+            raise MismatchError(f"a result's {field} matches no value sent")
+        if value in matched:
+            raise MismatchError(f"two results have the same {field}")
         matched[value] = record
     return [build(matched[value]) if value in matched else missing(value) for value in sent]
 
@@ -96,8 +104,8 @@ def read_by_symbols(  # noqa: PLR0913 -- the batched read, assemble's callbacks 
         request for no symbols.
 
     Raises:
-        IncompleteResponseError: The answer isn't an object, or its ``results`` don't match
-            the symbols one to one (as ``assemble`` raises it).
+        UnexpectedResponseError: The answer isn't an object, or its ``results`` don't match
+            the symbols one to one; its ``body`` is the answer and its ``status`` ``None``.
         RequestFailedError: Any other request failure, a 400 with another body included.
     """
     if not symbols:
@@ -110,11 +118,13 @@ def read_by_symbols(  # noqa: PLR0913 -- the batched read, assemble's callbacks 
         if not _reports_inactive(error):
             raise
         return [UnknownSymbol(symbol) for symbol in symbols]
-    if not isinstance(answer, dict):
-        raise IncompleteResponseError("results")
-    return assemble(
-        symbols, answer.get("results"), key=key, build=build, missing=UnknownSymbol, field=field
-    )
+    results = answer.get("results") if isinstance(answer, dict) else None
+    try:
+        return assemble(symbols, results, key=key, build=build, missing=UnknownSymbol, field=field)
+    except MismatchError as mismatch:
+        raise UnexpectedResponseError(
+            method="GET", url=url, body=answer, detail=str(mismatch)
+        ) from None
 
 
 def _reports_inactive(error: RequestRefusedError) -> bool:

@@ -34,6 +34,7 @@ PRIVATE_NAMES = (
     "check_instrument_url",
     "check_instrument_id",
     "assemble",
+    "MismatchError",
     "instrument_for_symbol",
     "instrument_id_for_symbol",
     "instruments_for_urls",
