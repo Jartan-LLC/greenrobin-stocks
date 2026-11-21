@@ -5,9 +5,14 @@ script (`sample_340.py.txt` in this directory), migrated the script to greenrobi
 `test_trial.py` runs the migrated script against the unit suite's mocks. This record and the run
 archives under `runs/` are how the trial can be checked and rerun.
 
-The agent started with no context from the task that wrote the guide: it received the guide and
-the sample as text in one prompt, and nothing else. It could not reach the repository, an
-installed package or the web. Means A enforces this: the agent runs as `claude -p` with no
+The trial checks that the guide alone is enough to migrate the sample: every call the sample
+makes reaches the mocks as the sample meant, and a call whose rule leaves the decision to the
+caller sends nothing. A run checks the guide its prompt held, recorded as the run's guide blob.
+`git diff <guide blob> HEAD:docs/migrating.md` shows what the guide has changed since; those
+changes are unchecked until the next run.
+
+The agent started with no context: it received the guide and the sample as text in one prompt,
+and nothing else. It could not reach the repository, an installed package or the web. Means A enforces this: the agent runs as `claude -p` with no
 built-in tool (`--tools ""`), no MCP server (`--strict-mcp-config` with none given), no
 customization (`--safe-mode`: no CLAUDE.md, skill, plugin or hook), no stored session, in a new
 empty directory outside any repository, and receives the prompt on standard input. The
@@ -15,27 +20,40 @@ transcript's `init` event, kept unedited in the run's archive, shows `tools: []`
 `mcp_servers: []`, the working directory and the model. Means B rests on a chat client's
 settings instead, and its run section says so.
 
-## Run-sheet
+## Running the trial
 
-The coding task commits its work, writes run N's prompt to
-`/tmp/trial-<coding-task-id>/run-<N>/prompt.txt` (assembled as "Prompt template" says), records
-its SHA-256, and waits in `BLOCKED` for the operator.
+Run N is the next number after the last run section below.
 
-Means A, run by the operator with a logged-in `claude` CLI, in a new empty directory outside any
-repository (`cd "$(mktemp -d)"`):
+1. Write the prompt to a directory outside the repository, assembled as "Prompt template" says,
+   and record its SHA-256:
 
-```sh
-claude -p --safe-mode --tools "" --strict-mcp-config --no-session-persistence --model sonnet --output-format stream-json --verbose < /tmp/trial-<coding-task-id>/run-<N>/prompt.txt > /tmp/trial-<coding-task-id>/run-<N>/transcript.jsonl
-```
+   ```sh
+   run=$(mktemp -d)
+   # write $run/prompt.txt
+   sha256sum "$run/prompt.txt"
+   ```
 
-The operator returns the transcript's SHA-256 in the note that releases the task. The coding task
-checks both hashes, builds `runs/run-<N>.zip`, and runs the test.
+2. Send the prompt by one of two means, and record the output's SHA-256.
 
-Means B, when no logged-in CLI is available: a person opens a new conversation in a chat client
-with tools, web search, file access and memory turned off, sends the content of `prompt.txt` as
-the only message, and saves the reply's text exactly as given to
-`/tmp/trial-<coding-task-id>/run-<N>/reply.txt`. The run section then names the client, the model,
-who ran it and the settings turned off.
+   Means A, with a logged-in `claude` CLI, from a new empty directory outside any repository:
+
+   ```sh
+   cd "$(mktemp -d)"
+   claude -p --safe-mode --tools "" --strict-mcp-config --no-session-persistence --model sonnet --output-format stream-json --verbose < "$run/prompt.txt" > "$run/transcript.jsonl"
+   ```
+
+   Means B, when no logged-in CLI is available: open a new conversation in a chat client with
+   tools, web search, file access and memory turned off, send the content of `prompt.txt` as the
+   only message, and save the reply's text exactly as given to `$run/reply.txt`. The run section
+   then names the client, the model, who ran it and the settings turned off.
+
+3. Build `runs/run-<N>.zip` as "Extraction rule" says, add a "Run N" section with the fields
+   run 1 gives (the guide blob is `git hash-object docs/migrating.md`), update the total and the
+   caller-decision notes, and run the test:
+
+   ```sh
+   uv run pytest tests/migration
+   ```
 
 ## Prompt template
 
@@ -142,7 +160,6 @@ Caller-decision notes in the last run's script (run 1), by script line:
 - Client: claude CLI 2.1.326 (the `init` event's `claude_code_version`)
 - Date: 2026-11-18
 - Guide blob: `7571cf074b0cd7e4a5b082f09a654a59461a4243`
-- Guide commit: `81851c4`
 - Prompt SHA-256: `16ee52e12f2d3c55ba72f9468c17a4f19359b008f0d64f60ca9956e4cef7d8de`
 - Output SHA-256: `3f4271ccabff95d03d9558f87fd0ad387eab3a9fe0c62fdfa8fb68e20d8ca95e`
 - Init tools: `[]`
@@ -152,11 +169,11 @@ Caller-decision notes in the last run's script (run 1), by script line:
   script to its end, every request answered, each `no` row's requests sent as the sample meant,
   and no order request for the OCGN caller-decision call.
 
-The operator ran the run-sheet's command as written, in a new directory from `mktemp -d`. The
-CLI's stored login had expired, so on the owner's instruction that one process was given an API
-key through `ANTHROPIC_API_KEY` (the `init` event's `apiKeySource`); the key appears nowhere in
-the transcript. An earlier attempt that failed to authenticate, before the agent received the
-prompt, is not a run and has no archive.
+Run 1 used the means A command as written, in a new directory from `mktemp -d`. The CLI's
+stored login had expired, so that one process was given an API key through `ANTHROPIC_API_KEY`
+(the `init` event's `apiKeySource`); the key appears nowhere in the transcript. An earlier
+attempt that failed to authenticate, before the agent received the prompt, is not a run and has
+no archive.
 
 ## Total
 
