@@ -6,7 +6,7 @@ breaks a rule on purpose carries line-scoped suppressions for the lint it trips.
 
 import functools
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -235,6 +235,38 @@ def getQuoteInfo(symbol: str, info: str = "") -> Any:  # noqa: N802
     raise NotImplementedError
 
 
+def link_account(username: str | None = None) -> bool:
+    raise NotImplementedError
+
+
+def get_quote_(symbol: str) -> int:
+    raise NotImplementedError
+
+
+def get__quote(symbol: str) -> int:
+    raise NotImplementedError
+
+
+def get_quote_by_id(id_: str) -> int:
+    raise NotImplementedError
+
+
+def get_closes(input_symbols: list[str]) -> list:  # pyright: ignore[reportMissingTypeArgument, reportUnknownParameterType]
+    raise NotImplementedError
+
+
+def get_opens(input_symbols: list[str]) -> Sequence[int]:
+    raise NotImplementedError
+
+
+def get_quote_raw(symbol: str, *, jsonify: bool = True) -> int:
+    raise NotImplementedError
+
+
+def get_quote_data(symbol: str, *, jsonify_data: bool = True) -> int:
+    raise NotImplementedError
+
+
 @pytest.mark.parametrize(
     ("sample", "expected"),
     [
@@ -250,6 +282,11 @@ def getQuoteInfo(symbol: str, info: str = "") -> Any:  # noqa: N802
             Session.login,
             [("A-2", "parameter 'token'", "has a default but is not keyword-only")],
             id="A-2-login-exemption-is-username-and-password-only",
+        ),
+        pytest.param(
+            link_account,
+            [("A-2", "parameter 'username'", "has a default but is not keyword-only")],
+            id="A-2-login-exemption-is-login-only",
         ),
         pytest.param(
             Builders.Client.__init__,
@@ -285,7 +322,36 @@ def getQuoteInfo(symbol: str, info: str = "") -> Any:  # noqa: N802
             [("A-4", "parameter 'account_number'", "does not default to None")],
             id="A-4-default-not-none",
         ),
+        pytest.param(
+            get_quote_,
+            [("N-1", "method name", "'get_quote_' is not snake_case")],
+            id="N-1-trailing-_",
+        ),
+        pytest.param(
+            get__quote,
+            [("N-1", "method name", "'get__quote' is not snake_case")],
+            id="N-1-double-_",
+        ),
+        pytest.param(
+            get_quote_by_id, [("N-2", "parameter 'id_'", "is not snake_case")], id="N-2-trailing-_"
+        ),
         pytest.param(get_news, [("R-2", "return annotation", "is missing")], id="R-2-missing"),
+        pytest.param(
+            get_closes,  # pyright: ignore[reportUnknownArgumentType]
+            [("R-3", "return annotation", "is not list[...]")],
+            id="R-3-bare-list",
+        ),
+        pytest.param(
+            get_opens, [("R-3", "return annotation", "is not list[...]")], id="R-3-sequence"
+        ),
+        pytest.param(
+            get_quote_raw, [("R-5", "parameter 'jsonify'", "is not allowed")], id="R-5-jsonify"
+        ),
+        pytest.param(
+            get_quote_data,
+            [("R-5", "parameter 'jsonify_data'", "is not allowed")],
+            id="R-5-jsonify_data",
+        ),
         pytest.param(
             get_events, [("R-2", "return annotation", "mentions typing.Any")], id="R-2-nested-any"
         ),
@@ -325,11 +391,16 @@ def _get_prices(input_symbols: list[str]) -> dict[str, int]:
     raise NotImplementedError
 
 
+def get_top_100(count_2: int) -> list[int]:
+    raise NotImplementedError
+
+
 @pytest.mark.parametrize(
     "sample",
     [
         pytest.param(order_buy_crypto_by_price, id="A-4-skips-crypto-orders"),
         pytest.param(_get_prices, id="R-3-skips-private-methods"),
+        pytest.param(get_top_100, id="N-1-N-2-allow-all-digit-words"),
     ],
 )
 def test_rule_does_not_apply(sample: Callable[..., object]):
@@ -373,6 +444,10 @@ class Account:
     def get_markets(regionName: str) -> list[int]:  # noqa: N803
         raise NotImplementedError
 
+    @classmethod
+    def get_defaults(cls, /, *, nonzero: bool = True) -> list[int]:
+        raise NotImplementedError
+
     @property
     def buying_power(self, /) -> int:
         raise NotImplementedError
@@ -400,6 +475,11 @@ def test_staticmethod_same_verdict_through_class_and_instance():
     # The first parameter is kept: a staticmethod has no receiver.
     assert through_class == through_instance
     assert _has_line(through_class, _rule_line("N-2", "parameter 'regionName'"))
+
+
+def test_classmethod_judged_without_receiver():
+    assert assert_follows_convention(Account.get_defaults) is None
+    assert assert_follows_convention(Account().get_defaults) is None
 
 
 def test_property_getter_judged_without_receiver():
