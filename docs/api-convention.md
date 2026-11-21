@@ -515,7 +515,6 @@ def order(
     stop_price=None,
     account_number=None,
     time_in_force="gfd",
-    extended_hours=False,
     market_hours="regular_hours",
 ): ...
 
