@@ -17,7 +17,8 @@ crypto data, and place stock, option and crypto orders.
   of that API may breach Robinhood's customer agreement.
 - Robinhood may restrict accounts that trade through unofficial clients.
 - Orders placed with it are real trades, made at your own risk. Nothing here is financial
-  advice.
+  advice. It is provided as is, without warranty; see the
+  [licence](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/LICENSE).
 
 greenrobin-stocks began as a fork of [robin_stocks](https://github.com/jmfernandes/robin_stocks)
 3.4.0 by Joshua M. Fernandes (MIT).
