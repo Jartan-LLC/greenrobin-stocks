@@ -62,9 +62,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - `GreenrobinStocksError`, the base of every exception the library defines, and the exceptions
   below it, all exported from `greenrobin_stocks`: `RequestFailedError` and its kinds
   `RequestRefusedError` (with `RetryLaterError` below it), `UnexpectedResponseError`,
-  `RequestTimeoutError` and `ConnectionFailedError`, each carrying `method`, a redacted `url`,
-  `status` and `body`; `UnreadableFieldError`; `LoginRequiredError`, `FullLoginRequiredError`
-  and `VerificationTimeoutError`; `UnknownSymbolError`, `UnknownSymbolsError` and
+  `RequestTimeoutError` and `ConnectionFailedError`, and `CancelAllError`, each carrying
+  `method`, a redacted `url`, `status` and `body`; `UnreadableFieldError`;
+  `LoginRequiredError`, `FullLoginRequiredError` and `VerificationTimeoutError`; `UnknownSymbolError`, `UnknownSymbolsError` and
   `IncompleteResponseError`; `UnknownMarketError`; `DefaultAccountError`;
   `NoTradableChainError`, `OptionNotFoundError` and `AmbiguousOptionError`;
   `NoCryptoAccountError`, `UnknownCryptoPairError` and `UnusableCryptoDataError`;
@@ -132,12 +132,16 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   and the field, never the value. Totals the library computes, such as `get_total_dividends`,
   are exact `Decimal`s too.
 - Breaking: every failure raises instead of returning `None`, `[None]`, a partial list or
-  Robinhood's rejection body (#6, #65). A status outside 200 to 299 raises
-  `RequestRefusedError`, with Robinhood's `status` and `body`; a 2xx answer the call can't use
-  raises `UnexpectedResponseError`; a timeout `RequestTimeoutError`; any other transport
-  failure `ConnectionFailedError`. A read over several pages returns every page or raises.
-  Catch `RequestFailedError` for all of them, or `GreenrobinStocksError` for any library
-  error.
+  Robinhood's rejection body (#6, #65). Catch `RequestFailedError` when the request failed or
+  its answer as a whole was unusable: `RequestRefusedError` for a status outside 200 to 299,
+  with Robinhood's `status` and `body`; `UnexpectedResponseError` for a 2xx answer the call
+  can't use, such as one that isn't JSON or is a page without its `results` list;
+  `RequestTimeoutError` for a timeout; `ConnectionFailedError` for any other transport
+  failure. A read over several pages returns every page or raises. `IncompleteResponseError`
+  (a record lacks a field the call needs) and `UnreadableFieldError` (a field holds a value
+  the library can't read) mean Robinhood's data changed shape: retrying won't help, so report
+  it. Neither is a `RequestFailedError`. Catch `GreenrobinStocksError` for every error the
+  library defines.
 - Breaking: a call that looks up what you name raises when nothing matches:
   `UnknownSymbolError` for a symbol, `OptionNotFoundError` or `AmbiguousOptionError` for an
   option, `NoTradableChainError` for a symbol without an option chain,
@@ -174,7 +178,11 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   ignored, so the first login after upgrading is a full one; you can delete the old file.
   `login()` reuses a stored session without approval when Robinhood accepts its token. When
   that check fails other than by a 401, the login raises instead of asking for your password;
-  with `store_session=False` it deletes an existing session file and writes none.
+  with `store_session=False` it deletes an existing session file and writes none. A session
+  file, lock file or directory that can't be read, created, locked or deleted makes `login()`,
+  `refresh_token()` and a call due for renewal raise `OSError` before Robinhood issues or
+  rotates any token; a session that can't be written after Robinhood issued it only logs a
+  WARNING naming the file, and the client stays logged in.
 - Breaking: a method that acts on one account and is given no `account_number` acts on the
   account Robinhood marks as the default, wherever it is listed, instead of the first listed
   account, and raises `DefaultAccountError` when none or several are marked (#38). Positions
@@ -190,12 +198,14 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `get_total_dividends` counts paid and reinvested dividends only.
   `get_dividends_by_instrument` takes the `Dividend` models `get_dividends` returns and sends
   no request. The investment profile's net-worth and income ranges are text, as sent.
-- Breaking: the open-order reads and cancel-all (`get_all_open_stock_orders`,
-  `get_all_open_option_orders`, `cancel_all_stock_orders`, `cancel_all_option_orders`) read
-  only the orders updated in the last 365 days instead of every order the account ever placed
-  (#72). Cancel-all cancels each open order by its id, stops at the first failed cancel (the
-  orders cancelled before it stay cancelled) and raises before any cancel when an open order
-  has no id. A cancel returns `None` for an empty answer, else the order Robinhood sends back.
+- Breaking: `get_all_open_stock_orders` and `get_all_open_option_orders` read only the orders
+  updated in the last 365 days instead of every order the account ever placed (#72). The
+  cancel-alls (`cancel_all_stock_orders`, `cancel_all_option_orders` and
+  `cancel_all_crypto_orders`) read the whole order history, cancel each open order by its id
+  and raise before any cancel when an open order has no id. A failed cancel doesn't stop the
+  rest: every open order is tried, then `CancelAllError` names the ids cancelled
+  (`cancelled_ids`) and the ids that failed (`failed_ids`); the orders cancelled stay
+  cancelled. A cancel returns `None` for an empty answer, else the order Robinhood sends back.
 - Breaking: stock orders. `order_sell_market` defaults to `"gfd"`, and `"gtc"` on a market sell
   is refused (#48). Stop-loss and stop-limit buys no longer carry the market-buy price collar
   (#47). `market_hours` is the one argument for the session (#46): pass
@@ -265,6 +275,13 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `file_name` lands under `dir_path`, its last suffix replaced by `.csv` (#22); with none, the
   file is `<kind>_orders_<Mon-DD-YYYY>.csv` there. A failed read raises with no file written.
   A field Robinhood left out or sent as null writes an empty cell.
+- Breaking: a download's `name` or an export's `file_name` with a root, a drive or a `..` part
+  raises `ValueError` before anything is sent, so the file never lands outside the directory;
+  3.4.0 wrote an export to an absolute `file_name` as given. An empty `dir_path`, `dirpath` or
+  `name` raises `ValueError` too: pass `"."` where an export's `dir_path` was `""` (3.4.0 wrote
+  to the current directory), and leave out a download's `dirpath` or `name` where it was `""`
+  (3.4.0 then saved in `robin_documents` and named the file from the URL, as 4.0.0 does for
+  `None`).
 - Breaking: `get_ratings`, `get_events`, `get_splits`, `get_earnings` and `get_news` raise
   `UnknownSymbolError` for an unknown symbol instead of returning `""`, `None` or an empty
   list. News, splits, events, margin calls, the markets list and the S&P 500 movers read every

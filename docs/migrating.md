@@ -104,6 +104,11 @@ The session file is JSON now: `robinhood<session_name>.session.json` in `session
 first login after upgrading is a full one, with the app approval or SMS code; delete the old file
 afterwards. With `store_session=False`, a login deletes an existing session file and writes none.
 
+A session file, lock file or directory that can't be read, created, locked or deleted makes
+`login()`, `refresh_token()` and a call due for renewal raise `OSError` before Robinhood issues or
+rotates any token. A session that can't be written after Robinhood issued it only logs a WARNING
+naming the file, and the client stays logged in.
+
 Find:
 
 ```python
@@ -249,12 +254,22 @@ volume = rh.get_fundamentals("AAPL")[0].volume
 ### Catch exceptions instead of checking for None
 
 Every failure raises, where 3.4.0 returned `None`, `[None]`, a partial list or Robinhood's
-rejection body. A status outside 200 to 299 raises `RequestRefusedError`, with Robinhood's `status`
-and `body`; a 2xx answer the call can't use raises `UnexpectedResponseError`; a timeout
-`RequestTimeoutError`; any other transport failure `ConnectionFailedError`. A read over several
-pages returns every page or raises. Catch `RequestFailedError` for all four, or
-`GreenrobinStocksError` for any error the library defines. The order methods' `jsonify` argument
-is gone: a refused order raises `RequestRefusedError`.
+rejection body. The exceptions come in three levels:
+
+- `RequestFailedError`: the request failed, or its answer as a whole was unusable. A status
+  outside 200 to 299 raises `RequestRefusedError`, with Robinhood's `status` and `body`; a 2xx
+  answer the call can't use, such as one that isn't JSON or is a page without its `results` list,
+  raises `UnexpectedResponseError`; a timeout `RequestTimeoutError`; any other transport failure
+  `ConnectionFailedError`. A cancel-all with a failed cancel raises `CancelAllError`. A read over
+  several pages returns every page or raises.
+- `IncompleteResponseError`, for a record that lacks a field the call needs, and
+  `UnreadableFieldError`, for a field whose value the library can't read: Robinhood's data
+  changed shape. Retrying won't help; report it on the
+  [issue tracker](https://github.com/Jartan-LLC/greenrobin-stocks/issues). Neither is a
+  `RequestFailedError`.
+- `GreenrobinStocksError`: every error the library defines, the two levels above included.
+
+The order methods' `jsonify` argument is gone: a refused order raises `RequestRefusedError`.
 
 Find:
 
@@ -463,14 +478,18 @@ accounts = rh.get_all_accounts()
 buying_power = rh.load_account_profile().buying_power
 ```
 
-### Expect open orders and cancel-all to cover the last 365 days
+### Expect open-order reads to cover 365 days and cancel-all to try every open order
 
-`get_all_open_stock_orders`, `get_all_open_option_orders`, `cancel_all_stock_orders` and
-`cancel_all_option_orders` read only the orders updated in the last 365 days, instead of every
-order the account ever placed. Cancel-all cancels each open order by its id and stops at the first
-failed cancel, raising it; the orders cancelled before it stay cancelled. It raises before any
-cancel when an open order has no id. A single cancel, such as `cancel_stock_order`, returns `None`
-for an empty answer, else the order Robinhood sends back.
+`get_all_open_stock_orders` and `get_all_open_option_orders` read only the orders updated in the
+last 365 days, instead of every order the account ever placed: an open order last updated before
+that isn't listed. `cancel_all_stock_orders`, `cancel_all_option_orders` and
+`cancel_all_crypto_orders` read the whole order history and cancel each open order by its id, once.
+A failed cancel doesn't stop the rest: every open order is tried, then `CancelAllError` (a
+`RequestFailedError`) names the ids cancelled in `cancelled_ids` and the ids that failed in
+`failed_ids`, such as an order that filled before its cancel; the first failure is its
+`__cause__`. Cancel-all raises before any cancel when an open order has no id. A single cancel,
+such as `cancel_stock_order`, returns `None` for an empty answer, else the order Robinhood sends
+back.
 
 Find:
 
@@ -481,12 +500,12 @@ rh.cancel_all_stock_orders()
 Write:
 
 ```python
-from greenrobin_stocks import RequestFailedError
+from greenrobin_stocks import CancelAllError
 
 try:
     cancelled = rh.cancel_all_stock_orders()
-except RequestFailedError as error:
-    print("a cancel failed; the orders before it stay cancelled:", error)
+except CancelAllError as error:
+    print("cancelled:", error.cancelled_ids, "failed:", error.failed_ids)
 ```
 
 ### Look before placing an order again after a timeout
@@ -773,10 +792,18 @@ it stay. The CSV exports, `export_completed_stock_orders`, `export_completed_opt
 `file_name`, keyword-only, lands under `dir_path`, its last suffix replaced by `.csv`; with none,
 the file is `<kind>_orders_<Mon-DD-YYYY>.csv` there. A failed read raises with no file written.
 
+A `file_name`, or a download's `name`, with a root, a drive or a `..` part raises `ValueError`
+before anything is sent, where 3.4.0 wrote an export to an absolute `file_name` as given: pass its
+directory as `dir_path` and its last part as `file_name`. An empty `dir_path`, `dirpath` or `name`
+raises `ValueError` too. Where an export's `dir_path` was `""`, which 3.4.0 read as the current
+directory, pass `"."`; where a download's `dirpath` or `name` was `""`, leave it out, which saves in
+`robin_documents` and names the file from the URL, as 3.4.0 did.
+
 Find:
 
 ```python
 rh.export_completed_stock_orders("exports", "stock_orders.csv")
+rh.export_completed_crypto_orders("", "/home/me/exports/crypto.csv")
 rh.download_all_documents("account_statement", "statements/")
 ```
 
@@ -784,6 +811,7 @@ Write:
 
 ```python
 csv_path = rh.export_completed_stock_orders("exports", file_name="stock_orders.csv")
+crypto_path = rh.export_completed_crypto_orders("/home/me/exports", file_name="crypto.csv")
 pdf_paths = rh.download_all_documents(doctype="account_statement", dirpath="statements")
 ```
 
