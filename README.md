@@ -28,13 +28,13 @@ greenrobin-stocks began as a fork of [robin_stocks](https://github.com/jmfernand
 
 greenrobin-stocks covers logging in, account and market data, and stock, option and crypto
 orders, through two clients with the same methods: `Client`, and `AsyncClient`, whose methods
-are coroutines. It continues the code of robin_stocks 3.4.0 for the people who use it.
+are coroutines.
 
 The project is maintained: the
 [support contract](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/support.md)
-says which versions get fixes, and the
+says which versions get bug and security fixes and how a public name is deprecated, and the
 [security policy](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/.github/SECURITY.md)
-says how to report a vulnerability privately.
+takes vulnerability reports privately and gives a first response within 7 days.
 
 Coming from robin_stocks, start with the
 [migration guide](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/migrating.md),
@@ -80,15 +80,10 @@ Each is fixed in 4.0.0, and each fix links its issue and the test that proves it
 
 What else backs the library:
 
-- The [support contract](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/support.md)
-  states which versions get bug and security fixes and how a public name is deprecated.
-- The [security policy](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/.github/SECURITY.md)
-  takes reports privately and gives a first response within 7 days.
 - The unit suite runs offline against mocked responses, and `make test` fails below its
   coverage floor ([Makefile](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/Makefile)).
 - Results are typed models, and every number in them is an exact `Decimal`
   ([migration guide](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/migrating.md#use-decimal-numbers-and-int-counts-as-they-are)).
-- Each order fix above links the test that proves it.
 - Every other fix is in the
   [changelog](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CHANGELOG.md), with its
   issue.
