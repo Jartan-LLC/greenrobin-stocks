@@ -20,11 +20,11 @@ You get a first response within 7 days of your report.
 
 ## Supported Versions
 
-| Version                    | Gets security fixes |
-| -------------------------- | ------------------- |
-| Latest 4.x release         | Yes                 |
-| Earlier 4.x releases       | No                  |
-| Every release before 4.0.0 | No                  |
+| Version                                    | Gets security fixes |
+| ------------------------------------------ | ------------------- |
+| Latest release of the latest major version | Yes                 |
+| Earlier releases of that major version     | No                  |
+| Every earlier major version, 3.x included  | No                  |
 
 The [support contract](../docs/support.md#which-versions-get-fixes) gives the policy behind
 this table.
