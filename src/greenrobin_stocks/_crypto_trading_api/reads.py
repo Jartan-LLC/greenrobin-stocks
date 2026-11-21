@@ -17,6 +17,7 @@ from typing import TypeVar
 from urllib.parse import urlencode
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
+from greenrobin_stocks._crypto_trading_api.checks import choice, positive
 from greenrobin_stocks._crypto_trading_api.read_models import (
     CryptoApiAccount,
     CryptoApiBidAsk,
@@ -33,7 +34,7 @@ from greenrobin_stocks._market_data import (
     normalize_symbols,
 )
 from greenrobin_stocks._models.base import Model, build
-from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
+from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._request import JSONValue
 
 _M = TypeVar("_M", bound=Model)
@@ -165,24 +166,6 @@ def _best_bid_ask(
     return _by_symbol(symbols, _results(answer), CryptoApiBidAsk)
 
 
-def _checked_quantity(quantity: object) -> Decimal:
-    checked = check_number(quantity, "quantity")
-    if checked <= 0:
-        msg = f"quantity must be greater than zero, not {plain_decimal(checked)}"
-        raise ValueError(msg)
-    return checked
-
-
-def _check_side(side: object) -> str:
-    if not isinstance(side, str):
-        msg = f"side must be a str, one of 'bid' or 'ask', not {type(side).__name__}"
-        raise TypeError(msg)
-    if side not in ESTIMATE_SIDES:
-        msg = f"side must be 'bid' or 'ask', not {side!r}"
-        raise ValueError(msg)
-    return side
-
-
 def _same_quantity(estimate: CryptoApiEstimatedPrice, quantity: Decimal) -> bool:
     # A JSON number arrives as a float, so a longer quantity matches at the float's precision.
     answered = estimate.raw.get("quantity")
@@ -195,8 +178,8 @@ def _estimated_price(
     state: ClientState, symbol: object, quantity: object, side: object
 ) -> Routine[CryptoApiEstimatedPrice]:
     checked_symbol = normalize_symbol(symbol)
-    checked_quantity = _checked_quantity(quantity)
-    checked_side = _check_side(side)
+    checked_quantity = positive(quantity, "quantity")
+    checked_side = choice(side, "side", ESTIMATE_SIDES)
     query = urlencode(
         [
             ("symbol", checked_symbol),

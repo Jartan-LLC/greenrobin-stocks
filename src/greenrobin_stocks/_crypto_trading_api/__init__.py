@@ -19,7 +19,8 @@ with the caller's API key and Ed25519 private key instead of the app session. It
 ``methods`` (the two mixins: ``set_crypto_api_keys``, ``save_crypto_api_keys`` and
 ``load_crypto_api_keys``), ``keys`` (the checked keys and the per-client holder the
 construction hook registers), ``keyfile`` (the private key file beside the session file),
-``signed``, ``errors``, ``read_models`` (the five read models), ``reads`` (the
+``signed``, ``errors``, ``checks`` (the argument checks the reads and orders share),
+``read_models`` (the five read models), ``reads`` (the
 two read mixins: the account, trading pairs, holdings, best bid and ask and estimated
 prices), ``order_models`` (the order and its configuration and fills), ``order_errors``
 (the unusable-pair error, and the exceptions raised once an order's POST has gone out)

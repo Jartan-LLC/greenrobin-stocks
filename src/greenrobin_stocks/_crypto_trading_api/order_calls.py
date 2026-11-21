@@ -19,6 +19,7 @@ from decimal import Decimal
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto.arithmetic import is_multiple
+from greenrobin_stocks._crypto_trading_api.checks import choice, joined, positive
 from greenrobin_stocks._crypto_trading_api.order_errors import (
     SENT_KINDS,
     CryptoApiPairUnusableError,
@@ -30,7 +31,7 @@ from greenrobin_stocks._crypto_trading_api.reads import trading_pairs_for_symbol
 from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, signed_pages, signed_request
 from greenrobin_stocks._market_data import UnknownSymbol, UnknownSymbolError, normalize_symbol
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
+from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
 
 ORDERS_PATH = "/api/v1/crypto/trading/orders/"
@@ -65,43 +66,6 @@ def new_client_order_id() -> str:
     The one point a test replaces to fix the id an exact body carries.
     """
     return str(uuid.uuid4())
-
-
-def _joined(values: Sequence[str]) -> str:
-    quoted = [repr(value) for value in values]
-    return f"{', '.join(quoted[:-1])} or {quoted[-1]}"
-
-
-def _choice(value: object, name: str, values: Sequence[str]) -> str:
-    """Return ``value`` when it is one of ``values``, as given.
-
-    Raises:
-        TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` isn't one of ``values``.
-    """
-    if not isinstance(value, str):
-        msg = f"{name} must be a str, one of {_joined(values)}, not {type(value).__name__}"
-        raise TypeError(msg)
-    if value not in values:
-        one_of = "" if len(values) == 2 else "one of "  # noqa: PLR2004 -- "a or b" reads plainer
-        msg = f"{name} must be {one_of}{_joined(values)}, not {value!r}"
-        raise ValueError(msg)
-    return value
-
-
-def _positive(value: object, name: str) -> Decimal:
-    """Return ``value`` as the exact ``Decimal`` it is, when it is greater than zero.
-
-    Raises:
-        TypeError: ``value`` is a ``bool``, a ``float`` or another type the numeric rule
-            refuses.
-        ValueError: ``value`` is malformed, not finite, or zero or below.
-    """
-    checked = check_number(value, name)
-    if checked <= 0:
-        msg = f"{name} must be greater than zero, not {plain_decimal(checked)}"
-        raise ValueError(msg)
-    return checked
 
 
 def _check_increment(
@@ -165,14 +129,14 @@ def _place(  # noqa: PLR0913 -- one argument per part of the order, in the metho
     """
     checked_symbol = normalize_symbol(symbol)
     amount_name, amount_value = amount
-    checked_amount = _positive(amount_value, amount_name)
-    checked_side = _choice(side, "side", SIDES)
-    checked_prices = [(name, _positive(value, name)) for name, value in prices]
-    form = "quantity" if amount_in is _NOT_TAKEN else _choice(amount_in, "amount_in", AMOUNT_FORMS)
+    checked_amount = positive(amount_value, amount_name)
+    checked_side = choice(side, "side", SIDES)
+    checked_prices = [(name, positive(value, name)) for name, value in prices]
+    form = "quantity" if amount_in is _NOT_TAKEN else choice(amount_in, "amount_in", AMOUNT_FORMS)
     checked_time_in_force = (
         None
         if time_in_force is _NOT_TAKEN
-        else _choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
+        else choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
     )
 
     pair = yield from _read_pair(state, checked_symbol)
@@ -319,7 +283,7 @@ def _query(filters: Sequence[tuple[str, object]]) -> dict[str, str]:
         elif name in _CHOSEN_FILTERS:
             values, key = _CHOSEN_FILTERS[name]
             if value not in values:
-                msg = f"{name} must be one of {_joined(values)}, not {value!r}"
+                msg = f"{name} must be one of {joined(values)}, not {value!r}"
                 raise ValueError(msg)
             query[key] = value
         elif value.strip():
