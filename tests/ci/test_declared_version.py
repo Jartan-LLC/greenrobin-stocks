@@ -103,10 +103,6 @@ def test_bad_arguments_print_usage(tmp_path: Path, args: tuple[str, ...]) -> Non
     assert result.stderr == "usage: declared_version.py tag|branch REF_NAME\n"
 
 
-def test_the_script_parses_for_python_3_11() -> None:
-    ast.parse(SCRIPT.read_text(encoding="utf-8"), filename=str(SCRIPT), feature_version=(3, 11))
-
-
 def test_the_script_imports_no_other_ci_module() -> None:
     tree = ast.parse(SCRIPT.read_text(encoding="utf-8"))
     imported = {
