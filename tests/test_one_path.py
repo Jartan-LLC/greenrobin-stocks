@@ -1,13 +1,13 @@
 """The package reaches Robinhood through ``Client`` and ``AsyncClient`` only.
 
-No interim module is left, no module holds a shared HTTP client or a login flag, importing the
-package builds no client, no package file defines a public top-level function with a 3.4.16
-name, and every removed package-level name still points to ``Client`` and the migration guide.
+No public submodule is left, no module holds a shared HTTP client or a login flag, importing
+the package builds no client, no package file defines a public top-level function with a
+3.4.16 name, and a 3.4.16 helper that was never exported raises Python's ordinary errors.
 Each check returns its findings as sorted ``(where, name)`` pairs: over the package it must find
 nothing, and over a sample written to ``tmp_path`` exactly what was planted. The removed
 package-level names are read from ``REMOVED_NAMES``; the helpers 3.4.16 never exported are
-``HELPER_NAMES``, held here only.
-The file imports no deleted module.
+``HELPER_NAMES``, held here only. ``tests/client/test_removed_names.py`` checks the error each
+removed package-level name raises.
 """
 
 import ast
@@ -29,8 +29,8 @@ pytestmark = pytest.mark.unit
 
 PACKAGE_DIR = Path(greenrobin_stocks.__file__).parent
 
-# The interim modules this removal deleted; importing one must fail.
-INTERIM_MODULES = (
+# Every public module the package held before 4.0.0, 3.4.16's included; importing one must fail.
+FORMER_MODULES = (
     "account",
     "authentication",
     "banking",
@@ -38,6 +38,7 @@ INTERIM_MODULES = (
     "documents",
     "export",
     "globals",
+    "helper",
     "markets",
     "option_orders",
     "options",
@@ -46,17 +47,13 @@ INTERIM_MODULES = (
     "request",
     "sessions",
     "stocks",
+    "urls",
 )
 
 # The helpers 3.4.16 defined at module level but never exported, so REMOVED_NAMES doesn't
 # carry them.
 HELPER_NAMES = frozenset(
     {
-        "request_get",
-        "request_post",
-        "request_delete",
-        "request_document",
-        "filter_data",
         "redact_url",
         "convert_none_to_string",
         "inputs_to_set",
@@ -65,7 +62,6 @@ HELPER_NAMES = frozenset(
         "error_must_be_nonzero",
         "login_required",
         "set_login_state",
-        "update_session",
         "round_price",
     }
 )
@@ -160,15 +156,15 @@ def load_sample(path: Path, name: str) -> ModuleType:
     return module
 
 
-# No public submodule; each interim module is gone
+# No public submodule; each former module is gone
 
 
 def test_the_package_has_no_public_submodule():
     assert public_submodules(PACKAGE_DIR) == []
 
 
-@pytest.mark.parametrize("name", INTERIM_MODULES)
-def test_an_interim_module_no_longer_imports(name: str):
+@pytest.mark.parametrize("name", FORMER_MODULES)
+def test_a_former_module_no_longer_imports(name: str):
     with pytest.raises(ModuleNotFoundError):
         importlib.import_module(f"greenrobin_stocks.{name}")
 
@@ -241,7 +237,7 @@ def test_no_package_file_defines_a_3_4_16_function():
 
 def test_the_name_check_reports_both_inventory_parts(tmp_path: Path):
     exported = min(REMOVED_NAMES)
-    helper = min(HELPER_NAMES - REMOVED_NAMES)
+    helper = min(HELPER_NAMES)
     sample = tmp_path / "defines_names.py"
     sample.write_text(
         f"def {exported}(): ...\nasync def {helper}(): ...\ndef _{helper}(): ...\n",
@@ -251,37 +247,10 @@ def test_the_name_check_reports_both_inventory_parts(tmp_path: Path):
     assert inventory_findings(sample) == sorted([(str(sample), exported), (str(sample), helper)])
 
 
-# Every 3.4.16 package-level name points to Client and the guide
-
-
-def assert_points_to_client(error: BaseException, name: str) -> None:
-    assert type(error) is RemovedNameError
-    message = str(error)
-    assert f"greenrobin_stocks.{name} " in message
-    assert "greenrobin_stocks.Client" in message
-    assert "docs/migrating.md" in message
-
-
-@pytest.mark.parametrize("name", sorted(REMOVED_NAMES))
-def test_a_removed_name_points_to_client_on_attribute_access(name: str):
-    with pytest.raises(RemovedNameError) as raised:
-        getattr(greenrobin_stocks, name)
-
-    assert_points_to_client(raised.value, name)
-
-
-@pytest.mark.parametrize("name", sorted(REMOVED_NAMES))
-def test_a_removed_name_points_to_client_on_from_import(name: str):
-    with pytest.raises(RemovedNameError) as raised:
-        exec(f"from greenrobin_stocks import {name}", {})  # noqa: S102 -- the import statement is what is tested
-
-    assert_points_to_client(raised.value, name)
-
-
 # A helper 3.4.16 never exported raises Python's ordinary errors
 
 
-@pytest.mark.parametrize("name", sorted(HELPER_NAMES - REMOVED_NAMES))
+@pytest.mark.parametrize("name", sorted(HELPER_NAMES))
 def test_an_unexported_helper_raises_the_ordinary_attribute_error(name: str):
     with pytest.raises(AttributeError) as raised:
         getattr(greenrobin_stocks, name)
@@ -290,7 +259,7 @@ def test_an_unexported_helper_raises_the_ordinary_attribute_error(name: str):
     assert "Client" not in str(raised.value)
 
 
-@pytest.mark.parametrize("name", sorted(HELPER_NAMES - REMOVED_NAMES))
+@pytest.mark.parametrize("name", sorted(HELPER_NAMES))
 def test_an_unexported_helper_raises_the_ordinary_import_error(name: str):
     with pytest.raises(ImportError) as raised:
         exec(f"from greenrobin_stocks import {name}", {})  # noqa: S102 -- the import statement is what is tested
