@@ -82,7 +82,7 @@ def get_fundamentals(symbol: str, *, info: str | None = None) -> list[int]:
 
 # rule ID: (passing sample, failing sample, the part the failing sample breaks)
 PAIRS: dict[str, tuple[Callable[..., object], Callable[..., object], str]] = {
-    "N-1": (get_quote, getQuote, "name"),
+    "N-1": (get_quote, getQuote, "method name"),
     "N-2": (get_quote, get_quote_by_name, "parameter 'symbolName'"),
     "A-2": (login, get_quotes_page, "parameter 'page'"),
     "A-3": (Client.__init__, AsyncClient.__init__, "parameter 'timeout'"),
@@ -264,7 +264,7 @@ def test_init_judged_on_parameters_without_name_rule():
     for message in (_failure(Document.__init__), _failure(Document("statement").__init__)):
         assert _has_line(message, _rule_line("R-5", "parameter 'info'"))
         assert not set(RULE_ID.findall(message)) & name_rules
-        assert all(": name: " not in line for line in message.splitlines())
+        assert all(": method name: " not in line for line in message.splitlines())
 
 
 # Several violations
@@ -280,7 +280,7 @@ def test_multi_violation_names_a_rule_and_part():
 
     assert len(set(RULE_ID.findall(message))) >= 2
     assert any(
-        re.match(r"[NAR]-\d+ .+: (name|parameter '\w+'|return annotation): ", line)
+        re.match(r"[NAR]-\d+ .+: (method name|parameter '\w+'|return annotation): ", line)
         for line in rule_lines
     )
 

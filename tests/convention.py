@@ -36,7 +36,7 @@ class _Judged:
 
     ``parameters`` exclude the receiver and hold resolved annotations. A parameter whose
     annotation didn't resolve keeps its place, so positional rules see the real positions, and
-    its part spelling is in ``unresolved``.
+    ``unresolved`` maps its part spelling to the message line that says why.
     """
 
     qualname: str
@@ -44,7 +44,7 @@ class _Judged:
     is_method: bool
     parameters: tuple[inspect.Parameter, ...]
     return_annotation: object
-    unresolved: frozenset[str]
+    unresolved: dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -68,7 +68,7 @@ def _is_public_or_init(judged: _Judged) -> bool:
 
 def _check_method_name(judged: _Judged) -> Iterator[Violation]:
     if not _SNAKE_CASE.fullmatch(judged.name):
-        yield "name", f"{judged.name!r} is not snake_case"
+        yield "method name", f"{judged.name!r} is not snake_case"
 
 
 def _check_parameter_names(judged: _Judged) -> Iterator[Violation]:
@@ -228,16 +228,16 @@ def assert_follows_convention(obj: object) -> None:
 
     Raises:
         AssertionError: ``obj`` breaks a Checked rule, has an annotation that doesn't resolve,
-            or can't be judged. The first line of the message is the judged qualname; each
-            broken rule then gets a line ``<ID> <title>: <part>: <detail>``.
+            or can't be judged. For a function or method, the first line of the message is the
+            judged qualname; each broken rule then gets a line ``<ID> <title>: <part>: <detail>``.
     """
-    judged, unresolved_lines = _judge(obj)
-    lines = [*unresolved_lines, *_violation_lines(judged)]
+    judged = _judge(obj)
+    lines = [*judged.unresolved.values(), *_violation_lines(judged)]
     if lines:
         raise AssertionError("\n".join([judged.qualname, *lines]))
 
 
-def _judge(obj: object) -> tuple[_Judged, list[str]]:
+def _judge(obj: object) -> _Judged:
     """Classify ``obj`` and read its signature, or fail saying why it can't be judged."""
     if inspect.ismethod(obj):
         func: object = obj.__func__
@@ -273,15 +273,14 @@ def _judge(obj: object) -> tuple[_Judged, list[str]]:
         signature.return_annotation, "return annotation", globalns, unresolved
     )
 
-    judged = _Judged(
+    return _Judged(
         qualname=qualname,
         name=obj.__name__,
         is_method=is_method,
         parameters=tuple(resolved),
         return_annotation=return_annotation,
-        unresolved=frozenset(unresolved),
+        unresolved=unresolved,
     )
-    return judged, list(unresolved.values())
 
 
 def _owner(func: types.FunctionType) -> tuple[bool, bool]:
@@ -346,8 +345,6 @@ def _parameter_part(name: str) -> str:
 
 def _violation_lines(judged: _Judged) -> Iterator[str]:
     for rule in _RULES:
-        if judged.name == "__init__" and "method name" in rule.parts:
-            continue
         if not rule.applies(judged):
             continue
         for part, detail in rule.check(judged):
