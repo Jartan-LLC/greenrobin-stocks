@@ -6,7 +6,7 @@ the placement stages from here: the stage-1 vocabulary, checks and builders of `
 ``prepare_order``, ``send_order`` and ``place_order`` of ``pipeline``. ``bodies.new_ref_id`` is
 the one point a test replaces to fix an order's ``ref_id``.
 
-The sixteen order methods are in ``methods``; nothing here is exported from the package.
+The order methods are in ``methods``; nothing here is exported from the package.
 """
 
 from greenrobin_stocks._stock_orders._placement.checks import (

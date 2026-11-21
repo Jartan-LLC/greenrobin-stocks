@@ -1,4 +1,4 @@
-"""Stock order placement on ``Client`` and ``AsyncClient``: sixteen guarded method pairs.
+"""Stock order placement on ``Client`` and ``AsyncClient``: a guarded pair per order method.
 
 Each method checks its arguments with a stage-1 builder when it is called, before any routine
 exists, so a refusal sends nothing on either client; then it runs ``place_order``. The two

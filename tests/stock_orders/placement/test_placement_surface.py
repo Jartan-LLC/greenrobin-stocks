@@ -113,7 +113,7 @@ def doc(cls: type, name: str) -> str:
     return words(inspect.getdoc(getattr(cls, name)) or "")
 
 
-def test_the_rules_cover_the_sixteen_methods():
+def test_the_rules_cover_every_method():
     assert sorted(RULES) == sorted(METHODS)
 
 
@@ -191,7 +191,7 @@ def test_the_mixins_derive_from_the_core_bases():
     assert _placement.AsyncMethods is methods.AsyncMethods
 
 
-def test_the_calls_place_the_sixteen_methods():
+def test_the_calls_place_every_method():
     assert [name for name, _, _ in CALLS] == list(METHODS)
 
 

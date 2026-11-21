@@ -1,4 +1,4 @@
-"""The sixteen signatures, the convention, no extras."""
+"""The order methods' signatures, the convention, no extras."""
 
 import inspect
 import re
@@ -98,7 +98,7 @@ def described(method: object) -> list[tuple[str, object, object]]:
     return [(p.name, p.kind, p.default) for p in parameters]
 
 
-def test_the_table_covers_the_sixteen_methods_of_the_calls():
+def test_the_table_covers_every_method_of_the_calls():
     assert sorted(SIGNATURES) == sorted(METHODS)
     assert len(SIGNATURES) == 16
 
@@ -133,7 +133,7 @@ def test_each_async_twin_is_a_coroutine_and_the_sync_one_isnt(name: str):
 
 
 @pytest.mark.parametrize("mixin", MIXINS)
-def test_placements_own_order_methods_are_exactly_the_sixteen(mixin: type):
+def test_placements_own_order_methods_are_exactly_the_signature_table(mixin: type):
     own = {
         name
         for name, value in vars(mixin).items()
