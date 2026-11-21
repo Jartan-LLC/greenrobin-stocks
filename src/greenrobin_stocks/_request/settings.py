@@ -15,12 +15,12 @@ from greenrobin_stocks._request.hooks import NO_SESSION_HOOK, SessionHook
 
 # Seconds each wait of one request may take (connect, write, read, pool) by default.
 DEFAULT_TIMEOUT: Final = 30.0
-# A GET answered 429 or 503 is sent again at most this many times...
-MAX_RETRIES: Final = 3
-# ...waiting at most this many seconds in all.
-MAX_RETRY_WAIT: Final = 30.0
 # The wait before each retry when the answer gives no readable ``Retry-After``.
 BACKOFF: Final = (1.0, 2.0, 4.0)
+# A GET answered 429 or 503 is sent again at most this many times, one per backoff step...
+MAX_RETRIES: Final = len(BACKOFF)
+# ...waiting at most this many seconds in all.
+MAX_RETRY_WAIT: Final = 30.0
 
 # The backoff steps as the docs state them, such as "1, 2 and 4".
 BACKOFF_TEXT: Final = (
