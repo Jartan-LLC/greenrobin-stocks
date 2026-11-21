@@ -60,7 +60,8 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
 
     Raises:
         RequestRefusedError: The final status is outside 200 to 299.
-        UnexpectedResponseError: A body that isn't JSON, an empty body to a GET included.
+        UnexpectedResponseError: A body that isn't JSON, an empty body to a GET included, or
+            a content encoding httpx2 can't decode.
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
         ValueError: Both ``json`` and ``data`` are given; nothing is sent.
@@ -87,6 +88,7 @@ def request_document(
 
     Raises:
         RequestRefusedError: The final status is outside 200 to 299.
+        UnexpectedResponseError: httpx2 couldn't decode the answer's content encoding.
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
     """
