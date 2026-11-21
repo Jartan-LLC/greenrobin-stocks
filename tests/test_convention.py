@@ -17,7 +17,8 @@ from tests.convention import _RULES, assert_follows_convention
 
 pytestmark = pytest.mark.unit
 
-RULE_ID = re.compile(r"\b[NAR]-\d+\b")
+RULE_ID_PATTERN = r"[NAR]-\d+"
+RULE_ID = re.compile(rf"\b{RULE_ID_PATTERN}\b")
 
 # Conforming samples
 
@@ -122,22 +123,21 @@ def _has_line(message: str, prefix: str) -> bool:
 
 
 @pytest.mark.parametrize(
-    ("rule_id", "sample", "expected_part"),
+    "passing", [pytest.param(passing, id=rule_id) for rule_id, (passing, _, _) in PAIRS.items()]
+)
+def test_rule_pair_passes(passing: Callable[..., object]):
+    assert assert_follows_convention(passing) is None
+
+
+@pytest.mark.parametrize(
+    ("rule_id", "failing", "expected_part"),
     [
-        param
-        for rule_id, (passing, failing, part) in PAIRS.items()
-        for param in (
-            pytest.param(rule_id, passing, None, id=f"{rule_id}-passes"),
-            pytest.param(rule_id, failing, part, id=f"{rule_id}-fails"),
-        )
+        pytest.param(rule_id, failing, part, id=rule_id)
+        for rule_id, (_, failing, part) in PAIRS.items()
     ],
 )
-def test_rule_pair(rule_id: str, sample: Callable[..., object], expected_part: str | None):
-    if expected_part is None:
-        assert assert_follows_convention(sample) is None
-        return
-
-    message = _failure(sample)
+def test_rule_pair_fails(rule_id: str, failing: Callable[..., object], expected_part: str):
+    message = _failure(failing)
 
     assert set(RULE_ID.findall(message)) == {rule_id}
     assert _has_line(message, _rule_line(rule_id, expected_part)), message
@@ -147,12 +147,12 @@ def test_pair_ids_match_rule_table():
     ids = [rule.id for rule in _RULES]
 
     assert len(ids) == len(set(ids))
-    assert all(re.fullmatch(r"[NAR]-\d+", rule_id) for rule_id in ids)
+    assert all(re.fullmatch(RULE_ID_PATTERN, rule_id) for rule_id in ids)
     assert list(PAIRS) == ids
 
 
 CONVENTION_PAGE = Path(__file__).parent.parent / "docs" / "api-convention.md"
-RULE_HEADING = re.compile(r"([NAR]-\d+) (.+)")
+RULE_HEADING = re.compile(rf"({RULE_ID_PATTERN}) (.+)")
 MARK = re.compile(r"\*\*Mark:\*\* (?:Review|Checked — constrains (.+))")
 
 

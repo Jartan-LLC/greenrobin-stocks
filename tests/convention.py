@@ -41,7 +41,6 @@ class _Judged:
 
     qualname: str
     name: str
-    is_method: bool
     parameters: tuple[inspect.Parameter, ...]
     return_annotation: object
     unresolved: dict[str, str]
@@ -87,13 +86,18 @@ def _check_options_keyword_only(judged: _Judged) -> Iterator[Violation]:
         elif (
             parameter.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
             and parameter.default is not inspect.Parameter.empty
-            and not (judged.name == "login" and parameter.name in {"username", "password"})
+            and not _is_login_credential(judged, parameter)
         ):
             yield part, "has a default but is not keyword-only"
 
 
+def _is_login_credential(judged: _Judged, parameter: inspect.Parameter) -> bool:
+    return judged.name == "login" and parameter.name in {"username", "password"}
+
+
 def _is_client_init(judged: _Judged) -> bool:
-    return judged.is_method and judged.qualname.split(".")[-2:] in (
+    # _judge resolves a dotted qualname's owner to a class or fails, so a match is a method.
+    return judged.qualname.split(".")[-2:] in (
         ["Client", "__init__"],
         ["AsyncClient", "__init__"],
     )
@@ -234,17 +238,21 @@ def assert_follows_convention(obj: object) -> None:
     judged = _judge(obj)
     lines = [*judged.unresolved.values(), *_violation_lines(judged)]
     if lines:
-        raise AssertionError("\n".join([judged.qualname, *lines]))
+        raise _failure(judged.qualname, *lines)
+
+
+def _failure(qualname: str, *lines: str) -> AssertionError:
+    return AssertionError("\n".join([qualname, *lines]))
 
 
 def _judge(obj: object) -> _Judged:
     """Classify ``obj`` and read its signature, or fail saying why it can't be judged."""
     if inspect.ismethod(obj):
         func: object = obj.__func__
-        is_method, drops_receiver = True, False
+        drops_receiver = False
     elif inspect.isfunction(obj):
         func = obj
-        is_method, drops_receiver = _owner(obj)
+        drops_receiver = _takes_receiver(obj)
     else:
         msg = f"{obj!r} is not a function or method"
         raise AssertionError(msg)
@@ -253,8 +261,7 @@ def _judge(obj: object) -> _Judged:
     try:
         signature = _signature(obj)
     except (ValueError, TypeError) as exc:
-        msg = f"{qualname}\n{obj!r}: cannot read its signature: {exc}"
-        raise AssertionError(msg) from exc
+        raise _failure(qualname, f"{obj!r}: cannot read its signature: {exc}") from exc
 
     globalns: dict[str, Any] = getattr(
         inspect.unwrap(typing.cast("Callable[..., object]", func)), "__globals__", {}
@@ -276,40 +283,33 @@ def _judge(obj: object) -> _Judged:
     return _Judged(
         qualname=qualname,
         name=obj.__name__,
-        is_method=is_method,
         parameters=tuple(resolved),
         return_annotation=return_annotation,
         unresolved=unresolved,
     )
 
 
-def _owner(func: types.FunctionType) -> tuple[bool, bool]:
-    """Whether ``func`` is a method, and whether its first parameter is a receiver."""
+def _takes_receiver(func: types.FunctionType) -> bool:
+    """Whether ``func``'s first parameter is a receiver: it is a method, and not a staticmethod."""
     qualname = func.__qualname__
     segments = qualname.split(".")
     if len(segments) == 1 or segments[-2] == "<locals>":
-        return False, False
+        return False
 
-    def unreachable(reason: str) -> AssertionError:
-        return AssertionError(
-            f"{qualname}\ncannot determine whether {qualname} takes a receiver: {reason}"
-        )
-
+    unknown = f"cannot determine whether {qualname} takes a receiver"
     if "<locals>" in segments:
-        msg = "its class is defined inside a function"
-        raise unreachable(msg)
+        raise _failure(qualname, f"{unknown}: its class is defined inside a function")
     owner: object = sys.modules.get(func.__module__)
     for segment in segments[:-1]:
         owner = getattr(owner, segment, None)
         if not inspect.isclass(owner):
-            msg = f"{segment!r} is not a class reachable from module {func.__module__!r}"
-            raise unreachable(msg)
+            reason = f"{segment!r} is not a class reachable from module {func.__module__!r}"
+            raise _failure(qualname, f"{unknown}: {reason}")
     missing = object()
     attribute = inspect.getattr_static(owner, segments[-1], missing)
     if attribute is missing:
-        msg = f"its class has no attribute {segments[-1]!r}"
-        raise unreachable(msg)
-    return True, not isinstance(attribute, staticmethod)
+        raise _failure(qualname, f"{unknown}: its class has no attribute {segments[-1]!r}")
+    return not isinstance(attribute, staticmethod)
 
 
 def _signature(obj: Callable[..., object]) -> inspect.Signature:
