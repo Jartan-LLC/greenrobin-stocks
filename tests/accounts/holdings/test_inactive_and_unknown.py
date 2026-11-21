@@ -9,7 +9,7 @@ from decimal import Decimal
 
 import pytest
 
-from greenrobin_stocks import Client, Holding
+from greenrobin_stocks import Client, Holding, UnreadableFieldError
 from tests.accounts.holdings.support import (
     ABSENT,
     FUNDAMENTALS,
@@ -188,6 +188,33 @@ def test_a_symbol_less_holding_is_keyed_by_its_instrument_id(client: Client, htt
     assert result[delisted["id"]].instrument_state == "inactive"
     for url in (QUOTES, FUNDAMENTALS):
         assert symbols_asked(http, url) == [active["symbol"]]
+
+
+# Two positions sharing a symbol both keep a holding
+
+
+def test_a_holding_whose_symbol_an_earlier_one_has_is_keyed_by_its_instrument_id(
+    client: Client, http: HttpMock
+):
+    active = by_state("active")[0]
+    delisted = edited(by_state("inactive")[0], symbol=active["symbol"])
+    answer_one(http, [active, delisted])
+
+    result = client.build_holdings()
+
+    assert list(result) == [active["symbol"], delisted["id"]]
+    assert result[active["symbol"]].instrument_state == "active"
+    assert result[delisted["id"]].symbol == active["symbol"]
+    assert result[delisted["id"]].instrument_state == "inactive"
+
+
+def test_positions_in_one_instrument_keyed_alike_raise(client: Client, http: HttpMock):
+    active = by_state("active")[0]
+    # The second takes the instrument id as its key, which leaves the third none.
+    answer_one(http, [active], held=[position(active) for _ in range(3)])
+
+    with pytest.raises(UnreadableFieldError, match=r"^StockPosition\.instrument_id: "):
+        client.build_holdings()
 
 
 # An unknown symbol in quotes or fundamentals is absorbed on that holding only

@@ -51,7 +51,7 @@ _Group = tuple[AccountRecords, list[_Position]]
 def holdings_of_account(
     state: ClientState, account_number: str | None, with_dividends: bool
 ) -> Routine[dict[str, Holding]]:
-    """``build_holdings``: the holdings of the given or the default account.
+    """The holdings of the given or the default account, as ``build_holdings`` returns them.
 
     Args:
         state: The client's state.
@@ -59,7 +59,11 @@ def holdings_of_account(
         with_dividends: Whether to read the account's dividends too.
 
     Returns:
-        The holdings by symbol, in position order; ``{}`` with no open position.
+        The holdings by symbol, in position order; ``{}`` with no open position. A holding
+        with no symbol, or with one an earlier holding has, is keyed by its instrument id.
+
+    Raises:
+        UnreadableFieldError: Two positions in one instrument would be keyed alike.
     """
     account = yield from resolve_account(state, account_number)
     number = _number(account)
@@ -68,13 +72,25 @@ def holdings_of_account(
         return {}
     portfolio = yield from read_portfolio(state, number)
     groups = [(AccountRecords(number=number, account=account, portfolio=portfolio), positions)]
-    keyed = yield from _assembled(state, groups, with_dividends)
-    # A repeated key keeps the later holding (none is expected to repeat).
-    return dict(keyed)
+    assembled = yield from _assembled(state, groups, with_dividends)
+    holdings: dict[str, Holding] = {}
+    for held, one in assembled:
+        key = key_of(held)
+        # A delisted stock's ticker can be reused, so two positions can share a symbol;
+        # keying the later one by its instrument id keeps both.
+        if key in holdings:
+            key = held.instrument_id
+        if key in holdings:
+            msg = "StockPosition.instrument_id: expected a key no other holding has"
+            raise UnreadableFieldError(msg)
+        holdings[key] = one
+    return holdings
 
 
 def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routine[list[Holding]]:
-    """``build_all_holdings``: the holdings of every listed account, the default rule unused.
+    """The holdings of every listed account, as ``build_all_holdings`` returns them.
+
+    The default-account rule isn't used.
 
     Args:
         state: The client's state.
@@ -99,8 +115,8 @@ def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routi
             groups.append((records, positions))
     if not groups:
         return []
-    keyed = yield from _assembled(state, groups, with_dividends)
-    return [one for _, one in keyed]
+    assembled = yield from _assembled(state, groups, with_dividends)
+    return [one for _, one in assembled]
 
 
 def _number(account: Account) -> str:
@@ -126,8 +142,8 @@ def _open_positions(state: ClientState, number: str) -> Routine[list[_Position]]
 
 def _assembled(
     state: ClientState, groups: Sequence[_Group], with_dividends: bool
-) -> Routine[list[tuple[str, Holding]]]:
-    """Steps 4 to 7 over every group's positions, then the holdings with their keys."""
+) -> Routine[list[tuple[HeldPosition, Holding]]]:
+    """Read every group's instruments, quotes, fundamentals and dividends; then each holding."""
     flat = [(records, *position) for records, positions in groups for position in positions]
     entries = yield from instruments_for_ids(state, [instrument_id for *_, instrument_id in flat])
     helds = [
@@ -149,9 +165,6 @@ def _assembled(
             records.number: dividends_of_account(every, records.number) for records, _ in groups
         }
     return [
-        (
-            key_of(held),
-            holding(held, quotes=quotes, fundamentals=fundamentals, dividends=dividends),
-        )
+        (held, holding(held, quotes=quotes, fundamentals=fundamentals, dividends=dividends))
         for held in helds
     ]

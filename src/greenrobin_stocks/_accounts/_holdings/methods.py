@@ -35,8 +35,8 @@ class SyncMethods(SyncCore):
 
         Returns:
             The holdings keyed by symbol, in position order, one per open position; a holding
-            with no symbol is keyed by its instrument id. ``{}`` when the account holds no open
-            position.
+            with no symbol, or with one an earlier holding has, is keyed by its instrument id.
+            ``{}`` when the account holds no open position.
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are marked
@@ -46,7 +46,8 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, a 404 for an unknown number included; no
                 holding is returned.
             IncompleteResponseError: An answer doesn't match what was asked one to one.
-            UnreadableFieldError: A value can't be read, or a position has no instrument id.
+            UnreadableFieldError: A value can't be read, a position has no instrument id, or
+                two positions in one instrument would be keyed alike.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
         return self._run(holdings_of_account(self._state, account_number, with_dividends))
@@ -111,8 +112,8 @@ class AsyncMethods(AsyncCore):
 
         Returns:
             The holdings keyed by symbol, in position order, one per open position; a holding
-            with no symbol is keyed by its instrument id. ``{}`` when the account holds no open
-            position.
+            with no symbol, or with one an earlier holding has, is keyed by its instrument id.
+            ``{}`` when the account holds no open position.
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are marked
@@ -122,7 +123,8 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, a 404 for an unknown number included; no
                 holding is returned.
             IncompleteResponseError: An answer doesn't match what was asked one to one.
-            UnreadableFieldError: A value can't be read, or a position has no instrument id.
+            UnreadableFieldError: A value can't be read, a position has no instrument id, or
+                two positions in one instrument would be keyed alike.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
         return await self._run(holdings_of_account(self._state, account_number, with_dividends))
