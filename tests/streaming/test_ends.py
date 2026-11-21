@@ -247,6 +247,36 @@ def test_the_client_sends_keepalive_every_30_seconds_since_its_last_send(subscri
     assert [json.loads(m) for m in keepalives] == [{"type": "KEEPALIVE", "channel": 0}] * 3
 
 
+def test_a_keepalive_that_meets_the_end_raises_that_end_not_the_timeout(
+    subscriber: Subscriber, monkeypatch: pytest.MonkeyPatch
+):
+    # GIVEN a server that closes the connection just as the client sends its keepalive
+    opened(subscriber)
+    quotes = subscriber.sync_quotes() if subscriber.kind == "Client" else subscriber.async_quotes()
+    connection = quotes._feed.subscription.connection
+    tried: list[str] = []
+
+    def end_before(message: str) -> None:
+        tried.append(json.loads(message)["type"])
+        subscriber.stream.close(1001, "going away")
+        raise WebSocketNetworkError
+
+    async def aend_before(message: str) -> None:
+        end_before(message)
+
+    monkeypatch.setattr(
+        connection, "send", end_before if subscriber.kind == "Client" else aend_before
+    )
+
+    # WHEN the caller waits for the next update
+    error = ended(subscriber)
+
+    # THEN the failed keepalive is passed over, and the next wait raises the close it met
+    assert tried == ["KEEPALIVE"]
+    assert (error.how, error.code) == ("robinhood", 1001)
+    assert len(subscriber.stream.openings) == 1
+
+
 def test_a_silent_stream_sends_four_keepalives_before_the_timeout(subscriber: Subscriber):
     opened(subscriber)
 

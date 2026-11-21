@@ -16,6 +16,7 @@ import pytest
 
 from greenrobin_stocks import Client
 from greenrobin_stocks._models.base import build
+from greenrobin_stocks._streaming import protocol
 from greenrobin_stocks._streaming.models import StockQuoteUpdate
 from tests.integration import registry
 from tests.integration.cases import streaming
@@ -104,7 +105,7 @@ def test_the_case_subscribes_to_spy_and_closes_on_the_timer_after_the_wait(
 
 def test_the_wait_outlasts_the_silent_stream_bound():
     assert streaming.LIVE_SYMBOL == "SPY"
-    assert streaming.LIVE_WAIT_SECONDS > 150
+    assert streaming.LIVE_WAIT_SECONDS > protocol.SILENT_SECONDS
 
 
 def test_the_case_takes_no_source_and_skips_on_nothing():
