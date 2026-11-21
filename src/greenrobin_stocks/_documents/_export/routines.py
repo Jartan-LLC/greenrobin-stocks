@@ -13,12 +13,7 @@ from greenrobin_stocks._core import ClientState, Routine, blocking
 from greenrobin_stocks._crypto import CryptoOrder, CurrencyPair, UnknownCryptoPairError
 from greenrobin_stocks._crypto.history import read_orders
 from greenrobin_stocks._crypto.reads import read_pairs
-from greenrobin_stocks._documents._export.files import (
-    check_dir_path,
-    check_file_name,
-    csv_name,
-    csv_saver,
-)
+from greenrobin_stocks._documents._export.files import check_file_name, csv_name, csv_saver
 from greenrobin_stocks._documents._export.rows import (
     CRYPTO_COLUMNS,
     OPTION_COLUMNS,
@@ -30,6 +25,7 @@ from greenrobin_stocks._documents._export.rows import (
     option_rows,
     stock_rows,
 )
+from greenrobin_stocks._documents._paths import check_directory
 from greenrobin_stocks._market_data import (
     IncompleteResponseError,
     StockInstrument,
@@ -51,9 +47,10 @@ def stock_export(
 
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
-        ValueError: ``file_name`` has no name to put ``.csv`` on; nothing is sent.
+        ValueError: ``dir_path`` is empty, or ``file_name`` would place the file outside it or
+            has no name to put ``.csv`` on; nothing is sent.
     """
-    directory = check_dir_path(dir_path)
+    directory = check_directory("dir_path", dir_path)
     name = csv_name("stock", check_file_name(file_name), state.clock.now())
     account = _check_account_number(account_number)
     orders = yield from list_stock_orders(state, account_number=account)
@@ -78,9 +75,10 @@ def option_export(
 
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
-        ValueError: ``file_name`` has no name to put ``.csv`` on; nothing is sent.
+        ValueError: ``dir_path`` is empty, or ``file_name`` would place the file outside it or
+            has no name to put ``.csv`` on; nothing is sent.
     """
-    directory = check_dir_path(dir_path)
+    directory = check_directory("dir_path", dir_path)
     name = csv_name("option", check_file_name(file_name), state.clock.now())
     account = _check_account_number(account_number)
     orders = yield from list_option_orders(state, account_number=account)
@@ -93,9 +91,10 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
 
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
-        ValueError: ``file_name`` has no name to put ``.csv`` on; nothing is sent.
+        ValueError: ``dir_path`` is empty, or ``file_name`` would place the file outside it or
+            has no name to put ``.csv`` on; nothing is sent.
     """
-    directory = check_dir_path(dir_path)
+    directory = check_directory("dir_path", dir_path)
     name = csv_name("crypto", check_file_name(file_name), state.clock.now())
     orders = yield from read_orders(state)
     written = [order for order in orders if is_written_crypto(order)]

@@ -41,6 +41,13 @@ EXPORTS = [
 Export = tuple[str, str, str, list[str]]
 
 
+class BytesPath:
+    """An ``os.PathLike`` whose path is bytes."""
+
+    def __fspath__(self) -> bytes:
+        return b"out"
+
+
 def export(client: Client, kind: Export, dir_path: Any, **options: Any) -> Any:
     return getattr(client, kind[1])(dir_path, **options)
 
@@ -132,6 +139,30 @@ def test_a_name_with_folders_lands_in_them_under_dir_path(
     assert result == (tmp_path / "2026" / "stocks.csv").resolve()
 
 
+# A name that would place the file outside dir_path raises, and nothing is written
+
+
+@pytest.mark.parametrize("kind", EXPORTS)
+@pytest.mark.parametrize(
+    "file_name",
+    # {root} is the test's tmp_path, which holds dir_path.
+    ["../out", "2026/../../out", "..", "{root}/out"],
+    ids=["parent", "climbs-back-out", "dot-dot", "absolute"],
+)
+@pytest.mark.usefixtures("empty_history")
+def test_a_name_leaving_dir_path_raises_before_any_request(
+    client: Client, http: HttpMock, tmp_path: Path, kind: Export, file_name: str
+):
+    target = tmp_path / "target"
+    (target / "2026").mkdir(parents=True)
+
+    with pytest.raises(ValueError, match=r"^file_name must name a file inside the directory"):
+        export(client, kind, target, file_name=file_name.format(root=tmp_path))
+
+    assert http.calls == []
+    assert files_under(tmp_path) == ["target", "target/2026"]
+
+
 # No name, or "", is <kind>_orders_<Mon-DD-YYYY>.csv from the client's clock
 
 
@@ -218,6 +249,10 @@ def test_a_missing_dir_path_raises_and_creates_nothing(
     [
         pytest.param({"dir_path": 5}, TypeError, "dir_path", id="dir_path"),
         pytest.param({"dir_path": b"out"}, TypeError, "dir_path", id="dir_path-bytes"),
+        pytest.param({"dir_path": BytesPath()}, TypeError, "dir_path", id="dir_path-bytes-path"),
+        pytest.param(
+            {"dir_path": ""}, ValueError, "^dir_path must not be empty$", id="dir_path-empty"
+        ),
         pytest.param({"file_name": 5}, TypeError, "file_name", id="file_name"),
         pytest.param({"file_name": "."}, ValueError, "empty name", id="file_name-no-stem"),
     ],

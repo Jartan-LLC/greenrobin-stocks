@@ -111,7 +111,7 @@ def test_the_clients_compose_the_mixins():
     assert _export.AsyncMethods in AsyncClient.__mro__
 
 
-# Imports: the stdlib, the core and the providers' package-private names only
+# Imports: the stdlib, the core, the slot's path checks and the providers' private names
 
 
 def sources() -> list[Path]:
@@ -140,12 +140,12 @@ def is_allowed(module: str) -> bool:
     own = _export.__name__
     return (
         module in PROVIDERS
-        or module in {"greenrobin_stocks._core", own}
+        or module in {"greenrobin_stocks._core", "greenrobin_stocks._documents._paths", own}
         or module.startswith(f"{own}.")
     )
 
 
-def test_the_export_imports_only_the_stdlib_the_core_and_the_providers():
+def test_the_export_imports_only_the_stdlib_the_core_the_path_checks_and_the_providers():
     refused = [
         f"{source.name}: {module}"
         for source in sources()

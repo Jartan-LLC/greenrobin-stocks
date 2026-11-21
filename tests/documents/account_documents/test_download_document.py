@@ -231,6 +231,53 @@ def test_such_a_url_with_a_name_is_saved(client: Client, http: HttpMock, tmp_pat
     assert saved == tmp_path / "statement.pdf"
 
 
+# The file never lands outside dirpath
+
+
+@pytest.mark.parametrize(
+    "name",
+    # {root} is the test's tmp_path, which holds dirpath.
+    ["../out", "2026/../../out", "{root}/out"],
+    ids=["parent", "climbs-back-out", "absolute"],
+)
+def test_a_name_leaving_dirpath_raises_before_any_request(
+    client: Client, http: HttpMock, tmp_path: Path, name: str
+):
+    http.get(URL, body=CONTENT)
+    target = tmp_path / "target"
+    (target / "2026").mkdir(parents=True)
+
+    with pytest.raises(ValueError, match=r"^name must name a file inside the directory"):
+        client.download_document(URL, name=name.format(root=tmp_path), dirpath=target)
+
+    assert http.calls == []
+    assert files_under(tmp_path) == ["target", "target/2026"]
+
+
+def test_a_name_with_folders_lands_in_them_under_dirpath(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    http.get(URL, body=CONTENT)
+
+    saved = client.download_document(URL, name="2026/statement", dirpath=tmp_path)
+
+    assert saved == tmp_path / "2026" / "statement.pdf"
+
+
+# tests/documents/test_document_paths.py proves the check refuses this name on Windows.
+@pytest.mark.skipif(os.name == "nt", reason="Windows reads a backslash as a separator")
+def test_a_backslash_in_the_url_names_one_file_inside_dirpath(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    url = f"{API}/documents/..\\..\\out/download/"
+    http.get(url, body=CONTENT)
+
+    saved = client.download_document(url, dirpath=tmp_path)
+
+    assert saved == tmp_path / "..\\..\\out.pdf"
+    assert files_under(tmp_path) == ["..\\..\\out.pdf"]
+
+
 # The inputs are checked before any request
 
 

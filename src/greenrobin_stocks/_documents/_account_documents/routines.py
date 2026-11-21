@@ -9,7 +9,6 @@ import datetime
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
 from urllib.parse import urlsplit
 
 from greenrobin_stocks._core import ClientState, Routine, blocking
@@ -21,6 +20,7 @@ from greenrobin_stocks._documents._account_documents.files import (
     saver,
 )
 from greenrobin_stocks._documents._account_documents.models import Document
+from greenrobin_stocks._documents._paths import check_directory, check_inside
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import paginate, read_document
 
@@ -52,13 +52,15 @@ def download_one(
 
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
-        ValueError: An empty input, or no ``name`` and nothing in ``url`` to name the file
-            from; nothing is sent.
+        ValueError: An empty input, no ``name`` and nothing in ``url`` to name the file
+            from, or a name with a root, a drive or a ``..`` part; nothing is sent.
     """
     _check_text("url", url)
     _check_name(name)
     _check_dirpath(dirpath)
-    file = directory(dirpath) / pdf_name(name if name is not None else name_from_url(url))
+    file_name = Path(pdf_name(name if name is not None else name_from_url(url)))
+    check_inside("name" if name is not None else "the name taken from url", file_name)
+    file = directory(dirpath) / file_name
     content = yield from read_document(state, url)
     return (yield from blocking(saver(file, content)))
 
@@ -178,16 +180,5 @@ def _check_name(name: object) -> None:
 
 
 def _check_dirpath(dirpath: object) -> None:
-    if dirpath is None:
-        return
-    kind = type(dirpath).__name__
-    path: object = dirpath
-    if isinstance(dirpath, os.PathLike):
-        # Its __fspath__ may return bytes too, which the check below refuses.
-        path = cast("os.PathLike[str]", dirpath).__fspath__()
-    if not isinstance(path, str):
-        msg = f"dirpath must be a str or an os.PathLike of str, not {kind}"
-        raise TypeError(msg)
-    if not path:
-        msg = "dirpath must not be empty"
-        raise ValueError(msg)
+    if dirpath is not None:
+        check_directory("dirpath", dirpath)

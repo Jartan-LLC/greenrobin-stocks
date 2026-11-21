@@ -20,6 +20,7 @@ and edits) and ``_export`` (the CSV export). This module is their only compositi
 mixins derive from the three sub-packages' in that order, and
 ``__all__`` merges theirs in the same order. At import, a member two sub-packages define,
 or one defines beside the core base, and a class two of them export, fail naming it.
+``_paths`` holds the directory and file-name checks the downloads and the export share.
 """
 
 from greenrobin_stocks._core import (

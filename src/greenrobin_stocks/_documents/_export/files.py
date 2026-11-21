@@ -13,18 +13,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import cast
 
-
-def check_dir_path(value: object) -> str | os.PathLike[str]:
-    """Return ``value`` when it is a ``str`` or an ``os.PathLike``.
-
-    Raises:
-        TypeError: It is anything else.
-    """
-    if not isinstance(value, str | os.PathLike):
-        msg = f"dir_path must be a str or an os.PathLike, not {type(value).__name__}"
-        raise TypeError(msg)
-    # isinstance can't check os.PathLike's type argument; Path() refuses a bytes one.
-    return cast("str | os.PathLike[str]", value)
+from greenrobin_stocks._documents._paths import check_inside
 
 
 def check_file_name(value: object) -> str | os.PathLike[str] | None:
@@ -47,13 +36,16 @@ def csv_name(kind: str, file_name: str | os.PathLike[str] | None, now: float) ->
     ``file_name`` is replaced by ``.csv``, or ``.csv`` is added when it has none.
 
     Raises:
-        ValueError: ``file_name`` has no name to put the suffix on, such as ``"."``.
+        ValueError: ``file_name`` has a root, a drive or a ``..`` part, or no name to put the
+            suffix on, such as ``"."``.
     """
     if file_name is None or file_name == "":
         local = datetime.datetime.fromtimestamp(now, tz=datetime.UTC).astimezone()
         date = local.strftime("%b-%d-%Y")
         return Path(f"{kind}_orders_{date}.csv")
-    return Path(file_name).with_suffix(".csv")
+    name = Path(file_name)
+    check_inside("file_name", name)
+    return name.with_suffix(".csv")
 
 
 def csv_saver(
@@ -67,7 +59,8 @@ def csv_saver(
     The callable resolves ``directory`` to an absolute path, which reads the file system,
     joins ``name`` to it, replaces any file there with ``header`` then ``rows`` in
     ``csv.writer``'s default dialect, UTF-8, and returns that path. It creates no
-    directory: a missing one raises ``FileNotFoundError``.
+    directory: a missing one raises ``FileNotFoundError``. The file is emptied when opened, so
+    a write that fails part-way, on a full disk say, leaves it partial.
     """
 
     def save() -> Path:

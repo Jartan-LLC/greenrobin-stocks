@@ -63,7 +63,9 @@ class SyncMethods(SyncCore):
             url: The document's download URL, such as a ``Document``'s ``download_url``.
             name: The file's name; ``.pdf`` is added unless it already ends in ``.pdf``,
                 in any letter case. ``None`` names it from the path segment after
-                ``documents/`` in ``url``, the document's id.
+                ``documents/`` in ``url``, the document's id. A name holding folders lands in
+                them under ``dirpath``; one with a root, a drive or a ``..`` part is refused,
+                so the file never lands outside ``dirpath``.
             dirpath: The directory to save in, with or without a trailing separator.
                 ``None`` saves in ``robin_documents`` in the current directory.
 
@@ -72,9 +74,10 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
-            ValueError: ``url``, ``name`` or ``dirpath`` is empty, or ``name`` is
-                ``None`` and ``url`` has no path segment after ``documents/``; nothing is
-                sent.
+            ValueError: ``url``, ``name`` or ``dirpath`` is empty, ``name`` is ``None``
+                and ``url`` has no path segment after ``documents/``, or the file's name,
+                given or taken from ``url``, has a root, a drive or a ``..`` part; nothing
+                is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: The download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
@@ -176,7 +179,9 @@ class AsyncMethods(AsyncCore):
             url: The document's download URL, such as a ``Document``'s ``download_url``.
             name: The file's name; ``.pdf`` is added unless it already ends in ``.pdf``,
                 in any letter case. ``None`` names it from the path segment after
-                ``documents/`` in ``url``, the document's id.
+                ``documents/`` in ``url``, the document's id. A name holding folders lands in
+                them under ``dirpath``; one with a root, a drive or a ``..`` part is refused,
+                so the file never lands outside ``dirpath``.
             dirpath: The directory to save in, with or without a trailing separator.
                 ``None`` saves in ``robin_documents`` in the current directory.
 
@@ -185,9 +190,10 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
-            ValueError: ``url``, ``name`` or ``dirpath`` is empty, or ``name`` is
-                ``None`` and ``url`` has no path segment after ``documents/``; nothing is
-                sent.
+            ValueError: ``url``, ``name`` or ``dirpath`` is empty, ``name`` is ``None``
+                and ``url`` has no path segment after ``documents/``, or the file's name,
+                given or taken from ``url``, has a root, a drive or a ``..`` part; nothing
+                is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: The download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
