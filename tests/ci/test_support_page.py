@@ -2,16 +2,23 @@
 
 The rule binds every release from 4.0.0 on, and CONTRIBUTING.md sends contributors to it
 before they rename or remove a public name. Only the ``## Deprecations`` section counts, so
-the same words elsewhere on the page don't satisfy the check.
+the same words elsewhere on the page don't satisfy the check. The Python versions the page
+lists are the ones ``pyproject.toml`` declares.
 """
 
+import re
+import tomllib
 from pathlib import Path
 
 import pytest
 
 pytestmark = pytest.mark.unit
 
-PAGE = Path(__file__).resolve().parents[2] / "docs" / "support.md"
+ROOT = Path(__file__).resolve().parents[2]
+PAGE = ROOT / "docs" / "support.md"
+PYPROJECT = ROOT / "pyproject.toml"
+_SUPPORTED = re.compile(r"supports Python ((?:3\.\d+(?:, | and )?)+)")
+_CLASSIFIER = "Programming Language :: Python :: "
 HEADING = "## Deprecations"
 RULE = (
     "A deprecated public name emits `DeprecationWarning`",
@@ -75,3 +82,17 @@ def test_flags_the_rule_stated_only_outside_the_section(where: str) -> None:
     rule = "\n".join(RULE)
     text = page("Names change only as the migration guide says.", **{where: rule})
     assert missing_statements(text) == list(RULE)
+
+
+def test_the_page_lists_the_python_versions_pyproject_declares() -> None:
+    project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
+    classified = [
+        c.removeprefix(_CLASSIFIER)
+        for c in project["classifiers"]
+        if c.startswith(_CLASSIFIER) and "." in c.removeprefix(_CLASSIFIER)
+    ]
+    text = " ".join(PAGE.read_text(encoding="utf-8").split())
+    supported = _SUPPORTED.search(text)
+    assert supported is not None
+    assert re.findall(r"3\.\d+", supported.group(1)) == classified
+    assert f"`{project['requires-python']}`" in text
