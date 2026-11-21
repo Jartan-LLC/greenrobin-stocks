@@ -477,12 +477,12 @@ Every check must pass:
   shows `build` and `publish-testpypi` as `success` and `publish-pypi` as `skipped`.
 - <https://test.pypi.org/project/greenrobin-stocks/4.0.0/> lists exactly one wheel and one sdist
   under Download files, and shows the README as the project description.
-- The package installs and reports its version. In a fresh virtual environment, with Python
-  3.11 or later, download only the wheel from TestPyPI, then install that file, which takes
-  every dependency from PyPI:
+- The package installs and reports its version on Python 3.11, the lowest supported version. In
+  a fresh virtual environment, download only the wheel from TestPyPI, then install that file,
+  which takes every dependency from PyPI (`uv venv` downloads Python 3.11 if it is missing):
 
   ```bash
-  python3 -m venv /tmp/testpypi-check
+  uv venv --python 3.11 --seed /tmp/testpypi-check
   /tmp/testpypi-check/bin/pip download --no-deps --only-binary :all: \
     --index-url https://test.pypi.org/simple/ --dest /tmp/testpypi-check/wheel greenrobin-stocks==4.0.0
   /tmp/testpypi-check/bin/pip install /tmp/testpypi-check/wheel/greenrobin_stocks-4.0.0-py3-none-any.whl
