@@ -134,10 +134,10 @@ until they exist, the upload fails.
 ## Going public and the first release
 
 The owner does these steps once, in this order, to take the repository public and publish
-4.0.0, its first release on public PyPI. The agent run that prepared 4.0.0 performed none of
-them. Start once the run's stacked draft pull requests are merged into `main`: from then on
-`main` carries the trusted-publishing workflows the steps rely on. A step number alone, such
-as step 19, is a step of this section; a step of another section is cited with that section.
+4.0.0, its first release on public PyPI. Start once `main`'s `publish-pypi.yml` has the
+`publish-testpypi` job: the steps rely on the trusted-publishing workflows. A step number
+alone, such as step 19, is a step of this section; a step of another section is cited with
+that section.
 
 ### Before the switch
 
@@ -158,14 +158,14 @@ gh repo edit Jartan-LLC/greenrobin-stocks \
 ```
 
 `pyproject.toml`'s `description` is a starting point for the description. The homepage is the
-docs site, which goes live at step 14. All three are empty today, and they are the first thing
-a visitor sees once step 4 makes the repository public.
+docs site, which goes live at step 14. All three are the first thing a visitor sees once
+step 4 makes the repository public.
 
 #### 3. Retire the greenseed index
 
 Greenseed was the private index releases went to before trusted publishing. Nothing on `main`
-reads its secrets once the stacked pull requests are merged, and none should exist once the
-repository is public. List every place a `PRIVATE_PYPI_*` secret could be, by name only:
+reads its secrets any more, and none should exist once the repository is public. List every
+place a `PRIVATE_PYPI_*` secret could be, by name only:
 
 ```bash
 gh secret list --repo Jartan-LLC/greenrobin-stocks
@@ -189,7 +189,7 @@ When the first listing already shows none, there is nothing to delete. Then, on 
 index itself, remove the CI user the workflow uploaded as, or change its password.
 
 Never upload a greenseed build, 3.4.1 to 3.4.16, to PyPI: the first upload is 4.0.0, built
-from its tag (#54).
+from its tag.
 
 ### The switch
 
@@ -219,8 +219,8 @@ are free. From then on, a push that contains a recognized secret is blocked.
 #### 6. Turn on Dependabot alerts and security updates
 
 In Settings > Advanced Security, enable Dependabot alerts, then Dependabot security updates.
-Both work on a private repository too; #56 places them here because each security update opens
-a pull request that runs CI, and CI minutes cost money only while the repository is private
+Both work on a private repository too. They come after the switch because each security update
+opens a pull request that runs CI, and CI minutes cost money only while the repository is private
 ([CI](docs/scaffold.md#ci)). Once they are on, `dependabot-automerge.yml` merges minor and
 patch updates by itself (step 13), so `main` can move without you.
 
@@ -240,9 +240,9 @@ applies to pull requests from public forks, and GitHub refuses it on a private r
 
 In Settings > Actions > General, under Actions permissions, select Require actions to be pinned
 to a full-length commit SHA, then Save. Every workflow already pins its actions. The setting
-works on a private repository too; #56 places it here because, once outside contributors can
-open pull requests, it refuses a run that uses an action by tag instead of leaving that to
-review.
+works on a private repository too. It comes after the switch because, once outside
+contributors can open pull requests, it refuses a run that uses an action by tag instead of
+leaving that to review.
 
 #### 10. Add a required reviewer to the `pypi` environment
 
@@ -268,8 +268,7 @@ gh repo edit Jartan-LLC/greenrobin-stocks --enable-wiki=false --enable-projects=
 
 The same settings are in Settings > General, under Features and Pull Requests. The wiki and
 projects are unused, and squash merges match the `main` ruleset's linear history. These work
-on a private repository too; #56 groups them here with the other settings, and no earlier step
-depends on them.
+on a private repository too, and no earlier step depends on them.
 
 #### 13. Decide whether Dependabot may approve its own pull requests
 
@@ -285,8 +284,8 @@ requests.
 
 #### 14. Check that the docs site deploys, then point the README at it
 
-`pages.yml` skips its build and deploy while the repository is private, so the docs site has
-never been published. Start its first run after the switch and watch it:
+`pages.yml` skips its build and deploy while the repository is private, so the docs site is
+first published after the switch. Start its first run and watch it:
 
 ```bash
 gh workflow run pages.yml --ref main
@@ -562,4 +561,7 @@ environment's reviewers (step 10); Prevent self-review can then be turned on.
 #### 30. Add the second admin to `.github/CODEOWNERS`
 
 Once the second admin is named, open a pull request that adds their GitHub login to
-`.github/CODEOWNERS`'s `*` line, which today names only `@JartanFTW`.
+`.github/CODEOWNERS`'s `*` line, next to `@JartanFTW`.
+
+Once 4.0.0 is out and steps 28 to 30 are done or set aside, remove this section through a pull
+request: every step in it is done once.
