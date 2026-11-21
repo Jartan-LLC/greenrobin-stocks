@@ -15,9 +15,10 @@ class SyncMethods(SyncCore):
 
         The call checks the symbols, looks them up with one quotes request, reads a stream
         token, opens one connection to Robinhood's quote stream and sends every symbol in
-        one subscription; it returns without waiting for an update. There is no limit on
-        how many symbols one subscription takes. Each symbol is trimmed and upper-cased,
-        and subscribed once, in the order first asked.
+        one subscription; it returns without waiting for an update. The library sets no
+        limit on how many symbols one subscription takes, and Robinhood's limit, if any, is
+        not known. Each symbol is trimmed and upper-cased, and subscribed once, in the
+        order first asked.
 
         Iterating the stream gives one ``StockQuoteUpdate`` per update, for one symbol, in
         the order they arrive, blocking the calling thread while it waits. Each update
@@ -79,8 +80,9 @@ class AsyncMethods(AsyncCore):
 
         Awaiting the call gives an ``AsyncQuoteStream``: ``async for`` gives the same
         updates in the same order, and every wait (the lookup, the opening, each update and
-        the close) is awaited, so other tasks keep running. There is no limit on how many
-        symbols one subscription takes. Each update holds only what its message carries.
+        the close) is awaited, so other tasks keep running. The library sets no limit on
+        how many symbols one subscription takes. Each update holds only what its message
+        carries.
 
         A quiet market isn't an error. As on ``Client``, the library sends its keepalive
         only while the loop waits for the next update. Every end but a stop raises as on
