@@ -13,6 +13,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import (
+    CancelAllError,
     Client,
     ConnectionFailedError,
     CryptoApiKeysMissingError,
@@ -148,14 +149,19 @@ def test_a_401_on_cancel_alls_read_stops_it(client: Client, http: HttpMock):
     assert len(http.calls) == 1
 
 
-def test_a_401_on_cancel_alls_cancel_stops_it(client: Client, http: HttpMock):
+def test_a_401_on_a_cancel_alls_cancel_is_a_failed_cancel(client: Client, http: HttpMock):
     http.get(ORDERS_URL, json=page([order(id="A"), order(id="B")]))
     http.post(f"{ORDERS_URL}A/cancel/", status=401, body=REFUSED_TEXT)
+    http.post(f"{ORDERS_URL}B/cancel/", body="")
 
-    with pytest.raises(CryptoApiKeysRefusedError):
+    with pytest.raises(CancelAllError) as raised:
         keyed(client).cancel_all_crypto_api_orders()
 
-    assert [call.request.method for call in http.calls] == ["GET", "POST"]
+    assert type(raised.value.__cause__) is CryptoApiKeysRefusedError
+    assert raised.value.status == 401
+    assert raised.value.failed_ids == ("A",)
+    assert raised.value.cancelled_ids == ("B",)
+    assert [call.request.method for call in http.calls] == ["GET", "POST", "POST"]
 
 
 OTHER_FAILURES = {

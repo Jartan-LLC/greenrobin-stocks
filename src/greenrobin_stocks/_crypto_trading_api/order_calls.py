@@ -10,7 +10,8 @@ carries that id (``order_errors``).
 The order list reads every page, with the filters given, or raises; the open orders are the
 unfiltered list's orders in every state but the three ended ones. A cancel is one POST, whose
 v1 answer is a sentence, not JSON, so only the cancel takes a 2xx answer that isn't JSON as
-success; cancel-all checks every open order's id before sending any cancel.
+success. Cancel-all checks every open order's id before sending any cancel, tries every open
+order whatever the others' outcome, and doesn't read a cancel's answer.
 """
 
 import uuid
@@ -32,7 +33,12 @@ from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, signed_p
 from greenrobin_stocks._market_data import UnknownSymbol, UnknownSymbolError, normalize_symbol
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.numeric_input import plain_decimal
-from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
+from greenrobin_stocks._request import (
+    CancelAllError,
+    JSONValue,
+    RequestFailedError,
+    UnexpectedResponseError,
+)
 
 ORDERS_PATH = "/api/v1/crypto/trading/orders/"
 SIDES = ("buy", "sell")
@@ -318,12 +324,18 @@ def _order_info(state: ClientState, order_id: object) -> Routine[CryptoApiOrder]
     return build(CryptoApiOrder, answer)
 
 
-def _send_cancel(state: ClientState, order_id: str) -> Routine[CryptoApiOrder | None]:
+def _cancel_request(state: ClientState, order_id: str) -> Routine[JSONValue | None]:
     # v1 answers a cancel with a text sentence, so only here a 2xx answer that isn't JSON
     # is success, as an empty answer is.
-    answer = yield from signed_request(
-        state, "POST", f"{ORDERS_PATH}{order_id}/cancel/", non_json_ok=True
+    return (
+        yield from signed_request(
+            state, "POST", f"{ORDERS_PATH}{order_id}/cancel/", non_json_ok=True
+        )
     )
+
+
+def _send_cancel(state: ClientState, order_id: str) -> Routine[CryptoApiOrder | None]:
+    answer = yield from _cancel_request(state, order_id)
     if answer is None or answer == {}:
         return None
     return build(CryptoApiOrder, answer)
@@ -351,10 +363,32 @@ def _open_order_id(order: CryptoApiOrder) -> str:
 
 
 def _cancel_all(state: ClientState) -> Routine[list[CryptoApiOrder]]:
+    """Cancel every open order by its id, in order, each once, whatever the others' outcome.
+
+    A cancel's answer is not read, so only a failed request counts as a failed cancel.
+
+    Raises:
+        CancelAllError: At least one cancel raised a ``RequestFailedError``; it is raised
+            after the last cancel, chained to the first failure.
+    """
     orders = yield from _open_orders(state)
     order_ids = [_open_order_id(order) for order in orders]
+    cancelled: list[str] = []
+    failed: list[str] = []
+    first_failure: RequestFailedError | None = None
     for order_id in order_ids:
-        yield from _send_cancel(state, order_id)
+        try:
+            yield from _cancel_request(state, order_id)
+        except RequestFailedError as error:
+            failed.append(order_id)
+            if first_failure is None:
+                first_failure = error
+        else:
+            cancelled.append(order_id)
+    if first_failure is not None:
+        raise CancelAllError(
+            cancelled_ids=cancelled, failed_ids=failed, first_failure=first_failure
+        )
     return orders
 
 
@@ -730,26 +764,32 @@ class SyncMethods(SyncCore):
 
         The open orders are read as ``get_all_open_crypto_api_orders`` reads them, every
         page, and each one's id is checked before any cancel is sent. Then each is
-        cancelled one at a time, in the order read, each cancel sent once and never resent.
-        The call stops at the first failed cancel: the cancels already sent stay cancelled,
-        and the rest are not sent. Read the open orders again with
+        cancelled one at a time, in the order read, each cancel sent once and never resent,
+        and its answer is not read. A failed cancel doesn't stop the rest: every open order
+        read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
+        failed, such as an order that filled between the read and its cancel. The orders
+        cancelled stay cancelled. Read the open orders again with
         ``get_all_open_crypto_api_orders`` to see what is left.
 
         Returns:
-            The open orders as read before cancelling; ``[]``, with no cancel sent, when
-            none is open.
+            The open orders as read before cancelling, when every cancel succeeded; ``[]``,
+            with no cancel sent, when none is open.
 
         Raises:
             UnexpectedResponseError: An open order's ``id`` field is absent or can't name an
                 order, and no cancel is sent; or a page isn't an object with a ``results``
                 list, or its ``next`` link leaves the official host.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
-            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401),
-                on the read or a cancel.
-            RequestRefusedError: Robinhood refused a page or a cancel with another status.
-            UnreadableFieldError: An order or a cancel's answer can't be read.
-            RequestTimeoutError: A page or a cancel got no answer in time.
-            ConnectionFailedError: A page or a cancel couldn't reach Robinhood.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401) on
+                the read; no cancel is sent.
+            CancelAllError: At least one cancel failed, after every cancel was sent; the first
+                failure, such as a ``CryptoApiKeysRefusedError`` or a ``RequestRefusedError``
+                with Robinhood's status and body, is its ``__cause__``.
+            RequestRefusedError: Robinhood refused a page with another status; no cancel is
+                sent.
+            UnreadableFieldError: An order read can't be read; no cancel is sent.
+            RequestTimeoutError: A page got no answer in time; no cancel is sent.
+            ConnectionFailedError: A page couldn't reach Robinhood; no cancel is sent.
         """
         return self._run(_cancel_all(self._state))
 
@@ -1057,18 +1097,22 @@ class AsyncMethods(AsyncCore):
         """Cancel every open official-API crypto order, one at a time, as ``Client``'s does.
 
         The open orders are read, then cancelled one at a time, in the order read, each
-        cancel sent once and never resent. The call stops at the first failed cancel: the
-        cancels already sent stay cancelled. Read the open orders again with
+        cancel sent once and never resent. A failed cancel doesn't stop the rest: every open
+        order read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
+        failed. The orders cancelled stay cancelled. Read the open orders again with
         ``get_all_open_crypto_api_orders`` to see what is left.
 
         Returns:
-            The open orders as read before cancelling.
+            The open orders as read before cancelling, when every cancel succeeded.
 
         Raises:
             UnexpectedResponseError: An open order's ``id`` field is absent or unusable, and
                 no cancel is sent; or a page of the read is unusable.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
-            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused a page or a cancel.
+            CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401) on
+                the read.
+            CancelAllError: At least one cancel failed, after every cancel was sent; the first
+                failure is its ``__cause__``.
+            RequestRefusedError: Robinhood refused a page of the read.
         """
         return await self._run(_cancel_all(self._state))

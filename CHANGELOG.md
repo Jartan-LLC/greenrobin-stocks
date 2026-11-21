@@ -187,6 +187,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - Official Crypto Trading API order list with filters, open orders, one order and cancels (one
   or all) on both clients (#86): `get_all_crypto_api_orders`, `get_all_open_crypto_api_orders`,
   `get_crypto_api_order_info`, `cancel_crypto_api_order` and `cancel_all_crypto_api_orders`.
+  Cancel-all tries every open order it read, then raises `CancelAllError`, naming the ids
+  cancelled and the ids that failed, when any cancel failed.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,

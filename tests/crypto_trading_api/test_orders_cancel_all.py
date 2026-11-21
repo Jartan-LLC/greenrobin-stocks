@@ -1,7 +1,8 @@
 """Cancel-all on both clients.
 
 The open orders are read first, every page; each open order's id is checked before any
-cancel; then each is cancelled once, in the order read, and the first failure stops the rest.
+cancel; then each is cancelled once, in the order read, whatever the others' outcome, and a
+failed cancel raises ``CancelAllError`` after the last one.
 """
 
 from typing import Any
@@ -10,6 +11,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import (
+    CancelAllError,
     Client,
     ConnectionFailedError,
     CryptoApiOrder,
@@ -117,7 +119,7 @@ def test_cancel_all_raises_a_failed_read_and_sends_no_cancel(
     assert all(call.request.method == "GET" for call in http.calls)
 
 
-# The first failed cancel stops the rest
+# Every open order is tried, then the failures are raised together
 
 
 @pytest.mark.parametrize(
@@ -133,7 +135,7 @@ def test_cancel_all_raises_a_failed_read_and_sends_no_cancel(
         ),
     ],
 )
-def test_cancel_all_stops_at_the_first_failed_cancel(
+def test_cancel_all_tries_every_order_then_raises_the_failed_cancel(
     client: Client, http: HttpMock, reply: dict[str, Any], kind: type[Exception], status: int | None
 ):
     http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="A"), order(id="B"), order(id="C")]))
@@ -141,13 +143,64 @@ def test_cancel_all_stops_at_the_first_failed_cancel(
     http.post(cancel_url("B"), **reply)
     http.post(cancel_url("C"), body="")
 
-    with pytest.raises(kind) as raised:
+    with pytest.raises(CancelAllError) as raised:
         keyed(client).cancel_all_crypto_api_orders()
 
-    assert type(raised.value) is kind
-    assert getattr(raised.value, "status", None) == status
+    assert raised.value.cancelled_ids == ("A", "C")
+    assert raised.value.failed_ids == ("B",)
+    assert type(raised.value.__cause__) is kind
+    assert raised.value.status == status
     if status is not None:
-        assert getattr(raised.value, "body", None) == REFUSAL
+        assert raised.value.body == REFUSAL
+    assert methods_sent(http) == [
+        ("GET", ORDERS),
+        cancel_path("A"),
+        cancel_path("B"),
+        cancel_path("C"),
+    ]
+
+
+def test_cancel_all_chains_the_first_of_several_failed_cancels(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="A"), order(id="B"), order(id="C")]))
+    http.post(cancel_url("A"), body=httpx2.ReadTimeout("synthetic"))
+    http.post(cancel_url("B"), body="")
+    http.post(cancel_url("C"), status=400, json=REFUSAL)
+
+    with pytest.raises(CancelAllError) as raised:
+        keyed(client).cancel_all_crypto_api_orders()
+
+    assert raised.value.cancelled_ids == ("B",)
+    assert raised.value.failed_ids == ("A", "C")
+    assert type(raised.value.__cause__) is RequestTimeoutError
+    assert raised.value.status is None
+    assert str(raised.value).endswith("2 of 3 cancels failed, the first with RequestTimeoutError")
+    assert len(http.calls) == 4
+
+
+def test_cancel_all_names_an_order_that_filled_between_the_read_and_its_cancel(
+    client: Client, http: HttpMock
+):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="A"), order(id="B")]))
+    http.post(cancel_url("A"), status=400, json=REFUSAL)
+    http.post(cancel_url("B"), body="Cancel request has been submitted for order B")
+
+    with pytest.raises(CancelAllError) as raised:
+        keyed(client).cancel_all_crypto_api_orders()
+
+    assert raised.value.failed_ids == ("A",)
+    assert raised.value.cancelled_ids == ("B",)
+    assert isinstance(raised.value.__cause__, RequestRefusedError)
+    assert raised.value.__cause__.body == REFUSAL
+
+
+def test_cancel_all_does_not_read_a_cancels_answer(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="A"), order(id="B")]))
+    http.post(cancel_url("A"), json=order(id="A", filled_asset_quantity="synthetic"))
+    http.post(cancel_url("B"), body="")
+
+    cancelled = keyed(client).cancel_all_crypto_api_orders()
+
+    assert [o.id for o in cancelled] == ["A", "B"]
     assert methods_sent(http) == [("GET", ORDERS), cancel_path("A"), cancel_path("B")]
 
 
