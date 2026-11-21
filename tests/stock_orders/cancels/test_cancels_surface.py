@@ -131,8 +131,10 @@ def test_cancel_alls_docstring_says_how_a_failure_leaves_the_orders():
     text = doc("cancel_all_stock_orders")
 
     assert "in the order read" in text
+    assert "every open order read is tried" in text
     assert "re-read" in text
-    assert "IncompleteResponseError" in text
+    for name in ("IncompleteResponseError", "CancelAllError"):
+        assert f"{name}:" in text, name
 
 
 def test_cancels_docstring_states_its_results_and_refusals():

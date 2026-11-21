@@ -1,4 +1,4 @@
-"""Cancel-all: one bounded read, then one cancel per open order."""
+"""Cancel-all: one read, then one cancel per open order, each tried whatever the others' outcome."""
 
 from typing import Any
 
@@ -6,11 +6,15 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import (
+    CancelAllError,
     Client,
+    ConnectionFailedError,
     IncompleteResponseError,
+    RequestFailedError,
     RequestRefusedError,
     RequestTimeoutError,
     StockOrder,
+    UnexpectedResponseError,
 )
 from tests.conftest import HttpMock
 from tests.stock_orders.cancels.support import (
@@ -60,12 +64,19 @@ def test_no_open_order_sends_no_cancel(client: Client, http: HttpMock):
 FAILURES: list[Any] = [
     pytest.param({"status": 400, "json": REFUSAL_BODY}, RequestRefusedError, id="400"),
     pytest.param({"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError, id="500"),
+    pytest.param({"body": "<html>"}, UnexpectedResponseError, id="not-json"),
     pytest.param({"body": httpx2.ReadTimeout("synthetic")}, RequestTimeoutError, id="timeout"),
+    pytest.param({"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError, id="connect"),
 ]
+# The request path names a URL with every id segment redacted.
+REDACTED_CANCEL_URL = f"{ORDERS_URL}{{id}}/cancel/"
+
+
+# A failed cancel doesn't stop the rest; CancelAllError names both lists
 
 
 @pytest.mark.parametrize(("reply", "error"), FAILURES)
-def test_the_first_failed_cancel_raises_and_no_later_cancel_is_sent(
+def test_a_failed_cancel_is_named_after_every_cancel_is_sent(
     client: Client, http: HttpMock, reply: dict[str, Any], error: type[Exception]
 ):
     first, second, third = open_orders(3)
@@ -74,12 +85,107 @@ def test_the_first_failed_cancel_raises_and_no_later_cancel_is_sent(
     http.post(cancel_url(second["id"]), **reply)
     http.post(cancel_url(third["id"]), json=cancel_answer())
 
-    with pytest.raises(error) as raised:
+    with pytest.raises(CancelAllError) as raised:
         client.cancel_all_stock_orders()
 
-    if isinstance(raised.value, RequestRefusedError):
-        assert raised.value.status == reply["status"]
-        assert raised.value.body == reply["json"]
+    assert (raised.value.cancelled_ids, raised.value.failed_ids) == (
+        (first["id"], third["id"]),
+        (second["id"],),
+    )
+    assert type(raised.value.__cause__) is error
+    assert requests(http) == [
+        bounded_read(),
+        cancel(first["id"]),
+        cancel(second["id"]),
+        cancel(third["id"]),
+    ]
+
+
+def test_an_order_filled_between_the_read_and_its_cancel_is_named_failed(
+    client: Client, http: HttpMock
+):
+    # Robinhood refuses the cancel of an order that filled after the open orders were read.
+    first, second, third = open_orders(3)
+    http.get(ORDERS_URL, query=BOUNDED_QUERY, json=page(first, second, third))
+    http.post(cancel_url(first["id"]), status=400, json=REFUSAL_BODY)
+    http.post(cancel_url(second["id"]), json=cancel_answer())
+    http.post(cancel_url(third["id"]))
+
+    with pytest.raises(CancelAllError) as raised:
+        client.cancel_all_stock_orders()
+
+    error = raised.value
+    assert isinstance(error, RequestFailedError)
+    assert not isinstance(error, RequestRefusedError)
+    assert (error.cancelled_ids, error.failed_ids) == ((second["id"], third["id"]), (first["id"],))
+    assert (error.method, error.url, error.status, error.body) == (
+        "POST",
+        REDACTED_CANCEL_URL,
+        400,
+        REFUSAL_BODY,
+    )
+    assert str(error) == (
+        f"Cancel-all failed: POST {REDACTED_CANCEL_URL}, status 400: "
+        "1 of 3 cancels failed, the first with RequestRefusedError"
+    )
+    for order in (first, second, third):
+        assert order["id"] not in str(error)
+    assert requests(http) == [
+        bounded_read(),
+        cancel(first["id"]),
+        cancel(second["id"]),
+        cancel(third["id"]),
+    ]
+
+
+def test_the_first_of_several_failed_cancels_is_the_cause(client: Client, http: HttpMock):
+    first, second, third = open_orders(3)
+    http.get(ORDERS_URL, query=BOUNDED_QUERY, json=page(first, second, third))
+    http.post(cancel_url(first["id"]), body=httpx2.ReadTimeout("synthetic"))
+    http.post(cancel_url(second["id"]), status=400, json=REFUSAL_BODY)
+    http.post(cancel_url(third["id"]), json=cancel_answer())
+
+    with pytest.raises(CancelAllError) as raised:
+        client.cancel_all_stock_orders()
+
+    error = raised.value
+    assert (error.cancelled_ids, error.failed_ids) == ((third["id"],), (first["id"], second["id"]))
+    assert type(error.__cause__) is RequestTimeoutError
+    assert (error.status, error.body) == (None, None)
+    assert str(error).endswith("2 of 3 cancels failed, the first with RequestTimeoutError")
+    assert requests(http) == [
+        bounded_read(),
+        cancel(first["id"]),
+        cancel(second["id"]),
+        cancel(third["id"]),
+    ]
+
+
+def test_every_cancel_failed_names_none_cancelled(client: Client, http: HttpMock):
+    first, second = open_orders(2)
+    http.get(ORDERS_URL, query=BOUNDED_QUERY, json=page(first, second))
+    http.post(cancel_url(first["id"]), status=400, json=REFUSAL_BODY)
+    http.post(cancel_url(second["id"]), status=400, json=REFUSAL_BODY)
+
+    with pytest.raises(CancelAllError) as raised:
+        client.cancel_all_stock_orders()
+
+    assert (raised.value.cancelled_ids, raised.value.failed_ids) == (
+        (),
+        (first["id"], second["id"]),
+    )
+
+
+def test_a_cancels_answer_is_not_read(client: Client, http: HttpMock):
+    # An answer no order model reads is still an accepted cancel.
+    first, second = open_orders(2)
+    http.get(ORDERS_URL, query=BOUNDED_QUERY, json=page(first, second))
+    http.post(cancel_url(first["id"]), json=[])
+    http.post(cancel_url(second["id"]), json={"quantity": ["not", "a", "number"]})
+
+    cancelled = client.cancel_all_stock_orders()
+
+    assert [order.raw for order in cancelled] == [first, second]
     assert requests(http) == [bounded_read(), cancel(first["id"]), cancel(second["id"])]
 
 

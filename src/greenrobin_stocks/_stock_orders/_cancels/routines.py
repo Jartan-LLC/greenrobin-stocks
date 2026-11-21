@@ -1,13 +1,18 @@
 """The open-orders read, the cancel and cancel-all, as routines both clients run.
 
 Requests leave only through history's ``list_stock_orders`` and the request path's
-``request``. Every caller input is checked before the routine's first request, and no
-request or page failure is caught: each propagates as the request path raised it.
+``request``. Every caller input is checked before the routine's first request. Only
+cancel-all catches an exception, a failed cancel's, so it can try the rest; every other
+request or page failure propagates as the request path raised it.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import IncompleteResponseError
-from greenrobin_stocks._request import request
+from greenrobin_stocks._request import (
+    CancelAllError,
+    RequestFailedError,
+    request,
+)
 from greenrobin_stocks._stock_orders._cancels.window import window_start
 from greenrobin_stocks._stock_orders._history import (
     ORDERS_URL,
@@ -58,39 +63,65 @@ def cancel_order(state: ClientState, order_id: str) -> Routine[StockOrder | None
             read.
     """
     checked = check_order_id(order_id)
-    value = yield from request(state, "POST", f"{ORDERS_URL}{checked}/cancel/")
+    value = yield from request(state, "POST", _cancel_url(checked))
     if value is None or value == {}:
         return None
     return build_stock_order(value)
 
 
 def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[StockOrder]]:
-    """Cancel every open order in the window, one at a time in the order read.
+    """Cancel every open order by its id, in the order read, each once, whatever the others' outcome.
 
-    Every open order's id is checked to be present before the first cancel, so an order
-    that can't be cancelled by id stops the run before anything is cancelled.
+    Every open order's id is checked before the first cancel. A cancel's answer is not read,
+    so only a failed request counts as a failed cancel.
 
     Args:
         state: The client's state.
         account_number: Only this account's orders; every account's when ``None``.
 
     Returns:
-        The open orders, as read before cancelling.
+        The open orders, as read before cancelling, when every cancel succeeded.
 
     Raises:
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
         ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         IncompleteResponseError: An open order has no ``id``; nothing is cancelled.
-        RequestFailedError: The read, or a cancel, failed; no later cancel is sent.
-        UnreadableFieldError: An order or a cancel's answer holds a value the model can't
-            read.
+        CancelAllError: At least one cancel raised a ``RequestFailedError``; it is raised
+            after the last cancel, chained to the first failure.
+        RequestFailedError: The read failed; nothing is cancelled.
+        UnreadableFieldError: An order holds a value the model can't read.
     """
     orders = yield from open_orders(state, account_number)
-    ids: list[str] = []
-    for order in orders:
-        if order.id is None:
-            raise IncompleteResponseError("id", subject=ORDERS_URL)
-        ids.append(order.id)
+    ids = [_open_order_id(order) for order in orders]
+    cancelled: list[str] = []
+    failed: list[str] = []
+    first_failure: RequestFailedError | None = None
     for order_id in ids:
-        yield from cancel_order(state, order_id)
+        try:
+            yield from request(state, "POST", _cancel_url(order_id))
+        except RequestFailedError as error:
+            failed.append(order_id)
+            if first_failure is None:
+                first_failure = error
+        else:
+            cancelled.append(order_id)
+    if first_failure is not None:
+        raise CancelAllError(
+            cancelled_ids=cancelled, failed_ids=failed, first_failure=first_failure
+        )
     return orders
+
+
+def _open_order_id(order: StockOrder) -> str:
+    """Return the id an open order is cancelled by; its model read it as a UUID.
+
+    Raises:
+        IncompleteResponseError: The order has no id.
+    """
+    if order.id is None:
+        raise IncompleteResponseError("id", subject=ORDERS_URL)
+    return order.id
+
+
+def _cancel_url(order_id: str) -> str:
+    return f"{ORDERS_URL}{order_id}/cancel/"

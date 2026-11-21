@@ -82,25 +82,32 @@ class SyncMethods(SyncCore):
         stop-limit or trailing-stop orders, so such an order can be a good-til-canceled stop.
 
         With no ``account_number``, the open orders of every account are cancelled; with
-        one, only that account's. Each order is cancelled by its id, with the POST
-        ``cancel_stock_order`` sends, in the order read. The first cancel that fails raises
-        with Robinhood's status and body: later orders are not cancelled and earlier ones
-        stay cancelled, so re-read the open orders to see what is left.
+        one, only that account's. Every open order's id is checked before the first cancel.
+        Each order is cancelled by its id, with the POST ``cancel_stock_order`` sends, in the
+        order read, sent once and never resent, even after a timeout, and its answer is not
+        read. A failed cancel doesn't stop the rest: every open order read is tried, then
+        ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
+        that filled between the read and its cancel. The orders cancelled stay cancelled;
+        re-read the open orders to see what is left.
 
         Args:
             account_number: Only this account's open orders.
 
         Returns:
-            The open orders, as read before cancelling; ``[]`` when there are none.
+            The open orders, as read before cancelling, when every cancel succeeded; ``[]``
+            when none is open, and then no cancel is sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-            IncompleteResponseError: An open order has no ``id``; nothing is cancelled.
-            RequestFailedError: The read or a cancel failed; no later cancel is sent. Its
-                kind, such as ``RequestRefusedError`` for an error status, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            IncompleteResponseError: An open order has no ``id``; no cancel is sent.
+            CancelAllError: At least one cancel failed, after every cancel was sent; the
+                first failure is its ``__cause__``.
+            RequestFailedError: The read failed; no cancel is sent. Its kind, such as
+                ``RequestRefusedError`` for an error status, says how.
+            UnreadableFieldError: The read holds a value a field can't read; no cancel is
+                sent.
         """
         return self._run(cancel_all(self._state, account_number))
 
@@ -178,24 +185,31 @@ class AsyncMethods(AsyncCore):
         stop-limit or trailing-stop orders, so such an order can be a good-til-canceled stop.
 
         With no ``account_number``, the open orders of every account are cancelled; with
-        one, only that account's. Each order is cancelled by its id, with the POST
-        ``cancel_stock_order`` sends, in the order read. The first cancel that fails raises
-        with Robinhood's status and body: later orders are not cancelled and earlier ones
-        stay cancelled, so re-read the open orders to see what is left.
+        one, only that account's. Every open order's id is checked before the first cancel.
+        Each order is cancelled by its id, with the POST ``cancel_stock_order`` sends, in the
+        order read, sent once and never resent, even after a timeout, and its answer is not
+        read. A failed cancel doesn't stop the rest: every open order read is tried, then
+        ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
+        that filled between the read and its cancel. The orders cancelled stay cancelled;
+        re-read the open orders to see what is left.
 
         Args:
             account_number: Only this account's open orders.
 
         Returns:
-            The open orders, as read before cancelling; ``[]`` when there are none.
+            The open orders, as read before cancelling, when every cancel succeeded; ``[]``
+            when none is open, and then no cancel is sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-            IncompleteResponseError: An open order has no ``id``; nothing is cancelled.
-            RequestFailedError: The read or a cancel failed; no later cancel is sent. Its
-                kind, such as ``RequestRefusedError`` for an error status, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            IncompleteResponseError: An open order has no ``id``; no cancel is sent.
+            CancelAllError: At least one cancel failed, after every cancel was sent; the
+                first failure is its ``__cause__``.
+            RequestFailedError: The read failed; no cancel is sent. Its kind, such as
+                ``RequestRefusedError`` for an error status, says how.
+            UnreadableFieldError: The read holds a value a field can't read; no cancel is
+                sent.
         """
         return await self._run(cancel_all(self._state, account_number))
