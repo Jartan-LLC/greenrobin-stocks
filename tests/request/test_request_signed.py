@@ -137,6 +137,45 @@ def test_a_caller_built_clients_own_authorization_is_not_sent_either(
     assert "Authorization" not in call.request.headers
 
 
+def test_a_caller_built_clients_auth_adds_no_authorization_to_a_signed_send(
+    harness_run: HarnessRun, client: Client, http: HttpMock
+):
+    http.get(ACCOUNTS, json=DATA)
+    signer = RecordingSigner()
+    # httpx2 applies a client's auth inside send(), after the request is built.
+    http_client = caller_http(harness_run.kind, auth=("caller", "secret"))
+
+    def make(state: ClientState) -> Routine[JSONValue | None]:
+        return request(state, "GET", ACCOUNTS, signer=signer)
+
+    try:
+        assert run_built(harness_run.kind, make, own=False, http_client=http_client) == DATA
+    finally:
+        close_http(http_client)
+
+    (call,) = http.calls
+    assert "Authorization" not in call.request.headers
+    assert call.request.headers["x-signature"] == "sig-1"
+
+
+def test_a_caller_built_clients_auth_still_applies_to_an_unsigned_send(
+    harness_run: HarnessRun, client: Client, http: HttpMock
+):
+    http.get(ACCOUNTS, json=DATA)
+    http_client = caller_http(harness_run.kind, auth=("caller", "secret"))
+
+    def make(state: ClientState) -> Routine[JSONValue | None]:
+        return request(state, "GET", ACCOUNTS, hooked=False)
+
+    try:
+        assert run_built(harness_run.kind, make, own=False, http_client=http_client) == DATA
+    finally:
+        close_http(http_client)
+
+    (call,) = http.calls
+    assert call.request.headers["Authorization"].startswith("Basic ")
+
+
 # (2) the signer: once per send, retries included, with the exact parts; its headers on that send
 
 

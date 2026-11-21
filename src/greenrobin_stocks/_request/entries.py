@@ -133,16 +133,8 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
 ) -> Routine[JSONValue | None]:
     """Send a GET, POST, PATCH or DELETE and return the decoded JSON answer.
 
-    With ``signer`` (the signed mode, for the official Crypto Trading API) the request
-    carries no ``Authorization`` and calls no session hook, whatever ``hooked`` says, so a
-    401 is refused, not resent. Before each send, retries included, the request path calls
-    ``signer(SigningInput(method, path, body, now))`` with the upper-case method, the path
-    and query as sent (``"/api/v1/...?..."``), the body bytes as sent (``b""`` when none;
-    a JSON body serialized once, when the send is built) and the client's clock's
-    ``now()``, and adds the headers it returns to that send only. A redirect isn't followed:
-    it raises ``RequestRefusedError`` with its 3XX status, and no hop is sent. Everything else
-    is as for any request: the bound, the GET retry on 429 and 503, no POST resend, the
-    ``User-Agent`` and ``headers``.
+    With ``signer``, the request is sent in the signed mode, for the official Crypto Trading
+    API, as ``signing.py`` states it; ``SigningInput`` says what the signer is given.
 
     Args:
         state: The client's state.

@@ -24,7 +24,7 @@ import contextvars
 import threading
 import weakref
 from collections.abc import Callable
-from typing import TypeVar, cast
+from typing import TypedDict, TypeVar, cast
 
 import httpx2
 
@@ -97,14 +97,27 @@ def _async_connection(connection: Connection) -> AsyncConnection:
     return connection
 
 
+class _SendOptions(TypedDict, total=False):
+    follow_redirects: bool
+    auth: None
+
+
+def _send_options(follow_redirects: bool | None, client_auth: bool) -> _SendOptions:
+    """A send's overrides of the httpx2 client's settings; one left out keeps the client's."""
+    options: _SendOptions = {}
+    if follow_redirects is not None:
+        options["follow_redirects"] = follow_redirects
+    if not client_auth:
+        options["auth"] = None
+    return options
+
+
 def _perform_sync(
     http: httpx2.Client, state: ClientState, effect: Effect, unsent: list[threading.Lock]
 ) -> object:
     match effect:
-        case SendEffect(request, follow_redirects):
-            if follow_redirects is None:
-                return http.send(request)
-            return http.send(request, follow_redirects=follow_redirects)
+        case SendEffect(request, follow_redirects, client_auth):
+            return http.send(request, **_send_options(follow_redirects, client_auth))
         case WaitEffect(seconds):
             state.clock.sleep(seconds)
             return None
@@ -154,10 +167,8 @@ async def _blocking_to_its_end(call: Callable[[], object]) -> object:
 
 async def _perform_async(http: httpx2.AsyncClient, state: ClientState, effect: Effect) -> object:
     match effect:
-        case SendEffect(request, follow_redirects):
-            if follow_redirects is None:
-                return await http.send(request)
-            return await http.send(request, follow_redirects=follow_redirects)
+        case SendEffect(request, follow_redirects, client_auth):
+            return await http.send(request, **_send_options(follow_redirects, client_auth))
         case WaitEffect(seconds):
             await state.clock.asleep(seconds)
             return None

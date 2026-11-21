@@ -35,7 +35,7 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
 
     A signed read (``signer`` given) sends each page as ``request`` sends a signed request,
     each signed over its own path and query; its ``next`` link is followed only to
-    ``https://trading.robinhood.com`` on the default port, and any other is refused before
+    ``SIGNED_PAGE_HOST`` over https on the default port, and any other is refused before
     another request is sent.
 
     Args:

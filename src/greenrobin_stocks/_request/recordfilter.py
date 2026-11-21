@@ -22,7 +22,7 @@ SENDING: ContextVar[bool] = ContextVar("greenrobin_stocks_sending", default=Fals
 
 
 def send_gated(
-    request: httpx2.Request, *, follow_redirects: bool | None = None
+    request: httpx2.Request, *, follow_redirects: bool | None = None, client_auth: bool = True
 ) -> Routine[httpx2.Response]:
     """Send ``request`` with ``SENDING`` set, reset however the send ends.
 
@@ -30,13 +30,17 @@ def send_gated(
         request: The request to send, as the core's ``send`` takes it.
         follow_redirects: As the core's ``send`` takes it: ``None`` keeps the httpx2
             client's own setting.
+        client_auth: As the core's ``send`` takes it: ``False`` leaves out the httpx2
+            client's own ``auth``.
 
     Returns:
         The response, as ``send`` returns it.
     """
     token = SENDING.set(True)
     try:
-        return (yield from send(request, follow_redirects=follow_redirects))
+        return (
+            yield from send(request, follow_redirects=follow_redirects, client_auth=client_auth)
+        )
     finally:
         SENDING.reset(token)
 

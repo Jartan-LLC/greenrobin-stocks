@@ -1,9 +1,18 @@
-"""The signed mode's types: what a signer receives, what it returns, and where signed pages go.
+"""The signed mode: its types, what a signer receives and returns, and where signed pages go.
 
 A routine of the official Crypto Trading API passes ``signer=`` to ``request`` or
-``paginate``. The request path then builds each send without the session's
-``Authorization``, calls no session hook, follows no redirect, and calls the signer once per
-send, retries included, adding the headers it returns to that send only.
+``paginate``. The request path then, for that request only:
+
+- builds each send without ``Authorization``, neither the session's nor one the httpx2
+  client adds as a default header, and sends it with the httpx2 client's own ``auth`` off;
+- calls no session hook, so a 401 is final and not resent;
+- sends with redirects off, so a redirect is refused with its 3XX status and no hop is sent;
+- calls the signer once per send, retries and pages included, adding the headers it
+  returns to that send only;
+- follows a paged read's ``next`` link only to ``SIGNED_PAGE_HOST``.
+
+Everything else is as for any request: the bound, the GET retry on 429 and 503, no POST
+resend, the ``User-Agent``.
 """
 
 from collections.abc import Callable, Mapping

@@ -7,8 +7,7 @@ WebSocket, whose answer is a connection or a response. ``build_request`` is the 
 request is built, and so the only place a signed request is signed. ``attempt`` ends at the
 final response; judging it is the caller's.
 
-With ``signer=`` (the signed mode, ``signing.py``) no session hook is called, a 401 is not
-resent and no redirect is followed; everything else is as for any request.
+With ``signer=`` a request is sent in the signed mode, which ``signing.py`` states.
 
 Records go to this module's logger, ``greenrobin_stocks._request.attempt``: one DEBUG per
 send with the method, the redacted URL the routine asked for and the final status or the
@@ -142,20 +141,21 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
     return built
 
 
-def send_following(request: httpx2.Request, *, follow: bool = True) -> Routine[httpx2.Response]:
+def send_following(request: httpx2.Request, *, signed: bool = False) -> Routine[httpx2.Response]:
     """Send ``request``, then each redirect the httpx2 client left for its caller to follow.
 
     httpx2 sets ``next_request`` only when its client doesn't follow redirects itself; that
     request carries httpx2's own method change, body and ``Authorization`` handling.
 
-    With ``follow=False`` the request is sent once with redirects off, whatever the httpx2
-    client's setting, and a redirect is the response: no hop is sent.
+    With ``signed=True`` the request is sent once, with redirects and the httpx2 client's own
+    ``auth`` off whatever the client's settings, so a redirect is the response and no hop is
+    sent.
 
     Raises:
         httpx2.TooManyRedirects: The response after ``MAX_HOPS`` redirects is one more.
     """
-    if not follow:
-        return (yield from send_gated(request, follow_redirects=False))
+    if signed:
+        return (yield from send_gated(request, follow_redirects=False, client_auth=False))
     response = yield from send_gated(request)
     for _ in range(MAX_HOPS):
         if response.next_request is None:
@@ -248,8 +248,8 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
     from the same parts, ``headers`` included.
 
     A signed request (``signer`` given) calls no hook, whatever ``hooked`` says, so a 401 is
-    final; it is signed anew for each send, and sent with redirects off, so a redirect is
-    final too and no hop is sent.
+    final; it is signed anew for each send, and sent with redirects and the httpx2 client's
+    own ``auth`` off, so a redirect is final too and no hop is sent.
 
     Args:
         state: The client's state.
@@ -287,7 +287,7 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         )
 
     def send(request: httpx2.Request) -> Routine[httpx2.Response]:
-        return send_following(request, follow=signer is None)
+        return send_following(request, signed=signer is not None)
 
     return (
         yield from attempt_with(
