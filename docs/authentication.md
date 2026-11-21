@@ -201,8 +201,13 @@ you, as your home directory is by default.
 **Storing off.** With `store_session=False`, a login deletes an existing session file and
 writes none, so every `login` is a full login.
 
-When a login succeeds but its session can't be written, it logs a WARNING naming the file, and
-the client stays logged in.
+**When the file can't be used.** A session file, lock file or directory that can't be read,
+created, locked or deleted raises `OSError` before Robinhood issues or rotates any token: from
+`login`, storing off included, which leaves the client logged out and the file as it was; from
+`refresh_token()`; and from any call whose session is due for renewal, which then isn't sent.
+Writing the session is different: a `login` or `login_with_tokens` whose session can't be
+written logs a WARNING naming the file, and the client stays logged in, since raising would
+throw away tokens Robinhood has already issued.
 
 ## Logging out
 

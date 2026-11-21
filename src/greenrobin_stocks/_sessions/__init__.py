@@ -126,6 +126,9 @@ class SyncMethods(SyncCore):
                 ``step`` names the step that ran out.
             RequestFailedError: Another request of the login failed, the stored session's
                 check included; the session file is then kept.
+            OSError: The session file, its lock file or their directory can't be read,
+                created, locked or deleted. It is raised before Robinhood issues or rotates
+                any token, so the session file is as it was.
         """
         self._run(
             run_login(
@@ -211,6 +214,10 @@ class SyncMethods(SyncCore):
                 or device token, or its pair was already marked dead. Call ``login()``.
             RetryLaterError: Robinhood answered the refresh 429 or 503; the session is
                 unchanged, so call again later.
+            OSError: With ``store_session`` on, the session file, its lock file or their
+                directory can't be read, created or locked. It is raised before the refresh
+                is sent, so the session is unchanged. A new pair that can't be saved doesn't
+                raise: a WARNING names the file, and the client goes on with the pair.
         """
         self._run(refresh_session(self._state))
 
@@ -255,6 +262,9 @@ class AsyncMethods(AsyncCore):
                 ``step`` names the step that ran out.
             RequestFailedError: Another request of the login failed, the stored session's
                 check included; the session file is then kept.
+            OSError: The session file, its lock file or their directory can't be read,
+                created, locked or deleted. It is raised before Robinhood issues or rotates
+                any token, so the session file is as it was.
         """
         await self._run(
             run_login(
@@ -340,6 +350,10 @@ class AsyncMethods(AsyncCore):
                 or device token, or its pair was already marked dead. Call ``login()``.
             RetryLaterError: Robinhood answered the refresh 429 or 503; the session is
                 unchanged, so call again later.
+            OSError: With ``store_session`` on, the session file, its lock file or their
+                directory can't be read, created or locked. It is raised before the refresh
+                is sent, so the session is unchanged. A new pair that can't be saved doesn't
+                raise: a WARNING names the file, and the client goes on with the pair.
         """
         await self._run(refresh_session(self._state))
 
