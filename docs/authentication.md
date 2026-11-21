@@ -3,7 +3,8 @@
 Each `Client` or `AsyncClient` holds its own login: two clients in one process can log in as
 different users, or one can stay logged out. Each account needs its own session file, so give
 the clients of different accounts a different `session_name` or `session_path` (see
-[The session file](#the-session-file)).
+[The session file](#the-session-file)). The last section says how to give a client keys for
+Robinhood's official Crypto Trading API, which needs no login.
 
 The examples use placeholders: replace `<username>`, `<password>` and the paths with your
 own.
@@ -492,3 +493,61 @@ didn't act on it and the session is unchanged. What happens next depends on the 
 Any other failure raises `FullLoginRequiredError`, as any renewal does, and the request isn't
 sent. With the default, the first call of a run on a session older than 24 hours is where any of
 this can happen.
+
+## Keys for the official Crypto Trading API
+
+Robinhood's official Crypto Trading API is a second way to read crypto data and place crypto
+orders. Its methods are the ones whose names hold `crypto_api`, such as
+`get_crypto_api_account` and `order_crypto_api_limit`, on `Client` and `AsyncClient` alike.
+They need no login: each request is signed with an API key and an Ed25519 private key that you
+create. The other crypto methods, such as `order_crypto`, use the login session instead.
+
+First create a key pair. Robinhood's own instructions do it with PyNaCl, which this library
+installs:
+
+```python
+import base64
+
+import nacl.signing
+
+private_key = nacl.signing.SigningKey.generate()
+print("Private key:", base64.b64encode(private_key.encode()).decode())
+print("Public key:", base64.b64encode(private_key.verify_key.encode()).decode())
+```
+
+Then, in your [crypto account settings](https://robinhood.com/account/crypto) on Robinhood's
+website, create an API credential with the public key; Robinhood shows the credential's API
+key. Give the API key and the private key to a client, save them, and make a first read:
+
+```python
+import greenrobin_stocks
+
+rh = greenrobin_stocks.Client()
+rh.set_crypto_api_keys("<api key>", "<private key>")
+rh.save_crypto_api_keys()
+print(rh.get_crypto_api_account())
+```
+
+A later run loads the saved keys instead of giving them again:
+
+```python
+rh = greenrobin_stocks.Client()
+rh.load_crypto_api_keys()
+```
+
+`save_crypto_api_keys` writes `<session_path>/robinhood<session_name>.crypto-api-keys.json`,
+beside the session file, so by default `~/.tokens/robinhood.crypto-api-keys.json`; pass `path=`
+to save or load another file. The file holds the private key, which lets anyone who reads it
+trade crypto on your account. Never share it, never copy it into a repository, and never commit
+it: add `*.crypto-api-keys.json` to your `.gitignore`. It is written as the session file is,
+mode `0600` after every write (see [The session file](#the-session-file)). Loading doesn't check
+its mode, so make a copied or restored file private yourself.
+
+A client holds its keys alone; no other client sees them. A `crypto_api` call on a client with no
+keys raises [`CryptoApiKeysMissingError`](project:#greenrobin_stocks.CryptoApiKeysMissingError)
+and sends nothing. When Robinhood refuses the keys, for a key it doesn't know, a disabled one or
+a machine clock that is off, the call raises
+[`CryptoApiKeysRefusedError`](project:#greenrobin_stocks.CryptoApiKeysRefusedError).
+
+These calls are not yet proven against Robinhood;
+[Limitations](project:limitations.md#not-yet-proven-against-robinhood) says what is unchecked.

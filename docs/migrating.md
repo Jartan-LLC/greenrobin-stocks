@@ -793,6 +793,12 @@ except NoCryptoAccountError:
     print("this login has no crypto account")
 ```
 
+4.0.0 also reaches Robinhood's official Crypto Trading API, which 3.4.0 didn't: if you hold its
+keys, the `crypto_api` methods, such as `order_crypto_api_limit`, read and trade crypto with
+them and need no login.
+[Keys for the official Crypto Trading API](project:authentication.md#keys-for-the-official-crypto-trading-api)
+says how to give a client its keys.
+
 ### Pass transfer amounts with two decimal places and the bank account URL
 
 `deposit_funds_to_robinhood_account` and `withdraw_funds_to_bank_account` (3.4.0's

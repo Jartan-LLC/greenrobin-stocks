@@ -53,6 +53,17 @@ meanwhile.
     Robinhood's keepalives arrive, raises no `QuoteStreamTimeoutError` either.
   - Whether Robinhood ends a stream while your code spends a minute or more on one update,
     since the library sends its keepalive only while the loop waits for the next one.
+- **The official Crypto Trading API.** The `crypto_api` methods, their keys, reads and orders,
+  are not yet proven against Robinhood, as of 4.0.0: they have been tested only against
+  Robinhood's published request and answer shapes, with mocked answers. Unchecked until a live
+  run: that the v1 endpoints are still served; that v1 takes an order's numbers as the decimal
+  strings the library sends, where its schema shows JSON numbers; that a limit order is placed
+  without a time in force, which v1's schema leaves out; that stop orders take each of `gtc`,
+  `gfd`, `gfw` and `gfm`; and that a cancel is answered with the sentence the docs show.
+  Meanwhile an order Robinhood refuses raises
+  [`CryptoApiOrderRefusedError`](project:#greenrobin_stocks.CryptoApiOrderRefusedError) with its
+  answer and is never sent again ([Keys for the official Crypto Trading
+  API](project:authentication.md#keys-for-the-official-crypto-trading-api) says how to start).
 - **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.
   [Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
   and how to change it or turn the keep-alive off.
