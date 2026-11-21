@@ -80,7 +80,7 @@ def id_field() -> str | None:
     return kind_field(_ID)
 
 
-def _state_type_error(states: object) -> str | None:
+def _state_declaration_error(states: object) -> str | None:
     if not (isinstance(states, type) and issubclass(states, enum.Enum)):
         return f"{states!r} is not an enum.Enum subclass"
     for member in states:
@@ -118,7 +118,7 @@ def state_field(states: type[_S]) -> _S | None:
     Returns:
         The field's declaration, for a class attribute annotated ``<states> | None``.
     """
-    error = _state_type_error(states)
+    error = _state_declaration_error(states)
     members: dict[str, _S] = {} if error else {member.value: member for member in states}
 
     def read_state(value: object) -> _S:
