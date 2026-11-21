@@ -253,7 +253,8 @@ The method, not its arguments, fixes what a call returns:
 - A call that reads one record returns one model instance.
 - A call that reads a collection, or takes several tickers, returns a flat `list` of models, or of
   values where each entry is one value (`get_latest_price`): one entry per record, never a list of
-  lists, and a list for one item as for several. Where 3.4.16 returned a dictionary keyed by
+  lists, and a list for one item as for several. The entry that stands for a symbol Robinhood
+  doesn't know (R-6) is one of the list's entries. Where 3.4.16 returned a dictionary keyed by
   symbol (`build_holdings`), the call returns a `dict` of models keyed the same way.
 - A call whose result is one value, such as an ID, a name or a total, returns that value bare, and
   its name says which value (`get_crypto_id`, `get_name_by_symbol`, `get_total_dividends`).
@@ -333,8 +334,9 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
 - A call that resolves each thing the caller names to its record (a symbol to its instrument, an
   order ID to its order, an option's symbol, expiration date, strike and type to the option)
   raises when one of them matches nothing. A lookup for several symbols (instruments, quotes,
-  fundamentals and the like) is the exception: it returns the results for every symbol Robinhood
-  knows and reports the unknown symbols explicitly in its result, so none goes missing silently.
+  fundamentals and the like) is the exception: it returns one entry per symbol, in the order
+  asked, and for a symbol Robinhood doesn't know that entry names the symbol instead of holding a
+  result, so none goes missing silently.
   A lookup for a single symbol Robinhood doesn't know still raises, naming it, and a request
   failure (an HTTP error or a malformed response) raises for the whole call.
 - A call that filters a collection by criteria, such as `find_options_by_expiration_and_strike`,
