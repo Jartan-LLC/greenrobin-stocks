@@ -51,7 +51,8 @@ def cancel_order(state: ClientState, order_id: str) -> Routine[StockOrder | None
 
     Raises:
         TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-        ValueError: ``order_id`` is empty or holds ``/``, ``?`` or ``#``; nothing is sent.
+        ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or ``..``;
+            nothing is sent.
         RequestFailedError: The cancel failed; it isn't resent.
         UnreadableFieldError: The answer isn't an object, or holds a field the model can't
             read.

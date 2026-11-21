@@ -35,14 +35,17 @@ def check_order_id(value: object) -> str:
 
     Raises:
         TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is empty, or holds ``/``, ``?`` or ``#``. Neither message holds
-            the value.
+        ValueError: ``value`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or ``..``,
+            which ``httpx2`` resolves to a path above the order's. No message holds the value.
     """
     if not isinstance(value, str):
         msg = "order_id must be a string"
         raise TypeError(msg)
     if value == "" or any(character in value for character in "/?#"):
         msg = "order_id must be non-empty and contain no '/', '?' or '#'"
+        raise ValueError(msg)
+    if value in {".", ".."}:
+        msg = "order_id must not be a dot segment"
         raise ValueError(msg)
     return value
 
@@ -107,7 +110,8 @@ def read_stock_order(state: ClientState, order_id: str) -> Routine[StockOrder]:
 
     Raises:
         TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-        ValueError: ``order_id`` is empty or holds ``/``, ``?`` or ``#``; nothing is sent.
+        ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or ``..``;
+            nothing is sent.
         RequestFailedError: The request failed, a 404 included.
         UnreadableFieldError: The order holds a field the model can't read.
     """

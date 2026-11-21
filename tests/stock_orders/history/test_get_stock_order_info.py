@@ -22,6 +22,8 @@ REFUSED_VALUES = [
     pytest.param("a/b", id="slash"),
     pytest.param("a?b", id="question-mark"),
     pytest.param("a#b", id="hash"),
+    pytest.param(".", id="dot"),
+    pytest.param("..", id="dot-dot"),
 ]
 REFUSED_TYPES = [pytest.param(None, id="None"), pytest.param(123, id="int")]
 
