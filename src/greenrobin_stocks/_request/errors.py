@@ -57,6 +57,19 @@ class RequestFailedError(GreenrobinStocksError):
             message += f": {detail}"
         super().__init__(message)
 
+    def __reduce__(self) -> tuple[object, ...]:
+        """Rebuild from the message and attributes, so the exception pickles and copies.
+
+        The default rebuilds with ``cls(*args)``, which the keyword-only constructor refuses.
+        """
+        return (_rebuilt, (type(self), self.args), self.__dict__)
+
+
+def _rebuilt(cls: type[RequestFailedError], args: tuple[object, ...]) -> RequestFailedError:
+    # Skips ``__init__``: the message in ``args`` is already built and redacted, and the
+    # attributes come back from the state ``__reduce__`` passes beside it.
+    return cls.__new__(cls, *args)
+
 
 class RequestRefusedError(RequestFailedError):
     """Robinhood answered with a status outside 200 to 299, such as a rejected order.

@@ -1,6 +1,9 @@
 """The request exceptions: hierarchy, constructor, message and redaction on construction."""
 
+import copy
 import inspect
+import pickle
+from collections.abc import Callable
 
 import pytest
 
@@ -115,6 +118,38 @@ def test_the_url_loses_its_user_name_and_password():
 
     assert exc.url == REDACTED_ACCOUNT_URL
     assert_no_secret(exc, "user", "pw")
+
+
+# Every request exception survives pickle and copy, as a process pool needs
+
+COPIES: dict[str, Callable[[RequestFailedError], object]] = {
+    "pickle": lambda exc: pickle.loads(pickle.dumps(exc)),  # noqa: S301 -- our own bytes
+    "copy": copy.copy,
+    "deepcopy": copy.deepcopy,
+}
+
+
+@pytest.mark.parametrize("copier", COPIES.values(), ids=list(COPIES))
+@pytest.mark.parametrize(
+    "exc",
+    [
+        *(
+            cls(method="get", url=ACCOUNT_URL, status=400, body=REFUSAL, detail="d")
+            for cls in PHRASES
+        ),
+        RetryLaterError(method="GET", url=URL, status=429, body=REFUSAL, retry_after=2.5),
+    ],
+    ids=lambda exc: type(exc).__name__,
+)
+def test_the_exception_comes_back_whole(
+    exc: RequestFailedError, copier: Callable[[RequestFailedError], object]
+):
+    copied = copier(exc)
+
+    assert type(copied) is type(exc)
+    assert isinstance(copied, RequestFailedError)
+    assert copied.args == exc.args
+    assert vars(copied) == vars(exc)
 
 
 @pytest.mark.parametrize("cls", list(PHRASES), ids=lambda k: k.__name__)
