@@ -451,7 +451,7 @@ def id_leg(option: Option, action: str = "buy", **keys: object) -> dict[str, obj
     return {"option_id": option.id, "effect": "open", "action": action, "ratio_quantity": 1, **keys}
 
 
-# The twelve single-leg methods: each contract method's sub-$1 arguments after the symbol,
+# The single-leg methods: each contract method's sub-$1 arguments after the symbol,
 # the body fields they send beyond ``single_leg_body``'s defaults, and its ``_by_id`` twin.
 
 MARKET_FIELDS: dict[str, Any] = {"order_type": "market", "time_in_force": "gfd", "prices": {}}

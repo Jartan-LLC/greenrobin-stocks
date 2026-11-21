@@ -4,7 +4,6 @@ import datetime
 import math
 from typing import Final
 
-# Open orders and cancel-all read the orders of the last 365 days.
 WINDOW_DAYS: Final = 365
 
 

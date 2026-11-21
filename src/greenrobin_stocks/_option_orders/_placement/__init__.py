@@ -7,8 +7,8 @@ which imports this package.
 The stages of an option order are package-private names defined in its modules and
 re-imported here: the choices and stage-1 checks (``checks``), the tick rule (``ticks``),
 the request body (``bodies``) and the lookup, send and placement routines (``pipeline``).
-``_spreads`` imports them from here; none is exported from the package. The twelve
-single-leg order methods on both clients are the mixins of ``methods``.
+``_spreads`` imports them from here; none is exported from the package. The single-leg
+order methods on both clients are the mixins of ``methods``.
 """
 
 # Each stage name is re-imported with a redundant alias, the form type checkers and ruff's

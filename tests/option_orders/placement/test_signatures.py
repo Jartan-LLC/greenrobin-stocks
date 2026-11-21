@@ -1,8 +1,8 @@
-"""The twelve signatures and the convention.
+"""The single-leg order signatures and the convention.
 
 The table below holds the expected signatures, written out. The convention checker runs on each
 method; the whole-surface test checks every client method unedited. Placement's own
-mixins define exactly these twelve ``order_*`` methods (the check is on
+mixins define exactly the table's ``order_*`` methods (the check is on
 placement's members, never on a client's whole list).
 """
 

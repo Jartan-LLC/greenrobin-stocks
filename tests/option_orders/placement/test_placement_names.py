@@ -23,7 +23,7 @@ pytestmark = pytest.mark.unit
 PACKAGE = "greenrobin_stocks._option_orders._placement"
 MODULES = sorted(Path(_placement.__file__).parent.glob("*.py"))
 
-# Each CONTRACT name, with the module that defines it.
+# Each stage name, with the module that defines it.
 STAGE_NAMES = {
     "checks": [
         "POSITION_EFFECTS",
@@ -92,7 +92,7 @@ def test_the_scan_reads_every_stage_module():
     assert {path.stem for path in MODULES} >= {"__init__", *STAGE_NAMES}
 
 
-# The CONTRACT names, importable from the sub-package
+# The stage names, importable from the sub-package
 
 
 @pytest.mark.parametrize(

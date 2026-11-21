@@ -1,6 +1,6 @@
 """Every method checks the login before any request.
 
-Each of the twelve, ``order_sell_option_stop_limit`` and its twin included (#28), is called with
+Each single-leg order method, ``order_sell_option_stop_limit`` and its twin included (#28), is called with
 otherwise valid arguments on a client that isn't logged in, on both clients. The mock serves
 every read and the POST, so only the guard can keep the transport empty.
 """

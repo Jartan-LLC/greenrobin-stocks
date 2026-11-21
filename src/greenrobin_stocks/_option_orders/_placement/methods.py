@@ -1,4 +1,4 @@
-"""Single-leg option orders on ``Client`` and ``AsyncClient``: twelve guarded method pairs.
+"""Single-leg option orders on ``Client`` and ``AsyncClient``: guarded method pairs.
 
 Each method checks its arguments with ``single_leg_order`` when it is called, after the login
 guard and before any routine exists, so a refusal sends nothing on either client; then it runs
