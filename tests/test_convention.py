@@ -8,7 +8,7 @@ import functools
 import re
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any, Literal
 
 import pytest
 
@@ -510,6 +510,40 @@ def test_unresolved_part_gets_no_rule_line_but_other_parts_do():
     assert lines[1].startswith("return annotation: cannot resolve annotation")
     info_line = _rule_line("R-5", "parameter 'info'")
     assert lines[2:] == [f"{info_line}is not allowed"]
+
+
+def get_quotes_quoted(input_symbols: list[str]) -> list["Any"]:
+    raise NotImplementedError
+
+
+def get_quotes_typed(input_symbols: list[str]) -> list[Callable[["Any"], int]]:
+    raise NotImplementedError
+
+
+def test_quoted_name_inside_annotation_is_unresolved():
+    # Left quoted, the Any inside these return annotations would pass R-2.
+    for sample in (get_quotes_quoted, get_quotes_typed):
+        lines = _failure(sample).splitlines()
+
+        assert len(lines) == 2
+        assert lines[1].startswith("return annotation: cannot resolve annotation")
+        assert lines[1].endswith("the quoted name 'Any' inside it is not evaluated")
+
+
+def get_side(symbol: str) -> Literal["buy", "sell"]:
+    raise NotImplementedError
+
+
+def get_label(symbol: Annotated[str, "ticker"]) -> Annotated[str, "label"]:
+    raise NotImplementedError
+
+
+@pytest.mark.parametrize(
+    "sample",
+    [pytest.param(get_side, id="literal-values"), pytest.param(get_label, id="annotated-metadata")],
+)
+def test_string_that_is_not_a_type_passes(sample: Callable[..., object]):
+    assert assert_follows_convention(sample) is None
 
 
 def get_page(page: "UndefinedType" = 1) -> int:  # noqa: F821  # pyright: ignore[reportUndefinedVariable, reportUnknownParameterType]

@@ -330,20 +330,53 @@ def _resolve(
     annotation: object, part: str, globalns: dict[str, Any], unresolved: dict[str, str]
 ) -> object:
     """Evaluate a string annotation; on failure, record a message line for ``part``."""
-    if not isinstance(annotation, str):
-        return annotation
-    try:
-        # The text is the test author's own source, evaluated where it was written.
-        resolved = eval(annotation, globalns)  # noqa: S307
-        # Under `from __future__ import annotations`, a quoted annotation arrives quoted twice.
-        if isinstance(resolved, str):
-            resolved = eval(resolved, globalns)  # noqa: S307
-    except Exception as exc:
+    resolved = annotation
+    if isinstance(annotation, str):
+        try:
+            # The text is the test author's own source, evaluated where it was written.
+            resolved = eval(annotation, globalns)  # noqa: S307
+            # Under `from __future__ import annotations`, a quoted annotation arrives quoted twice.
+            if isinstance(resolved, str):
+                resolved = eval(resolved, globalns)  # noqa: S307
+        except Exception as exc:
+            unresolved[part] = (
+                f"{part}: cannot resolve annotation {annotation!r}: {type(exc).__name__}: {exc}"
+            )
+            return annotation
+    nested = _nested_forward_reference(resolved)
+    if nested is not None:
         unresolved[part] = (
-            f"{part}: cannot resolve annotation {annotation!r}: {type(exc).__name__}: {exc}"
+            f"{part}: cannot resolve annotation {annotation!r}: "
+            f"the quoted name {nested!r} inside it is not evaluated"
         )
         return annotation
     return resolved
+
+
+def _nested_forward_reference(annotation: object) -> str | None:
+    """The first quoted name among ``annotation``'s arguments, or ``None``.
+
+    Evaluating an annotation leaves a quoted name inside it, as in ``list["Quote"]``, a string
+    or ``ForwardRef``, which would hide an ``Any`` from R-2. A ``Literal``'s strings are values,
+    and an ``Annotated`` type's metadata is not a type.
+    """
+    if isinstance(annotation, list):
+        arguments = tuple(typing.cast("list[object]", annotation))
+    elif typing.get_origin(annotation) is typing.Literal:
+        return None
+    elif typing.get_origin(annotation) is typing.Annotated:
+        arguments = typing.get_args(annotation)[:1]
+    else:
+        arguments = typing.get_args(annotation)
+    for argument in arguments:
+        if isinstance(argument, str):
+            return argument
+        if isinstance(argument, typing.ForwardRef):
+            return argument.__forward_arg__
+        nested = _nested_forward_reference(argument)
+        if nested is not None:
+            return nested
+    return None
 
 
 def _parameter_part(name: str) -> str:
