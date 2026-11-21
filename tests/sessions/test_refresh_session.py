@@ -1,10 +1,10 @@
-"""``refresh_session``'s adopt rule (D-P1) and its no-session case (D-P2), at routine level.
+"""``refresh_session``'s adopt rule and its no-session case, at routine level.
 
 Each case logs the harness's client in from tokens, which sends nothing, and gives the pair
 an issue time from the run's clock, then runs ``refresh_session`` through the client's driver
 with ``renew`` replaced by a recording stub. Each stub call leaves the current session as one of
-D-P1's rows leaves it, so a case reads how many ``renew`` calls the routine made, with which
-record and trigger, from the stub alone. The last case reads ``refresh.py`` with ``ast``.
+the adopt rule's cases leaves it, so a case reads how many ``renew`` calls the routine made,
+with which record and trigger, from the stub alone. The last case reads ``refresh.py`` with ``ast``.
 """
 
 import ast
@@ -37,7 +37,7 @@ TRIGGER = "refresh_token"
 # How far before the call's start an adopted pair was issued, in seconds.
 EARLIER = 0.5
 
-# What one stub call does to the client's state, as a row of D-P1 leaves it.
+# What one stub call does to the client's state, as a case of the adopt rule leaves it.
 Step = Callable[[ClientState], None]
 
 
@@ -125,7 +125,7 @@ def run_refresh(client: GuardedClient) -> None:
     assert support.run_on(client, refresh_session) is None
 
 
-# D-P1: one renew when the pair current after it was issued at or after the call's start
+# One renew when the pair current after it was issued at or after the call's start
 
 
 @pytest.mark.parametrize(
@@ -168,7 +168,7 @@ def test_one_renew_when_the_pair_left_unchanged_was_issued_at_the_start(
     assert stub.calls == [(record, TRIGGER)]
 
 
-# D-P1: a second renew, from the then-current record, when that pair is older or of no age
+# A second renew, from the then-current record, when that pair is older or of no age
 
 
 @pytest.mark.parametrize(
@@ -242,7 +242,7 @@ def test_an_exception_from_renew_propagates_as_the_same_object(
     assert len(stub.calls) == fail_at
 
 
-# D-P2: no current session, at the start or after the first renew
+# No current session, at the start or after the first renew
 
 
 def test_a_logged_in_client_with_no_session_raises_full_login_and_renews_nothing(
@@ -278,7 +278,7 @@ def test_a_session_cleared_during_the_first_renew_raises_full_login_with_no_seco
     assert http.calls == []
 
 
-# BOUNDARY: refresh.py sends nothing, takes no lock and opens no file of its own
+# refresh.py sends nothing, takes no lock and opens no file of its own
 
 
 FORBIDDEN_CALLS = {"request", "locked", "lock", "load", "save", "open"}

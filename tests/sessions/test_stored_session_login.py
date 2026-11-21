@@ -125,7 +125,7 @@ def current_record(run: HarnessRun) -> SessionRecord | None:
     return None if session is None else session.record
 
 
-# AC-002-1, AC-002-1b and the CAP-015 ask: one check, no approval, no prompt
+# One check, no approval, no prompt
 
 
 @FILE_FORMATS
@@ -158,7 +158,7 @@ def test_a_stored_session_logs_in_with_one_check_and_no_approval_or_prompt(
     assert isinstance(hook, login_module.SessionHookImpl)
 
 
-# PD-8: the loaded record is committed unchanged
+# The loaded record is committed unchanged
 
 
 @pytest.mark.parametrize("settings", [{"expires_in": 3600, "scope": "client-scope"}])
@@ -191,7 +191,7 @@ def test_a_3_4_16_file_s_record_keeps_its_age_lifetime_and_scope_absent(
     }
 
 
-# AC-002-1c: a check refused 401 goes to the refused point; with its refresh refused too, to
+# A check refused 401 goes to the refused point; with its refresh refused too, to
 # the full login with the file's device token (the refresh is test_refresh_grant.py's)
 
 
@@ -246,7 +246,7 @@ def test_a_refresh_only_file_runs_the_full_login_with_its_device_token_and_no_ch
     assert logged_out_client.get_login_state().kind is LoginKind.FULL
 
 
-# AC-002-1d: an unusable file is logged without its content, and replaced
+# An unusable file is logged without its content, and replaced
 
 
 @pytest.mark.parametrize(
@@ -286,7 +286,7 @@ def test_an_unusable_file_is_logged_without_content_and_replaced_by_a_full_login
     assert saved.access_token == NEW_ACCESS_TOKEN
 
 
-# RQ-1: a check that fails other than by 401 raises; logged out, file kept
+# A check that fails other than by 401 raises; logged out, file kept
 
 
 @pytest.mark.parametrize(
@@ -325,7 +325,7 @@ def test_a_check_that_fails_otherwise_raises_logged_out_with_the_file_kept(
     assert len(http.calls) == count
 
 
-# AC-003-1c's read side: a login that only reads a file leaves its mode
+# A login that only reads a file leaves its mode
 
 
 @pytest.mark.skipif(

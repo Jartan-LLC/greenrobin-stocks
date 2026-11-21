@@ -215,7 +215,7 @@ def test_a_pair_that_can_t_be_refreshed_is_marked_dead_and_raises_with_nothing_s
     assert http.calls == []
     marked = session(logged_out_client)
     assert (marked.record, marked.dead) == (stale, stale)
-    # RQ-2: the login flag, the header and the file stay as they were.
+    # The login flag, the header and the file stay as they were.
     assert harness_run.client._state.logged_in
     assert authorization(logged_out_client) == f"Bearer {PLANTED_ACCESS_TOKEN}"
     assert session_file.read_bytes() == content

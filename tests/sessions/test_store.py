@@ -118,7 +118,7 @@ def named_lock_held(path: Path) -> bool:
     return any(locks[name].locked() for locks in drivers._loop_locks.values() if name in locks)
 
 
-# The file format (PD-4)
+# The file format
 
 
 def test_a_full_record_round_trips_with_its_keys_in_order():

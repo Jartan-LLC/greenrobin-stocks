@@ -1,4 +1,4 @@
-"""One rotation however a session file is shared by coroutines on one event loop (ST-003).
+"""One rotation however a session file is shared by coroutines on one event loop.
 
 Every sharer is an ``AsyncGuardedClient`` storing its session in one file under ``tmp_path``,
 answered by one ``TokenEndpoint``'s async handler, which waits for its hold on the event loop
@@ -38,7 +38,7 @@ _T = TypeVar("_T")
 START = FakeClock().now()
 LIFETIME = 3600
 # The concurrent calls on one AsyncClient (more than two), and the lock-file polls
-# AC-003-7 lets pass while the test holds the file.
+# the event-loop test lets pass while it holds the file.
 CONCURRENT_CALLS = 8
 POLLS_WHILE_HELD = 3
 
@@ -102,7 +102,7 @@ async def fetch_all(clients: list[AsyncGuardedClient]) -> list[object]:
     )
 
 
-# AC-003-3: two AsyncClients on one loop, both expired
+# Two AsyncClients on one loop, both expired
 
 
 def test_two_async_clients_on_one_loop_expired_rotate_once(
@@ -131,7 +131,7 @@ def test_two_async_clients_on_one_loop_expired_rotate_once(
     assert counts.sample_authorizations == (NEW, NEW)
 
 
-# AC-003-4, 4b and the failing variant: many calls on one AsyncClient
+# Many calls on one AsyncClient
 
 
 def many_calls(
@@ -207,7 +207,7 @@ def test_a_refused_refresh_makes_every_concurrent_call_raise_after_one_refresh(
     assert counts.sample_authorizations == ()
 
 
-# AC-003-5c, coroutines: concurrent login() on one refused stored session
+# Coroutines: concurrent login() on one refused stored session
 
 
 def test_concurrent_async_logins_on_a_refused_stored_session_rotate_once(
@@ -241,7 +241,7 @@ def test_concurrent_async_logins_on_a_refused_stored_session_rotate_once(
     assert counts.sample_authorizations == (NEW, NEW)
 
 
-# AC-003-7: the event loop runs other tasks while a call waits on the file lock
+# The event loop runs other tasks while a call waits on the file lock
 
 
 def test_other_tasks_run_while_an_async_call_waits_on_the_held_session_file(

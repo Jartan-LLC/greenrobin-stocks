@@ -26,7 +26,7 @@ ROOT = Path(__file__).parents[2]
 DOCS = ROOT / "docs"
 PAGE = DOCS / "authentication.md"
 
-# ST-004's sections, in its order. Later scopes add sections, which may sit among these.
+# The login sections, in order. Other sections may sit among these.
 SECTIONS = (
     "Logging in",
     "The CAPTCHA token",
@@ -96,9 +96,9 @@ def headings(text: str, level: int) -> list[str]:
 
 
 def own_sections(text: str) -> str:
-    """This scope's sections, from the first up to the heading after the last.
+    """The login sections, from the first up to the heading after the last.
 
-    Later scopes' sections are checked by their own guide tests.
+    The other sections are checked by their own guide tests.
     """
     titles = headings(text, 2)
     later = titles[titles.index(SECTIONS[-1]) + 1 :]
@@ -139,7 +139,7 @@ def client_calls(source: str) -> list[tuple[str, list[str]]]:
     return calls
 
 
-# AC-004-1: the page is in the site's navigation, built with warnings as errors
+# The page is in the site's navigation, built with warnings as errors
 
 
 @pytest.mark.skipif(
@@ -171,7 +171,7 @@ def test_the_index_reaches_the_page_through_its_glob_not_by_name():
     assert "authentication" not in toctree.group(1)
 
 
-# AC-004-2 to AC-004-6: one title and the six sections, in order
+# One title and the six sections, in order
 
 
 def test_the_page_has_one_title_and_the_six_sections_in_order():
@@ -187,7 +187,7 @@ def test_the_page_states_each_required_term(term: str):
     assert term in page_text()
 
 
-# AC-004-7: every method and parameter it names exists on both clients
+# Every method and parameter it names exists on both clients
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient], ids=lambda cls: cls.__name__)

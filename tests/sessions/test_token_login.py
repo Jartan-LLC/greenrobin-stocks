@@ -104,7 +104,7 @@ def caller_record(
     )
 
 
-# AC-002-2: an access token logs in by token, sending nothing
+# An access token logs in by token, sending nothing
 
 
 @pytest.mark.parametrize("token_type", ["Bearer", "Synthetic"])
@@ -134,7 +134,7 @@ def test_an_access_token_logs_in_by_token_with_no_request_and_no_prompt(
     assert http.calls[0].request.headers["Authorization"] == f"{token_type} {PLANTED_ACCESS_TOKEN}"
 
 
-# AC-002-2b: a refresh token alone logs in with no access token
+# A refresh token alone logs in with no access token
 
 
 @pytest.mark.parametrize("device_token", [None, PLANTED_DEVICE_TOKEN], ids=["no-device", "device"])
@@ -175,7 +175,7 @@ def test_both_tokens_log_in_by_token_with_the_access_token_s_authorization(
     )
 
 
-# AC-002-2c and the argument checks: refused before anything changes or is sent
+# The argument checks: refused before anything changes or is sent
 
 
 @pytest.mark.parametrize(
@@ -235,7 +235,7 @@ def test_an_argument_of_the_wrong_type_or_empty_type_raises_naming_it(
     )
 
 
-# AC-002-2d: storing on writes a file another client logs in from; storing off writes none
+# Storing on writes a file another client logs in from; storing off writes none
 
 
 def test_storing_on_writes_the_tokens_and_another_client_logs_in_from_them(
@@ -282,7 +282,7 @@ def test_storing_off_writes_no_file(
     )
 
 
-# AC-003-1c: the token login's write leaves the file 0600
+# The token login's write leaves the file 0600
 
 
 @posix_modes
@@ -307,7 +307,7 @@ def test_the_token_login_s_write_is_0600(
     assert (saved.access_token, saved.refresh_token) == (None, PLANTED_REFRESH_TOKEN)
 
 
-# AC-002-2e: no mfa_code; the signature
+# No mfa_code; the signature
 
 
 def test_the_token_login_takes_no_mfa_code_and_passing_it_sends_nothing(

@@ -1,4 +1,4 @@
-"""AC-001-7: no ``refresh_token()`` path puts a token or the device token in a record or message.
+"""No ``refresh_token()`` path puts a token or the device token in a record or message.
 
 Each path runs inside the leak check, planted with the stored and the renewed tokens and the
 device token, on both clients: renewed, refused, timed out, without a new pair, without a
@@ -129,7 +129,7 @@ def test_taking_a_pair_another_sharer_saved_leaks_nothing(
     session_dir: Path, session_file: Path
 ) -> None:
     # GIVEN two sharers of one file on one clock that doesn't move, so A's renewed pair is
-    # issued at B's start and B takes it, as AC-001-2b's waiting call does
+    # issued at B's start and B takes it, as a call waiting on A's renewal does
     clock = FakeClock()
     support.write_session_file(
         session_file, support.saved_record(issued_at=clock.now(), expires_in=LIFETIME)

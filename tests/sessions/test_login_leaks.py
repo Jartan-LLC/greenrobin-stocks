@@ -1,4 +1,4 @@
-"""AC-001-11: no record and no exception message of a login or a logout holds a credential.
+"""No record and no exception message of a login or a logout holds a credential.
 
 Each path runs inside the leak check on both clients, with the planted password, access and
 refresh tokens, device token and SMS code; the device token is planted by replacing the

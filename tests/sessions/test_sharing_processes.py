@@ -1,14 +1,14 @@
-"""One rotation however a session file is shared by real processes (ST-003, SC-4).
+"""One rotation however a session file is shared by real processes.
 
 Children are started with the ``spawn`` start method, the one Python supports alike on Linux,
-macOS and Windows (NFR-005-1), and run ``cross_process.run_sharer``, a target in an importable
+macOS and Windows, and run ``cross_process.run_sharer``, a target in an importable
 module. One ``TokenEndpoint`` lives in a manager process the test starts; each child's client
 forwards every request to it, so it is the only transport any child has. Children use real
 clocks, because their file-lock waits go through the client's clock. They inherit the
 test's ``HOME`` and ``USERPROFILE``, and the session file is under ``tmp_path``. Barriers,
 joins and the endpoint's hold are bounded, so a deadlock fails the case instead of hanging.
 
-``make test`` runs these cases; CAP-015's macOS and Windows legs run them too.
+``make test`` runs these cases; CI's macOS and Windows legs run them too.
 """
 
 import multiprocessing
@@ -119,7 +119,7 @@ def run_sharers(manager: EndpointManager, session_dir: Path) -> RunSharers:
                 if child.is_alive():
                     child.terminate()
                     child.join()
-        # AC-003-1b: started the portable way, and each exited normally.
+        # Started the portable way, and each exited normally.
         assert all(isinstance(child, SpawnProcess) for child in children)
         assert [child.exitcode for child in children] == [0] * PROCESSES
         return cast("list[SharerResult]", list(results))
@@ -138,7 +138,7 @@ def stored(session_file: Path) -> SessionRecord | None:
     return store.decode(session_file.read_bytes())
 
 
-# AC-003-1, 1b: three processes, old token answered 401, one rotation
+# Three processes, old token answered 401, one rotation
 
 
 def test_spawned_processes_answered_401_rotate_the_shared_session_once(
@@ -164,7 +164,7 @@ def test_spawned_processes_answered_401_rotate_the_shared_session_once(
     assert (record.access_token, record.refresh_token) == rotated_pair(1)
 
 
-# AC-003-5c, processes: concurrent login() on one refused stored session
+# Processes: concurrent login() on one refused stored session
 
 
 def test_spawned_processes_logging_in_on_a_refused_stored_session_rotate_once(
@@ -190,7 +190,7 @@ def test_spawned_processes_logging_in_on_a_refused_stored_session_rotate_once(
     assert counts.unexpected == ()
 
 
-# AC-003-6, processes: loads in the parent see a whole session while children rotate
+# Processes: loads in the parent see a whole session while children rotate
 
 
 def test_loads_see_a_whole_session_while_processes_rotate_it(

@@ -1,9 +1,9 @@
-"""The renewal boundary, read from the sessions slot's source with ``ast``.
+"""The renewal boundary, read from the sessions package's source with ``ast``.
 
-SC-4 rests on one entry point: only ``renewal.py`` builds the refresh grant, the session file
-is saved only by a login's commit and by ``renew``, no request the slot sends calls the
-session hook (``renew`` holds the named lock, which isn't re-entrant), and the slot imports
-no interim module.
+One rotation per shared session file rests on one entry point: only ``renewal.py`` builds the
+refresh grant, the session file is saved only by a login's commit and by ``renew``, no request
+the slot sends calls the session hook (``renew`` holds the named lock, which isn't re-entrant),
+and the slot imports no interim module.
 """
 
 import ast

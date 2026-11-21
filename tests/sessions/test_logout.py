@@ -42,7 +42,7 @@ def session_file(session_dir: Path) -> Path:
 LOGGED_OUT = LoginState(logged_in=False, kind=None, session_file=None)
 
 
-# AC-002-3: logout ends the login and sends nothing
+# Logout ends the login and sends nothing
 
 
 def test_logout_ends_the_login_keeps_the_file_and_sends_nothing(
@@ -67,7 +67,7 @@ def test_logout_ends_the_login_keeps_the_file_and_sends_nothing(
     assert len(http.calls) == sent_before
 
 
-# AC-002-3b: logout is guarded
+# Logout is guarded
 
 
 def test_logout_when_not_logged_in_raises_the_guard_s_exception(
@@ -79,7 +79,7 @@ def test_logout_when_not_logged_in_raises_the_guard_s_exception(
     assert http.calls == []
 
 
-# AC-002-3c: one client's logout leaves another logged in
+# One client's logout leaves another logged in
 
 
 def test_one_client_s_logout_leaves_another_logged_in(

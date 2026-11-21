@@ -105,7 +105,7 @@ def log_in_from_file(
     http.reset()
 
 
-# AC-002-1, 1b: past T + E, or within the margin of it, one refresh then the call
+# Past T + E, or within the margin of it, one refresh then the call
 
 
 @pytest.mark.parametrize(
@@ -136,7 +136,7 @@ def test_a_call_past_or_near_expiry_refreshes_once_then_sends_with_the_new_token
     assert authorizations(http) == [NEW_AUTHORIZATION]
 
 
-# AC-002-1c: before the margin, no refresh
+# Before the margin, no refresh
 
 
 def test_a_call_before_the_margin_sends_no_refresh(
@@ -152,7 +152,7 @@ def test_a_call_before_the_margin_sends_no_refresh(
     assert authorizations(http) == [OLD_AUTHORIZATION]
 
 
-# AC-002-1d: an access token with no expires_in never renews before a request
+# An access token with no expires_in never renews before a request
 
 
 def _log_in_from_3_4_16_file(client: GuardedClient, http: HttpMock, session_file: Path) -> None:
@@ -193,7 +193,7 @@ def test_a_session_without_expires_in_sends_no_refresh_at_any_clock_time(
     assert authorizations(http) == [OLD_AUTHORIZATION] * 3
 
 
-# AC-002-1e: a refresh-only token login refreshes before its first call
+# A refresh-only token login refreshes before its first call
 
 
 def test_a_refresh_only_token_login_refreshes_before_its_first_call(
@@ -211,7 +211,7 @@ def test_a_refresh_only_token_login_refreshes_before_its_first_call(
     assert authorizations(http) == [NEW_AUTHORIZATION]
 
 
-# AC-002-1f: within the new token's lifetime, no second refresh
+# Within the new token's lifetime, no second refresh
 
 
 def test_a_second_call_within_the_renewed_lifetime_sends_no_refresh(
@@ -231,7 +231,7 @@ def test_a_second_call_within_the_renewed_lifetime_sends_no_refresh(
     assert authorizations(http) == [NEW_AUTHORIZATION, NEW_AUTHORIZATION]
 
 
-# AC-002-2: a 401 gives one refresh and one resend with the new token, GET and POST
+# A 401 gives one refresh and one resend with the new token, GET and POST
 
 
 def _post_sample(client: GuardedClient) -> Any:
@@ -267,7 +267,7 @@ def test_a_401_gives_one_refresh_then_one_resend_with_the_new_token(
     assert len(refresh_posts(http.calls)) == 1
 
 
-# AC-002-2b: a second 401 raises the refusal after one refresh and two sends
+# A second 401 raises the refusal after one refresh and two sends
 
 
 def test_a_second_401_raises_the_refusal_after_one_refresh_and_two_sends(
@@ -286,7 +286,7 @@ def test_a_second_401_raises_the_refusal_after_one_refresh_and_two_sends(
     assert len(refresh_posts(http.calls)) == 1
 
 
-# PD-7: a 401 to a request that carried an older token than the current one only resends
+# A 401 to a request that carried an older token than the current one only resends
 
 
 @pytest.mark.parametrize("kind", ["Client", "AsyncClient"])
@@ -330,7 +330,7 @@ def test_a_401_to_an_older_token_than_the_current_one_resends_with_no_refresh(
     assert authorizations(http) == [OLD_AUTHORIZATION, NEW_AUTHORIZATION]
 
 
-# AC-002-4: on AsyncClient, other tasks run while a renewal waits on the token endpoint
+# On AsyncClient, other tasks run while a renewal waits on the token endpoint
 
 
 def test_other_tasks_run_while_an_async_renewal_waits_on_the_token_endpoint(
@@ -373,7 +373,7 @@ def test_other_tasks_run_while_an_async_renewal_waits_on_the_token_endpoint(
     assert order == ["refresh waiting", "other task ran", "refresh answered", "sample"]
 
 
-# AC-002-5: a client not logged in raises the guard's exception and sends no refresh
+# A client not logged in raises the guard's exception and sends no refresh
 
 
 def test_a_client_not_logged_in_raises_the_guard_and_sends_nothing(
@@ -385,7 +385,7 @@ def test_a_client_not_logged_in_raises_the_guard_and_sends_nothing(
     assert http.calls == []
 
 
-# AC-002-5b: of two clients with their own sessions, only the expired one refreshes
+# Of two clients with their own sessions, only the expired one refreshes
 
 
 @pytest.mark.parametrize("kind", ["Client", "AsyncClient"])
@@ -425,7 +425,7 @@ def test_only_the_client_whose_token_expired_sends_a_refresh(
     assert requests_sent(fresh_http) == [SAMPLE_GET]
 
 
-# AC-002-7: renewal adds no public name, method or parameter
+# Renewal adds no public name, method or parameter
 
 
 SLOT_METHODS = {"login", "login_with_tokens", "logout", "get_login_state", "refresh_token"}

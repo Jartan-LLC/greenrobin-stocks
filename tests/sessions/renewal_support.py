@@ -6,7 +6,7 @@ hooked method, ``fetch_sample``. ``bound_clients`` gives the pair built with fix
 settings, for a test module's ``harness_clients`` override, and ``async_guarded_client`` one
 ``AsyncGuardedClient`` on an async handler. Every token is synthetic, made of
 letters, digits and ``-`` (the planted values are ``support``'s); the refresh answers have
-the token answer's shape, which a refresh is assumed to share with a login (ASM-000-1).
+the token answer's shape, which a refresh is assumed to share with a login.
 
 The module holds definitions only: pytest imports it under ``--doctest-modules``, and a
 ``spawn`` child re-imports it.

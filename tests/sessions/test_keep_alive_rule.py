@@ -106,7 +106,7 @@ def test_a_record_without_a_refresh_or_device_token_is_never_due(
     assert not keep_alive_due(record, AGE, ISSUED_AT + 10**9)
 
 
-# BOUNDARY: the rule imports only the stdlib and the slot's state module
+# The rule imports only the stdlib and the slot's state module
 
 
 def test_keepalive_py_imports_only_the_stdlib_and_the_state_module() -> None:

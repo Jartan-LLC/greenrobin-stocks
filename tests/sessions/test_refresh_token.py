@@ -1,4 +1,4 @@
-"""``refresh_token()`` on one client at a time, on both clients (CAP-003 ST-001).
+"""``refresh_token()`` on one client at a time, on both clients.
 
 Each case logs the guarded client in from a session file the test writes (the stored
 session's check is accepted) or from tokens, both of which install the session hook, then
@@ -154,7 +154,7 @@ def assert_only_refresh_grants(http: HttpMock) -> None:
         assert body["grant_type"] == "refresh_token"
 
 
-# AC-001-1: one refresh, None returned, the new pair saved and used
+# One refresh, None returned, the new pair saved and used
 
 
 def test_refresh_token_sends_one_refresh_returns_none_and_saves_the_new_pair(
@@ -219,7 +219,7 @@ def test_another_client_logs_in_from_the_refreshed_pair_with_no_token_request(
     assert state.kind is LoginKind.STORED_SESSION
 
 
-# AC-001-1b, this scope's three cases: expired, inside the margin, no expires_in
+# A stale session, three ways: expired, inside the margin, no expires_in
 
 
 @pytest.mark.parametrize(
@@ -248,7 +248,7 @@ def test_a_stale_session_or_one_of_no_lifetime_is_refreshed_once_and_renewed_no_
     assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
 
 
-# AC-001-1c: storing off, the new pair is used and no file is written
+# Storing off, the new pair is used and no file is written
 
 
 @pytest.mark.parametrize("settings", [{"store_session": False}])
@@ -265,7 +265,7 @@ def test_with_storing_off_refresh_token_uses_the_new_pair_and_writes_no_file(
     assert list(tmp_path.rglob("*")) == []
 
 
-# AC-001-3, 3b, 3c: a refresh refused, lost or without a new pair
+# A refresh refused, lost or without a new pair
 
 
 @pytest.mark.parametrize("status", [400, 401])
@@ -345,7 +345,7 @@ def test_an_answer_without_a_new_pair_raises_full_login_and_saves_nothing(
     assert session(harness_run).record.access_token == PLANTED_ACCESS_TOKEN
 
 
-# AC-001-3d: no refresh token, or no device token: nothing sent
+# No refresh token, or no device token: nothing sent
 
 
 @pytest.mark.parametrize(
@@ -365,7 +365,7 @@ def test_a_session_it_can_t_refresh_raises_full_login_with_nothing_sent(
     assert http.calls == []
 
 
-# AC-001-3e: 429 and 503 raise retry-later, the session kept; a later call renews
+# 429 and 503 raise retry-later, the session kept; a later call renews
 
 
 @pytest.mark.parametrize("status", [429, 503])
@@ -395,13 +395,13 @@ def test_a_refresh_answered_retry_later_keeps_the_session_and_a_later_call_renew
     http.post(TOKEN_URL, json=refresh_answer())
     assert client.refresh_token() is None
 
-    # THEN it renewed as AC-001-1 does
+    # THEN it renewed: the new pair saved and used
     assert requests_sent(http) == [TOKEN_POST, TOKEN_POST]
     assert saved(session_file).access_token == NEW_ACCESS_TOKEN
     assert_sample_carries(client, http, NEW_ACCESS_TOKEN)
 
 
-# AC-001-3f, first half: after the exception, the call raises again and sends nothing
+# After the exception, the call raises again and sends nothing
 
 
 def test_after_full_login_is_raised_refresh_token_raises_again_with_nothing_sent(
@@ -421,7 +421,7 @@ def test_after_full_login_is_raised_refresh_token_raises_again_with_nothing_sent
     assert session_file.read_bytes() == content
 
 
-# AC-001-4 and D-P2: the guard, and a logged-in client with no session
+# The guard, and a logged-in client with no session
 
 
 def test_a_client_not_logged_in_raises_the_guard_s_exception_with_nothing_sent(
@@ -443,7 +443,7 @@ def test_a_client_marked_logged_in_with_no_session_raises_full_login_with_nothin
     assert http.calls == []
 
 
-# AC-001-6: the public surface
+# The public surface
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])

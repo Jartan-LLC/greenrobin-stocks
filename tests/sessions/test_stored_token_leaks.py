@@ -1,4 +1,4 @@
-"""AC-002-4: no record and no exception message of a stored-session or token login holds a token.
+"""No record and no exception message of a stored-session or token login holds a token.
 
 Each path runs inside the leak check on both clients, with the planted access, refresh and
 device tokens; the ``Authorization`` value holds the planted access token, so the check

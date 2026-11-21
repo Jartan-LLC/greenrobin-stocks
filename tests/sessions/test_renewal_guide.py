@@ -1,5 +1,5 @@
 """The authentication guide's renewal sections: refresh at login, renewal during use and sharing
-one session file come after Scope 1's sections, state the margin the code uses, name only what
+one session file come after the login sections, state the margin the code uses, name only what
 exists, and hold no credential.
 """
 
@@ -18,8 +18,8 @@ pytestmark = pytest.mark.unit
 
 PAGE = Path(__file__).parents[2] / "docs" / "authentication.md"
 
-# Scope 1's last section; this scope's sections follow it.
-SCOPE_1_LAST = "Why mfa_code is gone"
+# The login sections' last; the renewal sections follow it.
+LOGIN_LAST = "Why mfa_code is gone"
 SECTIONS = (
     "Refreshing a stored session at login",
     "Renewal during use",
@@ -57,9 +57,9 @@ def page_text() -> str:
 
 
 def sections_text() -> str:
-    """This scope's three sections: from the first to the next heading after the last.
+    """The three renewal sections: from the first to the next heading after the last.
 
-    Later scopes add sections after them, which this text leaves out.
+    The sections after them are left out.
     """
     text = page_text()
     start = text.index(f"\n## {SECTIONS[0]}\n")
@@ -95,13 +95,13 @@ def exists(name: str) -> bool:
     return all(name in public_names(cls) for cls in (Client, AsyncClient))
 
 
-def test_the_three_sections_follow_scope_1s_last_section_in_order():
+def test_the_three_sections_follow_the_login_sections_in_order():
     found = re.findall(r"^## (.+)$", page_text(), re.MULTILINE)
 
-    after = found[found.index(SCOPE_1_LAST) + 1 :]
+    after = found[found.index(LOGIN_LAST) + 1 :]
 
     assert [title for title in after if title in SECTIONS] == list(SECTIONS)
-    assert not set(SECTIONS) & set(found[: found.index(SCOPE_1_LAST)])
+    assert not set(SECTIONS) & set(found[: found.index(LOGIN_LAST)])
 
 
 @pytest.mark.parametrize("term", REQUIRED_TERMS)
@@ -143,7 +143,7 @@ def test_every_code_span_in_the_sections_is_a_checked_name_or_a_value():
     assert not unchecked
 
 
-def test_a_section_a_later_scope_adds_is_not_part_of_the_sections(
+def test_a_section_added_after_them_is_not_part_of_the_sections(
     monkeypatch: pytest.MonkeyPatch,
 ):
     shipped = sections_text()

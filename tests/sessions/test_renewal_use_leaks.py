@@ -1,4 +1,4 @@
-"""AC-002-6: no renewal during use puts a token or the device token in a record or a message.
+"""No renewal during use puts a token or the device token in a record or a message.
 
 Each path runs inside the leak check, planted with the stored and the renewed tokens and the
 device token, on both clients and by both triggers (before the request by the clock, after a

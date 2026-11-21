@@ -1,9 +1,9 @@
-"""One rotation however a session file is shared by ``Client``s on threads (ST-003).
+"""One rotation however a session file is shared by ``Client``s on threads.
 
 Every sharer is a ``GuardedClient`` storing its session in one file under ``tmp_path``, on one
 ``TokenEndpoint`` that rotates the pair and refuses a used refresh token, counting refreshes
 across all of them. Two ``Client``s can only race from two threads, so two clients on two
-threads are the goal's "two clients in one process" (the epic's interpretation). Each case
+threads stand for "two clients in one process". Each case
 holds the first refresh until the other sharers have been answered 401 or entered their
 renewal, so the race is shown, not hoped for; joins are bounded, so a deadlock fails the case.
 """
@@ -38,7 +38,7 @@ pytestmark = pytest.mark.unit
 
 START = FakeClock().now()
 LIFETIME = 3600
-# The threads sharing one client in AC-003-2c, and the calls each sharer makes in AC-003-6.
+# The threads sharing one Client, and the calls each sharer makes while loads are checked.
 THREADS_ON_ONE_CLIENT = 4
 CALLS_PER_SHARER = 5
 
@@ -116,7 +116,7 @@ def run_together(calls: Sequence[Callable[[], object]]) -> list[object]:
     return results
 
 
-# AC-003-2: two Clients on two threads, each expired by its own clock
+# Two Clients on two threads, each expired by its own clock
 
 
 def test_two_clients_on_two_threads_expired_by_clock_rotate_once(
@@ -143,11 +143,11 @@ def test_two_clients_on_two_threads_expired_by_clock_rotate_once(
     assert counts.sample_authorizations == (NEW, NEW)
 
 
-# AC-003-2b: the same two clients, not expired, both answered 401
+# The same two clients, not expired, both answered 401
 
 
 def two_clients_answered_401(make_client: MakeClient, session_file: Path) -> TokenEndpoint:
-    """AC-003-2b's run: two clients' calls answered 401, the refresh held until both were."""
+    """Two clients' calls answered 401, the refresh held until both were."""
     endpoint = TokenEndpoint(hold_for=2)
     write_session(session_file)
     first, second = make_client(endpoint), make_client(endpoint)
@@ -180,7 +180,7 @@ def test_two_threads_sharing_a_file_leak_no_token(
     # GIVEN the planted pair, device token and the pair the refresh rotates to
     planted = (*INITIAL_PAIR, *rotated_pair(1), PLANTED_DEVICE_TOKEN)
 
-    # WHEN AC-003-2b's rotation and adoption run inside the leak check
+    # WHEN the two 401-answered clients' rotation and adoption run inside the leak check
     with leak_check(*planted) as check:
         two_clients_answered_401(make_client, session_file)
 
@@ -188,7 +188,7 @@ def test_two_threads_sharing_a_file_leak_no_token(
     assert any(record.name.endswith("renewal") for record in check.records)
 
 
-# AC-003-2c: several threads on one Client
+# Several threads on one Client
 
 
 def test_several_threads_on_one_expired_client_rotate_once(
@@ -213,7 +213,7 @@ def test_several_threads_on_one_expired_client_rotate_once(
     assert counts.sample_authorizations == (NEW,) * THREADS_ON_ONE_CLIENT
 
 
-# AC-003-5: a stale sharer uses the pair another sharer saved
+# A stale sharer uses the pair another sharer saved
 
 
 @pytest.mark.parametrize("stale_by", ["clock", "401"])
@@ -244,7 +244,7 @@ def test_a_stale_sharer_adopts_the_pair_in_the_file_without_a_refresh(
     assert second._state.headers()["Authorization"] == NEW
 
 
-# AC-003-5b: a client that raised the full-login exception, revived by another's pair
+# A client that raised the full-login exception, revived by another's pair
 
 
 def test_a_client_with_a_dead_pair_uses_the_pair_another_sharer_saved(
@@ -275,7 +275,7 @@ def test_a_client_with_a_dead_pair_uses_the_pair_another_sharer_saved(
     assert after.sample_authorizations[-1] == NEW
 
 
-# AC-003-5c, threads: concurrent login() on one refused stored session
+# Threads: concurrent login() on one refused stored session
 
 
 def test_concurrent_logins_on_a_refused_stored_session_rotate_once(
@@ -306,7 +306,7 @@ def test_concurrent_logins_on_a_refused_stored_session_rotate_once(
     assert endpoint.counts().sample_authorizations == (NEW, NEW)
 
 
-# AC-003-6, threads: every load sees a whole session while sharers rotate
+# Threads: every load sees a whole session while sharers rotate
 
 
 def test_readers_only_ever_load_a_whole_session_while_threads_rotate(

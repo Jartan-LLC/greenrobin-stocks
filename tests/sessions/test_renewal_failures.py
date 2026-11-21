@@ -73,7 +73,7 @@ def harness_clients(session_dir: Path) -> tuple[type[Client], type[AsyncClient]]
 
 @pytest.fixture(autouse=True)
 def _no_prompt(monkeypatch: pytest.MonkeyPatch) -> None:
-    # AC-002-3g: nothing is asked on the terminal.
+    # Nothing is asked on the terminal.
     support.refuse_prompts(monkeypatch)
 
 
@@ -82,7 +82,7 @@ def requests_sent(http: HttpMock) -> list[tuple[str, str]]:
 
 
 def assert_no_login_request(http: HttpMock) -> None:
-    """AC-002-3g: only the call itself and refresh grants were sent: no login or verification."""
+    """Only the call itself and refresh grants were sent: no login or verification."""
     for call in http.calls:
         method, url, body = sent(call)
         assert (method, url) in {SAMPLE_GET, TOKEN_POST}
@@ -121,12 +121,12 @@ def sends_before_the_refresh(trigger: str) -> list[tuple[str, str]]:
 
 
 def assert_full_login_message(error: FullLoginRequiredError) -> None:
-    """AC-002-3h: the fixed message, which holds no token."""
+    """The fixed message, which holds no token."""
     assert str(error) == FULL_LOGIN_MESSAGE
     assert not [value for value in PLANTED if value in str(error)]
 
 
-# AC-002-3, 3b, 3c, 3h: a refresh refused or lost raises the full-login exception
+# A refresh refused or lost raises the full-login exception
 
 
 ANSWERED_FAILURES = [
@@ -173,7 +173,7 @@ def test_a_refresh_refused_or_lost_raises_full_login_required_and_sends_nothing_
         assert (cause.status, cause.body) == (reply["status"], reply["json"])
 
 
-# AC-002-3d: no refresh token, or no device token: nothing sent, the full-login exception
+# No refresh token, or no device token: nothing sent, the full-login exception
 
 
 def _expiring_file_without_a_refresh_token(
@@ -242,7 +242,7 @@ def test_a_session_that_cant_be_refreshed_raises_with_no_refresh_sent(  # noqa: 
     assert excinfo.value.__cause__ is None
 
 
-# AC-002-3e: 429 and 503 raise retry-later, the session kept; the next call renews
+# 429 and 503 raise retry-later, the session kept; the next call renews
 
 
 @TRIGGERS
@@ -286,7 +286,7 @@ def test_a_refresh_answered_retry_later_keeps_the_session_and_the_next_call_rene
     assert http.calls[-1].request.headers["Authorization"] == f"Bearer {NEW_ACCESS_TOKEN}"
 
 
-# AC-002-3f and RQ-2: later calls raise without sending until a login succeeds
+# Later calls raise without sending until a login succeeds
 
 
 @TRIGGERS
@@ -310,7 +310,7 @@ def test_after_the_exception_later_calls_raise_unsent_until_a_login_succeeds(
             logged_out_client.fetch_sample()
         assert_full_login_message(excinfo.value)
 
-    # THEN each raises and sends nothing; the client still reads logged in (RQ-2)
+    # THEN each raises and sends nothing; the client still reads logged in
     assert http.calls == []
     assert logged_out_client.get_login_state().logged_in is True
 

@@ -1,4 +1,4 @@
-"""The keep-alive age on one client at a time, on both clients (CAP-003 ST-002).
+"""The keep-alive age on one client at a time, on both clients.
 
 Each case logs the guarded client in through a ``_sessions`` login (a stored-session login
 from a file the test writes, or ``login_with_tokens``), which installs the session hook, then
@@ -163,7 +163,7 @@ def renew_by_401(client: GuardedClient, http: HttpMock) -> None:
     http.reset()
 
 
-# AC-002-1: past T + A, one refresh before the call, which carries the new token
+# Past T + A, one refresh before the call, which carries the new token
 
 
 def test_a_call_past_the_age_refreshes_once_then_sends_with_the_new_token(
@@ -185,7 +185,7 @@ def test_a_call_past_the_age_refreshes_once_then_sends_with_the_new_token(
     assert authorizations(http) == [NEW_AUTHORIZATION]
 
 
-# AC-002-1b: before T + A, no refresh
+# Before T + A, no refresh
 
 
 def test_a_call_before_the_age_sends_no_refresh(
@@ -201,7 +201,7 @@ def test_a_call_before_the_age_sends_no_refresh(
     assert authorizations(http) == [OLD_AUTHORIZATION]
 
 
-# AC-002-1c: the age restarts at every renewal, whatever made it
+# The age restarts at every renewal, whatever made it
 
 
 def _renewed_by_the_keep_alive(
@@ -277,7 +277,7 @@ def test_a_call_within_the_age_of_any_renewal_sends_no_refresh(
     assert authorizations(http) == [NEW_AUTHORIZATION]
 
 
-# AC-002-1d: older than A and expired, one refresh
+# Older than A and expired, one refresh
 
 
 def test_a_session_both_older_than_the_age_and_expired_refreshes_once(
@@ -294,7 +294,7 @@ def test_a_session_both_older_than_the_age_and_expired_refreshes_once(
     assert authorizations(http) == [NEW_AUTHORIZATION]
 
 
-# AC-002-1e: a session of unknown age gets no keep-alive until a renewal records its age
+# A session of unknown age gets no keep-alive until a renewal records its age
 
 
 def _log_in_from_tokens(client: GuardedClient, http: HttpMock, session_file: Path) -> None:
@@ -326,7 +326,7 @@ def test_a_session_of_unknown_age_is_renewed_by_age_only_after_a_renewal(
     assert authorizations(http) == [OLD_AUTHORIZATION] * 3
     http.reset()
 
-    # AND once a 401 renews it, a call past that renewal + the age renews as AC-002-1
+    # AND once a 401 renews it, a call past that renewal + the age renews, one refresh before it
     renew_by_401(logged_out_client, http)
     harness_run.clock.sleep(DEFAULT_AGE + 1)
     http.post(
@@ -340,7 +340,7 @@ def test_a_session_of_unknown_age_is_renewed_by_age_only_after_a_renewal(
     assert authorizations(http) == [OTHER_AUTHORIZATION]
 
 
-# AC-002-1h: a client the harness marks logged in sends no keep-alive request
+# A client the harness marks logged in sends no keep-alive request
 
 
 @pytest.mark.parametrize("kind", ["Client", "AsyncClient"])
@@ -366,7 +366,7 @@ def test_a_client_the_harness_marks_logged_in_sends_no_keep_alive_request(kind: 
             asyncio.run(http.aclose())
 
 
-# AC-002-1f: a session the keep-alive can't refresh goes out with its access token
+# A session the keep-alive can't refresh goes out with its access token
 
 
 @pytest.mark.parametrize("missing", ["refresh_token", "device_token"])
@@ -424,7 +424,7 @@ def test_renewal_s_expiry_and_401_rules_still_apply_to_a_session_the_keep_alive_
     assert requests_sent(http) == ([] if rule == "expiry" else [SAMPLE_GET])
 
 
-# AC-002-1g: login() sends no refresh because of the age; the next call renews
+# login() sends no refresh because of the age; the next call renews
 
 
 def test_login_sends_no_refresh_for_an_old_stored_session_and_the_next_call_renews(
@@ -444,7 +444,7 @@ def test_login_sends_no_refresh_for_an_old_stored_session_and_the_next_call_rene
     assert requests_sent(http) == [CHECK]
     http.reset()
 
-    # AND the first guarded call renews as AC-002-1
+    # AND the first guarded call renews, one refresh before it
     http.post(TOKEN_URL, json=refresh_answer())
     answer_sample(http)
     assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
@@ -452,7 +452,7 @@ def test_login_sends_no_refresh_for_an_old_stored_session_and_the_next_call_rene
     assert authorizations(http) == [NEW_AUTHORIZATION]
 
 
-# AC-002-2: the default age is 24 hours
+# The default age is 24 hours
 
 
 @pytest.mark.parametrize("keep_alive_age", ["default"])
@@ -481,7 +481,7 @@ def test_with_the_default_a_session_older_than_24_hours_refreshes_and_a_younger_
     assert requests_sent(http) == [TOKEN_POST] * refreshes + [SAMPLE_GET]
 
 
-# AC-002-2b: None turns the keep-alive off; expiry and 401 renewals still apply
+# None turns the keep-alive off; expiry and 401 renewals still apply
 
 
 @pytest.mark.parametrize("keep_alive_age", [None])
@@ -514,7 +514,7 @@ def test_with_the_keep_alive_off_age_never_refreshes_but_expiry_and_401_still_do
     assert authorizations(http) == [OTHER_AUTHORIZATION]
 
 
-# AC-002-2c: refused values raise at construction, naming the setting, with nothing sent
+# Refused values raise at construction, naming the setting, with nothing sent
 
 
 def _build(cls: type[Client] | type[AsyncClient], http: HttpMock, value: object) -> None:
@@ -550,7 +550,7 @@ def test_both_constructors_store_the_validated_age() -> None:
             support.call(client, "close")
 
 
-# AC-002-2d: two clients with different ages, only the one with the shorter age refreshes
+# Two clients with different ages, only the one with the shorter age refreshes
 
 
 @pytest.mark.parametrize("kind", ["Client", "AsyncClient"])
@@ -591,7 +591,7 @@ def test_of_two_clients_only_the_one_with_the_shorter_age_refreshes(
     assert requests_sent(longer_http) == [SAMPLE_GET]
 
 
-# AC-002-3: a keep-alive renewal that can't be made raises the full-login exception
+# A keep-alive renewal that can't be made raises the full-login exception
 
 
 @pytest.mark.parametrize(
@@ -624,7 +624,7 @@ def test_a_keep_alive_renewal_that_fails_raises_full_login_and_sends_nothing_mor
     assert requests_sent(http) == [TOKEN_POST]
 
 
-# AC-002-3b: 429 and 503 raise retry-later, the session and its file unchanged
+# 429 and 503 raise retry-later, the session and its file unchanged
 
 
 @pytest.mark.parametrize("status", [429, 503])
@@ -649,7 +649,7 @@ def test_a_keep_alive_renewal_answered_retry_later_leaves_the_session_and_its_fi
     assert session_file.read_bytes() == file_bytes
 
 
-# keep-st-001 AC-001-1b, keep-alive case: refresh_token() on an old session sends one request
+# refresh_token() on a session older than the age sends one request
 
 
 def test_refresh_token_on_a_session_older_than_the_age_sends_one_refresh_and_no_keep_alive(
@@ -683,7 +683,7 @@ def test_a_token_login_records_no_issue_time(
     assert "issued_at" not in json.loads(session_file.read_text(encoding="utf-8"))
 
 
-# AC-002-6: the same keyword-only parameter and default on both constructors
+# The same keyword-only parameter and default on both constructors
 
 
 def test_both_constructors_take_keep_alive_age_keyword_only_with_one_default() -> None:

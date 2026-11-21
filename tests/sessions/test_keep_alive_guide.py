@@ -1,5 +1,5 @@
 """The authentication guide's section on the keep-alive: it comes after the ``refresh_token()``
-section, says what AC-002-8 asks, states the constructors' default, names only what exists, and
+section, states each required term, states the constructors' default, names only what exists, and
 holds no credential.
 """
 
@@ -61,7 +61,7 @@ def page_text() -> str:
 
 
 def section_text() -> str:
-    """The section, up to the next heading a later scope may add after it."""
+    """The section, up to the next heading after it."""
     text = page_text()
     start = text.index(f"\n## {SECTION}\n")
     end = text.find("\n## ", start + 1)
@@ -179,7 +179,7 @@ def test_every_code_span_and_block_name_in_the_section_is_checked():
     assert named - VALUES - set(NAMES) == set()
 
 
-def test_a_section_a_later_scope_adds_is_not_part_of_this_one(monkeypatch: pytest.MonkeyPatch):
+def test_a_section_added_after_it_is_not_part_of_this_one(monkeypatch: pytest.MonkeyPatch):
     shipped = section_text()
     shipped_page = page_text()
     later = "\n## A later section\n\nIt names `keep_alive`.\n"

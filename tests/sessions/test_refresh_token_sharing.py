@@ -169,7 +169,7 @@ async def close_async(*clients: AsyncGuardedClient) -> None:
         await cast("httpx2.AsyncClient", client._state.http).aclose()
 
 
-# AC-001-2: two Clients on two threads, and two AsyncClients on one loop, rotate once
+# Two Clients on two threads, and two AsyncClients on one loop, rotate once
 
 
 def test_two_clients_on_two_threads_refreshing_at_once_rotate_once(
@@ -233,7 +233,7 @@ def test_two_async_clients_on_one_loop_refreshing_at_once_rotate_once(
     assert counts.sample_authorizations == (FIRST, FIRST)
 
 
-# AC-001-2b: B's call waits while A renews, then takes A's pair and sends nothing
+# B's call waits while A renews, then takes A's pair and sends nothing
 
 
 def test_a_pair_saved_while_the_call_waited_is_taken_with_no_refresh_on_threads(
@@ -300,7 +300,7 @@ def test_a_pair_saved_while_the_call_waited_is_taken_with_no_refresh_on_one_loop
     assert counts.sample_authorizations == (FIRST,)
 
 
-# AC-001-2c: A renewed before B's call started, so B refreshes once from the file's pair
+# A renewed before B's call started, so B refreshes once from the file's pair
 
 
 def test_a_pair_saved_before_the_call_started_is_refreshed_from(
@@ -325,7 +325,7 @@ def test_a_pair_saved_before_the_call_started_is_refreshed_from(
     assert endpoint.counts().sample_authorizations == (SECOND,)
 
 
-# AC-001-3f, second half: a client that raised is renewed from a pair a sharer saved
+# A client that raised is renewed from a pair a sharer saved
 
 
 def test_after_full_login_a_pair_another_sharer_saved_is_refreshed_from(
@@ -343,7 +343,7 @@ def test_after_full_login_a_pair_another_sharer_saved_is_refreshed_from(
     # WHEN B refreshes
     result = support.call(second, "refresh_token")
 
-    # THEN B renewed from A's pair, as AC-001-2c does, and returned None
+    # THEN B refreshed once from A's pair and returned None
     counts = endpoint.counts()
     assert result is None
     assert (counts.refreshes, counts.refused) == (2, 1)
@@ -352,7 +352,7 @@ def test_after_full_login_a_pair_another_sharer_saved_is_refreshed_from(
     assert endpoint.counts().sample_authorizations == (SECOND,)
 
 
-# AC-001-5: the event loop runs other tasks while the call waits
+# The event loop runs other tasks while the call waits
 
 
 def test_other_tasks_run_while_an_async_refresh_waits_on_the_token_endpoint(

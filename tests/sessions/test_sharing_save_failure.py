@@ -84,7 +84,7 @@ def fail_private_writes(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(store, "write_private", refuse)
 
 
-# AC-003-6b: the renewing call carries on with the new pair, the file keeps the old one
+# The renewing call carries on with the new pair, the file keeps the old one
 
 
 def test_a_failed_save_keeps_the_renewing_call_going_and_the_file_whole(
@@ -115,7 +115,7 @@ def test_a_failed_save_keeps_the_renewing_call_going_and_the_file_whole(
     assert "full login" in message
 
 
-# AC-003-6c: the next sharer to find its token stale raises the full-login exception
+# The next sharer to find its token stale raises the full-login exception
 
 
 def test_after_a_failed_save_the_next_sharer_raises_full_login_required(
@@ -123,7 +123,7 @@ def test_after_a_failed_save_the_next_sharer_raises_full_login_required(
     session_file: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # GIVEN AC-003-6b's file: A rotated the pair and couldn't save it
+    # GIVEN a failed save's file: A rotated the pair and couldn't save it
     endpoint, renewing, other = sharers
     endpoint.expire()
     fail_private_writes(monkeypatch)

@@ -132,7 +132,7 @@ def assert_sample_carries(client: GuardedClient, http: HttpMock, access_token: s
     assert http.calls[-1].request.headers["Authorization"] == f"Bearer {access_token}"
 
 
-# AC-001-1, AC-001-1b: one refresh with the baseline's fields; a stored-session login
+# One refresh with the stored tokens and the client's settings; a stored-session login
 
 
 @FILE_FORMATS
@@ -206,7 +206,7 @@ def test_a_refresh_only_file_with_a_device_token_is_refreshed_at_login_with_no_c
     assert_sample_carries(logged_out_client, http, NEW_ACCESS_TOKEN)
 
 
-# AC-001-2: the saved file, its mode, and another client using the new pair
+# The saved file, its mode, and another client using the new pair
 
 
 @pytest.mark.skipif(
@@ -252,7 +252,7 @@ def test_another_client_logs_in_from_the_renewed_pair_with_no_refresh(
     assert support.call(other, "get_login_state").kind is LoginKind.STORED_SESSION
 
 
-# AC-001-2b: storing off, a renewal uses the new pair and writes no file
+# Storing off, a renewal uses the new pair and writes no file
 
 
 @pytest.mark.parametrize(
@@ -282,7 +282,7 @@ def test_with_storing_off_a_renewal_uses_the_new_pair_and_writes_no_file(
     assert renewed.session_file is None
 
 
-# AC-001-3, 3b, 3c: a refresh refused, lost or malformed goes to a full login
+# A refresh refused, lost or malformed goes to a full login
 
 
 REFRESH_FAILURES = pytest.mark.parametrize(
@@ -335,7 +335,7 @@ def test_a_failed_refresh_goes_to_one_full_login_with_the_stored_device_token(
     assert logged_out_client.get_login_state().kind is LoginKind.FULL
 
 
-# AC-001-3d: no device token, no refresh
+# No device token, no refresh
 
 
 @pytest.mark.parametrize(
@@ -362,7 +362,7 @@ def test_a_stored_session_without_a_device_token_goes_to_a_full_login_with_no_re
     assert logged_out_client.get_login_state().kind is LoginKind.FULL
 
 
-# AC-001-3e: 429 and 503 raise retry-later; no full login, the file unchanged
+# 429 and 503 raise retry-later; no full login, the file unchanged
 
 
 @pytest.mark.parametrize("status", [429, 503])
@@ -390,7 +390,7 @@ def test_a_refresh_answered_retry_later_raises_it_with_the_file_unchanged(
     assert state.get(SessionState).current is None
 
 
-# AC-003-5d: the file already holds another pair, so login adopts it with no refresh
+# The file already holds another pair, so login adopts it with no refresh
 
 
 @pytest.mark.parametrize("kind", ["Client", "AsyncClient"])

@@ -1,4 +1,4 @@
-"""AC-002-7: no keep-alive path puts a token or the device token in a record or message.
+"""No keep-alive path puts a token or the device token in a record or message.
 
 Each path runs inside the leak check, planted with the stored, renewed and adopted tokens and
 the device token, on both clients: a keep-alive renewal, a sharer adopting the file's pair, the

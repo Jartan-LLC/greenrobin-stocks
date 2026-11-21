@@ -137,7 +137,7 @@ async def async_clients(
     return clients[0], clients[1]
 
 
-# AC-002-4: two Clients on two threads, and two AsyncClients on one loop, rotate once
+# Two Clients on two threads, and two AsyncClients on one loop, rotate once
 
 
 def test_two_clients_on_two_threads_calling_at_once_on_an_old_pair_rotate_once(
@@ -191,7 +191,7 @@ def test_two_async_clients_on_one_loop_calling_at_once_on_an_old_pair_rotate_onc
     assert file_pair(session_file) == rotated_pair(1)
 
 
-# AC-002-4b: B holds the pair A replaced; the file's pair is younger than B's age: B adopts it
+# B holds the pair A replaced; the file's pair is younger than B's age: B adopts it
 
 
 def test_a_sharer_holding_a_replaced_old_pair_adopts_the_file_s_younger_pair_with_no_refresh(
@@ -212,7 +212,7 @@ def test_a_sharer_holding_a_replaced_old_pair_adopts_the_file_s_younger_pair_wit
     assert counts.sample_authorizations == (FIRST, FIRST)
 
 
-# AC-002-4c: the same, with the file's pair itself older than B's age: one refresh from it
+# The same, with the file's pair itself older than B's age: one refresh from it
 
 
 def test_a_sharer_adopting_a_pair_itself_older_than_its_age_refreshes_once_from_it(
@@ -235,7 +235,7 @@ def test_a_sharer_adopting_a_pair_itself_older_than_its_age_refreshes_once_from_
     assert file_pair(session_file) == rotated_pair(2)
 
 
-# AC-002-5: the event loop runs other tasks while a keep-alive refresh waits
+# The event loop runs other tasks while a keep-alive refresh waits
 
 
 def test_other_tasks_run_while_an_async_keep_alive_refresh_waits_on_the_token_endpoint(

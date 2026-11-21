@@ -1,4 +1,4 @@
-"""AC-001-5: no refresh path puts a token or the device token in a record or a message.
+"""No refresh path puts a token or the device token in a record or a message.
 
 Each path runs inside the leak check, planted with the stored and the renewed tokens and the
 device token, on both clients: the refreshes at ``login``'s refused point (renewed, refused,

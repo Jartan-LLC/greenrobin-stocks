@@ -112,7 +112,7 @@ def stored(session_file: Path) -> dict[str, Any]:
     return json.loads(session_file.read_bytes())
 
 
-# AC-001-1: app approval, polling stops at approval, then the re-login
+# App approval, polling stops at approval, then the re-login
 
 
 def test_a_login_by_app_approval_logs_in_by_full_login_naming_its_file(
@@ -147,7 +147,7 @@ def test_tokens_on_the_first_answer_send_no_verification_request(
     assert logged_out_client.get_login_state().logged_in
 
 
-# AC-001-3: force_sms, the code prompt, the re-login
+# force_sms, the code prompt, the re-login
 
 
 def test_force_sms_asks_for_the_code_and_logs_in(
@@ -166,7 +166,7 @@ def test_force_sms_asks_for_the_code_and_logs_in(
     assert logged_out_client.get_login_state().kind is LoginKind.FULL
 
 
-# AC-001-4: a guarded call carries the login's authorization
+# A guarded call carries the login's authorization
 
 
 def test_a_guarded_call_after_the_login_carries_its_authorization(
@@ -181,7 +181,7 @@ def test_a_guarded_call_after_the_login_carries_its_authorization(
     assert http.calls[-1].request.headers["Authorization"] == f"Bearer {PLANTED_ACCESS_TOKEN}"
 
 
-# AC-001-1e: the re-login waits
+# The re-login waits
 
 
 def test_still_processing_re_logins_wait_3_2_and_4_s(
@@ -244,7 +244,7 @@ def test_another_refusal_of_the_re_login_raises_it(
     assert_logged_out(logged_out_client, http)
 
 
-# AC-001-1f: a verification wait running out
+# A verification wait running out
 
 
 def test_a_verification_timeout_leaves_the_client_logged_out_with_no_file(
@@ -263,7 +263,7 @@ def test_a_verification_timeout_leaves_the_client_logged_out_with_no_file(
     assert_logged_out(logged_out_client, http)
 
 
-# AC-001-5: the AsyncClient's loop runs during the prompts
+# The AsyncClient's loop runs during the prompts
 
 
 def test_the_event_loop_runs_during_the_username_and_password_prompts(
@@ -302,7 +302,7 @@ def test_the_event_loop_runs_during_the_username_and_password_prompts(
     assert token_posts(http)[0]["username"] == USERNAME
 
 
-# AC-001-6: every login request goes through the client's request path
+# Every login request goes through the client's request path
 
 
 def test_every_login_request_carries_the_user_agent_and_a_finite_timeout(
@@ -322,7 +322,7 @@ def test_every_login_request_carries_the_user_agent_and_a_finite_timeout(
         assert all(value is not None and math.isfinite(value) for value in timeouts.values())
 
 
-# AC-001-7 and AC-001-7b: a refusal or a failed request ends the login
+# A refusal or a failed request ends the login
 
 
 def test_a_refused_login_raises_with_status_and_body_and_asks_for_nothing(
@@ -414,7 +414,7 @@ def test_a_token_answer_without_a_needed_field_raises_naming_it(
     assert_logged_out(logged_out_client, http)
 
 
-# AC-001-8 and AC-001-8b: the prompts and the login body
+# The prompts and the login body
 
 
 def test_a_login_without_credentials_asks_for_them_and_sends_them(
@@ -484,7 +484,7 @@ def test_each_login_call_has_its_own_request_id_kept_on_its_re_logins(
     assert ids[0] == ids[1] != ids[2]
 
 
-# AC-001-9: no mfa_code
+# No mfa_code
 
 
 def test_no_login_takes_mfa_code_and_passing_it_sends_nothing(
@@ -502,7 +502,7 @@ def test_no_login_takes_mfa_code_and_passing_it_sends_nothing(
     assert all("mfa_code" not in (sent(call)[2] or {}) for call in http.calls)
 
 
-# AC-001-10: two clients of one kind are independent
+# Two clients of one kind are independent
 
 
 def test_a_login_leaves_another_client_of_its_kind_logged_out(
@@ -525,7 +525,7 @@ def test_a_login_leaves_another_client_of_its_kind_logged_out(
     assert "Authorization" not in other._state.headers()
 
 
-# AC-001-12: the signatures
+# The signatures
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])
@@ -659,7 +659,7 @@ def test_a_file_written_by_a_full_login_is_reused_for_its_device_token(
     assert stored(session_file)["access_token"] == PLANTED_ACCESS_TOKEN
 
 
-# The committed record (PD-8)
+# The committed record
 
 
 def test_the_committed_record_holds_the_clock_s_time_and_the_answer_s_lifetime(

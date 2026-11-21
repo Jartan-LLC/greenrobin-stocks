@@ -119,7 +119,7 @@ def records(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
     return [record for record in caplog.records if record.name == LOGGER]
 
 
-# AC-001-1 (step part): approval stops at the first "validated", then completion
+# Approval stops at the first "validated", then completion
 
 
 def test_approval_stops_polling_at_the_first_validated_answer(
@@ -145,7 +145,7 @@ def test_approval_stops_polling_at_the_first_validated_answer(
     assert harness_run.clock.waits == [5, 15, 15, 15]
 
 
-# AC-001-1b: the approval-success record once, nothing after it about waiting
+# The approval-success record once, nothing after it about waiting
 
 
 def test_approval_success_is_recorded_once_and_no_wait_record_follows(
@@ -167,7 +167,7 @@ def test_approval_success_is_recorded_once_and_no_wait_record_follows(
     assert asks[0].levelno == logging.WARNING
 
 
-# AC-001-1c: no approval within 120 s switches to SMS, which has its own 60 s
+# No approval within 120 s switches to SMS, which has its own 60 s
 
 
 def test_no_approval_in_120_s_sends_the_fallback_and_answers_by_sms(
@@ -216,7 +216,7 @@ def test_a_fallback_without_an_sms_challenge_raises_naming_the_approval_step(
     assert last_call(http) == ("POST", INQUIRIES_URL)
 
 
-# AC-001-1d: completion "pending" then "approved" within 120 s
+# Completion "pending" then "approved" within 120 s
 
 
 def test_completion_pending_then_approved_continues(
@@ -262,7 +262,7 @@ def test_a_validated_challenge_read_goes_straight_to_completion(
     assert last_call(http) == ("POST", INQUIRIES_URL)
 
 
-# AC-001-1f (step part): each wait running out raises naming its step
+# Each wait running out raises naming its step
 
 
 def _challenge_never_comes(http: HttpMock, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -340,7 +340,7 @@ def test_the_challenge_read_and_completion_waits_last_60_s_and_120_s(
     assert harness_run.clock.waits == [5, 15] + [5] * 24
 
 
-# AC-001-3: an SMS challenge: the code is sent, then one continue
+# An SMS challenge: the code is sent, then one continue
 
 
 @pytest.mark.parametrize("challenge_type", ["sms", "email"])
@@ -366,7 +366,7 @@ def test_an_sms_challenge_sends_the_code_then_one_continue(
     ]
 
 
-# AC-001-3b: a rejected code warns and asks again while the 60 s last
+# A rejected code warns and asks again while the 60 s last
 
 
 @pytest.mark.parametrize(
@@ -431,7 +431,7 @@ def test_a_rejected_code_within_60_s_asks_again_after_time_has_passed(
     assert last_call(http) == ("POST", INQUIRIES_URL)
 
 
-# AC-001-5: the AsyncClient's loop runs during the waits and the SMS prompt
+# The AsyncClient's loop runs during the waits and the SMS prompt
 
 
 def test_the_event_loop_runs_during_the_waits(http: HttpMock) -> None:
@@ -507,7 +507,7 @@ def test_the_event_loop_runs_during_the_sms_prompt(
     assert outcome == [True]
 
 
-# AC-001-6 (step part) and AC-001-6b: the request path carries every request
+# The request path carries every request
 
 
 def test_every_request_carries_the_library_user_agent_and_a_finite_timeout(
@@ -571,7 +571,7 @@ def test_the_literal_scan_finds_a_planted_retry_branch(tmp_path: Path) -> None:
     assert len(_retry_literals(sample)) == 2
 
 
-# AC-001-7b (step part): a poll failure propagates as the request path raised it
+# A poll failure propagates as the request path raised it
 
 
 @pytest.mark.parametrize(
@@ -652,7 +652,7 @@ def test_a_workflow_start_without_an_id_raises_naming_the_field(
     assert len(http.calls) == 1
 
 
-# AC-001-11 (step part): no planted value in a record or a message
+# No planted value in a record or a message
 
 
 def test_the_approval_path_leaks_nothing(logged_out_client: Client, http: HttpMock) -> None:

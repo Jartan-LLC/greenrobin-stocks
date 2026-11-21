@@ -92,7 +92,7 @@ def log_in(client: GuardedClient, http: HttpMock) -> None:
     client.login(USERNAME, PLANTED_PASSWORD)
 
 
-# AC-003-1 and AC-003-1b: the file is 0600 after every write
+# The file is 0600 after every write
 
 
 @posix_modes
@@ -124,7 +124,7 @@ def test_an_existing_loose_session_file_is_0600_after_the_write(
     assert json.loads(session_file.read_bytes())["access_token"] == PLANTED_ACCESS_TOKEN
 
 
-# AC-003-2 and AC-003-2b: directories the library creates are 0700, others keep their mode
+# Directories the library creates are 0700, others keep their mode
 
 
 @posix_modes
@@ -157,7 +157,7 @@ def test_an_existing_directory_keeps_its_mode(
     assert mode(session_dir / "robinhood.session.json") == 0o600
 
 
-# AC-003-3 and AC-003-4: the default place; the write happens on every OS
+# The default place; the write happens on every OS
 
 
 @posix_modes
@@ -190,7 +190,7 @@ def test_the_login_writes_the_session_file_on_every_os(
     assert record.access_token == PLANTED_ACCESS_TOKEN
 
 
-# AC-002-1e: storing off deletes an existing file and writes none
+# Storing off deletes an existing file and writes none
 
 
 @pytest.mark.parametrize("settings", [{"store_session": False}])
@@ -253,7 +253,7 @@ def test_an_unusable_file_is_logged_and_replaced_by_the_login_s_write(
     assert record.access_token == PLANTED_ACCESS_TOKEN
 
 
-# RQ-2: a save that fails warns once and leaves the client logged in
+# A save that fails warns once and leaves the client logged in
 
 
 def test_a_failed_save_warns_naming_the_file_and_the_client_stays_logged_in(
