@@ -4,6 +4,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/LICENSE)
 [![Open in Dev Containers](https://img.shields.io/static/v1?label=Dev%20Containers&message=Open&color=blue)](https://vscode.dev/redirect?url=vscode://ms-vscode-remote.remote-containers/cloneInVolume?url=https://github.com/Jartan-LLC/greenrobin-stocks)
 
+<!-- start: included in docs/index.md -->
+
 An unofficial Python client for Robinhood's private API. Log in, read account, market and
 crypto data, and place stock, option and crypto orders.
 
@@ -19,6 +21,8 @@ crypto data, and place stock, option and crypto orders.
 
 greenrobin-stocks began as a fork of [robin_stocks](https://github.com/jmfernandes/robin_stocks)
 3.4.0 by Joshua M. Fernandes (MIT).
+
+<!-- end: included in docs/index.md -->
 
 ## Overview
 
