@@ -532,8 +532,11 @@ closes when they are done.
   one. R-3 doesn't apply to such a call, since its annotation is the stream, not a list. The shape
   still follows the method, not the count: one ticker gives a stream, as several do.
 
-**Applies to:** every public method whose return annotation is an iterator or an asynchronous
-iterable: a class that is a `collections.abc.Iterator` or a `collections.abc.AsyncIterable`.
+**Applies to:** every public method whose return annotation is a class that is a
+`collections.abc.Iterator`, or a `collections.abc.AsyncIterable`. The asynchronous scope is the
+wider one on purpose: an asynchronous iterable that isn't an `AsyncIterator` falls under the rule
+and fails its return-annotation bullet. The synchronous scope stops at `Iterator`, since a `list`
+is iterable too.
 
 **Reason:** a list arrives whole, but updates keep arriving until the caller stops them, so the
 caller iterates a stream that gives each one, typed, as it comes. An open connection holds a
