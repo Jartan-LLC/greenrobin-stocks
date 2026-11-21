@@ -30,13 +30,6 @@ Other documents cover what this page leaves out:
 - which account a call acts on when `account_number` is left out, and the session and login
   settings: the reference entries of those methods and the authentication guide.
 
-% Internal routing, not rendered. Owners of the documents named above: the support contract and
-% deprecation rule CAP-014; the migration guide and API diff report CAP-016; model conversion and
-% numeric input CAP-004 (goal "Must"); the exception base CAP-002 (I-002-003) and the request
-% exceptions CAP-003; account selection CAP-007 (I-007-001); the authentication guide CAP-005.
-% This page is CAP-001's (I-001-001, contract half). A scope that needs a rule changed routes a
-% correction to the epic's owner; the checker then re-runs over every integrated area.
-
 ## Names and visibility
 
 ### N-1 Method names are snake_case
@@ -361,9 +354,6 @@ reaches the caller as an exception.
 
 ## Decisions
 
-% These record the decisions only: the owning scopes apply them as each area moves to Client and
-% AsyncClient (#59, #60 and #27 stay open until then).
-
 ### Public names (#60)
 
 | 3.4.16 name | 4.0.0 | Rule | Reason |
@@ -444,8 +434,3 @@ def order_buy_option_limit(
 | Does 4.0.0 keep `info=`? | No. No method takes `info` | R-4, R-5 | Every record is a model with typed attributes, so one field is an attribute read. `info=` returned untyped values and changed a call's return type by argument |
 | What does a 3.4.16 caller of `info=` do instead? | Read the field from the returned model, or from each model of a returned list with a list comprehension. `.raw` holds the original payload, so `[quote.raw["ask_price"] for quote in rh.get_quotes(symbols)]` gives what 3.4.16 gave for `info="ask_price"` | R-1 | One expression replaces the argument, and the result keeps its type |
 | What does `get_option_market_data(..., info=...)` return over several tickers? | The call takes no `info`. Over several tickers it returns a flat list of market-data models, one list for one ticker as for several; a caller reads the field from each model | R-1, R-3 | One rule fixes the shape for one item and for several, so the list-of-lists shape that #27 found broken goes away |
-
-% Follow-up for the master decomposition's owner (OQ-B-1, AC-003-2c): this page drops `info=`,
-% so CAP-009's description "`info=` filters each ticker's market data" in
-% specs/epics/goal/20261116-193150-epm-1.md no longer holds and needs its owner's correction.
-% CAP-009 applies R-1 and R-3 to get_option_market_data instead.

@@ -116,7 +116,7 @@ def _has_line(message: str, prefix: str) -> bool:
     return any(line.startswith(prefix) for line in message.splitlines())
 
 
-# C-1, C-2: one pair per Checked rule
+# One pair per Checked rule
 
 
 @pytest.mark.parametrize(
@@ -149,7 +149,7 @@ def test_pair_ids_match_rule_table():
     assert set(PAIRS) == set(ids)
 
 
-# C-3: coroutines
+# Coroutines
 
 
 async def get_quote_async(symbol: str, *, extended_hours: bool = False) -> list[int]:
@@ -171,7 +171,7 @@ def test_async_def_fails_naming_rule_and_parameter():
     assert _has_line(message, _rule_line("N-2", "parameter 'symbolName'"))
 
 
-# C-4, C-5, C-12: methods, judged without their receiver
+# Methods, judged without their receiver
 
 
 class Account:
@@ -219,7 +219,7 @@ def test_property_getter_judged_without_receiver():
     assert assert_follows_convention(Account.buying_power.fget) is None
 
 
-# C-6: decorated methods
+# Decorated methods
 
 
 def _logged(func: Callable[..., int]) -> Callable[..., int]:
@@ -242,7 +242,7 @@ def test_wrapped_method_judged_on_wrapped_signature():
         assert "'args'" not in message
 
 
-# C-7: constructors
+# Constructors
 
 
 class Watchlist:
@@ -266,7 +266,7 @@ def test_init_judged_on_parameters_without_name_rule():
         assert all(": name: " not in line for line in message.splitlines())
 
 
-# C-8: several violations
+# Several violations
 
 
 def getQuoteInfo(symbol: str, info: str = "") -> Any:  # noqa: N802
@@ -284,7 +284,7 @@ def test_multi_violation_names_a_rule_and_part():
     )
 
 
-# C-9: objects that aren't functions or methods
+# Objects that aren't functions or methods
 
 
 class _Pricer:
@@ -308,7 +308,7 @@ def test_not_a_function_or_method(obj: object):
         assert_follows_convention(obj)
 
 
-# C-10: annotations that don't resolve
+# Annotations that don't resolve
 
 
 def get_ratings(symbol: "UndefinedType") -> int:  # noqa: F821  # pyright: ignore[reportUndefinedVariable, reportUnknownParameterType]
@@ -330,7 +330,7 @@ def test_unresolvable_annotation_names_its_part(sample: Callable[..., object], l
     assert _has_line(_failure(sample), line)
 
 
-# C-11: an owner the checker can't reach
+# An owner the checker can't reach
 
 
 def _local_class_method() -> object:
