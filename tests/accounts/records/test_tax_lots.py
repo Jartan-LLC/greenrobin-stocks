@@ -69,6 +69,8 @@ REFUSED_ORDER_IDS = [
     pytest.param("a/b", ValueError, id="slash"),
     pytest.param("a?b", ValueError, id="question-mark"),
     pytest.param("a#b", ValueError, id="hash"),
+    pytest.param(".", ValueError, id="dot"),
+    pytest.param("..", ValueError, id="dot-dot"),
     pytest.param(None, TypeError, id="none"),
 ]
 NO_SINGLE_DEFAULT = [
@@ -351,8 +353,7 @@ def test_check_order_id_refuses_without_the_value(value: Any, error: type[Except
         assert value not in message
 
 
-# Review Question 2: the shared rule lets dot segments through, as the stock-order rule does.
-@pytest.mark.parametrize("value", [ORDER_ID, "ABC-123", ".", ".."])
+@pytest.mark.parametrize("value", [ORDER_ID, "ABC-123", "a.b", "..."])
 def test_check_order_id_returns_an_accepted_id_unchanged(value: str):
     assert check_order_id(value) == value
 

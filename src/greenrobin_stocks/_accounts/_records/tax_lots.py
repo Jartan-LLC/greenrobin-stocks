@@ -30,8 +30,10 @@ from greenrobin_stocks._request import paginate
 
 _Lot = TypeVar("_Lot", bound=Model)
 
-# The characters that would move an order id out of its path segment.
+# The characters that would move an order id out of its path segment, and the dot segments
+# httpx2 resolves to a path above it.
 _ORDER_ID_REFUSED = frozenset("/?#")
+_DOT_SEGMENTS = (".", "..")
 
 
 class TaxLot(Model):
@@ -120,8 +122,8 @@ class ClosedTaxLot(Model):
 def check_order_id(value: object) -> str:
     """Check an order id before it goes into a request's path.
 
-    The stock-order reads apply the same rule: a non-empty string holding none of ``/``,
-    ``?`` and ``#``. Neither message holds the value.
+    The id must be a non-empty string holding none of ``/``, ``?`` and ``#``, and neither
+    ``.`` nor ``..``. Neither message holds the value.
 
     Args:
         value: The caller's order id.
@@ -131,19 +133,21 @@ def check_order_id(value: object) -> str:
 
     Raises:
         TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is empty, or holds ``/``, ``?`` or ``#``.
+        ValueError: ``value`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or ``..``.
 
     >>> check_order_id("0f6b4a5e-1c2d-4e3f-8a9b-0c1d2e3f4a5b")
     '0f6b4a5e-1c2d-4e3f-8a9b-0c1d2e3f4a5b'
     >>> check_order_id("a/b")
     Traceback (most recent call last):
     ...
-    ValueError: order_id must be a non-empty string without '/', '?' or '#'
+    ValueError: order_id must be a non-empty string without '/', '?' or '#', and not a dot segment
     """
     if not isinstance(value, str):
         raise TypeError("order_id must be a string")
-    if not value or _ORDER_ID_REFUSED.intersection(value):
-        raise ValueError("order_id must be a non-empty string without '/', '?' or '#'")
+    if not value or _ORDER_ID_REFUSED.intersection(value) or value in _DOT_SEGMENTS:
+        raise ValueError(
+            "order_id must be a non-empty string without '/', '?' or '#', and not a dot segment"
+        )
     return value
 
 

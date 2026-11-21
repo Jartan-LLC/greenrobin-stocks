@@ -375,8 +375,9 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, none or several accounts are
                 marked as the default; no tax-lot request is sent.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty or holds ``/``, ``?`` or ``#``, or
-                ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
+                ``..``, or ``account_number`` isn't ASCII letters and digits only; nothing is
+                sent.
             UnreadableFieldError: A lot holds a value its model can't read.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
@@ -409,8 +410,9 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, none or several accounts are
                 marked as the default; no tax-lot request is sent.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty or holds ``/``, ``?`` or ``#``, or
-                ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
+                ``..``, or ``account_number`` isn't ASCII letters and digits only; nothing is
+                sent.
             UnreadableFieldError: A lot holds a value its model can't read.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
@@ -758,8 +760,9 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, none or several accounts are
                 marked as the default; no tax-lot request is sent.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty or holds ``/``, ``?`` or ``#``, or
-                ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
+                ``..``, or ``account_number`` isn't ASCII letters and digits only; nothing is
+                sent.
             UnreadableFieldError: A lot holds a value its model can't read.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
@@ -792,8 +795,9 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, none or several accounts are
                 marked as the default; no tax-lot request is sent.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty or holds ``/``, ``?`` or ``#``, or
-                ``account_number`` isn't ASCII letters and digits only; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
+                ``..``, or ``account_number`` isn't ASCII letters and digits only; nothing is
+                sent.
             UnreadableFieldError: A lot holds a value its model can't read.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
