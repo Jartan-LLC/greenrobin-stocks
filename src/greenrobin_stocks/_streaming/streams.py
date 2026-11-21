@@ -26,7 +26,7 @@ from greenrobin_stocks._core import (
 from greenrobin_stocks._streaming import protocol
 from greenrobin_stocks._streaming.errors import QuoteStreamEndedError, QuoteStreamTimeoutError
 from greenrobin_stocks._streaming.models import StockQuoteUpdate
-from greenrobin_stocks._streaming.opening import Subscription, closing, sent
+from greenrobin_stocks._streaming.opening import Subscription, closing, try_send
 from greenrobin_stocks._streaming.protocol import Kind
 
 
@@ -88,7 +88,7 @@ def _wait(feed: _Feed) -> Routine[Received]:
     keepalive_due = feed.last_sent + protocol.KEEPALIVE_EVERY
     if keepalive_due <= now < silent_due:
         # A failed send means the connection ended; the next wait raises how.
-        yield from sent(connection, protocol.keepalive_message())
+        yield from try_send(connection, protocol.keepalive_message())
         feed.last_sent = now
         return Quiet.SILENT
     failure: HTTPXWSException

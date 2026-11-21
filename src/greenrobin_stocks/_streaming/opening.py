@@ -147,7 +147,7 @@ def upgrade(state: ClientState) -> Routine[tuple[Connection, str]]:
     )
 
 
-def sent(connection: Connection, message: str) -> Routine[bool]:
+def try_send(connection: Connection, message: str) -> Routine[bool]:
     """Send ``message``; ``False`` if the connection had already ended, so it can't be sent.
 
     A send after Robinhood closed the connection, or after it was lost, fails; the next
@@ -194,7 +194,7 @@ def _handshake(
     )
     for messages, reply in steps:
         for message in messages:
-            if not (yield from sent(connection, message)):
+            if not (yield from try_send(connection, message)):
                 # Waits for the end the failed send met; no message is the one wanted.
                 yield from _await_kind(state, connection, None, deadline, secrets)
         if reply is not None:
