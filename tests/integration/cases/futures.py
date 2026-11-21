@@ -1,10 +1,10 @@
 """Read cases and never-call entries of the futures area (#84).
 
 Contract inputs never come from the account, so these cases run on a login without a
-futures or event-contract account. ``FUTURES_SYMBOL`` is a public contract (``ESZ26``,
-expiring 2026-12-18; after that, the next contract's symbol in the same form): the lookup
-reads it, the listing reads its product's contracts, and the id reads take theirs from the
-listing. No public event-contract id is known in advance (ids come from Robinhood's public
+futures or event-contract account. The futures symbol is the front quarterly E-mini S&P 500
+contract on the day the case runs (``ESZ26`` until a week before 2026-12-18, then
+``ESH27``), so no case reads an expired contract: the lookup reads it, the listing reads its
+product's contracts, and the id reads take theirs from the listing. No public event-contract id is known in advance (ids come from Robinhood's public
 prediction-markets page when it is read), so ``EVENT_CONTRACT_IDS`` is empty: the batched
 case then reads ``[]`` with nothing sent, and the single case reports
 ``skipped: nothing to read`` through it.
@@ -13,16 +13,45 @@ The account reads take no input. On a login without the product they report ``No
 count of 0, the answer the read-only capture showed.
 """
 
+import datetime
 from typing import TypeVar, cast
 
 from greenrobin_stocks._futures._reads.event_contract_models import EventContractQuote
 from greenrobin_stocks._futures._reads.futures_models import FuturesContract
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
 
-FUTURES_SYMBOL = "ESZ26"
 EVENT_CONTRACT_IDS: tuple[str, ...] = ()
 
+# The quarterly contract months, by their futures month codes.
+_QUARTERS = {3: "H", 6: "M", 9: "U", 12: "Z"}
+# The cases move to the next contract this long before expiry, never reading one about to expire.
+_ROLL = datetime.timedelta(days=7)
+_FRIDAY = 4
+_THIRD_WEEK = datetime.timedelta(days=14)
+
 _M = TypeVar("_M")
+
+
+def _today() -> datetime.date:
+    # The local date, as date.today() gives it, from a timezone-aware clock reading.
+    return datetime.datetime.now(datetime.UTC).astimezone().date()
+
+
+def _third_friday(year: int, month: int) -> datetime.date:
+    first = datetime.date(year, month, 1)
+    return first + datetime.timedelta(days=(_FRIDAY - first.weekday()) % 7) + _THIRD_WEEK
+
+
+def futures_symbol(today: datetime.date) -> str:
+    """Return the front quarterly E-mini S&P 500 contract's symbol on ``today``, as ``ESZ26``.
+
+    A quarterly contract expires on the third Friday of its month; the front one is the first
+    that expires more than a week after ``today``.
+    """
+    year, month = today.year, today.month
+    while month not in _QUARTERS or _third_friday(year, month) - today <= _ROLL:
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return f"ES{_QUARTERS[month]}{year % 100:02d}"
 
 
 def _first(value: object, model: type[_M]) -> _M:
@@ -61,8 +90,13 @@ def _event_contract_quote_by_id(ctx: CaseContext) -> object:
 
 
 CASES = (
-    ReadCase("get_futures_contract", lambda ctx: ctx.client.get_futures_contract(FUTURES_SYMBOL)),
-    ReadCase("get_futures_quote", lambda ctx: ctx.client.get_futures_quote(FUTURES_SYMBOL)),
+    ReadCase(
+        "get_futures_contract",
+        lambda ctx: ctx.client.get_futures_contract(futures_symbol(_today())),
+    ),
+    ReadCase(
+        "get_futures_quote", lambda ctx: ctx.client.get_futures_quote(futures_symbol(_today()))
+    ),
     ReadCase("get_futures_contract_by_id", _contract_by_id, source="get_futures_contract"),
     ReadCase("get_futures_contracts", _contracts, source="get_futures_contract"),
     ReadCase("get_futures_quote_by_id", _quote_by_id, source="get_futures_contracts"),

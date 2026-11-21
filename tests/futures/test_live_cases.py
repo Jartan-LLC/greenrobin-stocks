@@ -6,6 +6,7 @@ from synthetic payloads, so every expected argument below is a value planted her
 assertions name this module's cases only.
 """
 
+import datetime
 from pathlib import Path
 from typing import Any
 from unittest.mock import call, create_autospec
@@ -70,10 +71,11 @@ def _case_id(case: ReadCase) -> str:
 
 @pytest.mark.parametrize("case", OWN_CASES, ids=_case_id)
 def test_case_calls_exactly_its_method_once_with_the_planned_arguments(
-    case: ReadCase, tmp_path: Path
+    case: ReadCase, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # GIVEN the case's planned source value and a recording stand-in
+    # GIVEN the case's planned source value, a recording stand-in and a day ESZ26 is front
     source_value, expected = EXPECTED[case.method]
+    monkeypatch.setattr(futures, "_today", lambda: datetime.date(2026, 11, 21))
     stand_in = create_autospec(Client, instance=True)
 
     # WHEN
@@ -82,6 +84,26 @@ def test_case_calls_exactly_its_method_once_with_the_planned_arguments(
     # THEN one call, to its own method, with the planned arguments
     assert stand_in.method_calls == [expected]
     assert value is getattr(stand_in, case.method).return_value
+
+
+# 2026-12-18, 2027-03-19 and 2027-06-18 are the third Fridays of their quarterly months.
+@pytest.mark.parametrize(
+    ("today", "symbol"),
+    [
+        (datetime.date(2026, 11, 21), "ESZ26"),
+        (datetime.date(2026, 12, 10), "ESZ26"),
+        (datetime.date(2026, 12, 11), "ESH27"),
+        (datetime.date(2026, 12, 19), "ESH27"),
+        (datetime.date(2027, 3, 12), "ESM27"),
+        (datetime.date(2027, 4, 1), "ESM27"),
+        (datetime.date(2027, 9, 30), "ESZ27"),
+    ],
+    ids=str,
+)
+def test_the_futures_symbol_is_the_front_quarterly_contract_a_week_before_expiry(
+    today: datetime.date, symbol: str
+) -> None:
+    assert futures.futures_symbol(today) == symbol
 
 
 @pytest.mark.parametrize("case", OWN_CASES, ids=_case_id)
