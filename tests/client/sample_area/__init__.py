@@ -2,7 +2,7 @@
 
 It has the five slot names and contributes one method for both clients, one guarded
 method, a model, an exception and an export. ``tests.client.sample_package`` composes it,
-with the fifteen shipped slots' checks, into test-side clients and a test-side package.
+with the shipped slots' checks, into test-side clients and a test-side package.
 """
 
 from greenrobin_stocks._core import (

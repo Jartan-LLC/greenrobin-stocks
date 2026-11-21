@@ -1,4 +1,4 @@
-"""The contribution seam: fifteen slots composed into the clients and the package root.
+"""The contribution seam: the slots composed into the clients and the package root.
 
 The sample slot (``tests.client.sample_area``), composed into ``tests.client.sample_package``,
 contributes the way an area does. Its requests reach caller-built ``MockTransport``s; no

@@ -24,7 +24,7 @@ _P = ParamSpec("_P")
 _R = TypeVar("_R")
 
 
-# The interim session keeps 3.4.16's meaning where httpx2's differs (D-7): the pairs a
+# The interim session keeps 3.4.16's meaning where httpx2's differs: the pairs a
 # payload sends, the URL's own query, and which statuses are errors.
 
 
