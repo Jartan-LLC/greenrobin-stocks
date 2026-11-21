@@ -67,11 +67,17 @@ def keyword(name: str, default: object) -> tuple[str, inspect._ParameterKind, ob
 
 AMOUNT_IN = keyword("amount_in", "quantity")
 TIME_IN_FORCE = keyword("time_in_force", "gtc")
+CLIENT_ORDER_ID = ("client_order_id", KEYWORD, None, str | None)
 
 # The signatures: each parameter after self, and the return annotation.
 PLACEMENTS: dict[str, tuple[list[tuple[str, inspect._ParameterKind, object, object]], object]] = {
     "order_crypto_api_market": (
-        [positional("symbol", str), positional("quantity", NUMBER), positional("side", str)],
+        [
+            positional("symbol", str),
+            positional("quantity", NUMBER),
+            positional("side", str),
+            CLIENT_ORDER_ID,
+        ],
         CryptoApiOrder,
     ),
     "order_crypto_api_limit": (
@@ -81,6 +87,7 @@ PLACEMENTS: dict[str, tuple[list[tuple[str, inspect._ParameterKind, object, obje
             positional("side", str),
             positional("limit_price", NUMBER),
             AMOUNT_IN,
+            CLIENT_ORDER_ID,
         ],
         CryptoApiOrder,
     ),
@@ -92,6 +99,7 @@ PLACEMENTS: dict[str, tuple[list[tuple[str, inspect._ParameterKind, object, obje
             positional("stop_price", NUMBER),
             AMOUNT_IN,
             TIME_IN_FORCE,
+            CLIENT_ORDER_ID,
         ],
         CryptoApiOrder,
     ),
@@ -104,6 +112,7 @@ PLACEMENTS: dict[str, tuple[list[tuple[str, inspect._ParameterKind, object, obje
             positional("stop_price", NUMBER),
             AMOUNT_IN,
             TIME_IN_FORCE,
+            CLIENT_ORDER_ID,
         ],
         CryptoApiOrder,
     ),

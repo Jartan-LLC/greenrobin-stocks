@@ -58,8 +58,10 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
 
     An interrupted placement raises none of these, and so carries no id: a cancelled task, a
     timeout around an ``AsyncClient`` call (``asyncio.timeout``, ``asyncio.wait_for``) or
-    ``KeyboardInterrupt`` propagates as it is, and the POST may already have gone out. Before
-    placing the order again, note the time before each placement, then read
+    ``KeyboardInterrupt`` propagates as it is, and the POST may already have gone out. To know
+    the id then, give the placement your own ``client_order_id`` and keep it: before placing
+    the order again, look for it among the orders ``get_all_crypto_api_orders()`` returns.
+    Without one, note the time before each placement, then read
     ``get_all_crypto_api_orders(created_at_start=...)`` from that time and look for an order
     with the same symbol, side and amount.
 

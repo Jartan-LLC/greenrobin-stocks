@@ -14,6 +14,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, CryptoApiOrder
+from greenrobin_stocks._crypto_trading_api import order_calls
 from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import build_keyed_client, finish
@@ -187,6 +188,41 @@ def test_a_dollar_amount_is_sent_as_given_and_no_quantity_is_computed(
     (config,) = [value for key, value in body.items() if key.endswith("_order_config")]
     assert config["quote_amount"] == "12.340000"
     assert "asset_quantity" not in config
+
+
+# A client order id the caller gives is sent as given, and none is made
+
+GIVEN_ID = "cccccccc-0000-4000-8000-000000000001"
+GIVEN: list[Place] = [
+    lambda c: c.order_crypto_api_market(SYMBOL, "100", "buy", client_order_id=GIVEN_ID),
+    lambda c: c.order_crypto_api_limit(SYMBOL, "100", "buy", "0.123400", client_order_id=GIVEN_ID),
+    lambda c: c.order_crypto_api_stop_loss(
+        SYMBOL, "100", "buy", "0.120000", client_order_id=GIVEN_ID
+    ),
+    lambda c: c.order_crypto_api_stop_limit(
+        SYMBOL, "100", "buy", "0.123400", "0.120000", client_order_id=GIVEN_ID
+    ),
+]
+
+
+def no_fresh_id() -> str:
+    pytest.fail("a fresh client order id was made though the caller gave one")
+
+
+@pytest.mark.parametrize("place", GIVEN, ids=["market", "limit", "stop_loss", "stop_limit"])
+def test_a_given_client_order_id_is_sent_as_given_and_none_is_made(
+    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch, place: Place
+):
+    monkeypatch.setattr(order_calls, "new_client_order_id", no_fresh_id)
+    serve_pair(http)
+    http.post(ORDERS_URL, status=201, json=order(client_order_id=GIVEN_ID))
+
+    placed = place(keyed(client))
+
+    post = http.calls[-1].request
+    assert json.loads(post.content)["client_order_id"] == GIVEN_ID
+    assert [call.request.method for call in http.calls] == ["GET", "POST"]
+    assert placed.client_order_id == GIVEN_ID
 
 
 # A fresh client order id per placement, echoed on the order returned

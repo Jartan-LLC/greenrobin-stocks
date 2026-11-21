@@ -4,8 +4,8 @@ Every call uses the v1 endpoints, signed through ``signed``, and none falls back
 private crypto endpoints or the session's request path. A placement checks its input in
 two stages before its POST: first everything that needs no data, before any request; then,
 after the pair's read, each value against the pair's increment, exactly, never
-rounding. The POST carries a fresh client order id and goes out once; every failure after it
-carries that id (``order_errors``).
+rounding. The POST carries the caller's client order id, or a fresh one, and goes out once;
+every failure after it carries that id (``order_errors``).
 
 The order list reads every page, with the filters given, or raises; the open orders are the
 unfiltered list's orders in every state but the three ended ones. A cancel is one POST, whose
@@ -79,6 +79,24 @@ def new_client_order_id() -> str:
     return str(uuid.uuid4())
 
 
+def _checked_client_order_id(value: object) -> str | None:
+    """Return the caller's client order id unchanged, or ``None`` when none is given.
+
+    Raises:
+        TypeError: ``value`` is neither ``None`` nor a ``str``.
+        ValueError: ``value`` is empty.
+    """
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        msg = f"client_order_id must be a str or None, not {type(value).__name__}"
+        raise TypeError(msg)
+    if not value:
+        msg = "client_order_id must not be empty"
+        raise ValueError(msg)
+    return value
+
+
 def _check_increment(
     pair: CryptoApiTradingPair, symbol: str, name: str, value: Decimal, field: str
 ) -> None:
@@ -132,11 +150,13 @@ def _place(  # noqa: PLR0913 -- one argument per part of the order, in the metho
     prices: Sequence[tuple[str, object]] = (),
     amount_in: object = _NOT_TAKEN,
     time_in_force: object = _NOT_TAKEN,
+    client_order_id: object = None,
 ) -> Routine[CryptoApiOrder]:
     """Check, then place, one official-API order of ``order_type``.
 
     ``amount`` and each of ``prices`` pair an argument's name with its value. A kind without
     an amount form or a time in force leaves it out: an asset quantity, and no time in force.
+    ``client_order_id`` is the caller's, or ``None`` for a fresh one.
     """
     checked_symbol = normalize_symbol(symbol)
     amount_name, amount_value = amount
@@ -149,6 +169,7 @@ def _place(  # noqa: PLR0913 -- one argument per part of the order, in the metho
         if time_in_force is _NOT_TAKEN
         else choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
     )
+    given_client_order_id = _checked_client_order_id(client_order_id)
 
     pair = yield from _read_pair(state, checked_symbol)
     by_quantity = form == "quantity"
@@ -168,21 +189,25 @@ def _place(  # noqa: PLR0913 -- one argument per part of the order, in the metho
     config |= {name: plain_decimal(value) for name, value in checked_prices}
     if checked_time_in_force is not None:
         config["time_in_force"] = checked_time_in_force
-    client_order_id = new_client_order_id()
+    sent_client_order_id = (
+        new_client_order_id() if given_client_order_id is None else given_client_order_id
+    )
     body: dict[str, JSONValue] = {
         "symbol": checked_symbol,
-        "client_order_id": client_order_id,
+        "client_order_id": sent_client_order_id,
         "side": checked_side,
         "type": order_type,
         f"{order_type}_order_config": config,
     }
-    return (yield from _send(state, body, client_order_id))
+    return (yield from _send(state, body, sent_client_order_id))
 
 
 def _market(
-    state: ClientState, symbol: object, quantity: object, side: object
+    state: ClientState, symbol: object, quantity: object, side: object, *, client_order_id: object
 ) -> Routine[CryptoApiOrder]:
-    return _place(state, "market", symbol, ("quantity", quantity), side)
+    return _place(
+        state, "market", symbol, ("quantity", quantity), side, client_order_id=client_order_id
+    )
 
 
 def _limit(  # noqa: PLR0913 -- the method's arguments, passed on
@@ -193,6 +218,7 @@ def _limit(  # noqa: PLR0913 -- the method's arguments, passed on
     *,
     limit_price: object,
     amount_in: object,
+    client_order_id: object,
 ) -> Routine[CryptoApiOrder]:
     return _place(
         state,
@@ -202,6 +228,7 @@ def _limit(  # noqa: PLR0913 -- the method's arguments, passed on
         side,
         prices=[("limit_price", limit_price)],
         amount_in=amount_in,
+        client_order_id=client_order_id,
     )
 
 
@@ -214,6 +241,7 @@ def _stop_loss(  # noqa: PLR0913 -- the method's arguments, passed on
     stop_price: object,
     amount_in: object,
     time_in_force: object,
+    client_order_id: object,
 ) -> Routine[CryptoApiOrder]:
     return _place(
         state,
@@ -224,6 +252,7 @@ def _stop_loss(  # noqa: PLR0913 -- the method's arguments, passed on
         prices=[("stop_price", stop_price)],
         amount_in=amount_in,
         time_in_force=time_in_force,
+        client_order_id=client_order_id,
     )
 
 
@@ -237,6 +266,7 @@ def _stop_limit(  # noqa: PLR0913 -- the method's arguments, passed on
     stop_price: object,
     amount_in: object,
     time_in_force: object,
+    client_order_id: object,
 ) -> Routine[CryptoApiOrder]:
     return _place(
         state,
@@ -247,6 +277,7 @@ def _stop_limit(  # noqa: PLR0913 -- the method's arguments, passed on
         prices=[("limit_price", limit_price), ("stop_price", stop_price)],
         amount_in=amount_in,
         time_in_force=time_in_force,
+        client_order_id=client_order_id,
     )
 
 
@@ -404,33 +435,44 @@ class SyncMethods(SyncCore):
     """The official Crypto Trading API order methods on ``Client``."""
 
     def order_crypto_api_market(
-        self, symbol: str, quantity: Decimal | str | int, side: str
+        self,
+        symbol: str,
+        quantity: Decimal | str | int,
+        side: str,
+        *,
+        client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a market order for a quantity of a crypto pair through the official API.
 
         Two requests are sent, in this order: the read of the pair, for its increments, then one
         POST of the order. The order is sent once and never again: after a failure, look for the
-        exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before placing the order
-        again. An interrupted call raises no such exception: ``CryptoApiOrderSentError`` says what
-        to check then. Every value is sent as given, or refused, and never rounded: ``quantity``
-        must be a whole multiple of the pair's ``asset_increment``.
+        exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before placing the
+        order again. An interrupted call raises no such exception: to know the id whatever
+        interrupts the call, give your own ``client_order_id``, keep it and look for it the same
+        way; ``CryptoApiOrderSentError`` says what to check without one. Every value is sent as
+        given, or refused, and never rounded: ``quantity`` must be a whole multiple of the
+        pair's ``asset_increment``.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
             quantity: The quantity of the asset, greater than zero, as a ``Decimal``, a
                 ``str`` or an ``int``.
             side: ``"buy"`` or ``"sell"``.
+            client_order_id: The order's client order id, a non-empty ``str``, sent as given;
+                ``None``, the default, sends a fresh UUID4.
 
         Returns:
             The order Robinhood placed, with the client order id it carried.
 
         Raises:
-            TypeError: ``symbol`` or ``side`` isn't a ``str``, or ``quantity`` is a
-                ``bool``, a ``float`` or another type; nothing is sent.
+            TypeError: ``symbol`` or ``side`` isn't a ``str``, ``quantity`` is a ``bool``, a
+                ``float`` or another type, or ``client_order_id`` is neither a ``str`` nor
+                ``None``; nothing is sent.
             ValueError: ``symbol`` is empty after trimming, ``quantity`` isn't a finite
-                decimal number greater than zero, or ``side`` is neither ``"buy"`` nor
-                ``"sell"``, and nothing is sent; or ``quantity`` isn't a whole multiple of
-                the pair's ``asset_increment``, and only the pair was read.
+                decimal number greater than zero, ``side`` is neither ``"buy"`` nor
+                ``"sell"``, or ``client_order_id`` is empty, and nothing is sent; or
+                ``quantity`` isn't a whole multiple of the pair's ``asset_increment``, and
+                only the pair was read.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
             CryptoApiPairUnusableError: The pair's ``asset_increment`` is absent, zero or
                 negative; no order is sent.
@@ -442,9 +484,11 @@ class SyncMethods(SyncCore):
                 be reached. It is also that failure's kind, such as
                 ``RequestTimeoutError``, and carries the ``client_order_id`` sent.
         """
-        return self._run(_market(self._state, symbol, quantity, side))
+        return self._run(
+            _market(self._state, symbol, quantity, side, client_order_id=client_order_id)
+        )
 
-    def order_crypto_api_limit(
+    def order_crypto_api_limit(  # noqa: PLR0913 -- the convention's argument order fixes them
         self,
         symbol: str,
         quantity_or_price: Decimal | str | int,
@@ -452,17 +496,19 @@ class SyncMethods(SyncCore):
         limit_price: Decimal | str | int,
         *,
         amount_in: str = "quantity",
+        client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a limit order for a crypto pair, by quantity or dollar amount, through the official API.
 
         Two requests are sent, in this order: the read of the pair, for its increments, then one
         POST of the order. The order is sent once and never again: after a failure, look for the
-        exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before placing the order
-        again. An interrupted call raises no such exception: ``CryptoApiOrderSentError`` says what
-        to check then. Every value is sent as given, or refused, and never rounded: a quantity must
-        be a whole multiple of the pair's ``asset_increment``, and a dollar amount and
-        ``limit_price`` of its ``quote_increment``. The v1 endpoint this sends to takes no time in
-        force on a limit order.
+        exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before placing the
+        order again. An interrupted call raises no such exception: to know the id whatever
+        interrupts the call, give your own ``client_order_id``, keep it and look for it the same
+        way; ``CryptoApiOrderSentError`` says what to check without one. Every value is sent as
+        given, or refused, and never rounded: a quantity must be a whole multiple of the pair's
+        ``asset_increment``, and a dollar amount and ``limit_price`` of its ``quote_increment``.
+        The v1 endpoint this sends to takes no time in force on a limit order.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
@@ -473,16 +519,18 @@ class SyncMethods(SyncCore):
             limit_price: The limit price, greater than zero, as a ``Decimal``, a ``str`` or
                 an ``int``.
             amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
+            client_order_id: The order's client order id, a non-empty ``str``, sent as given;
+                ``None``, the default, sends a fresh UUID4.
 
         Returns:
             The order Robinhood placed, with the client order id it carried.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming, a number isn't a finite decimal
-                number greater than zero, or ``side`` or ``amount_in`` isn't one of its
-                values, and nothing is sent; or a number isn't a whole multiple of the
-                pair's increment for it, and only the pair was read.
+            ValueError: ``symbol`` is empty after trimming, ``client_order_id`` is empty, a
+                number isn't a finite decimal number greater than zero, or ``side`` or
+                ``amount_in`` isn't one of its values, and nothing is sent; or a number isn't
+                a whole multiple of the pair's increment for it, and only the pair was read.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
             CryptoApiPairUnusableError: An increment the order needs is absent, zero or
                 negative; no order is sent.
@@ -500,6 +548,7 @@ class SyncMethods(SyncCore):
                 side,
                 limit_price=limit_price,
                 amount_in=amount_in,
+                client_order_id=client_order_id,
             )
         )
 
@@ -512,16 +561,18 @@ class SyncMethods(SyncCore):
         *,
         amount_in: str = "quantity",
         time_in_force: str = "gtc",
+        client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a stop-loss order for a crypto pair, by quantity or dollar amount, through the official API.
 
         Two requests are sent, in this order: the read of the pair, for its increments, then one
         POST of the order. The order is sent once and never again: after a failure, look for the
-        exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before placing the order
-        again. An interrupted call raises no such exception: ``CryptoApiOrderSentError`` says what
-        to check then. Every value is sent as given, or refused, and never rounded: a quantity must
-        be a whole multiple of the pair's ``asset_increment``, and a dollar amount and
-        ``stop_price`` of its ``quote_increment``.
+        exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before placing the
+        order again. An interrupted call raises no such exception: to know the id whatever
+        interrupts the call, give your own ``client_order_id``, keep it and look for it the same
+        way; ``CryptoApiOrderSentError`` says what to check without one. Every value is sent as
+        given, or refused, and never rounded: a quantity must be a whole multiple of the pair's
+        ``asset_increment``, and a dollar amount and ``stop_price`` of its ``quote_increment``.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
@@ -533,16 +584,19 @@ class SyncMethods(SyncCore):
                 ``int``.
             amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``.
+            client_order_id: The order's client order id, a non-empty ``str``, sent as given;
+                ``None``, the default, sends a fresh UUID4.
 
         Returns:
             The order Robinhood placed, with the client order id it carried.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming, a number isn't a finite decimal
-                number greater than zero, or ``side``, ``amount_in`` or ``time_in_force``
-                isn't one of its values, and nothing is sent; or a number isn't a whole
-                multiple of the pair's increment for it, and only the pair was read.
+            ValueError: ``symbol`` is empty after trimming, ``client_order_id`` is empty, a
+                number isn't a finite decimal number greater than zero, or ``side``,
+                ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
+                sent; or a number isn't a whole multiple of the pair's increment for it, and
+                only the pair was read.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
             CryptoApiPairUnusableError: An increment the order needs is absent, zero or
                 negative; no order is sent.
@@ -561,6 +615,7 @@ class SyncMethods(SyncCore):
                 stop_price=stop_price,
                 amount_in=amount_in,
                 time_in_force=time_in_force,
+                client_order_id=client_order_id,
             )
         )
 
@@ -574,16 +629,19 @@ class SyncMethods(SyncCore):
         *,
         amount_in: str = "quantity",
         time_in_force: str = "gtc",
+        client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a stop-limit order for a crypto pair, by quantity or dollar amount, through the official API.
 
         Two requests are sent, in this order: the read of the pair, for its increments, then one
         POST of the order. The order is sent once and never again: after a failure, look for the
-        exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before placing the order
-        again. An interrupted call raises no such exception: ``CryptoApiOrderSentError`` says what
-        to check then. Every value is sent as given, or refused, and never rounded: a quantity must
-        be a whole multiple of the pair's ``asset_increment``, and a dollar amount, ``limit_price``
-        and ``stop_price`` of its ``quote_increment``.
+        exception's ``client_order_id`` in ``get_all_crypto_api_orders()`` before placing the
+        order again. An interrupted call raises no such exception: to know the id whatever
+        interrupts the call, give your own ``client_order_id``, keep it and look for it the same
+        way; ``CryptoApiOrderSentError`` says what to check without one. Every value is sent as
+        given, or refused, and never rounded: a quantity must be a whole multiple of the pair's
+        ``asset_increment``, and a dollar amount, ``limit_price`` and ``stop_price`` of its
+        ``quote_increment``.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
@@ -597,16 +655,19 @@ class SyncMethods(SyncCore):
                 ``int``.
             amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``.
+            client_order_id: The order's client order id, a non-empty ``str``, sent as given;
+                ``None``, the default, sends a fresh UUID4.
 
         Returns:
             The order Robinhood placed, with the client order id it carried.
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming, a number isn't a finite decimal
-                number greater than zero, or ``side``, ``amount_in`` or ``time_in_force``
-                isn't one of its values, and nothing is sent; or a number isn't a whole
-                multiple of the pair's increment for it, and only the pair was read.
+            ValueError: ``symbol`` is empty after trimming, ``client_order_id`` is empty, a
+                number isn't a finite decimal number greater than zero, or ``side``,
+                ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
+                sent; or a number isn't a whole multiple of the pair's increment for it, and
+                only the pair was read.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
             CryptoApiPairUnusableError: An increment the order needs is absent, zero or
                 negative; no order is sent.
@@ -626,6 +687,7 @@ class SyncMethods(SyncCore):
                 stop_price=stop_price,
                 amount_in=amount_in,
                 time_in_force=time_in_force,
+                client_order_id=client_order_id,
             )
         )
 
@@ -807,7 +869,12 @@ class AsyncMethods(AsyncCore):
     """The official Crypto Trading API order methods on ``AsyncClient``, as coroutines."""
 
     async def order_crypto_api_market(
-        self, symbol: str, quantity: Decimal | str | int, side: str
+        self,
+        symbol: str,
+        quantity: Decimal | str | int,
+        side: str,
+        *,
+        client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a market order through the official API, as ``Client``'s does.
 
@@ -815,13 +882,16 @@ class AsyncMethods(AsyncCore):
         never rounded: ``quantity`` must be a whole multiple of the pair's
         ``asset_increment``. After a failure, look for the exception's ``client_order_id``
         in ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task
-        or a timeout around the call raises no such exception: ``CryptoApiOrderSentError``
-        says what to check then.
+        or a timeout around the call raises no such exception: to know the id then, give your
+        own ``client_order_id``, keep it and look for it the same way;
+        ``CryptoApiOrderSentError`` says what to check without one.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``.
             quantity: The quantity of the asset, greater than zero.
             side: ``"buy"`` or ``"sell"``.
+            client_order_id: The order's client order id, a non-empty ``str``; ``None`` sends
+                a fresh UUID4.
 
         Returns:
             The order Robinhood placed.
@@ -835,9 +905,11 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed.
         """
-        return await self._run(_market(self._state, symbol, quantity, side))
+        return await self._run(
+            _market(self._state, symbol, quantity, side, client_order_id=client_order_id)
+        )
 
-    async def order_crypto_api_limit(
+    async def order_crypto_api_limit(  # noqa: PLR0913 -- the convention's argument order fixes them
         self,
         symbol: str,
         quantity_or_price: Decimal | str | int,
@@ -845,6 +917,7 @@ class AsyncMethods(AsyncCore):
         limit_price: Decimal | str | int,
         *,
         amount_in: str = "quantity",
+        client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a limit order through the official API, as ``Client``'s does.
 
@@ -853,8 +926,9 @@ class AsyncMethods(AsyncCore):
         ``asset_increment``, and a dollar amount and ``limit_price`` of its
         ``quote_increment``. After a failure, look for the exception's ``client_order_id``
         in ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task
-        or a timeout around the call raises no such exception: ``CryptoApiOrderSentError``
-        says what to check then.
+        or a timeout around the call raises no such exception: to know the id then, give your
+        own ``client_order_id``, keep it and look for it the same way;
+        ``CryptoApiOrderSentError`` says what to check without one.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``.
@@ -862,6 +936,8 @@ class AsyncMethods(AsyncCore):
             side: ``"buy"`` or ``"sell"``.
             limit_price: The limit price, greater than zero.
             amount_in: ``"quantity"`` or ``"price"``.
+            client_order_id: The order's client order id, a non-empty ``str``; ``None`` sends
+                a fresh UUID4.
 
         Returns:
             The order Robinhood placed.
@@ -883,6 +959,7 @@ class AsyncMethods(AsyncCore):
                 side,
                 limit_price=limit_price,
                 amount_in=amount_in,
+                client_order_id=client_order_id,
             )
         )
 
@@ -895,6 +972,7 @@ class AsyncMethods(AsyncCore):
         *,
         amount_in: str = "quantity",
         time_in_force: str = "gtc",
+        client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a stop-loss order through the official API, as ``Client``'s does.
 
@@ -903,8 +981,9 @@ class AsyncMethods(AsyncCore):
         ``asset_increment``, and a dollar amount and ``stop_price`` of its
         ``quote_increment``. After a failure, look for the exception's ``client_order_id``
         in ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task
-        or a timeout around the call raises no such exception: ``CryptoApiOrderSentError``
-        says what to check then.
+        or a timeout around the call raises no such exception: to know the id then, give your
+        own ``client_order_id``, keep it and look for it the same way;
+        ``CryptoApiOrderSentError`` says what to check without one.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``.
@@ -913,6 +992,8 @@ class AsyncMethods(AsyncCore):
             stop_price: The stop price, greater than zero.
             amount_in: ``"quantity"`` or ``"price"``.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``.
+            client_order_id: The order's client order id, a non-empty ``str``; ``None`` sends
+                a fresh UUID4.
 
         Returns:
             The order Robinhood placed.
@@ -935,6 +1016,7 @@ class AsyncMethods(AsyncCore):
                 stop_price=stop_price,
                 amount_in=amount_in,
                 time_in_force=time_in_force,
+                client_order_id=client_order_id,
             )
         )
 
@@ -948,6 +1030,7 @@ class AsyncMethods(AsyncCore):
         *,
         amount_in: str = "quantity",
         time_in_force: str = "gtc",
+        client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a stop-limit order through the official API, as ``Client``'s does.
 
@@ -956,8 +1039,9 @@ class AsyncMethods(AsyncCore):
         ``asset_increment``, and a dollar amount, ``limit_price`` and ``stop_price`` of its
         ``quote_increment``. After a failure, look for the exception's ``client_order_id``
         in ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task
-        or a timeout around the call raises no such exception: ``CryptoApiOrderSentError``
-        says what to check then.
+        or a timeout around the call raises no such exception: to know the id then, give your
+        own ``client_order_id``, keep it and look for it the same way;
+        ``CryptoApiOrderSentError`` says what to check without one.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``.
@@ -967,6 +1051,8 @@ class AsyncMethods(AsyncCore):
             stop_price: The stop price, greater than zero.
             amount_in: ``"quantity"`` or ``"price"``.
             time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``.
+            client_order_id: The order's client order id, a non-empty ``str``; ``None`` sends
+                a fresh UUID4.
 
         Returns:
             The order Robinhood placed.
@@ -990,6 +1076,7 @@ class AsyncMethods(AsyncCore):
                 stop_price=stop_price,
                 amount_in=amount_in,
                 time_in_force=time_in_force,
+                client_order_id=client_order_id,
             )
         )
 

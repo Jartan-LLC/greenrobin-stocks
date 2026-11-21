@@ -63,7 +63,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     },
 }
 NUMERIC = ("quantity", "quantity_or_price", "limit_price", "stop_price")
-KEYWORD_ONLY = ("amount_in", "time_in_force")
+KEYWORD_ONLY = ("amount_in", "time_in_force", "client_order_id")
 
 
 def placer(method: str, **overrides: Any) -> Callable[[Client], CryptoApiOrder]:
@@ -201,6 +201,29 @@ def test_a_bad_symbol_raises_and_sends_nothing(
 
     with pytest.raises(error, match=f"^{re.escape(message)}$"):
         placer(method, symbol=symbol)(keyed(client))
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        pytest.param((5, TypeError, "client_order_id must be a str or None, not int"), id="int"),
+        pytest.param(
+            (b"synthetic", TypeError, "client_order_id must be a str or None, not bytes"),
+            id="bytes",
+        ),
+        pytest.param(("", ValueError, "client_order_id must not be empty"), id="empty"),
+    ],
+)
+@pytest.mark.parametrize("method", DEFAULTS)
+def test_a_bad_client_order_id_raises_and_sends_nothing(
+    client: Client, http: HttpMock, method: str, refusal: tuple[object, type[Exception], str]
+):
+    value, error, message = refusal
+
+    with pytest.raises(error, match=f"^{re.escape(message)}$"):
+        placer(method, client_order_id=value)(keyed(client))
 
     assert http.calls == []
 

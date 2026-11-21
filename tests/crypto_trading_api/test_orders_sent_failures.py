@@ -201,6 +201,21 @@ def test_a_failure_after_the_post_carries_the_client_order_id_and_keeps_its_kind
     assert posts_sent(http) == 1
 
 
+def test_a_failure_after_the_post_carries_a_given_client_order_id(client: Client, http: HttpMock):
+    given = "cccccccc-0000-4000-8000-000000000001"
+    serve_pair(http)
+    http.post(ORDERS_URL, body=httpx2.ReadTimeout("synthetic"))
+
+    with pytest.raises(CryptoApiOrderTimeoutError) as raised:
+        keyed(client).order_crypto_api_limit(
+            SYMBOL, "100", "buy", "0.123400", client_order_id=given
+        )
+
+    assert raised.value.client_order_id == given
+    assert str(raised.value).endswith(f"; client order id {given}")
+    assert posts_sent(http) == 1
+
+
 def test_a_refusal_keeps_the_kinds_message_and_attributes(
     client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
 ):

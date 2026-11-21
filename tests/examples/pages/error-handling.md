@@ -405,8 +405,10 @@ CryptoApiOrderSentError` catches them all. The order is never sent again: look f
 `client_order_id` among the orders `get_all_crypto_api_orders()` returns before placing the
 order again. An interrupted placement raises none of these and carries no id: a cancelled
 task, a timeout around an `AsyncClient` call or `KeyboardInterrupt` propagates as it is, after
-the POST may have gone out. Then read `get_all_crypto_api_orders(created_at_start=...)` from
-a time noted before the placement, and look for an order with the same symbol, side and amount
+the POST may have gone out. To know the id then, give the placement your own `client_order_id`
+and keep it, and look for it the same way. Without one, read
+`get_all_crypto_api_orders(created_at_start=...)` from a time noted before the placement, and
+look for an order with the same symbol, side and amount
 ([`CryptoApiOrderSentError`](project:#greenrobin_stocks.CryptoApiOrderSentError)).
 
 ### CryptoApiOrderRefusedError
