@@ -1,4 +1,4 @@
-"""The four position reads' ``account_number`` and login guard (AC-001-5 to AC-001-5c, AC-001-7)."""
+"""The four position reads' ``account_number`` and login guard."""
 
 from collections.abc import Callable
 from typing import Any
@@ -52,9 +52,6 @@ class Text(str):
     __slots__ = ()
 
 
-# AC-001-5
-
-
 @pytest.mark.parametrize("account", [ACCOUNT_A, ACCOUNT_B])
 @pytest.mark.parametrize("name", READS)
 def test_every_page_carries_exactly_the_account_number(
@@ -90,9 +87,6 @@ def test_a_str_subclass_is_sent_as_its_value(name: str, client: Client, http: Ht
     assert dict(queries(http)[0])["account_numbers"] == ACCOUNT_A
 
 
-# AC-001-5b
-
-
 @pytest.mark.parametrize("name", READS)
 def test_an_empty_account_number_raises_value_error_before_any_request(
     name: str, client: Client, http: HttpMock
@@ -116,9 +110,6 @@ def test_a_non_str_account_number_raises_type_error_before_any_request(
         read(account_number=value)
 
     assert http.calls == []
-
-
-# AC-001-5c
 
 
 @pytest.mark.parametrize("account", ["12&nonzero=False", "a/b", "x=y"])
@@ -146,7 +137,7 @@ def test_a_failed_page_message_holds_no_account_number(name: str, client: Client
     assert ACCOUNT_A not in repr(raised.value.args)
 
 
-# Login guard (AC-001-7, PD-2)
+# Login guard
 
 
 @pytest.mark.parametrize("name", READS)

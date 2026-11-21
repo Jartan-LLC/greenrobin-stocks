@@ -1,6 +1,6 @@
 """Where the index names live, the four methods' docstrings, and ``indexes.py``'s imports.
 
-Each check asserts this scope's own names only, never a full list another scope extends.
+Each check asserts the index path's own names only, never a full list other code extends.
 """
 
 import ast
@@ -50,9 +50,6 @@ def test_each_name_is_one_object_on_the_slot(name: str):
 )
 def test_neither_name_is_exported(name: str, module: object):
     assert name not in module.__all__  # type: ignore[attr-defined]
-
-
-# AC-002-4
 
 
 @pytest.mark.parametrize("method", METHODS)

@@ -1,6 +1,6 @@
-"""The option lookups' fixtures, copied byte for byte from ``specs/public-release/fixtures/``.
+"""The option lookups' fixtures, copied byte for byte from scrubbed captures of Robinhood's answers.
 
-A directory whose committed name holds a colon is copied with a hyphen in its place, so the
+A directory whose captured name holds a colon is copied with a hyphen in its place, so the
 tree checks out on Windows. Each ``load`` parses the file afresh, so a case that edits its
 copy into a synthetic variant never changes another case's.
 """
@@ -30,7 +30,7 @@ OTHER_OPTION_ID = "0b6b3f7e-2a44-4c1d-9e3a-5f6a7b8c9d0e"
 OTHER_CHAIN_ID = "9b2f1b4e-3a5c-4d6e-8f70-1a2b3c4d5e6f"
 PAGE_2 = f"{OPTION_INSTRUMENTS}?cursor=c2"
 
-# The contract the committed option fixtures hold.
+# The contract the captured option fixtures hold.
 CONTRACT = ("2026-01-02", "122.5555", "call")
 # The query a search for that contract sends.
 CONTRACT_QUERY = {
@@ -50,37 +50,37 @@ def load(name: str, n: int = 1) -> Any:
 
 
 def empty_page() -> dict[str, Any]:
-    """The committed empty page, ``index:get_chains:SPX/001.json``."""
+    """The captured empty page, ``index:get_chains:SPX/001.json``."""
     return load("index-get_chains-SPX")
 
 
 def instrument_page() -> dict[str, Any]:
-    """The committed ``instruments/?symbol=AAPL`` page, its chain id set."""
+    """The captured ``instruments/?symbol=AAPL`` page, its chain id set."""
     return load("get_chains")
 
 
 def chain() -> dict[str, Any]:
-    """The committed AAPL chain record."""
+    """The captured AAPL chain record."""
     return load("get_chains", 2)
 
 
 def option() -> dict[str, Any]:
-    """The committed option record, read by id."""
+    """The captured option record, read by id."""
     return load("get_option_instrument_data_by_id")
 
 
 def option_page() -> dict[str, Any]:
-    """The committed one-result option search page for ``CONTRACT``."""
+    """The captured one-result option search page for ``CONTRACT``."""
     return load("get_option_instrument_data", 2)
 
 
 def search_page() -> dict[str, Any]:
-    """The committed one-result page of ``find_tradable_options``."""
+    """The captured one-result page of ``find_tradable_options``."""
     return load("find_tradable_options", 3)
 
 
 def other_option(**changes: Any) -> dict[str, Any]:
-    """A synthetic copy of the committed option with a new id and URL, then ``changes``."""
+    """A synthetic copy of the captured option with a new id and URL, then ``changes``."""
     record = option()
     record.update(id=OTHER_OPTION_ID, url=f"{OPTION_INSTRUMENTS}{OTHER_OPTION_ID}/")
     record.update(changes)
@@ -88,12 +88,12 @@ def other_option(**changes: Any) -> dict[str, Any]:
 
 
 def page(*records: dict[str, Any], link: str | None = None) -> dict[str, Any]:
-    """A page of ``records`` in the committed page shape."""
+    """A page of ``records`` in the captured page shape."""
     return {"next": link, "previous": None, "results": list(records)}
 
 
 def answer_instrument(http: HttpMock, json: Any = None, **reply: Any) -> None:
-    """Answer the ``instruments/?symbol=AAPL`` lookup, by default with the committed page."""
+    """Answer the ``instruments/?symbol=AAPL`` lookup, by default with the captured page."""
     if not reply:
         reply = {"json": instrument_page() if json is None else json}
     http.get(INSTRUMENTS, query={"symbol": "AAPL"}, **reply)

@@ -1,4 +1,4 @@
-"""ST-001: ``get_option_market_data_by_id`` and ``get_option_market_data`` on both clients.
+"""``get_option_market_data_by_id`` and ``get_option_market_data`` on both clients.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent.
@@ -67,9 +67,6 @@ def answer_msft(http: HttpMock) -> None:
     answer_search(http, page(option(1, "MSFT")), "MSFT", **FILTERS)
 
 
-# AC-001-1, AC-001-1b
-
-
 def test_market_data_by_id_is_one_request_naming_the_instrument_url(client: Client, http: HttpMock):
     answer_by_id(http)
 
@@ -93,9 +90,6 @@ def test_an_upper_case_id_is_sent_lower_cased(client: Client, http: HttpMock):
     assert sent(http) == [market_data_request([OPTION_ID])]
 
 
-# AC-001-1c
-
-
 @pytest.mark.parametrize("answer", [{"results": []}, {"results": [None]}], ids=["empty", "null"])
 def test_no_entry_for_the_id_raises_not_found(client: Client, http: HttpMock, answer: Any):
     answer_by_id(http, json=answer)
@@ -105,9 +99,6 @@ def test_no_entry_for_the_id_raises_not_found(client: Client, http: HttpMock, an
 
     assert raised.value.option_id == OPTION_ID
     assert raised.value.symbol is None
-
-
-# AC-001-1d
 
 
 @pytest.mark.parametrize(
@@ -129,9 +120,6 @@ def test_a_refused_id_raises_naming_it_before_any_request(
         client.get_option_market_data_by_id(value)
 
     assert http.calls == []
-
-
-# AC-001-1e
 
 
 @pytest.mark.parametrize(
@@ -162,9 +150,6 @@ def test_nothing_is_remembered(client: Client, http: HttpMock):
     assert len(http.calls) == 2
 
 
-# AC-001-2
-
-
 def test_market_data_by_contract_looks_the_option_up_then_reads_its_market_data(
     client: Client, http: HttpMock
 ):
@@ -182,9 +167,6 @@ def test_market_data_by_contract_looks_the_option_up_then_reads_its_market_data(
         market_data_request([OPTION_ID]),
     ]
     assert_no_option_record_read(http)
-
-
-# AC-001-2b
 
 
 def test_several_tickers_share_one_market_data_request_in_the_order_asked(
@@ -207,9 +189,6 @@ def test_several_tickers_share_one_market_data_request_in_the_order_asked(
     assert len(http.calls) == 5
 
 
-# AC-001-2c
-
-
 @pytest.mark.parametrize("method", ["get_option_market_data", "get_option_market_data_by_id"])
 def test_info_is_refused(client: Client, http: HttpMock, method: str):
     args: tuple[Any, ...] = (
@@ -220,9 +199,6 @@ def test_info_is_refused(client: Client, http: HttpMock, method: str):
         getattr(client, method)(*args, info="ask_price")
 
     assert http.calls == []
-
-
-# AC-001-2d
 
 
 def test_an_unknown_ticker_is_marked_in_place(client: Client, http: HttpMock):
@@ -249,9 +225,6 @@ def test_a_failure_after_an_unknown_ticker_carries_no_lookup_error(client: Clien
 
     assert not isinstance(raised.value.__context__, UnknownSymbolError)
     assert raised.value.__cause__ is None
-
-
-# AC-001-2e
 
 
 def test_no_matching_option_raises_with_no_market_data_request(client: Client, http: HttpMock):
@@ -290,9 +263,6 @@ def test_a_ticker_without_a_tradable_chain_raises_for_the_whole_call(
     assert market_data_requests(http) == []
 
 
-# AC-001-2f
-
-
 @pytest.mark.parametrize(
     ("args", "error", "argument"),
     [
@@ -314,7 +284,7 @@ def test_a_refused_input_raises_before_any_request(
     assert http.calls == []
 
 
-# Login guard (OD-4)
+# Login guard
 
 
 @pytest.mark.parametrize(

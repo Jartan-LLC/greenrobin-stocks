@@ -1,4 +1,4 @@
-"""The option models, built from the copied fixtures (LD-12)."""
+"""The option models, built from the copied fixtures."""
 
 import datetime
 from decimal import Decimal

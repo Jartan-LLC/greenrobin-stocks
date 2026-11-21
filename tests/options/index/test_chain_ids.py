@@ -1,4 +1,4 @@
-"""The chain-ids operation CAP-011 calls: an index symbol to its record's ``tradable_chain_ids``.
+"""The chain-ids operation: an index symbol to its record's ``tradable_chain_ids``.
 
 Each case runs ``index_chain_ids`` through the harness client's ``_run``, so on both
 drivers, and asserts the one request it sends.

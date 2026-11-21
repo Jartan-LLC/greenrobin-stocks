@@ -142,7 +142,7 @@ def test_with_several_bad_arguments_the_first_in_signature_order_is_reported():
         check_filters(expiration_date="x", strike_price=1.5, option_type="both")
 
 
-# matches (LD-7)
+# Matches
 
 REF = ChainRef(CHAIN_ID, "AAPL")
 ASKED = OptionFilters(datetime.date(2026, 1, 2), Decimal("122.5555"), "call")
@@ -239,7 +239,7 @@ def test_the_chain_reference_and_the_filters_are_frozen():
     assert REF.record is None
 
 
-# Exceptions (LD-11, PD-4)
+# Exceptions
 
 
 @pytest.mark.parametrize("cls", [NoTradableChainError, OptionNotFoundError, AmbiguousOptionError])

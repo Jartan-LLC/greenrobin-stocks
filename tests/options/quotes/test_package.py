@@ -1,7 +1,7 @@
-"""The ``_quotes`` sub-package: its exports, its package-private names and its imports (QD-1).
+"""The ``_quotes`` sub-package: its exports, its package-private names and its imports.
 
-Per ruling R-37 item 3, each check asserts this scope's own names, by subset, never a full
-list another scope extends.
+Each check asserts this sub-package's own names, by subset, never a full list other code
+extends.
 """
 
 from pathlib import Path

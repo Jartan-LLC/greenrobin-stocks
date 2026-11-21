@@ -1,4 +1,4 @@
-"""ST-002's lookup by id on both clients: ``get_option_instrument_data_by_id``.
+"""The lookup by id on both clients: ``get_option_instrument_data_by_id``.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixture and synthetic variants of it, and asserts the exact requests sent.
@@ -31,9 +31,6 @@ pytestmark = pytest.mark.unit
 BY_ID: Sent = ("GET", OPTION_URL, {})
 
 
-# AC-002-4
-
-
 def test_an_option_is_read_by_its_id_with_one_request(client: Client, http: HttpMock):
     http.get(OPTION_URL, json=option())
 
@@ -43,9 +40,6 @@ def test_an_option_is_read_by_its_id_with_one_request(client: Client, http: Http
     assert (found.id, found.url, found.chain_id) == (OPTION_ID, OPTION_URL, CHAIN_ID)
     assert found.raw == option()
     assert sent(http) == [BY_ID]
-
-
-# AC-002-4b
 
 
 @pytest.mark.parametrize(
@@ -67,9 +61,6 @@ def test_a_bad_id_is_refused_before_any_request(
     with pytest.raises(error, match=r"^option_id"):
         client.get_option_instrument_data_by_id(given)  # pyright: ignore[reportArgumentType] -- refused input
     assert http.calls == []
-
-
-# AC-002-4c
 
 
 def test_a_404_is_option_not_found_carrying_the_id(client: Client, http: HttpMock):
@@ -100,9 +91,6 @@ def test_any_other_refusal_raises_unchanged(client: Client, http: HttpMock, stat
         client.get_option_instrument_data_by_id(OPTION_ID)
 
     assert raised.value.status == status
-
-
-# AC-002-5
 
 
 def without(field: str) -> dict[str, Any]:

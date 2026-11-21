@@ -1,4 +1,4 @@
-"""ST-001's option position reads on both clients: ``OptionPosition`` (AC-001-1, AC-001-2, AC-001-6).
+"""Option position reads on both clients: ``OptionPosition``.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent.
@@ -68,9 +68,6 @@ READS: dict[str, Callable[[Client], list[OptionPosition]]] = {
 OPEN_QUERY = {"get_all_option_positions": {}, "get_open_option_positions": {"nonzero": "True"}}
 
 
-# AC-001-1, AC-001-1b
-
-
 def test_all_positions_are_read_in_order_with_an_empty_query(client: Client, http: HttpMock):
     http.get(POSITIONS, json=positions_page())
 
@@ -122,9 +119,6 @@ def test_an_undeclared_key_is_reachable_through_raw_only(client: Client, http: H
     assert not hasattr(position, "synthetic_extra")
 
 
-# AC-001-2
-
-
 def test_open_positions_send_nonzero_true_and_return_an_empty_list(client: Client, http: HttpMock):
     http.get(POSITIONS, json=empty_page())
 
@@ -142,9 +136,6 @@ def test_an_open_non_zero_position_is_a_model(client: Client, http: HttpMock):
     assert isinstance(found[0], OptionPosition)
     assert found[0].quantity == Decimal("1.0000")
     assert found[0].raw == nonzero_position()
-
-
-# AC-001-6
 
 
 @pytest.mark.parametrize("name", READS)
@@ -193,9 +184,6 @@ def test_an_unreadable_quantity_names_the_model_and_field(
 
     with pytest.raises(UnreadableFieldError, match=r"OptionPosition\.quantity"):
         READS[name](client)
-
-
-# NO-STATE
 
 
 def test_a_repeated_read_sends_new_requests(client: Client, http: HttpMock):

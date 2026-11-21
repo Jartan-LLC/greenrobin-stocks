@@ -1,4 +1,4 @@
-"""AC-002-7: the lookups' public surface on both clients, and the private helpers."""
+"""The lookups' public surface on both clients, and the private helpers."""
 
 import inspect
 from decimal import Decimal

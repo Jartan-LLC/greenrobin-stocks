@@ -1,4 +1,4 @@
-"""ST-002's historicals path on both clients: the lookup, then one history request (AC-002-1, AC-002-3, AC-002-4)."""
+"""The historicals path on both clients: the lookup, then one history request."""
 
 from collections.abc import Generator
 from typing import Any
@@ -44,9 +44,6 @@ def assert_no_history_request(http: HttpMock) -> None:
         assert "None" not in url
 
 
-# AC-002-1
-
-
 def test_the_lookup_then_one_history_request_with_the_defaults(client: Client, http: HttpMock):
     answer_history(http)
 
@@ -85,7 +82,7 @@ def test_historicals_run_on_a_client_not_logged_in(logged_out_client: Client, ht
     assert len(logged_out_client.get_option_historicals("AAPL", *CONTRACT)) == 1
 
 
-# AC-002-3: each lookup failure
+# Each lookup failure
 
 
 def two_matches() -> dict[str, Any]:
@@ -145,7 +142,7 @@ def test_a_lookup_input_refusal_reaches_the_caller_before_any_request(
     assert http.calls == []
 
 
-# The id guard (CP-5)
+# The id guard
 
 
 def test_a_found_option_without_an_id_raises_before_the_history_request(
@@ -162,9 +159,6 @@ def test_a_found_option_without_an_id_raises_before_the_history_request(
 
     assert (raised.value.field, raised.value.subject) == ("id", "AAPL")
     assert http.calls == []
-
-
-# AC-002-4
 
 
 @pytest.mark.parametrize(

@@ -1,4 +1,4 @@
-"""ST-001's aggregate position reads on both clients: ``OptionAggregatePosition`` (AC-001-3, AC-001-4, AC-001-6)."""
+"""Aggregate position reads on both clients: ``OptionAggregatePosition``."""
 
 import datetime
 from collections.abc import Callable
@@ -63,9 +63,6 @@ READS: dict[str, Callable[[Client], list[OptionAggregatePosition]]] = {
 OPEN_QUERY = {"get_aggregate_positions": {}, "get_aggregate_open_positions": {"nonzero": "True"}}
 
 
-# AC-001-3, AC-001-3b
-
-
 def test_all_strategies_are_read_in_order_with_an_empty_query(client: Client, http: HttpMock):
     http.get(AGGREGATES, json=aggregates_page())
 
@@ -109,18 +106,12 @@ def test_a_strategy_and_its_leg_read_every_field_by_its_kind(client: Client, htt
     assert leg.raw == leg_entry
 
 
-# AC-001-4
-
-
 def test_open_strategies_send_nonzero_true_and_return_an_empty_list(client: Client, http: HttpMock):
     http.get(AGGREGATES, json=load("get_aggregate_open_positions"))
 
     assert client.get_aggregate_open_positions() == []
     assert queries(http) == [[("nonzero", "True")]]
     assert urls(http) == [AGGREGATES]
-
-
-# AC-001-6
 
 
 @pytest.mark.parametrize("name", READS)

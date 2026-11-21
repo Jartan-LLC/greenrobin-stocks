@@ -1,11 +1,11 @@
 """Synthetic index payloads, and the copied fixtures they are built from.
 
-No committed fixture holds an index record, an index chain or an index option search, so
+No captured fixture holds an index record, an index chain or an index option search, so
 these builders make them in the shapes the upstream report gives, with made-up values
 only: an ``indexes/`` page wrapping one record, an ``options/chains/?ids=`` page wrapping
-one chain of the committed chain's shape, option search pages of the committed search
-page's shape, and market-data entries of the committed entry's shape. The copies under
-``fixtures/`` are byte for byte those of ``specs/public-release/fixtures/``; each ``load``
+one chain of the captured chain's shape, option search pages of the captured search
+page's shape, and market-data entries of the captured entry's shape. The copies under
+``fixtures/`` are byte for byte scrubbed captures of Robinhood's answers; each ``load``
 parses the file afresh, so a case that edits its copy never changes another case's.
 """
 
@@ -26,7 +26,7 @@ OPTION_INSTRUMENTS = f"{API}/options/instruments/"
 MARKET_DATA = f"{API}/marketdata/options/"
 
 INDEX_SYMBOLS = ("SPX", "NDX", "VIX", "RUT", "XSP")
-# The committed AAPL instrument's chain.
+# The captured AAPL instrument's chain.
 AAPL_CHAIN_ID = "a50bba50-4c31-5da0-93db-f4b4d3781d5c"
 # The contract the one-option cases ask for.
 CONTRACT = ("2026-01-02", "6000", "call")
@@ -52,7 +52,7 @@ def load(name: str, n: int = 1) -> Any:
 
 
 def page(*records: Any, link: str | None = None) -> dict[str, Any]:
-    """A page of ``records`` in the committed page shape."""
+    """A page of ``records`` in the captured page shape."""
     return {"next": link, "previous": None, "results": list(records)}
 
 
@@ -73,7 +73,7 @@ def index_page(symbol: str, chain_ids: list[str], **overrides: Any) -> dict[str,
 
 
 def chain_record(chain_id: str, symbol: str) -> dict[str, Any]:
-    """The committed chain record with ``id`` and ``symbol`` replaced."""
+    """The captured chain record with ``id`` and ``symbol`` replaced."""
     record = load("get_chains", 2)
     record.update(id=chain_id.lower(), symbol=symbol)
     return record
@@ -85,7 +85,7 @@ def chain_page(chain_id: str, symbol: str) -> dict[str, Any]:
 
 
 def option_record(chain_id: str, chain_symbol: str, name: str, /, **changes: Any) -> dict[str, Any]:
-    """The committed search result made an option of ``chain_id`` with a new id, then ``changes``.
+    """The captured search result made an option of ``chain_id`` with a new id, then ``changes``.
 
     By default it is the call of ``CONTRACT`` on that chain.
     """
@@ -105,7 +105,7 @@ def option_record(chain_id: str, chain_symbol: str, name: str, /, **changes: Any
 
 
 def market_entry(option_id: str, **changes: Any) -> dict[str, Any]:
-    """The committed market-data entry made the entry of ``option_id``, then ``changes``."""
+    """The captured market-data entry made the entry of ``option_id``, then ``changes``."""
     record = load("get_option_market_data_by_id", 2)["results"][0]
     record.update(instrument=f"{OPTION_INSTRUMENTS}{option_id}/", instrument_id=option_id)
     record.update(changes)
@@ -113,7 +113,7 @@ def market_entry(option_id: str, **changes: Any) -> dict[str, Any]:
 
 
 def aapl_instrument_page() -> dict[str, Any]:
-    """The committed ``instruments/?symbol=AAPL`` page, its chain id set."""
+    """The captured ``instruments/?symbol=AAPL`` page, its chain id set."""
     return load("get_chains")
 
 
@@ -151,7 +151,7 @@ def answer_search(
 
 
 def answer_aapl(http: HttpMock, *options: Any, **filters: str) -> None:
-    """Answer AAPL's instrument lookup with the committed page, and its search."""
+    """Answer AAPL's instrument lookup with the captured page, and its search."""
     http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=aapl_instrument_page())
     answer_search(http, AAPL_CHAIN_ID, "AAPL", *options, **filters)
 

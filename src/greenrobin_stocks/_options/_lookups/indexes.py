@@ -4,7 +4,7 @@ SPX, NDX, VIX, RUT and XSP are not stock instruments: each has an index record l
 ids of its tradable chains, and each listed chain is read by id. Exactly those five take
 this path; any other symbol, ``SPXW`` included, never causes an ``indexes/`` request.
 
-This module imports Scope 1's sibling modules directly, not the ``_lookups`` package: the
+This module imports its sibling modules directly, not the ``_lookups`` package: the
 package imports the resolver's module, which imports this one.
 """
 

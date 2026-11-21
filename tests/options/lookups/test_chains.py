@@ -1,4 +1,4 @@
-"""ST-001's chain lookups on both clients: ``get_chains``, ``_id_for_chain`` and ``_id_for_group``.
+"""Chain lookups on both clients: ``get_chains``, ``_id_for_chain`` and ``_id_for_group``.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent.
@@ -50,7 +50,7 @@ SYMBOL_CALLS: dict[str, Callable[[Client, Any], object]] = {
 
 
 def no_chain_page(how: str) -> dict[str, Any]:
-    """The committed instrument page with its ``tradable_chain_id`` nulled, removed or blank."""
+    """The captured instrument page with its ``tradable_chain_id`` nulled, removed or blank."""
     answer = instrument_page()
     record = answer["results"][0]
     if how == "removed":
@@ -58,9 +58,6 @@ def no_chain_page(how: str) -> dict[str, Any]:
     else:
         record["tradable_chain_id"] = None if how == "null" else ""
     return answer
-
-
-# AC-001-1, AC-001-1b
 
 
 def test_a_symbols_chain_is_read_with_two_requests(client: Client, http: HttpMock):
@@ -84,9 +81,6 @@ def test_nothing_is_remembered_between_calls(client: Client, http: HttpMock):
     client.get_chains("AAPL")
 
     assert sent(http) == [INSTRUMENT_REQUEST, CHAIN_REQUEST] * 2
-
-
-# AC-001-2, AC-001-2b
 
 
 @pytest.mark.parametrize("how", ["null", "removed", "blank"])
@@ -118,7 +112,7 @@ def test_an_unknown_symbol_raises_after_one_request(client: Client, http: HttpMo
     assert sent(http) == [INSTRUMENT_REQUEST]
 
 
-# Chain answer gaps (LD-5)
+# Chain answer gaps
 
 
 @pytest.mark.parametrize(
@@ -136,9 +130,6 @@ def test_a_chain_answer_that_isnt_a_chain_record_raises(
         client.get_chains("AAPL")
 
     assert (raised.value.field, raised.value.subject) == ("id", "AAPL")
-
-
-# AC-001-5
 
 
 def test_the_chain_id_helper_returns_the_tradable_chain_id_after_one_request(
@@ -182,9 +173,6 @@ def test_a_chain_without_underlying_instruments_has_no_group_id(
     assert (raised.value.field, raised.value.subject) == ("underlying_instruments", "AAPL")
 
 
-# AC-001-4c
-
-
 @pytest.mark.parametrize(
     ("symbol", "error"),
     [("  ", ValueError), (42, TypeError), (None, TypeError)],
@@ -197,9 +185,6 @@ def test_a_bad_symbol_is_refused_before_any_request(
     with pytest.raises(error, match=r"^symbol"):
         SYMBOL_CALLS[call](client, symbol)
     assert http.calls == []
-
-
-# AC-001-6
 
 
 @pytest.mark.parametrize(

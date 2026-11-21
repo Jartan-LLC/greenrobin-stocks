@@ -1,4 +1,4 @@
-"""ST-002's lookup by contract on both clients: ``get_option_instrument_data`` and ``_id_for_option``.
+"""The lookup by contract on both clients: ``get_option_instrument_data`` and ``_id_for_option``.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent: the
@@ -74,9 +74,6 @@ def assert_no_list_url(http: HttpMock) -> None:
         assert not (str(url.copy_with(query=None)) == OPTION_INSTRUMENTS and not url.query)
 
 
-# AC-002-1, AC-002-1b
-
-
 def test_the_matching_option_is_returned_after_two_requests(client: Client, http: HttpMock):
     answer_instrument(http)
     answer_search(http, option_page())
@@ -116,9 +113,6 @@ def test_a_match_on_a_later_page_is_returned_after_three_requests(client: Client
 
     assert found.id == OPTION_ID
     assert sent(http) == [INSTRUMENT_REQUEST, SEARCH, ("GET", OPTION_INSTRUMENTS, {"cursor": "c2"})]
-
-
-# AC-002-2, AC-002-2b
 
 
 @pytest.mark.parametrize("call", CALLS)
@@ -178,9 +172,6 @@ def test_a_mismatched_result_alone_is_not_found(
     assert len(http.calls) == 2
 
 
-# AC-002-2c
-
-
 @pytest.mark.parametrize("call", CALLS)
 def test_two_matching_results_are_ambiguous(client: Client, http: HttpMock, call: str):
     answer_instrument(http)
@@ -200,7 +191,7 @@ def test_two_matching_results_are_ambiguous(client: Client, http: HttpMock, call
     assert len(http.calls) == 2
 
 
-# A sole match without its id or URL (LD-8)
+# A sole match without its id or URL
 
 
 @pytest.mark.parametrize("field", ["id", "url"])
@@ -216,9 +207,6 @@ def test_a_match_without_its_id_or_url_raises_naming_the_field(
         client.get_option_instrument_data("AAPL", *CONTRACT)
 
     assert (raised.value.field, raised.value.subject) == (field, "AAPL")
-
-
-# AC-002-2d
 
 
 def no_chain_page() -> dict[str, Any]:
@@ -241,9 +229,6 @@ def test_no_chain_or_an_unknown_symbol_raises_after_one_request(
     with pytest.raises(error):
         CALLS[call](client, "AAPL", *CONTRACT)
     assert sent(http) == [INSTRUMENT_REQUEST]
-
-
-# AC-002-3
 
 
 @pytest.mark.parametrize(
@@ -285,9 +270,6 @@ def test_a_refused_input_raises_before_any_request(
     with pytest.raises(error, match=message):
         CALLS[call](client, *arguments)
     assert http.calls == []
-
-
-# AC-002-6
 
 
 def test_the_option_id_helper_returns_the_matching_id_after_the_same_requests(

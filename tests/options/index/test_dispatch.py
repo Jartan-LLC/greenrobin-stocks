@@ -1,4 +1,4 @@
-"""Which symbols take the index path: exactly SPX, NDX, VIX, RUT and XSP (ST-001 AC-001-1, 1b).
+"""Which symbols take the index path: exactly SPX, NDX, VIX, RUT and XSP.
 
 Every client case runs on ``Client`` and ``AsyncClient`` through the harness.
 """
@@ -59,9 +59,6 @@ def assert_no_stock_or_placeholder_request(http: HttpMock) -> None:
     assert f"{OPTION_CHAINS}None/" not in paths(http)
 
 
-# AC-001-1
-
-
 @pytest.mark.parametrize(("given", "upper"), asked_forms())
 def test_get_chains_on_an_index_reads_its_record_first(
     client: Client, http: HttpMock, given: str, upper: str
@@ -87,7 +84,7 @@ def test_find_tradable_options_on_an_index_reads_its_record_first(
     assert_no_stock_or_placeholder_request(http)
 
 
-# AC-001-1b: AAPL keeps Scope 1's and Scope 2's sequences, with no indexes/ request
+# AAPL keeps the stock lookup and market-data sequences, with no indexes/ request
 
 
 def test_get_chains_on_aapl_sends_no_index_request(client: Client, http: HttpMock):
@@ -128,7 +125,7 @@ def test_market_data_on_aapl_sends_no_index_request(client: Client, http: HttpMo
     assert paths(http) == [INSTRUMENTS, search_request(AAPL_CHAIN_ID, "AAPL")[1], MARKET_DATA]
 
 
-# AC-001-1b: SPXW is not an index symbol, so it is looked up as a stock
+# SPXW is not an index symbol, so it is looked up as a stock
 
 
 SPXW_CALLS: dict[str, Callable[[Client], object]] = {

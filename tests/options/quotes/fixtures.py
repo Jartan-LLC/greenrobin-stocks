@@ -1,8 +1,8 @@
-"""The option market-data fixtures, copied byte for byte from ``specs/public-release/fixtures/``.
+"""Option market-data fixtures, copied byte for byte from scrubbed captures of Robinhood's answers.
 
 Each ``load`` parses the file afresh, so a case that edits its copy into a synthetic variant
 never changes another case's. Synthetic options, tickers and market-data entries keep the
-committed shapes, with made-up ids.
+captured shapes, with made-up ids.
 """
 
 import json
@@ -23,7 +23,7 @@ CHAIN_ID = "a50bba50-4c31-5da0-93db-f4b4d3781d5c"
 OPTION_ID = "58ed3651-0ef6-5622-97ba-9152a88f9150"
 OPTION_URL = f"{OPTION_INSTRUMENTS}{OPTION_ID}/"
 EXPIRATION_OPTION_ID = "a79bd962-3527-5db9-85c4-f9684de78c47"
-# The contract the committed option fixtures hold.
+# The contract the captured option fixtures hold.
 CONTRACT = ("2026-01-02", "122.5555", "call")
 # Synthetic tickers' chains.
 MSFT_CHAIN_ID = "9b2f1b4e-3a5c-4d6e-8f70-1a2b3c4d5e6f"
@@ -46,12 +46,12 @@ def instrument_url(option_id: str) -> str:
 
 
 def page(*records: Any, link: str | None = None) -> dict[str, Any]:
-    """A page of ``records`` in the committed page shape."""
+    """A page of ``records`` in the captured page shape."""
     return {"next": link, "previous": None, "results": list(records)}
 
 
 def instrument_page(symbol: str = "AAPL") -> dict[str, Any]:
-    """The committed AAPL instrument page; for another ticker, a synthetic copy of it."""
+    """The captured AAPL instrument page; for another ticker, a synthetic copy of it."""
     answer = load("get_option_market_data")
     if symbol != "AAPL":
         record = answer["results"][0]
@@ -64,27 +64,27 @@ def instrument_page(symbol: str = "AAPL") -> dict[str, Any]:
 
 
 def strike_options() -> list[dict[str, Any]]:
-    """The sixteen options of the committed ``find_options_by_strike`` search."""
+    """The sixteen options of the captured ``find_options_by_strike`` search."""
     return load("find_options_by_strike", 3)["results"]
 
 
 def strike_entries() -> list[dict[str, Any]]:
-    """The sixteen committed market-data entries of those options, in search order."""
+    """The sixteen captured market-data entries of those options, in search order."""
     return [load("find_options_by_strike", n)["results"][0] for n in range(5, 36, 2)]
 
 
 def committed_option() -> dict[str, Any]:
-    """The committed option of ``CONTRACT``, as the search answers it."""
+    """The captured option of ``CONTRACT``, as the search answers it."""
     return load("get_option_market_data", 2)["results"][0]
 
 
 def committed_entry() -> dict[str, Any]:
-    """The committed market-data entry of ``OPTION_ID``."""
+    """The captured market-data entry of ``OPTION_ID``."""
     return load("get_option_market_data_by_id", 2)["results"][0]
 
 
 def option(n: int, symbol: str = "AAPL", **changes: Any) -> dict[str, Any]:
-    """A synthetic copy of the committed option with a new id, on ``symbol``'s chain."""
+    """A synthetic copy of the captured option with a new id, on ``symbol``'s chain."""
     record = committed_option()
     option_id = synthetic_id(n)
     record.update(id=option_id, url=instrument_url(option_id), chain_symbol=symbol)
@@ -95,7 +95,7 @@ def option(n: int, symbol: str = "AAPL", **changes: Any) -> dict[str, Any]:
 
 
 def entry(option_id: str, **changes: Any) -> dict[str, Any]:
-    """The committed market-data entry, made the entry of ``option_id``, then ``changes``."""
+    """The captured market-data entry, made the entry of ``option_id``, then ``changes``."""
     record = committed_entry()
     record.update(instrument=instrument_url(option_id), instrument_id=option_id)
     record.update(changes)
@@ -103,7 +103,7 @@ def entry(option_id: str, **changes: Any) -> dict[str, Any]:
 
 
 def batch(*entries: Any) -> dict[str, Any]:
-    """A market-data answer holding ``entries``, in the committed answer's shape."""
+    """A market-data answer holding ``entries``, in the captured answer's shape."""
     return {"results": list(entries)}
 
 

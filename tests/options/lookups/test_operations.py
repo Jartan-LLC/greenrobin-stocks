@@ -1,4 +1,4 @@
-"""The option operations other areas call (I-009-001), run on both drivers.
+"""The option operations other areas call, run on both drivers.
 
 Each operation runs through the harness client's ``_run``, so on the ``AsyncClient`` run
 the awaiting driver runs it. None carries the login guard, so each runs on a client not

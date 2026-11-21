@@ -1,4 +1,4 @@
-"""One index option by contract, across every listed chain (ST-002 AC-002-1 to AC-002-1d).
+"""One index option by contract, across every listed chain.
 
 Every client case runs on ``Client`` and ``AsyncClient`` through the harness. "Two-chain
 SPX" is a record listing chains A then B, whose pages carry ``SPX`` and ``SPXW``.
@@ -75,9 +75,6 @@ def answer_two_chains(http: HttpMock, on_a: list[Any], on_b: list[Any]) -> None:
     answer_search(http, CHAIN_B, "SPXW", *on_b, **CONTRACT_FILTERS)
 
 
-# AC-002-1
-
-
 def test_the_one_match_in_any_chain_is_returned(client: Client, http: HttpMock):
     match = option_record(CHAIN_B, "SPXW", "B call")
     answer_two_chains(http, [], [match])
@@ -103,9 +100,6 @@ def test_each_lookup_by_contract_gives_the_matchs_id(client: Client, http: HttpM
 
     assert ID_CALLS[call](client) == match["id"]
     assert sent(http) == FIVE_REQUESTS
-
-
-# AC-002-1b
 
 
 @pytest.mark.parametrize(
@@ -155,9 +149,6 @@ def test_each_lookup_by_contract_is_ambiguous_across_chains(
         ID_CALLS[call](client)
 
 
-# AC-002-1c
-
-
 @pytest.mark.parametrize(
     "changes",
     [
@@ -188,7 +179,7 @@ def test_no_match_in_any_chain_is_not_found_after_every_search(
     assert sent(http) == FIVE_REQUESTS
 
 
-# AC-002-1d: ST-001's failures, on the method and the helper
+# The index chain lookup's failures, on the method and the helper
 
 
 def answer_unknown(http: HttpMock) -> None:

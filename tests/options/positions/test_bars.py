@@ -1,4 +1,4 @@
-"""ST-002's historical bars on both clients: models carrying the symbol asked (AC-002-1b to AC-002-1d)."""
+"""Historical bars on both clients: models carrying the symbol asked."""
 
 import datetime
 from decimal import Decimal
@@ -30,9 +30,6 @@ def point(n: int) -> dict[str, Any]:
     data = history()["data_points"][0]
     data["begins_at"] = f"2026-01-02T0{n}:00:00Z"
     return data
-
-
-# AC-002-1b
 
 
 def test_the_bar_reads_every_field_and_carries_the_symbol_asked(client: Client, http: HttpMock):
@@ -79,9 +76,6 @@ def test_an_undeclared_point_key_is_reachable_through_raw_only(client: Client, h
     assert not hasattr(bar, "synthetic_extra")
 
 
-# AC-002-1c
-
-
 def test_several_points_give_one_bar_each_in_order(client: Client, http: HttpMock):
     points = [point(1), point(2), point(3)]
     answer_history(http, with_points(*points))
@@ -96,9 +90,6 @@ def test_no_data_point_gives_an_empty_list(client: Client, http: HttpMock):
     answer_history(http, with_points())
 
     assert client.get_option_historicals("AAPL", *CONTRACT) == []
-
-
-# AC-002-1d
 
 
 def without_points() -> dict[str, Any]:

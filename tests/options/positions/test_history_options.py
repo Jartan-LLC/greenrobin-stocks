@@ -1,4 +1,4 @@
-"""ST-002's historicals keywords: 3.4.16's intervals, spans and bounds, others refused (AC-002-2 to AC-002-2c)."""
+"""The historicals keywords: 3.4.16's intervals, spans and bounds, others refused."""
 
 import re
 from typing import Any
@@ -47,9 +47,6 @@ def test_the_lists_are_3_4_16s_in_order():
     ) == (INTERVALS, SPANS, BOUNDS)
 
 
-# AC-002-2
-
-
 @pytest.mark.parametrize(
     ("name", "value"),
     [(name, value) for name, values in ACCEPTED.items() for value in values],
@@ -63,9 +60,6 @@ def test_each_listed_value_is_sent_with_the_other_defaults(
 
     assert sent(http)[-1] == ("GET", HISTORY_URL, {**DEFAULT_HISTORY_QUERY, name: value})
     assert len(http.calls) == 3
-
-
-# AC-002-2b
 
 
 @pytest.mark.parametrize("value", REFUSED, ids=repr)
@@ -110,9 +104,6 @@ def test_interval_is_reported_before_span(client: Client, http: HttpMock):
 def test_bounds_is_reported_after_span(client: Client, http: HttpMock):
     with pytest.raises(ValueError, match=r"^span must be one of"):
         historicals(client, bounds="x", span="month")
-
-
-# AC-002-2c
 
 
 def test_no_span_and_bounds_combination_is_refused(client: Client, http: HttpMock):

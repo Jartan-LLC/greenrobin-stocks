@@ -1,4 +1,4 @@
-"""The options slot composed from ``_lookups``, ``_quotes`` and ``_positions`` (LD-1, LD-2)."""
+"""The options slot composed from ``_lookups``, ``_quotes`` and ``_positions``."""
 
 from pathlib import Path
 from types import ModuleType
@@ -34,7 +34,7 @@ EXPORTS = (
     "OptionNotFoundError",
     "AmbiguousOptionError",
 )
-# The I-009-001 operations, re-imported by the slot for other slots.
+# The option operations, re-imported by the slot for other slots.
 OPERATIONS = (
     "chain_for_symbol",
     "chain_id_for_symbol",
@@ -92,16 +92,11 @@ def test_the_construction_hook_registers_nothing():
     assert _options.CLIENT_DOC == ""
 
 
-@pytest.mark.parametrize(
-    ("sub", "owner"),
-    [(_quotes, "Scope 2"), (_positions, "Scope 3")],
-    ids=["_quotes", "_positions"],
-)
-def test_quotes_and_positions_have_the_slot_shape_and_name_their_owner(sub: ModuleType, owner: str):
+@pytest.mark.parametrize("sub", [_quotes, _positions], ids=["_quotes", "_positions"])
+def test_quotes_and_positions_have_the_slot_shape(sub: ModuleType):
     assert issubclass(sub.SyncMethods, SyncCore)
     assert issubclass(sub.AsyncMethods, AsyncCore)
     assert isinstance(sub.__all__, list)
-    assert owner in (sub.__doc__ or "")
 
 
 @pytest.mark.parametrize("name", OPERATIONS)
@@ -125,7 +120,7 @@ def test_each_export_resolves_from_the_package(name: str):
     assert getattr(greenrobin_stocks, name) is getattr(_lookups, name)
 
 
-# LD-1: clashes between sub-packages, refused by name and owners
+# Clashes between sub-packages, refused by name and owners
 
 
 class SampleOne(SyncCore):
@@ -189,7 +184,7 @@ def test_a_class_two_sub_packages_export_fails_naming_it():
     assert "_quotes" in str(raised.value)
 
 
-# LD-1: the cross-slot check over the shipped clients
+# The cross-slot check over the shipped clients
 
 
 @pytest.mark.parametrize(
@@ -209,7 +204,7 @@ def test_no_member_is_defined_twice_across_every_slot_and_sub_package(
     check_members(client, core, mixins)
 
 
-# Imports (seam slot-import rule, the constraints of the architecture)
+# Imports (the seam's slot-import rule)
 
 
 def slot_modules() -> list[Path]:

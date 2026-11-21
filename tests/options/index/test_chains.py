@@ -1,4 +1,4 @@
-"""An index's chains: one record read, one read per listed chain, and the pick (ST-001).
+"""An index's chains: one record read, one read per listed chain, and the pick.
 
 Every client case runs on ``Client`` and ``AsyncClient`` through the harness. "Two-chain
 SPX" is a record listing chains A then B, whose pages carry ``SPX`` and ``SPXW``.
@@ -62,14 +62,13 @@ CHAIN_ID_CALLS: dict[str, Callable[[Client, str], str]] = {
         chain_id_for_symbol(client._state, symbol)
     ),
 }
-# The two methods AC-001-4 to AC-001-5 name.
 METHODS: dict[str, Callable[[Client, str], object]] = {
     "get_chains": lambda client, symbol: client.get_chains(symbol),
     "find_tradable_options": lambda client, symbol: client.find_tradable_options(symbol),
 }
 
 
-# AC-001-2: one listed chain
+# One listed chain
 
 
 def test_an_index_listing_one_chain_returns_it_after_two_requests(client: Client, http: HttpMock):
@@ -85,7 +84,7 @@ def test_an_index_listing_one_chain_returns_it_after_two_requests(client: Client
     assert sent(http) == [index_request("XSP"), chain_request(CHAIN_A)]
 
 
-# AC-001-2b: the index's own chain among several
+# The index's own chain among several
 
 
 @pytest.mark.parametrize("chains", [TWO_CHAIN_SPX, TWO_CHAIN_SPX[::-1]], ids=["A-B", "B-A"])
@@ -100,7 +99,7 @@ def test_the_chain_carrying_the_index_symbol_is_picked(
     assert sent(http) == [index_request("SPX")] + [chain_request(i) for i, _ in chains]
 
 
-# AC-001-2c: none or several carry the index symbol
+# None or several carry the index symbol
 
 
 @pytest.mark.parametrize("symbols", [("SPXW", "SPXQ"), ("SPX", "SPX")], ids=["none-own", "two-own"])
@@ -123,7 +122,7 @@ def test_no_single_own_chain_is_ambiguous_over_the_chains(
     assert sent(http) == TWO_CHAIN_REQUESTS
 
 
-# AC-001-2d: the helpers and operations pick as get_chains does
+# The helpers and operations pick as get_chains does
 
 
 @pytest.mark.parametrize("call", CHAIN_ID_CALLS)
@@ -151,7 +150,7 @@ def test_each_chain_lookup_is_ambiguous_where_get_chains_is(
     assert sent(http) == TWO_CHAIN_REQUESTS
 
 
-# AC-001-4, AC-001-4b: the record read fails, before any chain request
+# The record read fails, before any chain request
 
 
 def no_chains(record: dict[str, Any]) -> dict[str, Any]:
@@ -181,7 +180,7 @@ def test_a_record_read_failure_stops_after_one_request(
     assert OPTION_CHAINS not in paths(http)
 
 
-# AC-001-4c: a listed chain missing from its page, or without a symbol
+# A listed chain missing from its page, or without a symbol
 
 
 @pytest.mark.parametrize("method", METHODS)
@@ -231,7 +230,7 @@ def test_the_first_chains_failure_stops_before_the_second_read(client: Client, h
     assert sent(http) == [index_request("SPX"), chain_request(CHAIN_A)]
 
 
-# AC-001-5: request failures reach the caller unchanged
+# Request failures reach the caller unchanged
 
 
 FAILURES = [

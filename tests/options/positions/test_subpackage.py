@@ -1,7 +1,7 @@
-"""The ``_positions`` sub-package: its exports, mixins, imports and names (PD-1, PD-7).
+"""The ``_positions`` sub-package: its exports, mixins, imports and names.
 
-Per ruling R-37 item 3, each check asserts this scope's own names, by subset, never a full
-list another scope extends.
+Each check asserts this sub-package's own names, by subset, never a full list other code
+extends.
 """
 
 import ast
@@ -126,9 +126,6 @@ def module_level_names(path: Path) -> set[str]:
 @pytest.mark.parametrize("path", POSITIONS_MODULES, ids=lambda p: p.name)
 def test_no_module_level_name_is_a_3_4_16_inventory_name(path: Path):
     assert module_level_names(path) & set(REMOVED_NAMES) == set()
-
-
-# AC-001-8
 
 
 REMOVED = "get_market_options"

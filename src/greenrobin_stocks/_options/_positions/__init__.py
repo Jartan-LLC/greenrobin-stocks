@@ -1,6 +1,6 @@
-"""Option positions and price history (CAP-009 Scope 3, parent Scope 3).
+"""Option positions and price history.
 
-Created empty by Scope 1; Scope 3 owns it. It imports the shared option vocabulary and
+It imports the shared option vocabulary and
 operations from ``greenrobin_stocks._options._lookups``, never from
 ``greenrobin_stocks._options``, which imports this package.
 

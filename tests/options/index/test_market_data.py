@@ -1,4 +1,4 @@
-"""Market data of index options, by contract and by id (ST-002 AC-002-2 to AC-002-3).
+"""Market data of index options, by contract and by id.
 
 Every client case runs on ``Client`` and ``AsyncClient`` through the harness. "Two-chain
 SPX" is a record listing chains A then B, whose pages carry ``SPX`` and ``SPXW``.
@@ -66,9 +66,6 @@ def url_of(option: dict[str, Any]) -> str:
     return f"{OPTION_INSTRUMENTS}{option['id']}/"
 
 
-# AC-002-2
-
-
 def test_an_index_contracts_market_data_after_its_lookup(client: Client, http: HttpMock):
     match = option_record(CHAIN_B, "SPXW", "B call")
     answer_spx(http, [], [match])
@@ -89,9 +86,6 @@ def test_an_index_contracts_market_data_after_its_lookup(client: Client, http: H
     assert market_data_requests(http) == [[url_of(match)]]
 
 
-# AC-002-2b
-
-
 def test_index_and_stock_tickers_share_one_market_data_request(client: Client, http: HttpMock):
     spx = option_record(CHAIN_A, "SPX", "SPX call")
     aapl = option_record(AAPL_CHAIN_ID, "AAPL", "AAPL call")
@@ -110,9 +104,6 @@ def test_index_and_stock_tickers_share_one_market_data_request(client: Client, h
         xsp["id"],
     ]
     assert market_data_requests(http) == [[url_of(spx), url_of(aapl), url_of(xsp)]]
-
-
-# AC-002-2c
 
 
 def test_an_unknown_index_ticker_is_marked_in_place(client: Client, http: HttpMock):
@@ -173,7 +164,7 @@ def test_an_index_lookup_failure_raises_for_the_whole_call(
     assert MARKET_DATA not in paths(http)
 
 
-# AC-002-3: the by-id reads need no index record
+# The by-id reads need no index record
 
 
 def test_an_index_options_market_data_by_id_is_one_request(client: Client, http: HttpMock):

@@ -1,4 +1,4 @@
-"""The five methods' surface on both clients (AC-001-7, AC-002-5, AC-002-6)."""
+"""The five methods' surface on both clients."""
 
 import inspect
 import re

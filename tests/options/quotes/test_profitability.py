@@ -1,4 +1,4 @@
-"""ST-002 AC-002-5 to AC-002-5e: the profitability finder's keywords, checks and range.
+"""The profitability finder's keywords, checks and range.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness. The bounds and the
 chosen chance of profit compare as ``Decimal``s, both bounds included.
@@ -53,9 +53,6 @@ def ids_of(results: list[Any]) -> list[str | None]:
     return [r.option.id for r in results if isinstance(r, QuotedOption)]
 
 
-# AC-002-5
-
-
 @pytest.mark.parametrize(
     ("floor", "ceiling", "kept"),
     [
@@ -79,9 +76,6 @@ def test_both_bounds_are_included_and_compared_exactly(
     assert len(results) == (1 if kept else 0)
     assert sent(http)[:2] == [instrument_request(), search_request(**DATE)]
     assert len(market_data_requests(http)) == 1
-
-
-# AC-002-5b
 
 
 @pytest.mark.parametrize(
@@ -116,9 +110,6 @@ def test_another_type_profit_is_refused_before_any_request(
     assert "chance_of_profit_short" in str(raised.value)
     assert "chance_of_profit_long" in str(raised.value)
     assert http.calls == []
-
-
-# AC-002-5c
 
 
 @pytest.mark.parametrize("name", ["profit_floor", "profit_ceiling"])
@@ -160,9 +151,6 @@ def test_decimal_string_and_int_bounds_compare_exactly(
     assert ids_of(results) == [OPTION_ID]
 
 
-# AC-002-5d
-
-
 def test_the_committed_fixtures_whose_chances_are_null_give_nothing(client: Client, http: HttpMock):
     answer_committed(http, load(FIXTURE, 5)["results"][0])
 
@@ -187,9 +175,6 @@ def test_an_unreadable_chance_raises_naming_it(client: Client, http: HttpMock):
 
     with pytest.raises(UnreadableFieldError, match="chance_of_profit_short"):
         profitable(client, expiration_date="2026-01-02")
-
-
-# AC-002-5e
 
 
 def test_without_date_or_strike_every_option_is_searched_and_ranged(client: Client, http: HttpMock):

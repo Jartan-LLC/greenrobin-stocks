@@ -1,4 +1,4 @@
-"""The tradable-option search on an index: one search per listed chain (ST-001 AC-001-3 to 6).
+"""The tradable-option search on an index: one search per listed chain.
 
 Every client case runs on ``Client`` and ``AsyncClient`` through the harness.
 """
@@ -43,9 +43,6 @@ def two_chain_options() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     return on_a, on_b
 
 
-# AC-001-3
-
-
 def test_every_listed_chains_options_come_back_in_listed_order(client: Client, http: HttpMock):
     on_a, on_b = two_chain_options()
     answer_chains(http, "SPX", TWO_CHAIN_SPX)
@@ -77,9 +74,6 @@ def test_the_operation_sends_the_same_requests(logged_out_client: Client, http: 
     assert len(sent(http)) == 5
 
 
-# AC-001-3b
-
-
 def test_the_filters_go_on_every_chains_search(client: Client, http: HttpMock):
     filters = {"expiration_dates": "2026-01-02", "strike_price": "6000", "type": "put"}
     answer_chains(http, "SPX", TWO_CHAIN_SPX)
@@ -109,9 +103,6 @@ def test_a_filter_left_none_is_not_sent(client: Client, http: HttpMock):
     ]
 
 
-# AC-001-3c
-
-
 def test_searches_matching_nothing_give_an_empty_list(client: Client, http: HttpMock):
     answer_chains(http, "SPX", TWO_CHAIN_SPX)
     answer_search(http, CHAIN_A, "SPX")
@@ -127,9 +118,6 @@ def test_one_empty_chain_leaves_the_others_options(client: Client, http: HttpMoc
     answer_search(http, CHAIN_B, "SPXW", *on_b)
 
     assert [option.id for option in client.find_tradable_options("SPX")] == [on_b[0]["id"]]
-
-
-# AC-001-3d
 
 
 @pytest.mark.parametrize(
@@ -156,7 +144,7 @@ def test_a_later_page_failing_raises_with_no_list(
     assert sent(http)[-1] == ("GET", OPTION_INSTRUMENTS, {"cursor": "b2"})
 
 
-# AC-001-6: Scope 1's refusals, before the record read
+# The search's input refusals, before the record read
 
 
 @pytest.mark.parametrize(

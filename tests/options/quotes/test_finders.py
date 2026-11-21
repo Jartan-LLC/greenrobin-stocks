@@ -1,4 +1,4 @@
-"""ST-002 AC-002-1 to AC-002-4e: the four finders on batched market data, on both clients.
+"""The four finders on batched market data, on both clients.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent: one
@@ -75,9 +75,6 @@ def answer_strike_search(http: HttpMock) -> list[str]:
     return [record["id"] for record in strike_options()]
 
 
-# AC-002-1, AC-002-1b
-
-
 def test_strike_finder_returns_each_option_with_its_market_data_in_three_requests(
     client: Client, http: HttpMock
 ):
@@ -104,9 +101,6 @@ def test_strike_finder_returns_each_option_with_its_market_data_in_three_request
     assert_no_option_record_read(http)
 
 
-# AC-002-2
-
-
 @pytest.mark.parametrize("name", FINDERS)
 def test_twenty_options_over_two_tickers_take_two_market_data_requests(
     client: Client, http: HttpMock, name: str
@@ -130,9 +124,6 @@ def test_twenty_options_over_two_tickers_take_two_market_data_requests(
     assert_no_option_record_read(http)
 
 
-# AC-002-3
-
-
 @pytest.mark.parametrize(
     ("name", "option_id"),
     [
@@ -144,7 +135,7 @@ def test_twenty_options_over_two_tickers_take_two_market_data_requests(
 def test_expiration_finders_search_the_date_on_the_committed_fixtures(
     client: Client, http: HttpMock, name: str, option_id: str
 ):
-    # Each finder's committed fixtures are named after it.
+    # Each finder's captured fixtures are named after it.
     fixture = name
     args, _, filters = FINDERS[name]
     answer_instrument(http, json=load(fixture))
@@ -200,9 +191,6 @@ def test_the_strike_finder_keeps_every_date(client: Client, http: HttpMock):
     assert ids_of(results) == [other_date["id"], no_date["id"]]
 
 
-# AC-002-3b
-
-
 @pytest.mark.parametrize("name", TYPED_FINDERS)
 def test_option_type_by_keyword_is_searched(client: Client, http: HttpMock, name: str):
     answer_instrument(http)
@@ -220,9 +208,6 @@ def test_option_type_by_position_is_refused(client: Client, http: HttpMock, name
         getattr(client, name)("AAPL", *args, "call")
 
     assert http.calls == []
-
-
-# AC-002-4
 
 
 @pytest.mark.parametrize("name", FINDERS)
@@ -252,9 +237,6 @@ def test_no_ticker_still_checks_every_input(client: Client, http: HttpMock):
     assert http.calls == []
 
 
-# AC-002-4b
-
-
 @pytest.mark.parametrize("name", FINDERS)
 def test_an_unknown_ticker_is_marked_between_the_others(client: Client, http: HttpMock, name: str):
     filters = FINDERS[name][2]
@@ -272,9 +254,6 @@ def test_an_unknown_ticker_is_marked_between_the_others(client: Client, http: Ht
     assert results[1] == UnknownSymbol("ZZZZ")
 
 
-# AC-002-4c
-
-
 @pytest.mark.parametrize("name", FINDERS)
 def test_a_ticker_without_a_tradable_chain_fails_the_whole_call(
     client: Client, http: HttpMock, name: str
@@ -289,9 +268,6 @@ def test_a_ticker_without_a_tradable_chain_fails_the_whole_call(
         find(client, name, ["AAPL", "MSFT"])
 
     assert market_data_requests(http) == []
-
-
-# AC-002-4d
 
 
 def test_a_failed_later_search_page_fails_the_whole_call(client: Client, http: HttpMock):
@@ -328,9 +304,6 @@ def test_a_failed_or_incomplete_batch_fails_the_whole_call(
 
     if isinstance(raised.value, OptionNotFoundError):
         assert raised.value.option_id == found["id"]
-
-
-# AC-002-4e
 
 
 # Each refused call, as (finder, arguments after the ticker, keywords), and its refusal.
@@ -380,7 +353,7 @@ def test_a_blank_ticker_is_refused_before_any_request(client: Client, http: Http
     assert http.calls == []
 
 
-# A kept option the market data can't be asked for (OD-10)
+# A kept option the market data can't be asked for
 
 
 @pytest.mark.parametrize("name", FINDERS)
@@ -408,7 +381,7 @@ def test_a_dropped_option_without_an_id_is_not_an_error(client: Client, http: Ht
     assert client.find_options_by_expiration("AAPL", "2026-01-02") == []
 
 
-# Login guard (OD-4)
+# Login guard
 
 
 @pytest.mark.parametrize("name", FINDERS)

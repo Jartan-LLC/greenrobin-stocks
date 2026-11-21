@@ -17,8 +17,7 @@ from greenrobin_stocks._options._quotes.models import OptionQuote
 from greenrobin_stocks._request import request
 
 OPTION_MARKET_DATA = "https://api.robinhood.com/marketdata/options/"
-# The most instrument URLs upstream reports Robinhood accepting in one request; the
-# Follow-up capture checks it on the owner's account.
+# The most instrument URLs upstream reports Robinhood accepting in one request.
 MARKET_DATA_BATCH = 17
 
 

@@ -1,6 +1,6 @@
 """The options package: option chains, instruments and market data.
 
-CAP-009 adds to ``Client``, ``AsyncClient`` and the package exports from this package
+The slot adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. It fills the five names every slot has, which the composition (``_clients.py``) and
 the package root read the same way in each slot:
 
@@ -15,16 +15,16 @@ the package root read the same way in each slot:
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 
 The slot is composed from three sub-packages, each with its own mixins and ``__all__``:
-``_lookups`` (option chain and option lookups and the shared vocabulary, CAP-009 Scope 1),
-``_quotes`` (option market data and finders, Scope 2) and ``_positions`` (option positions
-and price history, Scope 3). This module is their only composition: the mixins derive from
+``_lookups`` (option chain and option lookups and the shared vocabulary),
+``_quotes`` (option market data and finders) and ``_positions`` (option positions and price
+history). This module is their only composition: the mixins derive from
 the three sub-packages' in that order, and ``__all__`` merges theirs in the same order. At
 import, a member two sub-packages define, or one defines beside the core base, and a class
 two of them export, fail naming it.
 
 Nothing is remembered: the construction hook is empty and the slot has no state.
 
-Other slots import the option operations (I-009-001) from here, where they are re-imported
+Other slots import the option operations from here, where they are re-imported
 from ``_lookups``. ``_quotes`` and ``_positions`` import the vocabulary and operations from
 ``greenrobin_stocks._options._lookups`` instead, since this module imports them.
 """

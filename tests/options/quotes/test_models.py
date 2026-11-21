@@ -1,4 +1,4 @@
-"""``OptionQuote`` read from the committed market-data entry, and the ``QuotedOption`` result."""
+"""``OptionQuote`` read from the captured market-data entry, and the ``QuotedOption`` result."""
 
 import dataclasses
 import datetime
@@ -40,7 +40,7 @@ NUMBERS = (
 COUNTS = ("ask_size", "bid_size", "last_trade_size", "open_interest", "volume")
 
 
-# AC-001-1: the fields and their kinds
+# The fields and their kinds
 
 
 def test_each_field_reads_with_its_kind():
@@ -95,7 +95,7 @@ def test_an_unreadable_price_fails_naming_the_field():
         build(OptionQuote, payload)
 
 
-# QD-7: QuotedOption
+# QuotedOption
 
 
 def quoted() -> tuple[QuotedOption, dict[str, object], dict[str, object]]:

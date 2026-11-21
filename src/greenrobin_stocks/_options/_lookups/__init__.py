@@ -1,9 +1,9 @@
-"""Option chain and option lookups (CAP-009 Scope 1), and the vocabulary the slot shares.
+"""Option chain and option lookups, and the vocabulary the slot shares.
 
 This sub-package holds the lookup methods of ``SyncMethods`` and ``AsyncMethods``, their
 models and exceptions, and the names every option lookup shares: the input rules, the
 chain reference, resolver and pick, the search and its match rule, the endpoints, and the
-operations other areas call (I-009-001).
+operations other areas call.
 
 ``_quotes``, ``_positions`` and later modules of this sub-package import these names from
 here; every other slot imports the operations from ``greenrobin_stocks._options``, which

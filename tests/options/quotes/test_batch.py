@@ -1,4 +1,4 @@
-"""ST-001 AC-001-3 to AC-001-3d: the batched market-data routine, on both drivers.
+"""The batched market-data routine, on both drivers.
 
 The routine runs through the harness client's ``_run``, so each case runs on the sync and
 the async driver, and asserts every market-data request it sends.
@@ -50,9 +50,6 @@ def answer_in_chunks(http: HttpMock, option_ids: list[str]) -> None:
         answer_market_data(http, option_ids[start : start + 17])
 
 
-# AC-001-3
-
-
 @pytest.mark.parametrize(("count", "requests"), [(0, 0), (1, 1), (17, 1), (18, 2), (35, 3)])
 def test_n_options_take_one_request_per_seventeen(
     client: Client, http: HttpMock, count: int, requests: int
@@ -87,9 +84,6 @@ def test_a_repeated_or_upper_case_id_is_sent_once_lower_cased(client: Client, ht
     assert quotes[0] is quotes[1]
 
 
-# AC-001-3b
-
-
 def test_each_quote_is_the_entry_naming_its_option_whatever_the_order(
     client: Client, http: HttpMock
 ):
@@ -110,9 +104,6 @@ def test_an_entry_naming_its_option_in_upper_case_matches(client: Client, http: 
     [quote] = read(client, [asked])
 
     assert quote.raw["instrument_id"] == asked.upper()
-
-
-# AC-001-3c
 
 
 @pytest.mark.parametrize("hole", ["missing", "null"])
@@ -206,9 +197,6 @@ def test_an_answer_without_a_results_list_fails(client: Client, http: HttpMock, 
         read(client, [asked])
 
     assert (raised.value.field, raised.value.subject) == ("results", None)
-
-
-# AC-001-3d
 
 
 @pytest.mark.parametrize(

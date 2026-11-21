@@ -1,4 +1,4 @@
-"""ST-001's tradable-option search on both clients: ``find_tradable_options``.
+"""The tradable-option search on both clients: ``find_tradable_options``.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent.
@@ -48,9 +48,6 @@ def search_request(query: dict[str, str]) -> tuple[str, str, dict[str, str]]:
     return ("GET", OPTION_INSTRUMENTS, query)
 
 
-# AC-001-3
-
-
 def test_a_symbols_tradable_options_are_read_with_two_requests(client: Client, http: HttpMock):
     answer_instrument(http, json=load("find_tradable_options"))
     http.get(OPTION_INSTRUMENTS, json=search_page())
@@ -85,9 +82,6 @@ def test_results_are_returned_unfiltered(client: Client, http: HttpMock):
     found = client.find_tradable_options("AAPL", option_type="call")
 
     assert [o.type for o in found] == ["call", "put"]
-
-
-# AC-001-3b
 
 
 def test_the_three_filters_are_sent_as_query_values(client: Client, http: HttpMock):
@@ -133,18 +127,12 @@ def test_each_filter_alone_sends_only_its_key(
     assert sent(http)[1] == search_request({**SEARCH_QUERY, key: value})
 
 
-# AC-001-3c
-
-
 def test_a_search_matching_nothing_returns_an_empty_list(client: Client, http: HttpMock):
     answer_instrument(http)
     http.get(OPTION_INSTRUMENTS, json=empty_page())
 
     assert client.find_tradable_options("AAPL") == []
     assert len(http.calls) == 2
-
-
-# AC-001-3d
 
 
 @pytest.mark.parametrize(
@@ -165,9 +153,6 @@ def test_a_failing_later_page_raises_and_returns_no_list(
     with pytest.raises(error):
         client.find_tradable_options("AAPL")
     assert len(http.calls) == 3
-
-
-# AC-001-4, AC-001-4b, AC-001-4c
 
 
 @pytest.mark.parametrize(
@@ -201,7 +186,7 @@ def test_a_filter_passed_by_position_is_refused(client: Client, http: HttpMock):
     assert http.calls == []
 
 
-# Login guard (OD-4, LD-3)
+# Login guard
 
 
 def test_the_search_needs_a_login_and_sends_nothing(logged_out_client: Client, http: HttpMock):
