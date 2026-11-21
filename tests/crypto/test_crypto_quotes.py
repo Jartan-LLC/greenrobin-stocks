@@ -1,5 +1,6 @@
 """Crypto quotes: a model with exact prices, by pair id or through the pair lookup."""
 
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -20,6 +21,7 @@ from tests.crypto.support import (
     QUOTE_PAIR_ID,
     Failure,
     assert_not_logged_instead,
+    assert_nothing_logged,
     fixture,
     on_client,
     pair,
@@ -70,6 +72,38 @@ def test_a_fractional_volume_reads(client: Client, http: HttpMock):
     )
 
     assert client.get_crypto_quote_from_id(QUOTE_PAIR_ID).volume == Decimal("1234.5678")
+
+
+# A pair id that can't name one pair in the URL path is refused, nothing sent
+
+
+@pytest.mark.parametrize("crypto_id", ["", "a/b", "a?b", "a#b", ".", "..", "/", "?", "#"])
+def test_an_unusable_pair_id_is_refused_before_any_request(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, crypto_id: str
+):
+    watch_logs(caplog)
+
+    with pytest.raises(
+        ValueError,
+        match=rf"^crypto_id must be a Robinhood pair id, not {re.escape(repr(crypto_id))}$",
+    ):
+        client.get_crypto_quote_from_id(crypto_id)
+
+    assert http.calls == []
+    assert_nothing_logged(caplog)
+
+
+@pytest.mark.parametrize(("crypto_id", "kind"), [(None, "NoneType"), (7, "int"), (b"a", "bytes")])
+def test_a_non_str_pair_id_is_refused_before_any_request(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, crypto_id: Any, kind: str
+):
+    watch_logs(caplog)
+
+    with pytest.raises(TypeError, match=rf"^crypto_id must be a str, not {kind}$"):
+        client.get_crypto_quote_from_id(crypto_id)
+
+    assert http.calls == []
+    assert_nothing_logged(caplog)
 
 
 # A quote by symbol is the quote by its pair's id, the pairs read first

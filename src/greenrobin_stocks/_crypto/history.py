@@ -15,12 +15,9 @@ model's exception, logs, retries or remembers an answer.
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.models import CryptoOrder
 from greenrobin_stocks._crypto.placement import ORDERS_URL
+from greenrobin_stocks._crypto.reads import is_path_segment
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import UnexpectedResponseError, paginate, request
-
-# Characters that would end the id's path segment, and the dot segments httpx2 resolves.
-_SEPARATORS = ("/", "?", "#")
-_DOT_SEGMENTS = (".", "..")
 
 
 def order_url(order_id: str) -> str:
@@ -33,19 +30,6 @@ def order_cancel_url(order_id: str) -> str:
     return f"{ORDERS_URL}{order_id}/cancel/"
 
 
-def is_usable_order_id(order_id: str) -> bool:
-    """Tell whether ``order_id`` can name one order in a URL path, as given.
-
-    An empty id, one holding ``/``, ``?`` or ``#``, or exactly ``.`` or ``..`` would make
-    the URL name another resource: the order list, or a path above it.
-    """
-    return (
-        bool(order_id)
-        and not any(separator in order_id for separator in _SEPARATORS)
-        and order_id not in _DOT_SEGMENTS
-    )
-
-
 def checked_order_id(order_id: object) -> str:
     """Return ``order_id`` unchanged when it can name one order.
 
@@ -56,7 +40,7 @@ def checked_order_id(order_id: object) -> str:
     if not isinstance(order_id, str):
         msg = f"order_id must be a str, not {type(order_id).__name__}"
         raise TypeError(msg)
-    if not is_usable_order_id(order_id):
+    if not is_path_segment(order_id):
         msg = f"order_id must be a Robinhood order id, not {order_id!r}"
         raise ValueError(msg)
     return order_id
@@ -68,7 +52,7 @@ def open_order_id(order: CryptoOrder) -> str:
     Raises:
         UnexpectedResponseError: The order has no id, or one that can't name an order.
     """
-    if order.id is None or not is_usable_order_id(order.id):
+    if order.id is None or not is_path_segment(order.id):
         raise UnexpectedResponseError(
             method="GET", url=ORDERS_URL, body=order.raw, detail="open order has no usable id"
         )

@@ -30,6 +30,10 @@ SPANS = ("hour", "day", "week", "month", "3month", "year", "5year")
 BOUNDS = ("24_7", "extended", "regular", "trading")
 DAY_ONLY_BOUNDS = ("extended", "trading")
 
+# Characters that would end an id's path segment, and the dot segments httpx2 resolves.
+_SEPARATORS = ("/", "?", "#")
+_DOT_SEGMENTS = (".", "..")
+
 
 def quote_url(crypto_id: str) -> str:
     """Return the URL of the quote of the pair ``crypto_id``."""
@@ -39,6 +43,36 @@ def quote_url(crypto_id: str) -> str:
 def historicals_url(crypto_id: str) -> str:
     """Return the URL of the historicals of the pair ``crypto_id``."""
     return f"https://api.robinhood.com/marketdata/forex/historicals/{crypto_id}/"
+
+
+def is_path_segment(value: str) -> bool:
+    """Tell whether ``value`` can name one resource in a URL path, as given.
+
+    An empty value, one holding ``/``, ``?`` or ``#``, or exactly ``.`` or ``..`` would
+    make the URL name another resource: the list it sits in, or a path above it.
+    """
+    return (
+        bool(value)
+        and not any(separator in value for separator in _SEPARATORS)
+        and value not in _DOT_SEGMENTS
+    )
+
+
+def checked_crypto_id(crypto_id: object) -> str:
+    """Return a caller's ``crypto_id`` unchanged when it can name one pair in a URL path.
+
+    Raises:
+        TypeError: ``crypto_id`` isn't a ``str``.
+        ValueError: ``crypto_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
+            ``..``.
+    """
+    if not isinstance(crypto_id, str):
+        msg = f"crypto_id must be a str, not {type(crypto_id).__name__}"
+        raise TypeError(msg)
+    if not is_path_segment(crypto_id):
+        msg = f"crypto_id must be a Robinhood pair id, not {crypto_id!r}"
+        raise ValueError(msg)
+    return crypto_id
 
 
 def checked_symbol(symbol: object) -> str:

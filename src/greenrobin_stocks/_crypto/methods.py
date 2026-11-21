@@ -24,6 +24,7 @@ from greenrobin_stocks._crypto.models import (
 )
 from greenrobin_stocks._crypto.placement import place_order
 from greenrobin_stocks._crypto.reads import (
+    checked_crypto_id,
     read_account,
     read_historicals,
     read_open_positions,
@@ -195,8 +196,11 @@ class SyncMethods(SyncCore):
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            TypeError: ``crypto_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``crypto_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
+                ``..``; nothing is sent.
         """
-        return self._run(read_quote_by_id(self._state, crypto_id))
+        return self._run(read_quote_by_id(self._state, checked_crypto_id(crypto_id)))
 
     @requires_login
     def get_crypto_historicals(
@@ -1184,8 +1188,11 @@ class AsyncMethods(AsyncCore):
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
+            TypeError: ``crypto_id`` isn't a ``str``; nothing is sent.
+            ValueError: ``crypto_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
+                ``..``; nothing is sent.
         """
-        return await self._run(read_quote_by_id(self._state, crypto_id))
+        return await self._run(read_quote_by_id(self._state, checked_crypto_id(crypto_id)))
 
     @requires_login
     async def get_crypto_historicals(
