@@ -5,7 +5,7 @@ decodes a received text, numbers as exact ``Decimal`` and dxLink's bare ``NaN``,
 ``Infinity`` and ``-Infinity`` kept as those names, and ``kind_of`` says what a decoded
 message is. ``quote_updates`` turns a ``FEED_DATA`` message into one update per ``Quote``
 event for a subscribed symbol, in order; it logs each other event it drops at DEBUG,
-naming the event's type or symbol only. ``ended_by`` and ``disconnected`` give the
+naming the event's type or symbol only. ``ended_by`` and ``failed_receive`` give the
 ``QuoteStreamEndedError`` an end calls for, Robinhood's own text masked (``masked``).
 """
 
@@ -16,7 +16,7 @@ from collections.abc import Iterable, Mapping
 from decimal import Decimal
 from typing import Any, Final, cast
 
-from httpx2.websockets import WebSocketDisconnect
+from httpx2.websockets import HTTPXWSException, WebSocketDisconnect, WebSocketNetworkError
 
 from greenrobin_stocks._request.useragent import USER_AGENT
 from greenrobin_stocks._streaming.errors import QuoteStreamEndedError
@@ -264,8 +264,19 @@ def ended_by(
     return QuoteStreamEndedError("refused", reason=masked(reason, secrets), error=error)
 
 
-def disconnected(failure: WebSocketDisconnect, secrets: Iterable[str]) -> QuoteStreamEndedError:
-    """Return Robinhood's end for a close it sent, its code kept and its reason masked."""
-    return QuoteStreamEndedError(
-        "robinhood", code=failure.code, reason=masked(failure.reason or "", secrets)
-    )
+def failed_receive(
+    failure: HTTPXWSException, secrets: Iterable[str]
+) -> QuoteStreamEndedError | None:
+    """Return the end a failed receive means, or ``None`` for a lost connection.
+
+    A close Robinhood sent is its end, its code kept and its reason masked. Any other
+    failure but a lost connection is a frame that isn't text, an unreadable message. A
+    lost connection (``WebSocketNetworkError``) is the caller's to report.
+    """
+    if isinstance(failure, WebSocketNetworkError):
+        return None
+    if isinstance(failure, WebSocketDisconnect):
+        return QuoteStreamEndedError(
+            "robinhood", code=failure.code, reason=masked(failure.reason or "", secrets)
+        )
+    return QuoteStreamEndedError("unreadable")

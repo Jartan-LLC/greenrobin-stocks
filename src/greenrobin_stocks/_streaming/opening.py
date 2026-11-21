@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from typing import Final, TypeVar, cast
 
 import httpx2
-from httpx2.websockets import WebSocketDisconnect, WebSocketNetworkError
+from httpx2.websockets import HTTPXWSException, WebSocketNetworkError
 from wsproto.utilities import LocalProtocolError
 
 from greenrobin_stocks._core import (
@@ -285,29 +285,30 @@ def _await_kind(
         RequestTimeoutError: ``deadline`` passed on the client's clock.
     """
     while True:
-        closed: WebSocketDisconnect | None = None
         try:
             received = yield from receive_message(connection, deadline - state.clock.now())
-        except WebSocketDisconnect as exc:
-            closed, received = exc, None
-        except WebSocketNetworkError:
-            received = None
-        # Raised after the handlers, so neither chains httpx2's exception.
-        if closed is not None:
-            raise protocol.disconnected(closed, secrets)
-        if received is None:
+        except HTTPXWSException as exc:
+            failure = exc
+        else:
+            if isinstance(received, Quiet):
+                raise RequestTimeoutError(
+                    method="GET", url=protocol.STREAM_URL, detail=NO_HANDSHAKE
+                )
+            message = protocol.read_message(received)
+            kind = protocol.kind_of(message)
+            if kind is wanted:
+                return
+            end = protocol.ended_by(kind, message, secrets)
+            if end is not None:
+                raise end
+            continue
+        # Raised after the handler, so it doesn't chain httpx2's exception.
+        end = protocol.failed_receive(failure, secrets)
+        if end is None:
             raise ConnectionFailedError(
                 method="GET", url=protocol.STREAM_URL, detail=WebSocketNetworkError.__name__
             )
-        if isinstance(received, Quiet):
-            raise RequestTimeoutError(method="GET", url=protocol.STREAM_URL, detail=NO_HANDSHAKE)
-        message = protocol.read_message(received)
-        kind = protocol.kind_of(message)
-        if kind is wanted:
-            return
-        end = protocol.ended_by(kind, message, secrets)
-        if end is not None:
-            raise end
+        raise end
 
 
 def closing(connection: Connection, routine: Routine[_T]) -> Routine[_T]:

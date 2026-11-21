@@ -12,11 +12,12 @@ clock, and a periodic message is the routine's send after a silent wait.
 A connection hands its received text messages to waits one at a time, in order. A wait
 ends with the next message; with ``Quiet.SILENT`` once its bound has passed on the client's
 clock; with ``Quiet.STOPPED`` once the connection is stopped or closed; or by raising
-httpx2's ``WebSocketDisconnect`` (the server closed it, with its code and reason) or
-``WebSocketNetworkError`` (the transport failed), again on each later wait. ``stop`` may
-come from another thread (``SyncConnection``) or task (``AsyncConnection``). A
-``BaseException`` that isn't an ``Exception``, such as a cancellation, raised during a
-wait closes the connection before it propagates. Nothing here logs.
+httpx2's ``WebSocketDisconnect`` (the server closed it, with its code and reason),
+``WebSocketNetworkError`` (the transport failed) or ``WebSocketInvalidTypeReceived`` (the
+server sent a frame that isn't text), again on each later wait. ``stop`` may come from
+another thread (``SyncConnection``) or task (``AsyncConnection``). A ``BaseException``
+that isn't an ``Exception``, such as a cancellation, raised during a wait closes the
+connection before it propagates. Nothing here logs.
 
 The bound starts only once the wire is quiet: httpx2's session is reading its network
 stream with every message it read before handed on. So whatever the server sent before
@@ -292,6 +293,7 @@ class SyncConnection:
         Raises:
             WebSocketDisconnect: The server closed the connection.
             WebSocketNetworkError: The transport failed.
+            WebSocketInvalidTypeReceived: The server sent a frame that isn't text.
         """
         try:
             return self._wait(seconds, clock)
@@ -361,6 +363,9 @@ class AsyncConnection:
                         await self._inbox.put(await self._next())
                 except HTTPXWSException as exc:
                     await self._inbox.put(exc)
+                    # Leaving the session closes it, and ``close`` cancels this task: the
+                    # session stays open until then, so ``close`` sends its own close frame.
+                    await self._stopped.wait()
         except Exception as exc:
             await self._inbox.put(exc)
 
@@ -428,6 +433,7 @@ class AsyncConnection:
         Raises:
             WebSocketDisconnect: The server closed the connection.
             WebSocketNetworkError: The transport failed.
+            WebSocketInvalidTypeReceived: The server sent a frame that isn't text.
         """
         try:
             return await self._wait(seconds, clock)

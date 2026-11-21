@@ -149,6 +149,18 @@ def test_text_the_library_cant_read_raises_ended_unreadable(subscriber: Subscrib
     assert_closed_and_never_reopened(subscriber)
 
 
+def test_a_binary_message_raises_ended_unreadable(subscriber: Subscriber):
+    opened(subscriber)
+    subscriber.stream.binary(b"\x00\x01")
+
+    error = ended(subscriber)
+
+    assert error.how == "unreadable"
+    assert error.__cause__ is None
+    assert error.__context__ is None
+    assert_closed_and_never_reopened(subscriber)
+
+
 # A lost connection
 
 

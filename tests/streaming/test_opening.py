@@ -684,6 +684,24 @@ def test_an_end_during_the_opening_raises_and_closes(
     assert subscriber.quotes is None
 
 
+def test_a_binary_message_during_the_opening_raises_ended_unreadable_and_closes(
+    subscriber: Subscriber,
+):
+    subscriber.http.get(messages.QUOTES_URL, json=messages.quotes_answer(messages.SYMBOLS))
+    subscriber.http.get(messages.TOKEN_URL, json=messages.token_answer())
+    subscriber.stream.text(messages.UNAUTHORIZED)
+    subscriber.stream.binary(b"\x00\x01")
+
+    with pytest.raises(QuoteStreamEndedError) as excinfo:
+        subscriber.subscribe()
+
+    assert excinfo.value.how == "unreadable"
+    assert excinfo.value.__context__ is None
+    assert subscriber.stream.client_close == (1000, "")
+    assert subscriptions(subscriber) == []
+    assert subscriber.quotes is None
+
+
 def test_a_server_close_during_the_opening_raises_ended_with_its_code(subscriber: Subscriber):
     subscriber.http.get(messages.QUOTES_URL, json=messages.quotes_answer(messages.SYMBOLS))
     subscriber.http.get(messages.TOKEN_URL, json=messages.token_answer())

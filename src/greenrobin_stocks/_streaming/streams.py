@@ -11,7 +11,7 @@ from collections.abc import AsyncIterator, Iterator
 from types import TracebackType
 from typing import Self
 
-from httpx2.websockets import WebSocketDisconnect, WebSocketNetworkError
+from httpx2.websockets import HTTPXWSException
 
 from greenrobin_stocks._core import (
     ClientState,
@@ -79,7 +79,8 @@ def _wait(feed: _Feed) -> Routine[Received | None]:
         due.
 
     Raises:
-        QuoteStreamEndedError: Robinhood closed the connection, or it was lost.
+        QuoteStreamEndedError: Robinhood closed the connection or sent a frame that isn't
+            text, or the connection was lost.
     """
     connection, clock = feed.subscription.connection, feed.state.clock
     now = clock.now()
@@ -90,22 +91,20 @@ def _wait(feed: _Feed) -> Routine[Received | None]:
         yield from sent(connection, protocol.keepalive_message())
         feed.last_sent = now
         return Quiet.SILENT
-    closed: WebSocketDisconnect | None = None
-    lost: WebSocketNetworkError | None = None
+    failure: HTTPXWSException
     try:
         received = yield from receive_message(
             connection, max(min(silent_due, keepalive_due) - now, 0.0)
         )
-    except WebSocketDisconnect as exc:
-        closed = exc
-    except WebSocketNetworkError as exc:
-        lost = exc
+    except HTTPXWSException as exc:
+        failure = exc
     else:
         return None if now >= silent_due and received is Quiet.SILENT else received
-    # Raised after the handlers: Robinhood's close reason stays out of the chain.
-    if closed is not None:
-        raise protocol.disconnected(closed, feed.subscription.secrets)
-    raise QuoteStreamEndedError("lost") from lost
+    # Raised after the handler: Robinhood's close reason stays out of the chain.
+    end = protocol.failed_receive(failure, feed.subscription.secrets)
+    if end is None:
+        raise QuoteStreamEndedError("lost") from failure
+    raise end
 
 
 def next_updates(feed: _Feed) -> Routine[list[StockQuoteUpdate] | None]:

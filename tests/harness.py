@@ -83,6 +83,7 @@ class FakeClock:
 _FIN = 0x80
 _OPCODE = 0x0F
 _TEXT = 0x1
+_BINARY = 0x2
 _CLOSE = 0x8
 _LENGTH = 0x7F
 _LENGTH_16 = 126
@@ -194,7 +195,8 @@ class ScriptedStream:
     It answers 101, accepting the first subprotocol offered, with a network stream of the
     client's kind; or, after ``refuse``, the chosen status. Once open, the stream sends what
     the test scripted, in order, before the opening or after it: text messages (``text``),
-    a close frame (``close``) or a transport failure (``fail``). Whatever was scripted
+    a binary message (``binary``), a close frame (``close``) or a transport failure
+    (``fail``). Whatever was scripted
     before a wait ends that wait before its bound; with nothing scripted the stream is
     silent, so the bound ends the wait on the client's clock. No wait is on the wall clock
     and nothing reaches the network. A stream opens once.
@@ -217,6 +219,10 @@ class ScriptedStream:
         """Send each message as one text frame, in order."""
         for message in messages:
             self._push(_frame(_TEXT, message.encode()))
+
+    def binary(self, data: bytes) -> None:
+        """Send ``data`` as one binary frame."""
+        self._push(_frame(_BINARY, data))
 
     def close(self, code: int, reason: str = "") -> None:
         """Send a close frame with ``code`` and ``reason``."""
