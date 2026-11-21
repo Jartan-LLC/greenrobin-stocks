@@ -106,6 +106,12 @@ def _is_client_init(judged: _Judged) -> bool:
 def _check_constructor_settings(judged: _Judged) -> Iterator[Violation]:
     for parameter in judged.parameters:
         part = _parameter_part(parameter.name)
+        if parameter.kind is inspect.Parameter.VAR_KEYWORD:
+            yield part, "is a ** parameter"
+            continue
+        if parameter.kind is inspect.Parameter.VAR_POSITIONAL:
+            yield part, "is a *args parameter"
+            continue
         if parameter.kind is not inspect.Parameter.KEYWORD_ONLY:
             yield part, "is not keyword-only"
         if parameter.default is inspect.Parameter.empty:

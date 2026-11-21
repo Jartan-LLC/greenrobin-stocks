@@ -203,6 +203,12 @@ class Builders:
             self.settings = settings
 
 
+class PositionalBuilders:
+    class Client:
+        def __init__(self, /, *settings: object) -> None:
+            self.settings = settings
+
+
 def order_sell_market(symbol: str, quantity: int, account_number: str | None = None) -> int:
     raise NotImplementedError
 
@@ -255,11 +261,16 @@ def getQuoteInfo(symbol: str, info: str = "") -> Any:  # noqa: N802
         ),
         pytest.param(
             Builders.AsyncClient.__init__,
-            [
-                ("A-3", "parameter 'settings'", "is not keyword-only"),
-                ("A-3", "parameter 'settings'", "has no default"),
-            ],
+            [("A-3", "parameter 'settings'", "is a ** parameter")],
             id="A-3-kwargs",
+        ),
+        pytest.param(
+            PositionalBuilders.Client.__init__,
+            [
+                ("A-2", "parameter 'settings'", "is a *args parameter"),
+                ("A-3", "parameter 'settings'", "is a *args parameter"),
+            ],
+            id="A-3-args",
         ),
         pytest.param(
             order_sell_market,
