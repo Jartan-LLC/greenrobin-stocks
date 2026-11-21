@@ -23,7 +23,17 @@ no message shows an ``open_lot_id`` value. The order's quantity is the lots' exa
 import functools
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import Context, Decimal, Inexact, InvalidOperation, Overflow, Rounded
+from decimal import (
+    MAX_EMAX,
+    MIN_EMIN,
+    ROUND_HALF_EVEN,
+    Context,
+    Decimal,
+    Inexact,
+    InvalidOperation,
+    Overflow,
+    Rounded,
+)
 from typing import Final, cast
 
 from greenrobin_stocks._models.numeric_input import plain_decimal
@@ -159,7 +169,17 @@ def exact_total(quantities: Sequence[Decimal]) -> Decimal:
     largest = max(quantity.adjusted() for quantity in quantities)
     smallest = min(_exponent(quantity) for quantity in quantities)
     precision = (largest - smallest + 1) + len(str(len(quantities)))
-    context = Context(prec=precision, traps=[Inexact, Rounded, InvalidOperation, Overflow])
+    # Every field is set, so neither the caller's context nor DefaultContext reaches it.
+    context = Context(
+        prec=precision,
+        rounding=ROUND_HALF_EVEN,
+        Emin=MIN_EMIN,
+        Emax=MAX_EMAX,
+        capitals=1,
+        clamp=0,
+        flags=[],
+        traps=[Inexact, Rounded, InvalidOperation, Overflow],
+    )
     return functools.reduce(context.add, quantities)
 
 

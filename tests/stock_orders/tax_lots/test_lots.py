@@ -6,7 +6,7 @@ the builder directly, so a regression here fails without the harness.
 
 import random
 from collections.abc import Iterator
-from decimal import Decimal, Inexact, localcontext
+from decimal import Decimal, DefaultContext, Inexact, localcontext
 from fractions import Fraction
 from types import MappingProxyType
 
@@ -450,6 +450,12 @@ def test_the_total_reads_and_changes_no_caller_context():
     assert after == before
     assert str(total) == "1234.75"
     assert str(built) == "1234.75"
+
+
+def test_the_total_takes_nothing_from_a_changed_default_context(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(DefaultContext, "Emax", 1)
+
+    assert str(exact_total([Decimal(100), Decimal(200)])) == "300"
 
 
 # The lot fields
