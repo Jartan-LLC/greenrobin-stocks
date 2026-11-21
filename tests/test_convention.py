@@ -161,10 +161,12 @@ def _checked_rules_on_page() -> list[tuple[str, str, tuple[str, ...]]]:
     checked: list[tuple[str, str, tuple[str, ...]]] = []
     for section in CONVENTION_PAGE.read_text(encoding="utf-8").split("\n### ")[1:]:
         heading, _, body = section.partition("\n")
+        marks = [line for line in body.splitlines() if line.startswith("**Mark")]
         rule = RULE_HEADING.fullmatch(heading)
         if rule is None:
+            # A rule whose heading is mistyped would otherwise drop out of the comparison.
+            assert not marks, f"{heading}: a Mark line under a heading that isn't '<ID> <title>'"
             continue
-        marks = [line for line in body.splitlines() if line.startswith("**Mark")]
         assert len(marks) == 1, f"{heading}: expected one Mark line, found {marks}"
         mark = MARK.fullmatch(marks[0])
         assert mark is not None, f"{heading}: unreadable Mark line {marks[0]!r}"
