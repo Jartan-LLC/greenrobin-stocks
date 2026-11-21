@@ -14,9 +14,9 @@ only. It fills the five names every slot has, which the composition
 
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 
-The slot's one method is ``stream_quotes``, a subscription to quote updates (#85). Its
-modules: ``methods`` (the two mixins), ``opening`` (the checks, lookup, token read, upgrade
-and handshake), ``protocol`` (dxLink's messages), ``streams`` (the two stream classes),
+Its method is ``stream_quotes``, a subscription to quote updates (#85). Its modules:
+``methods`` (the two mixins), ``opening`` (the checks, lookup, token read, upgrade and
+handshake), ``protocol`` (dxLink's messages), ``streams`` (the two stream classes),
 ``models`` (the update model) and ``errors``. Each stream holds its own state; the
 construction hook sets up nothing.
 """

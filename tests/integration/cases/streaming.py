@@ -1,8 +1,8 @@
 """Read cases and never-call entries of the streaming area (#85).
 
 The one case subscribes to ``LIVE_SYMBOL``, a public stock symbol, in a ``with`` block,
-collects every update for ``LIVE_WAIT_SECONDS`` (longer than the stream's 150-second
-silent bound, so a dead stream fails the case) and returns them: the summariser reports
+collects every update for ``LIVE_WAIT_SECONDS`` (longer than the stream's silent-stream
+bound, so a dead stream fails the case) and returns them: the summariser reports
 their count and field names. A timer closes the stream from another thread when the wait
 is over, which ends the iteration with no exception. Zero updates pass, since the market
 may be closed; an exception fails the case with its type only.
