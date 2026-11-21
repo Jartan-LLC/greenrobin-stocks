@@ -18,8 +18,9 @@ class RequestFailedError(GreenrobinStocksError):
 
     Attributes:
         method: The request's method, upper-case, such as ``"GET"``.
-        url: The URL the call requested, redacted: no query string, and every path
-            segment holding a digit, such as an account number, shown as ``{id}``.
+        url: The URL the call requested, redacted: no user name, password or query string,
+            and every path segment holding a digit, such as an account number, shown as
+            ``{id}``.
         status: The HTTP status Robinhood answered with, or ``None`` without an answer.
         body: The answer's body: the decoded JSON when it is JSON, else its text, ``""``
             when empty; ``None`` without an answer.

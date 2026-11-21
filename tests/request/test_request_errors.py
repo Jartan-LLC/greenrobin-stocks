@@ -110,6 +110,13 @@ def test_a_url_already_redacted_stays_the_same():
     assert exc.url == REDACTED_ACCOUNT_URL
 
 
+def test_the_url_loses_its_user_name_and_password():
+    exc = RequestFailedError(method="GET", url=ACCOUNT_URL.replace("://", "://user:pw@"))
+
+    assert exc.url == REDACTED_ACCOUNT_URL
+    assert_no_secret(exc, "user", "pw")
+
+
 @pytest.mark.parametrize("cls", list(PHRASES), ids=lambda k: k.__name__)
 def test_each_class_documents_when_it_is_raised(cls: type[RequestFailedError]):
     assert (inspect.getdoc(cls) or "").strip()

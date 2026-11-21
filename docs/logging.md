@@ -94,10 +94,10 @@ The library never logs:
 - the device token.
 
 Account numbers are logged only redacted, in the URL of a record or an exception message. The
-rule drops a URL's query string and fragment, and shows each path segment holding a digit as
-`{id}`, so `https://api.robinhood.com/accounts/5QR00000/?nonzero=true` is logged as
-`https://api.robinhood.com/accounts/{id}/`. Order, challenge and machine IDs hold digits too,
-so they are redacted the same way.
+rule drops a URL's user name and password, query string and fragment, and shows each path
+segment holding a digit as `{id}`, so `https://api.robinhood.com/accounts/5QR00000/?nonzero=true`
+is logged as `https://api.robinhood.com/accounts/{id}/`. Order, challenge and machine IDs hold
+digits too, so they are redacted the same way.
 
 No request or response body is logged, at any level. Exception messages follow the same rule:
 a request exception's message names the kind of failure, the method, the redacted URL and the

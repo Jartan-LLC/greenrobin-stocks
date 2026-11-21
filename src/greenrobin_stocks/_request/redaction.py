@@ -6,7 +6,7 @@ import httpx2
 
 
 def redact_url(url: str) -> str:
-    """Return ``url`` fit for a message: no query string, and no IDs in its path.
+    """Return ``url`` fit for a message: no userinfo, no query string, and no IDs in its path.
 
     Every path segment holding a digit becomes ``{id}``: account numbers, order,
     challenge and machine IDs all carry one. Redacting a redacted URL changes nothing.
@@ -15,17 +15,21 @@ def redact_url(url: str) -> str:
         url: The request URL.
 
     Returns:
-        The URL without its query string and fragment, with those segments replaced.
+        The URL without its user name, password, query string and fragment, with those
+        segments replaced.
 
     >>> redact_url("https://api.robinhood.com/accounts/5QR00000/?nonzero=true")
     'https://api.robinhood.com/accounts/{id}/'
+    >>> redact_url("https://user:pw@api.robinhood.com:443/markets/")
+    'https://api.robinhood.com:443/markets/'
     """
     parts = urlsplit(url)
     path = "/".join(
         "{id}" if any(c.isdigit() for c in segment) else segment
         for segment in parts.path.split("/")
     )
-    return urlunsplit((parts.scheme, parts.netloc, path, "", ""))
+    host = parts.netloc.rpartition("@")[2]
+    return urlunsplit((parts.scheme, host, path, "", ""))
 
 
 def link_origin(link: httpx2.URL) -> str | None:
