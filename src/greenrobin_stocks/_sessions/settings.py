@@ -23,14 +23,12 @@ class SessionSettings:
         store_session: Whether a login stores the session in that file.
         expires_in: The token lifetime asked for at login, in seconds.
         scope: The token scope asked for at login.
-        lock_name: The named lock that guards the session file in this process.
     """
 
     session_file: Path
     store_session: bool
     expires_in: int
     scope: str
-    lock_name: str
 
 
 def lock_name(session_file: Path) -> str:
@@ -65,7 +63,6 @@ def resolve_settings(settings: "SessionConstructArgs") -> SessionSettings:
         store_session=_store_session(settings["store_session"]),
         expires_in=_expires_in(settings["expires_in"]),
         scope=_scope(settings["scope"]),
-        lock_name=lock_name(session_file),
     )
 
 

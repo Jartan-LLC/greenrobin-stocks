@@ -16,7 +16,7 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, LoginKind, LoginState
-from greenrobin_stocks._sessions import login, verification
+from greenrobin_stocks._sessions import login, state, verification
 from greenrobin_stocks._sessions.store import LOCK_RETRY_SECONDS
 from tests.sessions import support
 
@@ -249,7 +249,7 @@ def test_every_class_in_a_code_span_is_exported_or_built_in():
         for span in spans
         if span not in greenrobin_stocks.__all__
         and not hasattr(builtins, span)
-        and span != login.AUTHORIZATION
+        and span != state.AUTHORIZATION
     }
 
     assert spans

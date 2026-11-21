@@ -50,12 +50,19 @@ from greenrobin_stocks._request import (
 from greenrobin_stocks._sessions import wire
 from greenrobin_stocks._sessions.errors import FULL_LOGIN_MESSAGE, FullLoginRequiredError
 from greenrobin_stocks._sessions.keepalive import keep_alive_due
-from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
+from greenrobin_stocks._sessions.state import (
+    AUTHORIZATION,
+    Session,
+    SessionRecord,
+    SessionState,
+    lifetime,
+    make_current,
+    text,
+)
 from greenrobin_stocks._sessions.store import load, locked, save
 
 logger = logging.getLogger(__name__)
 
-AUTHORIZATION: Final = "Authorization"
 # How long before the end of its ``expires_in`` a token counts as expired, in seconds.
 RENEW_MARGIN_SECONDS: Final = 60
 # The trigger the keep-alive's renewals name in the records.
@@ -122,7 +129,7 @@ def after_unauthorized(state: ClientState, request: httpx2.Request) -> Routine[N
         RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
     """
     current = state.get(SessionState).current
-    if current is not None and request.headers.get(AUTHORIZATION) == _authorization(current.record):
+    if current is not None and request.headers.get(AUTHORIZATION) == current.record.authorization():
         yield from renew(state, current.record, "after_unauthorized")
 
 
@@ -133,13 +140,6 @@ def _stale(state: ClientState, current: Session) -> bool:
     if record.issued_at is None or record.expires_in is None:
         return False
     return state.clock.now() >= record.issued_at + record.expires_in - RENEW_MARGIN_SECONDS
-
-
-def _authorization(record: SessionRecord) -> str | None:
-    """The ``Authorization`` header ``record`` gives, or ``None`` when it has no access token."""
-    if record.access_token is None:
-        return None
-    return f"{record.token_type} {record.access_token}"
 
 
 def renew(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[None]:
@@ -205,13 +205,9 @@ def _adoptable(found: SessionRecord, stale: SessionRecord, retired: SessionRecor
 def _adopt(
     state: ClientState, current: Session, record: SessionRecord, *, retired: SessionRecord | None
 ) -> None:
-    """Make ``record`` the session: its header first, then one new value, ``dead`` cleared."""
-    if record.access_token is None:
-        state.remove_header(AUTHORIZATION)
-    else:
-        state.set_header(AUTHORIZATION, f"{record.token_type} {record.access_token}")
-    state.get(SessionState).set_current(
-        Session(record, current.kind, current.session_file, dead=None, retired=retired)
+    """Make ``record`` the session, as one new value with ``dead`` cleared."""
+    make_current(
+        state, Session(record, current.kind, current.session_file, dead=None, retired=retired)
     )
 
 
@@ -245,14 +241,15 @@ def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Rout
     }
     issued_at = state.clock.now()
     failure: RequestFailedError | None = None
-    answer: JSONValue | None = None
+    renewed: SessionRecord | None = None
     try:
         answer = yield from request(state, "POST", wire.TOKEN_URL, json=body, hooked=False)
     except RetryLaterError:
         raise
     except RequestFailedError as error:
         failure = error
-    renewed = None if failure is not None else _renewed_record(answer, stale, issued_at)
+    else:
+        renewed = _renewed_record(answer, stale, issued_at)
     if renewed is not None:
         return renewed
     _mark_dead(sessions, current, stale)
@@ -262,29 +259,22 @@ def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Rout
 
 
 def _renewed_record(
-    answer: JSONValue | None, stale: SessionRecord, issued_at: float
+    answer: JSONValue, stale: SessionRecord, issued_at: float
 ) -> SessionRecord | None:
     """The record a refresh answer gives, typed as the store reads it; ``None`` without a pair."""
     if not isinstance(answer, dict):
         return None
     value = cast("dict[str, JSONValue]", answer)
-    access_token = _text(value.get("access_token"))
-    refresh_token = _text(value.get("refresh_token"))
+    access_token = text(value.get("access_token"))
+    refresh_token = text(value.get("refresh_token"))
     if access_token is None or refresh_token is None:
         return None
-    expires_in = value.get("expires_in")
     return SessionRecord(
-        token_type=_text(value.get("token_type")) or stale.token_type,
+        token_type=text(value.get("token_type")) or stale.token_type,
         access_token=access_token,
         refresh_token=refresh_token,
         device_token=stale.device_token,
         issued_at=issued_at,
-        expires_in=expires_in
-        if isinstance(expires_in, int) and not isinstance(expires_in, bool) and expires_in >= 1
-        else None,
-        scope=_text(value.get("scope")),
+        expires_in=lifetime(value.get("expires_in")),
+        scope=text(value.get("scope")),
     )
-
-
-def _text(value: object) -> str | None:
-    return value if isinstance(value, str) and value else None

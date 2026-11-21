@@ -26,7 +26,7 @@ from typing import Final
 
 from greenrobin_stocks._core import LockHandle, Routine, blocking, lock, wait
 from greenrobin_stocks._sessions.settings import lock_name
-from greenrobin_stocks._sessions.state import SessionRecord
+from greenrobin_stocks._sessions.state import SessionRecord, lifetime, text
 
 if sys.platform == "win32":
     import msvcrt
@@ -107,7 +107,7 @@ def decode(data: bytes) -> SessionRecord | None:
         return None
     if not isinstance(payload, dict):
         return None
-    found = {key: value for key, value in payload.items() if value not in (None, "")}  # pyright: ignore[reportUnknownVariableType]
+    found = {key: value for key, value in payload.items() if value not in (None, "")}  # pyright: ignore[reportUnknownVariableType] -- JSON object values are untyped; _record checks each
     return _record(found)  # pyright: ignore[reportUnknownArgumentType] -- every value is checked there
 
 
@@ -126,23 +126,17 @@ def _record(found: dict[str, object]) -> SessionRecord | None:
         isinstance(issued_at, bool) or not isinstance(issued_at, int | float)
     ):
         return None
-    if expires_in is not None and (
-        isinstance(expires_in, bool) or not isinstance(expires_in, int) or expires_in < 1
-    ):
+    if expires_in is not None and lifetime(expires_in) is None:
         return None
     return SessionRecord(
         token_type=token_type,
-        access_token=_text(strings["access_token"]),
-        refresh_token=_text(strings["refresh_token"]),
-        device_token=_text(strings["device_token"]),
+        access_token=text(strings["access_token"]),
+        refresh_token=text(strings["refresh_token"]),
+        device_token=text(strings["device_token"]),
         issued_at=issued_at,
-        expires_in=expires_in,
-        scope=_text(strings["scope"]),
+        expires_in=lifetime(expires_in),
+        scope=text(strings["scope"]),
     )
-
-
-def _text(value: object) -> str | None:
-    return value if isinstance(value, str) else None
 
 
 def make_private_dirs(directory: Path) -> None:

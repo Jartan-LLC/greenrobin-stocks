@@ -23,6 +23,7 @@ from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._request.values import Method
 from greenrobin_stocks._sessions import wire
 from greenrobin_stocks._sessions.errors import VerificationTimeoutError
+from greenrobin_stocks._sessions.state import text
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +106,7 @@ def start_workflow(state: ClientState, *, device_token: str, workflow_id: str) -
     answer = yield from _send(
         state, "POST", wire.MACHINE_URL, wire.machine_body(device_token, workflow_id)
     )
-    machine_id = _text(answer.value, "id")
+    machine_id = text(answer.value, "id")
     if machine_id is None:
         raise UnexpectedResponseError(
             method="POST", url=wire.MACHINE_URL, status=answer.status, detail="no machine id"
@@ -154,7 +155,7 @@ def wait_for_approval(state: ClientState, challenge: Challenge) -> Routine[bool]
     while state.clock.now() - start < APPROVAL_SECONDS:
         yield from wait(APPROVAL_POLL_SECONDS)
         answer = yield from _send(state, "GET", url, None)
-        if _text(answer.value, "challenge_status") == VALIDATED:
+        if text(answer.value, "challenge_status") == VALIDATED:
             logger.info(APPROVED)
             return True
     return False
@@ -208,7 +209,7 @@ def send_code(state: ClientState, url: str, code: str) -> Routine[bool]:
         if refused.status != CODE_REFUSED:
             raise
         return False
-    return _text(answer.value, "status") == VALIDATED
+    return text(answer.value, "status") == VALIDATED
 
 
 def wait_for_completion(state: ClientState, inquiries: str) -> Routine[None]:
@@ -221,8 +222,8 @@ def wait_for_completion(state: ClientState, inquiries: str) -> Routine[None]:
     while state.clock.now() - start < COMPLETION_SECONDS:
         answer = yield from _send(state, "POST", inquiries, wire.COMPLETION_BODY)
         results = (
-            _text(answer.value, "type_context", "result"),
-            _text(answer.value, "verification_workflow", "workflow_status"),
+            text(answer.value, "type_context", "result"),
+            text(answer.value, "verification_workflow", "workflow_status"),
         )
         if WORKFLOW_APPROVED in results:
             return
@@ -240,18 +241,9 @@ def _send(state: ClientState, method: Method, url: str, body: JSONValue) -> Rout
 
 def _challenge(value: JSONValue | None) -> Challenge | None:
     """Return the answer's sheriff challenge, or None when it holds no complete one."""
-    kind = _text(value, "context", "sheriff_challenge", "type")
-    status = _text(value, "context", "sheriff_challenge", "status")
-    challenge_id = _text(value, "context", "sheriff_challenge", "id")
+    kind = text(value, "context", "sheriff_challenge", "type")
+    status = text(value, "context", "sheriff_challenge", "status")
+    challenge_id = text(value, "context", "sheriff_challenge", "id")
     if kind is None or status is None or challenge_id is None:
         return None
     return Challenge(kind=kind, status=status, id=challenge_id)
-
-
-def _text(value: JSONValue | None, *path: str) -> str | None:
-    """Return the non-empty ``str`` at ``path`` through nested objects, or None."""
-    for key in path:
-        if not isinstance(value, dict):
-            return None
-        value = value.get(key)
-    return value if isinstance(value, str) and value else None

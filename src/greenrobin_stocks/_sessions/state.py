@@ -1,7 +1,12 @@
-"""The login state a caller reads, and the session state each client holds.
+"""The login state a caller reads, the session state each client holds, and the session's rules.
 
 A client's current session is one immutable value, replaced by one assignment, so a reader
 on another thread sees the session before a change or after it, never a mix.
+
+The rules a ``SessionRecord`` built from JSON follows live here, for the login's answer, the
+refresh's answer and the session file alike: ``text`` for its strings (the verification reads
+its answers with it too), ``lifetime`` for its ``expires_in``, and ``make_current`` for the
+``Authorization`` header it gives.
 """
 
 import itertools
@@ -9,8 +14,12 @@ import threading
 from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
+from typing import Final, cast
 
+from greenrobin_stocks._core import ClientState
 from greenrobin_stocks._sessions.settings import SessionSettings
+
+AUTHORIZATION: Final = "Authorization"
 
 
 class LoginKind(StrEnum):
@@ -79,6 +88,16 @@ class SessionRecord:
         """
         return (self.access_token, self.refresh_token) == (other.access_token, other.refresh_token)
 
+    def authorization(self) -> str | None:
+        """Return the ``Authorization`` header this record gives.
+
+        Returns:
+            The token type and the access token, or ``None`` when there is no access token.
+        """
+        if self.access_token is None:
+            return None
+        return f"{self.token_type} {self.access_token}"
+
 
 @dataclass(frozen=True, slots=True)
 class Session:
@@ -101,6 +120,53 @@ class Session:
     session_file: Path | None
     dead: SessionRecord | None = None
     retired: SessionRecord | None = None
+
+
+def text(value: object, *path: str) -> str | None:
+    """Return the non-empty ``str`` at ``path`` through nested JSON objects, or ``None``.
+
+    Args:
+        value: The JSON value.
+        *path: The keys to follow; none reads ``value`` itself.
+
+    Returns:
+        The string, or ``None`` when a level isn't an object or the value isn't a non-empty
+        ``str``.
+    """
+    for key in path:
+        if not isinstance(value, dict):
+            return None
+        value = cast("dict[str, object]", value).get(key)
+    return value if isinstance(value, str) and value else None
+
+
+def lifetime(value: object) -> int | None:
+    """Return ``value`` as an ``expires_in``, or ``None`` when it isn't one.
+
+    Args:
+        value: The JSON value.
+
+    Returns:
+        ``value`` when it is an ``int`` of at least 1 and not a ``bool``, else ``None``.
+    """
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        return None
+    return value
+
+
+def make_current(state: ClientState, session: Session | None) -> None:
+    """Make ``session`` the client's current session, its ``Authorization`` header first.
+
+    Args:
+        state: The client's state.
+        session: The new current session, or ``None`` for none, which removes the header.
+    """
+    header = None if session is None else session.record.authorization()
+    if header is None:
+        state.remove_header(AUTHORIZATION)
+    else:
+        state.set_header(AUTHORIZATION, header)
+    state.get(SessionState).set_current(session)
 
 
 _private_lock_numbers = itertools.count()

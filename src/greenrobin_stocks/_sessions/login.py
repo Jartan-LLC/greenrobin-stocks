@@ -1,9 +1,10 @@
 """The login entries: the full, stored-session and token logins, their commit, logout and state.
 
 Every login first ends the client's current login, so a failure at any point leaves it
-logged out with nothing saved, and a login that succeeds ends with one commit: save the
-session (storing on), set ``Authorization``, set the current session and the login flag,
-and install the session hook.
+logged out with nothing saved. A login that succeeds ends with one commit: save the session
+(storing on, unless it came from the file), make it current with its ``Authorization``, set
+the login flag and install the session hook. A stored session that ``renew`` renewed at the
+refused point is already current and saved, so only the last two steps remain.
 
 With storing on, ``login`` first reads the session file. A file with an access token is
 checked with one read carrying it: accepted, the client is logged in from the stored session;
@@ -30,7 +31,7 @@ import secrets
 import uuid
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Final, cast
+from typing import Final
 
 import httpx2
 
@@ -53,13 +54,15 @@ from greenrobin_stocks._sessions.state import (
     Session,
     SessionRecord,
     SessionState,
+    lifetime,
+    make_current,
+    text,
 )
 from greenrobin_stocks._sessions.store import delete, load, locked, save
 from greenrobin_stocks._sessions.verification import run_verification
 
 logger = logging.getLogger(__name__)
 
-AUTHORIZATION: Final = "Authorization"
 # The pause before each re-login, in seconds: the first, then after each "still processing".
 RELOGIN_WAITS: Final = (3.0, 2.0, 4.0)
 RELOGIN_STEP: Final = "re-login"
@@ -135,8 +138,7 @@ def end_login(state: ClientState) -> None:
     """
     install_session_hook(state, NO_SESSION_HOOK)
     set_logged_in(state, False)
-    state.remove_header(AUTHORIZATION)
-    state.get(SessionState).set_current(None)
+    make_current(state, None)
 
 
 def login_state(state: ClientState) -> LoginState:
@@ -206,19 +208,17 @@ def _stored_login(
     state: ClientState, options: LoginOptions, record: SessionRecord
 ) -> Routine[None]:
     """Log in from a stored record with an access token, once one read accepts that token."""
-    sessions = state.get(SessionState)
-    state.set_header(AUTHORIZATION, f"{record.token_type} {record.access_token}")
-    sessions.set_current(Session(record, LoginKind.STORED_SESSION, sessions.settings.session_file))
+    session_file = state.get(SessionState).settings.session_file
+    make_current(state, Session(record, LoginKind.STORED_SESSION, session_file))
     try:
         accepted = yield from _check(state)
     except BaseException:
-        state.remove_header(AUTHORIZATION)
-        sessions.set_current(None)
+        end_login(state)
         raise
     if not accepted:
         yield from _refused(state, options, record)
         return
-    yield from commit(state, record, LoginKind.STORED_SESSION, save_record=False)
+    yield from commit(state, record, LoginKind.STORED_SESSION)
 
 
 def _check(state: ClientState) -> Routine[bool]:
@@ -239,31 +239,23 @@ def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -
     ``renew`` finds it current; it carries the client's ``scope`` and ``expires_in``, which
     the refresh sends. Renewed or adopted, the client is logged in from the stored session
     with the session ``renew`` left, which keeps its retired pair, and ``renew`` saved the
-    file. A ``RetryLaterError``, or any other failure, clears the session and propagates.
+    file. A ``RetryLaterError``, or any other failure, ends the login and propagates.
     """
-    sessions = state.get(SessionState)
-    settings = sessions.settings
+    settings = state.get(SessionState).settings
     stored = replace(record, scope=settings.scope, expires_in=settings.expires_in)
-    if stored.access_token is None:
-        state.remove_header(AUTHORIZATION)
-    else:
-        state.set_header(AUTHORIZATION, f"{stored.token_type} {stored.access_token}")
-    sessions.set_current(Session(stored, LoginKind.STORED_SESSION, settings.session_file))
+    make_current(state, Session(stored, LoginKind.STORED_SESSION, settings.session_file))
     renewable = True
     try:
         yield from renew(state, stored, "login")
     except FullLoginRequiredError:
         renewable = False
     except BaseException:
-        state.remove_header(AUTHORIZATION)
-        sessions.set_current(None)
+        end_login(state)
         raise
     if renewable:
-        set_logged_in(state, True)
-        install_session_hook(state, SessionHookImpl())
+        _log_in(state)
         return
-    state.remove_header(AUTHORIZATION)
-    sessions.set_current(None)
+    end_login(state)
     yield from full_login(state, options, device_token=record.device_token or new_device_token())
 
 
@@ -296,13 +288,14 @@ def token_login(
     refresh = _caller_token("refresh_token", refresh_token)
     device = _caller_token("device_token", device_token)
     if not isinstance(token_type, str):
-        raise TypeError(f"token_type must be a str, not {type(token_type).__name__}")
+        msg = f"token_type must be a str, not {type(token_type).__name__}"
+        raise TypeError(msg)
     if not token_type:
-        raise ValueError("token_type must not be empty")
+        msg = "token_type must not be empty"
+        raise ValueError(msg)
     if access is None and refresh is None:
-        raise ValueError(
-            "login_with_tokens needs an access_token or a refresh_token; neither given"
-        )
+        msg = "login_with_tokens needs an access_token or a refresh_token; neither given"
+        raise ValueError(msg)
     end_login(state)
     record = SessionRecord(
         token_type=token_type,
@@ -314,7 +307,7 @@ def token_login(
         expires_in=None,
         scope=None,
     )
-    yield from commit(state, record, LoginKind.TOKEN, save_record=True)
+    yield from commit(state, record, LoginKind.TOKEN)
 
 
 def _caller_token(name: str, value: object) -> str | None:
@@ -322,7 +315,8 @@ def _caller_token(name: str, value: object) -> str | None:
     if value is None:
         return None
     if not isinstance(value, str):
-        raise TypeError(f"{name} must be a str or None, not {type(value).__name__}")
+        msg = f"{name} must be a str or None, not {type(value).__name__}"
+        raise TypeError(msg)
     return value or None
 
 
@@ -344,7 +338,7 @@ def full_login(state: ClientState, options: LoginOptions, *, device_token: str) 
     else:
         answer = first
     record = token_record(answer, device_token=device_token, issued_at=state.clock.now())
-    yield from commit(state, record, LoginKind.FULL, save_record=True)
+    yield from commit(state, record, LoginKind.FULL)
 
 
 def _login_request(
@@ -393,8 +387,8 @@ def send_login(state: ClientState, body: JSONValue) -> Routine[Answer | Refusal]
 def _refusal(error: RequestRefusedError) -> Refusal:
     return Refusal(
         error,
-        _text(error.body, "verification_workflow", "id"),
-        _text(error.body, "verification_workflow", "workflow_status"),
+        text(error.body, "verification_workflow", "id"),
+        text(error.body, "verification_workflow", "workflow_status"),
     )
 
 
@@ -424,49 +418,48 @@ def token_record(answer: Answer, *, device_token: str, issued_at: float) -> Sess
         UnexpectedResponseError: The answer has no access token or token type; it names which.
     """
     value = answer.value if isinstance(answer.value, dict) else {}
-    access_token = _text(value.get("access_token"))
-    token_type = _text(value.get("token_type"))
+    access_token = text(value.get("access_token"))
+    token_type = text(value.get("token_type"))
     if access_token is None or token_type is None:
         field = "access_token" if access_token is None else "token_type"
         raise UnexpectedResponseError(
             method="POST", url=wire.TOKEN_URL, status=answer.status, detail=f"no {field}"
         )
-    expires_in = value.get("expires_in")
     return SessionRecord(
         token_type=token_type,
         access_token=access_token,
-        refresh_token=_text(value.get("refresh_token")),
+        refresh_token=text(value.get("refresh_token")),
         device_token=device_token,
         issued_at=issued_at,
-        expires_in=expires_in
-        if isinstance(expires_in, int) and not isinstance(expires_in, bool) and expires_in >= 1
-        else None,
-        scope=_text(value.get("scope")),
+        expires_in=lifetime(value.get("expires_in")),
+        scope=text(value.get("scope")),
     )
 
 
-def commit(
-    state: ClientState, record: SessionRecord, kind: LoginKind, *, save_record: bool
-) -> Routine[None]:
-    """End a login that succeeded: save, authorize, set the session and the flag, install the hook.
+def commit(state: ClientState, record: SessionRecord, kind: LoginKind) -> Routine[None]:
+    """End a login that succeeded: save, make the session current, set the flag, install the hook.
 
-    A save that fails with ``OSError`` logs one WARNING naming the file; the commit goes on.
+    With storing on, the record is saved unless it was read from the file
+    (``LoginKind.STORED_SESSION``). A save that fails with ``OSError`` logs one WARNING naming
+    the file; the commit goes on.
 
     Args:
         state: The client's state.
         record: The session its login built, committed unchanged.
         kind: How the client logged in.
-        save_record: Whether to save the record when storing is on.
     """
     settings = state.get(SessionState).settings
     session_file = settings.session_file if settings.store_session else None
-    if save_record and session_file is not None:
+    if kind is not LoginKind.STORED_SESSION and session_file is not None:
         saved = yield from _save(session_file, record)
         if not saved:
             logger.warning(SAVE_FAILED, session_file)
-    if record.access_token is not None:
-        state.set_header(AUTHORIZATION, f"{record.token_type} {record.access_token}")
-    state.get(SessionState).set_current(Session(record, kind, session_file))
+    make_current(state, Session(record, kind, session_file))
+    _log_in(state)
+
+
+def _log_in(state: ClientState) -> None:
+    """Log the client in with its current session: the login flag, then the session hook."""
     set_logged_in(state, True)
     install_session_hook(state, SessionHookImpl())
 
@@ -481,12 +474,3 @@ def _save(path: Path, record: SessionRecord) -> Routine[bool]:
     except OSError:
         return False
     return True
-
-
-def _text(value: object, *path: str) -> str | None:
-    """Return the non-empty ``str`` at ``path`` through nested JSON objects, or None."""
-    for key in path:
-        if not isinstance(value, dict):
-            return None
-        value = cast("dict[str, object]", value).get(key)
-    return value if isinstance(value, str) and value else None

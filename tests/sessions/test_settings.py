@@ -74,7 +74,6 @@ def test_no_session_path_means_tokens_under_the_home_directory(
         store_session=True,
         expires_in=86400,
         scope="internal",
-        lock_name=f"greenrobin_stocks._sessions:{default_file()}",
     )
 
 
@@ -112,7 +111,6 @@ def test_an_absolute_session_path_names_the_directory(cls: ClientClass, wrap: ty
     settings = built(cls, session_path=wrap(str(tmp_path / "sessions"))).settings
 
     assert settings.session_file == tmp_path / "sessions" / "robinhood.session.json"
-    assert settings.lock_name == f"greenrobin_stocks._sessions:{settings.session_file}"
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -168,7 +166,7 @@ def test_keep_alive_age_is_kept_as_validated(cls: ClientClass, age: object, kept
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_lock_name_is_the_one_locked_takes_for_the_same_file(cls: ClientClass, tmp_path: Path):
+def test_locked_takes_the_named_lock_of_its_file(cls: ClientClass, tmp_path: Path):
     settings = built(cls, session_path=tmp_path).settings
     routine = store.locked(settings.session_file)
 
@@ -177,7 +175,7 @@ def test_the_lock_name_is_the_one_locked_takes_for_the_same_file(cls: ClientClas
     routine.close()
 
     assert isinstance(effect, LockEffect)
-    assert effect.name == settings.lock_name
+    assert effect.name == f"greenrobin_stocks._sessions:{settings.session_file}"
 
 
 # Refused values: each raises when the client is built, naming the setting
