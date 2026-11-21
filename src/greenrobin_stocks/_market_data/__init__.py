@@ -1,6 +1,6 @@
 """The market data package: instrument, quote and other stock and market data lookups.
 
-CAP-006 adds to ``Client``, ``AsyncClient`` and the package exports from this package
+It adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. It fills the five names every slot has, which the composition (``_clients.py``) and
 the package root read the same way in each slot:
 
@@ -15,8 +15,8 @@ the package root read the same way in each slot:
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 
 The slot is composed from three sub-packages, each with its own mixins and ``__all__``:
-``_lookups`` (instrument and quote lookups and the shared vocabulary, CAP-006 Scope 1),
-``_company`` (company data, Scope 2) and ``_markets`` (markets, Scope 3). This module is
+``_lookups`` (instrument and quote lookups and the shared vocabulary), ``_company``
+(company data) and ``_markets`` (markets). This module is
 their only composition: the mixins derive from the three sub-packages' in that order, and
 ``__all__`` merges theirs in the same order. At import, a member two sub-packages define,
 or one defines beside the core base, and a class two of them export, fail naming it.

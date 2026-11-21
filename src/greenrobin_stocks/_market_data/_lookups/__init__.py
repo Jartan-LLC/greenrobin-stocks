@@ -1,10 +1,10 @@
-"""Instrument and quote lookups (CAP-006 Scope 1), and the vocabulary the slot shares.
+"""Instrument and quote lookups, and the vocabulary the slot shares.
 
 This sub-package holds the lookup methods of ``SyncMethods`` and ``AsyncMethods``, their
 models, and the names every lookup shares: the markers ``UnknownSymbol``, ``NotFound`` and
 ``InstrumentRef``, the exceptions ``UnknownSymbolError`` and ``IncompleteResponseError``,
 the symbol input rules, the URL and id checks, the batched assembly, and the operations
-other areas call (I-006-001).
+other areas call.
 
 ``_company`` and ``_markets`` import these names from here; every other slot imports them
 from ``greenrobin_stocks._market_data``, which re-imports them. Only the classes in

@@ -1,4 +1,4 @@
-"""ST-002's ``get_stock_historicals`` on both clients: AC-002-1 to AC-002-4.
+"""``get_stock_historicals`` on both clients.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixture and synthetic variants of it, and asserts the exact requests sent: one batched
@@ -60,7 +60,7 @@ def historicals_request(symbols: str, **options: str) -> Request:
     return ("GET", HISTORICALS, query(symbols, **options))
 
 
-# AC-002-1: the committed fixture, with the defaults
+# The committed fixture, with the defaults
 
 
 def test_one_symbol_reads_one_series_with_its_bars(client: Client, http: HttpMock):
@@ -93,7 +93,7 @@ def test_one_symbol_reads_one_series_with_its_bars(client: Client, http: HttpMoc
     assert sent(http) == [historicals_request("AAPL")]
 
 
-# AC-002-1b, AC-002-1c: one request for N, entries in the order sent, null in place
+# One request for N, entries in the order sent, null in place
 
 
 def test_several_symbols_are_one_request_and_entries_follow_the_order_sent(
@@ -130,7 +130,7 @@ def test_the_inactive_report_marks_every_symbol_unknown(client: Client, http: Ht
     assert len(http.calls) == 1
 
 
-# AC-002-1d: entries with no bars are looked up together
+# Entries with no bars are looked up together
 
 
 def test_entries_without_bars_are_looked_up_with_one_request(
@@ -163,7 +163,7 @@ def test_an_entry_without_bars_inactive_on_quotes_is_unknown(client: Client, htt
     assert len(http.calls) == 2
 
 
-# AC-002-1e: the input and answer-length rules of get_fundamentals
+# The input and answer-length rules of get_fundamentals
 
 
 def test_symbols_are_trimmed_upper_cased_and_asked_once(client: Client, http: HttpMock):
@@ -211,7 +211,7 @@ def test_entries_that_dont_match_the_symbols_raise(
         client.get_stock_historicals(["AAPL", "MSFT"])
 
 
-# AC-002-2: every accepted value sent as given
+# Every accepted value sent as given
 
 
 @pytest.mark.parametrize(
@@ -231,7 +231,7 @@ def test_each_accepted_value_is_sent_as_given(
     assert sent(http) == [historicals_request("AAPL", **options)]
 
 
-# AC-002-2b, AC-002-2c: refusals before any request, nothing logged
+# Refusals before any request, nothing logged
 
 
 @pytest.mark.parametrize(
@@ -274,7 +274,7 @@ def test_the_symbols_are_checked_before_the_options(client: Client, http: HttpMo
     assert http.calls == []
 
 
-# AC-002-3: options are keyword-only
+# Options are keyword-only
 
 
 def test_an_option_passed_by_position_is_refused(client: Client, http: HttpMock):
@@ -283,7 +283,7 @@ def test_an_option_passed_by_position_is_refused(client: Client, http: HttpMock)
     assert http.calls == []
 
 
-# AC-002-4: a failure on the read or the lookup raises the request path's exception
+# A failure on the read or the lookup raises the request path's exception
 
 
 FAILURES: list[tuple[dict[str, Any], type[Exception]]] = [

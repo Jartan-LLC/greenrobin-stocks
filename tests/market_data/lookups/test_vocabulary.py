@@ -25,7 +25,7 @@ from tests.market_data.lookups.fixtures import AAPL_ID, AAPL_URL, API, INSTRUMEN
 
 pytestmark = pytest.mark.unit
 
-# "story-pagination" AC-002-4: refused, and AC-002-4b: followed.
+# Page-link hosts refused, then followed.
 REFUSED_HOSTS = [
     "http://api.robinhood.com/",
     "https://example.com/",
@@ -98,7 +98,7 @@ def test_incomplete_response_error_without_a_subject_names_the_whole_answer():
     assert error.args == ("Robinhood's answer has no results",)
 
 
-# Input rules (AC-001-1d, AC-001-1e)
+# Input rules
 
 
 def generated() -> Iterator[str]:
@@ -170,7 +170,7 @@ def test_a_link_on_robinhoods_https_hosts_is_accepted(origin: str):
     assert is_robinhood_url(httpx2.URL(f"{origin}path/?cursor=c"))
 
 
-# Instrument URLs (AC-001-4c)
+# Instrument URLs
 
 
 @pytest.mark.parametrize(
@@ -229,7 +229,7 @@ def test_the_url_check_names_the_argument_it_is_given():
         check_instrument_url(INSTRUMENTS, argument="urls[2]")
 
 
-# Instrument ids (AC-002-2b)
+# Instrument ids
 
 
 def test_an_instrument_id_is_lower_cased():
@@ -254,7 +254,7 @@ def test_a_bad_instrument_id_is_refused_naming_the_argument(value: object, error
         check_instrument_id(value, argument="stock_id")
 
 
-# Batched assembly (SD-5, SD-7)
+# Batched assembly
 
 
 def by_symbol(item: Mapping[str, Any]) -> str | None:

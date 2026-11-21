@@ -1,9 +1,9 @@
-"""The company reads' fixtures, copied from ``specs/public-release/fixtures/``, and variants.
+"""The company reads' fixtures, copied from scrubbed captures of Robinhood's answers, and variants.
 
 Every copy is byte for byte except ``get_fundamentals/001.json``, whose ``volume`` is
 written ``"12222222.000000"``: the scrubber's fractional digits would fail the count rule.
 Each ``load`` parses the file afresh, so a case that edits its copy into a synthetic
-variant never changes another case's. The variants keep the committed shapes and take
+variant never changes another case's. The variants keep the captured shapes and take
 synthetic values only.
 """
 

@@ -1,7 +1,7 @@
-"""The company reads' public surface: AC-001-12, AC-002-3, AC-002-5 and CD-6.
+"""The company reads' public surface.
 
 The convention checker, parity of the two clients, annotations, exports and docstrings, and
-the read-only ``Fundamentals.symbol``. Each check names this scope's members only.
+the read-only ``Fundamentals.symbol``. Each check names the company reads' members only.
 """
 
 import dataclasses
@@ -134,7 +134,7 @@ def test_the_fundamentals_symbol_is_documented():
     assert inspect.getdoc(Fundamentals.symbol)
 
 
-# CD-6: the symbol asked, beside an unchanged payload
+# The symbol asked, beside an unchanged payload
 
 
 def test_the_fundamentals_symbol_reads_the_symbol_asked_and_raw_is_the_payload():

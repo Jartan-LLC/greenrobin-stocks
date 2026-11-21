@@ -1,8 +1,7 @@
-"""ST-001's one-symbol reads on both clients: ratings, events, earnings, news and splits.
+"""The one-symbol reads on both clients: ratings, events, earnings, news and splits.
 
-AC-001-3 to AC-001-11. Every case runs on ``Client`` and ``AsyncClient`` through the
-harness, on the copied fixtures and synthetic variants of them, and asserts the exact
-requests sent.
+Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
+fixtures and synthetic variants of them, and asserts the exact requests sent.
 """
 
 import datetime
@@ -112,7 +111,7 @@ SUCCESS: dict[str, Callable[[], Any]] = {
 }
 
 
-# AC-001-3: ratings
+# Ratings
 
 
 def test_ratings_read_the_lookup_then_the_ratings_as_one_model(client: Client, http: HttpMock):
@@ -154,7 +153,7 @@ def test_ratings_with_no_rating_read_an_empty_list(client: Client, http: HttpMoc
     assert client.get_ratings("AAPL").ratings == []
 
 
-# AC-001-4, AC-001-4b: events
+# Events
 
 
 def test_an_empty_events_answer_is_an_empty_list(client: Client, http: HttpMock):
@@ -189,7 +188,7 @@ def test_an_event_reads_as_a_model_with_its_kinds(client: Client, http: HttpMock
     assert found.raw["equity_components"] == payload["equity_components"]
 
 
-# AC-001-5: earnings
+# Earnings
 
 
 def test_earnings_read_one_request_as_models_with_their_kinds(client: Client, http: HttpMock):
@@ -251,7 +250,7 @@ def test_an_empty_next_on_earnings_is_no_further_page(client: Client, http: Http
     assert len(client.get_earnings("AAPL")) == len(answer["results"])
 
 
-# AC-001-6: news
+# News
 
 
 def test_news_read_one_request_as_models_with_their_kinds(client: Client, http: HttpMock):
@@ -300,7 +299,7 @@ def test_the_news_symbol_is_one_percent_encoded_path_segment(client: Client, htt
     assert only.request.url.raw_path == b"/midlands/news/BRK%2FB/"
 
 
-# AC-001-7: splits
+# Splits
 
 
 def test_splits_read_the_lookup_then_the_splits_as_models(client: Client, http: HttpMock):
@@ -318,7 +317,7 @@ def test_splits_read_the_lookup_then_the_splits_as_models(client: Client, http: 
     assert sent(http) == READ_REQUESTS["get_splits"]
 
 
-# AC-001-8: every page, or a raise
+# Every page, or a raise
 
 
 PAGED: dict[str, tuple[str, Callable[[], dict[str, Any]]]] = {
@@ -355,7 +354,7 @@ def test_a_failing_later_page_raises(client: Client, http: HttpMock, method: str
     assert raised.value.status == 500
 
 
-# AC-001-9, AC-001-9b: an unknown symbol raises; an empty answer is told apart
+# An unknown symbol raises; an empty answer is told apart
 
 
 @pytest.mark.parametrize("method", BY_ID)
@@ -404,7 +403,7 @@ def test_an_empty_answer_for_a_known_stock_is_empty_after_one_lookup(
     assert sent(http) == [read, lookup_request("AAPL")]
 
 
-# AC-001-9c: the symbol's rules
+# The symbol's rules
 
 
 @pytest.mark.parametrize("method", ONE_SYMBOL)
@@ -436,7 +435,7 @@ def test_the_symbol_is_sent_trimmed_and_upper_cased(client: Client, http: HttpMo
     assert sent(http) == READ_REQUESTS[method]
 
 
-# AC-001-10: a failure at any request of a call raises the request path's exception
+# A failure at any request of a call raises the request path's exception
 
 
 FAILURES: list[tuple[dict[str, Any], type[Exception]]] = [
@@ -478,7 +477,7 @@ def test_a_failing_lookup_raises(
     assert sent(http)[-1] == lookup_request()
 
 
-# AC-001-11: nothing remembered
+# Nothing remembered
 
 
 @pytest.mark.parametrize("method", ONE_SYMBOL)

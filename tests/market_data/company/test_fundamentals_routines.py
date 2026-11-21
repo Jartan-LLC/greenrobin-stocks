@@ -1,4 +1,4 @@
-"""The package-private fundamentals routines CAP-007 calls (CD-8), on both drivers.
+"""The package-private fundamentals routines the accounts package calls, on both drivers.
 
 Each case runs the routine through the harness client's ``_run``, so ``Client`` and
 ``AsyncClient`` both drive it, and asserts the exact requests sent.

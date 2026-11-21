@@ -1,4 +1,4 @@
-"""The quote operations other areas call (I-006-001) and the batched symbol read, on both drivers.
+"""The quote operations other areas call and the batched symbol read, on both drivers.
 
 Each operation runs through the harness client's ``_run``, so on the ``AsyncClient`` run
 the awaiting driver runs it. ``select_price`` sends nothing and runs with no client.
@@ -52,7 +52,7 @@ from tests.market_data.lookups.test_quotes import (
 
 pytestmark = pytest.mark.unit
 
-# A batched endpoint answering in the quotes shape, keyed by another field, as Scope 2's
+# A batched endpoint answering in the quotes shape, keyed by another field, as the company
 # reads are (synthetic).
 SAMPLE_URL = f"{API}/sample/"
 
@@ -70,7 +70,7 @@ def entries_of(found: list[StockQuote | UnknownSymbol]) -> list[object]:
     return [entry.raw if isinstance(entry, StockQuote) else entry for entry in found]
 
 
-# read_by_symbols (SD-6, PD-8)
+# read_by_symbols
 
 
 def test_read_by_symbols_sends_one_request_and_matches_by_its_key(client: Client, http: HttpMock):
@@ -189,7 +189,7 @@ def test_read_by_symbols_sends_nothing_for_no_symbols(client: Client, http: Http
     assert http.calls == []
 
 
-# instrument_refs_for_symbols (AC-001-8, CAP-013)
+# instrument_refs_for_symbols
 
 
 def test_instrument_refs_come_from_one_quotes_request(client: Client, http: HttpMock):
@@ -232,7 +232,7 @@ def test_instrument_refs_refuse_a_bad_symbol_before_any_request(client: Client, 
     assert http.calls == []
 
 
-# quotes_for_symbols and quote_for_symbol (CAP-007)
+# quotes_for_symbols and quote_for_symbol
 
 
 def test_quotes_for_symbols_gives_what_get_quotes_gives(client: Client, http: HttpMock):
@@ -278,7 +278,7 @@ def test_quote_for_a_bad_symbol_is_refused_before_any_request(client: Client, ht
     assert http.calls == []
 
 
-# quotes_for_ids (AC-002-6)
+# quotes_for_ids
 
 
 def test_quotes_for_ids_one_request_per_distinct_id_404_marked(client: Client, http: HttpMock):
@@ -323,7 +323,7 @@ def test_quotes_for_no_ids_send_nothing(client: Client, http: HttpMock):
     assert http.calls == []
 
 
-# latest_price_for_symbol (CAP-010)
+# latest_price_for_symbol
 
 
 @pytest.mark.parametrize(
@@ -375,7 +375,7 @@ def test_a_bad_price_type_for_a_symbol_is_refused_before_any_request(
     assert http.calls == []
 
 
-# select_price, with no client (PD-9)
+# select_price, with no client
 
 NONE_OF_THE_TRADES = {
     "last_non_reg_trade_price": None,

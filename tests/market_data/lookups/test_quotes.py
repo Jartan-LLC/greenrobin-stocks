@@ -1,4 +1,4 @@
-"""ST-002's quote, pricebook and latest-price methods on both clients.
+"""The quote, pricebook and latest-price methods on both clients.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent.
@@ -51,7 +51,7 @@ METHODS = (
 )
 BY_ID = ("get_stock_quote_by_id", "get_pricebook_by_id")
 BY_SYMBOL = ("get_stock_quote_by_symbol", "get_pricebook_by_symbol")
-# Robinhood's report when every symbol sent is inactive (ruling R-25), with synthetic ids.
+# Robinhood's report when every symbol sent is inactive, with synthetic ids.
 INACTIVE: dict[str, Any] = {"inactive_instruments": [AAPL_ID, MSFT_ID]}
 UTC = datetime.UTC
 EST = datetime.timezone(datetime.timedelta(hours=-5))
@@ -85,7 +85,7 @@ def quote(stock: str = "AAPL", /, **fields: Any) -> dict[str, Any]:
 
 
 def quotes(*records: dict[str, Any] | None) -> dict[str, Any]:
-    """A ``quotes/?symbols=`` answer in the committed shape."""
+    """A ``quotes/?symbols=`` answer in the captured shape."""
     return {"results": list(records)}
 
 
@@ -117,7 +117,7 @@ def call(client: Client, method: str, *args: object, **kwargs: object) -> object
     return getattr(client, method)(*args, **kwargs)
 
 
-# AC-002-1: the committed fixture read as a model
+# The committed fixture read as a model
 
 
 def test_one_symbol_reads_one_quote_model_with_its_kinds(client: Client, http: HttpMock):
@@ -168,7 +168,7 @@ def test_nine_fractional_digits_are_read_to_the_microsecond(client: Client, http
     )
 
 
-# AC-002-1b: one request, matched by symbol, unknown symbols marked in place
+# One request, matched by symbol, unknown symbols marked in place
 
 
 def test_several_symbols_send_one_request_and_are_matched_by_symbol(client: Client, http: HttpMock):
@@ -260,7 +260,7 @@ def test_a_bad_symbol_is_refused_before_any_request(
     assert http.calls == []
 
 
-# AC-002-1c: results that don't match the symbols one to one
+# Results that don't match the symbols one to one
 
 
 @pytest.mark.parametrize(
@@ -297,7 +297,7 @@ def test_an_answer_that_isnt_an_object_raises(client: Client, http: HttpMock, an
     assert (raised.value.field, raised.value.subject) == ("results", None)
 
 
-# AC-002-2: one quote by id, or by symbol in two requests
+# One quote by id, or by symbol in two requests
 
 
 def test_the_quote_by_id(client: Client, http: HttpMock):
@@ -362,7 +362,7 @@ def test_a_bad_symbol_by_symbol_is_refused_before_any_request(
     assert http.calls == []
 
 
-# AC-002-2b: a bad id refused before sending; a failure status reaches the caller
+# A bad id refused before sending; a failure status reaches the caller
 
 
 @pytest.mark.parametrize("method", BY_ID)
@@ -403,7 +403,7 @@ def test_a_failure_status_by_id_raises_with_its_status(
     assert len(http.calls) == 1
 
 
-# AC-002-3, AC-002-3b: pricebooks
+# Pricebooks
 
 
 def assert_committed_pricebook(book: Pricebook) -> None:
@@ -461,7 +461,7 @@ def test_a_refused_pricebook_carries_the_status_and_body(client: Client, http: H
     assert (raised.value.status, raised.value.body) == (403, body)
 
 
-# AC-002-4 to AC-002-4d: the latest price
+# The latest price
 
 
 def latest_quotes(**fields: Any) -> dict[str, Any]:
@@ -612,7 +612,7 @@ def test_the_latest_price_raises_on_another_400(client: Client, http: HttpMock):
     assert raised.value.status == 400
 
 
-# AC-002-5: nothing remembered
+# Nothing remembered
 
 
 def register_twice(http: HttpMock, url: str, success: dict[str, Any], **query: str) -> None:
@@ -653,7 +653,7 @@ def test_each_call_sends_its_own_request_with_a_failure_between(
         assert first is not again
 
 
-# AC-002-7: the surface
+# The surface
 
 
 @pytest.mark.parametrize("name", METHODS)

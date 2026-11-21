@@ -1,4 +1,4 @@
-"""ST-001's instrument methods on both clients: batched, unknown symbols marked or raised.
+"""The instrument methods on both clients: batched, unknown symbols marked or raised.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent.
@@ -86,7 +86,7 @@ def call(client: Client, method: str, *args: object) -> object:
     return getattr(client, method)(*args)
 
 
-# AC-001-1: the committed fixture read as a model
+# The committed fixture read as a model
 
 
 def test_one_symbol_reads_one_instrument_model_with_its_kinds(client: Client, http: HttpMock):
@@ -129,7 +129,7 @@ def test_a_set_min_tick_size_reads_its_written_digits(client: Client, http: Http
     assert str(instrument.min_tick_size) == "0.0100"
 
 
-# AC-001-1b, AC-001-2: one request per symbol, the unknown one marked in place
+# One request per symbol, the unknown one marked in place
 
 
 def test_an_unknown_symbol_among_several_is_marked_in_place_with_one_request_each(
@@ -154,7 +154,7 @@ def test_an_unknown_symbol_among_several_is_marked_in_place_with_one_request_eac
     assert [r for r in caplog.records if r.name.startswith("greenrobin_stocks._market_data")] == []
 
 
-# AC-001-1c: every symbol unknown
+# Every symbol unknown
 
 
 @pytest.mark.parametrize(
@@ -174,7 +174,7 @@ def test_only_unknown_symbols_give_only_markers(
     assert sent(http) == [symbol_request(symbol) for symbol in expected]
 
 
-# AC-001-1d: normalized and taken once; no symbol, no request
+# Normalized and taken once; no symbol, no request
 
 
 def test_repeated_symbols_are_looked_up_once(client: Client, http: HttpMock):
@@ -191,7 +191,7 @@ def test_no_symbols_send_nothing(client: Client, http: HttpMock):
     assert http.calls == []
 
 
-# AC-001-1e: refused before any request
+# Refused before any request
 
 
 @pytest.mark.parametrize(
@@ -210,7 +210,7 @@ def test_a_bad_symbol_is_refused_before_any_request(
     assert http.calls == []
 
 
-# AC-001-1f: a failure raises for the whole call
+# A failure raises for the whole call
 
 
 @pytest.mark.parametrize(
@@ -256,7 +256,7 @@ def test_an_answer_without_a_results_list_is_refused(
     assert (raised.value.field, raised.value.subject) == ("results", None)
 
 
-# AC-001-3, AC-001-3b, AC-001-3c: the name by symbol
+# The name by symbol
 
 
 def test_the_name_by_symbol_is_the_simple_name(client: Client, http: HttpMock):
@@ -313,7 +313,7 @@ def test_a_bad_symbol_for_the_name_is_refused_before_any_request(
     assert http.calls == []
 
 
-# AC-001-4: by URL, on the committed fixtures
+# By URL, on the committed fixtures
 
 
 def test_the_instrument_by_url(client: Client, http: HttpMock):
@@ -370,7 +370,7 @@ def test_a_missing_name_or_symbol_by_url_is_refused_naming_the_url(
     assert (raised.value.field, raised.value.subject) == (field, AAPL_URL)
 
 
-# AC-001-4b: a failure status reaches the caller
+# A failure status reaches the caller
 
 
 @pytest.mark.parametrize("method", URL_METHODS)
@@ -388,7 +388,7 @@ def test_a_failure_status_by_url_raises_with_its_status(
     assert len(http.calls) == 1
 
 
-# AC-001-4c: refused before any request
+# Refused before any request
 
 
 @pytest.mark.parametrize("method", URL_METHODS)
@@ -401,7 +401,7 @@ def test_a_bad_url_is_refused_before_any_request(
     assert http.calls == []
 
 
-# AC-001-5, AC-001-5b: the search
+# The search
 
 
 def test_the_search_reads_the_committed_fixture(client: Client, http: HttpMock):
@@ -456,7 +456,7 @@ def test_a_failing_later_page_raises(client: Client, http: HttpMock):
     assert len(http.calls) == 2
 
 
-# AC-001-6: nothing remembered
+# Nothing remembered
 
 
 def test_each_call_asks_again_after_an_unknown_a_failure_and_a_success(
@@ -502,7 +502,7 @@ def test_the_instrument_by_url_asks_again_after_a_failure(client: Client, http: 
     assert len(http.calls) == 3
 
 
-# AC-001-7: the surface
+# The surface
 
 
 @pytest.mark.parametrize("name", METHODS)

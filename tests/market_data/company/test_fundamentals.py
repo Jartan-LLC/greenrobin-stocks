@@ -1,8 +1,8 @@
-"""ST-001's ``get_fundamentals`` on both clients: AC-001-1 to AC-001-2, failures and repeats.
+"""``get_fundamentals`` on both clients: results, failures and repeats.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent: one quotes
-request, then one fundamentals request for the symbols quotes knew (ruling R-30).
+request, then one fundamentals request for the symbols quotes knew.
 """
 
 import datetime
@@ -46,7 +46,7 @@ def answer_fundamentals(http: HttpMock, symbols: str, **reply: Any) -> None:
     http.get(FUNDAMENTALS, query={"symbols": symbols}, **reply)
 
 
-# AC-001-1: the committed fixture read as a model
+# The committed fixture read as a model
 
 
 def test_one_symbol_reads_one_fundamentals_model_with_its_kinds(client: Client, http: HttpMock):
@@ -97,7 +97,7 @@ def test_one_symbol_reads_one_fundamentals_model_with_its_kinds(client: Client, 
     assert sent(http) == [quotes_request("AAPL"), fundamentals_request("AAPL")]
 
 
-# AC-001-1b, AC-001-2: matched by instrument id, unknowns in place, two requests for any N
+# Matched by instrument id, unknowns in place, two requests for any N
 
 
 def test_several_symbols_match_by_instrument_and_mark_an_unknown_in_place(
@@ -196,7 +196,7 @@ def test_another_400_raises_for_the_whole_call(client: Client, http: HttpMock, o
     assert raised.value.status == 400
 
 
-# AC-001-1c: every symbol unknown
+# Every symbol unknown
 
 
 def test_every_symbol_unknown_gives_only_markers(client: Client, http: HttpMock):
@@ -216,7 +216,7 @@ def test_several_symbols_all_unknown_send_no_fundamentals_request(client: Client
     assert len(http.calls) == 1
 
 
-# AC-001-1d, AC-001-1e: input rules
+# Input rules
 
 
 def test_symbols_are_trimmed_upper_cased_and_asked_once(client: Client, http: HttpMock):
@@ -252,7 +252,7 @@ def test_a_bad_symbol_raises_before_any_request(
     assert http.calls == []
 
 
-# AC-001-1f: an answer that doesn't hold one record per symbol sent
+# An answer that doesn't hold one record per symbol sent
 
 
 @pytest.mark.parametrize(
@@ -298,7 +298,7 @@ def test_two_records_for_one_instrument_raise(client: Client, http: HttpMock):
     assert raised.value.field == "instrument"
 
 
-# AC-001-10: a failure at either request raises the request path's exception
+# A failure at either request raises the request path's exception
 
 
 FAILURES: list[tuple[dict[str, Any], type[Exception]]] = [
@@ -331,7 +331,7 @@ def test_a_failing_request_raises_for_the_whole_call(
     assert type(raised.value) is error
 
 
-# AC-001-11: nothing remembered
+# Nothing remembered
 
 
 def test_a_repeated_call_sends_its_requests_again(client: Client, http: HttpMock):

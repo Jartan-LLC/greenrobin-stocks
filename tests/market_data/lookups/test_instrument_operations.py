@@ -1,4 +1,4 @@
-"""The instrument operations other areas call (I-006-001), run on both drivers.
+"""The instrument operations other areas call, run on both drivers.
 
 Each operation runs through the harness client's ``_run``, so on the ``AsyncClient`` run
 the awaiting driver runs it.
@@ -47,7 +47,7 @@ def symbols(found: list[StockInstrument | NotFound]) -> list[str | NotFound | No
     return [entry.symbol if isinstance(entry, StockInstrument) else entry for entry in found]
 
 
-# instrument_for_symbol (CAP-009, CAP-010)
+# instrument_for_symbol
 
 
 def test_a_symbols_instrument_record(client: Client, http: HttpMock):
@@ -86,7 +86,7 @@ def test_a_bad_symbol_is_refused_before_any_request(client: Client, http: HttpMo
     assert http.calls == []
 
 
-# instrument_id_for_symbol (AC-001-3, AC-001-3b on the operation, OQ-1 default)
+# instrument_id_for_symbol
 
 
 def test_a_symbols_instrument_id_is_lower_cased(client: Client, http: HttpMock):
@@ -116,7 +116,7 @@ def test_an_instrument_without_an_id_raises_naming_the_symbol(client: Client, ht
     assert (raised.value.field, raised.value.subject) == ("id", "AAPL")
 
 
-# instruments_for_urls (AC-001-8, URL half)
+# instruments_for_urls
 
 
 def test_instruments_for_urls_one_request_per_distinct_url_404_marked(
@@ -159,7 +159,7 @@ def test_a_bad_url_anywhere_is_refused_before_the_first_request(
     assert http.calls == []
 
 
-# instruments_for_ids (AC-001-8, id half)
+# instruments_for_ids
 
 
 def test_instruments_for_ids_across_two_pages_matched_by_id(client: Client, http: HttpMock):

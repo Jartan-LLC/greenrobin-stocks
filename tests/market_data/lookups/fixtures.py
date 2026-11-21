@@ -1,6 +1,6 @@
-"""The lookups' fixtures, copied byte for byte from ``specs/public-release/fixtures/``.
+"""The lookups' fixtures, copied byte for byte from scrubbed captures of Robinhood's answers.
 
-A directory whose committed name holds a colon is copied with a hyphen in its place, so the
+A directory whose captured name holds a colon is copied with a hyphen in its place, so the
 tree checks out on Windows. Each ``load`` parses the file afresh, so a case that edits its
 copy into a synthetic variant never changes another case's.
 """

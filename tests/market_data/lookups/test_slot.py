@@ -1,4 +1,4 @@
-"""The market-data slot composed from ``_lookups``, ``_company`` and ``_markets`` (MD-1, SD-1, SD-2)."""
+"""The market-data slot composed from ``_lookups``, ``_company`` and ``_markets``."""
 
 from pathlib import Path
 from typing import cast
@@ -103,7 +103,7 @@ def test_each_export_resolves_from_the_package(name: str):
     assert getattr(greenrobin_stocks, name) is getattr(_lookups, name)
 
 
-# SD-1: clashes between sub-packages, refused by name and owners
+# Clashes between sub-packages, refused by name and owners
 
 
 class SampleOne(SyncCore):
@@ -175,7 +175,7 @@ def test_a_class_two_sub_packages_export_fails_naming_it():
     assert "_company" in str(raised.value)
 
 
-# SD-1: the cross-slot check over the shipped clients
+# The cross-slot check over the shipped clients
 
 
 @pytest.mark.parametrize(
@@ -195,7 +195,7 @@ def test_no_member_is_defined_twice_across_every_slot_and_sub_package(
     check_members(client, core, mixins)
 
 
-# Imports (seam Task 2's slot imports rule, SD-2)
+# Imports, under the slot import rule ``greenrobin_stocks._core.seam`` states
 
 
 def slot_modules() -> list[Path]:
