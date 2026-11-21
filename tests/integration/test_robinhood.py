@@ -25,7 +25,7 @@ def third_friday(year: int, month: int, day: int) -> datetime.date:
         third = third.replace(day=(15 + (4 - w) % 7))
 
     if day > third.day:
-        month += 1
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
         third = datetime.date(year, month, 15)
         w = third.weekday()
         if w != 4:
