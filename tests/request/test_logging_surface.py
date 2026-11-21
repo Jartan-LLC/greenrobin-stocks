@@ -261,7 +261,7 @@ def module_name(path: Path) -> str:
 MODULES = sorted(PACKAGE_DIR.rglob("*.py"))
 
 
-# AC-001-2d: every module of the package aligns its logging to the standard
+# Every module of the package aligns its logging to the standard
 
 
 def test_the_audit_walks_every_package_module():

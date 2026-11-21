@@ -4,8 +4,9 @@ No interim module is left, no module holds a shared HTTP client or a login flag,
 package builds no client, no package file defines a public top-level function with a 3.4.16
 name, and every removed package-level name still points to ``Client`` and the migration guide.
 Each check returns its findings as sorted ``(where, name)`` pairs: over the package it must find
-nothing, and over a sample written to ``tmp_path`` exactly what was planted. Part (a) of the
-3.4.16 inventory is read from ``REMOVED_NAMES``; part (b) is ``HELPER_NAMES``, held here only.
+nothing, and over a sample written to ``tmp_path`` exactly what was planted. The removed
+package-level names are read from ``REMOVED_NAMES``; the helpers 3.4.16 never exported are
+``HELPER_NAMES``, held here only.
 The file imports no deleted module.
 """
 
@@ -47,8 +48,8 @@ INTERIM_MODULES = (
     "stocks",
 )
 
-# Part (b) of the 3.4.16 inventory: the helpers 3.4.16 defined at module level but never
-# exported, so REMOVED_NAMES doesn't carry them.
+# The helpers 3.4.16 defined at module level but never exported, so REMOVED_NAMES doesn't
+# carry them.
 HELPER_NAMES = frozenset(
     {
         "request_get",
@@ -159,7 +160,7 @@ def load_sample(path: Path, name: str) -> ModuleType:
     return module
 
 
-# AC-003-1: no public submodule; each interim module is gone
+# No public submodule; each interim module is gone
 
 
 def test_the_package_has_no_public_submodule():
@@ -179,7 +180,7 @@ def test_the_submodule_check_reports_a_public_module(tmp_path: Path):
     assert public_submodules(tmp_path) == [(str(tmp_path), "public")]
 
 
-# AC-003-1b: no module-level HTTP client or login flag in any package module
+# No module-level HTTP client or login flag in any package module
 
 
 def test_no_package_module_holds_a_client_or_a_login_flag():
@@ -207,7 +208,7 @@ def test_the_state_check_reports_a_client_and_a_login_flag(tmp_path: Path):
     assert findings == [("holds_state", "CLIENT"), ("holds_state", "LOGGED_IN")]
 
 
-# AC-003-2: importing the package builds no httpx2 client
+# Importing the package builds no httpx2 client
 
 
 def test_importing_the_package_builds_no_client():
@@ -225,7 +226,7 @@ def test_the_import_check_counts_a_client_built_at_import(tmp_path: Path):
     assert clients_built("sample_builds", tmp_path) == 1
 
 
-# AC-003-6: no package file defines a public top-level function with a 3.4.16 name
+# No package file defines a public top-level function with a 3.4.16 name
 
 
 def test_no_package_file_defines_a_3_4_16_function():
@@ -250,7 +251,7 @@ def test_the_name_check_reports_both_inventory_parts(tmp_path: Path):
     assert inventory_findings(sample) == sorted([(str(sample), exported), (str(sample), helper)])
 
 
-# AC-003-7: every 3.4.16 package-level name points to Client and the guide
+# Every 3.4.16 package-level name points to Client and the guide
 
 
 def assert_points_to_client(error: BaseException, name: str) -> None:
@@ -277,7 +278,7 @@ def test_a_removed_name_points_to_client_on_from_import(name: str):
     assert_points_to_client(raised.value, name)
 
 
-# AC-003-7b: a helper 3.4.16 never exported raises Python's ordinary errors
+# A helper 3.4.16 never exported raises Python's ordinary errors
 
 
 @pytest.mark.parametrize("name", sorted(HELPER_NAMES - REMOVED_NAMES))
