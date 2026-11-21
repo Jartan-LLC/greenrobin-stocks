@@ -33,7 +33,11 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
-from greenrobin_stocks._crypto_trading_api.order_errors import SENT_KINDS, sent_error
+from greenrobin_stocks._crypto_trading_api.order_errors import (
+    _SUBCLASSES,
+    SENT_KINDS,
+    sent_error,
+)
 from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import (
@@ -420,6 +424,9 @@ def test_every_sent_kind_maps_to_a_subclass_of_itself():
         "UnexpectedResponseError",
         "UnreadableFieldError",
     }
+    # A kind caught but missing from the mapping would make sent_error return None, and
+    # the placement would raise None instead of an error carrying the id.
+    assert set(SENT_KINDS) <= {kind for kind, _ in _SUBCLASSES}
 
 
 @pytest.mark.parametrize("error", [ValueError("synthetic"), GreenrobinStocksError("synthetic")])
