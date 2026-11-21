@@ -47,10 +47,8 @@ def places(value: Decimal) -> int:
     Raises:
         ValueError: ``value`` isn't finite.
     """
-    _, digits, exponent = value.as_tuple()
-    if not isinstance(exponent, int):
-        msg = f"value must be finite, not {value}"
-        raise ValueError(msg)
+    exponent = _exponent(value)
+    digits = value.as_tuple().digits
     count = len(digits)
     while exponent < 0 and count > 1 and digits[count - 1] == 0:
         count -= 1
