@@ -27,8 +27,8 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
     subdomains, and never back to a page already read, whatever the order of its query: the
     first page is ``url`` with ``params`` merged into its query, so a link to ``url`` alone
     is a different page. In cursor mode no link is followed: each later request goes to
-    ``url`` again, with ``params`` and ``cursor_param`` set to the previous page's ``next``.
-    A cursor that repeats a page is not detected.
+    ``url`` again, with ``params`` and ``cursor_param`` set to the previous page's ``next``,
+    and a ``next`` equal to the cursor just sent is refused.
 
     Args:
         state: The client's state.
@@ -45,7 +45,8 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
     Raises:
         UnexpectedResponseError: A page isn't an object with a ``results`` list, its
             ``next`` link is refused or repeats a page, or in cursor mode its ``next`` is
-            neither ``None`` nor a non-empty string; also as ``request`` raises it.
+            neither ``None`` nor a non-empty string, or is the cursor just sent; also as
+            ``request`` raises it.
         RetryLaterError: As ``request`` raises it, for any page.
         RequestRefusedError: As ``request`` raises it, for any page.
         RequestTimeoutError: As ``request`` raises it, for any page.
@@ -57,6 +58,7 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
     read: set[httpx2.URL] = set()
     page_url: str | None = url
     page_params = params
+    sent_cursor: str | None = None
     while page_url is not None:
         answer = yield from exchange(
             state,
@@ -83,9 +85,10 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
                 )
             page_url = link
             page_params = None
-        elif (cursor := _next_cursor(after, answer, page_url)) is None:
+        elif (cursor := _next_cursor(after, answer, page_url, sent=sent_cursor)) is None:
             page_url = None
         else:
+            sent_cursor = cursor
             page_params = {**(params or {}), cursor_param: cursor}
     return items
 
@@ -126,16 +129,17 @@ def _next_link(link: JSONValue, answer: Answer, url: str) -> str | None:
     )
 
 
-def _next_cursor(cursor: JSONValue, answer: Answer, url: str) -> str | None:
-    """Return the ``next`` cursor, if any, refusing one that isn't a non-empty string."""
-    if cursor is None or (isinstance(cursor, str) and cursor):
+def _next_cursor(cursor: JSONValue, answer: Answer, url: str, *, sent: str | None) -> str | None:
+    """Return the ``next`` cursor, if any, refusing one that isn't a non-empty string.
+
+    A cursor equal to ``sent``, the one that asked for this page, would ask for it again
+    without end, so it is refused too.
+    """
+    if cursor is None or (isinstance(cursor, str) and cursor and cursor != sent):
         return cursor
+    detail = "next cursor repeats the one sent" if cursor == sent else "next cursor refused"
     raise UnexpectedResponseError(
-        method="GET",
-        url=url,
-        status=answer.status,
-        body=answer.value,
-        detail="next cursor refused",
+        method="GET", url=url, status=answer.status, body=answer.value, detail=detail
     )
 
 

@@ -1,8 +1,8 @@
 """Paginated reads in cursor mode: each page's ``next`` sent back as a query parameter.
 
 Every later page is requested at the first page's URL, with the first page's params and
-the cursor; no link is followed. A ``next`` that is not a non-empty string is refused
-before anything more is sent.
+the cursor; no link is followed. A ``next`` that is not a non-empty string, or that
+repeats the cursor just sent, is refused before anything more is sent.
 """
 
 import pytest
@@ -172,6 +172,21 @@ def test_a_later_page_cursor_that_isnt_a_non_empty_string_is_refused(
     with pytest.raises(UnexpectedResponseError, match="next cursor refused"):
         read(client)
 
+    assert len(http.calls) == 2
+
+
+def test_a_next_cursor_repeating_the_one_sent_is_refused(client: Client, http: HttpMock):
+    http.get(ORDERS, query=FILTER, json=page([1], CURSOR_VALUE))
+    body = page([2], CURSOR_VALUE)
+    http.get(ORDERS, query={**FILTER, "cursor": CURSOR_VALUE}, json=body)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        read(client)
+
+    assert (raised.value.status, raised.value.body) == (200, body)
+    assert str(raised.value) == (
+        f"Unexpected answer: GET {ORDERS}, status 200: next cursor repeats the one sent"
+    )
     assert len(http.calls) == 2
 
 
