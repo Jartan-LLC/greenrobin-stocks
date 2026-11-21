@@ -3,8 +3,9 @@
 The floor (#68) is ``COVERAGE_FLOOR`` in the Makefile. ``make test`` applies it with
 ``--cov-fail-under=$(COVERAGE_FLOOR)``, and CI's ``test`` job runs ``make test`` on its
 Python 3.11 and 3.14 legs. A second definition, a literal value beside it or a leg that
-skips ``make test`` would let the suite pass below the floor. The planted cases edit a
-copy of the real files, so they keep holding as later changes extend them.
+skips ``make test`` would let the suite pass below the floor. The 3.14 leg also syncs the
+docs group, without which the tests that build pages with Sphinx skip. The planted cases
+edit a copy of the real files, so they keep holding as later changes extend them.
 """
 
 import re
@@ -24,6 +25,9 @@ FLOOR_ARG = f"--cov-fail-under={FLOOR_REF}"
 NOT_APPLIED = f"make test's pytest command does not apply {FLOOR_ARG}"
 LEGS = ("3.11", "3.14")
 MAKE_TEST = "run: make test"
+DOCS_LEG = '- python-version: "3.14"'
+DOCS_FLAG = "docs-group: true"
+DOCS_SYNC = "${{ matrix.docs-group && '--group docs' || '' }}"
 
 # A variable assignment, optionally target-specific (`test: NAME := value`).
 _ASSIGNMENT = re.compile(
@@ -143,6 +147,18 @@ def ci_problems() -> list[str]:
     return problems
 
 
+def docs_group_problems() -> list[str]:
+    """Return what keeps ci.yml's test job from syncing the docs group on its 3.14 leg."""
+    block = [line.strip() for line in job_block("ci.yml", "test")]
+    problems: list[str] = []
+    leg = block.index(DOCS_LEG) if DOCS_LEG in block else None
+    if leg is None or DOCS_FLAG not in block[leg + 1 : leg + 2]:
+        problems.append("the test job's matrix doesn't give the 3.14 leg the docs group")
+    if not any("uv sync" in line and DOCS_SYNC in line for line in block):
+        problems.append("the test job's sync doesn't take the docs group the matrix gives")
+    return problems
+
+
 @pytest.fixture(scope="module")
 def makefile() -> str:
     return MAKEFILE.read_text(encoding="utf-8")
@@ -154,6 +170,10 @@ def test_makefile_defines_and_applies_the_floor_once(makefile: str) -> None:
 
 def test_ci_runs_make_test_on_both_legs() -> None:
     assert ci_problems() == []
+
+
+def test_ci_syncs_the_docs_group_on_the_314_leg() -> None:
+    assert docs_group_problems() == []
 
 
 def replaced(text: str, old: str, new: str) -> str:
@@ -273,3 +293,18 @@ def test_flags_a_literal_value_in_the_workflow(plant_ci: Callable[..., None]) ->
     step = "      - run: pytest --cov --cov-fail-under=90"
     plant_ci(f"- {MAKE_TEST}", f"      - {MAKE_TEST}", step)
     assert ci_problems() == [f"ci.yml: {step.strip()}"]
+
+
+def test_flags_the_314_leg_without_the_docs_group(plant_ci: Callable[..., None]) -> None:
+    plant_ci(DOCS_FLAG, "            other: true")
+    assert docs_group_problems() == [
+        "the test job's matrix doesn't give the 3.14 leg the docs group"
+    ]
+
+
+def test_flags_a_sync_that_ignores_the_docs_group(plant_ci: Callable[..., None]) -> None:
+    (sync,) = (line for line in job_block("ci.yml", "test") if "uv sync" in line)
+    plant_ci(sync.strip(), sync.replace(f" {DOCS_SYNC}", ""))
+    assert docs_group_problems() == [
+        "the test job's sync doesn't take the docs group the matrix gives"
+    ]

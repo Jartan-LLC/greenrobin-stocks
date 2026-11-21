@@ -123,6 +123,11 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.11", "3.14"]
+        # Without the docs group the tests that build pages with Sphinx skip, and the
+        # group needs Python 3.12 or later.
+        include:
+          - python-version: "3.14"
+            docs-group: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -141,7 +146,7 @@ jobs:
           cache-suffix: py${{ matrix.python-version }}
 
       # --python, or the tracked .python-version would make every leg 3.13.
-      - run: uv sync --locked --python "$PYTHON_VERSION"
+      - run: uv sync --locked --python "$PYTHON_VERSION" ${{ matrix.docs-group && '--group docs' || '' }}
         env:
           PYTHON_VERSION: ${{ matrix.python-version }}
       - name: Check the leg's Python version
