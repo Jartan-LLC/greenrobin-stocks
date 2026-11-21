@@ -10,7 +10,8 @@ covers the public names, as the API convention's
 A change to the type annotations of a public name that leaves its runtime behaviour unchanged is
 not a breaking change. It may ship in a minor release, and a correction of a wrong annotation may
 ship in a patch release. If new type-check errors would fail your CI, pin the minor version, for
-example `greenrobin-stocks>=4.1,<4.2`.
+example `greenrobin-stocks>=4.1,<4.2`. A pinned minor version gets no fixes once a newer minor
+version is out ([Which versions get fixes](#which-versions-get-fixes)): raise the pin to get them.
 
 A change that alters runtime behaviour as well as an annotation is not type-only: it is judged
 by its runtime effect, under the usual semantic-versioning rules.
