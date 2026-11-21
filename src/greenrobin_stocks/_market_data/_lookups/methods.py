@@ -124,12 +124,15 @@ class SyncMethods(SyncCore):
         """Search instruments by keyword, reading every page of results.
 
         Args:
-            query: The keyword, such as part of a ticker or a company name.
+            query: The keyword, such as part of a ticker or a company name; trimmed
+                before it is sent.
 
         Returns:
             Every matching instrument, in Robinhood's order; ``[]`` when none matches.
 
         Raises:
+            TypeError: ``query`` isn't a ``str``; nothing is sent.
+            ValueError: ``query`` is empty after trimming; nothing is sent.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A page's request failed; no partial list is returned.
@@ -372,12 +375,15 @@ class AsyncMethods(AsyncCore):
         """Search instruments by keyword, as ``Client.find_instrument_data`` does.
 
         Args:
-            query: The keyword, such as part of a ticker or a company name.
+            query: The keyword, such as part of a ticker or a company name; trimmed
+                before it is sent.
 
         Returns:
             Every matching instrument, in Robinhood's order; ``[]`` when none matches.
 
         Raises:
+            TypeError: ``query`` isn't a ``str``; nothing is sent.
+            ValueError: ``query`` is empty after trimming; nothing is sent.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A page's request failed; no partial list is returned.

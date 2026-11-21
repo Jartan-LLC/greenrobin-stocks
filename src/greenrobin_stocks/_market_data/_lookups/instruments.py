@@ -214,7 +214,14 @@ def symbol_by_url(state: ClientState, url: str) -> Routine[str]:
     return instrument.symbol
 
 
-def search_instruments(state: ClientState, query: str) -> Routine[list[StockInstrument]]:
-    """``find_instrument_data``: every page of ``instruments/?query=``."""
-    items = yield from paginate(state, INSTRUMENTS, params={"query": query})
+def search_instruments(state: ClientState, query: object) -> Routine[list[StockInstrument]]:
+    """``find_instrument_data``: every page of ``instruments/?query=``, the query trimmed."""
+    if not isinstance(query, str):
+        msg = f"query must be a str, not {type(query).__name__}"
+        raise TypeError(msg)
+    sent = query.strip()
+    if not sent:
+        msg = "query is empty after trimming"
+        raise ValueError(msg)
+    items = yield from paginate(state, INSTRUMENTS, params={"query": sent})
     return [build(StockInstrument, item) for item in items]

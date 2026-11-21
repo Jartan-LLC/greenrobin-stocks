@@ -446,6 +446,32 @@ def test_a_search_matching_nothing_gives_an_empty_list(client: Client, http: Htt
     assert client.find_instrument_data("nothing") == []
 
 
+def test_the_search_query_is_sent_trimmed(client: Client, http: HttpMock):
+    http.get(INSTRUMENTS, query={"query": "apple"}, json=EMPTY_PAGE)
+
+    client.find_instrument_data("  apple ")
+
+    assert sent(http) == [("GET", INSTRUMENTS, {"query": "apple"})]
+
+
+@pytest.mark.parametrize(
+    ("given", "error", "message"),
+    [
+        (None, TypeError, r"^query must be a str, not NoneType$"),
+        (123, TypeError, r"^query must be a str, not int$"),
+        ("", ValueError, r"^query is empty after trimming$"),
+        ("  ", ValueError, r"^query is empty after trimming$"),
+    ],
+    ids=["none", "int", "empty", "blank"],
+)
+def test_a_bad_search_query_is_refused_before_any_request(
+    client: Client, http: HttpMock, given: object, error: type[Exception], message: str
+):
+    with pytest.raises(error, match=message):
+        client.find_instrument_data(given)  # pyright: ignore[reportArgumentType] -- refused input
+    assert http.calls == []
+
+
 def test_a_failing_later_page_raises(client: Client, http: HttpMock):
     second = f"{INSTRUMENTS}?cursor=c2&query=apple"
     http.get(INSTRUMENTS, query={"query": "apple"}, json=page(aapl(), link=second))
