@@ -73,6 +73,19 @@ def test_the_opening_and_messages_carrying_planted_values_leak_nothing(subscribe
     assert all(record.levelno <= logging.INFO for record in check.records)
 
 
+def test_the_open_subscriptions_repr_holds_neither_token(subscriber: Subscriber):
+    plant_session(subscriber)
+    subscriber.stream.text(*messages.HANDSHAKE)
+    subscriber.subscribe()
+    quotes = subscriber.sync_quotes() if subscriber.kind == "Client" else subscriber.async_quotes()
+
+    shown = repr(quotes._feed.subscription)
+
+    assert PLANTED_ACCESS_TOKEN not in shown
+    assert PLANTED_STREAM_TOKEN not in shown
+    assert_credentials_travelled(subscriber)
+
+
 def test_a_refused_opening_carrying_planted_values_leaks_nothing(subscriber: Subscriber):
     plant_session(subscriber)
     subscriber.stream.refuse(

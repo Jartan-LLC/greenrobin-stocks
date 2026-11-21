@@ -103,7 +103,7 @@ def _wait(feed: _Feed) -> Routine[Received]:
             raise QuoteStreamTimeoutError(protocol.SILENT_SECONDS)
         return received
     # Raised after the handler: Robinhood's close reason stays out of the chain.
-    end = protocol.failed_receive(failure, feed.subscription.secrets)
+    end = protocol.failed_receive(failure, feed.subscription.tokens)
     if end is None:
         raise QuoteStreamEndedError("lost") from failure
     raise end
@@ -134,7 +134,7 @@ def next_updates(feed: _Feed) -> Routine[list[StockQuoteUpdate] | None]:
         kind = protocol.kind_of(message)
         if kind is Kind.UNAUTHORIZED:
             raise QuoteStreamEndedError("session")
-        end = protocol.ended_by(kind, message, feed.subscription.secrets)
+        end = protocol.ended_by(kind, message, feed.subscription.tokens)
         if end is not None:
             raise end
         if message is not None and kind is Kind.DATA:

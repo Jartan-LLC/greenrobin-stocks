@@ -13,9 +13,8 @@ a token, a header or a message body.
 From the upgrade on, every failure closes the connection before it is raised.
 """
 
-import dataclasses
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, TypeVar, cast
 
 import httpx2
@@ -68,16 +67,22 @@ class Subscription:
     Attributes:
         connection: The open connection.
         symbols: The subscribed symbols, normalized, in the order first asked.
-        secrets: The access token and the stream token, in that order, masked in what
-            Robinhood sends.
+        access_token: The access token the connection was opened with; not in the repr.
+        stream_token: The token the stream was authorized with; not in the repr.
         opened_at: When the opening ended and the subscription was sent, on the client's
             clock.
     """
 
     connection: Connection
     symbols: tuple[str, ...]
-    secrets: tuple[str, ...]
+    access_token: str = field(repr=False)
+    stream_token: str = field(repr=False)
     opened_at: float
+
+    @property
+    def tokens(self) -> tuple[str, str]:
+        """Both tokens, to be masked in what Robinhood sends."""
+        return self.access_token, self.stream_token
 
 
 def _access_token(built: httpx2.Request) -> str:
@@ -155,9 +160,16 @@ def sent(connection: Connection, message: str) -> Routine[bool]:
     return True
 
 
-def _handshake(state: ClientState, subscription: Subscription) -> Routine[None]:
+def _handshake(
+    state: ClientState,
+    connection: Connection,
+    symbols: tuple[str, ...],
+    *,
+    access_token: str,
+    stream_token: str,
+) -> Routine[None]:
     """Authorize, open the feed channel and subscribe, within the client's read bound."""
-    connection, secrets = subscription.connection, subscription.secrets
+    secrets = (access_token, stream_token)
     # request_timeout bounds each of the four waits, the read included.
     read = cast("float", request_timeout(state.get(RequestSettings), state.http).read)
     deadline = state.clock.now() + read
@@ -165,7 +177,7 @@ def _handshake(state: ClientState, subscription: Subscription) -> Routine[None]:
         (
             (
                 protocol.setup_message(),
-                protocol.auth_message(secrets[1]),
+                protocol.auth_message(stream_token),
                 protocol.md_setup_message(),
             ),
             Kind.AUTHORIZED,
@@ -175,7 +187,7 @@ def _handshake(state: ClientState, subscription: Subscription) -> Routine[None]:
             (
                 protocol.aggregation_message(),
                 protocol.event_fields_message(),
-                protocol.subscription_message(subscription.symbols),
+                protocol.subscription_message(symbols),
             ),
             None,
         ),
@@ -275,6 +287,9 @@ def open_subscription(state: ClientState, input_symbols: object) -> Routine[Subs
         raise UnknownQuoteSymbolsError(unknown)
     stream_token = yield from read_stream_token(state)
     connection, access_token = yield from upgrade(state)
-    opened = Subscription(connection, tuple(symbols), (access_token, stream_token), 0.0)
-    yield from closing(connection, _handshake(state, opened))
-    return dataclasses.replace(opened, opened_at=state.clock.now())
+    subscribed = tuple(symbols)
+    handshake = _handshake(
+        state, connection, subscribed, access_token=access_token, stream_token=stream_token
+    )
+    yield from closing(connection, handshake)
+    return Subscription(connection, subscribed, access_token, stream_token, state.clock.now())
