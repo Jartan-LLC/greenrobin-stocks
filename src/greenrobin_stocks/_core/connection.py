@@ -16,8 +16,8 @@ httpx2's ``WebSocketDisconnect`` (the server closed it, with its code and reason
 ``WebSocketNetworkError`` (the transport failed) or ``WebSocketInvalidTypeReceived`` (the
 server sent a frame that isn't text), again on each later wait. ``stop`` may come from
 another thread (``SyncConnection``) or task (``AsyncConnection``). A ``BaseException``
-that isn't an ``Exception``, such as a cancellation, raised during a wait closes the
-connection before it propagates. Nothing here logs.
+that isn't an ``Exception``, such as a cancellation, raised during a wait or a send closes
+the connection before it propagates. Nothing here logs.
 
 The bound starts only once the wire is quiet: httpx2's session is reading its network
 stream with every message it read before handed on. So whatever the server sent before
@@ -305,7 +305,13 @@ class SyncConnection:
 
     def send(self, message: str) -> None:
         """Send ``message`` as one text frame."""
-        self._session.send_text(message)
+        try:
+            self._session.send_text(message)
+        except Exception:
+            raise
+        except BaseException:
+            self.close(NORMAL_CLOSURE, "")
+            raise
 
     def stop(self) -> None:
         """End a pending wait, and every later one, with ``Quiet.STOPPED``, from any thread."""
@@ -445,7 +451,13 @@ class AsyncConnection:
 
     async def send(self, message: str) -> None:
         """Send ``message`` as one text frame."""
-        await self._session.send_text(message)
+        try:
+            await self._session.send_text(message)
+        except Exception:
+            raise
+        except BaseException:
+            await self.close(NORMAL_CLOSURE, "")
+            raise
 
     def stop(self) -> None:
         """End a pending wait, and every later one, with ``Quiet.STOPPED``; on the loop's thread."""

@@ -70,6 +70,17 @@ class Script:
         self._server = Wire(ConnectionType.SERVER)
         self.written: bytearray = bytearray()
         self.closes: int = 0
+        self._interrupt: BaseException | None = None
+
+    def interrupt_next_write(self, interrupt: BaseException) -> None:
+        """Make the next write raise ``interrupt``, as one arriving during it would."""
+        self._interrupt = interrupt
+
+    def _write(self, buffer: bytes) -> None:
+        interrupt, self._interrupt = self._interrupt, None
+        if interrupt is not None:
+            raise interrupt
+        self.written += buffer
 
     def text(self, *messages: str) -> None:
         """Send each message as one text frame, in order."""
@@ -111,7 +122,7 @@ class SyncStream(Script):
         return item
 
     def write(self, buffer: bytes, timeout: float | None = None) -> None:
-        self.written += buffer
+        self._write(buffer)
 
     def close(self) -> None:
         self.closes += 1
@@ -135,7 +146,7 @@ class AsyncStream(Script):
         return item
 
     async def write(self, buffer: bytes, timeout: float | None = None) -> None:  # noqa: ASYNC109 -- httpcore2's AsyncNetworkStream signature
-        self.written += buffer
+        self._write(buffer)
 
     async def aclose(self) -> None:
         self.closes += 1
@@ -595,6 +606,35 @@ def test_cancelling_the_awaiting_task_closes_the_connection_and_propagates(
         return await asyncio.wait_for(later, LIMIT)
 
     assert asyncio.run(scenario()) is Quiet.STOPPED
+
+
+def _send_interrupted(side: Peer, interrupt: BaseException) -> Routine[None]:
+    connection = yield from opened(side.state)
+    side.stream.interrupt_next_write(interrupt)
+    yield from send_message(connection, '{"type":"KEEPALIVE","channel":0}')
+
+
+def test_an_interrupt_during_a_send_closes_the_connection_and_propagates():
+    side = peer("sync")
+
+    with pytest.raises(KeyboardInterrupt):
+        run_sync(side.state, _send_interrupted(side, KeyboardInterrupt()))
+
+    assert side.stream.received() == [CloseConnection(code=1000, reason="")]
+    assert side.stream.closes >= 1
+
+
+def test_a_cancellation_during_a_send_closes_the_connection_and_propagates():
+    side = peer("async")
+
+    async def scenario() -> None:
+        with pytest.raises(asyncio.CancelledError):
+            await run_async(side.state, _send_interrupted(side, asyncio.CancelledError()))
+        # Checked before the loop ends, whose shutdown would cancel the holder task.
+        assert side.stream.received() == [CloseConnection(code=1000, reason="")]
+        assert side.stream.closes >= 1
+
+    asyncio.run(scenario())
 
 
 @pytest.mark.skipif(not hasattr(signal, "pthread_kill"), reason="needs POSIX signals")
