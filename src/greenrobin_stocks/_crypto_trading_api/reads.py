@@ -7,8 +7,7 @@ returns every page's results, or raises. Several symbols go in the path's query,
 ``symbol`` key repeated once per symbol, and come back matched by their ``symbol`` field,
 in the order asked, an unknown one marked ``UnknownSymbol`` in its place.
 
-``trading_pairs_for_symbols`` and ``read_account``, the reads the orders build on, are in no
-``__all__``.
+``trading_pairs_for_symbols``, the read the orders build on, is in no ``__all__``.
 """
 
 from collections.abc import Iterable, Sequence
