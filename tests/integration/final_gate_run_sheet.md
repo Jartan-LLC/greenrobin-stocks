@@ -57,11 +57,20 @@ ones its step lines print, and an offline test checks them against the tool's st
   hours: the extended session spans the regular one, so every session one run needs is then
   open. A step reached outside its session is skipped, apart from a round-trip sell, which stops
   the run.
-- The deposit needs exactly one linked, verified bank account. It proves that `account_id`
-  routes the money only when that bank link is linked to an account other than the gate account,
-  so choose `--account` with that in mind. When the link's account is the gate account, it proves
-  only that Robinhood accepts the form.
+- The deposit needs exactly one linked, verified bank account, and the gate account must be an
+  account other than the one that bank link is linked to: pass that other account with
+  `--account`. Only then does the deposit prove that `account_id` routes the money; into the
+  link's own account, it proves only that Robinhood accepts the form.
 - On a re-run after a deposit was sent, decline the deposit's screen.
+- Before the tool, run the live read of `get_historical_portfolio`. Robinhood's
+  historical-portfolio endpoint hasn't been seen answering, so the gate reads it live:
+
+  ```text
+  make test-integration ARGS='tests/integration/test_live.py -k get_historical_portfolio'
+  ```
+
+  The endpoint answered when the read passes with the line `get_historical_portfolio: fields
+  <names>`. A failure prints `get_historical_portfolio: <exception type> <status>` instead.
 
 ## The crypto gates
 
@@ -218,8 +227,9 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
     `skipped, product not enabled` or `skipped, no contract named`.
 - $1 deposit — one $1 deposit into the gate account, through
   `deposit_funds_to_robinhood_account` with `account_number`.
-  - Purpose: one $1 deposit, made with `account_number`, confirms that Robinhood takes the
-    account number sent as `account_id`.
+  - Purpose: one $1 deposit, made with `account_number` into an account other than the one the
+    bank link is linked to, confirms that Robinhood routes the money to the account number sent
+    as `account_id`.
   - Safeguard:
     - The screen shows the POST as it will be sent, with the account number as `{id}`.
     - It is sent only on the typed approval, and once. The tool never resends it, after a 401
