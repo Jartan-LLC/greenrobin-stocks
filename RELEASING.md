@@ -112,19 +112,20 @@ release's section repeats the entries of its pre-releases, breaking ones first.
 
 ## Rehearsing on TestPyPI
 
-A manual run of `publish-pypi.yml` rehearses the release path on TestPyPI, with nothing
-reaching PyPI:
+A manual run of `publish-pypi.yml` on a `dry-run/` branch rehearses the release path on
+TestPyPI, with nothing reaching PyPI. Push the commit to rehearse as a branch named
+`dry-run/<name>`, then start the run on that branch:
 
 ```bash
-gh workflow run publish-pypi.yml --ref <branch or tag>
+git push origin <commit SHA>:refs/heads/dry-run/<name>
+gh workflow run publish-pypi.yml --ref dry-run/<name>
 ```
 
 The run builds and checks the wheel and sdist as a tag's run does, then uploads them to
-TestPyPI from the `testpypi` environment, by trusted publishing. It never uploads to PyPI,
-and creates no tag and no GitHub Release. On a `v*` tag, the tag must match `__version__` as
-in step 3 of [Cut a release](#cut-a-release); on a branch, the run publishes the version that
-commit declares. The `testpypi` environment and TestPyPI's trusted publisher are set up once,
-before the first rehearsal; until they exist, the upload fails.
+TestPyPI from the `testpypi` environment, by trusted publishing, under the version the commit
+declares. It never uploads to PyPI, and creates no tag and no GitHub Release. The `testpypi`
+environment and TestPyPI's trusted publisher are set up once, before the first rehearsal;
+until they exist, the upload fails.
 
 ## Going public and the first release
 
@@ -133,6 +134,10 @@ The owner does these steps once, in this order, to take the repository public an
 them. Start once the run's stacked draft pull requests are merged into `main`: from then on
 `main` carries the trusted-publishing workflows the steps rely on. A step number alone, such
 as step 19, is a step of this section; a step of another section is cited with that section.
+
+Start it only on a `dry-run/` branch: the `testpypi` environment admits no other branch, so a
+run on any other branch or on a tag fails before it uploads. Never push a `v*` tag to
+rehearse: a tag publishes to PyPI.
 
 ### Before the switch
 
