@@ -3,6 +3,13 @@
 A number reads every digit Robinhood wrote, whatever the caller's decimal context: no
 conversion here rounds, traps or signals under it, and a value that isn't finite is refused
 whether or not the context raised for it.
+
+Numbers a caller sends follow their own rule, in
+:mod:`greenrobin_stocks._models.numeric_input`: it reads a string as ``Decimal`` does, with
+whitespace, underscores and non-ASCII digits, and refuses a float, which the caller can
+pass as a ``str`` instead. Here a response string must use ASCII digits, with no
+whitespace or underscores, since anything else means the response isn't what the library
+expects, and a float is read, since JSON numbers arrive as floats.
 """
 
 import re

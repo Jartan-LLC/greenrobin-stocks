@@ -22,6 +22,12 @@ rounded, whatever the caller's decimal context.
   :func:`plain_decimal` writes every digit, so ``"1E+999999999"`` would take a billion
   characters.
 
+Response values follow their own rule, in :mod:`greenrobin_stocks._models.number_fields`:
+there a string must use ASCII digits, with no whitespace or underscores, since anything
+else means the response isn't what the library expects, and a float is read, since JSON
+numbers arrive as floats. A caller can always pass a ``str`` or a ``Decimal`` instead of
+a float, and may write it any way ``Decimal`` reads.
+
 >>> check_number(Decimal("0.38"), "limit_price")
 Decimal('0.38')
 >>> check_number("0.3800", "limit_price")
