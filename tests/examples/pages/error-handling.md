@@ -5,9 +5,14 @@ exception is raised, what it carries and what to do, and links its reference ent
 Every exception class the library defines derives from
 [`GreenrobinStocksError`](project:#greenrobin_stocks.GreenrobinStocksError), so
 `except GreenrobinStocksError` catches every library exception and none from your own code.
-Every failed request raises a kind of
+Every failed request, and every answer a call can't use as a whole, raises a kind of
 [`RequestFailedError`](project:#greenrobin_stocks.RequestFailedError), so
-`except RequestFailedError` catches every request failure. The built-in `TypeError` and
+`except RequestFailedError` catches every request failure. A record that lacks a field the
+call needs raises
+[`IncompleteResponseError`](project:#greenrobin_stocks.IncompleteResponseError), and a value
+the library can't read
+[`UnreadableFieldError`](project:#greenrobin_stocks.UnreadableFieldError); neither is a
+`RequestFailedError`. The built-in `TypeError` and
 `ValueError` the library raises for an argument it can't accept derive from neither.
 
 A caller-built `http_client` runs its own event hooks and transport: an exception they raise
@@ -29,7 +34,7 @@ your own code; it doesn't catch `TypeError` or `ValueError`
 ### RequestFailedError
 
 Derives from `GreenrobinStocksError`. A request to Robinhood failed; each failure raises one of
-its four kinds below. It carries `method`, the redacted `url`, `status` (the HTTP status, or
+its four kinds below, and a cancel-all with a failed cancel raises `CancelAllError`. It carries `method`, the redacted `url`, `status` (the HTTP status, or
 `None` without an answer) and `body` (Robinhood's answer, or `None` without one). The message
 names the kind, the method, the redacted URL, the status when Robinhood answered and a short
 reason; it never holds the response body, a header value or a query value, so it is safe to
@@ -61,8 +66,11 @@ says which requests are retried
 ### UnexpectedResponseError
 
 Derives from `RequestFailedError`. Robinhood answered with a success status and a body the call
-can't use: not JSON where JSON is expected, a page without a `results` list, or a `next` link
-off Robinhood's HTTPS hosts; `status` and `body` hold that answer. An answer whose content
+can't use: not JSON where JSON is expected, a page without a `results` list, a `next` link
+off Robinhood's HTTPS hosts, or entries that don't match what was asked one to one, such as a
+batched answer whose results don't match the values sent. `status` and `body` hold that answer;
+when the call finds the wrong shape after the request returned, `status` is `None` and `body`
+holds the answer or the records read from it. An answer whose content
 encoding can't be decoded raises it with no status or body. It points to a change on
 Robinhood's side: report it with the method and URL from the message
 ([`UnexpectedResponseError`](project:#greenrobin_stocks.UnexpectedResponseError)).
@@ -86,6 +94,18 @@ timeout, a request that changes something may have reached Robinhood and is neve
 look it up before sending it again; for an order, among the
 [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders)
 ([`ConnectionFailedError`](project:#greenrobin_stocks.ConnectionFailedError)).
+
+### CancelAllError
+
+Derives from `RequestFailedError`. A cancel-all, such as `cancel_all_stock_orders`, tried every
+open order it read and at least one cancel failed. Each cancel was sent once, whether or not an
+earlier one failed, and none is sent again. `cancelled_ids` lists the orders whose cancel
+Robinhood accepted and `failed_ids` those whose cancel failed, both in the order sent. The first
+failed cancel's exception is its `__cause__`, and `method`, `url`, `status` and `body` are that
+cancel's. The message names the first failed cancel and how many failed, never an order id. A
+cancel that timed out or got an answer the call can't read may still have gone through: read
+the open orders to see what is left before cancelling again
+([`CancelAllError`](project:#greenrobin_stocks.CancelAllError)).
 
 ## Login and session
 
@@ -120,21 +140,24 @@ message. The client stays logged out: log in again to start a new verification
 
 ### UnreadableFieldError
 
-Derives from `GreenrobinStocksError`. A response holds a value the library can't read; it is
-raised before the call returns, so a model you receive has every field readable. The message
-names the model, the path to the field and the kind of value expected, such as
-`StockOrder.executions[1].price: expected a decimal number`. It leaves out the value, which may
-be account data, and chains no other exception, so a logged traceback carries none either
-([Never logged](project:logging.md#never-logged)). It points to a change on Robinhood's side:
-report the message
+Derives from `GreenrobinStocksError`, not `RequestFailedError`. A response holds a value the
+library can't read, or a reply that should be one record isn't a JSON object; it is raised
+before the call returns, so a model you receive has every field readable. The message names the
+model, the path to the field and the kind of value expected, such as
+`StockOrder.executions[1].price: expected a decimal number`, or `StockOrder: expected a JSON
+object`. It leaves out the value, which may be account data, and chains no other exception, so
+a logged traceback carries none either ([Never logged](project:logging.md#never-logged)).
+Robinhood's data changed shape, so retrying won't help: report the message
 ([`UnreadableFieldError`](project:#greenrobin_stocks.UnreadableFieldError)).
 
 ### IncompleteResponseError
 
-Derives from `GreenrobinStocksError`. Robinhood's answer lacks a field or link the lookup needs
-(a name, symbol, id or price), or a list answer doesn't match the values sent one to one.
-`field` names what is missing and `subject` what was asked about, or `None`; the message never
-holds a value from the answer. An order call that raises it sent no order
+Derives from `GreenrobinStocksError`, not `RequestFailedError`: the request succeeded. A record
+in Robinhood's answer, well formed otherwise, lacks a field or link the call needs (a name,
+symbol, id or price); an answer of another shape raises `UnexpectedResponseError`. `field`
+names what is missing and `subject` what was asked about, or `None`; the message never holds a
+value from the answer. An order call that raises it sent no order. Robinhood's data changed
+shape, so retrying won't help: report the message
 ([`IncompleteResponseError`](project:#greenrobin_stocks.IncompleteResponseError)).
 
 ### UnknownSymbolError
