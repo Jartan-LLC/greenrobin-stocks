@@ -288,6 +288,27 @@ def test_a_failed_write_leaves_no_temporary_file_and_the_old_file(
     assert target.read_bytes() == b"old"
 
 
+def test_write_private_puts_the_data_on_disk_before_the_replace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    target = tmp_path / "robinhood.session.json"
+    target.write_bytes(b"old")
+    synced: list[tuple[int, bytes]] = []
+    real_fsync = os.fsync
+
+    def recording_fsync(fd: int) -> None:
+        synced.append((os.fstat(fd).st_size, target.read_bytes()))
+        real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", recording_fsync)
+
+    store.write_private(target, b"new data")
+
+    # Synced once, holding the whole new data, while the target still held the old file.
+    assert synced == [(len(b"new data"), b"old")]
+    assert target.read_bytes() == b"new data"
+
+
 # The routines, on both clients
 
 
@@ -345,6 +366,24 @@ def test_the_lock_file_is_0600(logged_out_client: greenrobin_stocks.Client, tmp_
         logged_out_client._run(under_lock(path))
 
     assert mode(lock_file(path)) == 0o600
+
+
+@posix_modes
+def test_a_lock_file_planted_as_a_symlink_is_refused_and_its_target_keeps_its_mode(
+    logged_out_client: greenrobin_stocks.Client, tmp_path: Path
+):
+    path = tmp_path / "robinhood.session.json"
+    target = tmp_path / "someone-elses-file"
+    target.write_bytes(b"kept")
+    target.chmod(0o644)
+    lock_file(path).symlink_to(target)
+
+    with pytest.raises(OSError, match="symbolic links"):
+        logged_out_client._run(store.locked(path))
+
+    assert mode(target) == 0o644
+    assert target.read_bytes() == b"kept"
+    assert not named_lock_held(path)
 
 
 def test_an_unusable_file_logs_once_without_its_content(

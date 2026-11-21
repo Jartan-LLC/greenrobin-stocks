@@ -43,6 +43,12 @@ if sys.platform == "win32":
     def _unlock(fd: int) -> None:
         msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
 
+    # Windows has no O_NOFOLLOW, and its file modes don't apply.
+    _LOCK_FILE_FLAGS: Final = os.O_RDWR | os.O_CREAT
+
+    def _make_private(fd: int, path: Path) -> None:  # noqa: ARG001 -- the POSIX twin's signature
+        path.chmod(_PRIVATE_FILE)
+
 else:
     import fcntl
 
@@ -55,6 +61,13 @@ else:
 
     def _unlock(fd: int) -> None:
         fcntl.flock(fd, fcntl.LOCK_UN)
+
+    # A lock file planted as a symlink, in a shared directory, fails the open instead of having
+    # its target set to 0600; the mode is then set on the descriptor, not by path.
+    _LOCK_FILE_FLAGS: Final = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW
+
+    def _make_private(fd: int, path: Path) -> None:  # noqa: ARG001 -- the Windows twin's signature
+        os.fchmod(fd, _PRIVATE_FILE)
 
 
 _logger = logging.getLogger(__name__)
@@ -166,9 +179,10 @@ def write_private(path: Path, data: bytes) -> None:
     """Replace the file at ``path`` whole with ``data``, leaving it ``0600``.
 
     The directory rule of ``make_private_dirs`` applies to ``path``'s directory first. The
-    data goes to a new file in that directory, created exclusively and set to ``0600``, which
-    then replaces ``path``; a reader sees the old file or the new one, and the new file's
-    mode, whatever the old one's was. On any failure the new file is removed.
+    data goes to a new file in that directory, created exclusively and set to ``0600``, and
+    reaches the disk before the new file replaces ``path``. A reader, or the file after a
+    crash, holds the old content or the new, never part of it, and the new file's mode,
+    whatever the old one's was. On any failure the new file is removed.
 
     Args:
         path: The file to write.
@@ -181,6 +195,8 @@ def write_private(path: Path, data: bytes) -> None:
         with os.fdopen(fd, "wb") as file:
             temporary.chmod(_PRIVATE_FILE)
             file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
         temporary.replace(path)
     except BaseException:
         temporary.unlink(missing_ok=True)
@@ -234,9 +250,9 @@ def _release_file_lock(fd: int) -> None:
 
 def _attempt(lock_file: Path, holder: AttemptHolder) -> int | None:
     """Try the file lock once, on a new descriptor: the locked descriptor, or None if held."""
-    fd = os.open(lock_file, os.O_RDWR | os.O_CREAT, _PRIVATE_FILE)
+    fd = os.open(lock_file, _LOCK_FILE_FLAGS, _PRIVATE_FILE)
     try:
-        lock_file.chmod(_PRIVATE_FILE)
+        _make_private(fd, lock_file)
         got = _try_lock(fd)
     except BaseException:
         os.close(fd)
