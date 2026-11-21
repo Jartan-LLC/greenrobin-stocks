@@ -20,12 +20,11 @@ from greenrobin_stocks._market_data import (
 )
 from greenrobin_stocks._models.base import Model, build, converted_field, text_field
 from greenrobin_stocks._options._lookups.errors import NoTradableChainError
-from greenrobin_stocks._options._lookups.models import OptionChain
-from greenrobin_stocks._options._lookups.urls import OPTION_CHAINS
+from greenrobin_stocks._options._lookups.models import ChainRef, OptionChain
+from greenrobin_stocks._options._lookups.urls import INDEXES, OPTION_CHAINS
 from greenrobin_stocks._request import paginate
 
-INDEX_SYMBOLS: Final[frozenset[str]] = frozenset({"SPX", "NDX", "VIX", "RUT", "XSP"})
-INDEXES: Final = "https://api.robinhood.com/indexes/"
+INDEX_SYMBOLS: Final = ("SPX", "NDX", "VIX", "RUT", "XSP")
 
 
 def is_index_symbol(symbol: str) -> bool:
@@ -97,7 +96,7 @@ def index_chain_ids(state: ClientState, symbol: str) -> Routine[list[str]]:
     """
     asked = normalize_symbol(symbol)
     if not is_index_symbol(asked):
-        msg = f"symbol must be one of SPX, NDX, VIX, RUT, XSP, got {symbol!r}"
+        msg = f"symbol must be one of {', '.join(INDEX_SYMBOLS)}, got {symbol!r}"
         raise ValueError(msg)
     results = yield from paginate(state, INDEXES, params={"symbol": asked})
     if not results:
@@ -117,19 +116,16 @@ def index_chain_ids(state: ClientState, symbol: str) -> Routine[list[str]]:
     return list(distinct.values())
 
 
-def index_chains(state: ClientState, symbol: str) -> Routine[list[tuple[str, str, OptionChain]]]:
+def index_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
     """Read an index's listed chains: its record, then one ``options/chains/`` read per id.
-
-    Returned as triples rather than chain references because the resolver's module, which
-    defines them, imports this one.
 
     Args:
         state: The client's state.
         symbol: SPX, NDX, VIX, RUT or XSP; trimmed and upper-cased before it is sent.
 
     Returns:
-        Each listed chain as (the id as listed, the chain's symbol, the chain), in listed
-        order.
+        A reference to each listed chain, in listed order: the id as listed, the chain's
+        symbol and the chain.
 
     Raises:
         IncompleteResponseError: A listed chain's page doesn't hold exactly one chain of
@@ -144,7 +140,7 @@ def index_chains(state: ClientState, symbol: str) -> Routine[list[tuple[str, str
     """
     asked = normalize_symbol(symbol)
     chain_ids = yield from index_chain_ids(state, asked)
-    chains: list[tuple[str, str, OptionChain]] = []
+    chains: list[ChainRef] = []
     for chain_id in chain_ids:
         subject = f"{asked} chain {chain_id}"
         items = yield from paginate(state, OPTION_CHAINS, params={"ids": chain_id})
@@ -154,7 +150,7 @@ def index_chains(state: ClientState, symbol: str) -> Routine[list[tuple[str, str
         chain = build(OptionChain, found[0])
         if chain.symbol is None:
             raise IncompleteResponseError("symbol", subject=subject)
-        chains.append((chain_id, chain.symbol, chain))
+        chains.append(ChainRef(chain_id, chain.symbol, chain))
     return chains
 
 

@@ -20,7 +20,7 @@ from greenrobin_stocks._options._lookups import (
     OptionFilters,
     OptionInstrument,
     check_filters,
-    tradable_options,
+    search_symbol,
 )
 from greenrobin_stocks._options._quotes.batch import quotes_for_options
 from greenrobin_stocks._options._quotes.models import QuotedOption
@@ -80,7 +80,7 @@ def find_quoted(
         found = yield from _search(state, symbol, filters, same_expiration=same_expiration)
         searched.append(found)
     options = [option for entry in searched if isinstance(entry, list) for option in entry]
-    # _search keeps only options that have their id.
+    # _search returns only options that have their id.
     quotes = iter((yield from quotes_for_options(state, [cast("str", o.id) for o in options])))
     results: list[QuotedOption | UnknownSymbol] = []
     for entry in searched:
@@ -98,15 +98,7 @@ def _search(
     """One symbol's options to read market data for, or its marker when it is unknown."""
     options: list[OptionInstrument] | None = None
     with suppress(UnknownSymbolError):
-        options = yield from tradable_options(
-            state,
-            symbol,
-            expiration_date=None
-            if filters.expiration_date is None
-            else filters.expiration_date.isoformat(),
-            strike_price=filters.strike_price,
-            option_type=filters.option_type,
-        )
+        options = yield from search_symbol(state, symbol, filters)
     # Built outside the handler, so no later exception carries the lookup's as context.
     if options is None:
         return UnknownSymbol(symbol)

@@ -1,11 +1,10 @@
-"""How a symbol reaches its option chains: the chain reference, the resolver and the pick.
+"""How a symbol reaches its option chains: the resolver and the pick.
 
 The resolver and the pick are the only routines that know how a symbol reaches its chains;
 every lookup goes through them.
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import (
@@ -16,24 +15,9 @@ from greenrobin_stocks._market_data import (
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._options._lookups.errors import AmbiguousOptionError, NoTradableChainError
 from greenrobin_stocks._options._lookups.indexes import index_chains, is_index_symbol
-from greenrobin_stocks._options._lookups.models import OptionChain
+from greenrobin_stocks._options._lookups.models import ChainRef, OptionChain
 from greenrobin_stocks._options._lookups.urls import OPTION_CHAINS
 from greenrobin_stocks._request import request
-
-
-@dataclass(frozen=True)
-class ChainRef:
-    """One chain a lookup searches.
-
-    Attributes:
-        id: The chain's id.
-        symbol: The chain's symbol: for a stock, the stock's symbol.
-        record: The chain record, when the resolver has already read it.
-    """
-
-    id: str
-    symbol: str
-    record: OptionChain | None = None
 
 
 def resolve_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
@@ -58,8 +42,7 @@ def resolve_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
         IncompleteResponseError: As ``instrument_for_symbol`` or ``index_chains`` raises it.
     """
     if is_index_symbol(symbol):
-        listed = yield from index_chains(state, symbol)
-        return [ChainRef(chain_id, chain_symbol, chain) for chain_id, chain_symbol, chain in listed]
+        return (yield from index_chains(state, symbol))
     instrument = yield from instrument_for_symbol(state, symbol)
     if instrument.tradable_chain_id is None:
         raise NoTradableChainError(symbol)

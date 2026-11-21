@@ -7,12 +7,12 @@ outside its list raises ``ValueError``.
 """
 
 from collections.abc import Mapping
-from typing import TypedDict, Unpack
+from typing import TypedDict, Unpack, cast
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import IncompleteResponseError, normalize_symbol
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._options._lookups import option_for_contract
+from greenrobin_stocks._options._lookups import check_contract, find_contract
 from greenrobin_stocks._options._positions.models import (
     OptionHistoricalBar,
     OptionHistoricalSeries,
@@ -134,23 +134,21 @@ def option_history(
         NoTradableChainError: As the lookup raises it; no history is requested.
         OptionNotFoundError: As the lookup raises it; no history is requested.
         AmbiguousOptionError: As the lookup raises it; no history is requested.
-        IncompleteResponseError: The option found has no ``id``, or the answer has no
+        IncompleteResponseError: As the lookup raises it, or the answer has no
             ``data_points`` list.
         UnreadableFieldError: As ``history_bars`` raises it.
         RequestFailedError: A request failed.
     """
     interval, span, bounds = check_history_options(options)
-    option = yield from option_for_contract(
-        state, symbol, expiration_date, strike_price, option_type
-    )
-    # The lookup checked the symbol by this same rule, so this can't raise.
     asked = normalize_symbol(symbol)
-    if option.id is None:
-        raise IncompleteResponseError("id", subject=asked)
+    contract = check_contract(expiration_date, strike_price, option_type)
+    option = yield from find_contract(state, asked, contract)
+    # find_contract returns only an option that has its id.
+    option_id = cast("str", option.id)
     answer = yield from request(
         state,
         "GET",
-        OPTION_HISTORICALS + option.id + "/",
+        OPTION_HISTORICALS + option_id + "/",
         params={"interval": interval, "span": span, "bounds": bounds},
     )
     return history_bars(answer, asked)

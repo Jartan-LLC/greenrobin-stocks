@@ -2,6 +2,7 @@
 
 OPTION_INSTRUMENTS = "https://api.robinhood.com/options/instruments/"
 OPTION_CHAINS = "https://api.robinhood.com/options/chains/"
+INDEXES = "https://api.robinhood.com/indexes/"
 
 
 def option_instrument_url(option_id: str) -> str:

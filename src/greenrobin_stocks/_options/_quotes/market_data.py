@@ -13,7 +13,7 @@ from greenrobin_stocks._market_data import (
 from greenrobin_stocks._options._lookups import (
     OptionInstrument,
     check_contract,
-    option_for_contract,
+    find_contract,
 )
 from greenrobin_stocks._options._quotes.batch import quotes_for_options
 from greenrobin_stocks._options._quotes.models import OptionQuote
@@ -76,17 +76,15 @@ def market_data_for_contract(
         RequestFailedError: A request failed.
     """
     symbols = normalize_symbols(input_symbols)
-    check_contract(expiration_date, strike_price, option_type)
+    contract = check_contract(expiration_date, strike_price, option_type)
     found: list[OptionInstrument | UnknownSymbol] = []
     for symbol in symbols:
         option: OptionInstrument | None = None
         with suppress(UnknownSymbolError):
-            option = yield from option_for_contract(
-                state, symbol, expiration_date, strike_price, option_type
-            )
+            option = yield from find_contract(state, symbol, contract)
         # Built outside the handler, so no later exception carries the lookup's as context.
         found.append(UnknownSymbol(symbol) if option is None else option)
     options = [entry for entry in found if isinstance(entry, OptionInstrument)]
-    # option_for_contract returns only a match that has its id.
+    # find_contract returns only an option that has its id.
     quotes = iter((yield from quotes_for_options(state, [cast("str", o.id) for o in options])))
     return [next(quotes) if isinstance(entry, OptionInstrument) else entry for entry in found]

@@ -114,7 +114,28 @@ def tradable_options(
     filters = check_filters(
         expiration_date=expiration_date, strike_price=strike_price, option_type=option_type
     )
-    refs = yield from resolve_chains(state, sent)
+    return (yield from search_symbol(state, sent, filters))
+
+
+def search_symbol(
+    state: ClientState, symbol: str, filters: OptionFilters
+) -> Routine[list[OptionInstrument]]:
+    """Read a symbol's active options, narrowed by filters already checked.
+
+    Args:
+        state: The client's state.
+        symbol: The symbol, already trimmed and upper-cased.
+        filters: The filters, as ``check_filters`` returns them.
+
+    Returns:
+        As ``tradable_options`` returns them.
+
+    Raises:
+        UnknownSymbolError: Robinhood has no instrument for the symbol.
+        NoTradableChainError: The symbol has no tradable chain, after one request.
+        RequestFailedError: A page failed; no partial list is returned.
+    """
+    refs = yield from resolve_chains(state, symbol)
     found: list[OptionInstrument] = []
     for ref in refs:
         found += yield from search_options(state, ref, filters)
@@ -152,7 +173,31 @@ def option_for_contract(
     """
     sent = normalize_symbol(symbol)
     filters = check_contract(expiration_date, strike_price, option_type)
-    refs = yield from resolve_chains(state, sent)
+    return (yield from find_contract(state, sent, filters))
+
+
+def find_contract(
+    state: ClientState, symbol: str, filters: OptionFilters
+) -> Routine[OptionInstrument]:
+    """Read the one active option of a symbol and a contract already checked.
+
+    Args:
+        state: The client's state.
+        symbol: The symbol, already trimmed and upper-cased.
+        filters: The contract, as ``check_contract`` returns it.
+
+    Returns:
+        As ``option_for_contract`` returns it.
+
+    Raises:
+        UnknownSymbolError: Robinhood has no instrument for the symbol.
+        NoTradableChainError: The symbol has no tradable chain, after one request.
+        OptionNotFoundError: No search result matches.
+        AmbiguousOptionError: Several search results match.
+        IncompleteResponseError: A match has no ``id`` or no ``url``.
+        RequestFailedError: A page failed.
+    """
+    refs = yield from resolve_chains(state, symbol)
     found: list[OptionInstrument] = []
     for ref in refs:
         options = yield from search_options(state, ref, filters)
@@ -160,18 +205,18 @@ def option_for_contract(
     for option in found:
         for field in ("id", "url"):
             if getattr(option, field) is None:
-                raise IncompleteResponseError(field, subject=sent)
+                raise IncompleteResponseError(field, subject=symbol)
     date = None if filters.expiration_date is None else filters.expiration_date.isoformat()
     if not found:
         raise OptionNotFoundError(
-            symbol=sent,
+            symbol=symbol,
             expiration_date=date,
             strike_price=filters.strike_price,
             option_type=filters.option_type,
         )
     if len(found) > 1:
         raise AmbiguousOptionError(
-            sent,
+            symbol,
             [(cast("str", option.id), option.chain_symbol) for option in found],
             expiration_date=date,
             strike_price=filters.strike_price,
@@ -212,5 +257,5 @@ def option_id_for_contract(
     option = yield from option_for_contract(
         state, symbol, expiration_date, strike_price, option_type
     )
-    # option_for_contract returns only a match that has its id.
+    # option_for_contract returns only an option that has its id.
     return cast("str", option.id)

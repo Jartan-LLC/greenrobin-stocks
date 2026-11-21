@@ -1,6 +1,5 @@
 """The historicals path on both clients: the lookup, then one history request."""
 
-from collections.abc import Generator
 from typing import Any
 
 import httpx2
@@ -11,15 +10,12 @@ from greenrobin_stocks import (
     Client,
     IncompleteResponseError,
     NoTradableChainError,
-    OptionInstrument,
     OptionNotFoundError,
     RequestRefusedError,
     RequestTimeoutError,
     UnexpectedResponseError,
     UnknownSymbolError,
 )
-from greenrobin_stocks._models.base import build
-from greenrobin_stocks._options._positions import history
 from tests.conftest import HttpMock
 from tests.options.positions.fixtures import (
     CONTRACT,
@@ -146,19 +142,18 @@ def test_a_lookup_input_refusal_reaches_the_caller_before_any_request(
 
 
 def test_a_found_option_without_an_id_raises_before_the_history_request(
-    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+    client: Client, http: HttpMock
 ):
-    def without_id(*_: object) -> Generator[Any, Any, OptionInstrument]:
-        yield from ()
-        return build(OptionInstrument, {"url": f"{OPTION_INSTRUMENTS}x/"})
-
-    monkeypatch.setattr(history, "option_for_contract", without_id)
+    found = load("get_option_historicals", 2)["results"][0]
+    del found["id"]
+    http.get(INSTRUMENTS, json=load("get_option_historicals", 1))
+    http.get(OPTION_INSTRUMENTS, json=page(found))
 
     with pytest.raises(IncompleteResponseError) as raised:
         client.get_option_historicals("aapl", *CONTRACT)
 
     assert (raised.value.field, raised.value.subject) == ("id", "AAPL")
-    assert http.calls == []
+    assert urls(http) == [INSTRUMENTS, OPTION_INSTRUMENTS]
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,7 @@
-"""The option lookups' response models: chains, their parts, and option instruments."""
+"""The option lookups' response models, and the chain reference a lookup searches."""
 
 import datetime
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, cast
 
@@ -144,3 +145,18 @@ class OptionInstrument(Model):
     updated_at: datetime.datetime | None = timestamp_field()
     sellout_datetime: datetime.datetime | None = timestamp_field()
     expiration_datetime: datetime.datetime | None = timestamp_field()
+
+
+@dataclass(frozen=True)
+class ChainRef:
+    """One chain a lookup searches.
+
+    Attributes:
+        id: The chain's id.
+        symbol: The chain's symbol: for a stock, the stock's symbol.
+        record: The chain record, when the resolver has already read it.
+    """
+
+    id: str
+    symbol: str
+    record: OptionChain | None = None
