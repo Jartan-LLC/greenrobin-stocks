@@ -671,7 +671,7 @@ def test_refresh_token_on_a_session_older_than_the_age_sends_one_refresh_and_no_
     assert authorizations(http) == [NEW_AUTHORIZATION]
 
 
-# D-K3: a token login records no issue time, in memory or in its file
+# A token login records no issue time, in memory or in its file
 
 
 def test_a_token_login_records_no_issue_time(

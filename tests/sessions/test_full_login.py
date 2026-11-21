@@ -553,7 +553,7 @@ def test_no_public_device_token_function() -> None:
     assert "generate_device_token" not in vars(greenrobin_stocks)
 
 
-# Login state and the session hook (D-L5, D-L6)
+# Login state and the session hook
 
 
 def test_a_client_the_harness_marks_logged_in_reads_logged_in_with_no_kind_or_file(

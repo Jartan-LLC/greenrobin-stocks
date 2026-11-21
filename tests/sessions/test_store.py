@@ -216,7 +216,7 @@ def test_an_unusable_file_decodes_to_none(data: bytes):
     assert store.decode(data) is None
 
 
-# The private write and the directory rule (D-L7)
+# The private write and the directory rule
 
 
 def test_write_private_writes_the_bytes_and_replaces_the_file(tmp_path: Path):

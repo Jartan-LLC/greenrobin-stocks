@@ -1,11 +1,11 @@
-"""``before_request``'s keep-alive branch (D-K2), at routine level, on both clients.
+"""``before_request``'s keep-alive branch, at routine level, on both clients.
 
 Each case logs the guarded client in from a session file the test writes, issued at the run's
 clock time T, then runs ``renewal.before_request`` through the client's driver with ``renew``
-replaced by a recording stub. Each stub call leaves the current session as one row of D-K2's
-table leaves it, so a case reads from the stub alone how many ``renew`` calls the hook made,
-with which record and trigger. The fake clock doesn't move inside the routine, so the hook's
-now is the clock's.
+replaced by a recording stub. Each stub call leaves the current session as one outcome of the
+real ``renew`` leaves it, so a case reads from the stub alone how many ``renew`` calls the hook
+made, with which record and trigger. The fake clock doesn't move inside the routine, so the
+hook's now is the clock's.
 """
 
 from collections.abc import Callable, Sequence
@@ -36,7 +36,7 @@ AGE = 3600
 EXPIRES_IN = 86400
 KEEP_ALIVE = "keep_alive"
 
-# What one stub call does to the client's state, as a row of D-K2's table leaves it.
+# What one stub call does to the client's state, as one outcome of the real ``renew`` leaves it.
 Step = Callable[[ClientState], None]
 
 
@@ -157,7 +157,7 @@ def test_a_due_record_gets_one_keep_alive_renew_when_what_it_leaves_is_not_due( 
     monkeypatch: pytest.MonkeyPatch,
     step: Step,
 ) -> None:
-    # GIVEN a session issued at T, the clock past T + A, and a renew leaving a row of D-K2
+    # GIVEN a session issued at T, the clock past T + A, and a renew leaving one of its outcomes
     record = log_in(logged_out_client, http, session_dir, issued_at=harness_run.clock.now())
     harness_run.clock.sleep(AGE + 1)
     stub = RenewStub([step])

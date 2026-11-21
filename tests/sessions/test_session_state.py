@@ -155,7 +155,7 @@ def test_write_private_is_importable_from_the_slot_but_not_exported():
     assert not hasattr(greenrobin_stocks, "write_private")
 
 
-# Isolation (D-L8): HOME and USERPROFILE at one temporary directory
+# Isolation: HOME and USERPROFILE at one temporary directory
 
 
 def test_home_and_profile_point_at_one_temporary_directory(

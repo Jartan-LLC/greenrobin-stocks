@@ -1,4 +1,4 @@
-"""The five session settings, validated and resolved when a client is built (D-L7).
+"""The five session settings, validated and resolved when a client is built.
 
 Each case builds a real ``Client`` and ``AsyncClient`` through its constructor and reads the
 settings back from the client's ``SessionState``; no request is sent.

@@ -1,4 +1,4 @@
-"""The keep-alive rule on its own: the age setting's check (D-K1) and the due test (D-K2).
+"""The keep-alive rule on its own: the age setting's check and the due test.
 
 No client is built: each case calls ``check_keep_alive_age`` or ``keep_alive_due`` directly.
 The last case reads ``keepalive.py`` with ``ast``. The refused values here are the ones

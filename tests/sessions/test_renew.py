@@ -1,4 +1,4 @@
-"""``renew``'s checks in D-R1's order, its record, its locks and its failed save, on both clients.
+"""``renew``'s checks in their order, its record, its locks and its failed save, on both clients.
 
 Each case logs the harness's client in from tokens (``login_with_tokens``, which sends
 nothing and, storing on, saves the file), then runs ``renew`` itself through the client's
