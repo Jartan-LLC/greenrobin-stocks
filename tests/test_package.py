@@ -6,6 +6,8 @@ import importlib.metadata
 import pkgutil
 
 import pytest
+
+# pytest, the test runner, requires packaging.
 from packaging.requirements import Requirement
 from packaging.version import Version
 
