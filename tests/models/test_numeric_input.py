@@ -9,6 +9,8 @@ import numbers
 import re
 import sys
 import typing
+from collections.abc import Generator
+from contextlib import contextmanager
 from decimal import Decimal
 from fractions import Fraction
 
@@ -18,6 +20,8 @@ import greenrobin_stocks
 import greenrobin_stocks._models as models_slot
 from greenrobin_stocks._models import numeric_input
 from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
+
+pytestmark = pytest.mark.unit
 
 
 @numbers.Integral.register
@@ -133,6 +137,26 @@ PLAIN = [
 def assert_not_chained(exc: BaseException) -> None:
     assert exc.__cause__ is None
     assert exc.__context__ is None or exc.__suppress_context__
+
+
+@contextmanager
+def low_precision_context() -> Generator[None, None, None]:
+    """A caller's context that would round to 3 digits; checks the rule leaves it as found."""
+    with decimal.localcontext() as ctx:
+        ctx.prec = 3
+        ctx.rounding = decimal.ROUND_DOWN
+        ctx.traps[decimal.InvalidOperation] = False
+        ctx.traps[decimal.Inexact] = True
+        ctx.clear_flags()
+        traps = dict(ctx.traps)
+
+        yield
+
+        assert decimal.getcontext() is ctx
+        assert ctx.prec == 3
+        assert ctx.rounding == decimal.ROUND_DOWN
+        assert dict(ctx.traps) == traps
+        assert not any(ctx.flags.values()), ctx.flags
 
 
 # --- Accepted and refused types --------------------------------------------------
@@ -260,30 +284,22 @@ def test_no_rounding_beyond_precision(value: object, expected: str) -> None:
     assert str(check_number(value, "price")) == expected
 
 
-def test_caller_context_ignored() -> None:
-    cases = [param.values for param in EXACT + BEYOND_PRECISION]
-    with decimal.localcontext() as ctx:
-        ctx.prec = 3
-        ctx.rounding = decimal.ROUND_DOWN
-        ctx.traps[decimal.InvalidOperation] = False
-        ctx.traps[decimal.Inexact] = True
-        ctx.clear_flags()
-        traps = dict(ctx.traps)
+@pytest.mark.parametrize(("value", "expected"), EXACT + BEYOND_PRECISION)
+def test_caller_context_ignored(value: object, expected: str) -> None:
+    with low_precision_context():
+        result = check_number(value, "price")
+        text = plain_decimal(result)
 
-        for value, expected in cases:
-            result = check_number(value, "price")
-            assert str(result) == expected
-            assert plain_decimal(result) == expected
-        for value in MALFORMED:
-            with pytest.raises(ValueError, match="amount") as info:
-                check_number(value, "amount")
-            assert type(info.value) is ValueError
+    assert str(result) == expected
+    assert text == expected
 
-        assert decimal.getcontext() is ctx
-        assert ctx.prec == 3
-        assert ctx.rounding == decimal.ROUND_DOWN
-        assert dict(ctx.traps) == traps
-        assert not any(ctx.flags.values()), ctx.flags
+
+@pytest.mark.parametrize("value", MALFORMED)
+def test_caller_context_ignored_when_refused(value: str) -> None:
+    with low_precision_context(), pytest.raises(ValueError, match="amount") as info:
+        check_number(value, "amount")
+
+    assert type(info.value) is ValueError
 
 
 @pytest.mark.parametrize(
