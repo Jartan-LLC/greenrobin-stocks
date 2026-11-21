@@ -139,8 +139,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `RequestTimeoutError` for a timeout; `ConnectionFailedError` for any other transport
   failure. A read over several pages returns every page or raises. `IncompleteResponseError`
   (a record lacks a field the call needs) and `UnreadableFieldError` (a field holds a value
-  the library can't read) mean Robinhood's data changed shape: retrying won't help, so report
-  it. Neither is a `RequestFailedError`. Catch `GreenrobinStocksError` for every error the
+  the library can't read, or an answer that should be one record isn't a JSON object) mean
+  Robinhood's data changed shape: retrying won't help, so report it. Neither is a `RequestFailedError`. Catch `GreenrobinStocksError` for every error the
   library defines.
 - Breaking: a call that looks up what you name raises when nothing matches:
   `UnknownSymbolError` for a symbol, `OptionNotFoundError` or `AmbiguousOptionError` for an
