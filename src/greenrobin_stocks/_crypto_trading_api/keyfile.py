@@ -21,12 +21,12 @@ from greenrobin_stocks._crypto_trading_api.keys import (
     check_keys,
 )
 from greenrobin_stocks._sessions import write_private
+from greenrobin_stocks._sessions.settings import SESSION_FILE_SUFFIX
 from greenrobin_stocks._sessions.state import SessionState
 
 KEY_FILE_FORMAT = "greenrobin_stocks.crypto_api_keys"
 KEY_FILE_VERSION = 1
 
-_SESSION_SUFFIX = ".session.json"
 _KEY_FILE_SUFFIX = ".crypto-api-keys.json"
 
 
@@ -49,7 +49,7 @@ def key_file_path(state: ClientState, path: object) -> Path:
     """
     if path is None:
         session_file = state.get(SessionState).settings.session_file
-        name = session_file.name.removesuffix(_SESSION_SUFFIX) + _KEY_FILE_SUFFIX
+        name = session_file.name.removesuffix(SESSION_FILE_SUFFIX) + _KEY_FILE_SUFFIX
         return session_file.with_name(name)
     value = os.fspath(cast("os.PathLike[str]", path)) if isinstance(path, os.PathLike) else path
     if not isinstance(value, str):
