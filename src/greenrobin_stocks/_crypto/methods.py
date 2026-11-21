@@ -1,7 +1,7 @@
 """The crypto methods of ``Client`` and ``AsyncClient``: each guarded, over one routine.
 
 The two mixins hold the same methods with the same docstrings, and nothing else, so the
-clients' member check finds no helper to clash with when the order methods join them.
+clients' member check finds no helper to clash with.
 """
 
 from decimal import Decimal

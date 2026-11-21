@@ -201,7 +201,7 @@ def test_a_failed_quote_read_sends_no_post(
     assert_not_logged_instead(caplog)
 
 
-# PROOF-OFFLINE: an order nothing answers fails on the mock, never on the network
+# An order nothing answers fails on the mock, never on the network
 
 
 def test_an_unanswered_order_fails_on_the_mock(client: Client, http: HttpMock):

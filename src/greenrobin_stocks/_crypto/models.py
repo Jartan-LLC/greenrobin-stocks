@@ -189,8 +189,7 @@ class CryptoOrder(Model):
     """One crypto order, as Robinhood answers the order placed.
 
     Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``;
-    any other field of the answer is reachable through ``.raw``. Order history and details
-    add their own fields to this model.
+    any other field of the answer is reachable through ``.raw``.
 
     Attributes:
         id: The order's id, as text.

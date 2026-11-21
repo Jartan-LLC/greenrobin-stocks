@@ -173,7 +173,11 @@ def read_quote_by_id(state: ClientState, crypto_id: str) -> Routine[CryptoQuote]
 
 
 def read_quote(state: ClientState, symbol: object) -> Routine[CryptoQuote]:
-    """Read the quote of the pair ``read_pair_by_symbol`` finds; none for an unknown symbol."""
+    """Read the quote of the pair ``read_pair_by_symbol`` finds.
+
+    Raises:
+        UnknownCryptoPairError: No pair has that asset code; no quote request is sent.
+    """
     crypto_id = yield from read_pair_id(state, symbol)
     return (yield from read_quote_by_id(state, crypto_id))
 
