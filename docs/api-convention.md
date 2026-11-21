@@ -3,7 +3,9 @@
 This page states the rules the public API of greenrobin-stocks 4.0.0 follows: the methods of
 `Client` and `AsyncClient`, the model classes they return, the exceptions they raise, and what
 the package exports. It also records the decisions these rules settle for three issues: public
-names (#60), order arguments (#59) and single-field returns (#27).
+names ([#60](https://github.com/Jartan-LLC/greenrobin-stocks/issues/60)), order arguments
+([#59](https://github.com/Jartan-LLC/greenrobin-stocks/issues/59)) and single-field returns
+([#27](https://github.com/Jartan-LLC/greenrobin-stocks/issues/27)).
 
 Each rule has an ID: `N-` for names and visibility, `A-` for arguments, `R-` for returns and
 errors, numbered from 1 in each family. An ID is stable: a corrected rule keeps its ID, and the ID
@@ -96,9 +98,9 @@ reads one description for both.
 A model class has a CapWords name: a singular noun for the one record an instance holds (a quote
 model is `Quote`, not `Quotes`). A call that returns several records returns a list of the model
 (R-1). Where two areas return the same kind of record, the name starts with the asset class, for
-example `StockOrder`, `OptionOrder` and `CryptoOrder`. A name has no `Model`, `Data`, `Info` or `Response`
-suffix. A public type that a model field's annotation names, such as an enumeration of states,
-follows the same rule.
+example `StockOrder`, `OptionOrder` and `CryptoOrder`. A name has no `Model`, `Data`, `Info` or
+`Response` suffix. A public type that a model field's annotation names, such as an enumeration of
+states, follows the same rule.
 
 **Applies to:** every model class, and every class a model field's annotation names.
 
@@ -129,9 +131,9 @@ with `_`. Every other name is private. Callers import public names from `greenro
 - `__all__` lists classes and no functions, because the package has no module-level API
   functions. A function defined at the top level of a module is private.
 - The functions 3.4.16 exported become public methods of `Client` and `AsyncClient`, except those
-  the migration guide lists as renamed or removed. A 3.4.16 function outside the exports becomes
-  private, whether or not the 3.4.16 reference documented it, unless a decision below makes it
-  public.
+  the migration guide lists as renamed or removed and those a decision below makes private. A
+  3.4.16 function outside the exports becomes private, whether or not the 3.4.16 reference
+  documented it, unless a decision below makes it public.
 - A private name starts with `_`. Every submodule of the package is private, and its name starts
   with `_`; the names inside a private module need no further mark. A private method or attribute
   of a public class starts with `_`.
@@ -208,8 +210,8 @@ the migration guide lists the parameters that became keyword-only.
 ### A-3 Constructors take keyword-only settings
 
 `Client.__init__` and `AsyncClient.__init__` take only keyword-only parameters, each with a
-default, so `Client()` builds a client with the default settings. Both take the same parameters
-(N-4), among them:
+default, so `Client()` builds a client with the default settings. Neither takes a `**` parameter,
+which A-2 allows elsewhere. Both take the same parameters (N-4), among them:
 
 - `http_client`: a caller-built `httpx2.Client` for `Client`, or `httpx2.AsyncClient` for
   `AsyncClient`, for proxies, event hooks and custom transports;
@@ -251,9 +253,8 @@ The method, not its arguments, fixes what a call returns:
 - A call that reads one record returns one model instance.
 - A call that reads a collection, or takes several tickers, returns a flat `list` of models, or of
   values where each entry is one value (`get_latest_price`): one entry per record, never a list of
-  lists, and a list for one item as for several. Where 3.4.16
-  returned a dictionary keyed by symbol (`build_holdings`), the call returns a `dict` of models
-  keyed the same way.
+  lists, and a list for one item as for several. Where 3.4.16 returned a dictionary keyed by
+  symbol (`build_holdings`), the call returns a `dict` of models keyed the same way.
 - A call whose result is one value, such as an ID, a name or a total, returns that value bare, and
   its name says which value (`get_crypto_id`, `get_name_by_symbol`, `get_total_dividends`).
 - A call that places, changes or cancels something returns the model of the record Robinhood sends
