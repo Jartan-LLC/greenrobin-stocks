@@ -54,10 +54,10 @@ def test_the_session_follows_redirects_sets_no_timeout_and_sends_the_default_hea
     assert {k: SESSION.headers[k] for k in DEFAULT_HEADERS} == dict(DEFAULT_HEADERS)
 
 
-def test_the_default_headers_are_3_4_16s_in_their_order():
+def test_the_default_headers_are_3_4_16s_in_their_order_without_brotli():
     assert list(DEFAULT_HEADERS.items()) == [
         ("Accept", "*/*"),
-        ("Accept-Encoding", "gzip,deflate,br"),
+        ("Accept-Encoding", "gzip,deflate"),
         ("Accept-Language", "en-US,en;q=1"),
         ("Content-Type", "application/json"),
         ("X-Robinhood-API-Version", "1.431.4"),

@@ -5,10 +5,12 @@ from types import MappingProxyType
 from typing import Final
 
 # 3.4.16's interim session headers, in their order; the interim session sends them too.
+# Accept-Encoding leaves out 3.4.16's br: httpx2 decodes it only when brotli is installed,
+# which the package doesn't require, and passes an undecoded br body on to .json().
 DEFAULT_HEADERS: Final[Mapping[str, str]] = MappingProxyType(
     {
         "Accept": "*/*",
-        "Accept-Encoding": "gzip,deflate,br",
+        "Accept-Encoding": "gzip,deflate",
         "Accept-Language": "en-US,en;q=1",
         "Content-Type": "application/json",
         "X-Robinhood-API-Version": "1.431.4",
