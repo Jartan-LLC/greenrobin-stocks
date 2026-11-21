@@ -7,21 +7,26 @@ waits on the wall clock. The assertions name this module's case only.
 """
 
 import json
+import threading
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
-from typing import ClassVar
+from types import SimpleNamespace
+from typing import ClassVar, Protocol, cast
 from unittest.mock import create_autospec
 
 import pytest
 
-from greenrobin_stocks import Client
+from greenrobin_stocks import Client, QuoteStream
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._streaming import protocol
 from greenrobin_stocks._streaming.models import StockQuoteUpdate
+from tests.conftest import HttpMock
 from tests.integration import registry
 from tests.integration.cases import streaming
 from tests.integration.registry import CaseContext
-from tests.streaming.conftest import Subscriber
+from tests.streaming import messages
+from tests.streaming.conftest import LIMIT, HeldClock, Subscriber, new_subscriber
 
 pytestmark = pytest.mark.unit
 
@@ -140,3 +145,197 @@ def test_on_a_harness_client_the_case_sends_only_gets(
     assert [m["add"] for m in sent if m["type"] == "FEED_SUBSCRIPTION"] == [
         [{"type": "Quote", "symbol": "SPY"}]
     ]
+
+
+# The quiet-stream probe
+
+CLOSE_CODE = 1001
+
+
+class Resubscriber:
+    """Stands in for the probe's ``Client``: each subscription opens on a new harness client.
+
+    Each client has its own scripted stream and a ``HeldClock``, so a read after a pause
+    ends only by a message, an end or a stop. A pause moves that clock by its length, as a
+    real one passes, and the server meanwhile sends what ``during`` gives for it: a close
+    frame, one update, or nothing.
+    """
+
+    def __init__(self, http: HttpMock, during: Callable[[int], str]) -> None:
+        self._http = http
+        self._during = during
+        self.runs: list[Subscriber] = []
+        self.sent_before_pause: list[str] = []
+
+    def stream_quotes(self, input_symbols: str) -> QuoteStream:
+        run = new_subscriber("Client", self._http)
+        self.runs.append(run)
+        run.prepare((input_symbols,))
+        run.subscribe(input_symbols)
+        run.hold()
+        return run.sync_quotes()
+
+    def pause(self, seconds: float) -> None:
+        run = self.runs[-1]
+        self.sent_before_pause.append(json.loads(run.stream.sent[-1])["type"])
+        run.clock._advance(seconds)
+        match self._during(int(seconds)):
+            case "close":
+                run.stream.close(CLOSE_CODE)
+            case "update":
+                run.stream.text(messages.feed_data(messages.quote("SPY", bidPrice=1.25)))
+            case _:
+                pass
+
+    def timer(self, seconds: float, function: Callable[[], None]) -> "StopWhenWaiting":
+        clock = self.runs[-1].clock
+        assert isinstance(clock, HeldClock)
+        return StopWhenWaiting(seconds, function, clock)
+
+    def finish(self) -> None:
+        for run in self.runs:
+            run.finish()
+
+
+class StopWhenWaiting:
+    """A timer that runs its function once the read waits for more, as a quiet stream does."""
+
+    def __init__(self, seconds: float, function: Callable[[], None], clock: HeldClock) -> None:
+        self.seconds = seconds
+        self._function = function
+        self._clock = clock
+        self._cancelled = threading.Event()
+        self._thread = threading.Thread(target=self._run)
+
+    def _run(self) -> None:
+        while not self._cancelled.is_set():
+            if self._clock.entered.wait(0.01):
+                self._function()
+                return
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def cancel(self) -> None:
+        self._cancelled.set()
+        self._thread.join(LIMIT)
+
+
+@dataclass(frozen=True)
+class ProbeResult:
+    """What one probe run returned, and the stand-in it ran on."""
+
+    results: list[streaming.PauseResult]
+    resubscriber: Resubscriber
+
+
+class ProbeRun(Protocol):
+    """Runs the probe on a new stand-in; ``during`` says what the server does per pause."""
+
+    def __call__(
+        self, during: Callable[[int], str], opening_seconds: float = 0.0
+    ) -> ProbeResult: ...
+
+
+@pytest.fixture
+def probe(http: HttpMock, monkeypatch: pytest.MonkeyPatch) -> Iterator[ProbeRun]:
+    """Run the probe on a ``Resubscriber`` whose server does what the case says per pause."""
+    runs: list[Resubscriber] = []
+    now = [0.0]
+
+    def run(during: Callable[[int], str], opening_seconds: float = 0.0) -> ProbeResult:
+        resubscriber = Resubscriber(http, during)
+        runs.append(resubscriber)
+
+        def subscribe(input_symbols: str) -> QuoteStream:
+            now[0] += opening_seconds
+            return resubscriber.stream_quotes(input_symbols)
+
+        def pause(seconds: float) -> None:
+            now[0] += seconds + streaming.PROBE_READ_SECONDS
+            resubscriber.pause(seconds)
+
+        monkeypatch.setattr(streaming, "timer_factory", resubscriber.timer)
+        monkeypatch.setattr(streaming, "pause", pause)
+        monkeypatch.setattr(streaming, "elapsed", lambda: now[0])
+        client = cast("Client", SimpleNamespace(stream_quotes=subscribe))
+        return ProbeResult(streaming.probe_quiet_stream(client), resubscriber)
+
+    try:
+        yield run
+    finally:
+        for resubscriber in runs:
+            resubscriber.finish()
+
+
+def test_the_probe_pauses_on_a_new_subscription_each_time_and_reports_each_end(probe: ProbeRun):
+    # GIVEN a server that closes the stream in the 105 s and 165 s pauses and later ones,
+    # and sends an update in every other
+    ended = {105, 165, 195}
+
+    # WHEN the probe runs
+    run = probe(lambda seconds: "close" if seconds in ended else "update")
+
+    # THEN every pause ran on its own subscription, straight after the subscription was sent
+    assert [r.seconds for r in run.results] == list(streaming.PROBE_PAUSES)
+    assert len(run.resubscriber.runs) == len(streaming.PROBE_PAUSES)
+    assert set(run.resubscriber.sent_before_pause) == {"FEED_SUBSCRIPTION"}
+    # AND a pause after an end ran on a new subscription and survived
+    end = f"QuoteStreamEndedError robinhood {CLOSE_CODE}"
+    assert [r.end for r in run.results] == [None, None, end, None, end, end]
+    assert streaming.probe_lines(run.results) == [
+        "quiet stream: 45 s survived",
+        "quiet stream: 75 s survived",
+        f"quiet stream: 105 s ended: {end}",
+        "quiet stream: 135 s survived",
+        f"quiet stream: 165 s ended: {end}",
+        f"quiet stream: 195 s ended: {end}",
+        f"quiet stream: longest survived 135 s; first ended 105 s: {end}",
+    ]
+    # AND each stream's read was stopped by the timer or ended by the server, then closed
+    assert all(r.stream.client_close is not None for r in run.resubscriber.runs)
+
+
+def test_a_pause_past_the_silent_bound_with_nothing_sent_reads_as_a_timeout(probe: ProbeRun):
+    # GIVEN a server that sends nothing at all after the opening
+    run = probe(lambda seconds: "nothing")
+
+    # THEN pauses shorter than the silent-stream bound survive, longer ones time out
+    silent = protocol.SILENT_SECONDS
+    assert [(r.seconds, r.end) for r in run.results] == [
+        (s, None if s < silent else "QuoteStreamTimeoutError") for s in streaming.PROBE_PAUSES
+    ]
+    assert streaming.probe_lines(run.results)[-1] == (
+        "quiet stream: longest survived 135 s; first ended 165 s: QuoteStreamTimeoutError"
+    )
+
+
+def test_the_probe_starts_no_pause_that_would_end_past_its_bound(probe: ProbeRun):
+    # GIVEN openings slow enough that the last pause would end past the bound
+    run = probe(lambda seconds: "update", opening_seconds=30)
+
+    # THEN the probe stops before that pause, and reports the pauses it ran
+    assert [r.seconds for r in run.results] == list(streaming.PROBE_PAUSES[:-1])
+    assert len(run.resubscriber.runs) == len(streaming.PROBE_PAUSES) - 1
+    assert streaming.probe_lines(run.results)[-1] == (
+        "quiet stream: longest survived 165 s; first ended none"
+    )
+
+
+def test_the_probe_lines_say_none_when_no_pause_survived():
+    results = [streaming.PauseResult(45, "QuoteStreamEndedError lost")]
+
+    assert streaming.probe_lines(results) == [
+        "quiet stream: 45 s ended: QuoteStreamEndedError lost",
+        "quiet stream: longest survived none; first ended 45 s: QuoteStreamEndedError lost",
+    ]
+
+
+def test_the_pauses_straddle_the_keepalive_timeout_and_the_silent_bound_within_the_bound():
+    pauses = streaming.PROBE_PAUSES
+
+    assert list(pauses) == sorted(set(pauses))
+    assert pauses[0] < protocol.KEEPALIVE_TIMEOUT < pauses[1]
+    assert pauses[-1] > protocol.SILENT_SECONDS
+    reads = len(pauses) * streaming.PROBE_READ_SECONDS
+    assert sum(pauses) + reads <= streaming.PROBE_BOUND_SECONDS

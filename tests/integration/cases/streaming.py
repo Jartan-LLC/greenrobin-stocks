@@ -7,14 +7,27 @@ their count and field names. A timer closes the stream from another thread when 
 is over, which ends the iteration with no exception. Zero updates pass, since the market
 may be closed; an exception fails the case with its type only.
 
+The quiet-stream probe, ``probe_quiet_stream``, which ``test_live.py::test_quiet_stream``
+runs and the drift check doesn't, measures how long Robinhood keeps a stream open while
+the client sends nothing. For each pause of ``PROBE_PAUSES``, shortest first, it subscribes
+anew, so the client's silence starts with the subscription it just sent, reads nothing
+for the pause, then reads for ``PROBE_READ_SECONDS``. The stream survived the pause when
+that read ends with no exception; otherwise the exception tells how it ended. It starts no
+pause that would end past ``PROBE_BOUND_SECONDS`` from its start. ``probe_lines`` gives
+each pause's line and the closing line, in report terms: the pause in seconds, and for an
+end the exception's class, ``how`` and close code, never Robinhood's reason.
+
 The opening sends GETs only: the quotes read, the token read and the WebSocket upgrade.
 Importing this module reads nothing, logs in to nothing and reaches no network.
 """
 
 import threading
+import time
 from collections.abc import Callable
-from typing import Protocol
+from dataclasses import dataclass
+from typing import Final, Protocol
 
+from greenrobin_stocks import Client, QuoteStream, QuoteStreamEndedError, QuoteStreamTimeoutError
 from tests.integration.registry import CaseContext, NeverCall, ReadCase
 
 LIVE_SYMBOL = "SPY"
@@ -28,6 +41,16 @@ class _Timer(Protocol):
 
 # Builds the timer that closes the stream; the in-process test replaces it.
 timer_factory: Callable[[float, Callable[[], None]], _Timer] = threading.Timer
+
+# The probe's pauses, from below the 60-second keepalive timeout the client's SETUP asks
+# for to past the 150-second silent-stream bound.
+PROBE_PAUSES: Final = (45, 75, 105, 135, 165, 195)
+PROBE_READ_SECONDS: Final = 15
+PROBE_BOUND_SECONDS: Final = 15 * 60
+
+# The probe's pause and its clock for the bound; the in-process tests replace both.
+pause: Callable[[float], None] = time.sleep
+elapsed: Callable[[], float] = time.monotonic
 
 
 def _stream_quotes(ctx: CaseContext) -> object:
@@ -44,3 +67,80 @@ def _stream_quotes(ctx: CaseContext) -> object:
 
 CASES: tuple[ReadCase, ...] = (ReadCase("stream_quotes", _stream_quotes),)
 NEVER_CALL: tuple[NeverCall, ...] = ()
+
+
+@dataclass(frozen=True)
+class PauseResult:
+    """How a stream fared after one pause of the probe.
+
+    Attributes:
+        seconds: The pause, in which the client sent nothing.
+        end: ``None`` when the stream survived it; else the exception's class name, with
+            ``how`` and the close code when it carries them.
+    """
+
+    seconds: int
+    end: str | None
+
+
+def _end(exc: QuoteStreamEndedError | QuoteStreamTimeoutError) -> str:
+    if isinstance(exc, QuoteStreamTimeoutError):
+        return type(exc).__name__
+    code = "" if exc.code is None else f" {exc.code}"
+    return f"{type(exc).__name__} {exc.how}{code}"
+
+
+def _read_after_pause(stream: QuoteStream) -> str | None:
+    """Read for ``PROBE_READ_SECONDS``; ``None`` if the stream lasted, else how it ended."""
+    timer = timer_factory(PROBE_READ_SECONDS, stream.close)
+    timer.start()
+    try:
+        for _ in stream:
+            pass
+    except (QuoteStreamEndedError, QuoteStreamTimeoutError) as exc:
+        return _end(exc)
+    finally:
+        timer.cancel()
+    return None
+
+
+def probe_quiet_stream(client: Client) -> list[PauseResult]:
+    """Pause on a new subscription for each of ``PROBE_PAUSES`` and see if the stream lasts.
+
+    Returns:
+        One result per pause run, shortest first; a pause that would end past
+        ``PROBE_BOUND_SECONDS`` from the start isn't run, nor any after it.
+
+    Raises:
+        Exception: What a subscription's opening, or a read, raised other than the stream
+            ending or going silent.
+    """
+    started = elapsed()
+    results: list[PauseResult] = []
+    for seconds in PROBE_PAUSES:
+        if elapsed() - started + seconds + PROBE_READ_SECONDS > PROBE_BOUND_SECONDS:
+            break
+        with client.stream_quotes(LIVE_SYMBOL) as stream:
+            pause(seconds)
+            results.append(PauseResult(seconds, _read_after_pause(stream)))
+    return results
+
+
+def probe_lines(results: list[PauseResult]) -> list[str]:
+    """The probe's report: one line per pause run, then the closing line.
+
+    Returns:
+        ``quiet stream: <n> s survived`` or ``quiet stream: <n> s ended: <end>`` per pause,
+        then ``quiet stream: longest survived <n> s; first ended <n> s: <end>``, ``none``
+        standing for either when no pause gives one.
+    """
+    lines = [
+        f"quiet stream: {r.seconds} s " + ("survived" if r.end is None else f"ended: {r.end}")
+        for r in results
+    ]
+    survived = [r.seconds for r in results if r.end is None]
+    ended = [r for r in results if r.end is not None]
+    longest = f"{max(survived)} s" if survived else "none"
+    first = f"{ended[0].seconds} s: {ended[0].end}" if ended else "none"
+    lines.append(f"quiet stream: longest survived {longest}; first ended {first}")
+    return lines

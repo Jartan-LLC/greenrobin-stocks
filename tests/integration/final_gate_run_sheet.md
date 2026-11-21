@@ -608,13 +608,37 @@ What the owner does then:
 - Nothing is retried. Re-run only once everything is unwound, and on a re-run after a transfer
   was sent, decline its screen or leave the transfers out with `--only`.
 
+## Quiet-stream probe
+
+`make test-integration` also runs `test_quiet_stream`, a read-only probe of how long Robinhood
+keeps a quote stream open while the client sends nothing. It takes about 14 minutes, and starts
+no pause whose read would end more than 15 minutes after the probe began. Run it alone with
+`make test-integration ARGS='tests/integration/test_live.py::test_quiet_stream'`, or leave it
+out of a run with `make test-integration ARGS="-k 'not test_quiet_stream'"`.
+
+For each pause of 45, 75, 105, 135, 165 and 195 seconds, it subscribes to SPY's quotes anew,
+sends nothing for the pause, then reads for 15 seconds. It prints one line per pause, then a
+closing line:
+
+- `quiet stream: <n> s survived`: the stream was still open after the pause.
+- `quiet stream: <n> s ended: <end>`: the read after the pause raised. `<end>` is the
+  exception type, then its `how` and close code when it carries them:
+  `QuoteStreamEndedError robinhood <code>` is Robinhood closing the stream with that close
+  code, and `QuoteStreamTimeoutError` means no message of any kind arrived for 150 seconds.
+- `quiet stream: longest survived <n> s; first ended <n> s: <end>`, with `none` for either
+  when no pause gives one. When every pause up to the longest survived and every later one
+  ended, Robinhood's cutoff for a quiet client lies between those two.
+
+A pause the stream didn't last through doesn't fail the test; an opening or a read that fails
+any other way does, with its failure line.
+
 ## Drift check
 
 `make drift-check` is a read-only live check of Robinhood's API against the library's models,
 apart from the order steps above. It logs in from the stored session as `make test-integration`
-does and runs each of the live suite's read cases once. It runs neither the refresh case nor the
-check for read methods without a case, and it places no order and changes nothing on the
-account.
+does and runs each of the live suite's read cases once. It runs none of the refresh case, the
+quiet-stream probe and the check for read methods without a case, and it places no order and
+changes nothing on the account.
 
 It runs only on the owner's machine, from the checkout, with the owner's stored session, and
 never in CI: no workflow runs it, and `make check` doesn't either.
