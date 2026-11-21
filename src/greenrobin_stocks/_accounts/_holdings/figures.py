@@ -10,7 +10,8 @@ needs is ``None``, and never raises for an absent input.
 import decimal
 from decimal import Decimal
 
-EXACT = decimal.Context(prec=decimal.MAX_PREC, traps=[decimal.InvalidOperation, decimal.Inexact])
+from greenrobin_stocks._accounts._records import EXACT
+
 QUOTIENT = decimal.Context(
     prec=28,
     rounding=decimal.ROUND_HALF_EVEN,
@@ -123,14 +124,3 @@ def percentage(
     if denominator == 0:
         return None
     return _divided(numerator, denominator)
-
-
-def written(value: Decimal) -> str:
-    """Write ``value`` as a plain decimal string, never in exponent form.
-
-    >>> written(Decimal("1E+2"))
-    '100'
-    >>> written(Decimal("10.00"))
-    '10.00'
-    """
-    return format(value, "f")

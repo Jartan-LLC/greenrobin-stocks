@@ -12,7 +12,12 @@ from decimal import Decimal
 
 from greenrobin_stocks._accounts._holdings import figures
 from greenrobin_stocks._accounts._holdings.models import Holding
-from greenrobin_stocks._accounts._records import Dividend, StockPosition, summarize_dividends
+from greenrobin_stocks._accounts._records import (
+    Dividend,
+    StockPosition,
+    summarize_dividends,
+    written,
+)
 from greenrobin_stocks._accounts._selection import Account, Portfolio
 from greenrobin_stocks._market_data import (
     IncompleteResponseError,
@@ -174,9 +179,7 @@ def holding(
         **_dividend_figures(held, account_dividends),
     }
     mapping: dict[str, str] = {name: value for name, value in text.items() if value is not None}
-    mapping |= {
-        name: figures.written(value) for name, value in numbers.items() if value is not None
-    }
+    mapping |= {name: written(value) for name, value in numbers.items() if value is not None}
     return build(Holding, mapping)
 
 

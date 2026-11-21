@@ -291,8 +291,3 @@ def test_the_raw_mapping_holds_the_present_values_as_written_strings(
     }
     assert result.pe_ratio is None
     assert result.dividend_rate is None
-
-
-def test_a_large_figure_is_written_without_an_exponent():
-    assert figures.written(Decimal("1E+3")) == "1000"
-    assert figures.written(Decimal("1E-7")) == "0.0000001"

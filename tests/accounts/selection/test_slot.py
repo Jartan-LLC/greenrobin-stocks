@@ -32,6 +32,7 @@ PRIVATE_NAMES = (
     "resolve_account",
     "resolve_account_number",
     "read_portfolio",
+    "account_number_of",
 )
 EXPORTS = [
     "Account",

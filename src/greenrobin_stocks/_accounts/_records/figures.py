@@ -8,6 +8,9 @@ import decimal
 from collections.abc import Iterable
 from decimal import Decimal
 
+# Products, sums and differences run here: any rounding raises instead of changing a digit.
+EXACT = decimal.Context(prec=decimal.MAX_PREC, traps=[decimal.InvalidOperation, decimal.Inexact])
+
 
 def exact_sum(values: Iterable[Decimal]) -> Decimal:
     """Add ``values`` exactly, in a context of its own.
@@ -29,10 +32,7 @@ def exact_sum(values: Iterable[Decimal]) -> Decimal:
     >>> exact_sum([])
     Decimal('0')
     """
-    context = decimal.Context(
-        prec=decimal.MAX_PREC, traps=[decimal.InvalidOperation, decimal.Inexact]
-    )
-    with decimal.localcontext(context):
+    with decimal.localcontext(EXACT):
         return sum(values, Decimal(0))
 
 

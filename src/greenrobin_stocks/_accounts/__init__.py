@@ -41,6 +41,9 @@ from greenrobin_stocks._accounts._holdings import *  # noqa: F403
 from greenrobin_stocks._accounts._records import *  # noqa: F403
 from greenrobin_stocks._accounts._selection import *  # noqa: F403
 from greenrobin_stocks._accounts._selection import (
+    account_number_of as account_number_of,
+)
+from greenrobin_stocks._accounts._selection import (
     check_account_number as check_account_number,
 )
 from greenrobin_stocks._accounts._selection import (

@@ -1,7 +1,6 @@
 """The user profile summary of one account: its equity, cash and dividend total."""
 
 from decimal import Decimal
-from typing import cast
 
 from greenrobin_stocks._accounts._records.dividends import (
     dividends_of_account,
@@ -9,7 +8,11 @@ from greenrobin_stocks._accounts._records.dividends import (
     total_dividends,
 )
 from greenrobin_stocks._accounts._records.figures import written
-from greenrobin_stocks._accounts._selection import read_portfolio, resolve_account
+from greenrobin_stocks._accounts._selection import (
+    account_number_of,
+    read_portfolio,
+    resolve_account,
+)
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import Model, build, number_field
 
@@ -57,8 +60,7 @@ def account_summary(state: ClientState, account_number: str | None) -> Routine[A
             an account.
     """
     account = yield from resolve_account(state, account_number)
-    # resolve_account guarantees the number is present.
-    number = cast("str", account.account_number)
+    number = account_number_of(account)
     portfolio = yield from read_portfolio(state, number)
     dividends = yield from read_dividends(state)
     total = total_dividends(dividends_of_account(dividends, number))

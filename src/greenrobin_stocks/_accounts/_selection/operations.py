@@ -96,7 +96,7 @@ def resolve_account_number(state: ClientState, account_number: str | None = None
     if account_number is not None:
         return check_account_number(account_number)
     account = default_account((yield from list_accounts(state)))
-    return _number(account)
+    return account_number_of(account)
 
 
 def read_portfolio(state: ClientState, account_number: str) -> Routine[Portfolio]:
@@ -119,7 +119,12 @@ def read_portfolio(state: ClientState, account_number: str) -> Routine[Portfolio
     return build(Portfolio, value)
 
 
-def _number(account: Account) -> str:
+def account_number_of(account: Account) -> str:
+    """Return the account's number, for a request that names the account.
+
+    Raises:
+        UnreadableFieldError: The account has no number.
+    """
     if account.account_number is None:
         msg = "Account.account_number: expected a string"
         raise UnreadableFieldError(msg)
@@ -128,7 +133,7 @@ def _number(account: Account) -> str:
 
 def _usable(account: Account) -> Account:
     """Refuse an account an order couldn't name: one without its number or its URL."""
-    _number(account)
+    account_number_of(account)
     if account.url is None:
         msg = "Account.url: expected a string"
         raise UnreadableFieldError(msg)

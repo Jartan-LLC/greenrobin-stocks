@@ -10,9 +10,10 @@ symbols through the stock lookups of ``greenrobin_stocks._market_data``. It impo
 account selection from ``greenrobin_stocks._accounts._selection``, never from
 ``greenrobin_stocks._accounts``, which imports this package.
 
-It also binds the routines ``_holdings`` reads holdings with, package-private:
+It also binds what ``_holdings`` builds holdings with, package-private: the routines
 ``read_open_positions``, ``read_dividends``, ``dividends_of_account``,
-``summarize_dividends`` and ``total_dividends``. ``_holdings`` imports them from here. Only
+``summarize_dividends`` and ``total_dividends``, the exact ``decimal`` context ``EXACT`` and
+``written``. ``_holdings`` imports them from here. Only
 the classes in ``__all__`` are exported from the package.
 """
 
@@ -31,6 +32,8 @@ from greenrobin_stocks._accounts._records.dividends import (
     summarize_dividends as summarize_dividends,
 )
 from greenrobin_stocks._accounts._records.dividends import total_dividends as total_dividends
+from greenrobin_stocks._accounts._records.figures import EXACT as EXACT
+from greenrobin_stocks._accounts._records.figures import written as written
 from greenrobin_stocks._accounts._records.margin_calls import MarginCall as MarginCall
 from greenrobin_stocks._accounts._records.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._accounts._records.methods import SyncMethods as SyncMethods

@@ -5,8 +5,8 @@ This sub-package holds ``get_all_accounts``, ``load_account_profile`` and
 ``AccountCashBalance``, ``AccountMarginBalance`` and ``Portfolio`` models, and
 ``DefaultAccountError``. It also holds the account selection other areas call,
 package-private: ``check_account_number``, ``default_account``,
-``list_accounts``, ``read_account``, ``resolve_account``, ``resolve_account_number`` and
-``read_portfolio``.
+``list_accounts``, ``read_account``, ``resolve_account``, ``resolve_account_number``,
+``read_portfolio`` and ``account_number_of``.
 
 ``_records``, ``_holdings`` and ``_history`` import those names from here; every other slot
 imports them from ``greenrobin_stocks._accounts``, which re-imports them. Only the classes
@@ -29,6 +29,9 @@ from greenrobin_stocks._accounts._selection.models import (
     AccountMarginBalance as AccountMarginBalance,
 )
 from greenrobin_stocks._accounts._selection.models import Portfolio as Portfolio
+from greenrobin_stocks._accounts._selection.operations import (
+    account_number_of as account_number_of,
+)
 from greenrobin_stocks._accounts._selection.operations import list_accounts as list_accounts
 from greenrobin_stocks._accounts._selection.operations import read_account as read_account
 from greenrobin_stocks._accounts._selection.operations import read_portfolio as read_portfolio

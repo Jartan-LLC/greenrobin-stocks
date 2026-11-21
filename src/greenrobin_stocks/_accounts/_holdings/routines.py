@@ -28,6 +28,7 @@ from greenrobin_stocks._accounts._records import (
 )
 from greenrobin_stocks._accounts._selection import (
     Account,
+    account_number_of,
     list_accounts,
     read_portfolio,
     resolve_account,
@@ -66,7 +67,7 @@ def holdings_of_account(
         UnreadableFieldError: Two positions in one instrument would be keyed alike.
     """
     account = yield from resolve_account(state, account_number)
-    number = _number(account)
+    number = account_number_of(account)
     positions = yield from _open_positions(state, number)
     if not positions:
         return {}
@@ -104,7 +105,7 @@ def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routi
     held: list[tuple[str, Account, list[_Position]]] = []
     for account in accounts:
         # Passing None on would read every account's positions as this one's.
-        number = _number(account)
+        number = account_number_of(account)
         positions = yield from _open_positions(state, number)
         held.append((number, account, positions))
     groups: list[_Group] = []
@@ -117,13 +118,6 @@ def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routi
         return []
     assembled = yield from _assembled(state, groups, with_dividends)
     return [one for _, one in assembled]
-
-
-def _number(account: Account) -> str:
-    if account.account_number is None:
-        msg = "Account.account_number: expected a string"
-        raise UnreadableFieldError(msg)
-    return account.account_number
 
 
 def _open_positions(state: ClientState, number: str) -> Routine[list[_Position]]:
