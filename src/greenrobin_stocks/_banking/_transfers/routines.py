@@ -37,10 +37,7 @@ UNLISTED_MESSAGE = (
     "account_number isn't one of the accounts Robinhood lists for this login, "
     "so its type can't be read"
 )
-IRA_MESSAGE = (
-    "account_number names an IRA: transfers into or out of an IRA aren't supported, since "
-    "they need contribution or distribution fields the library doesn't send"
-)
+IRA_MESSAGE = "account_number names an IRA: transfers into or out of an IRA aren't supported"
 UNTYPED_MESSAGE = (
     "account_number names an account whose type Robinhood didn't send, "
     "so it can't be shown not to be an IRA"
