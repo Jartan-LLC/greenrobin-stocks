@@ -93,6 +93,9 @@ def cases(names: tuple[str, ...]) -> list[Any]:
         ),
         pytest.param((True, TypeError, r"must be a Decimal, a str or an int, not bool"), id="bool"),
         pytest.param(([1], TypeError, r"must be a Decimal, a str or an int, not list"), id="list"),
+        pytest.param(
+            (None, TypeError, r"must be a Decimal, a str or an int, not NoneType"), id="none"
+        ),
         pytest.param(("1,5", ValueError, r"must be a finite decimal number"), id="malformed"),
         pytest.param(("NaN", ValueError, r"must be a finite decimal number"), id="nan"),
         pytest.param(
