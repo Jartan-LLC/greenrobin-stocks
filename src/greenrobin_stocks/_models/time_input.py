@@ -34,7 +34,8 @@ earliest update an order-history read covers. It hands back the text to send:
 - Any other type, ``bool`` and ``int`` included, raises the built-in ``TypeError``
   naming the argument.
 
-Dates and timestamps in responses follow their own rule, in
+A date in a response is read by :func:`parse_day` too, so the two day rules can't drift
+apart. Timestamps in responses follow their own rule, in
 :mod:`greenrobin_stocks._models.value_fields`.
 
 >>> check_day("2026-11-20", "date")
@@ -94,16 +95,38 @@ def check_day(value: object, name: str) -> datetime.date:
         return datetime.date.fromordinal(datetime.date.toordinal(value))
     if not isinstance(value, str):
         raise TypeError(_day_type_message(name, value))
-    msg = f"{name} must be a calendar day written YYYY-MM-DD, not {str.__repr__(value)}"
-    match = _DAY_PATTERN.fullmatch(value)
-    if match is None:
+    day = parse_day(value)
+    if day is None:
+        msg = f"{name} must be a calendar day written YYYY-MM-DD, not {str.__repr__(value)}"
         raise ValueError(msg)
+    return day
+
+
+def parse_day(text: str) -> datetime.date | None:
+    """Read ``text`` as a day written ``YYYY-MM-DD``, the form a response date takes too.
+
+    Args:
+        text: The string to read.
+
+    Returns:
+        The day, or ``None`` when ``text`` isn't exactly ``YYYY-MM-DD`` in ASCII digits or
+        names a day that doesn't exist.
+
+    Example:
+        >>> parse_day("2028-02-29")
+        datetime.date(2028, 2, 29)
+        >>> parse_day("2026-02-29") is None
+        True
+    """
+    match = _DAY_PATTERN.fullmatch(text)
+    if match is None:
+        return None
     year, month, day = (int(part) for part in match.groups())
     try:
         return datetime.date(year, month, day)
     except ValueError:
         # date() refuses a day that doesn't exist, such as 2026-02-29.
-        raise ValueError(msg) from None
+        return None
 
 
 def day_text(day: datetime.date) -> str:

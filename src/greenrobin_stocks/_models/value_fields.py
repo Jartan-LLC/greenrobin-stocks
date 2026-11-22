@@ -13,13 +13,13 @@ from collections.abc import Callable
 from typing import Any, TypeVar
 
 from greenrobin_stocks._models.model import FieldKind, kind_field
+from greenrobin_stocks._models.time_input import parse_day
 
 _S = TypeVar("_S", bound=enum.Enum)
 _T = TypeVar("_T")
 
 _HEX = "[0-9a-fA-F]"
 _ID_PATTERN = re.compile(f"{_HEX}{{8}}-{_HEX}{{4}}-{_HEX}{{4}}-{_HEX}{{4}}-{_HEX}{{12}}")
-_DATE_PATTERN = re.compile("([0-9]{4})-([0-9]{2})-([0-9]{2})")
 _TIMESTAMP_PATTERN = re.compile(
     "([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})"
     r"(?:\.([0-9]{1,9}))?"
@@ -159,11 +159,10 @@ def boolean_field() -> bool | None:
 
 
 def _read_date(value: object) -> datetime.date:
-    match = _DATE_PATTERN.fullmatch(value) if isinstance(value, str) else None
-    if match is None:
+    day = parse_day(value) if isinstance(value, str) else None
+    if day is None:
         raise ValueError
-    year, month, day = (int(part) for part in match.groups())
-    return datetime.date(year, month, day)
+    return day
 
 
 _DATE = FieldKind("a date (YYYY-MM-DD)", _read_date)
