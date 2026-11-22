@@ -8,6 +8,7 @@ loggers is emitted. Every request is served by the suite mock, which fails the r
 unmatched one.
 """
 
+import json
 import logging
 from typing import Any
 
@@ -23,9 +24,10 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
+from greenrobin_stocks._request import install_session_hook
 from tests.client.test_core_imports import within
 from tests.conftest import HttpMock
-from tests.harness import HarnessRun
+from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.option_orders.placement.support import (
     ACCOUNT_URLS,
     COMMITTED_TICKS,
@@ -49,6 +51,7 @@ from tests.option_orders.placement.support import (
     requests,
 )
 from tests.request.leak_check import leak_check
+from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 
 pytestmark = pytest.mark.unit
 
@@ -98,7 +101,7 @@ def test_a_refused_post_raises_its_status_and_body_after_one_post(  # noqa: PLR0
     assert harness_run.clock.waits == []
 
 
-# A timeout or a failed connection, never resent
+# A timeout or a failed connection, never resent: only a 401 resends the POST
 
 
 @pytest.mark.parametrize("name", METHODS)
@@ -185,6 +188,34 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_after_one_post
     if reason != NO_ID:
         assert type(error.__cause__) is UnreadableFieldError
     one_post(http, name)
+
+
+# A 401 to the POST gets one resend, the same body and so the same ref_id, once the
+# session is renewed
+
+
+@pytest.mark.parametrize("name", METHODS)
+def test_a_post_answered_401_is_resent_once_with_the_same_body(
+    client: Client, http: HttpMock, name: str
+):
+    hook = RecordingHook(http, unauthorized=renew)
+    install_session_hook(client._state, hook)
+    answer_reads(http, name)
+    answer_post(http, status=401, json={"detail": "synthetic"})
+    answer_post(http, status=201, json=order_answer())
+
+    order = call(client, name)
+
+    posts = [c.request for c in http.calls if c.request.method == "POST"]
+    assert len(posts) == 2
+    first, second = (json.loads(post.content) for post in posts)
+    assert first == second
+    assert first["ref_id"]
+    assert [record for record in hook.records if record[0] == "401"] == [
+        ("401", SYNTHETIC_AUTHORIZATION)
+    ]
+    assert posts[1].headers["Authorization"] == RENEWED_AUTHORIZATION
+    assert order.raw == order_answer()
 
 
 # Leaks: the given account number and the listing's numbers and URLs

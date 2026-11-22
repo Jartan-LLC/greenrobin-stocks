@@ -5,6 +5,7 @@ Each failure case runs on ``order_option_spread`` and on a wrapper, on both clie
 counts the POSTs: the order is never sent twice.
 """
 
+import json
 import logging
 from typing import Any
 
@@ -19,7 +20,9 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
+from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock, posts
+from tests.harness import SYNTHETIC_AUTHORIZATION
 from tests.option_orders.spreads.support import (
     ACCOUNT_URLS,
     FOREIGN_ID,
@@ -38,6 +41,7 @@ from tests.option_orders.spreads.support import (
     order_answer,
 )
 from tests.request.leak_check import leak_check
+from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 
 pytestmark = pytest.mark.unit
 
@@ -157,6 +161,29 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_after_one_post
     if reason != NO_ID:
         assert type(error.__cause__) is UnreadableFieldError
     assert len(posts(http)) == 1
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_a_post_answered_401_is_resent_once_with_the_same_body(
+    client: Client, http: HttpMock, name: str
+):
+    hook = RecordingHook(http, unauthorized=renew)
+    install_session_hook(client._state, hook)
+    answer_all_but_the_post(http)
+    answer_post(http, status=401, json={"detail": "synthetic"})
+    answer_post(http, status=201, json=order_answer())
+
+    place(client, name)
+
+    sent = [c.request for c in http.calls if c.request.method == "POST"]
+    assert len(sent) == 2
+    first, second = (json.loads(post.content) for post in sent)
+    assert first == second
+    assert first["ref_id"]
+    assert [record for record in hook.records if record[0] == "401"] == [
+        ("401", SYNTHETIC_AUTHORIZATION)
+    ]
+    assert sent[1].headers["Authorization"] == RENEWED_AUTHORIZATION
 
 
 # What a spread logs and says

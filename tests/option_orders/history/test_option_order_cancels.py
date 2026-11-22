@@ -20,7 +20,9 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     UnexpectedResponseError,
 )
+from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
+from tests.harness import SYNTHETIC_AUTHORIZATION
 from tests.option_orders.history.fixtures import (
     NON_STRING_IDS,
     OPTION_ORDERS_URL,
@@ -38,6 +40,7 @@ from tests.option_orders.history.fixtures import (
     page,
     requests,
 )
+from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 
 pytestmark = pytest.mark.unit
 
@@ -144,6 +147,20 @@ def test_a_failed_cancel_raises_after_exactly_one_post(
         assert raised.value.status == reply["status"]
         assert raised.value.body == reply["json"]
     assert requests(http) == [cancel_request(ORDER_ID)]
+
+
+def test_a_cancel_answered_401_is_resent_once_after_renewal(client: Client, http: HttpMock):
+    hook = RecordingHook(http, unauthorized=renew)
+    install_session_hook(client._state, hook)
+    http.post(ORDER_CANCEL_URL, status=401, json={"detail": "synthetic"})
+    http.post(ORDER_CANCEL_URL, json={})
+
+    assert client.cancel_option_order(ORDER_ID) is None
+    assert requests(http) == [cancel_request(ORDER_ID), cancel_request(ORDER_ID)]
+    assert [record for record in hook.records if record[0] == "401"] == [
+        ("401", SYNTHETIC_AUTHORIZATION)
+    ]
+    assert http.calls[1].request.headers["Authorization"] == RENEWED_AUTHORIZATION
 
 
 @pytest.mark.parametrize("order_id", REFUSED_IDS)

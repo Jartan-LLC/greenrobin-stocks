@@ -66,7 +66,9 @@ class SyncMethods(SyncCore):
         Returns:
             The ``OptionOrder`` Robinhood sends back, with ``.raw``. An exception raised
             after the order is sent (an unreadable answer, a timeout) doesn't mean nothing was
-            placed: read the open orders before trying again.
+            placed: read the open orders and the recent order history
+            (``get_all_option_orders``) before trying again. An order that filled is no longer
+            open, so the open orders alone won't show it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -95,7 +97,8 @@ class SyncMethods(SyncCore):
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
                 as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. The order POST is never sent again.
+                and the reply as ``body``. Only a 401 resends the order POST, once, with the same body
+                and ``ref_id``, after the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -163,7 +166,9 @@ class SyncMethods(SyncCore):
         Returns:
             The ``OptionOrder`` Robinhood sends back, with ``.raw``. An exception raised
             after the order is sent (an unreadable answer, a timeout) doesn't mean nothing was
-            placed: read the open orders before trying again.
+            placed: read the open orders and the recent order history
+            (``get_all_option_orders``) before trying again. An order that filled is no longer
+            open, so the open orders alone won't show it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -192,7 +197,8 @@ class SyncMethods(SyncCore):
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
                 as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. The order POST is never sent again.
+                and the reply as ``body``. Only a 401 resends the order POST, once, with the same body
+                and ``ref_id``, after the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -260,7 +266,9 @@ class SyncMethods(SyncCore):
         Returns:
             The ``OptionOrder`` Robinhood sends back, with ``.raw``. An exception raised
             after the order is sent (an unreadable answer, a timeout) doesn't mean nothing was
-            placed: read the open orders before trying again.
+            placed: read the open orders and the recent order history
+            (``get_all_option_orders``) before trying again. An order that filled is no longer
+            open, so the open orders alone won't show it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -289,7 +297,8 @@ class SyncMethods(SyncCore):
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
                 as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. The order POST is never sent again.
+                and the reply as ``body``. Only a 401 resends the order POST, once, with the same body
+                and ``ref_id``, after the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -361,7 +370,9 @@ class AsyncMethods(AsyncCore):
         Returns:
             The ``OptionOrder`` Robinhood sends back, with ``.raw``. An exception raised
             after the order is sent (an unreadable answer, a timeout) doesn't mean nothing was
-            placed: read the open orders before trying again.
+            placed: read the open orders and the recent order history
+            (``get_all_option_orders``) before trying again. An order that filled is no longer
+            open, so the open orders alone won't show it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -390,7 +401,8 @@ class AsyncMethods(AsyncCore):
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
                 as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. The order POST is never sent again.
+                and the reply as ``body``. Only a 401 resends the order POST, once, with the same body
+                and ``ref_id``, after the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -458,7 +470,9 @@ class AsyncMethods(AsyncCore):
         Returns:
             The ``OptionOrder`` Robinhood sends back, with ``.raw``. An exception raised
             after the order is sent (an unreadable answer, a timeout) doesn't mean nothing was
-            placed: read the open orders before trying again.
+            placed: read the open orders and the recent order history
+            (``get_all_option_orders``) before trying again. An order that filled is no longer
+            open, so the open orders alone won't show it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -487,7 +501,8 @@ class AsyncMethods(AsyncCore):
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
                 as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. The order POST is never sent again.
+                and the reply as ``body``. Only a 401 resends the order POST, once, with the same body
+                and ``ref_id``, after the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -555,7 +570,9 @@ class AsyncMethods(AsyncCore):
         Returns:
             The ``OptionOrder`` Robinhood sends back, with ``.raw``. An exception raised
             after the order is sent (an unreadable answer, a timeout) doesn't mean nothing was
-            placed: read the open orders before trying again.
+            placed: read the open orders and the recent order history
+            (``get_all_option_orders``) before trying again. An order that filled is no longer
+            open, so the open orders alone won't show it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -584,7 +601,8 @@ class AsyncMethods(AsyncCore):
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
                 as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. The order POST is never sent again.
+                and the reply as ``body``. Only a 401 resends the order POST, once, with the same body
+                and ``ref_id``, after the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """

@@ -110,7 +110,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def cancel_option_order(self, order_id: str) -> OptionOrder | None:
-        """Cancel one option order, with one POST sent once.
+        """Cancel one option order with one POST, resent only after a 401.
 
         Args:
             order_id: The order's id, such as an ``OptionOrder``'s ``id``.
@@ -123,9 +123,10 @@ class SyncMethods(SyncCore):
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty, or holds ``/``, ``?`` or ``#``; nothing is
                 sent.
-            RequestFailedError: The cancel failed and isn't resent. Its kind, such as
-                ``RequestRefusedError`` when Robinhood refused it, with its status and
-                body, or ``RequestTimeoutError``, says how. A success reply that can't be read
+            RequestFailedError: The cancel failed. Its kind, such as ``RequestRefusedError``
+                when Robinhood refused it, with its status and body, or
+                ``RequestTimeoutError``, says how. Only a 401 resends the POST, once, after the
+                session is renewed. A success reply that can't be read
                 as an order, or is a non-empty object with no order id, raises
                 ``UnexpectedResponseError`` with the status and the reply as ``body``: the
                 cancel may have been accepted, so re-read the order rather than cancel it
@@ -141,7 +142,7 @@ class SyncMethods(SyncCore):
         reads, so it also cancels an open order last updated more than 365 days ago. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
         account's. Every open order needs an id before the first cancel. Each cancel is
-        one POST, sent once and never resent, even after a timeout, and its reply is read as
+        one POST, resent only after a 401, never after a timeout, and its reply is read as
         ``cancel_option_order`` reads it. A failed cancel doesn't stop the rest: every open
         order read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
         failed, such as an order that filled between the read and its cancel. A cancel whose
@@ -273,7 +274,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def cancel_option_order(self, order_id: str) -> OptionOrder | None:
-        """Cancel one option order, with one POST sent once.
+        """Cancel one option order with one POST, resent only after a 401.
 
         Args:
             order_id: The order's id, such as an ``OptionOrder``'s ``id``.
@@ -286,9 +287,10 @@ class AsyncMethods(AsyncCore):
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty, or holds ``/``, ``?`` or ``#``; nothing is
                 sent.
-            RequestFailedError: The cancel failed and isn't resent. Its kind, such as
-                ``RequestRefusedError`` when Robinhood refused it, with its status and
-                body, or ``RequestTimeoutError``, says how. A success reply that can't be read
+            RequestFailedError: The cancel failed. Its kind, such as ``RequestRefusedError``
+                when Robinhood refused it, with its status and body, or
+                ``RequestTimeoutError``, says how. Only a 401 resends the POST, once, after the
+                session is renewed. A success reply that can't be read
                 as an order, or is a non-empty object with no order id, raises
                 ``UnexpectedResponseError`` with the status and the reply as ``body``: the
                 cancel may have been accepted, so re-read the order rather than cancel it
@@ -306,7 +308,7 @@ class AsyncMethods(AsyncCore):
         reads, so it also cancels an open order last updated more than 365 days ago. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
         account's. Every open order needs an id before the first cancel. Each cancel is
-        one POST, sent once and never resent, even after a timeout, and its reply is read as
+        one POST, resent only after a 401, never after a timeout, and its reply is read as
         ``cancel_option_order`` reads it. A failed cancel doesn't stop the rest: every open
         order read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
         failed, such as an order that filled between the read and its cancel. A cancel whose

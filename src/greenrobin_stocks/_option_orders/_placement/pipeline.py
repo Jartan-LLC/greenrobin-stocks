@@ -3,9 +3,10 @@
 A single-leg placement sends, in this order, the lookup's reads, the account read and one
 POST, and nothing else. A price off the found option's tick stops it after the lookup, with
 no account read and no POST. Any exception raised after the POST may follow an order
-Robinhood accepted, so a caller reads the open orders before trying again. The send step
-reads the reply with history's ``order_of_reply``, which raises a reply that holds no order
-with an id as ``UnexpectedResponseError``, a ``RequestFailedError``, so that rule covers it.
+Robinhood accepted, so a caller reads the open orders and the recent order history before
+trying again. The send step reads the reply with history's ``order_of_reply``, which raises a
+reply that holds no order with an id as ``UnexpectedResponseError``, a ``RequestFailedError``,
+so that rule covers it.
 """
 
 from greenrobin_stocks._accounts import resolve_account
@@ -64,7 +65,7 @@ def find_option(state: ClientState, target: ContractTarget | IdTarget) -> Routin
 def send_option_order(
     state: ClientState, body: dict[str, JSONValue], *, account_number: str | None
 ) -> Routine[OptionOrder]:
-    """POST one option order once and read Robinhood's reply.
+    """POST one option order, resent only after a 401, and read Robinhood's reply.
 
     Args:
         state: The client's state.

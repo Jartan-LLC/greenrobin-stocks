@@ -36,7 +36,11 @@ EVERY_METHOD = [
     "With no ``account_number``, the order goes to the account Robinhood marks as the default; "
     "``DefaultAccountError`` is raised when the listing marks none or several.",
     "An exception raised after the order is sent, such as an unreadable answer or a timeout, "
-    "doesn't mean nothing was placed: read the open orders before trying again.",
+    "doesn't mean nothing was placed: read the open orders and the recent order history "
+    "(``get_all_option_orders``) before trying again. An order that filled is no longer open, "
+    "so the open orders alone won't show it.",
+    "Only a 401 resends the POST, once, with the same body and ``ref_id``, after the session "
+    "is renewed.",
     "The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.",
     "LoginRequiredError: The client isn't logged in; nothing is sent.",
     "OptionNotFoundError:",
