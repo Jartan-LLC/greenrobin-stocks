@@ -51,7 +51,9 @@ class SyncMethods(SyncCore):
             UnknownMarketError: No listed market has the MIC; no hours are requested.
             IncompleteResponseError: The market has no ``todays_hours`` link, or one off
                 Robinhood's HTTPS hosts; it isn't requested.
-            UnreadableFieldError: A field of an answer can't be read.
+            UnreadableFieldError: A listed item isn't an object or has a ``mic`` that isn't a
+                string, or the matching market or an hours answer holds a field that can't
+                be read. Another market's other fields aren't read.
             RequestFailedError: A request failed, such as ``RequestRefusedError`` for a failure
                 status or ``UnexpectedResponseError`` for a malformed answer, for the whole
                 call.
@@ -79,7 +81,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The market has no ``todays_hours`` link, or the hours
                 no ``next_open_hours`` link, or one is off Robinhood's HTTPS hosts; it
                 isn't requested.
-            UnreadableFieldError: A field of an answer can't be read.
+            UnreadableFieldError: A listed item isn't an object or has a ``mic`` that isn't a
+                string, or the matching market or an hours answer holds a field that can't
+                be read. Another market's other fields aren't read.
             RequestFailedError: A request failed, such as ``RequestRefusedError`` for a failure
                 status or ``UnexpectedResponseError`` for a malformed answer, for the whole
                 call.
@@ -200,7 +204,9 @@ class AsyncMethods(AsyncCore):
             UnknownMarketError: No listed market has the MIC; no hours are requested.
             IncompleteResponseError: The market has no ``todays_hours`` link, or one off
                 Robinhood's HTTPS hosts; it isn't requested.
-            UnreadableFieldError: A field of an answer can't be read.
+            UnreadableFieldError: A listed item isn't an object or has a ``mic`` that isn't a
+                string, or the matching market or an hours answer holds a field that can't
+                be read. Another market's other fields aren't read.
             RequestFailedError: A request failed, such as ``RequestRefusedError`` for a failure
                 status or ``UnexpectedResponseError`` for a malformed answer, for the whole
                 call.
@@ -230,7 +236,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The market has no ``todays_hours`` link, or the hours
                 no ``next_open_hours`` link, or one is off Robinhood's HTTPS hosts; it
                 isn't requested.
-            UnreadableFieldError: A field of an answer can't be read.
+            UnreadableFieldError: A listed item isn't an object or has a ``mic`` that isn't a
+                string, or the matching market or an hours answer holds a field that can't
+                be read. Another market's other fields aren't read.
             RequestFailedError: A request failed, such as ``RequestRefusedError`` for a failure
                 status or ``UnexpectedResponseError`` for a malformed answer, for the whole
                 call.

@@ -15,6 +15,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     RequestTimeoutError,
     UnexpectedResponseError,
+    UnreadableFieldError,
 )
 from tests.conftest import HttpMock
 from tests.market_data.markets.fixtures import (
@@ -108,6 +109,19 @@ def test_a_failing_page_raises_for_the_whole_list(
     assert type(raised.value) is error
     expected = [FIRST_PAGE] if position == "first-page" else [FIRST_PAGE, SECOND_PAGE]
     assert sent(http) == expected
+
+
+# A record the model can't read raises for the whole list
+
+
+def test_a_market_that_cant_be_read_raises_for_the_whole_list(client: Client, http: HttpMock):
+    unreadable = market("XNAS")
+    unreadable["name"] = 5
+    http.get(MARKETS, query={}, json=page(market("XNYS"), unreadable))
+
+    with pytest.raises(UnreadableFieldError, match=r"^Market\.name: expected a string$"):
+        client.get_markets()
+    assert sent(http) == [FIRST_PAGE]
 
 
 # No results

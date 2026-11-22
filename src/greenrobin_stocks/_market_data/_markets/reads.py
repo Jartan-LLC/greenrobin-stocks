@@ -19,6 +19,7 @@ from greenrobin_stocks._market_data._markets.urls import MARKETS, MOVERS, market
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
     IncompleteResponseError,
+    JSONValue,
     is_robinhood_url,
     paginate,
     request,
@@ -77,19 +78,29 @@ def _hours_on(state: ClientState, market: str, day: str) -> Routine[MarketHours]
 
 
 def _today_hours(state: ClientState, market: str) -> Routine[MarketHours]:
-    """Look ``market`` up in the whole list and follow its ``todays_hours`` link."""
-    listed = yield from markets(state)
-    found = next(
-        (
-            entry
-            for entry in listed
-            if entry.mic is not None and entry.mic.strip().upper() == market
-        ),
-        None,
-    )
-    if found is None:
+    """Look ``market`` up in the whole list and follow its ``todays_hours`` link.
+
+    Every listed item's ``mic`` is read with :func:`_listed_mic`, then only the first match is
+    built into a ``Market``, so another market's malformed field doesn't fail the lookup.
+    """
+    items = yield from paginate(state, MARKETS)
+    matches = [item for item in items if _listed_mic(item) == market]
+    if not matches:
         raise UnknownMarketError(market)
+    found = build(Market, matches[0])
     return (yield from _follow(state, found.todays_hours, field="todays_hours", market=market))
+
+
+def _listed_mic(item: JSONValue) -> str | None:
+    """Read a listed item's ``mic`` as ``Market`` reads it, trimmed and upper-cased.
+
+    Only ``mic`` is built, so an item that isn't an object, or a ``mic`` that isn't a string,
+    raises the ``UnreadableFieldError`` a full build would: a market skipped for a malformed
+    ``mic`` would make a listed market read as unknown.
+    """
+    payload = {"mic": item.get("mic")} if isinstance(item, dict) else item
+    mic = build(Market, payload).mic
+    return None if mic is None else mic.strip().upper()
 
 
 def _follow(

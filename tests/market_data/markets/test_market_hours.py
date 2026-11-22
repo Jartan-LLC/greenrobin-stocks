@@ -316,13 +316,95 @@ def test_a_record_without_a_mic_never_matches(client: Client, http: HttpMock):
     assert sent(http) == [FIRST_PAGE]
 
 
-def test_a_record_that_cant_be_read_raises_for_the_whole_call(client: Client, http: HttpMock):
-    unreadable = market("XNAS")
-    unreadable["mic"] = 5
-    answer_list(http, 1, records=[market("XNYS"), unreadable])
+def around_xnys(record: dict[str, Any], position: str) -> list[dict[str, Any]]:
+    """``record`` listed before or after the XNYS record."""
+    return [record, market("XNYS")] if position == "before" else [market("XNYS"), record]
+
+
+# Only the matching market is read into a model
+
+MALFORMED_FIELDS = [
+    pytest.param("todays_hours", 5, id="todays_hours-number"),
+    pytest.param("url", ["synthetic"], id="url-list"),
+    pytest.param("name", {"synthetic": 1}, id="name-object"),
+]
+
+
+@pytest.mark.parametrize("method", ["get_market_today_hours", "get_market_next_open_hours"])
+@pytest.mark.parametrize("position", ["before", "after"])
+@pytest.mark.parametrize(("field", "value"), MALFORMED_FIELDS)
+def test_another_markets_malformed_field_doesnt_stop_the_lookup(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client, http: HttpMock, method: str, position: str, field: str, value: object
+):
+    malformed = market("XNAS")
+    malformed[field] = value
+    answer_list(http, 1, records=around_xnys(malformed, position))
+    http.get(hours_url("XNYS"), json=hours(next_open=hours_url("XNYS", NEXT_DATE)))
+    http.get(hours_url("XNYS", NEXT_DATE), json=hours())
+    expected = [FIRST_PAGE, get(hours_url("XNYS"))]
+    if method == "get_market_next_open_hours":
+        expected.append(get(hours_url("XNYS", NEXT_DATE)))
+
+    answer = getattr(client, method)("XNYS")
+
+    assert type(answer) is MarketHours
+    assert sent(http) == expected
+
+
+@pytest.mark.parametrize(("field", "value"), MALFORMED_FIELDS)
+def test_the_matching_markets_malformed_field_raises_with_no_hours_request(
+    client: Client, http: HttpMock, field: str, value: object
+):
+    malformed = market("XNYS")
+    malformed[field] = value
+    answer_list(http, 1, records=[market("XNAS"), malformed])
     http.get(hours_url("XNYS"), json=hours())
 
-    with pytest.raises(UnreadableFieldError, match=r"^Market\.mic: "):
+    with pytest.raises(UnreadableFieldError, match=rf"^Market\.{field}: expected a string$"):
+        client.get_market_today_hours("XNYS")
+    assert sent(http) == [FIRST_PAGE]
+
+
+# Every listed item's MIC is read strictly, wherever it is listed
+
+NON_STRING_MICS = [
+    pytest.param(5, id="number"),
+    pytest.param(True, id="boolean"),
+    pytest.param(["XNYS"], id="list"),
+    pytest.param({"mic": "XNYS"}, id="object"),
+]
+NON_OBJECT_ITEMS = [
+    pytest.param("XNAS", id="string"),
+    pytest.param(None, id="null"),
+    pytest.param(["XNAS"], id="list"),
+]
+
+
+@pytest.mark.parametrize("position", ["before", "after"])
+@pytest.mark.parametrize("mic", NON_STRING_MICS)
+def test_a_mic_that_isnt_a_string_raises_wherever_it_is_listed(
+    client: Client, http: HttpMock, position: str, mic: object
+):
+    unreadable = market("XNAS")
+    unreadable["mic"] = mic
+    answer_list(http, 1, records=around_xnys(unreadable, position))
+    http.get(hours_url("XNYS"), json=hours())
+
+    with pytest.raises(UnreadableFieldError, match=r"^Market\.mic: expected a string$"):
+        client.get_market_today_hours("XNYS")
+    assert sent(http) == [FIRST_PAGE]
+
+
+@pytest.mark.parametrize("position", ["before", "after"])
+@pytest.mark.parametrize("item", NON_OBJECT_ITEMS)
+def test_a_listed_item_that_isnt_an_object_raises_wherever_it_is_listed(
+    client: Client, http: HttpMock, position: str, item: object
+):
+    records: list[Any] = [item, market("XNYS")] if position == "before" else [market("XNYS"), item]
+    answer_list(http, 1, records=records)
+    http.get(hours_url("XNYS"), json=hours())
+
+    with pytest.raises(UnreadableFieldError, match=r"^Market: expected a JSON object$"):
         client.get_market_today_hours("XNYS")
     assert sent(http) == [FIRST_PAGE]
 
