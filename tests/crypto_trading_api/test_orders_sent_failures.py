@@ -50,6 +50,7 @@ from tests.crypto_trading_api.orders_support import (
     PAIR_READ_PATH,
     PAIRS_URL,
     SYMBOL,
+    TOO_DEEP,
     compact,
     fix_client_order_id,
     keyed,
@@ -150,6 +151,15 @@ FAILURES = [
             201,
         ),
         id="text-answer",
+    ),
+    pytest.param(
+        (
+            {"status": 201, "body": TOO_DEEP, "headers": {"Content-Type": "application/json"}},
+            CryptoApiOrderUnexpectedResponseError,
+            UnexpectedResponseError,
+            201,
+        ),
+        id="nested-too-deep",
     ),
     pytest.param(
         (
