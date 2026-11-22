@@ -15,7 +15,7 @@ from nacl.signing import SigningKey
 from greenrobin_stocks._core import ClientState
 
 # Any value a header carries unchanged, not only the ``rh-api-`` form Robinhood's docs show:
-# older keys may take another form, which no public source describes.
+# no known source says every key takes that form.
 _VISIBLE_ASCII = frozenset(chr(code) for code in range(ord("!"), ord("~") + 1))
 
 
