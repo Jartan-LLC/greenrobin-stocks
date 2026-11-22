@@ -1,7 +1,7 @@
-"""The stock order history methods of ``Client`` and ``AsyncClient``: each guarded, over one routine.
+"""The stock order history methods of ``Client`` and ``AsyncClient``, each guarded.
 
-The two mixins hold the same methods with the same docstrings, and nothing else, so the
-clients' member check finds no helper to clash with.
+Each method runs one routine. The two mixins hold the same methods with the same
+docstrings, and nothing else, so the clients' member check finds no helper to clash with.
 """
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
@@ -29,7 +29,8 @@ class SyncMethods(SyncCore):
         Args:
             account_number: Only this account's orders.
             start_date: Only the orders updated at or after this date, written as
-                ``"YYYY-MM-DD"``.
+                ``"YYYY-MM-DD"``. It is sent as given, unchecked, as Robinhood's
+                ``updated_at[gte]`` filter.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there are none.
@@ -119,7 +120,8 @@ class AsyncMethods(AsyncCore):
         Args:
             account_number: Only this account's orders.
             start_date: Only the orders updated at or after this date, written as
-                ``"YYYY-MM-DD"``.
+                ``"YYYY-MM-DD"``. It is sent as given, unchecked, as Robinhood's
+                ``updated_at[gte]`` filter.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there are none.
