@@ -36,12 +36,13 @@ from greenrobin_stocks._accounts._selection import (
 )
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import (
+    Fundamentals,
     StockQuote,
     UnknownSymbol,
+    fundamentals_for_refs,
     instruments_for_ids,
     quotes_for_symbols,
 )
-from greenrobin_stocks._market_data._company import Fundamentals, fundamentals_for_refs
 from greenrobin_stocks._models.base import UnreadableFieldError
 
 
