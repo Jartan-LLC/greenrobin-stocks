@@ -122,7 +122,7 @@ def test_a_stale_pair_no_longer_current_returns_with_no_load_and_no_request(
         session(logged_out_client).kind,
         session_file,
     )
-    logged_out_client._state.get(SessionState).set_current(newer)
+    logged_out_client._state.get(SessionState)._set_current(newer)
     support.write_session_file(session_file, pair_record(OTHER_ACCESS_TOKEN, OTHER_REFRESH_TOKEN))
 
     run_renew(logged_out_client, stale)
@@ -143,7 +143,7 @@ def test_a_different_file_pair_is_adopted_with_no_request(
 ) -> None:
     stale = log_in(logged_out_client)
     sessions = logged_out_client._state.get(SessionState)
-    sessions.set_current(replace(session(logged_out_client), dead=EARLIER_DEAD))
+    sessions._set_current(replace(session(logged_out_client), dead=EARLIER_DEAD))
     other = pair_record(OTHER_ACCESS_TOKEN, OTHER_REFRESH_TOKEN)
     support.write_session_file(session_file, other)
 
@@ -165,7 +165,7 @@ def test_a_file_still_holding_the_pair_the_client_last_synced_is_not_adopted_and
     # GIVEN a client that rotated away from RETIRED, whose file still holds it (a failed save)
     stale = log_in(logged_out_client)
     sessions = logged_out_client._state.get(SessionState)
-    sessions.set_current(replace(session(logged_out_client), synced=RETIRED))
+    sessions._set_current(replace(session(logged_out_client), synced=RETIRED))
     support.write_session_file(session_file, RETIRED)
     http.post(TOKEN_URL, json=refresh_answer())
 
@@ -188,7 +188,7 @@ def test_a_pair_marked_dead_raises_with_nothing_sent(
     harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock
 ) -> None:
     stale = log_in(logged_out_client)
-    logged_out_client._state.get(SessionState).set_current(
+    logged_out_client._state.get(SessionState)._set_current(
         replace(session(logged_out_client), dead=stale)
     )
 
@@ -237,7 +237,7 @@ def test_a_successful_refresh_rotates_the_pair_and_records_the_saved_one_as_sync
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     stale = log_in(logged_out_client)
-    logged_out_client._state.get(SessionState).set_current(
+    logged_out_client._state.get(SessionState)._set_current(
         replace(session(logged_out_client), dead=EARLIER_DEAD)
     )
     http.post(TOKEN_URL, json=refresh_answer())

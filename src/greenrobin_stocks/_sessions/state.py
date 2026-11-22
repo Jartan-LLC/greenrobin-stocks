@@ -197,7 +197,7 @@ def _install(state: ClientState, sessions: "SessionState", session: Session | No
         state.remove_header(AUTHORIZATION)
     else:
         state.set_header(AUTHORIZATION, header)
-    sessions.set_current(session)
+    sessions._set_current(session)  # pyright: ignore[reportPrivateUsage] -- SessionState's own setter, kept off its public methods
 
 
 _private_lock_numbers = itertools.count()
@@ -232,11 +232,14 @@ class SessionState:
 
     @property
     def current(self) -> Session | None:
-        """The current session, or ``None``; ``set_current`` replaces it."""
+        """The current session, or ``None``; ``make_current`` and ``replace_current`` replace it."""
         return self._current
 
-    def set_current(self, session: Session | None) -> None:
-        """Replace the current session whole, in one assignment.
+    def _set_current(self, session: Session | None) -> None:
+        """Replace the current session whole, in one assignment, with no guard and no header.
+
+        Change the session through ``make_current`` or ``replace_current``, which call this
+        under ``guard`` after setting the header.
 
         Args:
             session: The new current session, or ``None`` for none.

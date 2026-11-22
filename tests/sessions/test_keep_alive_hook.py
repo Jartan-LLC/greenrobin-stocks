@@ -98,7 +98,7 @@ def issued(access_token: str, refresh_token: str, offset: float | None) -> Step:
             refresh_token=refresh_token,
             issued_at=issued_at,
         )
-        state.get(SessionState).set_current(replace(session, record=record))
+        state.get(SessionState)._set_current(replace(session, record=record))
 
     return step
 
@@ -111,7 +111,7 @@ ADOPTED_UNKNOWN = issued(OTHER_ACCESS_TOKEN, OTHER_REFRESH_TOKEN, None)
 
 def cleared(state: ClientState) -> None:
     """A step that leaves no current session, as a concurrent ``logout`` does."""
-    state.get(SessionState).set_current(None)
+    state.get(SessionState)._set_current(None)
 
 
 class RenewStub:
@@ -270,7 +270,7 @@ def test_with_the_keep_alive_off_an_old_record_gets_no_renew(
     harness_run.clock.sleep(10 * EXPIRES_IN - 1)
     # Expiry would renew it: give it no expires_in, so only the age could.
     session = current(logged_out_client._state)
-    logged_out_client._state.get(SessionState).set_current(
+    logged_out_client._state.get(SessionState)._set_current(
         replace(session, record=replace(session.record, expires_in=None))
     )
     stub = RenewStub([])

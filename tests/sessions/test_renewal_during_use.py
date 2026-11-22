@@ -303,7 +303,7 @@ def test_a_401_to_an_older_token_than_the_current_one_resends_with_no_refresh(
             current = sessions.current
             renewed = renewal_support.pair_record(NEW_ACCESS_TOKEN, NEW_REFRESH_TOKEN)
             state.set_header("Authorization", NEW_AUTHORIZATION)
-            sessions.set_current(Session(renewed, current.kind, current.session_file))
+            sessions._set_current(Session(renewed, current.kind, current.session_file))
         return http.handle(request)
 
     sync_cls, async_cls = renewal_support.bound_clients(session_path=session_dir)

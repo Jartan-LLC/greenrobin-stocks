@@ -66,7 +66,7 @@ def current(state: ClientState) -> Session:
 
 def make_current(state: ClientState, record: SessionRecord) -> None:
     session = current(state)
-    state.get(SessionState).set_current(replace(session, record=record))
+    state.get(SessionState)._set_current(replace(session, record=record))
 
 
 def issued(access_token: str, refresh_token: str, offset: float | None) -> Step:
@@ -97,7 +97,7 @@ def unchanged(state: ClientState) -> None:
 
 def cleared(state: ClientState) -> None:
     """A step that leaves no current session, as a concurrent ``logout`` does."""
-    state.get(SessionState).set_current(None)
+    state.get(SessionState)._set_current(None)
 
 
 class RenewStub:

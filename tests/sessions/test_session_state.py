@@ -112,12 +112,12 @@ def test_the_current_session_is_replaced_whole(cls: type[AnyClient], tmp_path: P
     second = Session(record=renewed, kind=LoginKind.FULL, session_file=tmp_path)
 
     assert state.current is None
-    state.set_current(first)
+    state._set_current(first)
     assert state.current is first
-    state.set_current(second)
+    state._set_current(second)
     assert state.current is second
     assert first.record is RECORD
-    state.set_current(None)
+    state._set_current(None)
     assert state.current is None
 
 
@@ -128,7 +128,7 @@ def test_two_clients_have_independent_session_states(cls: type[AnyClient], tmp_p
     close(two)
     first, second = one._state.get(SessionState), two._state.get(SessionState)
 
-    first.set_current(Session(record=RECORD, kind=LoginKind.TOKEN, session_file=None))
+    first._set_current(Session(record=RECORD, kind=LoginKind.TOKEN, session_file=None))
 
     assert first is not second
     assert second.current is None
