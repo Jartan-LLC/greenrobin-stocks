@@ -138,7 +138,7 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
     `get_open_futures_positions()` a `FuturesPosition` per position, `get_all_futures_orders()`
     every `FuturesOrder`, with its `FuturesOrderLeg` legs, `FuturesAmount` fees and
     `FuturesRealizedPnl`, and `get_futures_pnl()` a `FuturesPnl`; read positions and P&L
-    through `.raw`, since none of their fields is public. `load_event_contract_profile()`,
+    through `.raw`: none of their fields is modelled yet. `load_event_contract_profile()`,
     `get_open_event_contract_positions()` and `get_all_event_contract_orders()` return the
     login's `EventContractAccount`, an `EventContractPosition` per position, and every
     `EventContractOrder` with its `EventContractOrderLeg` legs. With no account for the

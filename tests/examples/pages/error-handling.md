@@ -310,7 +310,7 @@ instead. Check the symbol or id
 
 Derives from `GreenrobinStocksError` only. `cancel_futures_order` found no futures account
 for the login, so it can't cancel the order; after the futures account read, nothing else is
-sent. `product` is `"futures"`. Open a futures account in Robinhood before trading futures
+sent. `product` is `"futures"`. Use a login with a futures account, or open one in Robinhood
 ([`NoContractAccountError`](project:#greenrobin_stocks.NoContractAccountError)).
 
 ## Values refused before sending
