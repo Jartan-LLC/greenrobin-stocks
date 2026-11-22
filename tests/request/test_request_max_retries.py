@@ -227,8 +227,9 @@ def test_many_retries_stop_at_the_total_wait(kind: str, http: HttpMock):
     outcome = run_one(kind, http, GET, max_retries=20)
 
     waits = outcome.clock.waits
+    fitting_last_steps = int((MAX_RETRY_WAIT - sum(BACKOFF)) // LAST_STEP)
     assert outcome.raised is not None
-    assert waits == [*BACKOFF, *[LAST_STEP] * 5]
+    assert waits == [*BACKOFF, *[LAST_STEP] * fitting_last_steps]
     assert outcome.sends == len(waits) + 1
     assert sum(waits) <= MAX_RETRY_WAIT < sum(waits) + LAST_STEP
 
