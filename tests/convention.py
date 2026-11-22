@@ -21,7 +21,7 @@ import re
 import sys
 import types
 import typing
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -50,7 +50,7 @@ class _Judged:
     name: str
     parameters: tuple[inspect.Parameter, ...]
     return_annotation: object
-    unresolved: dict[str, str]
+    unresolved: Mapping[str, str]
 
 
 @dataclass(frozen=True)
