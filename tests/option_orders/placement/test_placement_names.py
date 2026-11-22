@@ -53,6 +53,7 @@ ALLOWED_PROVIDERS = (
     "greenrobin_stocks._core",
     "greenrobin_stocks._request",
     "greenrobin_stocks._models.numeric_input",
+    "greenrobin_stocks._models.time_input",
     "greenrobin_stocks._models.errors",
     "greenrobin_stocks._options",
     "greenrobin_stocks._accounts",
@@ -60,7 +61,7 @@ ALLOWED_PROVIDERS = (
     "greenrobin_stocks._option_orders._history",
     PACKAGE,
 )
-STDLIB_ALLOWED = {"collections.abc", "dataclasses", "decimal", "typing", "uuid"}
+STDLIB_ALLOWED = {"collections.abc", "dataclasses", "datetime", "decimal", "typing", "uuid"}
 
 SIZE_NOQA = re.compile(r"noqa:[^\n]*\b(PLR0911|PLR0912|PLR0915|C901)\b")
 PLR0913_NOQA = re.compile(r"noqa: PLR0913(?P<reason>[^\n]*)")

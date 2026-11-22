@@ -5,11 +5,13 @@ request and page failure propagate as the request path raised it. ``order_of_rep
 the reply to every order and cancel POST, so each judges a reply by one rule.
 """
 
+import datetime
 from typing import Final
 
 from greenrobin_stocks._accounts import check_account_number, check_order_id
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError, build
+from greenrobin_stocks._models.time_input import check_instant
 from greenrobin_stocks._option_orders._history.models import OptionOrder
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, paginate, request
 from greenrobin_stocks._request.entries import Answer
@@ -23,9 +25,11 @@ def filter_params(account_number: object, start_date: object) -> dict[str, str]:
     ``account_number`` is checked with the accounts slot's ``check_account_number``, as the
     stock history's is, so only ASCII letters and digits are sent. Robinhood may read an
     empty, blank or comma-separated ``account_numbers`` as no filter or as several accounts,
-    and a cancel-all meant for one account would then cancel other accounts' open orders. An
-    empty ``start_date`` is refused too, as the stock history refuses it, rather than sent as
-    an empty filter whose reading is unknown.
+    and a cancel-all meant for one account would then cancel other accounts' open orders.
+    ``start_date`` is a point in time, checked with the caller time rule's ``check_instant``:
+    an aware ``datetime`` is sent in UTC, a ``datetime.date`` as midnight UTC, and a string
+    as given, stripped, an empty or blank one refused rather than sent as an empty filter
+    whose reading is unknown.
 
     Example:
         >>> filter_params("900000001", None)
@@ -38,24 +42,20 @@ def filter_params(account_number: object, start_date: object) -> dict[str, str]:
         start_date: The caller's ``start_date``.
 
     Returns:
-        ``account_numbers`` and ``updated_at[gte]`` for the filters given, as given.
+        ``account_numbers`` and ``updated_at[gte]`` for the filters given.
 
     Raises:
-        TypeError: ``account_number`` or ``start_date`` is neither ``None`` nor a ``str``.
+        TypeError: ``account_number`` is neither ``None`` nor a ``str``, or ``start_date`` is
+            a naive ``datetime`` or not a ``datetime``, ``datetime.date``, ``str`` or ``None``.
         ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is
-            empty. No message holds the account number.
+            an empty or blank string or a ``datetime`` outside the years 1 to 9999 in UTC. No
+            message holds the account number.
     """
     params: dict[str, str] = {}
     if account_number is not None:
         params["account_numbers"] = check_account_number(account_number)
     if start_date is not None:
-        if not isinstance(start_date, str):
-            msg = "start_date must be a string or None"
-            raise TypeError(msg)
-        if not start_date:
-            msg = 'start_date must be a non-empty string, such as "2026-01-02"'
-            raise ValueError(msg)
-        params["updated_at[gte]"] = start_date
+        params["updated_at[gte]"] = check_instant(start_date, "start_date")
     return params
 
 
@@ -120,23 +120,24 @@ def _unreadable_reply(
 
 
 def list_option_orders(
-    state: ClientState, *, account_number: str | None = None, start_date: str | None = None
+    state: ClientState,
+    *,
+    account_number: str | None = None,
+    start_date: str | datetime.date | None = None,
 ) -> Routine[list[OptionOrder]]:
     """Read every page of the option orders list, each order as a model.
 
     Args:
         state: The client's state.
         account_number: Only this account's orders; every account's when ``None``.
-        start_date: Only orders updated at or after it, sent as given once it is a
-            non-empty ``str``.
+        start_date: Only orders updated at or after it, as ``filter_params`` writes it.
 
     Returns:
         Every order, in Robinhood's order; ``[]`` for none.
 
     Raises:
-        TypeError: A filter is neither ``None`` nor a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is
-            empty; nothing is sent.
+        TypeError: A filter of a type ``filter_params`` refuses; nothing is sent.
+        ValueError: A filter value ``filter_params`` refuses; nothing is sent.
         RequestFailedError: A page's request failed; no partial list is returned.
         UnreadableFieldError: An order holds a field the model can't read.
     """
@@ -147,7 +148,10 @@ def list_option_orders(
 
 
 def list_option_order_items(
-    state: ClientState, *, account_number: str | None = None, start_date: str | None = None
+    state: ClientState,
+    *,
+    account_number: str | None = None,
+    start_date: str | datetime.date | None = None,
 ) -> Routine[list[JSONValue]]:
     """Read every page of the option orders list, each order as Robinhood sent it.
 
@@ -157,16 +161,14 @@ def list_option_order_items(
     Args:
         state: The client's state.
         account_number: Only this account's orders; every account's when ``None``.
-        start_date: Only orders updated at or after it, sent as given once it is a
-            non-empty ``str``.
+        start_date: Only orders updated at or after it, as ``filter_params`` writes it.
 
     Returns:
         Every list item, as parsed from JSON, in Robinhood's order; ``[]`` for none.
 
     Raises:
-        TypeError: A filter is neither ``None`` nor a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is
-            empty; nothing is sent.
+        TypeError: A filter of a type ``filter_params`` refuses; nothing is sent.
+        ValueError: A filter value ``filter_params`` refuses; nothing is sent.
         RequestFailedError: A page's request failed; no partial list is returned.
     """
     params = filter_params(account_number, start_date)

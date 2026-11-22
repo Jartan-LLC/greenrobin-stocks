@@ -32,8 +32,11 @@ class SyncMethods(SyncCore):
         """Place a limit order on a spread: two or more option legs at one net price.
 
         Each leg is a mapping that names its option either by ``option_id`` or by its
-        contract, not both: ``expiration_date`` (a ``"YYYY-MM-DD"`` date), ``strike`` (a
-        ``Decimal``, ``str`` or integral number) and ``option_type`` (``"call"`` or ``"put"``).
+        contract, not both: ``expiration_date`` (a ``datetime.date`` or a ``"YYYY-MM-DD"``
+        string, sent as ``YYYY-MM-DD``; a ``datetime`` is refused, since the day it falls on
+        depends on its time zone), ``strike`` (a ``Decimal``, ``str`` or integral number) and
+        ``option_type`` (``"call"`` or ``"put"``). Two legs giving the same day, strike and type
+        name the same option, whichever form each gives its date in.
         Every leg also gives ``effect`` (``"open"`` or ``"close"``), ``action`` (``"buy"`` or
         ``"sell"``) and ``ratio_quantity`` (a positive whole number of contracts per spread). The
         3.4.16 keys ``expirationDate`` and ``optionType`` are refused, naming their new names,
@@ -78,14 +81,16 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
                 ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``,
-                ``bytes``, a mapping or not iterable, or a leg that isn't a mapping; nothing is
-                sent.
+                ``bytes``, a mapping or not iterable, a leg that isn't a mapping, or a leg's
+                ``expiration_date`` that is a ``datetime`` or neither a ``datetime.date`` nor a
+                ``str``; nothing is sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
                 outside its values; a ``quantity`` or ``ratio_quantity`` that isn't a positive whole
                 number; a price that isn't positive or isn't a whole number of cents; two legs
-                naming the same option; a leg's ``expiration_date``, ``strike`` or ``option_id`` the
-                lookup refuses; a refused ``account_number``. After the lookups, with no account
+                naming the same option; a leg's ``expiration_date`` string not written
+                ``YYYY-MM-DD`` or naming no day; a leg's ``strike`` or ``option_id`` the lookup
+                refuses; a refused ``account_number``. After the lookups, with no account
                 read and no order sent: two legs whose lookups found the same option, or a leg by
                 id whose option is of another symbol (on an index spread, not on a chain the
                 index lists).
@@ -138,8 +143,11 @@ class SyncMethods(SyncCore):
         It is ``order_option_spread`` with the direction fixed, and returns what that returns.
 
         Each leg is a mapping that names its option either by ``option_id`` or by its
-        contract, not both: ``expiration_date`` (a ``"YYYY-MM-DD"`` date), ``strike`` (a
-        ``Decimal``, ``str`` or integral number) and ``option_type`` (``"call"`` or ``"put"``).
+        contract, not both: ``expiration_date`` (a ``datetime.date`` or a ``"YYYY-MM-DD"``
+        string, sent as ``YYYY-MM-DD``; a ``datetime`` is refused, since the day it falls on
+        depends on its time zone), ``strike`` (a ``Decimal``, ``str`` or integral number) and
+        ``option_type`` (``"call"`` or ``"put"``). Two legs giving the same day, strike and type
+        name the same option, whichever form each gives its date in.
         Every leg also gives ``effect`` (``"open"`` or ``"close"``), ``action`` (``"buy"`` or
         ``"sell"``) and ``ratio_quantity`` (a positive whole number of contracts per spread). The
         3.4.16 keys ``expirationDate`` and ``optionType`` are refused, naming their new names,
@@ -183,14 +191,16 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
                 ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``,
-                ``bytes``, a mapping or not iterable, or a leg that isn't a mapping; nothing is
-                sent.
+                ``bytes``, a mapping or not iterable, a leg that isn't a mapping, or a leg's
+                ``expiration_date`` that is a ``datetime`` or neither a ``datetime.date`` nor a
+                ``str``; nothing is sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
                 outside its values; a ``quantity`` or ``ratio_quantity`` that isn't a positive whole
                 number; a price that isn't positive or isn't a whole number of cents; two legs
-                naming the same option; a leg's ``expiration_date``, ``strike`` or ``option_id`` the
-                lookup refuses; a refused ``account_number``. After the lookups, with no account
+                naming the same option; a leg's ``expiration_date`` string not written
+                ``YYYY-MM-DD`` or naming no day; a leg's ``strike`` or ``option_id`` the lookup
+                refuses; a refused ``account_number``. After the lookups, with no account
                 read and no order sent: two legs whose lookups found the same option, or a leg by
                 id whose option is of another symbol (on an index spread, not on a chain the
                 index lists).
@@ -243,8 +253,11 @@ class SyncMethods(SyncCore):
         It is ``order_option_spread`` with the direction fixed, and returns what that returns.
 
         Each leg is a mapping that names its option either by ``option_id`` or by its
-        contract, not both: ``expiration_date`` (a ``"YYYY-MM-DD"`` date), ``strike`` (a
-        ``Decimal``, ``str`` or integral number) and ``option_type`` (``"call"`` or ``"put"``).
+        contract, not both: ``expiration_date`` (a ``datetime.date`` or a ``"YYYY-MM-DD"``
+        string, sent as ``YYYY-MM-DD``; a ``datetime`` is refused, since the day it falls on
+        depends on its time zone), ``strike`` (a ``Decimal``, ``str`` or integral number) and
+        ``option_type`` (``"call"`` or ``"put"``). Two legs giving the same day, strike and type
+        name the same option, whichever form each gives its date in.
         Every leg also gives ``effect`` (``"open"`` or ``"close"``), ``action`` (``"buy"`` or
         ``"sell"``) and ``ratio_quantity`` (a positive whole number of contracts per spread). The
         3.4.16 keys ``expirationDate`` and ``optionType`` are refused, naming their new names,
@@ -288,14 +301,16 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
                 ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``,
-                ``bytes``, a mapping or not iterable, or a leg that isn't a mapping; nothing is
-                sent.
+                ``bytes``, a mapping or not iterable, a leg that isn't a mapping, or a leg's
+                ``expiration_date`` that is a ``datetime`` or neither a ``datetime.date`` nor a
+                ``str``; nothing is sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
                 outside its values; a ``quantity`` or ``ratio_quantity`` that isn't a positive whole
                 number; a price that isn't positive or isn't a whole number of cents; two legs
-                naming the same option; a leg's ``expiration_date``, ``strike`` or ``option_id`` the
-                lookup refuses; a refused ``account_number``. After the lookups, with no account
+                naming the same option; a leg's ``expiration_date`` string not written
+                ``YYYY-MM-DD`` or naming no day; a leg's ``strike`` or ``option_id`` the lookup
+                refuses; a refused ``account_number``. After the lookups, with no account
                 read and no order sent: two legs whose lookups found the same option, or a leg by
                 id whose option is of another symbol (on an index spread, not on a chain the
                 index lists).
@@ -351,8 +366,11 @@ class AsyncMethods(AsyncCore):
         """Place a limit order on a spread: two or more option legs at one net price.
 
         Each leg is a mapping that names its option either by ``option_id`` or by its
-        contract, not both: ``expiration_date`` (a ``"YYYY-MM-DD"`` date), ``strike`` (a
-        ``Decimal``, ``str`` or integral number) and ``option_type`` (``"call"`` or ``"put"``).
+        contract, not both: ``expiration_date`` (a ``datetime.date`` or a ``"YYYY-MM-DD"``
+        string, sent as ``YYYY-MM-DD``; a ``datetime`` is refused, since the day it falls on
+        depends on its time zone), ``strike`` (a ``Decimal``, ``str`` or integral number) and
+        ``option_type`` (``"call"`` or ``"put"``). Two legs giving the same day, strike and type
+        name the same option, whichever form each gives its date in.
         Every leg also gives ``effect`` (``"open"`` or ``"close"``), ``action`` (``"buy"`` or
         ``"sell"``) and ``ratio_quantity`` (a positive whole number of contracts per spread). The
         3.4.16 keys ``expirationDate`` and ``optionType`` are refused, naming their new names,
@@ -397,14 +415,16 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
                 ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``,
-                ``bytes``, a mapping or not iterable, or a leg that isn't a mapping; nothing is
-                sent.
+                ``bytes``, a mapping or not iterable, a leg that isn't a mapping, or a leg's
+                ``expiration_date`` that is a ``datetime`` or neither a ``datetime.date`` nor a
+                ``str``; nothing is sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
                 outside its values; a ``quantity`` or ``ratio_quantity`` that isn't a positive whole
                 number; a price that isn't positive or isn't a whole number of cents; two legs
-                naming the same option; a leg's ``expiration_date``, ``strike`` or ``option_id`` the
-                lookup refuses; a refused ``account_number``. After the lookups, with no account
+                naming the same option; a leg's ``expiration_date`` string not written
+                ``YYYY-MM-DD`` or naming no day; a leg's ``strike`` or ``option_id`` the lookup
+                refuses; a refused ``account_number``. After the lookups, with no account
                 read and no order sent: two legs whose lookups found the same option, or a leg by
                 id whose option is of another symbol (on an index spread, not on a chain the
                 index lists).
@@ -457,8 +477,11 @@ class AsyncMethods(AsyncCore):
         It is ``order_option_spread`` with the direction fixed, and returns what that returns.
 
         Each leg is a mapping that names its option either by ``option_id`` or by its
-        contract, not both: ``expiration_date`` (a ``"YYYY-MM-DD"`` date), ``strike`` (a
-        ``Decimal``, ``str`` or integral number) and ``option_type`` (``"call"`` or ``"put"``).
+        contract, not both: ``expiration_date`` (a ``datetime.date`` or a ``"YYYY-MM-DD"``
+        string, sent as ``YYYY-MM-DD``; a ``datetime`` is refused, since the day it falls on
+        depends on its time zone), ``strike`` (a ``Decimal``, ``str`` or integral number) and
+        ``option_type`` (``"call"`` or ``"put"``). Two legs giving the same day, strike and type
+        name the same option, whichever form each gives its date in.
         Every leg also gives ``effect`` (``"open"`` or ``"close"``), ``action`` (``"buy"`` or
         ``"sell"``) and ``ratio_quantity`` (a positive whole number of contracts per spread). The
         3.4.16 keys ``expirationDate`` and ``optionType`` are refused, naming their new names,
@@ -502,14 +525,16 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
                 ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``,
-                ``bytes``, a mapping or not iterable, or a leg that isn't a mapping; nothing is
-                sent.
+                ``bytes``, a mapping or not iterable, a leg that isn't a mapping, or a leg's
+                ``expiration_date`` that is a ``datetime`` or neither a ``datetime.date`` nor a
+                ``str``; nothing is sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
                 outside its values; a ``quantity`` or ``ratio_quantity`` that isn't a positive whole
                 number; a price that isn't positive or isn't a whole number of cents; two legs
-                naming the same option; a leg's ``expiration_date``, ``strike`` or ``option_id`` the
-                lookup refuses; a refused ``account_number``. After the lookups, with no account
+                naming the same option; a leg's ``expiration_date`` string not written
+                ``YYYY-MM-DD`` or naming no day; a leg's ``strike`` or ``option_id`` the lookup
+                refuses; a refused ``account_number``. After the lookups, with no account
                 read and no order sent: two legs whose lookups found the same option, or a leg by
                 id whose option is of another symbol (on an index spread, not on a chain the
                 index lists).
@@ -562,8 +587,11 @@ class AsyncMethods(AsyncCore):
         It is ``order_option_spread`` with the direction fixed, and returns what that returns.
 
         Each leg is a mapping that names its option either by ``option_id`` or by its
-        contract, not both: ``expiration_date`` (a ``"YYYY-MM-DD"`` date), ``strike`` (a
-        ``Decimal``, ``str`` or integral number) and ``option_type`` (``"call"`` or ``"put"``).
+        contract, not both: ``expiration_date`` (a ``datetime.date`` or a ``"YYYY-MM-DD"``
+        string, sent as ``YYYY-MM-DD``; a ``datetime`` is refused, since the day it falls on
+        depends on its time zone), ``strike`` (a ``Decimal``, ``str`` or integral number) and
+        ``option_type`` (``"call"`` or ``"put"``). Two legs giving the same day, strike and type
+        name the same option, whichever form each gives its date in.
         Every leg also gives ``effect`` (``"open"`` or ``"close"``), ``action`` (``"buy"`` or
         ``"sell"``) and ``ratio_quantity`` (a positive whole number of contracts per spread). The
         3.4.16 keys ``expirationDate`` and ``optionType`` are refused, naming their new names,
@@ -607,14 +635,16 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
                 ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``,
-                ``bytes``, a mapping or not iterable, or a leg that isn't a mapping; nothing is
-                sent.
+                ``bytes``, a mapping or not iterable, a leg that isn't a mapping, or a leg's
+                ``expiration_date`` that is a ``datetime`` or neither a ``datetime.date`` nor a
+                ``str``; nothing is sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
                 outside its values; a ``quantity`` or ``ratio_quantity`` that isn't a positive whole
                 number; a price that isn't positive or isn't a whole number of cents; two legs
-                naming the same option; a leg's ``expiration_date``, ``strike`` or ``option_id`` the
-                lookup refuses; a refused ``account_number``. After the lookups, with no account
+                naming the same option; a leg's ``expiration_date`` string not written
+                ``YYYY-MM-DD`` or naming no day; a leg's ``strike`` or ``option_id`` the lookup
+                refuses; a refused ``account_number``. After the lookups, with no account
                 read and no order sent: two legs whose lookups found the same option, or a leg by
                 id whose option is of another symbol (on an index spread, not on a chain the
                 index lists).

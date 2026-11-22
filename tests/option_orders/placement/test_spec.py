@@ -4,6 +4,7 @@ Each refusal is the first failing argument in signature order: a call with two b
 arguments raises the earlier one's refusal.
 """
 
+import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -129,12 +130,17 @@ def test_a_given_account_number_and_time_in_force_are_kept():
     assert (built.account_number, built.time_in_force) == (SECOND, "ioc")
 
 
-def test_the_symbol_date_and_option_id_pass_unchecked():
-    contract = make(LIMIT, expiration_date="not-a-date")
+def test_the_symbol_and_option_id_pass_unchecked():
     by_id = make(CALL["order_buy_option_limit_by_id"], option_id="not-an-id")
 
-    assert contract.target == ContractTarget(SYMBOL, "not-a-date", Decimal(STRIKE), "call")
+    assert make(LIMIT).target.symbol == SYMBOL  # type: ignore[union-attr]
     assert by_id.target == IdTarget("not-an-id")
+
+
+def test_the_date_is_held_as_the_text_of_its_checked_day():
+    built = make(LIMIT, expiration_date=datetime.date(2026, 1, 2))
+
+    assert built.target == ContractTarget(SYMBOL, EXPIRATION, Decimal(STRIKE), "call")
 
 
 def test_the_by_id_twin_takes_no_option_type_and_refuses_nothing_about_one():
@@ -189,6 +195,20 @@ def test_the_by_id_twin_takes_no_option_type_and_refuses_nothing_about_one():
             ValueError,
             "stop_price ",
             id="stop",
+        ),
+        pytest.param(
+            STOP_LIMIT,
+            {"stop_price": "0.355", "expiration_date": "2026-1-2"},
+            ValueError,
+            "stop_price ",
+            id="stop-before-date",
+        ),
+        pytest.param(
+            LIMIT,
+            {"expiration_date": "2026-1-2", "strike": 122.5},
+            ValueError,
+            "expiration_date must be a calendar day written YYYY-MM-DD",
+            id="date",
         ),
         pytest.param(
             LIMIT,

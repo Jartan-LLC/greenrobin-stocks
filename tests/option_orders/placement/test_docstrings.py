@@ -85,6 +85,9 @@ CONTRACT_RULES = [
     "(``OptionNotFoundError``, ``AmbiguousOptionError``, ``NoTradableChainError``, "
     "``UnknownSymbolError``)",
     '``option_type`` must be ``"call"`` or ``"put"``',
+    '``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string naming a day that '
+    "exists, and is sent as ``YYYY-MM-DD``; a string in another form raises ``ValueError``.",
+    "A ``datetime`` raises ``TypeError``: the day it falls on depends on its time zone",
 ]
 ID_RULES = [
     "The option is the one the option lookup reads for ``option_id``",

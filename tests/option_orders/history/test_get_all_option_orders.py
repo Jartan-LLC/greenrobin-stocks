@@ -6,6 +6,7 @@ fixtures and synthetic variants of them, and asserts the exact requests sent.
 
 import datetime
 from decimal import Decimal
+from typing import Any
 
 import httpx2
 import pytest
@@ -40,6 +41,8 @@ from tests.option_orders.history.fixtures import (
 )
 
 pytestmark = pytest.mark.unit
+
+EASTERN = datetime.timezone(datetime.timedelta(hours=-5))
 
 ID_FIELDS = ("id", "chain_id")
 TEXT_FIELDS = (
@@ -246,10 +249,25 @@ def test_a_ref_id_that_isnt_a_uuid_reads_as_the_text_sent(client: Client, http: 
             {"account_numbers": ACCOUNT_1, "updated_at[gte]": "2026-01-02"},
             id="both",
         ),
+        pytest.param(
+            {"start_date": " 2026-01-02T09:30:00-05:00 "},
+            {"updated_at[gte]": "2026-01-02T09:30:00-05:00"},
+            id="start-str-stripped-unparsed",
+        ),
+        pytest.param(
+            {"start_date": datetime.datetime(2026, 1, 2, 9, 30, tzinfo=EASTERN)},
+            {"updated_at[gte]": "2026-01-02T14:30:00Z"},
+            id="start-aware-datetime-in-utc",
+        ),
+        pytest.param(
+            {"start_date": datetime.date(2026, 1, 2)},
+            {"updated_at[gte]": "2026-01-02T00:00:00Z"},
+            id="start-date-midnight-utc",
+        ),
     ],
 )
 def test_the_filters_are_sent_as_exactly_these_query_parameters(
-    client: Client, http: HttpMock, arguments: dict[str, str], query: dict[str, str]
+    client: Client, http: HttpMock, arguments: dict[str, Any], query: dict[str, str]
 ):
     http.get(OPTION_ORDERS_URL, query=query, json=list_page())
 

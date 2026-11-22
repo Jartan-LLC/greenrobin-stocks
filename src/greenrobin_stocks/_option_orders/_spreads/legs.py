@@ -8,8 +8,9 @@ raw arguments. Building a spec directly runs no check.
 A leg names its option either by ``option_id`` or by its contract (``expiration_date``,
 ``strike``, ``option_type``), never both, and always gives ``effect``, ``action`` and
 ``ratio_quantity``. Every refusal of a leg names it by its position, ``spread[i]``. A leg's
-``expiration_date`` and ``option_id`` are held as given; ``resolve_spread_legs`` checks them,
-for every leg, before any leg's request.
+``expiration_date`` is checked here with the caller date rule and held as its ``YYYY-MM-DD``
+text; its ``option_id`` is held as given, and ``resolve_spread_legs`` checks it, for every leg,
+before any leg's request.
 
 >>> leg = {"option_id": "58ed3651-0ef6-5622-97ba-9152a88f9150", "effect": "open",
 ...        "action": "buy", "ratio_quantity": 1}
@@ -29,6 +30,7 @@ from typing import Final, cast
 from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._market_data import normalize_symbol
 from greenrobin_stocks._models.numeric_input import check_number
+from greenrobin_stocks._models.time_input import check_day, day_text
 from greenrobin_stocks._option_orders._placement import (
     DIRECTIONS,
     OPTION_TYPES,
@@ -88,10 +90,10 @@ class SpreadLeg:
 
 @dataclass(frozen=True, slots=True)
 class SpreadSpec:
-    """One spread order, checked by :func:`spread_order` but for each leg's date and option id.
+    """One spread order, checked by :func:`spread_order` but for each leg's option id.
 
-    A leg's ``expiration_date`` and ``option_id`` are held as given; ``resolve_spread_legs``
-    checks them before any leg's request. Building one directly runs no check.
+    A leg's ``option_id`` is held as given; ``resolve_spread_legs`` checks it before any leg's
+    request. Building one directly runs no check.
 
     Attributes:
         symbol: The symbol, trimmed and upper-cased.
@@ -223,10 +225,10 @@ def check_leg(index: int, leg: object, symbol: str) -> SpreadLeg:
         # ``resolve_spread_legs`` checks the id before any leg's request.
         target = IdTarget(cast("str", keys["option_id"]))
     else:
+        day = check_day(keys["expiration_date"], f"{label}.expiration_date")
         strike = check_number(keys["strike"], f"{label}.strike")
         option_type = check_choice(keys["option_type"], f"{label}.option_type", OPTION_TYPES)
-        # ``resolve_spread_legs`` checks the date before any leg's request.
-        target = ContractTarget(symbol, cast("str", keys["expiration_date"]), strike, option_type)
+        target = ContractTarget(symbol, day_text(day), strike, option_type)
     effect = check_choice(keys["effect"], f"{label}.effect", POSITION_EFFECTS)
     side: Side = check_choice(keys["action"], f"{label}.action", SIDES)
     ratio = check_whole_quantity(keys["ratio_quantity"], f"{label}.ratio_quantity")
@@ -261,10 +263,11 @@ def _check_form(label: str, leg: Mapping[object, object]) -> bool:
 def check_distinct_targets(legs: Sequence[SpreadLeg]) -> None:
     """Refuse two legs whose own values name the same option, before any request.
 
-    Two contract legs name one option when their expiration dates are the same string,
-    their strikes are equal by value (``122.5`` and ``122.50``) and their types the same;
-    two id legs, when their ids are equal once lower-cased, as the by-id lookup reads them.
-    A value of a type the lookup refuses gets no key; the lookup refuses it.
+    Two contract legs name one option when their checked expiration dates are the same day
+    (``"2026-12-18"`` and ``datetime.date(2026, 12, 18)``), their strikes are equal by value
+    (``122.5`` and ``122.50``) and their types the same; two id legs, when their ids are equal
+    once lower-cased, as the by-id lookup reads them. An id of a type the lookup refuses gets
+    no key; the lookup refuses it.
 
     Args:
         legs: The checked legs, in order.
@@ -286,10 +289,7 @@ def _target_key(target: ContractTarget | IdTarget) -> tuple[object, ...] | None:
     if isinstance(target, IdTarget):
         option_id = cast("object", target.option_id)
         return ("id", option_id.lower()) if isinstance(option_id, str) else None
-    date = cast("object", target.expiration_date)
-    if not isinstance(date, str):
-        return None
-    return ("contract", date, target.strike, target.option_type)
+    return ("contract", target.expiration_date, target.strike, target.option_type)
 
 
 def repeated_option(first: int, second: int) -> ValueError:

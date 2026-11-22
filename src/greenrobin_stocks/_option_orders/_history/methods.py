@@ -4,6 +4,8 @@ Each method runs one routine. The two mixins hold the same methods with the same
 and nothing else, so the clients' member check finds no helper to clash with.
 """
 
+import datetime
+
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._option_orders._history.cancels import (
     cancel_one_option_order,
@@ -22,7 +24,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def get_all_option_orders(
-        self, *, account_number: str | None = None, start_date: str | None = None
+        self, *, account_number: str | None = None, start_date: str | datetime.date | None = None
     ) -> list[OptionOrder]:
         """Read the option order history, every page of it.
 
@@ -32,18 +34,22 @@ class SyncMethods(SyncCore):
 
         Args:
             account_number: Only this account's orders.
-            start_date: Only the orders updated at or after it, sent as given, such as
-                ``"2026-01-02"``; an empty one is refused.
+            start_date: Only the orders updated at or after it. A ``datetime`` with a time
+                zone is sent in UTC, written ``YYYY-MM-DDTHH:MM:SSZ``; a ``datetime.date``
+                means midnight UTC that day; a ``str`` is sent as given, surrounding
+                whitespace removed, such as ``"2026-01-02"``.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there are none.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` or ``start_date`` isn't a ``str``; nothing is
-                sent.
+            TypeError: ``account_number`` isn't a ``str``, or ``start_date`` is a
+                ``datetime`` without a time zone, whose moment depends on the zone it is read
+                in, or isn't a ``datetime``, ``datetime.date`` or ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date``
-                is empty; nothing is sent.
+                is an empty or blank string, or a ``datetime`` outside the years 1 to 9999 in
+                UTC; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status,
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or
@@ -193,7 +199,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def get_all_option_orders(
-        self, *, account_number: str | None = None, start_date: str | None = None
+        self, *, account_number: str | None = None, start_date: str | datetime.date | None = None
     ) -> list[OptionOrder]:
         """Read the option order history, every page of it.
 
@@ -203,18 +209,22 @@ class AsyncMethods(AsyncCore):
 
         Args:
             account_number: Only this account's orders.
-            start_date: Only the orders updated at or after it, sent as given, such as
-                ``"2026-01-02"``; an empty one is refused.
+            start_date: Only the orders updated at or after it. A ``datetime`` with a time
+                zone is sent in UTC, written ``YYYY-MM-DDTHH:MM:SSZ``; a ``datetime.date``
+                means midnight UTC that day; a ``str`` is sent as given, surrounding
+                whitespace removed, such as ``"2026-01-02"``.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there are none.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` or ``start_date`` isn't a ``str``; nothing is
-                sent.
+            TypeError: ``account_number`` isn't a ``str``, or ``start_date`` is a
+                ``datetime`` without a time zone, whose moment depends on the zone it is read
+                in, or isn't a ``datetime``, ``datetime.date`` or ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date``
-                is empty; nothing is sent.
+                is an empty or blank string, or a ``datetime`` outside the years 1 to 9999 in
+                UTC; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status,
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or

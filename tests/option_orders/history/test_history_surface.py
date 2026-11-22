@@ -1,6 +1,7 @@
 """The history surface: login guard, signatures, filters, exports, docstrings, records and leaks."""
 
 import dataclasses
+import datetime
 import inspect
 import logging
 import re
@@ -199,20 +200,34 @@ def test_an_account_number_that_isnt_a_string_is_refused_and_sends_nothing(
     assert http.calls == []
 
 
-def test_a_start_date_that_isnt_a_string_is_refused_and_sends_nothing(
+def test_a_start_date_of_a_refused_type_is_refused_and_sends_nothing(
     client: Client, http: HttpMock
 ):
-    with pytest.raises(TypeError, match=r"^start_date must be a string or None$"):
+    with pytest.raises(
+        TypeError,
+        match=r"^start_date must be a datetime with a time zone, a datetime\.date or a str, "
+        r"not int$",
+    ):
         client.get_all_option_orders(start_date=20260102)  # pyright: ignore[reportArgumentType]
 
     assert http.calls == []
 
 
-def test_an_empty_start_date_is_refused_and_sends_nothing(client: Client, http: HttpMock):
+@pytest.mark.parametrize("value", ["", "  "], ids=["empty", "blank"])
+def test_an_empty_or_blank_start_date_is_refused_and_sends_nothing(
+    client: Client, http: HttpMock, value: str
+):
+    with pytest.raises(ValueError, match=r"^start_date must not be empty or blank$"):
+        client.get_all_option_orders(start_date=value)
+
+    assert http.calls == []
+
+
+def test_a_naive_datetime_start_date_is_refused_and_sends_nothing(client: Client, http: HttpMock):
     with pytest.raises(
-        ValueError, match=r'^start_date must be a non-empty string, such as "2026-01-02"$'
+        TypeError, match=r"^start_date must be a datetime with a time zone, not a naive datetime; "
     ):
-        client.get_all_option_orders(start_date="")
+        client.get_all_option_orders(start_date=datetime.datetime(2026, 1, 2, 9, 30))  # noqa: DTZ001
 
     assert http.calls == []
 

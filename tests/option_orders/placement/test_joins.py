@@ -179,13 +179,13 @@ def test_an_unknown_option_id_raises_option_not_found_with_no_account_read_or_or
 
 @pytest.mark.parametrize("name", CONTRACT_METHODS)
 @pytest.mark.parametrize("value", ["2026-1-2", "2026-02-30", "tomorrow"])
-def test_a_refused_expiration_date_is_raised_by_the_lookup_before_any_request(
+def test_a_refused_expiration_date_is_raised_before_any_request(
     client: Client, http: HttpMock, name: str, value: str
 ):
     answer_lookup(http, name)
     answer_everything_after_the_lookup(http)
 
-    with pytest.raises(ValueError, match="expiration_date"):
+    with pytest.raises(ValueError, match=r"^expiration_date must be a calendar day written "):
         place(client, name, expiration_date=value)
 
     assert http.calls == []

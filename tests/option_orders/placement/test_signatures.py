@@ -6,6 +6,7 @@ mixins define exactly the table's ``order_*`` methods (the check is on
 placement's members, never on a client's whole list).
 """
 
+import datetime
 import inspect
 import typing
 from decimal import Decimal
@@ -79,10 +80,10 @@ SIGNATURES: dict[str, list[Row]] = {
 
 NUMBER = Decimal | str | int
 NUMBER_PARAMETERS = {"quantity", "price", "limit_price", "stop_price", "strike"}
+DAY = str | datetime.date
 STR_PARAMETERS = {
     "symbol",
     "option_id",
-    "expiration_date",
     "position_effect",
     "credit_or_debit",
     "option_type",
@@ -121,6 +122,8 @@ def test_each_methods_annotations_are_the_contracts_types(cls: type, name: str):
     for parameter, hint in hints.items():
         if parameter in NUMBER_PARAMETERS:
             assert hint == NUMBER, parameter
+        elif parameter == "expiration_date":
+            assert hint == DAY, parameter
         else:
             assert parameter in STR_PARAMETERS, parameter
             assert hint is str, parameter

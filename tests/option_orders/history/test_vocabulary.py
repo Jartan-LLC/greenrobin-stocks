@@ -102,13 +102,13 @@ def test_the_list_reads_every_page_with_the_exact_query(
             id="account-not-str",
         ),
         pytest.param(
-            {"start_date": 5}, TypeError, "start_date must be a string or None", id="date-not-str"
+            {"start_date": 5},
+            TypeError,
+            "start_date must be a datetime with a time zone, a datetime.date or a str, not int",
+            id="date-not-str",
         ),
         pytest.param(
-            {"start_date": ""},
-            ValueError,
-            'start_date must be a non-empty string, such as "2026-01-02"',
-            id="empty-date",
+            {"start_date": ""}, ValueError, "start_date must not be empty or blank", id="empty-date"
         ),
     ],
 )

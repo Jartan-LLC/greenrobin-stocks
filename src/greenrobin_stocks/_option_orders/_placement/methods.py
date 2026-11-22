@@ -7,6 +7,7 @@ A method and its ``_by_id`` twin differ only in how they name the option.
 The two mixins hold the same methods with the same docstrings, and nothing else.
 """
 
+import datetime
 from decimal import Decimal
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
@@ -32,7 +33,7 @@ class SyncMethods(SyncCore):
         credit_or_debit: str,
         price: Decimal | str | int,
         *,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
@@ -41,10 +42,15 @@ class SyncMethods(SyncCore):
         """Buy one option, named by its contract, with a limit order.
 
         The option is the one the option lookup finds for ``symbol``, ``expiration_date``,
-        ``strike`` and ``option_type``; the lookup checks the symbol and the date before its first
+        ``strike`` and ``option_type``; the lookup checks the symbol before its first
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        ``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string naming a day
+        that exists, and is sent as ``YYYY-MM-DD``; a string in another form raises ``ValueError``.
+        A ``datetime`` raises ``TypeError``: the day it falls on depends on its time zone, so pass
+        its ``.date()`` or a string.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
         lookup finds its option on the chains the index's record lists. A contract two of an index's
@@ -86,7 +92,8 @@ class SyncMethods(SyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"debit"`` for a buy.
             price: The limit price per share of the option.
-            expiration_date: The option's expiration date, ``YYYY-MM-DD``.
+            expiration_date: The option's expiration date, a ``datetime.date`` or a
+                ``"YYYY-MM-DD"`` string.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
@@ -98,7 +105,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
-                choice or ``account_number`` isn't a ``str``; nothing is sent.
+                choice or ``account_number`` isn't a ``str``, or ``expiration_date`` is a
+                ``datetime`` or neither a ``datetime.date`` nor a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -147,7 +155,7 @@ class SyncMethods(SyncCore):
         credit_or_debit: str,
         price: Decimal | str | int,
         *,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
@@ -156,10 +164,15 @@ class SyncMethods(SyncCore):
         """Sell one option, named by its contract, with a limit order.
 
         The option is the one the option lookup finds for ``symbol``, ``expiration_date``,
-        ``strike`` and ``option_type``; the lookup checks the symbol and the date before its first
+        ``strike`` and ``option_type``; the lookup checks the symbol before its first
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        ``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string naming a day
+        that exists, and is sent as ``YYYY-MM-DD``; a string in another form raises ``ValueError``.
+        A ``datetime`` raises ``TypeError``: the day it falls on depends on its time zone, so pass
+        its ``.date()`` or a string.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
         lookup finds its option on the chains the index's record lists. A contract two of an index's
@@ -201,7 +214,8 @@ class SyncMethods(SyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"credit"`` for a sell.
             price: The limit price per share of the option.
-            expiration_date: The option's expiration date, ``YYYY-MM-DD``.
+            expiration_date: The option's expiration date, a ``datetime.date`` or a
+                ``"YYYY-MM-DD"`` string.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
@@ -213,7 +227,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
-                choice or ``account_number`` isn't a ``str``; nothing is sent.
+                choice or ``account_number`` isn't a ``str``, or ``expiration_date`` is a
+                ``datetime`` or neither a ``datetime.date`` nor a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -263,7 +278,7 @@ class SyncMethods(SyncCore):
         limit_price: Decimal | str | int,
         stop_price: Decimal | str | int,
         *,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
@@ -272,10 +287,15 @@ class SyncMethods(SyncCore):
         """Buy one option, named by its contract, with a stop-limit order.
 
         The option is the one the option lookup finds for ``symbol``, ``expiration_date``,
-        ``strike`` and ``option_type``; the lookup checks the symbol and the date before its first
+        ``strike`` and ``option_type``; the lookup checks the symbol before its first
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        ``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string naming a day
+        that exists, and is sent as ``YYYY-MM-DD``; a string in another form raises ``ValueError``.
+        A ``datetime`` raises ``TypeError``: the day it falls on depends on its time zone, so pass
+        its ``.date()`` or a string.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
         lookup finds its option on the chains the index's record lists. A contract two of an index's
@@ -320,7 +340,8 @@ class SyncMethods(SyncCore):
             credit_or_debit: ``"debit"`` for a buy.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
-            expiration_date: The option's expiration date, ``YYYY-MM-DD``.
+            expiration_date: The option's expiration date, a ``datetime.date`` or a
+                ``"YYYY-MM-DD"`` string.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
@@ -332,7 +353,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
-                choice or ``account_number`` isn't a ``str``; nothing is sent.
+                choice or ``account_number`` isn't a ``str``, or ``expiration_date`` is a
+                ``datetime`` or neither a ``datetime.date`` nor a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -383,7 +405,7 @@ class SyncMethods(SyncCore):
         limit_price: Decimal | str | int,
         stop_price: Decimal | str | int,
         *,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
@@ -392,10 +414,15 @@ class SyncMethods(SyncCore):
         """Sell one option, named by its contract, with a stop-limit order.
 
         The option is the one the option lookup finds for ``symbol``, ``expiration_date``,
-        ``strike`` and ``option_type``; the lookup checks the symbol and the date before its first
+        ``strike`` and ``option_type``; the lookup checks the symbol before its first
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        ``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string naming a day
+        that exists, and is sent as ``YYYY-MM-DD``; a string in another form raises ``ValueError``.
+        A ``datetime`` raises ``TypeError``: the day it falls on depends on its time zone, so pass
+        its ``.date()`` or a string.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
         lookup finds its option on the chains the index's record lists. A contract two of an index's
@@ -440,7 +467,8 @@ class SyncMethods(SyncCore):
             credit_or_debit: ``"credit"`` for a sell.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
-            expiration_date: The option's expiration date, ``YYYY-MM-DD``.
+            expiration_date: The option's expiration date, a ``datetime.date`` or a
+                ``"YYYY-MM-DD"`` string.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
@@ -452,7 +480,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
-                choice or ``account_number`` isn't a ``str``; nothing is sent.
+                choice or ``account_number`` isn't a ``str``, or ``expiration_date`` is a
+                ``datetime`` or neither a ``datetime.date`` nor a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -501,7 +530,7 @@ class SyncMethods(SyncCore):
         position_effect: str,
         credit_or_debit: str,
         *,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
@@ -510,10 +539,15 @@ class SyncMethods(SyncCore):
         """Buy one option, named by its contract, at the market price, with a market order.
 
         The option is the one the option lookup finds for ``symbol``, ``expiration_date``,
-        ``strike`` and ``option_type``; the lookup checks the symbol and the date before its first
+        ``strike`` and ``option_type``; the lookup checks the symbol before its first
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        ``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string naming a day
+        that exists, and is sent as ``YYYY-MM-DD``; a string in another form raises ``ValueError``.
+        A ``datetime`` raises ``TypeError``: the day it falls on depends on its time zone, so pass
+        its ``.date()`` or a string.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
         lookup finds its option on the chains the index's record lists. A contract two of an index's
@@ -547,7 +581,8 @@ class SyncMethods(SyncCore):
             quantity: The number of contracts, a positive whole number.
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"debit"`` for a buy.
-            expiration_date: The option's expiration date, ``YYYY-MM-DD``.
+            expiration_date: The option's expiration date, a ``datetime.date`` or a
+                ``"YYYY-MM-DD"`` string.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
@@ -559,7 +594,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
-                choice or ``account_number`` isn't a ``str``; nothing is sent.
+                choice or ``account_number`` isn't a ``str``, or ``expiration_date`` is a
+                ``datetime`` or neither a ``datetime.date`` nor a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
@@ -605,7 +641,7 @@ class SyncMethods(SyncCore):
         position_effect: str,
         credit_or_debit: str,
         *,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
@@ -614,10 +650,15 @@ class SyncMethods(SyncCore):
         """Sell one option, named by its contract, at the market price, with a market order.
 
         The option is the one the option lookup finds for ``symbol``, ``expiration_date``,
-        ``strike`` and ``option_type``; the lookup checks the symbol and the date before its first
+        ``strike`` and ``option_type``; the lookup checks the symbol before its first
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        ``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string naming a day
+        that exists, and is sent as ``YYYY-MM-DD``; a string in another form raises ``ValueError``.
+        A ``datetime`` raises ``TypeError``: the day it falls on depends on its time zone, so pass
+        its ``.date()`` or a string.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
         lookup finds its option on the chains the index's record lists. A contract two of an index's
@@ -651,7 +692,8 @@ class SyncMethods(SyncCore):
             quantity: The number of contracts, a positive whole number.
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"credit"`` for a sell.
-            expiration_date: The option's expiration date, ``YYYY-MM-DD``.
+            expiration_date: The option's expiration date, a ``datetime.date`` or a
+                ``"YYYY-MM-DD"`` string.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
@@ -663,7 +705,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
-                choice or ``account_number`` isn't a ``str``; nothing is sent.
+                choice or ``account_number`` isn't a ``str``, or ``expiration_date`` is a
+                ``datetime`` or neither a ``datetime.date`` nor a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
@@ -1312,7 +1355,7 @@ class AsyncMethods(AsyncCore):
         credit_or_debit: str,
         price: Decimal | str | int,
         *,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
@@ -1321,10 +1364,15 @@ class AsyncMethods(AsyncCore):
         """Buy one option, named by its contract, with a limit order.
 
         The option is the one the option lookup finds for ``symbol``, ``expiration_date``,
-        ``strike`` and ``option_type``; the lookup checks the symbol and the date before its first
+        ``strike`` and ``option_type``; the lookup checks the symbol before its first
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        ``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string naming a day
+        that exists, and is sent as ``YYYY-MM-DD``; a string in another form raises ``ValueError``.
+        A ``datetime`` raises ``TypeError``: the day it falls on depends on its time zone, so pass
+        its ``.date()`` or a string.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
         lookup finds its option on the chains the index's record lists. A contract two of an index's
@@ -1366,7 +1414,8 @@ class AsyncMethods(AsyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"debit"`` for a buy.
             price: The limit price per share of the option.
-            expiration_date: The option's expiration date, ``YYYY-MM-DD``.
+            expiration_date: The option's expiration date, a ``datetime.date`` or a
+                ``"YYYY-MM-DD"`` string.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
@@ -1378,7 +1427,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
-                choice or ``account_number`` isn't a ``str``; nothing is sent.
+                choice or ``account_number`` isn't a ``str``, or ``expiration_date`` is a
+                ``datetime`` or neither a ``datetime.date`` nor a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -1427,7 +1477,7 @@ class AsyncMethods(AsyncCore):
         credit_or_debit: str,
         price: Decimal | str | int,
         *,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
@@ -1436,10 +1486,15 @@ class AsyncMethods(AsyncCore):
         """Sell one option, named by its contract, with a limit order.
 
         The option is the one the option lookup finds for ``symbol``, ``expiration_date``,
-        ``strike`` and ``option_type``; the lookup checks the symbol and the date before its first
+        ``strike`` and ``option_type``; the lookup checks the symbol before its first
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        ``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string naming a day
+        that exists, and is sent as ``YYYY-MM-DD``; a string in another form raises ``ValueError``.
+        A ``datetime`` raises ``TypeError``: the day it falls on depends on its time zone, so pass
+        its ``.date()`` or a string.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
         lookup finds its option on the chains the index's record lists. A contract two of an index's
@@ -1481,7 +1536,8 @@ class AsyncMethods(AsyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"credit"`` for a sell.
             price: The limit price per share of the option.
-            expiration_date: The option's expiration date, ``YYYY-MM-DD``.
+            expiration_date: The option's expiration date, a ``datetime.date`` or a
+                ``"YYYY-MM-DD"`` string.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
@@ -1493,7 +1549,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
-                choice or ``account_number`` isn't a ``str``; nothing is sent.
+                choice or ``account_number`` isn't a ``str``, or ``expiration_date`` is a
+                ``datetime`` or neither a ``datetime.date`` nor a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -1543,7 +1600,7 @@ class AsyncMethods(AsyncCore):
         limit_price: Decimal | str | int,
         stop_price: Decimal | str | int,
         *,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
@@ -1552,10 +1609,15 @@ class AsyncMethods(AsyncCore):
         """Buy one option, named by its contract, with a stop-limit order.
 
         The option is the one the option lookup finds for ``symbol``, ``expiration_date``,
-        ``strike`` and ``option_type``; the lookup checks the symbol and the date before its first
+        ``strike`` and ``option_type``; the lookup checks the symbol before its first
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        ``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string naming a day
+        that exists, and is sent as ``YYYY-MM-DD``; a string in another form raises ``ValueError``.
+        A ``datetime`` raises ``TypeError``: the day it falls on depends on its time zone, so pass
+        its ``.date()`` or a string.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
         lookup finds its option on the chains the index's record lists. A contract two of an index's
@@ -1600,7 +1662,8 @@ class AsyncMethods(AsyncCore):
             credit_or_debit: ``"debit"`` for a buy.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
-            expiration_date: The option's expiration date, ``YYYY-MM-DD``.
+            expiration_date: The option's expiration date, a ``datetime.date`` or a
+                ``"YYYY-MM-DD"`` string.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
@@ -1612,7 +1675,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
-                choice or ``account_number`` isn't a ``str``; nothing is sent.
+                choice or ``account_number`` isn't a ``str``, or ``expiration_date`` is a
+                ``datetime`` or neither a ``datetime.date`` nor a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -1663,7 +1727,7 @@ class AsyncMethods(AsyncCore):
         limit_price: Decimal | str | int,
         stop_price: Decimal | str | int,
         *,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
@@ -1672,10 +1736,15 @@ class AsyncMethods(AsyncCore):
         """Sell one option, named by its contract, with a stop-limit order.
 
         The option is the one the option lookup finds for ``symbol``, ``expiration_date``,
-        ``strike`` and ``option_type``; the lookup checks the symbol and the date before its first
+        ``strike`` and ``option_type``; the lookup checks the symbol before its first
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        ``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string naming a day
+        that exists, and is sent as ``YYYY-MM-DD``; a string in another form raises ``ValueError``.
+        A ``datetime`` raises ``TypeError``: the day it falls on depends on its time zone, so pass
+        its ``.date()`` or a string.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
         lookup finds its option on the chains the index's record lists. A contract two of an index's
@@ -1720,7 +1789,8 @@ class AsyncMethods(AsyncCore):
             credit_or_debit: ``"credit"`` for a sell.
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
-            expiration_date: The option's expiration date, ``YYYY-MM-DD``.
+            expiration_date: The option's expiration date, a ``datetime.date`` or a
+                ``"YYYY-MM-DD"`` string.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
@@ -1732,7 +1802,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
-                choice or ``account_number`` isn't a ``str``; nothing is sent.
+                choice or ``account_number`` isn't a ``str``, or ``expiration_date`` is a
+                ``datetime`` or neither a ``datetime.date`` nor a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent; a
                 price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -1781,7 +1852,7 @@ class AsyncMethods(AsyncCore):
         position_effect: str,
         credit_or_debit: str,
         *,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
@@ -1790,10 +1861,15 @@ class AsyncMethods(AsyncCore):
         """Buy one option, named by its contract, at the market price, with a market order.
 
         The option is the one the option lookup finds for ``symbol``, ``expiration_date``,
-        ``strike`` and ``option_type``; the lookup checks the symbol and the date before its first
+        ``strike`` and ``option_type``; the lookup checks the symbol before its first
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        ``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string naming a day
+        that exists, and is sent as ``YYYY-MM-DD``; a string in another form raises ``ValueError``.
+        A ``datetime`` raises ``TypeError``: the day it falls on depends on its time zone, so pass
+        its ``.date()`` or a string.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
         lookup finds its option on the chains the index's record lists. A contract two of an index's
@@ -1827,7 +1903,8 @@ class AsyncMethods(AsyncCore):
             quantity: The number of contracts, a positive whole number.
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"debit"`` for a buy.
-            expiration_date: The option's expiration date, ``YYYY-MM-DD``.
+            expiration_date: The option's expiration date, a ``datetime.date`` or a
+                ``"YYYY-MM-DD"`` string.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
@@ -1839,7 +1916,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
-                choice or ``account_number`` isn't a ``str``; nothing is sent.
+                choice or ``account_number`` isn't a ``str``, or ``expiration_date`` is a
+                ``datetime`` or neither a ``datetime.date`` nor a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
@@ -1885,7 +1963,7 @@ class AsyncMethods(AsyncCore):
         position_effect: str,
         credit_or_debit: str,
         *,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
@@ -1894,10 +1972,15 @@ class AsyncMethods(AsyncCore):
         """Sell one option, named by its contract, at the market price, with a market order.
 
         The option is the one the option lookup finds for ``symbol``, ``expiration_date``,
-        ``strike`` and ``option_type``; the lookup checks the symbol and the date before its first
+        ``strike`` and ``option_type``; the lookup checks the symbol before its first
         request. When no option matches, or several do, or the symbol has no tradable chain or is
         unknown, the lookup's error is raised (``OptionNotFoundError``, ``AmbiguousOptionError``,
         ``NoTradableChainError``, ``UnknownSymbolError``) and no order is sent.
+
+        ``expiration_date`` is a ``datetime.date`` or a ``"YYYY-MM-DD"`` string naming a day
+        that exists, and is sent as ``YYYY-MM-DD``; a string in another form raises ``ValueError``.
+        A ``datetime`` raises ``TypeError``: the day it falls on depends on its time zone, so pass
+        its ``.date()`` or a string.
 
         The indexes SPX, NDX, VIX, RUT and XSP are taken too: ``symbol`` may be one of them, and the
         lookup finds its option on the chains the index's record lists. A contract two of an index's
@@ -1931,7 +2014,8 @@ class AsyncMethods(AsyncCore):
             quantity: The number of contracts, a positive whole number.
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"credit"`` for a sell.
-            expiration_date: The option's expiration date, ``YYYY-MM-DD``.
+            expiration_date: The option's expiration date, a ``datetime.date`` or a
+                ``"YYYY-MM-DD"`` string.
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
@@ -1943,7 +2027,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
-                choice or ``account_number`` isn't a ``str``; nothing is sent.
+                choice or ``account_number`` isn't a ``str``, or ``expiration_date`` is a
+                ``datetime`` or neither a ``datetime.date`` nor a ``str``; nothing is sent.
             ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.

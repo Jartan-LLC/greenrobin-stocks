@@ -21,6 +21,7 @@ from typing import Final, Literal, TypeVar
 
 from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
+from greenrobin_stocks._models.time_input import check_day, day_text
 from greenrobin_stocks._option_orders._placement.ticks import places
 
 Side = Literal["buy", "sell"]
@@ -149,11 +150,11 @@ def check_direction_for_side(direction: str, side: Side, name: str) -> None:
 
 @dataclass(frozen=True, slots=True)
 class ContractTarget:
-    """An option named by its contract: the strike and type checked, the rest as given.
+    """An option named by its contract: the date, strike and type checked, the symbol as given.
 
     Attributes:
         symbol: The symbol, as given; the lookup checks it.
-        expiration_date: The expiration date, as given; the lookup checks it.
+        expiration_date: The checked expiration date, written ``YYYY-MM-DD``.
         strike: The checked strike.
         option_type: The checked option type, ``"call"`` or ``"put"``.
     """
@@ -231,7 +232,7 @@ class RawContract:
     """
 
     symbol: str
-    expiration_date: str
+    expiration_date: object
     strike: object
     option_type: object
 
@@ -268,10 +269,10 @@ def single_leg_order(
 
     The checks run in this order, raising at the first failure: the prices given against
     ``kind``, ``quantity``, ``position_effect``, ``credit_or_debit`` and its side rule, each
-    price, ``strike`` and ``option_type`` (by contract), ``account_number`` when given,
-    ``time_in_force``, and that a market order's ``time_in_force`` isn't ``"gtc"``. ``symbol``,
-    ``expiration_date`` and ``option_id`` are left to the lookup, which checks them before its
-    first request.
+    price, ``expiration_date``, ``strike`` and ``option_type`` (by contract), ``account_number``
+    when given, ``time_in_force``, and that a market order's ``time_in_force`` isn't ``"gtc"``.
+    ``symbol`` and ``option_id`` are left to the lookup, which checks them before its first
+    request.
 
     Args:
         side: The leg's side, from the method.
@@ -284,7 +285,8 @@ def single_leg_order(
 
     Raises:
         TypeError: A number of a type the numeric-input rule refuses, a choice that isn't a
-            ``str``, or an ``account_number`` that isn't one.
+            ``str``, an ``account_number`` that isn't one, or an ``expiration_date`` that is a
+            ``datetime`` or neither a ``datetime.date`` nor a ``str``.
         ValueError: A value its rule refuses, prices not matching ``kind``, or ``"gtc"`` on a
             market order.
     """
@@ -331,6 +333,7 @@ def _checked_price(price: tuple[str, object] | None) -> CallerPrice | None:
 
 
 def _checked_contract(contract: RawContract) -> ContractTarget:
+    day = check_day(contract.expiration_date, "expiration_date")
     strike = check_number(contract.strike, "strike")
     option_type = check_choice(contract.option_type, "option_type", OPTION_TYPES)
-    return ContractTarget(contract.symbol, contract.expiration_date, strike, option_type)
+    return ContractTarget(contract.symbol, day_text(day), strike, option_type)
