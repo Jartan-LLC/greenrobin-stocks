@@ -4,6 +4,7 @@ Each stage runs through the harness client's ``_run``, so on the ``AsyncClient``
 awaiting driver runs it.
 """
 
+import dataclasses
 from decimal import Decimal
 from typing import Any
 
@@ -173,6 +174,16 @@ def test_place_order_prepares_then_sends(client: Client, http: HttpMock, harness
     assert order.raw == order_answer()
     assert requests(http) == PLACEMENT_REQUESTS
     assert posted(http) == limit_buy_body(harness_run)
+
+
+def test_a_kind_with_no_quoted_body_is_refused_before_any_post(client: Client, http: HttpMock):
+    unknown = dataclasses.replace(limit_buy(), kind="unknown")  # pyright: ignore[reportArgumentType]
+    answer_placement(http)
+
+    with pytest.raises(ValueError, match=r"^no quoted order body is built for a 'unknown' order$"):
+        client._run(place_order(client._state, unknown, None))
+
+    assert posts(http) == []
 
 
 def test_a_spec_built_directly_for_a_total_prepares_the_matching_market_sells_body(

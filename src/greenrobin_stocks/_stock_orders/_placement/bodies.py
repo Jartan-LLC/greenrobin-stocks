@@ -184,7 +184,10 @@ def _kind_fields(spec: OrderSpec, ask: Decimal, tick: Decimal | None) -> dict[st
         if spec.side == "buy":
             fields["price"] = stop
         return fields
-    return {"type": "limit", "trigger": "stop", "price": limit, "stop_price": stop}
+    if spec.kind == "stop_limit":
+        return {"type": "limit", "trigger": "stop", "price": limit, "stop_price": stop}
+    msg = f"no quoted order body is built for a {spec.kind!r} order"
+    raise ValueError(msg)
 
 
 def _trailing_fields(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:
