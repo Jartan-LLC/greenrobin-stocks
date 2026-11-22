@@ -180,10 +180,14 @@ def read_futures_quote_by_id(state: ClientState, contract_id: object) -> Routine
 def read_futures_quote(state: ClientState, contract: FuturesContract) -> Routine[FuturesQuote]:
     """Read the quote of ``contract``, by its id, in one request.
 
+    The check for a missing id narrows ``contract.id`` to ``str``. No public call reaches
+    it: ``read_futures_quote_by_symbol`` passes a contract from ``_contract``, which has
+    already raised ``UnknownContractError`` for one with no id.
+
     Raises:
         UnknownContractError: As ``read_futures_quote_by_id`` raises it.
-        UnexpectedResponseError: ``contract``, read from Robinhood, has no id, sending
-            nothing; also as ``read_futures_quote_by_id`` raises it.
+        UnexpectedResponseError: ``contract`` has no id, sending nothing; also as
+            ``read_futures_quote_by_id`` raises it.
     """
     if contract.id is None:
         raise UnexpectedResponseError(

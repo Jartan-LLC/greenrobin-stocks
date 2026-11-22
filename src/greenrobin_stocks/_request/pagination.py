@@ -28,7 +28,8 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
     first page is ``url`` with ``params`` merged into its query, so a link to ``url`` alone
     is a different page. In cursor mode no link is followed: each later request goes to
     ``url`` again, with ``params`` and ``cursor_param`` set to the previous page's ``next``,
-    and a ``next`` equal to the cursor just sent is refused.
+    and a ``next`` equal to the cursor just sent is refused. A cursor that repeats one sent
+    before the last is not detected.
 
     Args:
         state: The client's state.
