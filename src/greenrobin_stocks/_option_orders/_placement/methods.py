@@ -36,7 +36,7 @@ class SyncMethods(SyncCore):
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Buy one option, named by its contract, with a limit order.
 
@@ -87,7 +87,7 @@ class SyncMethods(SyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -148,7 +148,7 @@ class SyncMethods(SyncCore):
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Sell one option, named by its contract, with a limit order.
 
@@ -199,7 +199,7 @@ class SyncMethods(SyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -261,7 +261,7 @@ class SyncMethods(SyncCore):
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Buy one option, named by its contract, with a stop-limit order.
 
@@ -314,7 +314,7 @@ class SyncMethods(SyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -377,7 +377,7 @@ class SyncMethods(SyncCore):
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Sell one option, named by its contract, with a stop-limit order.
 
@@ -430,7 +430,7 @@ class SyncMethods(SyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -699,7 +699,7 @@ class SyncMethods(SyncCore):
         price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Buy one option, named by its option id, with a limit order.
 
@@ -743,7 +743,7 @@ class SyncMethods(SyncCore):
             credit_or_debit: ``"debit"`` for a buy.
             price: The limit price per share of the option.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -798,7 +798,7 @@ class SyncMethods(SyncCore):
         price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Sell one option, named by its option id, with a limit order.
 
@@ -842,7 +842,7 @@ class SyncMethods(SyncCore):
             credit_or_debit: ``"credit"`` for a sell.
             price: The limit price per share of the option.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -898,7 +898,7 @@ class SyncMethods(SyncCore):
         stop_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Buy one option, named by its option id, with a stop-limit order.
 
@@ -944,7 +944,7 @@ class SyncMethods(SyncCore):
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -1001,7 +1001,7 @@ class SyncMethods(SyncCore):
         stop_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Sell one option, named by its option id, with a stop-limit order.
 
@@ -1047,7 +1047,7 @@ class SyncMethods(SyncCore):
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -1292,7 +1292,7 @@ class AsyncMethods(AsyncCore):
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Buy one option, named by its contract, with a limit order.
 
@@ -1343,7 +1343,7 @@ class AsyncMethods(AsyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -1404,7 +1404,7 @@ class AsyncMethods(AsyncCore):
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Sell one option, named by its contract, with a limit order.
 
@@ -1455,7 +1455,7 @@ class AsyncMethods(AsyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -1517,7 +1517,7 @@ class AsyncMethods(AsyncCore):
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Buy one option, named by its contract, with a stop-limit order.
 
@@ -1570,7 +1570,7 @@ class AsyncMethods(AsyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -1633,7 +1633,7 @@ class AsyncMethods(AsyncCore):
         strike: Decimal | str | int,
         option_type: str,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Sell one option, named by its contract, with a stop-limit order.
 
@@ -1686,7 +1686,7 @@ class AsyncMethods(AsyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -1955,7 +1955,7 @@ class AsyncMethods(AsyncCore):
         price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Buy one option, named by its option id, with a limit order.
 
@@ -1999,7 +1999,7 @@ class AsyncMethods(AsyncCore):
             credit_or_debit: ``"debit"`` for a buy.
             price: The limit price per share of the option.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -2054,7 +2054,7 @@ class AsyncMethods(AsyncCore):
         price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Sell one option, named by its option id, with a limit order.
 
@@ -2098,7 +2098,7 @@ class AsyncMethods(AsyncCore):
             credit_or_debit: ``"credit"`` for a sell.
             price: The limit price per share of the option.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -2154,7 +2154,7 @@ class AsyncMethods(AsyncCore):
         stop_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Buy one option, named by its option id, with a stop-limit order.
 
@@ -2200,7 +2200,7 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -2257,7 +2257,7 @@ class AsyncMethods(AsyncCore):
         stop_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Sell one option, named by its option id, with a stop-limit order.
 
@@ -2303,7 +2303,7 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price per share of the option, once triggered.
             stop_price: The price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.

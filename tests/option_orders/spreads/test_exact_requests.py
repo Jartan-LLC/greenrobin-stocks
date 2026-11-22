@@ -136,7 +136,17 @@ def test_a_ratio_quantity_of_two_is_sent_as_the_json_integer_two(client: Client,
     assert body == expected_body(ratios=(1, 2))
 
 
-@pytest.mark.parametrize("time_in_force", ["gfd", "ioc", "opg"])
+@pytest.mark.parametrize("method", METHODS, ids=lambda m: m[0])
+def test_no_time_in_force_sends_good_for_day(client: Client, http: HttpMock, method: Call):
+    name, args, keywords = method
+    answer_spread(http)
+
+    getattr(client, name)(*args, spread=contract_legs(), **keywords)
+
+    assert requests(http)[-1][3]["time_in_force"] == "gfd"
+
+
+@pytest.mark.parametrize("time_in_force", ["gtc", "gfd", "ioc", "opg"])
 def test_a_time_in_force_is_sent_as_given(client: Client, http: HttpMock, time_in_force: str):
     answer_spread(http)
 

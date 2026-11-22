@@ -27,7 +27,7 @@ class SyncMethods(SyncCore):
         *,
         spread: Iterable[Mapping[str, object]],
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Place a limit order on a spread: two or more option legs at one net price.
 
@@ -66,7 +66,7 @@ class SyncMethods(SyncCore):
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
             account_number: The account to place the order in; ``None`` for the default.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -128,7 +128,7 @@ class SyncMethods(SyncCore):
         *,
         spread: Iterable[Mapping[str, object]],
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Place a credit spread: ``order_option_spread`` with ``direction`` ``"credit"``.
 
@@ -168,7 +168,7 @@ class SyncMethods(SyncCore):
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
             account_number: The account to place the order in; ``None`` for the default.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -230,7 +230,7 @@ class SyncMethods(SyncCore):
         *,
         spread: Iterable[Mapping[str, object]],
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Place a debit spread: ``order_option_spread`` with ``direction`` ``"debit"``.
 
@@ -270,7 +270,7 @@ class SyncMethods(SyncCore):
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
             account_number: The account to place the order in; ``None`` for the default.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -337,7 +337,7 @@ class AsyncMethods(AsyncCore):
         *,
         spread: Iterable[Mapping[str, object]],
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Place a limit order on a spread: two or more option legs at one net price.
 
@@ -376,7 +376,7 @@ class AsyncMethods(AsyncCore):
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
             account_number: The account to place the order in; ``None`` for the default.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -438,7 +438,7 @@ class AsyncMethods(AsyncCore):
         *,
         spread: Iterable[Mapping[str, object]],
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Place a credit spread: ``order_option_spread`` with ``direction`` ``"credit"``.
 
@@ -478,7 +478,7 @@ class AsyncMethods(AsyncCore):
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
             account_number: The account to place the order in; ``None`` for the default.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -540,7 +540,7 @@ class AsyncMethods(AsyncCore):
         *,
         spread: Iterable[Mapping[str, object]],
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> OptionOrder:
         """Place a debit spread: ``order_option_spread`` with ``direction`` ``"debit"``.
 
@@ -580,7 +580,7 @@ class AsyncMethods(AsyncCore):
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
             account_number: The account to place the order in; ``None`` for the default.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.

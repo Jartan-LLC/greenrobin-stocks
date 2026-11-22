@@ -47,8 +47,9 @@ EVERY_METHOD = [
     "RequestFailedError:",
     "UnreadableFieldError:",
     "TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type",
+    'time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.',
 ]
-# The rules stated in the Returns and Raises sections, which the page renders differently.
+# The rules stated in the Args, Returns and Raises sections, which the page renders differently.
 SECTION_RULES = EVERY_METHOD[8:]
 PRICE_RULES = [
     "Each price must be a positive whole number of cents and a multiple of the option's tick: of "

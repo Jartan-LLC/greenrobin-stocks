@@ -278,7 +278,7 @@ def expected_body(
     *,
     direction: str = "debit",
     account: str = ACCOUNT_URLS[0],
-    time_in_force: str = "gtc",
+    time_in_force: str = "gfd",
     price: str = "0.35",
     ratios: tuple[int, int] = (1, 1),
 ) -> dict[str, Any]:

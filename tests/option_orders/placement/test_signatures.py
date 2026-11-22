@@ -51,15 +51,15 @@ def tail(time_in_force: str) -> list[Row]:
 
 
 CHOICES = ("quantity", "position_effect", "credit_or_debit")
-LIMIT = [*leading("symbol", *CHOICES, "price"), *contract(), *tail("gtc")]
+LIMIT = [*leading("symbol", *CHOICES, "price"), *contract(), *tail("gfd")]
 STOP_LIMIT = [
     *leading("symbol", *CHOICES, "limit_price", "stop_price"),
     *contract(),
-    *tail("gtc"),
+    *tail("gfd"),
 ]
 MARKET = [*leading("symbol", *CHOICES), *contract(), *tail("gfd")]
-LIMIT_BY_ID = [*leading("option_id", *CHOICES, "price"), *tail("gtc")]
-STOP_LIMIT_BY_ID = [*leading("option_id", *CHOICES, "limit_price", "stop_price"), *tail("gtc")]
+LIMIT_BY_ID = [*leading("option_id", *CHOICES, "price"), *tail("gfd")]
+STOP_LIMIT_BY_ID = [*leading("option_id", *CHOICES, "limit_price", "stop_price"), *tail("gfd")]
 MARKET_BY_ID = [*leading("option_id", *CHOICES), *tail("gfd")]
 
 SIGNATURES: dict[str, list[Row]] = {

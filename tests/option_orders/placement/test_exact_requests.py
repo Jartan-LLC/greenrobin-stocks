@@ -48,7 +48,7 @@ def body(side: str, position_effect: str, direction: str, **fields: str) -> dict
     return {
         "account": ACCOUNT_URLS[0],
         "direction": direction,
-        "time_in_force": "gtc",
+        "time_in_force": "gfd",
         "legs": [
             {
                 "position_effect": position_effect,
@@ -66,7 +66,7 @@ def body(side: str, position_effect: str, direction: str, **fields: str) -> dict
     }
 
 
-MARKET = {"type": "market", "time_in_force": "gfd", "quantity": "1"}
+MARKET = {"type": "market", "quantity": "1"}
 MARKET_SELL = body("sell", "close", "credit", **MARKET)
 MARKET_BUY = body("buy", "open", "debit", **MARKET)
 
@@ -182,7 +182,16 @@ def test_two_calls_bodies_differ_only_in_ref_id(client: Client, http: HttpMock, 
     assert {**first, "ref_id": None} == {**second, "ref_id": None}
 
 
-# time_in_force sent as given
+# time_in_force: good-for-day by default, else sent as given
+
+
+@pytest.mark.parametrize("name", METHODS)
+def test_no_time_in_force_sends_good_for_day(client: Client, http: HttpMock, name: str):
+    answer_placement(http, name)
+
+    call(client, name)
+
+    assert requests(http)[-1][3]["time_in_force"] == "gfd"
 
 
 @pytest.mark.parametrize(
@@ -192,9 +201,9 @@ def test_two_calls_bodies_differ_only_in_ref_id(client: Client, http: HttpMock, 
             (name, tif)
             for name in METHODS
             if name not in MARKET_METHODS
-            for tif in ("gfd", "ioc", "opg")
+            for tif in ("gtc", "gfd", "ioc", "opg")
         ],
-        *[(name, tif) for name in MARKET_METHODS for tif in ("gtc", "ioc", "opg")],
+        *[(name, tif) for name in MARKET_METHODS for tif in ("gfd", "ioc", "opg")],
     ],
 )
 def test_time_in_force_is_sent_as_given(

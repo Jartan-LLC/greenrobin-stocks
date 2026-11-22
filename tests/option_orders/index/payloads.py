@@ -376,7 +376,7 @@ def single_leg_body(  # noqa: PLR0913 -- one argument per body field a case vari
     position_effect: str = "open",
     direction: str = "debit",
     account: str = ACCOUNT_URLS[0],
-    time_in_force: str = "gtc",
+    time_in_force: str = "gfd",
     order_type: str = "limit",
     trigger: str = "immediate",
     prices: dict[str, str] | None = None,
@@ -416,7 +416,7 @@ def spread_body(
     return {
         "account": ACCOUNT_URLS[0],
         "direction": direction,
-        "time_in_force": "gtc",
+        "time_in_force": "gfd",
         "legs": [
             {"position_effect": "open", "side": side, "ratio_quantity": 1, "option": option.url}
             for side, option in legs
@@ -454,7 +454,7 @@ def id_leg(option: Option, action: str = "buy", **keys: object) -> dict[str, obj
 # The single-leg methods: each contract method's sub-$1 arguments after the symbol,
 # the body fields they send beyond ``single_leg_body``'s defaults, and its ``_by_id`` twin.
 
-MARKET_FIELDS: dict[str, Any] = {"order_type": "market", "time_in_force": "gfd", "prices": {}}
+MARKET_FIELDS: dict[str, Any] = {"order_type": "market", "prices": {}}
 SELL_FIELDS: dict[str, Any] = {"side": "sell", "position_effect": "close", "direction": "credit"}
 
 SingleLeg: TypeAlias = tuple[str, tuple[object, ...], dict[str, Any]]

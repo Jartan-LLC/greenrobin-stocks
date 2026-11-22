@@ -43,6 +43,7 @@ PHRASES = [
     "open orders",
     "the numeric-input rule refuses (``None``, ``bool``,",
     "``OptionOrder``",
+    '``"gfd"`` by default',
 ]
 
 
