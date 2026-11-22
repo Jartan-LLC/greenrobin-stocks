@@ -95,19 +95,12 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
         json: A body sent as JSON.
         data: A body sent as a form; not with ``json``.
         headers: This request's own headers, each replacing a package header of that name;
-            not ``Authorization`` or ``User-Agent``, in any letter case.
-
-    Raises:
-        ValueError: ``headers`` names ``Authorization`` or ``User-Agent``.
+            not ``Authorization`` or ``User-Agent``, in any letter case, which ``attempt``
+            refuses.
     """
-    own = headers or {}
-    if refused := [name for name in own if name.lower() in _PROTECTED_HEADERS]:
-        # Names only: a value may be a token.
-        msg = f"a request's headers= may not set {', '.join(refused)}"
-        raise ValueError(msg)
     sent = state.headers()
     sent.pop("Content-Type", None)
-    sent.update(own)
+    sent.update(headers or {})
     sent["User-Agent"] = USER_AGENT
     return state.http.build_request(
         method,
@@ -212,9 +205,9 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         headers: This request's own headers, as ``build_request`` takes them.
 
     Raises:
-        ValueError: Both ``json`` and ``data`` are given; neither the hook nor a send runs.
-            Or ``headers`` names ``Authorization`` or ``User-Agent``, as ``build_request``
-            raises it, before the first send.
+        ValueError: Both ``json`` and ``data`` are given, or ``headers`` names
+            ``Authorization`` or ``User-Agent``, in any letter case; neither the hook nor a
+            send runs.
         RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
@@ -223,6 +216,10 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
     """
     if json is not None and data is not None:
         msg = "pass the body as json= or as data=, not both: json= and data= were given"
+        raise ValueError(msg)
+    if refused := [name for name in headers or {} if name.lower() in _PROTECTED_HEADERS]:
+        # Names only: a value may be a token.
+        msg = f"a request's headers= may not set {', '.join(refused)}"
         raise ValueError(msg)
     settings = state.get(RequestSettings)
     hook = settings.session_hook if hooked else None

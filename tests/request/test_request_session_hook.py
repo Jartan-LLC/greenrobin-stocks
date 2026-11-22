@@ -157,6 +157,16 @@ def test_json_and_data_together_raise_before_the_hook_runs(client: Client, http:
     assert http.calls == []
 
 
+def test_a_header_naming_authorization_raises_before_the_hook_runs(client: Client, http: HttpMock):
+    hook = hooked(client, http)
+
+    with pytest.raises(ValueError, match="may not set Authorization"):
+        client._run(request(client._state, "GET", URL, headers={"Authorization": "planted"}))
+
+    assert hook.records == []
+    assert http.calls == []
+
+
 # A hook's exception propagates unchanged, and nothing more is sent
 
 
