@@ -52,6 +52,14 @@ class Block:
         return f"<{self.path} block {self.number}>"
 
 
+def _opening_fence(line: str) -> re.Match[str] | None:
+    """The line's opening fence, or None: a backtick fence's info string holds no backtick."""
+    opening = _OPENING_FENCE.match(line)
+    if opening is None or (opening[2][0] == "`" and "`" in opening[3]):
+        return None
+    return opening
+
+
 def _closes(line: str, run: str) -> bool:
     stripped = line.strip()
     return len(stripped) >= len(run) and stripped == run[0] * len(stripped)
@@ -68,13 +76,11 @@ def python_blocks(markdown: str) -> list[str]:
     blocks: list[str] = []
     index = 0
     while index < len(lines):
-        opening = _OPENING_FENCE.match(lines[index])
+        opening = _opening_fence(lines[index])
         index += 1
         if opening is None:
             continue
         indent, run, info = len(opening[1]), opening[2], opening[3]
-        if run[0] == "`" and "`" in info:
-            continue
         body: list[str] = []
         while index < len(lines) and not _closes(lines[index], run):
             body.append(_dedent(lines[index], indent) + "\n")

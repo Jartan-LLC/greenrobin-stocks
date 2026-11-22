@@ -9,6 +9,7 @@ import inspect
 from pathlib import Path
 
 import greenrobin_stocks
+from tests.examples.test_examples import _closes, _opening_fence
 
 PAGE = Path(__file__).parent / "pages" / "error-handling.md"
 
@@ -18,13 +19,12 @@ def _headings(markdown: str) -> set[str]:
     headings: set[str] = set()
     fence: str | None = None
     for line in markdown.splitlines():
-        stripped = line.strip()
         if fence is not None:
-            if stripped and stripped == fence[0] * len(stripped) and len(stripped) >= len(fence):
+            if _closes(line, fence):
                 fence = None
             continue
-        if stripped.startswith(("```", "~~~")):
-            fence = stripped[: len(stripped) - len(stripped.lstrip(stripped[0]))]
+        if (opening := _opening_fence(line)) is not None:
+            fence = opening[2]
             continue
         level, _, text = line.partition(" ")
         if level in {"##", "###"}:
