@@ -1,4 +1,4 @@
-"""The product steps of the final-gate tool: one module per product writer, none yet.
+"""The product steps of the final-gate tool: one module per product writer.
 
 The final gate places one order per futures or event-contract product the account has
 enabled by then: the smallest size, a buy limit far from the market, rested and cancelled at

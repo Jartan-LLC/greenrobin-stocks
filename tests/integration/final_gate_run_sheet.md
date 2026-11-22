@@ -180,15 +180,16 @@ approval screen. A step line reads `<step>: <outcome>`.
     `tax-lot limit sell: skipped, no open lot (the chosen-lot sell of #73 stays proven offline)`.
 - option market data batches — every XSP option of the `--xsp-option-id` contract's
   expiration and type, with its market data, through `find_options_by_expiration`.
-  - Purpose: the library reads option market data in batches of at most 17 options; more than
-    17 options cross a batch, so Robinhood answers the batched reads live.
+  - Purpose: the library reads option market data in batches of at most `MARKET_DATA_BATCH`
+    options (`_options/_quotes/batch.py`); more options than one batch holds cross a batch, so
+    Robinhood answers the batched reads live.
   - Safeguard: read-only, GETs only. The line holds counts only.
   - Session: none.
   - Expected answer: `option market data batches: <n> options in <b> market-data requests`,
-    with `n` above 17; `b` is computed from `n` (n / 17, rounded up), not counted, so the line
-    shows only that the batched read answered. With 17 or fewer, the line ends
-    `, batch size not crossed` and the batching stays proven offline. A read that fails prints
-    `failed, <exception type>, status <n>` and the run goes on.
+    with `n` above the batch size; `b` is computed from `n` (n divided by the batch size, rounded
+    up), not counted, so the line shows only that the batched read answered. When `n` fits in
+    one batch, the line ends `, batch size not crossed` and the batching stays proven offline.
+    A read that fails prints `failed, <exception type>, status <n>` and the run goes on.
 - option finder by strike and type — the XSP options of the contract's strike and type,
   through `find_options_by_strike`.
   - Purpose: checks that every option the finder returns has the strike and type asked.
