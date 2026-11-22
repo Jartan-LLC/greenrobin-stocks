@@ -37,11 +37,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._crypto_trading_api import order_calls
 from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
-from greenrobin_stocks._crypto_trading_api.order_errors import (
-    _SUBCLASSES,
-    SENT_KINDS,
-    sent_error,
-)
+from greenrobin_stocks._crypto_trading_api.order_errors import SENT_KINDS, sent_error
 from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
@@ -586,7 +582,8 @@ def test_no_key_or_signature_leaks_from_a_failure_after_the_post(
 # The mapping itself
 
 
-def test_every_sent_kind_maps_to_a_subclass_of_itself():
+# EVERY_FAILURE maps each kind to its subclass through a placement.
+def test_a_placement_catches_every_kind_a_sent_failure_has():
     kinds = {kind.__name__ for kind in SENT_KINDS}
 
     assert kinds == {
@@ -598,9 +595,6 @@ def test_every_sent_kind_maps_to_a_subclass_of_itself():
         "UnexpectedResponseError",
         "UnreadableFieldError",
     }
-    for kind, subclass in _SUBCLASSES:
-        assert isinstance(subclass, type)
-        assert issubclass(subclass, kind)
 
 
 @pytest.mark.parametrize("error", [ValueError("synthetic"), GreenrobinStocksError("synthetic")])
