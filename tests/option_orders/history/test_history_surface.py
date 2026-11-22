@@ -277,6 +277,7 @@ def test_the_cancel_docstrings_state_what_they_return_and_where_they_stop():
     assert "The orders cancelled stay cancelled" in every
     assert "Only a ``RequestFailedError`` counts as a failed cancel" in every
     assert "counts the orders cancelled, failed and not attempted, naming no id" in every
+    assert "an order Robinhood sent back names another account" in every
     for raised in ("IncompleteResponseError", "CancelAllError"):
         assert f"{raised}:" in every
 

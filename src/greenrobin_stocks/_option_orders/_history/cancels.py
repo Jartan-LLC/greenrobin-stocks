@@ -7,7 +7,8 @@ vocabulary's ``order_of_reply``: one that holds no order with an id raises
 ``UnexpectedResponseError``, since the cancel may have been accepted. Only cancel-all catches
 an exception: a failed cancel's, so it can try the rest, and any other a cancel raises, to
 note how far the run got before raising it again. Cancel-all reads the whole history, while
-the open-order read keeps to the window.
+the open-order read keeps to the window. Given an account, cancel-all raises before any cancel
+when an order read names another account.
 """
 
 from greenrobin_stocks._accounts import check_order_id
@@ -20,7 +21,7 @@ from greenrobin_stocks._option_orders._history.vocabulary import (
     order_of_reply,
 )
 from greenrobin_stocks._option_orders._history.window import open_window_start
-from greenrobin_stocks._request import CancelAllError, RequestFailedError
+from greenrobin_stocks._request import CancelAllError, RequestFailedError, UnexpectedResponseError
 from greenrobin_stocks._request.entries import exchange
 
 _CANCELLED_OUTCOME = "the cancel may have been accepted"
@@ -116,11 +117,15 @@ def cancel_open_option_orders(
 
     Raises:
         IncompleteResponseError: An open order has no id; nothing is cancelled.
+        UnexpectedResponseError: Given an ``account_number``, an order read names another
+            account; nothing is cancelled.
         CancelAllError: At least one cancel raised a ``RequestFailedError``, an
             ``UnexpectedResponseError`` for a reply that holds no order with an id included;
             it is raised after the last cancel, chained to the first failure.
     """
     orders = yield from list_option_orders(state, account_number=account_number)
+    if account_number is not None:
+        _check_one_account(orders, account_number)
     # Paging over a history that changes during the read may list an order twice; a second
     # cancel would be refused and report a cancelled order as failed.
     open_by_id: dict[str, OptionOrder] = {}
@@ -151,6 +156,23 @@ def cancel_open_option_orders(
             cancelled_ids=cancelled, failed_ids=failed, first_failure=first_failure
         )
     return list(open_by_id.values())
+
+
+def _check_one_account(orders: list[OptionOrder], account_number: str) -> None:
+    """Raise if an order read for ``account_number`` names another account.
+
+    Only Robinhood's ``account_numbers`` filter keeps the read to one account. An order of
+    another account means the filter wasn't applied, and cancelling would reach that account.
+    The message names no account number, as every exception message keeps them out.
+    """
+    for order in orders:
+        if order.account_number is not None and order.account_number != account_number:
+            raise UnexpectedResponseError(
+                method="GET",
+                url=OPTION_ORDERS_URL,
+                body=order.raw,
+                detail="an order of another account",
+            )
 
 
 def _stopped_note(cancelled: int, failed: int, untried: int) -> str:

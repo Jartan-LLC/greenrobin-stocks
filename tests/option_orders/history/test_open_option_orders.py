@@ -4,14 +4,17 @@ The bound comes from the client's clock: the harness's fake clock at its default
 or one a case pins with ``set_clock``.
 """
 
+from typing import Any
+
 import pytest
 
-from greenrobin_stocks import Client, RequestRefusedError
+from greenrobin_stocks import Client, RequestRefusedError, UnexpectedResponseError
 from greenrobin_stocks._core import set_clock
 from tests.conftest import HttpMock
 from tests.harness import FakeClock, HarnessRun
 from tests.option_orders.history.fixtures import (
     ACCOUNT_1,
+    ACCOUNT_2,
     OPTION_ORDERS_URL,
     all_orders,
     cancel_request,
@@ -105,15 +108,51 @@ def test_an_account_number_is_sent_beside_the_bound(client: Client, http: HttpMo
     assert requests(http) == [("GET", OPTION_ORDERS_URL, query)]
 
 
+def of_account(order: dict[str, Any], account_number: str) -> dict[str, Any]:
+    """``order`` with its ``account_number`` set to ``account_number``."""
+    order["account_number"] = account_number
+    return order
+
+
 def test_cancel_all_reads_and_cancels_only_the_given_accounts_orders(
     client: Client, http: HttpMock
 ):
     # Cancel-all reads the whole history: the account filter alone, with no bound.
     query = {"account_numbers": ACCOUNT_1}
-    order = open_order(0)
-    http.get(OPTION_ORDERS_URL, query=query, json=page(order))
-    http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
+    first, closed, second = (
+        of_account(order, ACCOUNT_1) for order in (open_order(0), all_orders()[1], open_order(2))
+    )
+    http.get(OPTION_ORDERS_URL, query=query, json=page(first, closed, second))
+    for order in (first, second):
+        http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
 
-    client.cancel_all_option_orders(account_number=ACCOUNT_1)
+    orders = client.cancel_all_option_orders(account_number=ACCOUNT_1)
 
-    assert requests(http) == [("GET", OPTION_ORDERS_URL, query), cancel_request(order["id"])]
+    assert [order.raw for order in orders] == [first, second]
+    assert requests(http) == [
+        ("GET", OPTION_ORDERS_URL, query),
+        cancel_request(first["id"]),
+        cancel_request(second["id"]),
+    ]
+
+
+@pytest.mark.parametrize("foreign", [open_order(2), all_orders()[1]], ids=["open", "closed"])
+def test_cancel_all_for_one_account_raises_with_no_post_when_the_read_holds_another_accounts(
+    client: Client, http: HttpMock, foreign: dict[str, Any]
+):
+    # The filter not applied: every account's orders come back, and none may be cancelled.
+    query = {"account_numbers": ACCOUNT_1}
+    own = of_account(open_order(0), ACCOUNT_1)
+    other = of_account(dict(foreign), ACCOUNT_2)
+    http.get(OPTION_ORDERS_URL, query=query, json=page(own, other))
+    for order in (own, other):
+        http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.cancel_all_option_orders(account_number=ACCOUNT_1)
+
+    assert raised.value.body == other
+    assert str(raised.value).endswith(": an order of another account")
+    assert ACCOUNT_1 not in str(raised.value)
+    assert ACCOUNT_2 not in str(raised.value)
+    assert requests(http) == [("GET", OPTION_ORDERS_URL, query)]

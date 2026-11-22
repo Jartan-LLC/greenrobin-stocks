@@ -166,6 +166,9 @@ class SyncMethods(SyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             IncompleteResponseError: An open order has no id; no cancel is sent.
+            UnexpectedResponseError: Given an ``account_number``, an order Robinhood sent
+                back names another account, so it didn't keep the read to that account; no
+                cancel is sent. ``body`` holds that order.
             CancelAllError: At least one cancel failed, after every cancel was sent; the
                 first failure is its ``__cause__``.
             RequestFailedError: The history read failed; no cancel is sent. Its kind, such
@@ -331,6 +334,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             IncompleteResponseError: An open order has no id; no cancel is sent.
+            UnexpectedResponseError: Given an ``account_number``, an order Robinhood sent
+                back names another account, so it didn't keep the read to that account; no
+                cancel is sent. ``body`` holds that order.
             CancelAllError: At least one cancel failed, after every cancel was sent; the
                 first failure is its ``__cause__``.
             RequestFailedError: The history read failed; no cancel is sent. Its kind, such
