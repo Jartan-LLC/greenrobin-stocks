@@ -108,7 +108,9 @@ files can differ in bytes from the ones already uploaded.
   gh release create vX.Y.Z /tmp/vX.Y.Z/* --title vX.Y.Z --notes-file /tmp/vX.Y.Z-notes.md --verify-tag --latest
   ```
 
-  For a pre-release, pass `--prerelease` in place of `--latest`; for a full release whose
+  If the notes file is empty, `CHANGELOG.md` has no notes for X.Y.Z, and the script says
+  why: pass `--generate-notes` in place of `--notes-file`, as `release.yml` does. For a
+  pre-release, pass `--prerelease` in place of `--latest`; for a full release whose
   version is below an existing Release's, pass `--latest=false`. Then check the Release as
   [After the tag](#after-the-tag) says.
 - A fault in the code needs a fix through a pull request, then a new version.
