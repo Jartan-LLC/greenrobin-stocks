@@ -16,20 +16,15 @@ the package root read the same way in each slot:
 
 The slot is composed from three sub-packages, each with its own mixins and ``__all__``:
 ``_lookups`` (instrument and quote lookups and the shared vocabulary), ``_company``
-(company data) and ``_markets`` (markets). This module is
-their only composition: the mixins derive from the three sub-packages' in that order, and
-``__all__`` merges theirs in the same order. At import, a member two sub-packages define,
-or one defines beside the core base, and a class two of them export, fail naming it.
-
-Nothing is remembered: the construction hook is empty and the slot has no state.
+(company data) and ``_markets`` (markets). This module is the only place the three are
+composed: the mixins derive from the three sub-packages' in that order, and ``__all__``
+merges theirs in the same order. At import, a member two sub-packages define, or one
+defines beside the core base, and a class two of them export, fail naming it.
 
 Other slots import the shared lookup vocabulary and operations from here, where they are
 re-imported from ``_lookups``. ``_company`` and ``_markets`` import them from
 ``greenrobin_stocks._market_data._lookups`` instead, since this module imports them.
 """
-
-# The package-private names are re-imported with a redundant alias, the form type checkers
-# and ruff's F401 read as an explicit re-export.
 
 from greenrobin_stocks._core import (
     AsyncCore,

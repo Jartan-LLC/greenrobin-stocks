@@ -11,9 +11,6 @@ routines ``fundamentals_for_refs`` and ``fundamentals_for_symbols`` serve other 
 are in no ``__all__``.
 """
 
-# Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
-# read as an explicit re-export.
-
 from greenrobin_stocks._market_data._company.fundamentals import (
     fundamentals_for_refs as fundamentals_for_refs,
 )
