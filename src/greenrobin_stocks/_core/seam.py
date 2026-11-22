@@ -17,8 +17,8 @@ and its ``tests/<slot>/`` tree. A slot fills the same five names, which the comp
   in slot order, after the root's own names.
 - ``construct``: the construction hook, called once per new client with its
   ``ClientState`` (``_request``'s also with ``timeout`` and ``max_retries``, ``_sessions``'
-  with the session settings ``_sessions.SessionConstructArgs`` lists, both by keyword, every
-  other slot's with the state alone), every slot's in slot order. A hook validates the
+  also with the session settings ``_sessions.SessionConstructArgs`` lists, each by keyword,
+  every other slot's with the state alone), every slot's in slot order. A hook validates the
   settings it owns, raising ``TypeError`` or ``ValueError`` naming the parameter, and
   registers its slot's state class with its defaults (``state.register``). It touches only
   its own slot's state and sends nothing. A slot with nothing to set leaves the body empty.
