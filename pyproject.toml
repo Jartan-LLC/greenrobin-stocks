@@ -2,8 +2,10 @@
 # The backend and every package it installs, each at one exact version, so a rebuild of a
 # commit gets the same wheel and sdist. Nothing checks the list is complete: both builds of
 # tests/reproducible_build resolve alike, so a package missing here goes unnoticed. After a
-# bump, compare it with `uv pip compile` of the hatchling pin. Don't pin hatchling below 1.22,
-# the first release with PEP 639 license-files.
+# bump, pipe the `requires` entries, one per line, to `uv pip compile --quiet --no-header
+# --no-annotate --python-version <v> -` for each supported Python, and check that it prints
+# them back with nothing added.
+# Don't pin hatchling below 1.22, the first release with PEP 639 license-files.
 requires = [
     "hatchling==1.33.0",
     "packaging==26.3",
