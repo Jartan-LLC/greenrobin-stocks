@@ -67,8 +67,8 @@ def csv_locator(directory: str | os.PathLike[str], name: Path) -> Callable[[], P
     joins ``name`` to it, and checks that the folder of the result is a directory. The path
     it returns is the one ``csv_saver`` writes, so the check and the write agree.
 
-    The callable raises:
-        FileNotFoundError: The folder doesn't exist or isn't a directory.
+    The callable raises ``FileNotFoundError`` when the folder doesn't exist or isn't a
+    directory.
     """
 
     def locate() -> Path:

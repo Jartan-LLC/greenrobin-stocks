@@ -4,7 +4,7 @@ Each is a routine over a client's ``ClientState``. It checks its inputs at its t
 its first request, then sends through the request path, which raises every failure. No
 routine catches, logs or remembers anything; a save runs only after its file's bytes.
 
-A download URL, the caller's or a document's, is sent nothing unless the request path's
+A download URL, the caller's or a document's, is requested only when the request path's
 ``is_robinhood_url`` accepts it, so the session's ``Authorization`` header never reaches
 another host.
 """

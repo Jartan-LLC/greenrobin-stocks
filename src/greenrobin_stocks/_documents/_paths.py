@@ -1,7 +1,9 @@
 """The directory and file-name checks shared by the slot's two disk writers.
 
-The document downloads and the CSV export each save under a directory the caller names, and
-run these checks before their first request, so a refused path sends nothing.
+The document downloads and the CSV export each save under a directory the caller names. They
+check that directory, and any name the caller gives or a download URL holds, before their first
+request, so a refused path sends nothing. ``download_all_documents`` checks the names it builds
+from the listed documents after the list read, before any download.
 """
 
 import os
