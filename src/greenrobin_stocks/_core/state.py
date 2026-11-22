@@ -110,8 +110,14 @@ def new_sync_state(http_client: httpx2.Client | None) -> ClientState:
 
     Returns:
         A new state.
+
+    Raises:
+        TypeError: ``http_client`` is not an ``httpx2.Client``.
     """
     if http_client is not None:
+        if not isinstance(http_client, httpx2.Client):  # pyright: ignore[reportUnnecessaryIsInstance] -- an untyped caller can pass any object
+            msg = f"http_client must be an httpx2.Client, not {type(http_client).__name__}"
+            raise TypeError(msg)
         return ClientState(http_client, owns_http=False)
     return ClientState(httpx2.Client(follow_redirects=True, timeout=None), owns_http=True)
 
@@ -125,8 +131,14 @@ def new_async_state(http_client: httpx2.AsyncClient | None) -> ClientState:
 
     Returns:
         A new state.
+
+    Raises:
+        TypeError: ``http_client`` is not an ``httpx2.AsyncClient``.
     """
     if http_client is not None:
+        if not isinstance(http_client, httpx2.AsyncClient):  # pyright: ignore[reportUnnecessaryIsInstance] -- an untyped caller can pass any object
+            msg = f"http_client must be an httpx2.AsyncClient, not {type(http_client).__name__}"
+            raise TypeError(msg)
         return ClientState(http_client, owns_http=False)
     return ClientState(httpx2.AsyncClient(follow_redirects=True, timeout=None), owns_http=True)
 

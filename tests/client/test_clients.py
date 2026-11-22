@@ -468,6 +468,16 @@ def test_a_raising_hook_leaves_a_caller_built_httpx2_client_open(
     assert not caller.is_closed
 
 
+def test_an_http_client_of_the_other_kind_is_refused_at_construction():
+    with pytest.raises(TypeError, match=r"^http_client must be an httpx2\.Client, not "):
+        Client(http_client=httpx2.AsyncClient())  # pyright: ignore[reportArgumentType] -- the wrong kind is the test
+    with (
+        httpx2.Client() as wrong_for_async,
+        pytest.raises(TypeError, match=r"^http_client must be an httpx2\.AsyncClient, not "),
+    ):
+        AsyncClient(http_client=wrong_for_async)  # pyright: ignore[reportArgumentType] -- the wrong kind is the test
+
+
 def fresh_clients_module() -> ModuleType:
     """Execute ``_clients.py`` again, outside ``sys.modules``, so its docstrings re-complete."""
     spec = importlib.util.find_spec("greenrobin_stocks._clients")
