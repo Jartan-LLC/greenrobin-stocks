@@ -217,8 +217,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `RequestFailedError` doesn't stop the rest: every open order is tried, then `CancelAllError`
   names the ids cancelled (`cancelled_ids`) and the ids that failed (`failed_ids`). Any other
   exception, such as a session that can't be renewed, stops the run at once. Either way, the
-  orders cancelled stay cancelled. A cancel returns `None` for an empty answer, else the order
-  Robinhood sends back.
+  orders cancelled stay cancelled. A single cancel, such as `cancel_stock_order`, returns `None`
+  for an empty answer, else the order Robinhood sends back.
 - Breaking: stock orders. `order_sell_market` defaults to `"gfd"`, and `"gtc"` on a market sell
   is refused (#48). `market_hours` is the one argument for the session (#46): pass
   `market_hours="extended_hours"` where you passed `extendedHours=True`; only a limit order
