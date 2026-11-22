@@ -15,7 +15,9 @@ cancel takes a 2xx ``text/plain`` answer that isn't JSON as success. A 2xx answe
 type that isn't JSON, one that can't be read as an order, or an object with no order id
 raises, since Robinhood may have accepted the cancel. Cancel-all checks every open order's
 id before sending any cancel, reads each cancel's answer as the one-order cancel does, and
-tries every open order whatever the others' outcome.
+tries every open order whatever the others' outcome. Any exception a cancel raises other
+than a ``RequestFailedError`` stops it: cancel-all notes which orders still stand on that
+exception and raises it again.
 """
 
 import re
@@ -482,7 +484,11 @@ def _cancel_all(state: ClientState) -> Routine[list[CryptoApiOrder]]:
     """Cancel every open order by its id, in order, each once, whatever the others' outcome.
 
     Each cancel is ``_send_cancel``'s, so an answer it refuses is a failed cancel, as a
-    failed request is.
+    failed request is. Any other exception stops the run at once and propagates with a note
+    naming the order whose cancel it stopped, which may have been accepted, and the ids
+    cancelled, failed and not attempted. Only an ``Exception`` is noted: a
+    ``KeyboardInterrupt`` or a task cancellation mostly arrives while a request is out, where
+    the driver sees it and closes the routine, so it carries no note.
 
     Raises:
         CancelAllError: At least one cancel raised a ``RequestFailedError``; it is raised
@@ -493,13 +499,16 @@ def _cancel_all(state: ClientState) -> Routine[list[CryptoApiOrder]]:
     cancelled: list[str] = []
     failed: list[str] = []
     first_failure: RequestFailedError | None = None
-    for order_id in order_ids:
+    for position, order_id in enumerate(order_ids):
         try:
             yield from _send_cancel(state, order_id)
         except RequestFailedError as error:
             failed.append(order_id)
             if first_failure is None:
                 first_failure = error
+        except Exception as error:
+            error.add_note(_stopped_note(order_id, cancelled, failed, order_ids[position + 1 :]))
+            raise
         else:
             cancelled.append(order_id)
     if first_failure is not None:
@@ -507,6 +516,21 @@ def _cancel_all(state: ClientState) -> Routine[list[CryptoApiOrder]]:
             cancelled_ids=cancelled, failed_ids=failed, first_failure=first_failure
         )
     return orders
+
+
+def _stopped_note(
+    order_id: str, cancelled: list[str], failed: list[str], untried: list[str]
+) -> str:
+    """Name, for an error that stopped cancel-all at ``order_id``'s cancel, each order's outcome."""
+    return (
+        f"Cancel-all stopped during the cancel of {order_id}, which may have been accepted."
+        f" Cancelled: {_listed(cancelled)}. Failed: {_listed(failed)}."
+        f" Not attempted: {_listed(untried)}."
+    )
+
+
+def _listed(order_ids: list[str]) -> str:
+    return ", ".join(order_ids) or "none"
 
 
 class SyncMethods(SyncCore):
@@ -926,7 +950,11 @@ class SyncMethods(SyncCore):
         raises ``UnexpectedResponseError`` for counts as a failed cancel, though Robinhood may
         have cancelled the order. A failed cancel doesn't stop the rest: every open order
         read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
-        failed, such as an order that filled between the read and its cancel. The orders
+        failed, such as an order that filled between the read and its cancel. Only a
+        ``RequestFailedError`` counts as a failed cancel: any other exception stops the run at
+        once and sends none of the rest. A note on it names the order whose cancel it stopped,
+        which may have been accepted, and the ids cancelled, failed and not attempted; a
+        ``KeyboardInterrupt`` or a task cancellation carries no such note. The orders
         cancelled stay cancelled. Read the open orders again with
         ``get_all_open_crypto_api_orders`` to see what is left.
 
@@ -1350,7 +1378,11 @@ class AsyncMethods(AsyncCore):
         The open orders are read, then cancelled one at a time, in the order read, each
         cancel sent once and never resent and its answer read as ``cancel_crypto_api_order``
         reads it. A failed cancel doesn't stop the rest: every open order read is tried, then
-        ``CancelAllError`` names the ids cancelled and the ids that failed. The orders
+        ``CancelAllError`` names the ids cancelled and the ids that failed. Only a
+        ``RequestFailedError`` counts as a failed cancel: any other exception stops the run at
+        once and sends none of the rest. A note on it names the order whose cancel it stopped,
+        which may have been accepted, and the ids cancelled, failed and not attempted; a
+        ``KeyboardInterrupt`` or a task cancellation carries no such note. The orders
         cancelled stay cancelled. Read the open orders again with
         ``get_all_open_crypto_api_orders`` to see what is left.
 

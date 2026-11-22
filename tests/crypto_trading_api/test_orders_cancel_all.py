@@ -2,7 +2,8 @@
 
 The open orders are read first, every page; each open order's id is checked before any
 cancel; then each is cancelled once, in the order read, whatever the others' outcome, and a
-failed cancel raises ``CancelAllError`` after the last one.
+failed cancel raises ``CancelAllError`` after the last one. Any other exception from a cancel
+stops the run and is raised again with a note naming which orders still stand.
 """
 
 from typing import Any
@@ -241,6 +242,47 @@ def test_cancel_all_counts_a_cancel_answer_neither_json_nor_v1s_text_as_failed(
     assert (cause.status, cause.body) == (200, text)
     assert "the cancel may have been accepted" in str(cause)
     assert methods_sent(http) == [("GET", ORDERS), cancel_path("A"), cancel_path("B")]
+
+
+# Any other error stops the run at once, noting which orders still stand
+
+
+class UnmappedError(Exception):
+    """An exception the request path doesn't turn into a ``RequestFailedError``."""
+
+
+def test_cancel_all_notes_which_orders_still_stand_when_another_error_stops_it(
+    client: Client, http: HttpMock
+):
+    ids = ["A", "B", "C", "D", "E"]
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id=i) for i in ids]))
+    http.post(cancel_url("A"), body="")
+    http.post(cancel_url("B"), status=400, json=REFUSAL)
+    http.post(cancel_url("C"), body=UnmappedError("synthetic"))
+
+    with pytest.raises(UnmappedError) as raised:
+        keyed(client).cancel_all_crypto_api_orders()
+
+    assert raised.value.__notes__ == [
+        "Cancel-all stopped during the cancel of C, which may have been accepted."
+        " Cancelled: A. Failed: B. Not attempted: D, E."
+    ]
+    assert methods_sent(http) == [("GET", ORDERS), *(cancel_path(i) for i in "ABC")]
+
+
+def test_cancel_all_notes_none_cancelled_when_another_error_stops_the_first_cancel(
+    client: Client, http: HttpMock
+):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="A"), order(id="B")]))
+    http.post(cancel_url("A"), body=UnmappedError("synthetic"))
+
+    with pytest.raises(UnmappedError) as raised:
+        keyed(client).cancel_all_crypto_api_orders()
+
+    assert raised.value.__notes__ == [
+        "Cancel-all stopped during the cancel of A, which may have been accepted."
+        " Cancelled: none. Failed: none. Not attempted: B."
+    ]
 
 
 # An open order whose id can't be cancelled by, before any cancel
