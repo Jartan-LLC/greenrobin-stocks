@@ -161,6 +161,34 @@ def test_a_cancel_answer_that_cant_be_read_says_the_cancel_may_have_been_accepte
     assert methods_sent(http) == [("POST", f"{ORDERS}{ORDER_ID}/cancel/")]
 
 
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param({"detail": "gateway"}, id="gateway"),
+        pytest.param(order(id=None), id="null-id"),
+        pytest.param(order(id=""), id="empty-id"),
+    ],
+)
+def test_a_cancel_answer_with_no_order_id_says_the_cancel_may_have_been_accepted(
+    client: Client, http: HttpMock, answer: object
+):
+    http.post(CANCEL_URL, json=answer)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        keyed(client).cancel_crypto_api_order(ORDER_ID)
+
+    error = raised.value
+    assert type(error) is UnexpectedResponseError
+    assert (error.method, error.url, error.status, error.body) == (
+        "POST",
+        "https://trading.robinhood.com/api/{id}/crypto/trading/orders/{id}/cancel/",
+        200,
+        answer,
+    )
+    assert str(error).endswith("the cancel may have been accepted, but its reply has no order id")
+    assert methods_sent(http) == [("POST", f"{ORDERS}{ORDER_ID}/cancel/")]
+
+
 # A failed cancel raises its kind and is never resent
 
 

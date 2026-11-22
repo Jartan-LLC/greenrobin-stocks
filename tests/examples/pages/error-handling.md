@@ -97,8 +97,9 @@ From [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_o
 that isn't an order means the cancel may have been accepted: read the order back with
 [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
 cancelling again, as [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says.
-Raised by `cancel_crypto_api_order` for an answer that can't be read as an order, it also means the
-cancel may have been accepted: read the order back with
+Raised by `cancel_crypto_api_order` for an answer that can't be read as an order or has no order id,
+or the cause of `cancel_all_crypto_api_orders`'s `CancelAllError` for such an answer, it also means
+the cancel may have been accepted: read the order back with
 [`get_crypto_api_order_info`](project:#greenrobin_stocks.Client.get_crypto_api_order_info) before
 cancelling again.
 

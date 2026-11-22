@@ -194,14 +194,31 @@ def test_cancel_all_names_an_order_that_filled_between_the_read_and_its_cancel(
     assert raised.value.__cause__.body == REFUSAL
 
 
-def test_cancel_all_does_not_read_a_cancels_answer(client: Client, http: HttpMock):
+@pytest.mark.parametrize(
+    "answer",
+    [
+        pytest.param(["synthetic"], id="list"),
+        pytest.param("synthetic", id="string"),
+        pytest.param(order(id="A", filled_asset_quantity="synthetic"), id="unreadable-field"),
+        pytest.param({"detail": "gateway"}, id="no-order-id"),
+    ],
+)
+def test_cancel_all_counts_a_cancel_answer_the_one_order_cancel_refuses_as_failed(
+    client: Client, http: HttpMock, answer: object
+):
     http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="A"), order(id="B")]))
-    http.post(cancel_url("A"), json=order(id="A", filled_asset_quantity="synthetic"))
+    http.post(cancel_url("A"), json=answer)
     http.post(cancel_url("B"), body="")
 
-    cancelled = keyed(client).cancel_all_crypto_api_orders()
+    with pytest.raises(CancelAllError) as raised:
+        keyed(client).cancel_all_crypto_api_orders()
 
-    assert [o.id for o in cancelled] == ["A", "B"]
+    assert raised.value.failed_ids == ("A",)
+    assert raised.value.cancelled_ids == ("B",)
+    cause = raised.value.__cause__
+    assert type(cause) is UnexpectedResponseError
+    assert (cause.status, cause.body) == (200, answer)
+    assert "the cancel may have been accepted" in str(cause)
     assert methods_sent(http) == [("GET", ORDERS), cancel_path("A"), cancel_path("B")]
 
 
