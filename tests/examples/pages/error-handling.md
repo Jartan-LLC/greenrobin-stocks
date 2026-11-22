@@ -403,16 +403,17 @@ increment; the order can't be placed on that pair until Robinhood gives a usable
 ### CryptoApiOrderSentError
 
 Derives from `GreenrobinStocksError` only. An official Crypto Trading API order's POST went
-out, then the call failed, so Robinhood may have placed the order, except after a 401 or a 4xx
-refusal: the `CryptoApiOrderKeysRefusedError` and `CryptoApiOrderRefusedError` entries below say
-those weren't placed. `client_order_id` holds the client order id the POST carried; the message
-leaves it out, as
+out, then the call failed, so Robinhood may have placed the order. A 401
+(`CryptoApiOrderKeysRefusedError`) or a 4xx refusal (`CryptoApiOrderRefusedError`) is taken as
+Robinhood refusing the order, which then wasn't placed, but no live run has checked this, and an
+intermediary's 4xx after the order reached Robinhood isn't ruled out. `client_order_id` holds the
+client order id the POST carried; the message leaves it out, as
 [Never logged](project:logging.md#never-logged) asks of a request exception's message. Every
 exception raised after the POST is one of the kinds below: each is also the kind the library
 raises for that failure, so `except RequestTimeoutError` still catches a timeout, and one
-`except CryptoApiOrderSentError` catches them all. The order is never sent again. Unless the
-entry for its kind says it wasn't placed, look for its `client_order_id` among the orders
-`get_all_crypto_api_orders()` returns before placing it again. An interrupted placement raises
+`except CryptoApiOrderSentError` catches them all. The order is never sent again. After any of
+them, look for its `client_order_id` among the orders `get_all_crypto_api_orders()` returns
+before placing it again. An interrupted placement raises
 none of these and carries no id: a cancelled task, a timeout around an `AsyncClient` call or
 `KeyboardInterrupt` propagates as it is, after the POST may have gone out. To know the id then,
 give the placement your own `client_order_id` and keep it, and look for it the same way. Without
@@ -425,10 +426,12 @@ placement, and look for an order with the same symbol, side and amount
 Derives from `RequestRefusedError` and `CryptoApiOrderSentError`. Robinhood answered the
 order's POST with a 4xx other than 401 and 429, a 5xx other than 503, or a redirect, which the
 library doesn't follow. `status` and `body` hold Robinhood's answer, as for any
-`RequestRefusedError`: for a rejected order, its reason. The order is not sent again. An order
-refused with a 4xx and Robinhood's reason in `body` was not placed. After a 5xx or a redirect
-it may have been placed: `client_order_id` holds the id the POST carried, so look for it among
-the orders `get_all_crypto_api_orders()` returns before placing the order again
+`RequestRefusedError`: for a rejected order, its reason. The order is not sent again. A 4xx with
+Robinhood's reason in `body` is taken as the order not placed; no live run has checked this, and
+an intermediary's 4xx after the order reached Robinhood isn't ruled out. After a 5xx or a
+redirect it may have been placed. Either way, `client_order_id` holds the id the POST carried,
+so look for it among the orders `get_all_crypto_api_orders()` returns before placing the order
+again
 ([`CryptoApiOrderRefusedError`](project:#greenrobin_stocks.CryptoApiOrderRefusedError)).
 
 ### CryptoApiOrderRetryLaterError
@@ -441,10 +444,12 @@ the orders `get_all_crypto_api_orders()` returns before placing the order again
 
 ### CryptoApiOrderKeysRefusedError
 
-Derives from `CryptoApiKeysRefusedError` and `CryptoApiOrderSentError`. Robinhood answered the
-order's POST 401: it refused the API key or the signature, as for `CryptoApiKeysRefusedError`,
-so the order was not placed. Check the keys and the machine's clock, then place the order
-again. `client_order_id` holds the id the POST carried
+Derives from `CryptoApiKeysRefusedError` and `CryptoApiOrderSentError`. The order's POST was
+answered 401, taken as Robinhood refusing the API key or the signature, as for
+`CryptoApiKeysRefusedError`, and the order as not placed; no live run has checked this, and an
+intermediary's 401 after the order reached Robinhood isn't ruled out. Check the keys and the
+machine's clock. `client_order_id` holds the id the POST carried: look for it among the orders
+`get_all_crypto_api_orders()` returns before placing the order again
 ([`CryptoApiOrderKeysRefusedError`](project:#greenrobin_stocks.CryptoApiOrderKeysRefusedError)).
 
 ### CryptoApiOrderTimeoutError

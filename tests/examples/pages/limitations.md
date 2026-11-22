@@ -64,8 +64,11 @@ meanwhile.
     schema shows JSON numbers; that a limit order is placed without a time in force, which v1's
     schema leaves out; that stop orders take each of `gtc`, `gfd`, `gfw` and `gfm`; that v1
     takes a `client_order_id` that isn't a UUID (if it doesn't, such an id is refused only once
-    the order is sent); and that v1 refuses a second order with a `client_order_id` already
-    used.
+    the order is sent); that v1 refuses a second order with a `client_order_id` already
+    used; and that a 401 or 4xx answer to an order's POST always means Robinhood refused the order
+    and didn't place it, as [Error handling](project:error-handling.md#cryptoapiordersenterror)
+    takes it. Until then, after any failure, look for the order's `client_order_id` before placing
+    it again.
   - Cancels and the order list: that a cancel is answered with a `text/plain` sentence, not JSON
     (the cancel then returns `None`); that the order list's `state` filter returns the orders in
     that state; and that an order that has ended is always `canceled`, `filled` or `failed`,
