@@ -14,23 +14,17 @@ CERES_URL = "https://api.robinhood.com/ceres/v1/"
 ACCOUNTS_URL = f"{CERES_URL}accounts/"
 
 
-def product_account(
-    entries: Iterable[JSONValue], *, account_type: str, account_number: str | None
-) -> JSONValue:
-    """Return the first accounts-list entry of ``account_type``, tied to ``account_number``.
+def product_account(entries: Iterable[JSONValue], *, account_type: str) -> JSONValue:
+    """Return the login's account of a product: the first entry of ``account_type``.
 
-    With ``account_number`` ``None``, the first entry of the type, in Robinhood's order, is
-    the login's. A number, already checked by ``check_account_number``, ties to an entry
-    whose ``rhsAccountNumber`` (the brokerage account's) or ``rhfAccountNumber`` equals it,
-    the two link fields Robinhood's answers show.
+    The first entry of the type, in Robinhood's order, is the login's.
 
     Args:
         entries: Every page's entries of the accounts list.
         account_type: The ``accountType`` marking the product's account, compared exactly.
-        account_number: The caller's checked account number, or ``None``.
 
     Returns:
-        The entry, or ``None`` when no entry of the type has the tie.
+        The entry, or ``None`` when no entry has the type.
 
     Raises:
         UnexpectedResponseError: An entry read before the one found isn't an object.
@@ -40,10 +34,7 @@ def product_account(
             raise UnexpectedResponseError(
                 method="GET", url=ACCOUNTS_URL, body=entry, detail="an account is not an object"
             )
-        if entry.get("accountType") != account_type:
-            continue
-        links = (entry.get("rhsAccountNumber"), entry.get("rhfAccountNumber"))
-        if account_number is None or account_number in links:
+        if entry.get("accountType") == account_type:
             return entry
     return None
 

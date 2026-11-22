@@ -201,22 +201,6 @@ def test_the_orders_routines_take_the_account_and_no_open_only_flag(routine: Cal
     assert list(inspect.signature(routine).parameters) == ["state", "account"]
 
 
-@pytest.mark.parametrize(
-    "routine",
-    [
-        futures_routines.resolve_futures_account,
-        event_contract_routines.resolve_event_contract_account,
-    ],
-)
-def test_the_account_resolutions_take_an_optional_account_number(routine: Callable[..., Any]):
-    parameters = list(inspect.signature(routine).parameters.values())
-
-    assert [(p.name, p.default) for p in parameters] == [
-        ("state", inspect.Parameter.empty),
-        ("account_number", None),
-    ]
-
-
 # Own classes exported; the names of reads not built absent
 
 

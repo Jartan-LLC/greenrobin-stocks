@@ -9,7 +9,6 @@ Only Robinhood's futures requests are known to carry the ``Rh-Contract-Protected
 so these send none.
 """
 
-from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._futures._reads.accounts import ACCOUNTS_URL, account_url, product_account
 from greenrobin_stocks._futures._reads.checks import ContractIds, checked_contract_ids
@@ -82,25 +81,19 @@ def read_event_contract_quotes_by_id(
     return (yield from _read_quotes(state, ids))
 
 
-def resolve_event_contract_account(
-    state: ClientState, account_number: str | None = None
-) -> Routine[EventContractAccount | None]:
-    """Resolve the login's event-contract account, or the one tied to ``account_number``.
+def resolve_event_contract_account(state: ClientState) -> Routine[EventContractAccount | None]:
+    """Resolve the login's event-contract account.
 
     As ``resolve_futures_account``, for the ``SWAP`` entry of the same accounts list; a
     ``FUTURES`` entry isn't taken for it, since no known source shows event contracts
     trading from a futures account. ``None`` when there is no such entry.
 
     Raises:
-        TypeError: ``account_number`` isn't ``None`` or a ``str``; nothing is sent.
-        ValueError: ``account_number`` holds anything but ASCII letters and digits; nothing
-            is sent.
         UnexpectedResponseError: A page or an entry can't be read; also as ``paginate``
             raises it.
     """
-    number = None if account_number is None else check_account_number(account_number)
     entries = yield from paginate(state, ACCOUNTS_URL)
-    entry = product_account(entries, account_type="SWAP", account_number=number)
+    entry = product_account(entries, account_type="SWAP")
     return None if entry is None else build(EventContractAccount, entry)
 
 

@@ -13,9 +13,6 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client, EventContractAccount, UnexpectedResponseError
-from greenrobin_stocks._futures._reads.event_contract_routines import (
-    resolve_event_contract_account,
-)
 from tests.conftest import HttpMock
 from tests.futures.fixtures.event_contract_payloads import (
     ACCOUNT_ID,
@@ -30,10 +27,6 @@ from tests.futures.support import FAILURES, Failure, on_client, sent_header, sen
 pytestmark = pytest.mark.unit
 
 FUTURES_ENTRY = account("FUTURES", id=FUTURES_ACCOUNT_ID)
-
-
-def resolve(client: Client, account_number: Any = None) -> EventContractAccount | None:
-    return client._run(resolve_event_contract_account(client._state, account_number))
 
 
 # The account reads as a model
@@ -75,36 +68,6 @@ def test_no_event_contract_account_reads_none(
 
     assert client.load_event_contract_profile() is None
     assert len(http.calls) == 1
-
-
-# A given account number
-
-
-def test_a_given_number_resolves_to_the_account_it_ties_to(client: Client, http: HttpMock):
-    http.get(
-        ACCOUNTS_URL,
-        json=page(account(id=FUTURES_ACCOUNT_ID, rhsAccountNumber="5SYN09"), account()),
-    )
-
-    found = resolve(client, BROKERAGE_NUMBER)
-
-    assert found is not None
-    assert found.id == ACCOUNT_ID
-
-
-def test_a_given_number_tied_only_to_a_futures_account_resolves_to_none(
-    client: Client, http: HttpMock
-):
-    http.get(ACCOUNTS_URL, json=page(account("FUTURES", rhsAccountNumber="5SYN09")))
-
-    assert resolve(client, "5SYN09") is None
-
-
-def test_a_bad_number_is_refused_before_anything_is_sent(client: Client, http: HttpMock):
-    with pytest.raises(ValueError, match="account_number"):
-        resolve(client, "5SYN 1")
-
-    assert http.calls == []
 
 
 # With no event-contract account, no request names an account id

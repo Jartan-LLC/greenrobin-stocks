@@ -6,7 +6,6 @@ futures order routines compose them with ``yield from``. Every futures request c
 its first request. No routine logs, retries or remembers an answer.
 """
 
-from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._futures._reads.accounts import ACCOUNTS_URL, account_url, product_account
 from greenrobin_stocks._futures._reads.checks import (
@@ -215,27 +214,19 @@ def read_futures_quotes_by_id(
     return (yield from _read_quotes(state, ids))
 
 
-def resolve_futures_account(
-    state: ClientState, account_number: str | None = None
-) -> Routine[FuturesAccount | None]:
-    """Resolve the login's futures account, or the one tied to ``account_number``.
+def resolve_futures_account(state: ClientState) -> Routine[FuturesAccount | None]:
+    """Resolve the login's futures account.
 
-    It reads every page of the Ceres accounts list. With no number, the first ``FUTURES``
-    entry, in Robinhood's order, is the login's; a given number is checked before anything
-    is sent and resolves to the ``FUTURES`` entry whose brokerage or futures account number
-    it is. ``None`` when there is no such entry: an empty list, or one without it, is how
-    Robinhood answers a login without a futures account.
+    It reads every page of the Ceres accounts list. The first ``FUTURES`` entry, in
+    Robinhood's order, is the login's. ``None`` when there is no such entry: an empty list,
+    or one without it, is how Robinhood answers a login without a futures account.
 
     Raises:
-        TypeError: ``account_number`` isn't ``None`` or a ``str``; nothing is sent.
-        ValueError: ``account_number`` holds anything but ASCII letters and digits; nothing
-            is sent.
         UnexpectedResponseError: A page or an entry can't be read; also as ``paginate``
             raises it.
     """
-    number = None if account_number is None else check_account_number(account_number)
     entries = yield from paginate(state, ACCOUNTS_URL, headers=HEADERS)
-    entry = product_account(entries, account_type="FUTURES", account_number=number)
+    entry = product_account(entries, account_type="FUTURES")
     return None if entry is None else build(FuturesAccount, entry)
 
 

@@ -18,7 +18,6 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._futures._reads.futures_routines import resolve_futures_account
 from tests.conftest import HttpMock
 from tests.futures.fixtures.futures_payloads import (
     ACCOUNT_ID,
@@ -46,10 +45,6 @@ from tests.futures.support import (
 pytestmark = pytest.mark.unit
 
 NEXT_ACCOUNTS = f"{ACCOUNTS_URL}?cursor=synthetic-page-2"
-
-
-def resolve(client: Client, account_number: Any = None) -> FuturesAccount | None:
-    return client._run(resolve_futures_account(client._state, account_number))
 
 
 # The account reads as a model
@@ -109,53 +104,6 @@ def test_no_futures_account_reads_none(client: Client, http: HttpMock, answer: d
 
     assert client.load_futures_profile() is None
     assert len(http.calls) == 1
-
-
-# A given account number
-
-
-@pytest.mark.parametrize("number", [BROKERAGE_NUMBER, FUTURES_NUMBER], ids=["rhs", "rhf"])
-def test_a_given_number_resolves_to_the_futures_account_it_ties_to(
-    client: Client, http: HttpMock, number: str
-):
-    other = account(id=SECOND_ACCOUNT_ID, rhsAccountNumber="5SYN00099", rhfAccountNumber=REMOVED)
-    http.get(ACCOUNTS_URL, json=page(other, account()))
-
-    found = resolve(client, number)
-
-    assert found is not None
-    assert found.id == ACCOUNT_ID
-
-
-def test_a_given_number_no_futures_account_ties_to_resolves_to_none(client: Client, http: HttpMock):
-    swap = account("SWAP", id=SWAP_ACCOUNT_ID, rhsAccountNumber="5SYN00042")
-    http.get(ACCOUNTS_URL, json=page(swap, account()))
-
-    assert resolve(client, "5SYN00042") is None
-    assert len(http.calls) == 1
-
-
-@pytest.mark.parametrize(
-    ("number", "error"),
-    [(5, TypeError), ("", ValueError), ("5SYN/1", ValueError)],
-    ids=["not-str", "empty", "path"],
-)
-def test_a_bad_number_is_refused_before_anything_is_sent(
-    client: Client, http: HttpMock, number: object, error: type[Exception]
-):
-    with pytest.raises(error, match="account_number"):
-        resolve(client, number)
-
-    assert http.calls == []
-
-
-def test_no_number_resolves_to_the_logins_futures_account(client: Client, http: HttpMock):
-    http.get(ACCOUNTS_URL, json=page(account()))
-
-    found = resolve(client)
-
-    assert found is not None
-    assert found.id == ACCOUNT_ID
 
 
 # With no futures account, no request names an account id
