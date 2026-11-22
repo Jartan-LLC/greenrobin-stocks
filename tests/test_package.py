@@ -37,9 +37,10 @@ def test_pynacl_is_required_with_no_extra_or_marker():
     requires = importlib.metadata.requires("greenrobin-stocks") or []
     pynacl = [r for r in map(Requirement, requires) if canonicalize_name(r.name) == "pynacl"]
 
-    assert [(sorted(r.extras), str(r.specifier), r.marker) for r in pynacl] == [
-        ([], ">=1.6.2", None)
-    ]
+    assert [(sorted(r.extras), r.marker) for r in pynacl] == [([], None)]
+    # Releases before 1.6.2 lack the libsodium fix for GHSA-mrfv-m5wm-5w6w.
+    assert not pynacl[0].specifier.contains("1.6.1")
+    assert pynacl[0].specifier.contains(importlib.metadata.version("pynacl"))
 
 
 def test_pynacl_signs_with_a_seed_given_as_standard_base64():
