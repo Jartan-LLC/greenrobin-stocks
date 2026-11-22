@@ -1,4 +1,4 @@
-"""The four bank reads' surface, ``UnifiedTransfer``'s export and the sub-package's shape.
+"""The bank reads' surface, ``UnifiedTransfer``'s export and the sub-package's shape.
 
 Logged-out calls send nothing, the signatures and return annotations are pinned,
 ``UnifiedTransfer`` is exported and on the reference page, and ``get_wire_transfers`` is

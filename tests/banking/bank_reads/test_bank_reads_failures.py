@@ -1,7 +1,7 @@
 """Every page or an exception, and unreadable values that raise.
 
 A failed or malformed page raises the request path's exception and returns no list, for
-each of the four list reads; a failed details read raises with Robinhood's status and body;
+each list read; a failed details read raises with Robinhood's status and body;
 a value a field can't read raises naming the model and the field, never the value.
 """
 
@@ -38,7 +38,7 @@ ListRead = tuple[str, str, dict[str, Any], str, type[Model]]
 
 @pytest.fixture(params=LISTS, ids=LIST_IDS)
 def list_read(request: pytest.FixtureRequest) -> ListRead:
-    """One of the four list reads: its case id, method, arguments, URL and model."""
+    """One of the list reads: its case id, method, arguments, URL and model."""
     return request.param
 
 

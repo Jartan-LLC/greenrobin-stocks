@@ -1,8 +1,8 @@
 """What account choice leaves out: leaks, records of its own, public names.
 
 A transfer with ``account_number`` and each of its refusals leak no account number into a
-log record or an exception; the slot logs nothing of its own; the new routine and messages
-are package-private and none is a 3.4.16 name; both clients' docstrings say what the
+log record or an exception; the slot logs nothing of its own; the account-choice routine and
+messages are package-private and none is a 3.4.16 name; both clients' docstrings say what the
 parameter does and when it is refused.
 """
 

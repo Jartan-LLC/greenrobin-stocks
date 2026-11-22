@@ -1,4 +1,4 @@
-"""Every page or an exception, for each of the seven activity reads.
+"""Every page or an exception, for each activity read.
 
 The records here declare none of a model's fields, so one synthetic record suits every
 read; a ``marker`` in ``raw`` shows which page each model came from. Page two answers a
@@ -29,7 +29,7 @@ def next_link(url: str) -> str:
 
 @pytest.fixture(params=READS, ids=[name for name, _, _ in READS])
 def read(request: pytest.FixtureRequest) -> tuple[str, str, type[Model]]:
-    """One of the seven reads: its method name, URL and model."""
+    """One of the activity reads: its method name, URL and model."""
     return request.param
 
 

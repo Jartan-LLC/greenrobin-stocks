@@ -164,9 +164,6 @@ def test_one_bank_accounts_details_read_as_the_captured_record(client: Client, h
     assert_reads_the_captured_record(account, fixture("get_bank_account_info"))
 
 
-# NO-STATE
-
-
 def test_nothing_is_remembered_between_two_calls(client: Client, http: HttpMock):
     second = relationship() | {"id": "44444444-4444-4444-8444-444444444444"}
     http.get(RELATIONSHIPS, json=page(relationship()))

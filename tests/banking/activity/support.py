@@ -1,4 +1,4 @@
-"""Shared values for the activity cases: the seven URLs, fixture copies and synthetic pages.
+"""Shared values for the activity cases: the reads' URLs, fixture copies and synthetic pages.
 
 Every payload is a copy of a captured fixture (synthetic values) or a synthetic record
 built here. The URLs are written out apart from the library's own, so a test pins the URL

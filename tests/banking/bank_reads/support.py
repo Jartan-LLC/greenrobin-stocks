@@ -38,7 +38,7 @@ LISTS: list[tuple[str, str, dict[str, Any], str, type[Model]]] = [
 ]
 LIST_IDS = [case for case, *_ in LISTS]
 
-# The four reads, each called with arguments a logged-in call would accept.
+# The bank reads, each called with arguments a logged-in call would accept.
 READS: list[tuple[str, dict[str, Any]]] = [
     ("get_linked_bank_accounts", {}),
     ("get_bank_account_info", {"bank_id": "synthetic-id"}),

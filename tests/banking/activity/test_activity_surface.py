@@ -1,7 +1,7 @@
-"""The seven activity reads' surface, their models' exports and the sub-package's shape.
+"""The activity reads' surface, their models' exports and the sub-package's shape.
 
 Logged-out calls send nothing, the reads take no parameter and declare a list of their
-model, the docstrings say what each read returns and raises, the eleven models are
+model, the docstrings say what each read returns and raises, the models are
 exported, and ``get_latest_notification`` is gone. The shape cases pin this sub-package's
 own names only.
 """
