@@ -71,10 +71,28 @@ def job_permissions(block: list[str]) -> dict[str, str]:
 
 
 def step_script(name: str, step: str) -> str:
-    """Return the ``run: |`` script of the step named ``step``, dedented as bash runs it."""
+    """Return the ``run: |`` script of the step named ``step``, dedented as bash runs it.
+
+    The step ends at the next non-blank line indented six spaces or less (the next
+    step, a comment above it, or the next job).
+
+    Raises:
+        ValueError: The step has no ``run: |`` key, at eight spaces, before its end.
+    """
     lines = workflow_lines(name)
     start = lines.index(f"      - name: {step}")
-    run = next(i for i in range(start, len(lines)) if lines[i] == "        run: |")
+    end = next(
+        (
+            i
+            for i in range(start + 1, len(lines))
+            if lines[i].strip() and len(lines[i]) - len(lines[i].lstrip(" ")) <= 6
+        ),
+        len(lines),
+    )
+    if "        run: |" not in lines[start:end]:
+        msg = f"{name}: step {step!r} has no '        run: |' line (eight spaces) before its end"
+        raise ValueError(msg)
+    run = lines.index("        run: |", start, end)
     body: list[str] = []
     for line in lines[run + 1 :]:
         if line and not line.startswith(" " * 10):
