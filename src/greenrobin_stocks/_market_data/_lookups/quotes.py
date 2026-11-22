@@ -259,7 +259,7 @@ def latest_price_for_symbol(
     return select_price(quote, price_type=asked, include_extended_hours=include_extended_hours)
 
 
-def _latest_price(
+def _price_or_marker(
     quote: StockQuote, asked: PriceType | None, include_extended_hours: bool
 ) -> Decimal | NoPrice:
     picked = _picked_price(quote, asked, include_extended_hours)
@@ -282,7 +282,7 @@ def latest_prices(
     return [
         entry
         if isinstance(entry, UnknownSymbol)
-        else _latest_price(entry, asked, include_extended_hours)
+        else _price_or_marker(entry, asked, include_extended_hours)
         for entry in quotes
     ]
 
