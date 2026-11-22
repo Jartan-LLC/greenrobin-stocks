@@ -44,12 +44,20 @@ Handler = Callable[[httpx2.Request], Any]
 T = TypeVar("T")
 
 
-def state_for(kind: Kind, handler: Handler, *, follow_redirects: bool = False) -> ClientState:
+def state_for(
+    kind: Kind,
+    handler: Handler,
+    *,
+    follow_redirects: bool = False,
+    auth: tuple[str, str] | None = None,
+) -> ClientState:
     transport = httpx2.MockTransport(handler)
     if kind == "sync":
-        return new_sync_state(httpx2.Client(transport=transport, follow_redirects=follow_redirects))
+        return new_sync_state(
+            httpx2.Client(transport=transport, follow_redirects=follow_redirects, auth=auth)
+        )
     return new_async_state(
-        httpx2.AsyncClient(transport=transport, follow_redirects=follow_redirects)
+        httpx2.AsyncClient(transport=transport, follow_redirects=follow_redirects, auth=auth)
     )
 
 
@@ -168,6 +176,27 @@ def test_a_send_that_follows_redirects_follows_them_on_a_client_that_does_not(ki
 
     assert (response.status_code, response.url.path) == (200, "/to/")
     assert sent == ["/from/", "/to/"]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+@pytest.mark.parametrize("client_auth", [True, False])
+def test_a_send_carries_the_httpx2_clients_auth_unless_it_turns_it_off(
+    kind: Kind, client_auth: bool
+):
+    sent: list[str | None] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request.headers.get("Authorization"))
+        return httpx2.Response(200)
+
+    state = state_for(kind, handler, auth=("user", "pass"))
+
+    def routine() -> Routine[httpx2.Response]:
+        return (yield from send(state.http.build_request("GET", URL), client_auth=client_auth))
+
+    run(kind, state, routine())
+
+    assert sent == (["Basic dXNlcjpwYXNz"] if client_auth else [None])
 
 
 def test_the_sync_driver_sends_in_the_calling_thread_with_the_routines_context():
