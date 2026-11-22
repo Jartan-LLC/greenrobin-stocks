@@ -209,9 +209,7 @@ from `login`, which leaves the client logged out and the file as it was; from
 `refresh_token()`; and from any call whose session is due for renewal, which then isn't sent.
 Writing the session is different: a `login` or `login_with_tokens` whose session can't be
 written logs a WARNING naming the file and the reason, and the client stays logged in, since
-raising would throw away tokens Robinhood has already issued. Until its own renewal writes the
-file, that client takes up no pair the file holds, since that may be an older session or
-another login's.
+raising would throw away tokens Robinhood has already issued.
 
 ## Logging out
 
@@ -225,10 +223,9 @@ It sends nothing to Robinhood, and revokes nothing there. It leaves the session 
 so a later `login` can still log in from it. To end the stored session too, delete the session
 file. Calling `logout` on a client that isn't logged in raises `LoginRequiredError`.
 
-A renewal another thread or task started before the logout doesn't log the client back in:
-the client stays logged out, and the renewal's new pair goes only to the session file, with
-`store_session` on. The same holds for a login made while a renewal waits: the client keeps
-the session the login gave it.
+A renewal under way in another thread or task doesn't undo a logout or a new login: the
+client keeps what the logout or login left. With `store_session` on, the renewal still saves
+its new pair to the session file.
 
 ## Why mfa_code is gone
 
@@ -331,15 +328,14 @@ rotated the pair (a full disk, a file the process may not write), the renewing c
 with the new pair and logs a WARNING naming the session file and the reason. The file still
 holds the old session, whose refresh token Robinhood no longer accepts, so the other clients
 sharing it will need a full login: their next renewal raises `FullLoginRequiredError`. The
-client that renewed never takes that old session back from the file, and saves the file again
-at its next renewal.
+client that renewed saves the file again at its next renewal.
 
 ## Refreshing from a scheduled job
 
 Renewal during use acts only when the client makes a call, so it can't save a session nobody
-uses for longer than the session lasts. The only way to keep such a session alive is to renew
-it on a schedule: a short script, run by a scheduled job, logs in from the session file and
-calls `refresh_token()`:
+uses for longer than the session lasts. To keep such a session alive, renew it on a schedule:
+a short script, run by a scheduled job, logs in from the session file and calls
+`refresh_token()`:
 
 ```python
 import greenrobin_stocks
@@ -377,7 +373,9 @@ What it raises, and what to do:
   was sent, so run the job again later. `login()` raises them too, for its own requests.
 
 Scheduling the job is yours: a cron entry, a systemd timer or the Windows Task Scheduler. Run
-it more often than the session lasts.
+it more often than the session lasts. Robinhood doesn't say how long that is, so start from
+once every 24 hours, the keep-alive's default age, and run it more often if your sessions end
+sooner.
 
 ## Keeping a session alive
 

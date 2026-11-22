@@ -1,4 +1,4 @@
-"""The five session settings, validated and resolved when a client is built.
+"""The session settings, validated and resolved when a client is built.
 
 Each case builds a real ``Client`` and ``AsyncClient`` through its constructor and reads the
 settings back from the client's ``SessionState``; no request is sent.
@@ -14,6 +14,7 @@ import greenrobin_stocks
 from greenrobin_stocks import _sessions
 from greenrobin_stocks._core import LockEffect
 from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions.renewal import RENEW_MARGIN_SECONDS
 from greenrobin_stocks._sessions.settings import SessionSettings
 from greenrobin_stocks._sessions.state import SessionState
 
@@ -225,12 +226,19 @@ def test_a_refused_setting_raises_naming_it(
 # The settings' documentation
 
 
-def test_client_doc_names_each_of_the_five_settings():
+def test_client_doc_names_the_settings():
     assert _sessions.CLIENT_DOC
     for name in SETTING_NAMES:
         assert f"``{name}``" in _sessions.CLIENT_DOC, name
     assert "robinhood<session_name>.session.json" in _sessions.CLIENT_DOC
     assert "~/.tokens" in _sessions.CLIENT_DOC
+
+
+def test_client_doc_states_the_margin_renewal_uses():
+    text = " ".join(_sessions.CLIENT_DOC.split())
+
+    assert f"within {RENEW_MARGIN_SECONDS} seconds of the end of its lifetime" in text
+    assert f"lifetime is {RENEW_MARGIN_SECONDS} seconds or less" in text
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

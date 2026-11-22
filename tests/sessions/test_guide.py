@@ -171,10 +171,10 @@ def test_the_index_reaches_the_page_through_its_glob_not_by_name():
     assert "authentication" not in toctree.group(1)
 
 
-# One title and the six sections, in order
+# One title and the sections, in order
 
 
-def test_the_page_has_one_title_and_the_six_sections_in_order():
+def test_the_page_has_one_title_and_the_sections_in_order():
     text = page_text()
     found = headings(text, 2)
 

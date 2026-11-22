@@ -225,7 +225,7 @@ def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -
     ``renew`` finds it current; it carries the client's ``scope`` and ``expires_in``, which
     the refresh sends. Renewed or adopted, the client is logged in from the stored session
     with the session ``renew`` left, which records the pair the file holds, and ``renew``
-    saved the file. A ``RetryLaterError``, or any other failure, propagates, and ``run_login``
+    saved the file when it could. A ``RetryLaterError``, or any other failure, propagates, and ``run_login``
     ends the login.
     """
     settings = state.get(SessionState).settings
@@ -351,7 +351,7 @@ def _login_request(
 
 
 def _send_login(state: ClientState, body: JSONValue) -> Routine[Answer | Refusal]:
-    """Post the login; return its answer, or its 403 with the workflow that names.
+    """Post the login; return its answer, or its 403 with the workflow it names.
 
     Raises:
         RequestFailedError: Any failure but a 403, as the request path raised it.

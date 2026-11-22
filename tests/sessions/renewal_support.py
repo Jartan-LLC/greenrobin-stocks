@@ -1,8 +1,8 @@
 """The guarded client, the bound client pair, refresh answers and failures for the renewal tests.
 
-Renewal acts only on a client a ``_sessions`` login installed the session hook on, and no
-area method is ported yet, so ``GuardedClient`` and ``AsyncGuardedClient`` add one guarded,
-hooked method, ``fetch_sample``. ``bound_clients`` gives the pair built with fixed constructor
+Renewal acts only on a client a ``_sessions`` login installed the session hook on, so
+``GuardedClient`` and ``AsyncGuardedClient`` add one guarded, hooked method, ``fetch_sample``:
+a request for the renewal tests that depends on no area. ``bound_clients`` gives the pair built with fixed constructor
 settings, for a test module's ``harness_clients`` override, and ``async_guarded_client`` one
 ``AsyncGuardedClient`` on an async handler. Every token is synthetic, made of
 letters, digits and ``-`` (the planted values are ``support``'s); the refresh answers have

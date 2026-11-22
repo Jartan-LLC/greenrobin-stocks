@@ -1,7 +1,7 @@
 """The endpoints and request bodies the login sends, as 3.4.16 sends them.
 
 A login from a stored session checks its token with one read. A full login posts its
-credentials to the token endpoint. Robinhood answers a login that needs
+credentials to the token endpoint, where a refresh also posts, with the same client id. Robinhood answers a login that needs
 verification with a workflow; these are the requests that carry it through: start the
 workflow's machine, read its challenge, poll an app approval, switch to SMS, answer a code,
 and tell the workflow to continue.
@@ -14,9 +14,10 @@ from greenrobin_stocks._request import JSONValue
 
 API: Final = "https://api.robinhood.com"
 
-# The OAuth token endpoint a login posts its credentials to.
+# The OAuth token endpoint a login posts its credentials to and a refresh its refresh token.
 TOKEN_URL: Final = f"{API}/oauth2/token/"
-# Robinhood's web client's id and its CAPTCHA site key, sent with every login.
+# Robinhood's web client's id, sent with every full login and refresh, and its CAPTCHA site
+# key, sent with every full login.
 CLIENT_ID: Final = "c82SH0WZOsabOXGP2sxqcj34FxkvfnWRZBKlBjFS"
 GR_KEY: Final = "6Leq-w4qAAAAAEAT7gwYSJ21_sYIejmG73oR3fAO"
 

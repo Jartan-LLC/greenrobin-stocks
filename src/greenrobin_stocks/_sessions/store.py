@@ -104,7 +104,7 @@ def decode(data: bytes) -> SessionRecord | None:
     """Read a session file's content, or ``None`` when it can't be used as a session.
 
     A usable file is a UTF-8 JSON object with a non-empty ``token_type`` and at least one of
-    ``access_token`` and ``refresh_token``; every other key it holds has its type,
+    ``access_token`` and ``refresh_token``; every other key it holds has the type it should,
     ``issued_at`` is a number and ``expires_in`` an ``int`` of at least 1, and each converts
     to a finite float. A key that is null, or an empty string, is absent. Unknown keys are
     ignored.

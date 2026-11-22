@@ -44,7 +44,7 @@ class LoginState:
     Attributes:
         logged_in: Whether the client is logged in.
         kind: How it logged in, or ``None`` when it is logged out or the kind is unknown.
-        session_file: The session file the current login read or wrote, or ``None`` when the
+        session_file: The session file the current login is tied to, or ``None`` when the
             client is logged out or doesn't store its session.
     """
 
