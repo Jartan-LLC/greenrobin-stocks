@@ -2,21 +2,12 @@
 
 from greenrobin_stocks._accounts._selection.models import Account, Portfolio
 from greenrobin_stocks._accounts._selection.operations import (
+    choose_account,
     list_accounts,
-    read_account,
     read_portfolio,
     resolve_account_number,
 )
-from greenrobin_stocks._accounts._selection.rules import default_account
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login
-
-
-def _account_profile(state: ClientState, account_number: str | None) -> Routine[Account]:
-    # Not resolve_account, which refuses an account with no number or URL: a profile read
-    # returns the account as Robinhood sends it.
-    if account_number is None:
-        return default_account((yield from list_accounts(state)))
-    return (yield from read_account(state, account_number))
 
 
 def _portfolio_profile(state: ClientState, account_number: str | None) -> Routine[Portfolio]:
@@ -72,7 +63,7 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
-        return self._run(_account_profile(self._state, account_number))
+        return self._run(choose_account(self._state, account_number))
 
     @requires_login
     def load_portfolio_profile(self, *, account_number: str | None = None) -> Portfolio:
@@ -151,7 +142,7 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
-        return await self._run(_account_profile(self._state, account_number))
+        return await self._run(choose_account(self._state, account_number))
 
     @requires_login
     async def load_portfolio_profile(self, *, account_number: str | None = None) -> Portfolio:

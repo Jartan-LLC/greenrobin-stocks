@@ -29,6 +29,7 @@ PRIVATE_NAMES = (
     "default_account",
     "list_accounts",
     "read_account",
+    "choose_account",
     "resolve_account",
     "resolve_account_number",
     "read_portfolio",

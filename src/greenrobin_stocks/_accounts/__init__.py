@@ -47,6 +47,9 @@ from greenrobin_stocks._accounts._selection import (
     check_account_number as check_account_number,
 )
 from greenrobin_stocks._accounts._selection import (
+    choose_account as choose_account,
+)
+from greenrobin_stocks._accounts._selection import (
     default_account as default_account,
 )
 from greenrobin_stocks._accounts._selection import (

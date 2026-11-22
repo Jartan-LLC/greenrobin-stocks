@@ -159,6 +159,26 @@ def test_a_given_number_reads_the_account_record_once_and_no_listing(
     ]
 
 
+@pytest.mark.parametrize("given", [False, True], ids=["default", "given"])
+def test_an_account_without_a_url_has_its_holdings(client: Client, http: HttpMock, given: bool):
+    records = instruments()
+    first, *rest = accounts()
+    without_url = edited(first, url=None)
+    answer_listing(http, [*rest, without_url])
+    http.get(account_url(A), query={}, json=without_url)
+    answer_account(http, A, records, split=27)
+
+    holdings = client.build_holdings(account_number=A if given else None)
+
+    assert {held.account_number for held in holdings.values()} == {A}
+    assert sent(http) == [
+        get(account_url(A)) if given else LISTING,
+        *positions_reads(A, pages=2),
+        portfolio_read(A),
+        *market_reads(records),
+    ]
+
+
 # A dict of models keyed by symbol, one per position
 
 

@@ -29,9 +29,9 @@ from greenrobin_stocks._accounts._records import (
 from greenrobin_stocks._accounts._selection import (
     Account,
     account_number_of,
+    choose_account,
     list_accounts,
     read_portfolio,
-    resolve_account,
 )
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import (
@@ -66,7 +66,7 @@ def holdings_of_account(
     Raises:
         UnreadableFieldError: Two positions in one instrument would be keyed alike.
     """
-    account = yield from resolve_account(state, account_number)
+    account = yield from choose_account(state, account_number)
     number = account_number_of(account)
     positions = yield from _open_positions(state, number)
     if not positions:

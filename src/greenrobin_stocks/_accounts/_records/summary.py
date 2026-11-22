@@ -10,8 +10,8 @@ from greenrobin_stocks._accounts._records.dividends import (
 from greenrobin_stocks._accounts._records.figures import written
 from greenrobin_stocks._accounts._selection import (
     account_number_of,
+    choose_account,
     read_portfolio,
-    resolve_account,
 )
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import Model, build, number_field
@@ -56,10 +56,10 @@ def account_summary(state: ClientState, account_number: str | None) -> Routine[A
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
         ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         DefaultAccountError: Without a number, none or several accounts are marked.
-        UnreadableFieldError: A value can't be read, or a dividend can't be attributed to
-            an account.
+        UnreadableFieldError: A value can't be read, the account has no number, or a
+            dividend can't be attributed to an account.
     """
-    account = yield from resolve_account(state, account_number)
+    account = yield from choose_account(state, account_number)
     number = account_number_of(account)
     portfolio = yield from read_portfolio(state, number)
     dividends = yield from read_dividends(state)

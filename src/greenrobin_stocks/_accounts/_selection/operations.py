@@ -54,8 +54,29 @@ def read_account(state: ClientState, account_number: str) -> Routine[Account]:
     return build(Account, value)
 
 
+def choose_account(state: ClientState, account_number: str | None = None) -> Routine[Account]:
+    """Read the account a call acts on: the one given, or the marked default, as sent.
+
+    Args:
+        state: The client's state.
+        account_number: The account's number, or ``None`` for the default.
+
+    Returns:
+        The account, any of whose fields may be absent.
+
+    Raises:
+        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+        DefaultAccountError: Without a number, none or several accounts are marked.
+        UnreadableFieldError: A value can't be read.
+    """
+    if account_number is None:
+        return default_account((yield from list_accounts(state)))
+    return (yield from read_account(state, account_number))
+
+
 def resolve_account(state: ClientState, account_number: str | None = None) -> Routine[Account]:
-    """Resolve the account a call acts on: the one given, or the marked default.
+    """Resolve the account an order acts on: the one given, or the marked default.
 
     Args:
         state: The client's state.
@@ -70,11 +91,7 @@ def resolve_account(state: ClientState, account_number: str | None = None) -> Ro
         DefaultAccountError: Without a number, none or several accounts are marked.
         UnreadableFieldError: A value can't be read, or the account has no number or URL.
     """
-    if account_number is None:
-        account = default_account((yield from list_accounts(state)))
-    else:
-        account = yield from read_account(state, account_number)
-    return _usable(account)
+    return _usable((yield from choose_account(state, account_number)))
 
 
 def resolve_account_number(state: ClientState, account_number: str | None = None) -> Routine[str]:

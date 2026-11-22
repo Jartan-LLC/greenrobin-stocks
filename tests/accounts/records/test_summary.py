@@ -24,9 +24,11 @@ from tests.accounts.records.support import (
     PORTFOLIOS,
     SECOND,
     account,
+    accounts,
     answer_listing,
     answer_pages,
     default_last,
+    edited,
     get,
     marked,
     portfolio,
@@ -116,6 +118,25 @@ def test_a_given_number_reads_its_record_portfolio_and_dividends_with_no_listing
     assert summary.equity == Decimal("7.25")
     assert summary.cash == Decimal(account(SECOND)["portfolio_cash"])
     assert summary.dividend_total == Decimal("0.06")
+
+
+@pytest.mark.parametrize("given", [False, True], ids=["default", "given"])
+def test_an_account_without_a_url_is_summarized(client: Client, http: HttpMock, given: bool):
+    first, *rest = accounts()
+    without_url = edited(first, url=None)
+    answer_listing(http, [*rest, without_url])
+    http.get(f"{ACCOUNTS}{FIRST}/", json=without_url)
+    answer_portfolio(http, FIRST, json=portfolio(FIRST))
+    answer_pages(http, DIVIDENDS, two_account_dividends())
+
+    summary = client.build_user_profile(account_number=FIRST if given else None)
+
+    assert sent(http) == [
+        get(f"{ACCOUNTS}{FIRST}/") if given else LISTING_REQUEST,
+        portfolio_request(FIRST),
+        DIVIDENDS_REQUEST,
+    ]
+    assert summary.cash == Decimal("122.5555")
 
 
 # Failures raise, with no summary
