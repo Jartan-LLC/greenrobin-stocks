@@ -276,7 +276,9 @@ def test_a_url_without_an_instrument_path_is_refused(url: str):
 
 
 @pytest.mark.parametrize(
-    "url", [f"{AAPL_URL}?secret=1", f"{AAPL_URL}#part"], ids=["query", "fragment"]
+    "url",
+    [f"{AAPL_URL}?secret=1", f"{AAPL_URL}#part", f"{AAPL_URL}?", f"{AAPL_URL}#"],
+    ids=["query", "fragment", "empty-query", "empty-fragment"],
 )
 def test_a_url_with_a_query_or_fragment_is_refused_without_naming_it(url: str):
     with pytest.raises(ValueError, match=f"^{QUERY_RULE}$") as raised:

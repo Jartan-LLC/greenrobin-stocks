@@ -45,7 +45,8 @@ def check_instrument_url(value: object, *, argument: str = "url") -> str:
     if not _INSTRUMENT_PATH.fullmatch(url.path):
         msg = f"{argument} must have the path /instruments/<id>/"
         raise ValueError(msg)
-    if url.query or url.fragment:
+    # Read from the string: httpx2 parses a bare "?" or "#" as an empty query or fragment.
+    if "?" in value or "#" in value:
         msg = f"{argument} must have no query or fragment"
         raise ValueError(msg)
     if url.userinfo:
