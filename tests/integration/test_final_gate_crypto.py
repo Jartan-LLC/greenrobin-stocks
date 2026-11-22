@@ -74,6 +74,7 @@ LIMIT = "crypto limit buy"
 TRIP = "crypto round trip"
 XSP = "XSP buy limit"
 DEPOSIT = "$1 deposit"
+WITHDRAWAL = "$1 withdrawal"
 CRYPTO_ROWS = (NO_ACCOUNT_CHECK, LIMIT, TRIP)
 RESTED = "rested, cancel confirmed"
 PARKED = "parked"
@@ -621,12 +622,11 @@ def test_an_unnamed_crypto_pair_is_btc_shown_on_the_confirmation_screen(
     assert ran.outside[-1] == f"stopped at confirmation: {CONFIRMATION_DECLINED}"
     assert non_gets(http) == []
     assert code == STOP_EXIT
-    assert code == STOP_EXIT
 
 
-FULL_RUN_APPROVALS = 8 + 4 + 1 + 1 + 1 + 3
+FULL_RUN_APPROVALS = 8 + 4 + 1 + 1 + 1 + 1 + 3
 """The full run's screens: the resting orders, the round trips' buys and sells, the no crypto
-account check, the deposit and the four XSP orders."""
+account check, the deposit, the withdrawal and the four XSP orders."""
 _FILLED_BY_TRIP = {"penny round trip": "1.00000000", "fractional round trip": "0.004709"}
 
 
@@ -657,6 +657,7 @@ def expected_full_run() -> list[str]:
         TRIP: PARKED,
         "product order": "skipped, no product step",
         DEPOSIT: "sent, account matches",
+        WITHDRAWAL: "sent, account matches",
         **FINAL_GATE_READ_OUTCOMES,
     }
     return [f"{step.name}: {outcomes.get(step.name, RESTED)}" for step in STEPS]
@@ -672,16 +673,17 @@ def test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step(
     assert ran.outside == expected_full_run()
     assert ran.code == 0
     assert ran.setup.stdin.read() == ""
-    # One order request per order, one cancel per resting order, one deposit, nothing else
+    # One order request per order, one cancel per resting order, one deposit and one
+    # withdrawal, nothing else
     resting = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_XSP_KEYS)
     for key in (*resting, *FINAL_GATE_TRIP_KEYS):
         assert len(placed(http, key)) == 1, key
     resting_ids = [ran.scenario.order_ids[key] for key in resting]
     assert sorted(url.split("/")[-3] for url in cancels(http)) == sorted(resting_ids)
-    deposits = [r for r in non_gets(http) if str(r.url) == FINAL_GATE_TRANSFERS]
-    assert len(deposits) == 1
+    transfers = [r for r in non_gets(http) if str(r.url) == FINAL_GATE_TRANSFERS]
+    assert len(transfers) == 2
     orders = len(resting) + len(FINAL_GATE_TRIP_KEYS)
-    assert len(non_gets(http)) == orders + len(resting) + 1
+    assert len(non_gets(http)) == orders + len(resting) + len(transfers)
     assert crypto_orders(http) == []
     # Each round trip's sell is exactly its buy's filled quantity
     for trip, filled in _FILLED_BY_TRIP.items():

@@ -3,8 +3,8 @@
 Each step's name is the one its step line uses and the run sheet lists. The account reads
 come first; then the resting stock orders, the tax-lot sell, the read-only option checks,
 the equity option, the stock round trips, the crypto section (the no-crypto-account check,
-#90, or the crypto orders once a crypto account exists), the product orders and the $1
-deposit. The XSP orders are last, the buy limit by option id first, so its expected
+#90, or the crypto orders once a crypto account exists), the product orders, the $1 deposit
+and the $1 withdrawal. The XSP orders are last, the buy limit by option id first, so its expected
 rejection costs no other order. A step's session is the market session its order needs to
 rest or fill. Resting stock orders need none: they are sent good for the day, the library's
 default, and one placed outside regular hours waits for the next open. The extended-hours
@@ -31,7 +31,7 @@ class Section(enum.Enum):
     ROUND_TRIPS = "round trips"
     CRYPTO = "crypto"
     PRODUCT = "product"
-    DEPOSIT = "deposit"
+    TRANSFERS = "transfers"
     XSP = "XSP"
 
 
@@ -58,7 +58,7 @@ GATE_SECTIONS: Final[Mapping[Section, GateSection]] = {
     Section.ROUND_TRIPS: GateSection.STOCK_ORDERS,
     Section.CRYPTO: GateSection.CRYPTO,
     Section.PRODUCT: GateSection.PRODUCTS,
-    Section.DEPOSIT: GateSection.TRANSFERS,
+    Section.TRANSFERS: GateSection.TRANSFERS,
     Section.XSP: GateSection.OPTION_ORDERS,
 }
 """The selectable section of each part of the run."""
@@ -107,7 +107,8 @@ NO_CRYPTO_ACCOUNT_CHECK: Final = Step("no crypto account check", Section.CRYPTO,
 CRYPTO_LIMIT_BUY: Final = Step("crypto limit buy", Section.CRYPTO, Session.NONE)
 CRYPTO_ROUND_TRIP: Final = Step("crypto round trip", Section.CRYPTO, Session.NONE)
 PRODUCT_ORDER: Final = Step("product order", Section.PRODUCT, Session.NONE)
-DEPOSIT: Final = Step("$1 deposit", Section.DEPOSIT, Session.NONE)
+DEPOSIT: Final = Step("$1 deposit", Section.TRANSFERS, Session.NONE)
+WITHDRAWAL: Final = Step("$1 withdrawal", Section.TRANSFERS, Session.NONE)
 XSP_BUY: Final = Step("XSP buy limit", Section.XSP, Session.REGULAR)
 XSP_CONTRACT_BUY: Final = Step("XSP buy limit by contract", Section.XSP, Session.REGULAR)
 XSP_STOP_LIMIT_BUY: Final = Step("XSP stop-limit buy", Section.XSP, Session.REGULAR)
@@ -134,6 +135,7 @@ STEPS: Final[tuple[Step, ...]] = (
     CRYPTO_ROUND_TRIP,
     PRODUCT_ORDER,
     DEPOSIT,
+    WITHDRAWAL,
     XSP_BUY,
     XSP_CONTRACT_BUY,
     XSP_STOP_LIMIT_BUY,

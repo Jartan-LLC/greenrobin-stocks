@@ -64,11 +64,23 @@ def linked_account_number(link: BankAccount) -> str | None:
         link: The bank link.
 
     Returns:
-        The number in the link's ``account`` URL when its path is ``/accounts/<number>/``;
-        ``None`` for no URL or any other shape.
+        The number in the link's ``account`` URL, as :func:`account_number_in` reads it.
+    """
+    return account_number_in(link.account)
+
+
+def account_number_in(url: object) -> str | None:
+    """Read the account number in a brokerage account's URL.
+
+    Args:
+        url: A record's ``account`` value.
+
+    Returns:
+        The number when ``url`` is text whose path is ``/accounts/<number>/``; ``None`` for
+        anything else.
     """
     try:
-        path = "" if link.account is None else httpx2.URL(link.account).path
+        path = httpx2.URL(url).path if isinstance(url, str) else ""
     except httpx2.InvalidURL:
         return None
     match [segment for segment in path.split("/") if segment]:

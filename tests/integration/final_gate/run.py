@@ -111,6 +111,7 @@ from tests.integration.final_gate.selection import EVERY_SECTION, Selection
 from tests.integration.final_gate.steps import (
     ACCOUNT_READS,
     CONFIRMATION,
+    DEPOSIT,
     EQUITY_OPTION_BUY,
     EXTENDED_HOURS_LIMIT_BUY,
     FRACTIONAL_ROUND_TRIP,
@@ -127,6 +128,7 @@ from tests.integration.final_gate.steps import (
     STOP_LOSS_SELL,
     TAX_LOT_SELL,
     TRAILING_STOP_SELL,
+    WITHDRAWAL,
     XSP_BUY,
     XSP_CONTRACT_BUY,
     XSP_DEBIT_SPREAD,
@@ -135,10 +137,14 @@ from tests.integration.final_gate.steps import (
     Section,
     Step,
 )
+from tests.integration.final_gate.withdrawal import run_withdrawal
 from tests.integration.live_login import SETUP_MESSAGE
 
 STOP_EXIT: Final = 1
-"""The exit code of a run that stopped, or ended with a round trip unfinished."""
+"""The exit code of a run that stopped, or ended with a round trip unfinished or a failure."""
+
+FAILED_STEP: Final = "failed: "
+"""The start of the closing line naming a step that failed, which fails the run."""
 
 POLL_SECONDS: Final = 2
 CANCEL_WAIT_SECONDS: Final = 60
@@ -230,7 +236,7 @@ def run(
 
     Returns:
         0 when the run went through, the XSP buy limit's 4xx rejection included; :data:`STOP_EXIT`
-        when it stopped, or ended with a round trip unfinished.
+        when it stopped, or ended with a round trip unfinished or a step failed.
 
     Raises:
         BaseException: A Ctrl-C, or an error the run doesn't handle, raised again after the
@@ -334,6 +340,7 @@ class _Run:
         self._at = ACCOUNT_READS.name
         self._still_open: list[str] = []
         self._unfinished: list[str] = []
+        self._failures: list[str] = []
         self._stock_orders = _OrderKind(client.cancel_stock_order, client.get_stock_order_info)
         self._option_orders = _OrderKind(client.cancel_option_order, client.get_option_order_info)
         self._runners: dict[Step, Callable[[Step], str]] = {
@@ -388,8 +395,8 @@ class _Run:
                 )
             )
             raise
-        self._write(closing_lines(self._still_open, self._unfinished))
-        return STOP_EXIT if self._unfinished else 0
+        self._write([*closing_lines(self._still_open, self._unfinished), *self._failures])
+        return STOP_EXIT if self._unfinished or self._failures else 0
 
     def _run_steps(self) -> None:
         for step in STEPS:
@@ -398,8 +405,10 @@ class _Run:
             self._at = step.name
             if step.section is Section.PRODUCT:
                 self._run_products(step)
-            elif step.section is Section.DEPOSIT:
+            elif step is DEPOSIT:
                 self._run_deposit(step)
+            elif step is WITHDRAWAL:
+                self._run_withdrawal(step)
             elif not self._run_step(step, self._runners[step]):
                 return
 
@@ -1097,6 +1106,21 @@ class _Run:
                 check_terminal=lambda: self.check_terminal(step),
             )
         )
+
+    def _run_withdrawal(self, step: Step) -> None:
+        withdrawn = run_withdrawal(
+            step,
+            client=self._client,
+            gate=self._gate,
+            account_number=self._number,
+            account_type=self._type,
+            check_terminal=lambda: self.check_terminal(step),
+        )
+        self._write(withdrawn.lines)
+        if withdrawn.stop is not None:
+            raise _Stop(step.name, withdrawn.stop)
+        if withdrawn.failed:
+            self._failures.append(f"{FAILED_STEP}{step.name}")
 
     def _held_back(self, step: Step) -> bool:
         return _ROUND_TRIPS.index(step) >= self._trips_allowed

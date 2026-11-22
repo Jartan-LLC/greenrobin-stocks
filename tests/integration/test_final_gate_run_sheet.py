@@ -15,6 +15,7 @@ from tests.integration.final_gate.steps import (
     DEPOSIT,
     PRODUCT_ORDER,
     STEPS,
+    WITHDRAWAL,
     XSP_BUY,
     Section,
     Step,
@@ -96,13 +97,14 @@ def test_the_steps_section_lists_the_tools_steps_by_name_in_its_order() -> None:
     assert step_names(read_run_sheet()) == [step.name for step in STEPS]
 
 
-def test_the_deposit_sits_between_the_product_step_and_the_closing_xsp_orders() -> None:
+def test_the_transfers_sit_between_the_product_step_and_the_closing_xsp_orders() -> None:
     names = step_names(read_run_sheet())
 
     deposit = names.index(DEPOSIT.name)
     assert names[deposit - 1] == PRODUCT_ORDER.name
-    assert names[deposit + 1] == XSP_BUY.name
-    assert names[deposit + 1 :] == [step.name for step in STEPS if step.section is Section.XSP]
+    assert names[deposit + 1] == WITHDRAWAL.name
+    assert names[deposit + 2] == XSP_BUY.name
+    assert names[deposit + 2 :] == [step.name for step in STEPS if step.section is Section.XSP]
 
 
 def test_a_section_appended_after_the_steps_changes_no_step() -> None:
