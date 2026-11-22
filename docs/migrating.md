@@ -382,8 +382,9 @@ except ValueError as error:
 
 ### Expect arguments to be checked before anything is sent
 
-A malformed symbol, id, date, account number or choice raises `TypeError` or `ValueError` naming
-the argument, before any request. An interval, span or bounds outside the accepted values raises
+A malformed symbol, id, date, account number or choice raises `TypeError` or `ValueError` naming the
+argument, before any request. A crypto order id or pair id that is empty, `.` or `..`, or holds `/`,
+`?`, `#` or `%` counts as malformed. An interval, span or bounds outside the accepted values raises
 `ValueError` in `get_stock_historicals`, `get_historical_portfolio`, `get_crypto_historicals` and
 `get_option_historicals`, and so do extended or trading bounds without `span="day"` in the first
 two. `get_instrument_by_url`, `get_name_by_url` and `get_symbol_by_url` take only an https
@@ -510,10 +511,12 @@ except CancelAllError as error:
 
 ### Look before placing an order again after a timeout
 
-An order, transfer, cancel or other request that changes something is sent once, never again after
-a timeout, a dropped connection or an error status. The one resend is after a 401 that renewed the
-session. After `RequestTimeoutError` or `ConnectionFailedError`, the order or transfer may have
-been made: read the open orders, or the bank transfers, before placing it again.
+An order, transfer, cancel or other request that changes something is sent once, never again after a
+timeout, a dropped connection or an error status. The one resend is after a 401 that renewed the
+session. After `RequestTimeoutError` or `ConnectionFailedError`, the order or transfer may have been
+made: read the open orders, or the bank transfers, before placing it again. The same holds for an
+order whose reply can't be read: it raises `UnexpectedResponseError`, whose message says the order
+may have been placed.
 
 Find:
 

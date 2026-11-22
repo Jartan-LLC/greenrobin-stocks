@@ -138,10 +138,12 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   its answer as a whole was unusable: `RequestRefusedError` for a status outside 200 to 299,
   with Robinhood's `status` and `body`; `UnexpectedResponseError` for a 2xx answer the call
   can't use, such as one that isn't JSON or is a page without its `results` list;
-  `RequestTimeoutError` for a timeout; `ConnectionFailedError` for any other transport
-  failure. A read over several pages returns every page or raises. `IncompleteResponseError`
-  (a record lacks a field the call needs) and `UnreadableFieldError` (a field holds a value
-  the library can't read, or an answer that should be one record isn't a JSON object) mean
+  `RequestTimeoutError` for a timeout; `ConnectionFailedError` for any other transport failure.
+  A read over several pages returns every page or raises. An order whose POST went through but
+  whose reply can't be read raises `UnexpectedResponseError`, whose message says the order may
+  have been placed: read the open orders before placing it again. `IncompleteResponseError` (a
+  record lacks a field the call needs) and `UnreadableFieldError` (a field holds a value the
+  library can't read, or an answer that should be one record isn't a JSON object) mean
   Robinhood's data changed shape: retrying won't help, so report it. Neither is a
   `RequestFailedError`. Catch `GreenrobinStocksError` for every error the library defines.
 - Breaking: a call that looks up what you name raises when nothing matches:
@@ -152,12 +154,13 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   doesn't know is an `UnknownSymbol` entry in its place, in the order asked, instead of being
   dropped. A search that filters, such as the `find_options_*` methods, returns `[]` when
   nothing matches.
-- Breaking: arguments are checked before anything is sent. A number sent to Robinhood (a
-  price, quantity, amount, strike or trail) takes a `Decimal`, a `str` or an `int`; a `float`
-  or a `bool` raises `TypeError` saying how to pass it, and zero or a negative number raises
-  `ValueError` (#44). A price or quantity off the increment Robinhood accepts is refused,
-  never rounded. A malformed symbol, id, date, account number or choice raises `TypeError` or
-  `ValueError` naming the argument. `get_instrument_by_url`, `get_name_by_url` and
+- Breaking: arguments are checked before anything is sent. A number sent to Robinhood (a price,
+  quantity, amount, strike or trail) takes a `Decimal`, a `str` or an `int`; a `float` or a
+  `bool` raises `TypeError` saying how to pass it, and zero or a negative number raises
+  `ValueError` (#44). A price or quantity off the increment Robinhood accepts is refused, never
+  rounded. A malformed symbol, id, date, account number or choice raises `TypeError` or
+  `ValueError` naming the argument. A crypto order id or pair id that is empty, `.` or `..`, or
+  holds `/`, `?`, `#` or `%` is malformed. `get_instrument_by_url`, `get_name_by_url` and
   `get_symbol_by_url` take only an https instrument URL on a Robinhood host, so the session's
   token never reaches another host.
 - Breaking: an order, transfer, cancel or other POST, PATCH or DELETE is sent once, never again
