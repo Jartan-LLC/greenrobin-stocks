@@ -1,4 +1,4 @@
-"""The five session settings, validated and resolved once, when a client is built.
+"""The session settings but ``keep_alive_age``, validated and resolved when a client is built.
 
 The session file's path is fixed for the client's life: a relative ``session_path`` is joined
 to the working directory and the home directory is read here, so a later change of either
@@ -44,7 +44,7 @@ def lock_name(session_file: Path) -> str:
 
 
 def resolve_settings(settings: "SessionConstructArgs") -> SessionSettings:
-    """Validate the five session settings and resolve the session file's path.
+    """Validate the session settings, ``keep_alive_age`` excepted, and resolve the file's path.
 
     Args:
         settings: The constructor's session settings; ``keep_alive_age`` is not read.

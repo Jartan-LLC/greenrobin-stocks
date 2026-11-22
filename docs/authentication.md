@@ -1,14 +1,10 @@
 # Authentication
 
 A `Client` or an `AsyncClient` logs in by itself: each holds its own login, so two clients in
-one process can log in as different users, or one can stay logged out. This page says how to
-log in, what the CAPTCHA token is for, how to log in without approving again, what the session
-file holds and how to keep it safe, how to log out, and why `mfa_code` is gone. It then says how
-a client renews its session: at login, during use, when several clients share the session
-file, from a scheduled job, and to keep an unused session alive.
+one process can log in as different users, or one can stay logged out.
 
 The examples use placeholders: replace `<username>`, `<password>` and the paths with your
-own. They are illustrations, not tests.
+own.
 
 ## Logging in
 
@@ -375,8 +371,7 @@ token nears expiry, and then sends the call with the new access token. So a scri
 every few days starts each run by renewing a session that has gone unused for days.
 
 The default age is 24 hours (`86400` seconds). Robinhood doesn't say how long a session lasts,
-so the default is unproven. Sessions are reported to last about 5 to 8 days, and 24 hours is a
-fifth of the shortest report; it is also the token lifetime a login asks for by default
+so the default is unproven. It is the token lifetime a login asks for by default
 (`expires_in`), so with the default settings it adds no renewals. If your sessions end sooner,
 choose a shorter age.
 

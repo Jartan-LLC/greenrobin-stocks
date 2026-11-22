@@ -26,7 +26,6 @@ REQUIRED_TERMS = (
     "keep_alive_age=None",
     "24 hours",
     "unproven",
-    "5 to 8 days",
     "3.4.16",
     "token login",
     "`refresh_token()`",
