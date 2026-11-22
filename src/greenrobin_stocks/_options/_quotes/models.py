@@ -104,23 +104,28 @@ class OptionQuote(Model):
 class QuotedOption:
     """An option a finder found, with its market data.
 
+    ``.quote`` is ``None`` when Robinhood has no market data for the option yet, such as an
+    option listed ahead of its issue date: its market-data answer holds ``null`` in the
+    option's place.
+
     ``.option`` and ``.quote`` each keep their own ``.raw``. ``.raw`` here is the option's
     record updated with its market-data entry, so ``result.raw["ask_price"]`` reads the
     entry's ask price. Where both payloads have a key, such as ``state``, ``.raw`` holds
-    the market data's.
+    the market data's. With no quote, ``.raw`` holds the option's record only.
 
     Attributes:
         option: The option, as the search answered it.
-        quote: The option's market data.
+        quote: The option's market data, or ``None`` when Robinhood has none for it.
     """
 
     option: OptionInstrument
-    quote: OptionQuote
+    quote: OptionQuote | None
     _raw: Mapping[str, Any] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         """Merge the two payloads into the read-only ``.raw``, once."""
-        object.__setattr__(self, "_raw", MappingProxyType({**self.option.raw, **self.quote.raw}))
+        quoted: Mapping[str, Any] = {} if self.quote is None else self.quote.raw
+        object.__setattr__(self, "_raw", MappingProxyType({**self.option.raw, **quoted}))
 
     @property
     def raw(self) -> Mapping[str, Any]:

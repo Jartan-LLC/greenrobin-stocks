@@ -63,7 +63,8 @@ def find_quoted(
 
     Returns:
         Each symbol's results in search order, symbol by symbol; an ``UnknownSymbol`` in
-        the place of a symbol Robinhood doesn't know.
+        the place of a symbol Robinhood doesn't know. A result's ``quote`` is ``None``
+        when its market-data entry is ``null``, as ``quotes_for_options`` matches it.
 
     Raises:
         NoTradableChainError: A symbol has no tradable chain; no market data is read.

@@ -128,7 +128,8 @@ class SyncMethods(SyncCore):
 
         Returns:
             Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
-            in the place of a ticker Robinhood doesn't know; ``[]`` when none.
+            in the place of a ticker Robinhood doesn't know; ``[]`` when none. An option
+            Robinhood has no market data for yet comes with ``quote`` ``None``.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -136,7 +137,7 @@ class SyncMethods(SyncCore):
             ValueError: A blank ticker, a malformed date or a type other than call or
                 put; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
-            OptionNotFoundError: Robinhood has no market data for an option found.
+            OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
             IncompleteResponseError: An option found has no ``id``, or an index's chain
@@ -175,7 +176,8 @@ class SyncMethods(SyncCore):
 
         Returns:
             Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
-            in the place of a ticker Robinhood doesn't know; ``[]`` when none.
+            in the place of a ticker Robinhood doesn't know; ``[]`` when none. An option
+            Robinhood has no market data for yet comes with ``quote`` ``None``.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -184,7 +186,7 @@ class SyncMethods(SyncCore):
             ValueError: A blank ticker, a strike that isn't a finite number or a type
                 other than call or put; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
-            OptionNotFoundError: Robinhood has no market data for an option found.
+            OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
             IncompleteResponseError: An option found has no ``id``, or an index's chain
@@ -223,7 +225,8 @@ class SyncMethods(SyncCore):
 
         Returns:
             Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
-            in the place of a ticker Robinhood doesn't know; ``[]`` when none.
+            in the place of a ticker Robinhood doesn't know; ``[]`` when none. An option
+            Robinhood has no market data for yet comes with ``quote`` ``None``.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -232,7 +235,7 @@ class SyncMethods(SyncCore):
             ValueError: A blank ticker, a malformed date, a strike that isn't a finite
                 number or a type other than call or put; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
-            OptionNotFoundError: Robinhood has no market data for an option found.
+            OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
             IncompleteResponseError: An option found has no ``id``, or an index's chain
@@ -257,8 +260,9 @@ class SyncMethods(SyncCore):
         Robinhood's answer holds one. Then the market data of every option kept is read in
         batches, several options per request, and a result is kept when its chance of
         profit, compared as a ``Decimal``, lies between the floor and the ceiling, both
-        included; one whose chance is absent is left out. Each ticker is trimmed,
-        upper-cased and asked once. Nothing is remembered: every call asks Robinhood.
+        included; one with no market data yet, or whose chance is absent, is left out.
+        Each ticker is trimmed, upper-cased and asked once. Nothing is remembered: every
+        call asks Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers: an index's
         options come from every chain its record lists, as ``find_tradable_options``
@@ -293,7 +297,7 @@ class SyncMethods(SyncCore):
                 finite number, a floor above the ceiling, a type other than call or put, or
                 another ``type_profit``; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
-            OptionNotFoundError: Robinhood has no market data for an option found.
+            OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
             IncompleteResponseError: An option found has no ``id``, or an index's chain
@@ -397,7 +401,8 @@ class AsyncMethods(AsyncCore):
 
         Returns:
             Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
-            in the place of a ticker Robinhood doesn't know; ``[]`` when none.
+            in the place of a ticker Robinhood doesn't know; ``[]`` when none. An option
+            Robinhood has no market data for yet comes with ``quote`` ``None``.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -405,7 +410,7 @@ class AsyncMethods(AsyncCore):
             ValueError: A blank ticker, a malformed date or a type other than call or
                 put; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
-            OptionNotFoundError: Robinhood has no market data for an option found.
+            OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
             IncompleteResponseError: An option found has no ``id``, or an index's chain
@@ -438,7 +443,8 @@ class AsyncMethods(AsyncCore):
 
         Returns:
             Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
-            in the place of a ticker Robinhood doesn't know; ``[]`` when none.
+            in the place of a ticker Robinhood doesn't know; ``[]`` when none. An option
+            Robinhood has no market data for yet comes with ``quote`` ``None``.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -447,7 +453,7 @@ class AsyncMethods(AsyncCore):
             ValueError: A blank ticker, a strike that isn't a finite number or a type
                 other than call or put; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
-            OptionNotFoundError: Robinhood has no market data for an option found.
+            OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
             IncompleteResponseError: An option found has no ``id``, or an index's chain
@@ -482,7 +488,8 @@ class AsyncMethods(AsyncCore):
 
         Returns:
             Each ticker's options in search order, ticker by ticker; an ``UnknownSymbol``
-            in the place of a ticker Robinhood doesn't know; ``[]`` when none.
+            in the place of a ticker Robinhood doesn't know; ``[]`` when none. An option
+            Robinhood has no market data for yet comes with ``quote`` ``None``.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -491,7 +498,7 @@ class AsyncMethods(AsyncCore):
             ValueError: A blank ticker, a malformed date, a strike that isn't a finite
                 number or a type other than call or put; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
-            OptionNotFoundError: Robinhood has no market data for an option found.
+            OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
             IncompleteResponseError: An option found has no ``id``, or an index's chain
@@ -544,7 +551,7 @@ class AsyncMethods(AsyncCore):
                 finite number, a floor above the ceiling, a type other than call or put, or
                 another ``type_profit``; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
-            OptionNotFoundError: Robinhood has no market data for an option found.
+            OptionNotFoundError: A market-data answer has no entry for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
             IncompleteResponseError: An option found has no ``id``, or an index's chain

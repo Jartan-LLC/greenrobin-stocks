@@ -334,9 +334,9 @@ def test_a_failed_later_search_page_fails_the_whole_call(client: Client, http: H
     [
         ({"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError),
         ({"json": batch()}, OptionNotFoundError),
-        ({"json": batch(None)}, OptionNotFoundError),
+        ({"json": batch(None, None)}, OptionNotFoundError),
     ],
-    ids=["500", "missing", "null"],
+    ids=["500", "missing", "null-with-one-entry-too-many"],
 )
 def test_a_failed_or_incomplete_batch_fails_the_whole_call(
     client: Client, http: HttpMock, reply: dict[str, Any], error: type[Exception]
@@ -351,6 +351,46 @@ def test_a_failed_or_incomplete_batch_fails_the_whole_call(
 
     if isinstance(raised.value, OptionNotFoundError):
         assert raised.value.option_id == found["id"]
+
+
+# An option Robinhood has no market data for yet: a null entry in its place
+
+
+@pytest.mark.parametrize("name", TYPED_FINDERS)
+def test_the_only_option_with_a_null_entry_comes_back_with_no_quote(
+    client: Client, http: HttpMock, name: str
+):
+    found = option(0)
+    answer_instrument(http)
+    answer_search(http, page(found), **FINDERS[name][2])
+    answer_market_data(http, [found["id"]], json=batch(None))
+
+    [result] = find(client, name, "AAPL")
+
+    assert isinstance(result, QuotedOption)
+    assert result.option.id == found["id"]
+    assert result.quote is None
+    assert dict(result.raw) == found
+
+
+@pytest.mark.parametrize("name", TYPED_FINDERS)
+def test_an_option_with_a_null_entry_in_a_batch_leaves_the_others_their_quotes(
+    client: Client, http: HttpMock, name: str
+):
+    first, unquoted, last = option(0), option(1), option(2)
+    answer_instrument(http)
+    answer_search(http, page(first, unquoted, last), **FINDERS[name][2])
+    answer_market_data(
+        http,
+        [first["id"], unquoted["id"], last["id"]],
+        json=batch(entry(first["id"], ask_price="1.00"), None, entry(last["id"], ask_price="3.00")),
+    )
+
+    results = find(client, name, "AAPL")
+
+    assert ids_of(results) == [first["id"], unquoted["id"], last["id"]]
+    assert [str(getattr(r.quote, "ask_price", None)) for r in results] == ["1.00", "None", "3.00"]
+    assert results[1].quote is None
 
 
 # Each refused call, as (finder, arguments after the ticker, keywords), and its refusal.
@@ -454,7 +494,7 @@ def test_market_data_is_matched_by_option_not_position(client: Client, http: Htt
     results = client.find_options_by_strike("AAPL", "122.5555")
 
     quoted = [r for r in results if isinstance(r, QuotedOption)]
-    assert [(r.option.id, str(r.quote.ask_price)) for r in quoted] == [
+    assert [(r.option.id, str(getattr(r.quote, "ask_price", None))) for r in quoted] == [
         (first["id"], "1.00"),
         (second["id"], "2.00"),
     ]

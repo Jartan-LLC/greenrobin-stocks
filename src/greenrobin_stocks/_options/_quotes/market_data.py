@@ -1,4 +1,9 @@
-"""Option market data by id, and by contract over one or several tickers."""
+"""Option market data by id, and by contract over one or several tickers.
+
+The result of these reads is the quote itself, so an option whose market-data entry is
+``null`` raises ``OptionNotFoundError`` here, as one with no entry does; the finders return
+such an option with no quote instead.
+"""
 
 from contextlib import suppress
 from typing import TypeVar, cast
@@ -12,6 +17,7 @@ from greenrobin_stocks._market_data import (
 )
 from greenrobin_stocks._options._lookups import (
     OptionInstrument,
+    OptionNotFoundError,
     check_contract,
     find_contract,
 )
@@ -43,14 +49,14 @@ def market_data_by_id(state: ClientState, option_id: object) -> Routine[OptionQu
     Raises:
         TypeError: ``option_id`` isn't a ``str``; nothing is sent.
         ValueError: ``option_id`` isn't an id; nothing is sent.
-        OptionNotFoundError: The answer has no entry for the option.
+        OptionNotFoundError: The answer has no entry for the option, or a ``null`` one.
         UnexpectedResponseError: As ``quotes_for_options`` raises it.
         UnreadableFieldError: The entry can't be read.
         RequestFailedError: The request failed.
     """
     checked = check_instrument_id(option_id, argument="option_id")
     [quote] = yield from quotes_for_options(state, [checked])
-    return quote
+    return _required(checked, quote)
 
 
 def market_data_for_contract(
@@ -80,7 +86,8 @@ def market_data_for_contract(
         TypeError: An argument of a type its rule refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
         NoTradableChainError: A ticker has no tradable chain; no market data is read.
-        OptionNotFoundError: No option matches on a ticker, or an entry is missing.
+        OptionNotFoundError: No option matches on a ticker, or an option's entry is missing
+            or ``null``.
         AmbiguousOptionError: Several options match on a ticker; no market data is read.
         UnexpectedResponseError: An answer isn't the shape the call reads.
         IncompleteResponseError: An answer lacks a field the call needs.
@@ -95,5 +102,14 @@ def market_data_for_contract(
         found.append(entry)
     options = [entry for entry in found if isinstance(entry, OptionInstrument)]
     # find_contract returns only an option that has its id.
-    quotes = iter((yield from quotes_for_options(state, [cast("str", o.id) for o in options])))
+    option_ids = [cast("str", o.id) for o in options]
+    read = yield from quotes_for_options(state, option_ids)
+    quotes = iter([_required(i, q) for i, q in zip(option_ids, read, strict=True)])
     return [next(quotes) if isinstance(entry, OptionInstrument) else entry for entry in found]
+
+
+def _required(option_id: str, quote: OptionQuote | None) -> OptionQuote:
+    """``quote``, or ``OptionNotFoundError`` naming ``option_id`` for a ``null`` entry."""
+    if quote is None:
+        raise OptionNotFoundError(option_id=option_id.lower())
+    return quote

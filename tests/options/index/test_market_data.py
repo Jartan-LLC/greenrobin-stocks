@@ -121,7 +121,7 @@ def test_a_finder_reads_every_listed_chains_options_with_their_market_data(
 
     quoted = [q for q in found if isinstance(q, QuotedOption)]
     assert len(quoted) == len(found)
-    assert [(q.option.chain_symbol, q.quote.instrument_id) for q in quoted] == [
+    assert [(q.option.chain_symbol, getattr(q.quote, "instrument_id", None)) for q in quoted] == [
         ("SPX", on_a["id"]),
         ("SPXW", on_b["id"]),
     ]

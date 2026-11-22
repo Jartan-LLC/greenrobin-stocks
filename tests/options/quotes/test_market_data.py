@@ -32,6 +32,8 @@ from tests.options.quotes.fixtures import (
     answer_market_data,
     answer_search,
     assert_no_option_record_read,
+    batch,
+    entry,
     instrument_page,
     instrument_request,
     instrument_url,
@@ -225,6 +227,18 @@ def test_a_failure_after_an_unknown_ticker_carries_no_lookup_error(client: Clien
 
     assert not isinstance(raised.value.__context__, UnknownSymbolError)
     assert raised.value.__cause__ is None
+
+
+def test_a_null_entry_for_a_tickers_option_raises_not_found(client: Client, http: HttpMock):
+    answer_aapl(http)
+    answer_msft(http)
+    answer_market_data(http, [OPTION_ID, MSFT_OPTION_ID], json=batch(entry(OPTION_ID), None))
+
+    with pytest.raises(OptionNotFoundError) as raised:
+        client.get_option_market_data(["AAPL", "MSFT"], *CONTRACT)
+
+    assert raised.value.option_id == MSFT_OPTION_ID
+    assert raised.value.symbol is None
 
 
 def test_no_matching_option_raises_with_no_market_data_request(client: Client, http: HttpMock):

@@ -111,11 +111,21 @@ def test_raw_is_the_option_record_updated_with_its_market_data():
     result, option_payload, entry_payload = quoted()
 
     assert result.option.raw is option_payload
+    assert result.quote is not None
     assert result.quote.raw is entry_payload
     assert dict(result.raw) == {**option_payload, **entry_payload}
     assert result.raw["state"] == entry_payload["state"]
     assert result.raw["chain_id"] == option_payload["chain_id"]
     assert result.raw["ask_price"] == entry_payload["ask_price"]
+
+
+def test_raw_without_a_quote_is_the_option_record():
+    option_payload = committed_option()
+
+    result = QuotedOption(build(OptionInstrument, option_payload), None)
+
+    assert result.quote is None
+    assert dict(result.raw) == option_payload
 
 
 def test_raw_is_read_only_and_kept_from_the_payloads_it_was_built_from():

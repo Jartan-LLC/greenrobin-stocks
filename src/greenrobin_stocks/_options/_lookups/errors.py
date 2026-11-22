@@ -59,7 +59,8 @@ class OptionNotFoundError(GreenrobinStocksError):
       ``strike_price`` and ``option_type`` are set.
     - Robinhood has no option of the id asked. ``option_id`` is set.
     - A market-data answer has no entry for an option asked, whether the option was
-      found by contract or asked for by id. ``option_id`` is set.
+      found by contract or asked for by id, or, for a read whose result is the quote,
+      holds ``null`` for it. ``option_id`` is set.
 
     The attributes not set are ``None``. With ``option_id`` set, the message opens "no
     option or no market data for", as either of the last two cases may have raised it;

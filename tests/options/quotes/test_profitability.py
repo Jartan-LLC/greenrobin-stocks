@@ -186,6 +186,25 @@ def test_an_absent_chance_leaves_the_option_out(client: Client, http: HttpMock, 
     assert profitable(client, expiration_date="2026-01-02") == []
 
 
+def test_an_option_with_no_market_data_is_left_out(client: Client, http: HttpMock):
+    first, unquoted, last = option(0), option(1), option(2)
+    answer_instrument(http)
+    answer_search(http, page(first, unquoted, last), **DATE)
+    answer_market_data(
+        http,
+        [first["id"], unquoted["id"], last["id"]],
+        json=batch(
+            entry(first["id"], chance_of_profit_short="0.4"),
+            None,
+            entry(last["id"], chance_of_profit_short="0.5"),
+        ),
+    )
+
+    results = profitable(client, expiration_date="2026-01-02")
+
+    assert ids_of(results) == [first["id"], last["id"]]
+
+
 def test_an_unreadable_chance_raises_naming_it(client: Client, http: HttpMock):
     answer_committed(http, committed_entry(chance_of_profit_short="x"))
 

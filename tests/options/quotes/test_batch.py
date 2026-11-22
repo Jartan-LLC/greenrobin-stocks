@@ -36,8 +36,16 @@ from tests.options.quotes.fixtures import (
 pytestmark = pytest.mark.unit
 
 
-def read(client: Client, option_ids: list[str]) -> list[OptionQuote]:
+def read_or_none(client: Client, option_ids: list[str]) -> list[OptionQuote | None]:
     return client._run(quotes_for_options(client._state, option_ids))
+
+
+def read(client: Client, option_ids: list[str]) -> list[OptionQuote]:
+    """The quotes of ``option_ids``, failing the case if one is ``None``."""
+    quotes = read_or_none(client, option_ids)
+    present = [quote for quote in quotes if quote is not None]
+    assert len(present) == len(quotes)
+    return present
 
 
 def ids(count: int, start: int = 0) -> list[str]:
@@ -101,12 +109,15 @@ def test_an_entry_naming_its_option_in_upper_case_matches(client: Client, http: 
     assert quote.raw["instrument_id"] == asked.upper()
 
 
-@pytest.mark.parametrize("hole", ["missing", "null"])
+@pytest.mark.parametrize(
+    "filler",
+    [[], [{"ask_price": "1.00"}], [None, None]],
+    ids=["missing", "unnamed-in-its-place", "null-with-one-entry-too-many"],
+)
 def test_an_option_without_its_entry_fails_the_whole_call(
-    client: Client, http: HttpMock, hole: str
+    client: Client, http: HttpMock, filler: list[Any]
 ):
     first, second, third = ids(3)
-    filler: list[Any] = [] if hole == "missing" else [None]
     answer_market_data(
         http, [first, second, third], json=batch(entry(first), *filler, entry(third))
     )
@@ -116,6 +127,73 @@ def test_an_option_without_its_entry_fails_the_whole_call(
 
     assert raised.value.option_id == second
     assert str(raised.value) == f"no option or no market data for option_id='{second}'"
+
+
+# A null entry: Robinhood has no market data for the option yet
+
+
+def test_a_null_entry_for_the_only_option_gives_it_no_quote(client: Client, http: HttpMock):
+    [asked] = ids(1)
+    answer_market_data(http, [asked], json=batch(None))
+
+    assert read_or_none(client, [asked]) == [None]
+
+
+@pytest.mark.parametrize(
+    "order", ["asked", "others-swapped"], ids=["in-order", "others-out-of-order"]
+)
+def test_a_null_entry_in_a_batch_gives_only_its_option_no_quote(
+    client: Client, http: HttpMock, order: str
+):
+    first, second, third = ids(3)
+    named = [entry(first, ask_price="1.25"), entry(third, ask_price="3.25")]
+    if order == "others-swapped":
+        named.reverse()
+    answer_market_data(http, [first, second, third], json=batch(named[0], None, named[1]))
+
+    quotes = read_or_none(client, [first, second, third])
+
+    assert quotes[1] is None
+    assert [(q.instrument_id, str(q.ask_price)) for q in quotes if q is not None] == [
+        (first, "1.25"),
+        (third, "3.25"),
+    ]
+
+
+def test_a_null_entry_is_placed_within_its_own_batch(client: Client, http: HttpMock):
+    asked = ids(18)
+    answer_market_data(http, asked[:17])
+    answer_market_data(http, asked[17:], json=batch(None))
+
+    quotes = read_or_none(client, asked)
+
+    assert quotes[17] is None
+    assert [q.instrument_id for q in quotes[:17] if q is not None] == asked[:17]
+
+
+def test_a_repeated_id_with_a_null_entry_has_no_quote_each_time(client: Client, http: HttpMock):
+    first, second = ids(2)
+    answer_market_data(http, [second, first], json=batch(None, entry(first)))
+
+    quotes = read_or_none(client, [second, first, second.upper()])
+
+    assert quotes[0] is None
+    assert quotes[2] is None
+    assert quotes[1] is not None
+    assert quotes[1].instrument_id == first
+
+
+def test_a_null_entry_where_its_option_has_a_named_entry_is_unexpected(
+    client: Client, http: HttpMock
+):
+    first, second = ids(2)
+    answer = batch(None, entry(first))
+    answer_market_data(http, [first, second], json=answer)
+
+    with pytest.raises(UnexpectedResponseError, match=r": two entries for one option$") as raised:
+        read_or_none(client, [first, second])
+
+    assert raised.value.body == answer
 
 
 def test_the_first_option_without_an_entry_in_asked_order_is_named(client: Client, http: HttpMock):

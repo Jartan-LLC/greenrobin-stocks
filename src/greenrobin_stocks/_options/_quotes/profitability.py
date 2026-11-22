@@ -45,8 +45,11 @@ class ProfitRule:
     ceiling: Decimal
 
     def keeps(self, result: QuotedOption) -> bool:
-        """Say whether ``result``'s chance lies in the range; an absent one never does."""
-        value = self.chance(result.quote)
+        """Say whether ``result``'s chance lies in the range; an absent one never does.
+
+        An option with no quote has no chance of profit, so it is never kept.
+        """
+        value = None if result.quote is None else self.chance(result.quote)
         return value is not None and self.floor <= value <= self.ceiling
 
 
