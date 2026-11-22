@@ -150,11 +150,7 @@ def read_all_positions(
         ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         UnreadableFieldError: A position holds a value its model can't read.
     """
-    params = (
-        None if account_number is None else {"account_number": check_account_number(account_number)}
-    )
-    entries = yield from paginate(state, POSITIONS, params=params)
-    return [build(StockPosition, entry) for entry in entries]
+    return (yield from _read_positions(state, account_number, {}))
 
 
 def read_open_positions(
@@ -175,8 +171,15 @@ def read_open_positions(
         ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         UnreadableFieldError: A position holds a value its model can't read.
     """
-    params = {"nonzero": "true"}
+    return (yield from _read_positions(state, account_number, {"nonzero": "true"}))
+
+
+def _read_positions(
+    state: ClientState, account_number: str | None, query: dict[str, str]
+) -> Routine[list[StockPosition]]:
+    """Read every page of positions with ``query``, narrowed to one account when given one."""
+    params = dict(query)
     if account_number is not None:
         params["account_number"] = check_account_number(account_number)
-    entries = yield from paginate(state, POSITIONS, params=params)
+    entries = yield from paginate(state, POSITIONS, params=params or None)
     return [build(StockPosition, entry) for entry in entries]
