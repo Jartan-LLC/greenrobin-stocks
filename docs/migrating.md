@@ -527,11 +527,8 @@ session. After `RequestTimeoutError` or `ConnectionFailedError`, the order or tr
 made: read the bank transfers, or the open orders and the recent order history
 (`get_all_stock_orders`, `get_all_option_orders`, `get_all_crypto_orders`), before placing it
 again. An order that filled meanwhile is no longer open, so only the history shows it. The same
-holds for an order whose POST went through but whose reply can't be read. A crypto or option order
-then raises `UnexpectedResponseError`, whose message says the order may have been placed. A stock
-order raises `UnreadableFieldError`, or `UnexpectedResponseError` when the reply isn't JSON,
-without that message: after either one from a stock order method, read the open orders and the
-recent order history before placing it again.
+holds for a stock, option or crypto order whose POST went through but whose reply can't be read:
+it raises `UnexpectedResponseError`, whose message says the order may have been placed.
 A crypto order-placement method returns `None` when Robinhood accepted the order with an empty
 reply: the order is placed, so read its id from the open orders, or from the order history once
 filled, and don't place it again.
@@ -552,17 +549,11 @@ from greenrobin_stocks import (
     ConnectionFailedError,
     RequestTimeoutError,
     UnexpectedResponseError,
-    UnreadableFieldError,
 )
 
 try:
     order = rh.order_buy_market("AAPL", 1)
-except (
-    RequestTimeoutError,
-    ConnectionFailedError,
-    UnexpectedResponseError,
-    UnreadableFieldError,
-):
+except (RequestTimeoutError, ConnectionFailedError, UnexpectedResponseError):
     open_orders = rh.get_all_open_stock_orders()
     order_history = rh.get_all_stock_orders()
     # Place the order again only if neither list holds it.
