@@ -57,7 +57,7 @@ UNTYPED_MESSAGE = (
 )
 
 
-def checked_amount(amount: object) -> Decimal:
+def check_amount(amount: object) -> Decimal:
     """Return a transfer amount as the caller wrote it, or raise before anything is sent.
 
     The places are read from the value's exponent, never by rounding, so the caller's
@@ -158,7 +158,7 @@ def transfer(
             field can't read, or has no id; its detail says the transfer may have been made.
     """
     relationship = check_relationship_url(ach_relationship)
-    value = checked_amount(amount)
+    value = check_amount(amount)
     number = None if account_number is None else check_account_number(account_number)
     form = {
         "amount": plain_decimal(value),
