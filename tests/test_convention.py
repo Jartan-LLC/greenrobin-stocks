@@ -406,6 +406,10 @@ def get_top_100(count_2: int) -> list[int]:
     raise NotImplementedError
 
 
+def get_quotes_with(symbol: str, **filters: str) -> list[int]:
+    raise NotImplementedError
+
+
 @pytest.mark.parametrize(
     "sample",
     [
@@ -414,6 +418,7 @@ def get_top_100(count_2: int) -> list[int]:
         pytest.param(_get_history, id="N-2-A-2-R-2-R-5-skip-private-methods"),
         pytest.param(Position.__init__, id="R-2-skips-init"),
         pytest.param(get_top_100, id="N-1-N-2-allow-all-digit-words"),
+        pytest.param(get_quotes_with, id="A-2-allows-var-keyword"),
     ],
 )
 def test_rule_does_not_apply(sample: Callable[..., object]):
