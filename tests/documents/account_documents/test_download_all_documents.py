@@ -447,10 +447,16 @@ def test_a_type_leaving_dirpath_raises_before_any_download(
     register_pages(http, documents)
 
     with pytest.raises(
-        ValueError, match=rf"^document {ID_2}'s file name must name a file inside the directory"
-    ):
+        UnexpectedResponseError,
+        match=(
+            rf"^Unexpected answer: GET {DOCUMENTS_URL}: a document's type gives a file name "
+            r"with a root, a drive or a '\.\.' part$"
+        ),
+    ) as raised:
         client.download_all_documents(doctype=None, dirpath=tmp_path / "d")
 
+    assert raised.value.status is None
+    assert raised.value.body == documents[1]
     assert sent(http) == [f"GET {DOCUMENTS_URL}"]
     assert files_under(tmp_path) == []
 

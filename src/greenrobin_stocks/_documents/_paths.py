@@ -29,17 +29,23 @@ def check_directory(parameter: str, value: object) -> str | os.PathLike[str]:
     return cast("str | os.PathLike[str]", value)
 
 
-def check_inside(parameter: str, name: PurePath) -> None:
-    """Refuse a file name that would place its file outside the directory it is joined to.
+def is_inside(name: PurePath) -> bool:
+    """Return whether ``name`` names a file inside the directory it is joined to.
 
     A name with a root or a drive (``/tmp/x``, ``C:x``) replaces the directory when joined,
-    and a ``..`` part climbs out of it. Folders below the directory are allowed. ``name``'s
-    flavour decides what a separator and a drive are, so a backslash splits a name on
-    Windows only. The message doesn't echo the name.
+    and a ``..`` part climbs out of it, so either makes it ``False``; any ``..`` part does,
+    even one that stays inside. Folders below the directory are allowed. ``name``'s flavour
+    decides what a separator and a drive are, so a backslash splits a name on Windows only.
+    """
+    return not name.anchor and ".." not in name.parts
+
+
+def check_inside(parameter: str, name: PurePath) -> None:
+    """Refuse a file name that ``is_inside`` refuses. The message doesn't echo the name.
 
     Raises:
         ValueError: ``name`` has a root, a drive or a ``..`` part.
     """
-    if name.anchor or ".." in name.parts:
+    if not is_inside(name):
         msg = f"{parameter} must name a file inside the directory: no root, drive or '..' part"
         raise ValueError(msg)

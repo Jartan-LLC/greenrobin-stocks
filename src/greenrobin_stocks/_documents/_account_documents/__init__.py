@@ -127,16 +127,15 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
-            ValueError: ``dirpath`` is empty, before any request; or, before any
-                download, the file name a matching document's ``type`` gives has a part
-                that is ``..``.
+            ValueError: ``dirpath`` is empty; nothing is sent.
             IncompleteResponseError: Before any download, a matching document has no
                 ``id``, ``type``, ``created_at`` or ``download_url``. The message names the
                 field and the document: its id, or its position in Robinhood's list when
                 the id is missing.
             UnexpectedResponseError: Before any download, a matching document's
-                ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain;
-                ``body`` holds the document's record, and ``status`` is ``None``.
+                ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain, or the
+                file name its ``type`` gives has a part that is ``..``; ``body`` holds the
+                document's record, and ``status`` is ``None``.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: The list read or a download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
@@ -261,16 +260,15 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
-            ValueError: ``dirpath`` is empty, before any request; or, before any
-                download, the file name a matching document's ``type`` gives has a part
-                that is ``..``.
+            ValueError: ``dirpath`` is empty; nothing is sent.
             IncompleteResponseError: Before any download, a matching document has no
                 ``id``, ``type``, ``created_at`` or ``download_url``. The message names the
                 field and the document: its id, or its position in Robinhood's list when
                 the id is missing.
             UnexpectedResponseError: Before any download, a matching document's
-                ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain;
-                ``body`` holds the document's record, and ``status`` is ``None``.
+                ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain, or the
+                file name its ``type`` gives has a part that is ``..``; ``body`` holds the
+                document's record, and ``status`` is ``None``.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: The list read or a download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or

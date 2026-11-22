@@ -24,7 +24,7 @@ from greenrobin_stocks._documents._account_documents.files import (
 )
 from greenrobin_stocks._documents._account_documents.models import Document
 from greenrobin_stocks._documents._keys import read_keys
-from greenrobin_stocks._documents._paths import check_directory, check_inside
+from greenrobin_stocks._documents._paths import check_directory, is_inside
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
     IncompleteResponseError,
@@ -113,12 +113,12 @@ def download_all(
 
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
-        ValueError: An empty ``dirpath``, before any request; or a kept document whose
-            ``type`` gives a file name with a ``..`` part, before any download.
+        ValueError: An empty ``dirpath``, before any request.
         IncompleteResponseError: A kept document lacks a field its file needs, before any
             download.
         UnexpectedResponseError: A kept document's ``download_url`` isn't ``https`` on a
-            Robinhood host, before any download.
+            Robinhood host, or its ``type`` gives a file name with a ``..`` part, before any
+            download.
     """
     _check_optional_text("doctype", doctype)
     _check_dirpath(dirpath)
@@ -155,7 +155,6 @@ def _saveable(listed: list[tuple[int, JSONValue]], doctype: str | None) -> list[
         IncompleteResponseError: As ``_checked`` raises it, for the first kept document
             that fails.
         UnexpectedResponseError: As ``_checked`` raises it.
-        ValueError: As ``_checked`` raises it.
     """
     kept = [
         (position, build(Document, item))
@@ -172,9 +171,10 @@ def _checked(position: int, document: Document) -> _Saveable:
         IncompleteResponseError: ``id``, ``type``, ``created_at`` or ``download_url`` is
             absent; its subject is the document's id, or ``documents[<position>]``, its
             place in Robinhood's list, when the id is absent.
-        UnexpectedResponseError: ``download_url`` isn't ``https`` on a Robinhood host; the
-            error's ``body`` is the document's record.
-        ValueError: The file name built from ``type`` has a root, a drive or a ``..`` part.
+        UnexpectedResponseError: ``download_url`` isn't ``https`` on a Robinhood host, or
+            the file name built from ``type`` has a root, a drive or a ``..`` part; the
+            error's ``body`` is the document's record, and its message doesn't echo the
+            name.
     """
     if document.id is None:
         raise IncompleteResponseError("id", subject=f"documents[{position}]")
@@ -185,15 +185,22 @@ def _checked(position: int, document: Document) -> _Saveable:
     if document.download_url is None:
         raise IncompleteResponseError("download_url", subject=document.id)
     if not _is_robinhood(document.download_url):
-        raise UnexpectedResponseError(
-            method="GET",
-            url=DOCUMENTS_URL,
-            body=document.raw,
-            detail="a document's download_url isn't an https URL on robinhood.com or a subdomain",
+        raise _bad_record(
+            document, "a document's download_url isn't an https URL on robinhood.com or a subdomain"
         )
     name = Path(all_documents_name(document.created_at.date(), document.type, document.id))
-    check_inside(f"document {document.id}'s file name", name)
+    if not is_inside(name):
+        raise _bad_record(
+            document, "a document's type gives a file name with a root, a drive or a '..' part"
+        )
     return _Saveable(document.download_url, name)
+
+
+def _bad_record(document: Document, detail: str) -> UnexpectedResponseError:
+    """The error for a listed document that can't be saved safely, with its record as ``body``."""
+    return UnexpectedResponseError(
+        method="GET", url=DOCUMENTS_URL, body=document.raw, detail=detail
+    )
 
 
 def _account_of(document: Document) -> str | None:
