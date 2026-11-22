@@ -7,9 +7,10 @@ and whether settled cash covers it, how many stock round trips the day-trade cou
 whether a step's session is open, which held position or lot a sell may use, and what kind
 of state an order is in.
 
-A far price comes from the library's own shaping (``shape_price`` for stocks, ``band_tick``
-for an option's tick), so the tool rounds no price by a rule of its own. A function that
-can refuse returns the price or the refusal's words, :data:`NO_QUOTE` or :data:`TOO_NEAR`.
+A stock price and a stock market buy's collar go through the library's ``shape_price``.
+Option, crypto and product prices are floored or ceiled on their increment by ``_on_step``,
+an option's increment being the tick the library's ``band_tick`` picks. A function that can
+refuse returns the price or the refusal's words, :data:`NO_QUOTE` or :data:`TOO_NEAR`.
 Every product, floor and ceiling is exact: it runs in a decimal context that raises rather
 than round.
 """

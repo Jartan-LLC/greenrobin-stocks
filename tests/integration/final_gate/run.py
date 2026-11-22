@@ -1,8 +1,8 @@
 """The final-gate tool's run core: the steps of the table, every safeguard, decline and stop.
 
-``run`` takes its collaborators (the client, the approval gate, the owner's input, the
-output stream and a clock) and returns the exit code, so the offline tests drive it on the
-harness client through the real gate. It reads the gate account and its day trades first,
+``run`` takes its collaborators (the client, the approval gate, which carries the owner's
+input and the output stream, and a clock) and returns the exit code, so the offline tests
+drive it on the harness client through the real gate. It reads the gate account and its day trades first,
 then runs each step of the table in order; a crypto-section-alone run goes through the account
 reads and the crypto section only. Before each order it takes every safeguard on the
 values it will send; a refusal or a decline skips that step and the run goes on, while
