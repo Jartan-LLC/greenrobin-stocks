@@ -427,7 +427,7 @@ def test_the_constructor_passes_timeout_to_the_request_hook_unchanged(
     monkeypatch.setattr(_request, "construct", record)
     retries = object()
 
-    clients = [cls(), cls(timeout=None), cls(timeout=5, max_retries=retries)]  # pyright: ignore[reportArgumentType] -- None and an object reach the hook, which refuses them (R-27)
+    clients = [cls(), cls(timeout=None), cls(timeout=5, max_retries=retries)]  # pyright: ignore[reportArgumentType] -- None and an object reach the hook, which refuses them
 
     assert [state for state, _, _ in received] == [client._state for client in clients]
     timeouts = [timeout for _, timeout, _ in received]
