@@ -144,8 +144,9 @@ class SyncMethods(SyncCore):
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnknownContractError: No futures contract has the symbol, or Robinhood has no
-                quote for it.
+            UnknownContractError: No futures contract has the symbol, and ``symbol`` is
+                set; or Robinhood has no quote for the contract found, and ``contract_id`` is
+                set to its id, with ``symbol`` ``None``.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``,
                 or is ``.`` or ``..``; nothing is sent.
@@ -420,8 +421,9 @@ class AsyncMethods(AsyncCore):
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
-            UnknownContractError: No futures contract has the symbol, or Robinhood has no
-                quote for it.
+            UnknownContractError: No futures contract has the symbol, and ``symbol`` is
+                set; or Robinhood has no quote for the contract found, and ``contract_id`` is
+                set to its id, with ``symbol`` ``None``.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``,
                 or is ``.`` or ``..``; nothing is sent.

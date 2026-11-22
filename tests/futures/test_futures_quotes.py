@@ -150,6 +150,18 @@ def test_a_quote_for_an_unknown_symbol_sends_no_quote_request(client: Client, ht
     assert sent_requests(http) == [("GET", CONTRACT_BY_SYMBOL_URL)]
 
 
+def test_a_symbol_whose_contract_has_no_quote_raises_naming_the_contract_id(
+    client: Client, http: HttpMock
+):
+    http.get(CONTRACT_BY_SYMBOL_URL, json=lookup_answer())
+    register_quotes(http, CONTRACT_ID)
+
+    with pytest.raises(UnknownContractError) as raised:
+        client.get_futures_quote("ESZ26")
+
+    assert (raised.value.symbol, raised.value.contract_id) == (None, CONTRACT_ID)
+
+
 @pytest.mark.parametrize(
     "answer",
     [quotes_answer(), quotes_answer(None), quotes_answer(item(None))],
