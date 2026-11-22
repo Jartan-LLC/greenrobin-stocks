@@ -93,6 +93,14 @@ def write_blocks(text: str) -> list[str]:
     return re.findall(r"^Write:\n\n```python\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
 
 
+def test_both_lists_are_in_3_4_0_name_order():
+    functions = [m["old"] for m in parsed(FUNCTION, "Functions")]
+    arguments = [(m["function"], m["old"]) for m in parsed(ARGUMENT, "Arguments")]
+
+    assert functions == sorted(functions)
+    assert arguments == sorted(arguments)
+
+
 @pytest.mark.parametrize("cls", CLIENTS)
 def test_each_function_entry_matches_the_client(cls: type):
     problems: list[str] = []
