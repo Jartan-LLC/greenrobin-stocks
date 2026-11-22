@@ -82,8 +82,8 @@ def checked_amount(amount: object) -> Decimal:
     return value
 
 
-def check_transfer_account(state: ClientState, account_number: str) -> Routine[str]:
-    """Return a checked account number once the listing shows it isn't an IRA, or raise.
+def check_transfer_account(state: ClientState, account_number: str) -> Routine[None]:
+    """Return once the listing shows ``account_number`` isn't an IRA, or raise.
 
     The listing is read afresh; the number passes only when it is listed and every listed
     account holding it has a type that isn't an IRA. An account Robinhood sends no type for,
@@ -95,9 +95,6 @@ def check_transfer_account(state: ClientState, account_number: str) -> Routine[s
     Args:
         state: The client's state.
         account_number: The caller's ``account_number``, already checked.
-
-    Returns:
-        ``account_number``, unchanged.
 
     Raises:
         ValueError: The number isn't listed, or names an IRA or an account of no type.
@@ -115,7 +112,6 @@ def check_transfer_account(state: ClientState, account_number: str) -> Routine[s
         raise ValueError(IRA_MESSAGE)
     if any(a.is_ira is None for a in matching):
         raise ValueError(UNTYPED_MESSAGE)
-    return account_number
 
 
 def listed_number(entry: JSONValue) -> str | None:

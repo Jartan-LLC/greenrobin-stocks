@@ -1,7 +1,7 @@
 """Shared values for the transfer and unlink cases: the fixture copy and synthetic replies.
 
-The one linked relationship is the captured fixture's copy (synthetic values); every
-transfer and unlink reply is built here. The URLs are written out apart from the library's
+The one linked relationship is read from the bank reads' copy of the captured fixture
+(synthetic values), stored there only; every transfer and unlink reply is built here. The URLs are written out apart from the library's
 own, so a test pins the URL a call sends to, and the messages are copied as literals, so a
 test pins their text.
 """
@@ -14,6 +14,7 @@ from typing import Any, cast
 import pytest
 
 from greenrobin_stocks import BankTransfer, Client
+from tests.banking.bank_reads.support import FIXTURES as BANK_READS_FIXTURES
 from tests.conftest import API, Call, HttpMock, sent
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -41,7 +42,7 @@ TRANSFER_NAMES = [name for name, _ in TRANSFERS]
 
 def relationship() -> dict[str, Any]:
     """A fresh copy of the fixture's one linked relationship, so a test may change it."""
-    page = json.loads((FIXTURES / "get_linked_bank_accounts" / "001.json").read_text())
+    page = json.loads((BANK_READS_FIXTURES / "get_linked_bank_accounts" / "001.json").read_text())
     return page["results"][0]
 
 

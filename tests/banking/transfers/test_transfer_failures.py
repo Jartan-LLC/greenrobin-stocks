@@ -2,13 +2,15 @@
 
 Every failure raises the request path's exception after exactly one POST, without waiting,
 and the transfer is never sent again. A timeout, and a reply that can't be read as a transfer
-with an id, say the transfer may have been made. Nothing is logged in place of raising.
+with an id, say the transfer may have been made. A 401 gets one resend of the same form once
+the session is renewed. Nothing is logged in place of raising.
 """
 
 import httpx2
 import pytest
 
 from greenrobin_stocks import (
+    BankTransfer,
     Client,
     ConnectionFailedError,
     RequestRefusedError,
@@ -16,19 +18,21 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._request import request
+from greenrobin_stocks._request import install_session_hook, request
 from tests.banking.transfers.support import (
     RELATIONSHIP_URL,
     TRANSFER_NAMES,
     TRANSFERS_URL,
     assert_no_banking_record,
+    form,
     only_call,
     transfer,
     transfer_reply,
     watch_logs,
 )
 from tests.conftest import API, HttpMock
-from tests.harness import HarnessRun
+from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
+from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 
 pytestmark = pytest.mark.unit
 
@@ -250,3 +254,29 @@ def test_a_reply_with_no_id_is_a_request_failure_saying_the_transfer_may_have_be
     assert raised.value.__cause__ is None
     assert_no_banking_record(caplog)
     assert_not_sent_again(client, http)
+
+
+# A 401 to the POST gets one resend of the same form, ref_id included
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_transfer_answered_401_is_resent_once_with_the_same_form(
+    client: Client, http: HttpMock, name: str
+):
+    hook = RecordingHook(http, unauthorized=renew)
+    install_session_hook(client._state, hook)
+    http.post(TRANSFERS_URL, status=401, json={"detail": "synthetic"})
+    http.post(TRANSFERS_URL, status=201, json=transfer_reply())
+
+    result = transfer(client, name, RELATIONSHIP_URL, "100")
+
+    posts = [call for call in http.calls if call.request.method == "POST"]
+    assert len(posts) == 2
+    first, second = (form(post) for post in posts)
+    assert first == second
+    assert first["ref_id"]
+    assert [record for record in hook.records if record[0] == "401"] == [
+        ("401", SYNTHETIC_AUTHORIZATION)
+    ]
+    assert posts[1].request.headers["Authorization"] == RENEWED_AUTHORIZATION
+    assert isinstance(result, BankTransfer)

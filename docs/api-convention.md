@@ -247,7 +247,9 @@ can grow without breaking a call (A-2).
 A method named `order`, or whose name starts with `order_` and doesn't contain `crypto`, has a
 keyword-only parameter `account_number` whose default is `None`. With `None`, the client chooses
 the account, as the method's reference entry says. The crypto order methods take no
-`account_number`.
+`account_number`. Outside this rule, the two transfer methods,
+`deposit_funds_to_robinhood_account` and `withdraw_funds_to_bank_account`, take the same
+keyword-only `account_number`, default `None`; with `None`, the request names no account.
 
 **Applies to:** a method named `order`, or whose name starts with `order_` and doesn't contain
 `crypto`.
