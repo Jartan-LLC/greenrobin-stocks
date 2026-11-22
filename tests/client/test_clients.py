@@ -421,7 +421,7 @@ def test_the_constructor_passes_timeout_to_the_request_hook_unchanged(
 ):
     received: list[tuple[ClientState, object, object]] = []
 
-    def record(state: ClientState, timeout: float, max_retries: int) -> None:
+    def record(state: ClientState, timeout: float, *, max_retries: int) -> None:
         received.append((state, timeout, max_retries))
 
     monkeypatch.setattr(_request, "construct", record)
@@ -444,7 +444,7 @@ def test_a_raising_hook_fails_construction_and_closes_the_clients_own_httpx2_cli
 ):
     states: list[ClientState] = []
 
-    def refuse(state: ClientState, timeout: float, max_retries: int) -> None:
+    def refuse(state: ClientState, timeout: float, *, max_retries: int) -> None:
         states.append(state)
         raise ValueError("timeout must be positive")
 
@@ -462,7 +462,7 @@ def test_a_raising_hook_fails_construction_and_closes_the_clients_own_httpx2_cli
 def test_a_raising_hook_leaves_a_caller_built_httpx2_client_open(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    def refuse(state: ClientState, timeout: float, max_retries: int) -> None:
+    def refuse(state: ClientState, timeout: float, *, max_retries: int) -> None:
         raise ValueError("refused")
 
     monkeypatch.setattr(_request, "construct", refuse)

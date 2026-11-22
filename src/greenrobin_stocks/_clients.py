@@ -67,7 +67,7 @@ def _construct(
     **settings: Unpack[_sessions.SessionConstructArgs],
 ) -> None:
     # Each hook is read from its slot module when it runs, so a test can observe every call.
-    _request.construct(state, timeout, max_retries)
+    _request.construct(state, timeout, max_retries=max_retries)
     _models.construct(state)
     _sessions.construct(state, **settings)
     _market_data.construct(state)
