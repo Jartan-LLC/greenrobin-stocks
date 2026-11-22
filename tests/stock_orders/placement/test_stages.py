@@ -50,10 +50,8 @@ REF_ID = "synthetic-ref-id"
 CONTRACT: dict[str, object] = {
     **dict.fromkeys(
         (
-            "Side",
             "TimeInForce",
             "Session",
-            "TrailType",
             "OrderKind",
             "OrderSpec",
             "check_symbol",
@@ -65,13 +63,10 @@ CONTRACT: dict[str, object] = {
             "check_session",
             "SESSIONS",
             "TIMES_IN_FORCE",
-            "quantity_order",
-            "dollar_order",
-            "trailing_order",
         ),
         checks,
     ),
-    **dict.fromkeys(("prepare_order", "send_order", "place_order"), pipeline),
+    **dict.fromkeys(("prepare_order", "send_order"), pipeline),
     "TAX_LOT_ORDER_FORM_VERSION": bodies,
     **dict.fromkeys(("SyncMethods", "AsyncMethods"), methods),
 }

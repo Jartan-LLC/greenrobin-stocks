@@ -27,11 +27,10 @@ from greenrobin_stocks._stock_orders._placement.checks import (
 
 pytestmark = pytest.mark.unit
 
+# The stage-1 names the sub-package binds, the ones the tax-lot sell imports.
 STAGE_1_NAMES = [
-    "Side",
     "TimeInForce",
     "Session",
-    "TrailType",
     "OrderKind",
     "OrderSpec",
     "check_symbol",
@@ -41,9 +40,6 @@ STAGE_1_NAMES = [
     "check_prices",
     "check_market_sell_time_in_force",
     "check_session",
-    "quantity_order",
-    "dollar_order",
-    "trailing_order",
 ]
 
 REGULAR: dict[str, object] = {"time_in_force": "gtc", "market_hours": "regular_hours"}
