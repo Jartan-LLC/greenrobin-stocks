@@ -44,6 +44,7 @@ OPERATIONS = (
     "option_id_for_contract",
     "option_for_id",
     "OptionFilters",
+    "CheckedContract",
     "check_contract",
     "find_contract",
 )
@@ -55,6 +56,7 @@ VOCABULARY = (
     "resolve_chains",
     "pick_chain",
     "search_options",
+    "fits",
     "matches",
     "OPTION_INSTRUMENTS",
     "OPTION_CHAINS",

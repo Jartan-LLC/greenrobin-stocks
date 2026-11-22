@@ -20,6 +20,7 @@ from greenrobin_stocks._options._lookups.chains import (
 )
 from greenrobin_stocks._options._lookups.chains import pick_chain as pick_chain
 from greenrobin_stocks._options._lookups.chains import resolve_chains as resolve_chains
+from greenrobin_stocks._options._lookups.checks import CheckedContract as CheckedContract
 from greenrobin_stocks._options._lookups.checks import OptionFilters as OptionFilters
 from greenrobin_stocks._options._lookups.checks import check_contract as check_contract
 from greenrobin_stocks._options._lookups.checks import check_filters as check_filters
@@ -43,6 +44,7 @@ from greenrobin_stocks._options._lookups.models import (
 from greenrobin_stocks._options._lookups.models import OptionInstrument as OptionInstrument
 from greenrobin_stocks._options._lookups.models import OptionTickSchedule as OptionTickSchedule
 from greenrobin_stocks._options._lookups.search import find_contract as find_contract
+from greenrobin_stocks._options._lookups.search import fits as fits
 from greenrobin_stocks._options._lookups.search import matches as matches
 from greenrobin_stocks._options._lookups.search import option_for_contract as option_for_contract
 from greenrobin_stocks._options._lookups.search import (

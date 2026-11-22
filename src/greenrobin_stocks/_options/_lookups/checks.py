@@ -29,6 +29,21 @@ class OptionFilters:
     option_type: str | None
 
 
+@dataclass(frozen=True)
+class CheckedContract(OptionFilters):
+    """The contract a one-option lookup asks for: search filters with every field set.
+
+    Attributes:
+        expiration_date: The expiration date.
+        strike_price: The strike, as the caller's exact ``Decimal``.
+        option_type: ``"call"`` or ``"put"``.
+    """
+
+    expiration_date: datetime.date
+    strike_price: Decimal
+    option_type: str
+
+
 def read_date(value: object, *, argument: str) -> datetime.date:
     """Read a ``YYYY-MM-DD`` date naming a real calendar day.
 
@@ -106,7 +121,7 @@ def check_filters(
 
 def check_contract(
     expiration_date: object, strike_price: object, option_type: object
-) -> OptionFilters:
+) -> CheckedContract:
     """Check the three contract fields a one-option lookup needs, in signature order.
 
     Args:
@@ -115,14 +130,14 @@ def check_contract(
         option_type: ``"call"`` or ``"put"`` in any case, with any surrounding space.
 
     Returns:
-        The filters, every field set.
+        The contract.
 
     Raises:
         TypeError: A field of a type its rule refuses, ``None`` included; the message
             names it.
         ValueError: A field its rule can't read; the message names it.
     """
-    return OptionFilters(
+    return CheckedContract(
         read_date(expiration_date, argument="expiration_date"),
         check_number(strike_price, "strike_price"),
         _option_type(option_type),

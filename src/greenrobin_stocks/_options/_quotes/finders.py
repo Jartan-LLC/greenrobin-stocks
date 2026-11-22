@@ -20,6 +20,7 @@ from greenrobin_stocks._options._lookups import (
     OptionFilters,
     OptionInstrument,
     check_filters,
+    fits,
     search_symbol,
 )
 from greenrobin_stocks._options._quotes.batch import quotes_for_options
@@ -102,23 +103,12 @@ def _search(
     # Built outside the handler, so no later exception carries the lookup's as context.
     if options is None:
         return UnknownSymbol(symbol)
-    options = [option for option in options if _fits(option, filters)]
+    # The search sends the filters, but Robinhood's answer isn't trusted to apply them: a
+    # result it should have left out would otherwise come back to a caller acting on it.
+    options = [option for option in options if fits(option, filters)]
     if any(option.id is None for option in options):
         raise IncompleteResponseError("id", subject=symbol)
     return options
-
-
-def _fits(option: OptionInstrument, filters: OptionFilters) -> bool:
-    """Say whether ``option`` has each field a filter asks, a missing field failing.
-
-    The search sends the filters, but Robinhood's answer isn't trusted to apply them: a
-    result it should have left out would otherwise come back to a caller acting on it.
-    """
-    return (
-        (filters.expiration_date is None or option.expiration_date == filters.expiration_date)
-        and (filters.strike_price is None or option.strike_price == filters.strike_price)
-        and (filters.option_type is None or option.type == filters.option_type)
-    )
 
 
 def options_by_expiration(

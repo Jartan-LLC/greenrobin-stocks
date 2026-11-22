@@ -11,14 +11,15 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import IncompleteResponseError, normalize_symbol
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.numeric_input import plain_decimal
-from greenrobin_stocks._options._lookups.chains import ChainRef, resolve_chains
+from greenrobin_stocks._options._lookups.chains import resolve_chains
 from greenrobin_stocks._options._lookups.checks import (
+    CheckedContract,
     OptionFilters,
     check_contract,
     check_filters,
 )
 from greenrobin_stocks._options._lookups.errors import AmbiguousOptionError, OptionNotFoundError
-from greenrobin_stocks._options._lookups.models import OptionInstrument
+from greenrobin_stocks._options._lookups.models import ChainRef, OptionInstrument
 from greenrobin_stocks._options._lookups.urls import OPTION_INSTRUMENTS
 from greenrobin_stocks._request import paginate
 
@@ -54,28 +55,42 @@ def search_options(
     return [build(OptionInstrument, item) for item in items]
 
 
-def matches(option: OptionInstrument, chain: ChainRef, filters: OptionFilters) -> bool:
+def fits(option: OptionInstrument, filters: OptionFilters) -> bool:
+    """Say whether ``option`` has the expiration date, strike and type each filter asks.
+
+    Strikes compare as ``Decimal``s, so ``122.50`` equals ``122.5``. A filter left
+    ``None`` accepts any value; a field the record lacks fails a filter that is set.
+
+    Args:
+        option: A search result.
+        filters: The filters.
+
+    Returns:
+        Whether the option fits.
+    """
+    return (
+        (filters.expiration_date is None or option.expiration_date == filters.expiration_date)
+        and (filters.strike_price is None or option.strike_price == filters.strike_price)
+        and (filters.option_type is None or option.type == filters.option_type)
+    )
+
+
+def matches(option: OptionInstrument, chain: ChainRef, contract: CheckedContract) -> bool:
     """Say whether ``option`` is the active contract asked on ``chain``.
 
-    Its expiration date, strike (as ``Decimal``s, so ``122.50`` equals ``122.5``), type
-    and chain id (in either case) must equal what was asked, and its state be ``active``.
-    A field the record lacks fails the match.
+    It must fit the contract, its chain id (in either case) equal the chain's, and its
+    state be ``active``. A field the record lacks fails the match.
 
     Args:
         option: A search result.
         chain: The chain searched.
-        filters: The contract asked, every field set.
+        contract: The contract asked.
 
     Returns:
         Whether the option matches.
     """
     return (
-        option.expiration_date is not None
-        and option.expiration_date == filters.expiration_date
-        and option.strike_price is not None
-        and option.strike_price == filters.strike_price
-        and option.type is not None
-        and option.type == filters.option_type
+        fits(option, contract)
         and option.chain_id is not None
         and option.chain_id.lower() == chain.id.lower()
         and option.state == _ACTIVE
@@ -173,19 +188,19 @@ def option_for_contract(
         RequestFailedError: A page failed.
     """
     sent = normalize_symbol(symbol)
-    filters = check_contract(expiration_date, strike_price, option_type)
-    return (yield from find_contract(state, sent, filters))
+    contract = check_contract(expiration_date, strike_price, option_type)
+    return (yield from find_contract(state, sent, contract))
 
 
 def find_contract(
-    state: ClientState, symbol: str, filters: OptionFilters
+    state: ClientState, symbol: str, contract: CheckedContract
 ) -> Routine[OptionInstrument]:
     """Read the one active option of a symbol and a contract already checked.
 
     Args:
         state: The client's state.
         symbol: The symbol, already trimmed and upper-cased.
-        filters: The contract, as ``check_contract`` returns it.
+        contract: The contract, as ``check_contract`` returns it.
 
     Returns:
         As ``option_for_contract`` returns it.
@@ -202,27 +217,27 @@ def find_contract(
     refs = yield from resolve_chains(state, symbol)
     found: list[OptionInstrument] = []
     for ref in refs:
-        options = yield from search_options(state, ref, filters)
-        found += [option for option in options if matches(option, ref, filters)]
+        options = yield from search_options(state, ref, contract)
+        found += [option for option in options if matches(option, ref, contract)]
     for option in found:
         for field in ("id", "url"):
             if getattr(option, field) is None:
                 raise IncompleteResponseError(field, subject=symbol)
-    date = None if filters.expiration_date is None else filters.expiration_date.isoformat()
+    date = contract.expiration_date.isoformat()
     if not found:
         raise OptionNotFoundError(
             symbol=symbol,
             expiration_date=date,
-            strike_price=filters.strike_price,
-            option_type=filters.option_type,
+            strike_price=contract.strike_price,
+            option_type=contract.option_type,
         )
     if len(found) > 1:
         raise AmbiguousOptionError(
             symbol,
             [(cast("str", option.id), option.chain_symbol) for option in found],
             expiration_date=date,
-            strike_price=filters.strike_price,
-            option_type=filters.option_type,
+            strike_price=contract.strike_price,
+            option_type=contract.option_type,
         )
     return found[0]
 

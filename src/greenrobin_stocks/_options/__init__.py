@@ -45,6 +45,9 @@ from greenrobin_stocks._options import _lookups, _positions, _quotes
 # static forms a type checker reads.
 from greenrobin_stocks._options._lookups import *  # noqa: F403
 from greenrobin_stocks._options._lookups import (
+    CheckedContract as CheckedContract,
+)
+from greenrobin_stocks._options._lookups import (
     OptionFilters as OptionFilters,
 )
 from greenrobin_stocks._options._lookups import (

@@ -21,6 +21,7 @@ from greenrobin_stocks._options._lookups import (
     OPTION_CHAINS,
     OPTION_INSTRUMENTS,
     ChainRef,
+    CheckedContract,
     OptionFilters,
     OptionInstrument,
     check_contract,
@@ -80,6 +81,11 @@ def test_each_filter_reads_exactly():
     )
     assert filters == OptionFilters(datetime.date(2026, 1, 2), Decimal("122.50"), "call")
     assert str(filters.strike_price) == "122.50"
+
+
+def test_the_contract_reads_as_a_checked_contract():
+    contract = check_contract("2026-01-02", "122.50", " Call ")
+    assert contract == CheckedContract(datetime.date(2026, 1, 2), Decimal("122.50"), "call")
 
 
 @pytest.mark.parametrize(
@@ -145,7 +151,7 @@ def test_with_several_bad_arguments_the_first_in_signature_order_is_reported():
 # Matches
 
 REF = ChainRef(CHAIN_ID, "AAPL")
-ASKED = OptionFilters(datetime.date(2026, 1, 2), Decimal("122.5555"), "call")
+ASKED = CheckedContract(datetime.date(2026, 1, 2), Decimal("122.5555"), "call")
 
 
 def record(**changes: Any) -> OptionInstrument:
@@ -159,7 +165,7 @@ def test_the_committed_option_matches_its_contract():
 
 
 def test_a_strike_written_with_trailing_zeros_matches():
-    asked = OptionFilters(datetime.date(2026, 1, 2), Decimal("122.5"), "call")
+    asked = CheckedContract(datetime.date(2026, 1, 2), Decimal("122.5"), "call")
     assert matches(record(strike_price="122.50"), REF, asked)
 
 
