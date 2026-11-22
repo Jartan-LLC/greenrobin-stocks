@@ -131,9 +131,10 @@ def test_the_quote_routine_reads_by_the_contracts_id(client: Client, http: HttpM
 def test_the_quote_routine_refuses_a_contract_without_an_id(client: Client, http: HttpMock):
     without_id = build(FuturesContract, contract(id=None))
 
-    with pytest.raises(ValueError, match=r"^the contract has no id$"):
+    with pytest.raises(UnexpectedResponseError, match=r"the contract has no id") as caught:
         client._run(read_futures_quote(client._state, without_id))
 
+    assert caught.value.body == without_id.raw
     assert http.calls == []
 
 

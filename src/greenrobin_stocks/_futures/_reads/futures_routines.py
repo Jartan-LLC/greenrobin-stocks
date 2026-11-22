@@ -178,12 +178,13 @@ def read_futures_quote(state: ClientState, contract: FuturesContract) -> Routine
 
     Raises:
         UnknownContractError: As ``read_futures_quote_by_id`` raises it.
-        UnexpectedResponseError: As ``read_futures_quote_by_id`` raises it.
-        ValueError: ``contract`` has no id; nothing is sent.
+        UnexpectedResponseError: ``contract``, read from Robinhood, has no id, sending
+            nothing; also as ``read_futures_quote_by_id`` raises it.
     """
     if contract.id is None:
-        msg = "the contract has no id"
-        raise ValueError(msg)
+        raise UnexpectedResponseError(
+            method="GET", url=CONTRACTS_URL, body=contract.raw, detail="the contract has no id"
+        )
     return (yield from read_futures_quote_by_id(state, contract.id))
 
 
