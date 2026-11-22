@@ -31,27 +31,29 @@ greenrobin-stocks covers logging in, account and market data, and stock, option 
 orders, through two clients with the same methods: `Client`, and `AsyncClient`, whose methods
 are coroutines.
 
-The [support contract](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/support.md)
+The [support contract](https://jartan-llc.github.io/greenrobin-stocks/support.html)
 says which versions get bug and security fixes and how a public name is deprecated. The
 [security policy](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/.github/SECURITY.md)
 takes vulnerability reports privately and gives a first response within 7 days.
 
 Coming from robin_stocks, start with the
-[migration guide](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/migrating.md),
+[migration guide](https://jartan-llc.github.io/greenrobin-stocks/migrating.html),
 which says what to change in 3.4.0 code.
 
 ## Why switch from robin_stocks
 
-These robin_stocks 3.4.0 behaviours could send an order other than the one meant, or none.
-Each is fixed in 4.0.0, and each fix links its issue and the test that proves it:
+These robin_stocks 3.4.0 behaviours could send an order other than the one meant, send one
+again, or send none. Each is fixed in 4.0.0, and each fix links its issue and the test that
+covers it:
 
 - robin_stocks 3.4.0 sent impossible input to Robinhood, such as a zero or negative quantity,
   and sent an option order for an option it couldn't find; 4.0.0 refuses invalid prices,
   quantities, contracts and options before anything is sent
   ([issue 44](https://github.com/Jartan-LLC/greenrobin-stocks/issues/44),
   [test](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/tests/stock_orders/placement/test_refusals.py)).
-- robin_stocks 3.4.0 sent a crypto order's POST again, up to three times, after a timeout or a
-  failed send; 4.0.0 sends an order POST once
+- robin_stocks 3.4.0 sent a crypto order's POST up to three times, resending it with the same
+  `ref_id` after a timeout or a failed send, when the first may already have reached Robinhood;
+  4.0.0 sends an order POST once
   ([issue 45](https://github.com/Jartan-LLC/greenrobin-stocks/issues/45),
   [test](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/tests/crypto/test_crypto_order_failures.py)).
 - robin_stocks 3.4.0 sent an `extendedHours=True` stock order with `market_hours` left at
@@ -78,12 +80,17 @@ Each is fixed in 4.0.0, and each fix links its issue and the test that proves it
   ([issue 80](https://github.com/Jartan-LLC/greenrobin-stocks/issues/80),
   [test](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/tests/stock_orders/placement/test_checks.py)).
 
+These tests run against mocked answers. What is not yet proven against Robinhood itself,
+crypto orders and prices at or below $0.01 included, is listed under
+[Not yet proven against Robinhood](https://jartan-llc.github.io/greenrobin-stocks/limitations.html#not-yet-proven-against-robinhood)
+on the Limitations page.
+
 What else backs the library:
 
 - The unit suite runs offline against mocked responses, and `make test` fails below its
   coverage floor ([Makefile](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/Makefile)).
 - Results are typed models, and every number in them is an exact `Decimal`
-  ([migration guide](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/migrating.md#use-decimal-numbers-and-int-counts-as-they-are)).
+  ([migration guide](https://jartan-llc.github.io/greenrobin-stocks/migrating.html#use-decimal-numbers-and-int-counts-as-they-are)).
 - Every other fix is in the
   [changelog](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CHANGELOG.md), with its
   issue.
@@ -144,7 +151,8 @@ asyncio.run(main())
 
 ## Documentation
 
-The [documentation site](https://jartan-llc.github.io/greenrobin-stocks/) has these pages:
+The [documentation site's index](https://jartan-llc.github.io/greenrobin-stocks/) lists every
+page. Its main pages are:
 
 - [Limitations](https://jartan-llc.github.io/greenrobin-stocks/limitations.html)
 - [Getting started](https://jartan-llc.github.io/greenrobin-stocks/getting-started.html)
