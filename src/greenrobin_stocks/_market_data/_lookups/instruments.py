@@ -1,4 +1,4 @@
-"""Instrument lookups: the routines behind the instrument methods, and the operations for other areas.
+"""Instrument lookups: the routines behind the instrument methods, and operations for other areas.
 
 Each routine checks its inputs before its first request and remembers nothing. Requests go
 through the request path, whose exceptions reach the caller unchanged.
@@ -112,7 +112,6 @@ def instrument_id_for_symbol(state: ClientState, symbol: str) -> Routine[str]:
     instrument = yield from instrument_for_symbol(state, sent)
     if instrument.id is None:
         raise IncompleteResponseError("id", subject=sent)
-    # The model reads only a hyphenated UUID into ``id``, so it is safe in a URL path.
     return instrument.id.lower()
 
 

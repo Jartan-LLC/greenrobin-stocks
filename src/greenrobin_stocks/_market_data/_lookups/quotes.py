@@ -1,4 +1,4 @@
-"""Quote lookups: the routines behind the quote and price methods, and the operations for other areas.
+"""Quote lookups: the routines behind the quote and price methods, and operations for other areas.
 
 Each routine checks its inputs before its first request and remembers nothing. Requests go
 through the request path, whose exceptions reach the caller unchanged except where the
@@ -55,7 +55,6 @@ def _instrument_ref(item: Mapping[str, Any]) -> InstrumentRef:
         raise IncompleteResponseError("instrument_id", subject=symbol)
     if quote.instrument is None:
         raise IncompleteResponseError("instrument", subject=symbol)
-    # The model reads only a hyphenated UUID into ``instrument_id``, so it is safe in a URL path.
     return InstrumentRef(symbol=symbol, id=quote.instrument_id.lower(), url=quote.instrument)
 
 

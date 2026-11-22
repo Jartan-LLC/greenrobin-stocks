@@ -1,7 +1,7 @@
 """The lookup vocabulary: markers, the unknown-symbol exception and the symbol input rules.
 
-The exported names are ``UnknownSymbol``, ``NoPrice`` and ``UnknownSymbolError``; the rest
-serve this slot's sub-packages and other areas.
+The names ``_lookups.__all__`` lists are exported from the package; the rest serve this
+slot's sub-packages and other areas.
 """
 
 from collections.abc import Iterable

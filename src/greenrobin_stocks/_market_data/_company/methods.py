@@ -287,7 +287,7 @@ class AsyncMethods(AsyncCore):
         return await self._run(ratings(self._state, symbol))
 
     async def get_events(self, symbol: str) -> list[OptionEvent]:
-        """Read the events on the account's option positions of a stock, as ``Client.get_events`` does.
+        """Read events on the account's option positions of a stock, as ``Client.get_events`` does.
 
         Args:
             symbol: The ticker; trimmed and upper-cased before it is sent.

@@ -22,11 +22,13 @@ merges theirs in the same order. At import, ``check_members`` fails on a member 
 sub-packages define, or that one defines beside the core base, and ``check_exports`` on a
 class that two of them export.
 
-The shared lookup vocabulary and operations are re-imported here from ``_lookups``, and
-``fundamentals_for_refs`` from ``_company``. Other slots import them from here rather than
-from a sub-package, and the market-data tests import them from here too. A sub-package
-imports the shared names from ``greenrobin_stocks._market_data._lookups`` instead, never
-from this module, since this module imports them.
+The shared lookup vocabulary and operations that other slots use are re-imported here from
+``_lookups``, and ``fundamentals_for_refs`` from ``_company``; other slots import them from
+here rather than from a sub-package. The shared names no other slot uses, such as
+``assemble`` and ``read_by_symbols``, aren't re-imported, and the market-data tests import
+them from ``_lookups``. A sub-package imports the shared names from
+``greenrobin_stocks._market_data._lookups`` instead, never from this module, since this
+module imports them.
 
 ``IncompleteResponseError`` is re-imported here and in ``_lookups``, for the code that
 imports it from this slot; ``greenrobin_stocks._request`` defines and exports it, and new

@@ -2,10 +2,10 @@
 
 This sub-package holds the lookup methods of ``SyncMethods`` and ``AsyncMethods``, their
 models, and the names every lookup shares: the markers ``UnknownSymbol``, ``NoPrice``,
-``NotFound`` and ``InstrumentRef``, the exception ``UnknownSymbolError``, the symbol input rules, the URL
-and id checks, the batched assembly, and the operations other areas call. Only the
-classes in ``__all__`` are exported from the package; the slot root's docstring says which
-code imports the other names, and from where.
+``NotFound`` and ``InstrumentRef``, the exception ``UnknownSymbolError``, the symbol input
+rules, the URL and id checks, the batched assembly, and the operations other areas call.
+Only the classes in ``__all__`` are exported from the package; the slot root's docstring
+says which code imports the other names, and from where.
 """
 
 from greenrobin_stocks._market_data._lookups.assembly import MismatchError as MismatchError
