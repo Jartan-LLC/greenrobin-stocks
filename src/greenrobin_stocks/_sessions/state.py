@@ -11,7 +11,7 @@ its answers with it too), ``lifetime`` for its ``expires_in``, and ``make_curren
 
 import itertools
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum, auto
 from pathlib import Path
 from typing import Final, cast
@@ -70,9 +70,11 @@ class SessionRecord:
     """
 
     token_type: str
-    access_token: str | None
-    refresh_token: str | None
-    device_token: str | None
+    # Every token stays out of the repr, so a record or ``Session`` printed by a log or a
+    # traceback shows none.
+    access_token: str | None = field(repr=False)
+    refresh_token: str | None = field(repr=False)
+    device_token: str | None = field(repr=False)
     issued_at: float | None
     expires_in: int | None
     scope: str | None

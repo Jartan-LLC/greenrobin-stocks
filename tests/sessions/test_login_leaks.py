@@ -1,4 +1,4 @@
-"""No record and no exception message of a login or a logout holds a credential.
+"""No record, exception message or repr of a login or a logout holds a credential.
 
 Each path runs inside the leak check on both clients, with the planted password, access and
 refresh tokens, device token and SMS code; the device token is planted by replacing the
@@ -10,8 +10,16 @@ from pathlib import Path
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client, RequestRefusedError, VerificationTimeoutError
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    LoginKind,
+    RequestRefusedError,
+    VerificationTimeoutError,
+)
 from greenrobin_stocks._sessions import login as login_module
+from greenrobin_stocks._sessions import wire
+from greenrobin_stocks._sessions.state import Session
 from tests.conftest import HttpMock
 from tests.request.leak_check import leak_check
 from tests.sessions import support
@@ -98,3 +106,30 @@ def test_a_logout_leaks_nothing(logged_out_client: GuardedClient, http: HttpMock
         check.inspect(logged_out_client.get_login_state())
 
     assert not logged_out_client.get_login_state().logged_in
+
+
+# No value holding a credential prints it
+
+
+def test_the_repr_of_every_value_holding_a_credential_shows_none() -> None:
+    record = support.saved_record()
+    values = [
+        record,
+        Session(record, LoginKind.STORED_SESSION, None, dead=record, retired=record),
+        wire.LoginRequest(
+            username=USERNAME,
+            password=PLANTED_PASSWORD,
+            device_token=PLANTED_DEVICE_TOKEN,
+            request_id="synthetic-request",
+            expires_in=86400,
+            scope="internal",
+            gr_token=None,
+            force_sms=False,
+        ),
+        login_module.LoginOptions(
+            username=USERNAME, password=PLANTED_PASSWORD, gr_token=None, force_sms=False
+        ),
+    ]
+
+    for value in values:
+        assert not [planted for planted in PLANTED if planted in repr(value)], repr(value)

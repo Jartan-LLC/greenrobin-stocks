@@ -29,7 +29,7 @@ import getpass
 import logging
 import secrets
 import uuid
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Final
 
@@ -89,7 +89,7 @@ class LoginOptions:
     """
 
     username: str | None
-    password: str | None
+    password: str | None = field(repr=False)
     gr_token: str | None
     force_sms: bool
 

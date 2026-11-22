@@ -7,7 +7,7 @@ workflow's machine, read its challenge, poll an app approval, switch to SMS, ans
 and tell the workflow to continue.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final
 
 from greenrobin_stocks._request import JSONValue
@@ -95,8 +95,8 @@ class LoginRequest:
     """
 
     username: str
-    password: str
-    device_token: str
+    password: str = field(repr=False)
+    device_token: str = field(repr=False)
     request_id: str
     expires_in: int
     scope: str
