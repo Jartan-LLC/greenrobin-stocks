@@ -61,7 +61,7 @@ def three() -> list[dict[str, object]]:
 # The requests don't grow with the positions
 
 
-def test_38_positions_send_exactly_r25s_seven_requests(client: Client, http: HttpMock):
+def test_38_positions_on_two_pages_send_exactly_seven_requests(client: Client, http: HttpMock):
     records = instruments()
     answer_listing(http, default_last())
     answer_account(http, A, records, split=27)
