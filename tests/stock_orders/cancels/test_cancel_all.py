@@ -16,6 +16,8 @@ from greenrobin_stocks import (
     StockOrder,
     UnexpectedResponseError,
 )
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._stock_orders._cancels import routines
 from tests.conftest import HttpMock
 from tests.stock_orders.cancels.support import (
     ACCOUNT,
@@ -234,3 +236,28 @@ def test_an_open_order_without_id_refuses_the_whole_run_before_any_cancel(
     assert with_id["id"] not in message
     assert ACCOUNT not in message
     assert with_id["account"] not in message
+
+
+def test_an_open_order_id_the_order_id_check_refuses_stops_the_run_before_any_cancel(
+    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+):
+    # The model reads only a UUID as an id; this case gives an order an id the model would
+    # refuse, so the run's own check is what refuses it.
+    read = routines.list_stock_orders
+
+    def read_with_an_unsafe_id(
+        state: ClientState, *, account_number: str | None = None
+    ) -> Routine[list[StockOrder]]:
+        history = yield from read(state, account_number=account_number)
+        object.__setattr__(history[1], "id", "%2e%2e")
+        return history
+
+    monkeypatch.setattr(routines, "list_stock_orders", read_with_an_unsafe_id)
+    first, second = open_orders(2)
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
+    http.post(cancel_url(first["id"]), json=cancel_answer())
+
+    with pytest.raises(ValueError, match="order_id must be one or more ASCII letters"):
+        client.cancel_all_stock_orders()
+
+    assert requests(http) == [full_read()]

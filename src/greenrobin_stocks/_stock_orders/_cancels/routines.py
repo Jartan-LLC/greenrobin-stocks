@@ -83,9 +83,9 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
 
     The open orders are read from the whole history, with no open-order window, so an open
     order last updated before the window starts is cancelled too. Every open order's id is
-    checked before the first cancel. A cancel's answer is not read, so only a failed request
-    counts as a failed cancel. Any other exception propagates at once, without the ids
-    cancelled so far.
+    checked with ``check_order_id`` before the first cancel. A cancel's answer is not read, so
+    only a failed request counts as a failed cancel. Any other exception propagates at once,
+    without the ids cancelled so far.
 
     Args:
         state: The client's state.
@@ -96,7 +96,8 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
 
     Raises:
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits, and nothing is sent;
+            or an open order's id fails ``check_order_id``, and nothing is cancelled.
         IncompleteResponseError: An open order has no ``id``; nothing is cancelled.
         CancelAllError: At least one cancel raised a ``RequestFailedError``; it is raised
             after the last cancel, chained to the first failure.
@@ -126,14 +127,15 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
 
 
 def _open_order_id(order: StockOrder) -> str:
-    """Return the id an open order is cancelled by; its model read it as a UUID.
+    """Return the id an open order is cancelled by, checked as ``cancel_order`` checks one.
 
     Raises:
         IncompleteResponseError: The order has no id.
+        ValueError: The id holds a character other than an ASCII letter, a digit or ``-``.
     """
     if order.id is None:
         raise IncompleteResponseError("id", subject=ORDERS_URL)
-    return order.id
+    return check_order_id(order.id)
 
 
 def _cancel_url(order_id: str) -> str:
