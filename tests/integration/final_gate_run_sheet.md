@@ -130,7 +130,8 @@ approval screen. A step line reads `<step>: <outcome>`.
   - Purpose: a resting limit buy, which 3.4.16 placed, rested and cancelled.
   - Safeguard: the limit is at most half the bid, on the stock's tick; settled cash covers it;
     cancelled at once.
-  - Session: none (good till cancelled).
+  - Session: none (good for the day, the library's default; outside regular hours the order
+    waits for the next open).
   - Expected answer: `limit buy: rested, cancel confirmed`.
 - limit sell — one whole share of a held position, a sell limit far above the market.
   - Purpose: a resting limit sell, the gate buying nothing for it.

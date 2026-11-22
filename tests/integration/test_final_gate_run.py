@@ -571,7 +571,7 @@ def test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell(
     for name in SESSION_STEPS:
         assert ran.outcome(name) == "skipped, outside its session", name
         assert not ran.screened(name)
-    # Resting stock orders are good till cancelled and need no session.
+    # Resting stock orders need no session: outside regular hours one waits for the next open.
     assert ran.outcome("limit buy") == RESTED
     assert not any(body.get("symbol") == FINAL_GATE_FRACTIONAL for body in orders(http))
     assert ran.code == 0

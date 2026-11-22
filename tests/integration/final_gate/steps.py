@@ -6,9 +6,10 @@ the equity option, the stock round trips, the crypto section (the no-crypto-acco
 #90, or the crypto orders once a crypto account exists), the product orders and the $1
 deposit. The XSP orders are last, the buy limit by option id first, so its expected
 rejection costs no other order. A step's session is the market session its order needs to
-rest or fill: resting stock orders are good till cancelled and need none, the
-extended-hours limit needs the extended session, the option orders and the stock round trips
-need regular hours, and the read-only checks and the crypto steps need none.
+rest or fill. Resting stock orders need none: they are sent good for the day, the library's
+default, and one placed outside regular hours waits for the next open. The extended-hours
+limit needs the extended session, the option orders and the stock round trips need regular
+hours, and the read-only checks and the crypto steps need none.
 """
 
 import enum
