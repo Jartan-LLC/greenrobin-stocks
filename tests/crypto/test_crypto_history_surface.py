@@ -150,14 +150,13 @@ PHRASES: dict[str, tuple[str, ...]] = {
     "get_crypto_order_info": (
         "TypeError:",
         "ValueError:",
-        "``/``, ``?``, ``#`` or ``%``",
-        "``.`` or ``..``",
+        "a character other than an ASCII letter, a digit or ``-``",
         "nothing is sent",
     ),
     "cancel_crypto_order": (
         "TypeError:",
         "ValueError:",
-        "``.`` or ``..``",
+        "a character other than an ASCII letter, a digit or ``-``",
         "nothing is sent",
         "sent once",
         "never resent",

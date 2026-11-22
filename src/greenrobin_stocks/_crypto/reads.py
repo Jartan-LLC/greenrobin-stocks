@@ -7,6 +7,8 @@ functions, each called at the top of its routine, before the routine's first req
 routine catches a request's exception, logs, retries or remembers an answer.
 """
 
+import re
+
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.errors import UnknownCryptoPairError
 from greenrobin_stocks._crypto.models import (
@@ -30,10 +32,10 @@ SPANS = ("hour", "day", "week", "month", "3month", "year", "5year")
 BOUNDS = ("24_7", "extended", "regular", "trading")
 DAY_ONLY_BOUNDS = ("extended", "trading")
 
-# Characters that would end an id's path segment or, as ``%``, could encode one that does,
-# and the dot segments httpx2 resolves.
-_SEPARATORS = ("/", "?", "#", "%")
-_DOT_SEGMENTS = (".", "..")
+# The characters of Robinhood's ids, which are UUIDs. Anything else could end the id's path
+# segment (``/``, ``?``, ``#``), be resolved by httpx2 (``.`` and ``..``), be read as a
+# separator by a server (``\``, or ``%2f`` decoded) or make httpx2 raise (control characters).
+_ID = re.compile(r"[A-Za-z0-9-]+")
 
 
 def quote_url(crypto_id: str) -> str:
@@ -47,18 +49,11 @@ def historicals_url(crypto_id: str) -> str:
 
 
 def is_path_segment(value: str) -> bool:
-    """Tell whether ``value`` can name one resource in a URL path, as given.
+    """Tell whether ``value`` is made only of ASCII letters, digits and ``-``, and isn't empty.
 
-    An empty value, one holding ``/``, ``?`` or ``#``, or exactly ``.`` or ``..`` would
-    make the URL name another resource: the list it sits in, or a path above it. One
-    holding ``%`` is refused too, since a server that decodes ``%2e%2e`` or ``%2f`` before
-    resolving the path would do the same.
+    Such a value names one resource in a URL path, as given.
     """
-    return (
-        bool(value)
-        and not any(separator in value for separator in _SEPARATORS)
-        and value not in _DOT_SEGMENTS
-    )
+    return _ID.fullmatch(value) is not None
 
 
 def checked_crypto_id(crypto_id: object) -> str:
@@ -66,8 +61,8 @@ def checked_crypto_id(crypto_id: object) -> str:
 
     Raises:
         TypeError: ``crypto_id`` isn't a ``str``.
-        ValueError: ``crypto_id`` is empty, holds ``/``, ``?``, ``#`` or ``%``, or is ``.``
-            or ``..``.
+        ValueError: ``crypto_id`` is empty or holds a character other than an ASCII letter,
+            a digit or ``-``.
     """
     if not isinstance(crypto_id, str):
         msg = f"crypto_id must be a str, not {type(crypto_id).__name__}"

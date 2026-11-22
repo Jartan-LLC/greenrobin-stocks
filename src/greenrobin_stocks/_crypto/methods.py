@@ -197,8 +197,8 @@ class SyncMethods(SyncCore):
                 can't be read, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             TypeError: ``crypto_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``crypto_id`` is empty, holds ``/``, ``?``, ``#`` or ``%``, or is ``.``
-                or ``..``; nothing is sent.
+            ValueError: ``crypto_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``; nothing is sent.
         """
         return self._run(read_quote_by_id(self._state, checked_crypto_id(crypto_id)))
 
@@ -967,8 +967,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#`` or ``%``, or is ``.`` or
-                ``..``, which would name another resource than the order; nothing is sent.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
+                a digit or ``-``; nothing is sent.
             RequestFailedError: The request failed: its kind, such as ``RequestRefusedError``
                 for an error status (a 404 for an id Robinhood doesn't know),
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or ``UnexpectedResponseError``
@@ -994,8 +994,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#`` or ``%``, or is ``.`` or
-                ``..``, which would name another resource than the order; nothing is sent.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
+                a digit or ``-``; nothing is sent.
             RequestFailedError: The cancel failed: its kind, such as ``RequestRefusedError`` for
                 a refusal with Robinhood's status and body, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how.
@@ -1196,8 +1196,8 @@ class AsyncMethods(AsyncCore):
                 can't be read, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             TypeError: ``crypto_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``crypto_id`` is empty, holds ``/``, ``?``, ``#`` or ``%``, or is ``.``
-                or ``..``; nothing is sent.
+            ValueError: ``crypto_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``; nothing is sent.
         """
         return await self._run(read_quote_by_id(self._state, checked_crypto_id(crypto_id)))
 
@@ -1966,8 +1966,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#`` or ``%``, or is ``.`` or
-                ``..``, which would name another resource than the order; nothing is sent.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
+                a digit or ``-``; nothing is sent.
             RequestFailedError: The request failed: its kind, such as ``RequestRefusedError``
                 for an error status (a 404 for an id Robinhood doesn't know),
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or ``UnexpectedResponseError``
@@ -1993,8 +1993,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#`` or ``%``, or is ``.`` or
-                ``..``, which would name another resource than the order; nothing is sent.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
+                a digit or ``-``; nothing is sent.
             RequestFailedError: The cancel failed: its kind, such as ``RequestRefusedError`` for
                 a refusal with Robinhood's status and body, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how.

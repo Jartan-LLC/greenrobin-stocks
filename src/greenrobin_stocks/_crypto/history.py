@@ -40,8 +40,8 @@ def checked_order_id(order_id: object) -> str:
 
     Raises:
         TypeError: ``order_id`` isn't a ``str``.
-        ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#`` or ``%``, or is ``.``
-            or ``..``.
+        ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
+            a digit or ``-``.
     """
     if not isinstance(order_id, str):
         msg = f"order_id must be a str, not {type(order_id).__name__}"

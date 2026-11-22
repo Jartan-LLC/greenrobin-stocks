@@ -19,6 +19,7 @@ from tests.crypto.support import (
     FAILURES,
     PAIRS_URL,
     QUOTE_PAIR_ID,
+    REFUSED_IDS,
     Failure,
     assert_not_logged_instead,
     assert_nothing_logged,
@@ -74,12 +75,10 @@ def test_a_fractional_volume_reads(client: Client, http: HttpMock):
     assert client.get_crypto_quote_from_id(QUOTE_PAIR_ID).volume == Decimal("1234.5678")
 
 
-# A pair id that can't name one pair in the URL path is refused, nothing sent
+# A pair id holding anything but ASCII letters, digits and "-" is refused, nothing sent
 
 
-@pytest.mark.parametrize(
-    "crypto_id", ["", "a/b", "a?b", "a#b", "%2e%2e", "a%2fb", ".", "..", "/", "?", "#", "%"]
-)
+@pytest.mark.parametrize("crypto_id", REFUSED_IDS)
 def test_an_unusable_pair_id_is_refused_before_any_request(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, crypto_id: str
 ):

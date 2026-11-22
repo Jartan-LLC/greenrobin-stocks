@@ -58,6 +58,33 @@ PAGE_FAILURES: list[Any] = [
 # Each failure: the mock's reply, and the request path's class the call raises.
 Failure = tuple[dict[str, Any], type[RequestFailedError]]
 
+# Ids a pair or order id check refuses: empty, or holding a character other than an ASCII
+# letter, a digit or "-". Among them the path separators and dot segments, "%" (which could
+# encode one), a backslash (which a server may read as "/"), a space, and the control
+# characters that make httpx2 raise rather than send.
+REFUSED_IDS = [
+    "",
+    "a/b",
+    "a?b",
+    "a#b",
+    "%2e%2e",
+    "a%2fb",
+    ".",
+    "..",
+    "/",
+    "?",
+    "#",
+    "%",
+    "a\\b",
+    "..\\cancel",
+    "a b",
+    "a\tb",
+    "a\nb",
+    "a\x00b",
+    "a\u00e9b",
+    "a_b",
+]
+
 
 def on_client(call: Callable[[Client], object]) -> Callable[[Client], object]:
     """Return ``call`` as is: a case's call on its client, so a lambda's parameter is typed."""

@@ -35,6 +35,7 @@ from tests.crypto.support import (
     ORDER_ID_C,
     ORDERS_URL,
     PAIRS_URL,
+    REFUSED_IDS,
     REMOVED,
     assert_not_logged_instead,
     assert_nothing_logged,
@@ -278,8 +279,6 @@ def test_an_unknown_order_raises_with_status_and_body(
 
 # An order id that can't name an order is refused, nothing sent
 
-REFUSED_VALUES = ["", "a/b", "a?b", "a#b", "%2e%2e", "a%2fb", ".", "..", "/", "?", "#", "%"]
-
 
 def on_id(call: Callable[[Client, Any], object]) -> Callable[[Client, Any], object]:
     return call
@@ -291,7 +290,7 @@ ID_METHODS: list[Any] = [
 ]
 
 
-@pytest.mark.parametrize("order_id", REFUSED_VALUES)
+@pytest.mark.parametrize("order_id", REFUSED_IDS)
 @pytest.mark.parametrize("call", ID_METHODS)
 def test_an_unusable_order_id_is_refused_before_any_request(
     client: Client,
@@ -331,13 +330,13 @@ def test_a_non_str_order_id_is_refused_before_any_request(  # noqa: PLR0913, PLR
     assert_nothing_logged(caplog)
 
 
-def test_another_order_id_is_sent_as_given_percent_encoded(client: Client, http: HttpMock):
-    http.get(f"{NUMMUS}/orders/a%20b/", json=open_order("a b"))
+def test_an_id_of_letters_digits_and_hyphens_is_sent_as_given(client: Client, http: HttpMock):
+    http.get(f"{NUMMUS}/orders/Ab-09-z/", json=open_order("Ab-09-z"))
 
-    order = client.get_crypto_order_info("a b")
+    order = client.get_crypto_order_info("Ab-09-z")
 
-    assert order.id == "a b"
-    assert [str(call.request.url) for call in http.calls] == [f"{NUMMUS}/orders/a%20b/"]
+    assert order.id == "Ab-09-z"
+    assert [str(call.request.url) for call in http.calls] == [f"{NUMMUS}/orders/Ab-09-z/"]
 
 
 # Completed orders matched to their pairs, from the orders and pairs pages
