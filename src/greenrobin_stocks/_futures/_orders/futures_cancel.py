@@ -9,14 +9,10 @@ order only.
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._futures._orders.errors import NoContractAccountError
+from greenrobin_stocks._futures._reads import futures_routines
 from greenrobin_stocks._futures._reads.accounts import CERES_URL, usable_account_id
 from greenrobin_stocks._futures._reads.checks import checked_identifier
 from greenrobin_stocks._futures._reads.futures_models import FuturesOrder
-from greenrobin_stocks._futures._reads.futures_routines import (
-    HEADERS,
-    PRODUCT,
-    resolve_futures_account,
-)
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import JSONValue, request
 
@@ -49,12 +45,14 @@ def send_futures_cancel(state: ClientState, order_id: object) -> Routine[Futures
             can't read; also the futures account's, with no cancel sent.
     """
     checked = checked_identifier(order_id, "order_id")
-    account = yield from resolve_futures_account(state)
+    account = yield from futures_routines.resolve_futures_account(state)
     if account is None:
-        raise NoContractAccountError(product=PRODUCT)
-    body: dict[str, JSONValue] = {"accountId": usable_account_id(account.id, product=PRODUCT)}
+        raise NoContractAccountError(product=futures_routines.PRODUCT)
+    body: dict[str, JSONValue] = {
+        "accountId": usable_account_id(account.id, product=futures_routines.PRODUCT)
+    }
     answer = yield from request(
-        state, "POST", futures_cancel_url(checked), json=body, headers=HEADERS
+        state, "POST", futures_cancel_url(checked), json=body, headers=futures_routines.HEADERS
     )
     if answer is None or answer == {}:
         return None

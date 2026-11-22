@@ -85,11 +85,13 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
                 )
             page_url = link
             page_params = None
-        elif (cursor := _next_cursor(after, answer, page_url, sent=sent_cursor)) is None:
-            page_url = None
         else:
-            sent_cursor = cursor
-            page_params = {**(params or {}), cursor_param: cursor}
+            cursor = _next_cursor(after, answer, page_url, sent=sent_cursor)
+            if cursor is None:
+                page_url = None
+            else:
+                sent_cursor = cursor
+                page_params = {**(params or {}), cursor_param: cursor}
     return items
 
 

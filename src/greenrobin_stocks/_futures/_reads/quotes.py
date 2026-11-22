@@ -5,7 +5,7 @@ reduces the batch to its single quote here.
 """
 
 from collections.abc import Callable, Iterable, Sequence
-from typing import TypeVar, cast
+from typing import TypeVar
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._futures._reads.checks import checked_contract_id
@@ -18,9 +18,6 @@ from greenrobin_stocks._futures._reads.errors import (
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
 
 _Q = TypeVar("_Q")
-
-# An item without a ``data`` key, told apart from one whose ``data`` is ``null``.
-_MISSING = object()
 
 
 def matched_by_id(
@@ -81,18 +78,26 @@ def quote_payloads(
     for item in data:
         if item is None:
             continue
-        inner: object = _MISSING
-        if isinstance(item, dict):
-            bare = item_without_data_is_quote and "data" not in item
-            inner = item if bare else item.get("data", _MISSING)
+        if not isinstance(item, dict):
+            raise _holds_no_quote(url, answer)
+        if "data" in item:
+            inner = item["data"]
+        elif item_without_data_is_quote:
+            inner = item
+        else:
+            raise _holds_no_quote(url, answer)
         if inner is None:
             continue
         if not isinstance(inner, dict):
-            raise UnexpectedResponseError(
-                method="GET", url=url, body=answer, detail="a data item holds no quote"
-            )
-        quotes.append(cast("JSONValue", inner))
+            raise _holds_no_quote(url, answer)
+        quotes.append(inner)
     return quotes
+
+
+def _holds_no_quote(url: str, answer: JSONValue) -> UnexpectedResponseError:
+    return UnexpectedResponseError(
+        method="GET", url=url, body=answer, detail="a data item holds no quote"
+    )
 
 
 def read_quote_by_id(
