@@ -254,8 +254,8 @@ class CancelAllError(RequestFailedError):
     Each cancel was tried, whether or not an earlier one failed, and resent only after a 401.
     An open order whose id or record can't be read isn't cancelled but counted in
     ``uncancelled``, and the others are still cancelled: cancel it in the Robinhood app.
-    When a cancel failed, the exception it raised is the ``__cause__``, and ``method``,
-    ``url``, ``status`` and ``body`` are that exception's. They are usually the cancel's own,
+    When a cancel failed, the exception the first failed cancel raised is the ``__cause__``,
+    and ``method``, ``url``, ``status`` and ``body`` are its. They are usually the cancel's own,
     but the session refresh's when the session renewal before the cancel or after its 401
     failed without ending the session, such as a refresh answered 429 or 503. When no cancel
     failed, they are the open-order read's, with no status, and ``body`` may hold the records
