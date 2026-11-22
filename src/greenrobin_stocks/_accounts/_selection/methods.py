@@ -88,9 +88,9 @@ class SyncMethods(SyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
             UnreadableFieldError: The portfolio or, without ``account_number``, the default
-                account holds a value its model can't read, or a listed entry isn't a JSON
-                object or its ``is_default`` is neither ``true``, ``false``, null, ``""``
-                nor absent.
+                account holds a value its model can't read, the default's number isn't ASCII
+                letters and digits, or a listed entry isn't a JSON object or its
+                ``is_default`` is neither ``true``, ``false``, null, ``""`` nor absent.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -173,9 +173,9 @@ class AsyncMethods(AsyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
             UnreadableFieldError: The portfolio or, without ``account_number``, the default
-                account holds a value its model can't read, or a listed entry isn't a JSON
-                object or its ``is_default`` is neither ``true``, ``false``, null, ``""``
-                nor absent.
+                account holds a value its model can't read, the default's number isn't ASCII
+                letters and digits, or a listed entry isn't a JSON object or its
+                ``is_default`` is neither ``true``, ``false``, null, ``""`` nor absent.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """

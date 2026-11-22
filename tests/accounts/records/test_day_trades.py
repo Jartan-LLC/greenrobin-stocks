@@ -14,6 +14,7 @@ from greenrobin_stocks import (
     DayTradeHistory,
     DefaultAccountError,
     RequestRefusedError,
+    UnreadableFieldError,
 )
 from tests.accounts.records.lot_support import day_trades_url
 from tests.accounts.records.support import (
@@ -24,6 +25,7 @@ from tests.accounts.records.support import (
     accounts,
     answer_listing,
     default_last,
+    edited,
     get,
     load,
     marked,
@@ -38,6 +40,12 @@ REFUSED = [
     pytest.param("../orders", ValueError, id="path"),
     pytest.param("AB 12", ValueError, id="space"),
     pytest.param(12345, TypeError, id="int"),
+]
+# Strings a listing could hold for the default's number, each failing the account-number rule.
+UNUSABLE_LISTED_NUMBERS = [
+    pytest.param("800000001?x=1", id="query"),
+    pytest.param("../orders", id="path"),
+    pytest.param("AB 12", id="space"),
 ]
 
 
@@ -78,6 +86,23 @@ def test_no_single_default_raises_and_sends_no_day_trade_request(
     with pytest.raises(DefaultAccountError):
         client.get_day_trades()
 
+    assert sent(http) == [LISTING_REQUEST]
+
+
+@pytest.mark.parametrize("number", UNUSABLE_LISTED_NUMBERS)
+def test_a_listed_default_number_failing_the_rule_raises_with_no_day_trade_request(
+    client: Client, http: HttpMock, number: str
+):
+    first, *rest = accounts()
+    answer_listing(http, [edited(first, account_number=number), *rest])
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.get_day_trades()
+
+    assert str(raised.value) == (
+        "Account.account_number: expected a string of ASCII letters and digits"
+    )
+    assert raised.value.__context__ is None
     assert sent(http) == [LISTING_REQUEST]
 
 

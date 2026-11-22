@@ -27,10 +27,15 @@ def check_account_number(value: object) -> str:
     if not isinstance(value, str):
         msg = "account_number must be a string of ASCII letters and digits"
         raise TypeError(msg)
-    if not (value.isascii() and value.isalnum()):
+    if not is_account_number(value):
         msg = "account_number must be a non-empty string of ASCII letters and digits only"
         raise ValueError(msg)
     return value
+
+
+def is_account_number(value: str) -> bool:
+    """Whether ``value`` passes the account-number rule: non-empty, ASCII letters and digits."""
+    return value.isascii() and value.isalnum()
 
 
 def default_account(entries: Sequence[JSONValue]) -> Account:

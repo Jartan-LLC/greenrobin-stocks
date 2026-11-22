@@ -202,7 +202,8 @@ def read_open_lots(
         DefaultAccountError: Without a number, none or several accounts are marked.
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The quote has no price.
-        UnreadableFieldError: A lot holds a value its model can't read.
+        UnreadableFieldError: A lot holds a value its model can't read, or the default's
+            number isn't ASCII letters and digits.
     """
     sent = normalize_symbol(symbol)
     number = yield from resolve_account_number(state, account_number)
@@ -244,7 +245,8 @@ def read_order_lots(
         ValueError: ``order_id`` breaks the order-id rule, or ``account_number`` isn't
             ASCII letters and digits; nothing is sent.
         DefaultAccountError: Without a number, none or several accounts are marked.
-        UnreadableFieldError: A lot holds a value its model can't read.
+        UnreadableFieldError: A lot holds a value its model can't read, or the default's
+            number isn't ASCII letters and digits.
     """
     checked = check_order_id(order_id)
     number = yield from resolve_account_number(state, account_number)

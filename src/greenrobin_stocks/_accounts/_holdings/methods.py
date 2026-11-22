@@ -47,8 +47,9 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed, a 404 for an unknown number included; no
                 holding is returned.
-            UnreadableFieldError: A value can't be read, a position has no instrument id, or
-                two positions in one instrument would be keyed alike.
+            UnreadableFieldError: A value can't be read, the account's number isn't ASCII
+                letters and digits (nothing more is sent), a position has no instrument id,
+                or two positions in one instrument would be keyed alike.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
         return self._run(holdings_of_account(self._state, account_number, with_dividends))
@@ -80,7 +81,8 @@ class SyncMethods(SyncCore):
         Raises:
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed; no holding is returned.
-            UnreadableFieldError: A value can't be read, a listed account has no number, or a
+            UnreadableFieldError: A value can't be read, a listed account has no number or one
+                that isn't ASCII letters and digits (its positions aren't read), or a
                 position has no instrument id.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -126,8 +128,9 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed, a 404 for an unknown number included; no
                 holding is returned.
-            UnreadableFieldError: A value can't be read, a position has no instrument id, or
-                two positions in one instrument would be keyed alike.
+            UnreadableFieldError: A value can't be read, the account's number isn't ASCII
+                letters and digits (nothing more is sent), a position has no instrument id,
+                or two positions in one instrument would be keyed alike.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
         return await self._run(holdings_of_account(self._state, account_number, with_dividends))
@@ -159,7 +162,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed; no holding is returned.
-            UnreadableFieldError: A value can't be read, a listed account has no number, or a
+            UnreadableFieldError: A value can't be read, a listed account has no number or one
+                that isn't ASCII letters and digits (its positions aren't read), or a
                 position has no instrument id.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """

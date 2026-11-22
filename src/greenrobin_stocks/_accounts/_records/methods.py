@@ -264,7 +264,8 @@ class SyncMethods(SyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: A value can't be read, or a dividend names no account.
+            UnreadableFieldError: A value can't be read, the account's number isn't ASCII
+                letters and digits (nothing more is sent), or a dividend names no account.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -291,7 +292,9 @@ class SyncMethods(SyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: A value can't be read.
+            UnreadableFieldError: A value can't be read, or, without ``account_number``, the
+                default account's number isn't ASCII letters and digits; no day-trade request
+                is sent for that.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -351,7 +354,9 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't
                 ASCII letters and digits only; nothing is sent.
-            UnreadableFieldError: A lot holds a value its model can't read.
+            UnreadableFieldError: A lot holds a value its model can't read, or, without
+                ``account_number``, the default account's number isn't ASCII letters and
+                digits; no tax-lot request is sent for that.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A request failed; no partial list is returned.
@@ -383,7 +388,9 @@ class SyncMethods(SyncCore):
             ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
                 ``..``, or ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: A lot holds a value its model can't read.
+            UnreadableFieldError: A lot holds a value its model can't read, or, without
+                ``account_number``, the default account's number isn't ASCII letters and
+                digits; no tax-lot request is sent for that.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A request failed; no partial list is returned.
@@ -416,7 +423,9 @@ class SyncMethods(SyncCore):
             ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
                 ``..``, or ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: A lot holds a value its model can't read.
+            UnreadableFieldError: A lot holds a value its model can't read, or, without
+                ``account_number``, the default account's number isn't ASCII letters and
+                digits; no tax-lot request is sent for that.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A request failed; no partial list is returned.
@@ -647,7 +656,8 @@ class AsyncMethods(AsyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: A value can't be read, or a dividend names no account.
+            UnreadableFieldError: A value can't be read, the account's number isn't ASCII
+                letters and digits (nothing more is sent), or a dividend names no account.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -674,7 +684,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: A value can't be read.
+            UnreadableFieldError: A value can't be read, or, without ``account_number``, the
+                default account's number isn't ASCII letters and digits; no day-trade request
+                is sent for that.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -734,7 +746,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't
                 ASCII letters and digits only; nothing is sent.
-            UnreadableFieldError: A lot holds a value its model can't read.
+            UnreadableFieldError: A lot holds a value its model can't read, or, without
+                ``account_number``, the default account's number isn't ASCII letters and
+                digits; no tax-lot request is sent for that.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A request failed; no partial list is returned.
@@ -766,7 +780,9 @@ class AsyncMethods(AsyncCore):
             ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
                 ``..``, or ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: A lot holds a value its model can't read.
+            UnreadableFieldError: A lot holds a value its model can't read, or, without
+                ``account_number``, the default account's number isn't ASCII letters and
+                digits; no tax-lot request is sent for that.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A request failed; no partial list is returned.
@@ -801,7 +817,9 @@ class AsyncMethods(AsyncCore):
             ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
                 ``..``, or ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: A lot holds a value its model can't read.
+            UnreadableFieldError: A lot holds a value its model can't read, or, without
+                ``account_number``, the default account's number isn't ASCII letters and
+                digits; no tax-lot request is sent for that.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A request failed; no partial list is returned.

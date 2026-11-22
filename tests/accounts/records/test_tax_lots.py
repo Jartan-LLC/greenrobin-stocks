@@ -46,9 +46,11 @@ from tests.accounts.records.support import (
     LISTING_REQUEST,
     SECOND,
     Request,
+    accounts,
     answer_listing,
     answer_pages,
     default_last,
+    edited,
     get,
     marked,
     page,
@@ -77,6 +79,13 @@ NO_SINGLE_DEFAULT = [
     pytest.param((False, False, False), id="none"),
     pytest.param((True, True, False), id="two"),
 ]
+# Strings a listing could hold for the default's number, each failing the account-number rule.
+UNUSABLE_LISTED_NUMBERS = [
+    pytest.param("800000001?x=1", id="query"),
+    pytest.param("../orders", id="path"),
+    pytest.param("AB 12", id="space"),
+]
+UNUSABLE_LISTED_NUMBER = "Account.account_number: expected a string of ASCII letters and digits"
 ORDER_READS = [
     pytest.param(("get_selected_tax_lots", "selected"), id="selected"),
     pytest.param(("get_closed_tax_lots", "closed"), id="closed"),
@@ -214,6 +223,21 @@ def test_no_single_default_raises_with_no_lookup_and_no_tax_lot_request(
     assert sent(http) == [LISTING_REQUEST]
 
 
+@pytest.mark.parametrize("number", UNUSABLE_LISTED_NUMBERS)
+def test_a_listed_default_number_failing_the_rule_raises_with_no_further_request(
+    client: Client, http: HttpMock, number: str
+):
+    first, *rest = accounts()
+    answer_listing(http, [edited(first, account_number=number), *rest])
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.get_tax_lots(SYMBOL)
+
+    assert str(raised.value) == UNUSABLE_LISTED_NUMBER
+    assert raised.value.__context__ is None
+    assert sent(http) == [LISTING_REQUEST]
+
+
 @pytest.mark.parametrize(("value", "error"), REFUSED_NUMBERS)
 def test_a_refused_number_raises_before_any_request(
     client: Client, http: HttpMock, value: Any, error: type[Exception]
@@ -286,6 +310,22 @@ def test_order_lots_with_no_single_default_send_no_tax_lot_request(
     with pytest.raises(DefaultAccountError):
         getattr(client, read[0])(ORDER_ID)
 
+    assert sent(http) == [LISTING_REQUEST]
+
+
+@pytest.mark.parametrize("read", ORDER_READS)
+@pytest.mark.parametrize("number", UNUSABLE_LISTED_NUMBERS)
+def test_order_lots_with_a_listed_default_number_failing_the_rule_send_no_tax_lot_request(
+    client: Client, http: HttpMock, read: OrderRead, number: str
+):
+    first, *rest = accounts()
+    answer_listing(http, [edited(first, account_number=number), *rest])
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        getattr(client, read[0])(ORDER_ID)
+
+    assert str(raised.value) == UNUSABLE_LISTED_NUMBER
+    assert raised.value.__context__ is None
     assert sent(http) == [LISTING_REQUEST]
 
 

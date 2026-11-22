@@ -266,6 +266,46 @@ def test_a_listed_account_without_a_number_raises_before_its_positions_read(
     assert sent(http) == [LISTING, *positions_reads(A)]
 
 
+# Strings a listing could hold for an account's number, each failing the account-number rule.
+UNUSABLE_LISTED_NUMBERS = [
+    pytest.param("800000001?x=1", id="query"),
+    pytest.param("../orders", id="path"),
+    pytest.param("AB 12", id="space"),
+]
+UNUSABLE_LISTED_NUMBER = "Account.account_number: expected a string of ASCII letters and digits"
+
+
+@pytest.mark.parametrize("number", UNUSABLE_LISTED_NUMBERS)
+def test_a_default_number_failing_the_rule_raises_before_any_further_request(
+    client: Client, http: HttpMock, number: str
+):
+    first, second, third = accounts()
+    answer_listing(http, [edited(first, account_number=number), second, third])
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.build_holdings()
+
+    assert str(raised.value) == UNUSABLE_LISTED_NUMBER
+    assert raised.value.__context__ is None
+    assert sent(http) == [LISTING]
+
+
+@pytest.mark.parametrize("number", UNUSABLE_LISTED_NUMBERS)
+def test_a_listed_number_failing_the_rule_raises_before_its_positions_read(
+    client: Client, http: HttpMock, number: str
+):
+    first, second, third = accounts()
+    answer_listing(http, [first, edited(second, account_number=number), third])
+    answer_positions(http, A, positions([by_state("active")[0]], A))
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.build_all_holdings()
+
+    assert str(raised.value) == UNUSABLE_LISTED_NUMBER
+    assert raised.value.__context__ is None
+    assert sent(http) == [LISTING, *positions_reads(A)]
+
+
 @pytest.mark.parametrize("method", ["build_holdings", "build_all_holdings"])
 def test_a_position_without_an_instrument_id_raises_before_any_further_request(
     client: Client, http: HttpMock, method: str

@@ -6,7 +6,11 @@ whose exceptions reach the caller unchanged, a 404 included.
 """
 
 from greenrobin_stocks._accounts._selection.models import Account, Portfolio
-from greenrobin_stocks._accounts._selection.rules import check_account_number, default_account
+from greenrobin_stocks._accounts._selection.rules import (
+    check_account_number,
+    default_account,
+    is_account_number,
+)
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._request import JSONValue, paginate, request
@@ -103,7 +107,8 @@ def resolve_account(state: ClientState, account_number: str | None = None) -> Ro
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
         ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         DefaultAccountError: Without a number, none or several accounts are marked.
-        UnreadableFieldError: A value can't be read, or the account has no number or URL.
+        UnreadableFieldError: A value can't be read, or the account has no URL or no number,
+            or a number that isn't ASCII letters and digits.
     """
     return _usable((yield from choose_account(state, account_number)))
 
@@ -122,7 +127,8 @@ def resolve_account_number(state: ClientState, account_number: str | None = None
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
         ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         DefaultAccountError: Without a number, none or several accounts are marked.
-        UnreadableFieldError: A value can't be read, or the default has no number.
+        UnreadableFieldError: A value can't be read, or the default has no number, or one
+            that isn't ASCII letters and digits.
     """
     if account_number is not None:
         return check_account_number(account_number)
@@ -164,7 +170,8 @@ def portfolio_profile(state: ClientState, account_number: str | None) -> Routine
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
         ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         DefaultAccountError: Without a number, none or several accounts are marked.
-        UnreadableFieldError: A value can't be read, or the default has no number.
+        UnreadableFieldError: A value can't be read, or the default has no number, or one
+            that isn't ASCII letters and digits.
     """
     number = yield from resolve_account_number(state, account_number)
     return (yield from read_portfolio(state, number))
@@ -173,13 +180,22 @@ def portfolio_profile(state: ClientState, account_number: str | None) -> Routine
 def account_number_of(account: Account) -> str:
     """Return the account's number, for a request that names the account.
 
+    The number Robinhood sent goes into a request's path as a caller's does, so it is held
+    to the same rule. One that fails it is a value from Robinhood the library can't use,
+    not the caller's mistake, so the error names the field rather than the argument.
+
     Raises:
-        UnreadableFieldError: The account has no number.
+        UnreadableFieldError: The account has no number, or one that isn't ASCII letters
+            and digits.
     """
-    if account.account_number is None:
+    number = account.account_number
+    if number is None:
         msg = "Account.account_number: expected a string"
         raise UnreadableFieldError(msg)
-    return account.account_number
+    if not is_account_number(number):
+        msg = "Account.account_number: expected a string of ASCII letters and digits"
+        raise UnreadableFieldError(msg)
+    return number
 
 
 def _usable(account: Account) -> Account:
