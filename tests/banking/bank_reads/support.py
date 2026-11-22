@@ -1,9 +1,8 @@
 """Shared values for the bank-read cases: the URLs, fixture copies and synthetic records.
 
 Every payload is a copy of a captured fixture (synthetic values) or a synthetic record
-built here, unified transfers in the shape other libraries report. The URLs are written out
-apart from the library's own, so a test pins the URL each read sends to, and the messages
-are copied as literals, so a test pins their text.
+built here. The URLs are written out apart from the library's own, so a test pins the URL
+each read sends to, and the messages are copied as literals, so a test pins their text.
 """
 
 import json

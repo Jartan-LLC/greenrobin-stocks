@@ -36,14 +36,18 @@ class SyncMethods(SyncCore):
 
         After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
         result, the transfer may have been made: read the bank transfers before calling
-        again, or the money may move twice.
+        again, or the money may move twice. The same holds for an ``AsyncClient`` call
+        cancelled once its request was sent, under ``asyncio.timeout`` for example: the
+        ``CancelledError`` carries no note.
 
         Args:
             ach_relationship: A linked bank account's ``url``
                 (``BankAccount.url``), exactly as Robinhood gives it.
             amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
-                zero and with at most two decimal places as written. It is sent as
-                written and never rounded; ``"10.500"`` is refused.
+                zero and with at most two decimal places as written. It is sent as the
+                same number in fixed-point notation, its trailing zeros kept and never
+                rounded: ``"1e2"`` is sent as ``100`` and ``"10.50"`` as ``10.50``;
+                ``"10.500"`` is refused.
             account_number: The brokerage account to move the money into, its
                 ``Account.account_number``. Omitted or ``None``, the request names no
                 account, and Robinhood chooses the account. Given, the call reads the
@@ -109,14 +113,18 @@ class SyncMethods(SyncCore):
 
         After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
         result, the transfer may have been made: read the bank transfers before calling
-        again, or the money may move twice.
+        again, or the money may move twice. The same holds for an ``AsyncClient`` call
+        cancelled once its request was sent, under ``asyncio.timeout`` for example: the
+        ``CancelledError`` carries no note.
 
         Args:
             ach_relationship: A linked bank account's ``url``
                 (``BankAccount.url``), exactly as Robinhood gives it.
             amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
-                zero and with at most two decimal places as written. It is sent as
-                written and never rounded; ``"10.500"`` is refused.
+                zero and with at most two decimal places as written. It is sent as the
+                same number in fixed-point notation, its trailing zeros kept and never
+                rounded: ``"1e2"`` is sent as ``100`` and ``"10.50"`` as ``10.50``;
+                ``"10.500"`` is refused.
             account_number: The brokerage account to move the money from, its
                 ``Account.account_number``. Omitted or ``None``, the request names no
                 account, and Robinhood chooses the account. Given, the call reads the
@@ -174,6 +182,10 @@ class SyncMethods(SyncCore):
         result, the account may have been unlinked: read the linked bank accounts before
         calling again.
 
+        No reply to a successful unlink has been recorded, so what Robinhood sends back is
+        unconfirmed. If it sends ``{}`` or another body with no ``id``, the call raises
+        ``UnexpectedResponseError`` even though the account was unlinked.
+
         Args:
             bank_id: The linked bank account's ``id`` (``BankAccount.id``): ASCII
                 letters, digits and hyphens.
@@ -220,14 +232,18 @@ class AsyncMethods(AsyncCore):
 
         After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
         result, the transfer may have been made: read the bank transfers before calling
-        again, or the money may move twice.
+        again, or the money may move twice. The same holds for an ``AsyncClient`` call
+        cancelled once its request was sent, under ``asyncio.timeout`` for example: the
+        ``CancelledError`` carries no note.
 
         Args:
             ach_relationship: A linked bank account's ``url``
                 (``BankAccount.url``), exactly as Robinhood gives it.
             amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
-                zero and with at most two decimal places as written. It is sent as
-                written and never rounded; ``"10.500"`` is refused.
+                zero and with at most two decimal places as written. It is sent as the
+                same number in fixed-point notation, its trailing zeros kept and never
+                rounded: ``"1e2"`` is sent as ``100`` and ``"10.50"`` as ``10.50``;
+                ``"10.500"`` is refused.
             account_number: The brokerage account to move the money into, its
                 ``Account.account_number``. Omitted or ``None``, the request names no
                 account, and Robinhood chooses the account. Given, the call reads the
@@ -293,14 +309,18 @@ class AsyncMethods(AsyncCore):
 
         After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
         result, the transfer may have been made: read the bank transfers before calling
-        again, or the money may move twice.
+        again, or the money may move twice. The same holds for an ``AsyncClient`` call
+        cancelled once its request was sent, under ``asyncio.timeout`` for example: the
+        ``CancelledError`` carries no note.
 
         Args:
             ach_relationship: A linked bank account's ``url``
                 (``BankAccount.url``), exactly as Robinhood gives it.
             amount: The amount in dollars, a ``Decimal``, ``str`` or ``int``, greater than
-                zero and with at most two decimal places as written. It is sent as
-                written and never rounded; ``"10.500"`` is refused.
+                zero and with at most two decimal places as written. It is sent as the
+                same number in fixed-point notation, its trailing zeros kept and never
+                rounded: ``"1e2"`` is sent as ``100`` and ``"10.50"`` as ``10.50``;
+                ``"10.500"`` is refused.
             account_number: The brokerage account to move the money from, its
                 ``Account.account_number``. Omitted or ``None``, the request names no
                 account, and Robinhood chooses the account. Given, the call reads the
@@ -357,6 +377,10 @@ class AsyncMethods(AsyncCore):
         After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
         result, the account may have been unlinked: read the linked bank accounts before
         calling again.
+
+        No reply to a successful unlink has been recorded, so what Robinhood sends back is
+        unconfirmed. If it sends ``{}`` or another body with no ``id``, the call raises
+        ``UnexpectedResponseError`` even though the account was unlinked.
 
         Args:
             bank_id: The linked bank account's ``id`` (``BankAccount.id``): ASCII

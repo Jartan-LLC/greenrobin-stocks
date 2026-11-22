@@ -8,9 +8,9 @@ from greenrobin_stocks._models.base import Model, number_field, text_field
 class UnifiedTransfer(Model):
     """One transfer between accounts, from Robinhood's unified transfer list.
 
-    The fields follow the shape other libraries report for this endpoint. The originating
-    and receiving account ids and types name each side's account; nothing shows those ids
-    equal ``Account.account_number``.
+    No recorded reply has shown these fields, so their names and types are unconfirmed.
+    The originating and receiving account ids and types name each side's account; nothing
+    shows those ids equal ``Account.account_number``.
 
     Attributes:
         id: The transfer's id, as text.

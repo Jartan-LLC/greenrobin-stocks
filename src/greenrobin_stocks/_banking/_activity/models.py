@@ -19,9 +19,8 @@ from greenrobin_stocks._models.base import (
 class CardTransaction(Model):
     """One transaction on the debit card.
 
-    The fields follow the shape other libraries report for this endpoint: no recorded
-    reply has shown them. Every field may be ``None`` when Robinhood leaves it out or sends
-    it empty.
+    No recorded reply has shown these fields, so their names and types are unconfirmed.
+    Every field may be ``None`` when Robinhood leaves it out or sends it empty.
 
     Attributes:
         id: The transaction's id, as text.

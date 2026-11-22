@@ -55,7 +55,7 @@ UNTYPED_MESSAGE = (
 
 
 def check_amount(amount: object) -> Decimal:
-    """Return a transfer amount as the caller wrote it, or raise before anything is sent.
+    """Return a transfer amount's exact ``Decimal``, or raise before anything is sent.
 
     The places are read from the value's exponent, never by rounding, so the caller's
     decimal context can't change the answer.

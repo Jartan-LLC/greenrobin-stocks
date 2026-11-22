@@ -1,10 +1,9 @@
 """Bank reads: linked bank accounts and the transfer history.
 
 The reads are on both clients, each guarded and one line over a routine of
-``reads``, whose input checks run before anything is sent. ``UnifiedTransfer`` is this
-sub-package's one export. It imports the shared records from
-``greenrobin_stocks._banking._bank_records``. The rules every banking sub-package follows
-are in ``greenrobin_stocks._banking``.
+``reads``, whose input checks run before anything is sent. The sub-package imports the
+shared records from ``greenrobin_stocks._banking._bank_records``. The rules every banking
+sub-package follows are in ``greenrobin_stocks._banking``.
 """
 
 from typing import Literal
