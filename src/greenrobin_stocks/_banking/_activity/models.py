@@ -19,7 +19,9 @@ from greenrobin_stocks._models.base import (
 class CardTransaction(Model):
     """One transaction on the debit card.
 
-    Every field may be ``None`` when Robinhood leaves it out or sends it empty.
+    The fields follow the shape other libraries report for this endpoint: no recorded
+    reply has shown them. Every field may be ``None`` when Robinhood leaves it out or sends
+    it empty.
 
     Attributes:
         id: The transaction's id, as text.
@@ -31,7 +33,7 @@ class CardTransaction(Model):
         initiated_at: When it was initiated, a timezone-aware ``datetime``.
         completed_at: When it completed, a timezone-aware ``datetime``.
 
-    Every other field Robinhood sends, the merchant included, is in ``raw``.
+    Every other field Robinhood sends is in ``raw``.
     """
 
     id: str | None = text_field()
