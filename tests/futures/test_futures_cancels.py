@@ -145,12 +145,20 @@ def test_the_cancel_url_is_built_from_the_trimmed_order_id(client: Client, http:
 
 
 @pytest.mark.usefixtures("futures_account")
-@pytest.mark.parametrize("status", [400, 404, 500, 503])
+@pytest.mark.parametrize(
+    ("status", "headers"),
+    [(400, {}), (404, {}), (500, {}), (503, {}), (429, {"Retry-After": "1"})],
+    ids=["400", "404", "500", "503", "429"],
+)
 def test_a_refused_cancel_raises_with_status_and_body(
-    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, status: int
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    status: int,
+    headers: dict[str, str],
 ):
     watch_logs(caplog)
-    http.post(cancel_url(), status=status, json=REFUSAL)
+    http.post(cancel_url(), status=status, json=REFUSAL, headers=headers)
 
     with pytest.raises(RequestRefusedError) as caught:
         client.cancel_futures_order(ORDER_ID)
