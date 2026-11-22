@@ -166,7 +166,7 @@ SECTIONS = [
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_the_docstring_states_each_rule_of_ac_001_8(cls: type):
+def test_the_docstring_states_each_rule_of_a_tax_lot_sell(cls: type):
     text = words(inspect.getdoc(getattr(cls, NAME)) or "")
 
     for rule in [*PROSE, *SECTIONS]:

@@ -450,7 +450,9 @@ def test_the_session_cases_name_every_method_but_the_two_limits():
 # Refusal order through the methods
 
 
-def test_a_cap_002_refusal_comes_before_a_cap_003_one(client: Client, http: HttpMock):
+def test_a_fractional_limit_quantity_is_refused_before_a_price_off_its_band(
+    client: Client, http: HttpMock
+):
     refuse(
         client,
         http,

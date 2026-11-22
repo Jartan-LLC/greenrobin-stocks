@@ -259,7 +259,7 @@ def _refusal(kind: type[Exception], text: str) -> pytest.RaisesExc[Exception]:
     return pytest.raises(kind, match=f"^{re.escape(text)}")
 
 
-def test_a_cap_002_refusal_comes_before_a_cap_003_one() -> None:
+def test_a_bad_choice_or_number_type_is_refused_before_a_price_off_its_band() -> None:
     with _refusal(ValueError, "time_in_force must be one of 'gtc', 'gfd', not 'GTC'"):
         quantity_order(
             "ABCD",
