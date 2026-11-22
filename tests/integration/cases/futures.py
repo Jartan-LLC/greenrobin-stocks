@@ -117,13 +117,13 @@ CASES = (
         source="get_event_contract_quotes_by_id",
     ),
     ReadCase("load_futures_profile", lambda ctx: ctx.client.load_futures_profile()),
-    ReadCase("get_open_futures_positions", lambda ctx: ctx.client.get_open_futures_positions()),
+    ReadCase("get_all_futures_positions", lambda ctx: ctx.client.get_all_futures_positions()),
     ReadCase("get_all_futures_orders", lambda ctx: ctx.client.get_all_futures_orders()),
     ReadCase("get_futures_pnl", lambda ctx: ctx.client.get_futures_pnl()),
     ReadCase("load_event_contract_profile", lambda ctx: ctx.client.load_event_contract_profile()),
     ReadCase(
-        "get_open_event_contract_positions",
-        lambda ctx: ctx.client.get_open_event_contract_positions(),
+        "get_all_event_contract_positions",
+        lambda ctx: ctx.client.get_all_event_contract_positions(),
     ),
     ReadCase(
         "get_all_event_contract_orders", lambda ctx: ctx.client.get_all_event_contract_orders()

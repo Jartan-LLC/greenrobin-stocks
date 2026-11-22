@@ -109,7 +109,7 @@ def test_no_futures_account_reads_none(client: Client, http: HttpMock, answer: d
 # With no futures account, no request names an account id
 
 ACCOUNT_SCOPED: list[Any] = [
-    pytest.param(on_client(lambda c: c.get_open_futures_positions()), [], id="positions"),
+    pytest.param(on_client(lambda c: c.get_all_futures_positions()), [], id="positions"),
     pytest.param(on_client(lambda c: c.get_all_futures_orders()), [], id="orders"),
     pytest.param(on_client(lambda c: c.get_futures_pnl()), None, id="pnl"),
 ]

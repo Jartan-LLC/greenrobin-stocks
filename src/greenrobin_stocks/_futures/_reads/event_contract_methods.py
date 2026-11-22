@@ -111,11 +111,13 @@ class SyncMethods(SyncCore):
         return self._run(resolve_event_contract_account(self._state))
 
     @requires_login
-    def get_open_event_contract_positions(self) -> list[EventContractPosition]:
+    def get_all_event_contract_positions(self) -> list[EventContractPosition]:
         """Read the positions of the login's event-contract account.
 
         It reads the event-contract account, then its positions. No quantity field is
-        modelled, so no position is left out. Every call reads them again.
+        modelled, so no position is left out. A read of open positions alone can come once
+        a live answer shows which field holds a position's size. Every call reads them
+        again.
 
         Returns:
             Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
@@ -247,11 +249,13 @@ class AsyncMethods(AsyncCore):
         return await self._run(resolve_event_contract_account(self._state))
 
     @requires_login
-    async def get_open_event_contract_positions(self) -> list[EventContractPosition]:
+    async def get_all_event_contract_positions(self) -> list[EventContractPosition]:
         """Read the positions of the login's event-contract account.
 
         It reads the event-contract account, then its positions. No quantity field is
-        modelled, so no position is left out. Every call reads them again.
+        modelled, so no position is left out. A read of open positions alone can come once
+        a live answer shows which field holds a position's size. Every call reads them
+        again.
 
         Returns:
             Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with

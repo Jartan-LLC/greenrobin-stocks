@@ -73,7 +73,7 @@ def test_no_event_contract_account_reads_none(
 # With no event-contract account, no request names an account id
 
 ACCOUNT_SCOPED: list[Any] = [
-    pytest.param(on_client(lambda c: c.get_open_event_contract_positions()), id="positions"),
+    pytest.param(on_client(lambda c: c.get_all_event_contract_positions()), id="positions"),
     pytest.param(on_client(lambda c: c.get_all_event_contract_orders()), id="orders"),
 ]
 

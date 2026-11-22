@@ -135,11 +135,11 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
     `UnknownContract`. A futures or event contract that doesn't exist raises
     `UnknownContractError`.
   - Account reads: `load_futures_profile()` returns the login's `FuturesAccount`,
-    `get_open_futures_positions()` a `FuturesPosition` per position, `get_all_futures_orders()`
+    `get_all_futures_positions()` a `FuturesPosition` per position, `get_all_futures_orders()`
     every `FuturesOrder`, with its `FuturesOrderLeg` legs, `FuturesAmount` fees and
     `FuturesRealizedPnl`, and `get_futures_pnl()` a `FuturesPnl`; read positions and P&L
     through `.raw`: none of their fields is modelled yet. `load_event_contract_profile()`,
-    `get_open_event_contract_positions()` and `get_all_event_contract_orders()` return the
+    `get_all_event_contract_positions()` and `get_all_event_contract_orders()` return the
     login's `EventContractAccount`, an `EventContractPosition` per position, and every
     `EventContractOrder` with its `EventContractOrderLeg` legs. With no account for the
     product, the profile and P&L reads return `None` and the positions and orders `[]`.

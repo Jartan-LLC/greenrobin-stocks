@@ -338,7 +338,9 @@ Each public method of `Client`, its constructor included.
 - `Client.get_all_accounts() -> list[Account]`
 - `Client.get_all_crypto_orders() -> list[CryptoOrder]`
 - `Client.get_all_event_contract_orders() -> list[EventContractOrder]`
+- `Client.get_all_event_contract_positions() -> list[EventContractPosition]`
 - `Client.get_all_futures_orders() -> list[FuturesOrder]`
+- `Client.get_all_futures_positions() -> list[FuturesPosition]`
 - `Client.get_all_open_crypto_orders() -> list[CryptoOrder]`
 - `Client.get_all_open_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
 - `Client.get_all_open_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
@@ -396,8 +398,6 @@ Each public method of `Client`, its constructor included.
 - `Client.get_news(symbol: str) -> list[NewsArticle]`
 - `Client.get_notifications() -> list[NotificationDevice]`
 - `Client.get_open_crypto_positions() -> list[CryptoPosition]`
-- `Client.get_open_event_contract_positions() -> list[EventContractPosition]`
-- `Client.get_open_futures_positions() -> list[FuturesPosition]`
 - `Client.get_open_option_positions(*, account_number: str | None = None) -> list[OptionPosition]`
 - `Client.get_open_stock_positions(*, account_number: str | None = None) -> list[StockPosition]`
 - `Client.get_option_historicals(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str, **options: Unpack[OptionHistoricalsKeywords]) -> list[OptionHistoricalBar]`
@@ -521,7 +521,9 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_all_accounts() -> list[Account]`
 - `async AsyncClient.get_all_crypto_orders() -> list[CryptoOrder]`
 - `async AsyncClient.get_all_event_contract_orders() -> list[EventContractOrder]`
+- `async AsyncClient.get_all_event_contract_positions() -> list[EventContractPosition]`
 - `async AsyncClient.get_all_futures_orders() -> list[FuturesOrder]`
+- `async AsyncClient.get_all_futures_positions() -> list[FuturesPosition]`
 - `async AsyncClient.get_all_open_crypto_orders() -> list[CryptoOrder]`
 - `async AsyncClient.get_all_open_option_orders(*, account_number: str | None = None) -> list[OptionOrder]`
 - `async AsyncClient.get_all_open_stock_orders(*, account_number: str | None = None) -> list[StockOrder]`
@@ -579,8 +581,6 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_news(symbol: str) -> list[NewsArticle]`
 - `async AsyncClient.get_notifications() -> list[NotificationDevice]`
 - `async AsyncClient.get_open_crypto_positions() -> list[CryptoPosition]`
-- `async AsyncClient.get_open_event_contract_positions() -> list[EventContractPosition]`
-- `async AsyncClient.get_open_futures_positions() -> list[FuturesPosition]`
 - `async AsyncClient.get_open_option_positions(*, account_number: str | None = None) -> list[OptionPosition]`
 - `async AsyncClient.get_open_stock_positions(*, account_number: str | None = None) -> list[StockPosition]`
 - `async AsyncClient.get_option_historicals(symbol: str, expiration_date: str | datetime.date, strike_price: decimal.Decimal | str | int, option_type: str, **options: Unpack[OptionHistoricalsKeywords]) -> list[OptionHistoricalBar]`

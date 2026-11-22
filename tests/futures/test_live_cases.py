@@ -46,11 +46,11 @@ EXPECTED: dict[str, tuple[object, Any]] = {
     ),
     # The account reads take no input and no source.
     "load_futures_profile": (None, call.load_futures_profile()),
-    "get_open_futures_positions": (None, call.get_open_futures_positions()),
+    "get_all_futures_positions": (None, call.get_all_futures_positions()),
     "get_all_futures_orders": (None, call.get_all_futures_orders()),
     "get_futures_pnl": (None, call.get_futures_pnl()),
     "load_event_contract_profile": (None, call.load_event_contract_profile()),
-    "get_open_event_contract_positions": (None, call.get_open_event_contract_positions()),
+    "get_all_event_contract_positions": (None, call.get_all_event_contract_positions()),
     "get_all_event_contract_orders": (None, call.get_all_event_contract_orders()),
 }
 SOURCES = {

@@ -36,7 +36,7 @@ def test_the_positions_read_as_models(client: Client, http: HttpMock):
     first, second = position(), position(contractId=SECOND_ID)
     http.get(positions_url(), query=QUERY, json=page(first, second))
 
-    found = client.get_open_event_contract_positions()
+    found = client.get_all_event_contract_positions()
 
     assert all(isinstance(p, EventContractPosition) for p in found)
     assert [p.raw for p in found] == [first, second]
@@ -49,7 +49,7 @@ def test_the_positions_read_as_models(client: Client, http: HttpMock):
 def test_an_account_with_no_position_reads_an_empty_list(client: Client, http: HttpMock):
     http.get(positions_url(), json=page())
 
-    assert client.get_open_event_contract_positions() == []
+    assert client.get_all_event_contract_positions() == []
 
 
 @pytest.mark.usefixtures("event_contract_account")
@@ -59,7 +59,7 @@ def test_a_failed_positions_read_raises(client: Client, http: HttpMock, failure:
     http.get(positions_url(), **reply)
 
     with pytest.raises(raised):
-        client.get_open_event_contract_positions()
+        client.get_all_event_contract_positions()
 
 
 @pytest.mark.usefixtures("event_contract_account")
@@ -67,4 +67,4 @@ def test_a_next_that_isnt_a_link_raises_rather_than_dropping_pages(client: Clien
     http.get(positions_url(), json=page(position(), next_value="synthetic-cursor"))
 
     with pytest.raises(UnexpectedResponseError, match="next link refused"):
-        client.get_open_event_contract_positions()
+        client.get_all_event_contract_positions()

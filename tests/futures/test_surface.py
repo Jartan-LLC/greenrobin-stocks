@@ -49,11 +49,11 @@ METHODS = {
 # as missing when it says what the method returns with no account.
 ACCOUNT_METHODS = {
     "load_futures_profile": "futures",
-    "get_open_futures_positions": "futures",
+    "get_all_futures_positions": "futures",
     "get_all_futures_orders": "futures",
     "get_futures_pnl": "futures",
     "load_event_contract_profile": "event-contract",
-    "get_open_event_contract_positions": "event-contract",
+    "get_all_event_contract_positions": "event-contract",
     "get_all_event_contract_orders": "event-contract",
 }
 EXPORTS = {

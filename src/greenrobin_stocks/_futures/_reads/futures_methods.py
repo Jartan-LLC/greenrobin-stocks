@@ -245,12 +245,13 @@ class SyncMethods(SyncCore):
         return self._run(resolve_futures_account(self._state))
 
     @requires_login
-    def get_open_futures_positions(self) -> list[FuturesPosition]:
+    def get_all_futures_positions(self) -> list[FuturesPosition]:
         """Read the positions of the login's futures account.
 
         It reads the futures account, then every page of its positions. No position field is
         modelled, quantity included, so no position is left out: read each through
-        ``.raw``. Every call reads them again.
+        ``.raw``. A read of open positions alone can come once a live answer shows which
+        field holds a position's size. Every call reads them again.
 
         Returns:
             Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
@@ -531,12 +532,13 @@ class AsyncMethods(AsyncCore):
         return await self._run(resolve_futures_account(self._state))
 
     @requires_login
-    async def get_open_futures_positions(self) -> list[FuturesPosition]:
+    async def get_all_futures_positions(self) -> list[FuturesPosition]:
         """Read the positions of the login's futures account.
 
         It reads the futures account, then every page of its positions. No position field is
         modelled, quantity included, so no position is left out: read each through
-        ``.raw``. Every call reads them again.
+        ``.raw``. A read of open positions alone can come once a live answer shows which
+        field holds a position's size. Every call reads them again.
 
         Returns:
             Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with

@@ -51,7 +51,7 @@ def test_the_positions_of_every_page_read_as_models(client: Client, http: HttpMo
     http.get(positions_url(), query={}, json=page(first, second, next_value=NEXT_POSITIONS))
     http.get(NEXT_POSITIONS, json=page(zero))
 
-    found = client.get_open_futures_positions()
+    found = client.get_all_futures_positions()
 
     assert all(isinstance(p, FuturesPosition) for p in found)
     assert [p.raw for p in found] == [first, second, zero]
@@ -71,7 +71,7 @@ def test_the_positions_of_every_page_read_as_models(client: Client, http: HttpMo
 def test_an_account_with_no_position_reads_an_empty_list(client: Client, http: HttpMock):
     http.get(positions_url(), json=page())
 
-    assert client.get_open_futures_positions() == []
+    assert client.get_all_futures_positions() == []
 
 
 # A failure raises, never the pages read
@@ -84,7 +84,7 @@ def test_a_failed_positions_read_raises(client: Client, http: HttpMock, failure:
     http.get(positions_url(), **reply)
 
     with pytest.raises(raised):
-        client.get_open_futures_positions()
+        client.get_all_futures_positions()
 
 
 @pytest.mark.usefixtures("futures_account")
@@ -93,7 +93,7 @@ def test_a_failing_later_positions_page_raises(client: Client, http: HttpMock):
     http.get(NEXT_POSITIONS, status=500, json={"detail": "synthetic"})
 
     with pytest.raises(RequestRefusedError):
-        client.get_open_futures_positions()
+        client.get_all_futures_positions()
 
 
 @pytest.mark.usefixtures("futures_account")
@@ -101,7 +101,7 @@ def test_a_position_that_isnt_an_object_raises(client: Client, http: HttpMock):
     http.get(positions_url(), json={"next": None, "results": ["not a position"]})
 
     with pytest.raises(UnreadableFieldError, match="FuturesPosition"):
-        client.get_open_futures_positions()
+        client.get_all_futures_positions()
 
 
 # The P&L read, a model holding .raw
