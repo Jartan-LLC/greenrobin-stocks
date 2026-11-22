@@ -863,7 +863,7 @@ Write:
 ```python
 import logging
 
-logging.getLogger("greenrobin_stocks").setLevel(logging.ERROR)
+logging.getLogger("greenrobin_stocks").setLevel(logging.WARNING)
 ```
 
 ## Renamed and removed names
