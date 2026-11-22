@@ -448,8 +448,10 @@ resting and filling on a later day. A caller who wants an order to rest passes
 call raises before anything is sent (R-6), because a market order left to rest fills at whatever
 price a later session opens at.
 
-Crypto orders default to `time_in_force="gtc"`, as in 3.4.16, and a crypto market order accepts
-it. Crypto trades around the clock, so it has no close for an order to expire at and no later
+Crypto orders default to `time_in_force="gtc"`, as in 3.4.16, and take no other value: anything
+else, such as `"gfd"`, raises `ValueError` before anything is sent (R-6). `"gtc"` is taken in any
+case, with spaces around it trimmed, and a crypto market order takes it like any other crypto
+order. Crypto trades around the clock, so it has no close for an order to expire at and no later
 session for it to open into.
 
 The leading-argument order applied to the three functions #59 names, as `Client` methods (`self`
