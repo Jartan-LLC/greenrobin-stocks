@@ -9,7 +9,8 @@ The rules a ``SessionRecord`` built from JSON follows live here, for the login's
 refresh's answer and the session file alike: ``text`` for its strings (the verification reads
 its answers with it too), ``lifetime`` for its ``expires_in``, and
 ``SessionRecord.authorization`` for the ``Authorization`` header it gives, which
-``make_current`` sets.
+``make_current`` sets. ``same_username`` is the one comparison of usernames, for the login
+and the renewal alike.
 """
 
 import itertools
@@ -179,6 +180,23 @@ def lifetime(value: object) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int) or value < 1:
         return None
     return value
+
+
+def same_username(left: str, right: str) -> bool:
+    """Whether two usernames name one account: equal once trimmed and case-folded.
+
+    Args:
+        left: One username.
+        right: The other.
+
+    Returns:
+        True when they match ignoring case and leading or trailing spaces.
+
+    Examples:
+        >>> same_username("Ann@Example.com ", "ann@example.com")
+        True
+    """
+    return left.strip().casefold() == right.strip().casefold()
 
 
 def make_current(state: ClientState, session: Session | None) -> None:

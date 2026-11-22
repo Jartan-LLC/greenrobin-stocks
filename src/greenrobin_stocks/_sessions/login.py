@@ -23,8 +23,9 @@ request goes through the request path, unhooked; a failure propagates as it rais
 decision on a refusal is taken in its ``except`` clause and acted on after the ``try``, so
 the slot's own exceptions chain nothing.
 
-Records go to this module's logger: a WARNING when no CAPTCHA token is given, and one when
-the session can't be saved. None quotes a credential or the file's content.
+Records go to this module's logger: a WARNING when no CAPTCHA token is given, one when the
+session can't be saved, and one when a token login replaces a session file that records a
+username. None quotes a credential, a username or the file's content.
 """
 
 import getpass
@@ -61,6 +62,7 @@ from greenrobin_stocks._sessions.state import (
     SessionState,
     lifetime,
     make_current,
+    same_username,
     text,
 )
 from greenrobin_stocks._sessions.store import failure_reason, load, locked, save
@@ -81,6 +83,11 @@ BEARER: Final = "Bearer"
 
 NO_CAPTCHA: Final = "No CAPTCHA token given: Robinhood may refuse the login"
 SAVE_FAILED: Final = "The session could not be saved to %s (%s); the client is logged in"
+USERNAME_FILE_REPLACED: Final = (
+    "login_with_tokens replaced the session file %s, which recorded a username: the clients "
+    "logged in with that username and sharing the file raise SessionUsernameMismatchError at "
+    "their next renewal"
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -204,7 +211,7 @@ def _same_username(recorded: str | None, given: str | None) -> bool:
     """
     if recorded is None or not given:
         return True
-    return recorded.strip().casefold() == given.strip().casefold()
+    return same_username(recorded, given)
 
 
 def _load_stored(path: Path) -> Routine[SessionRecord | None]:
@@ -488,6 +495,11 @@ def _save(path: Path, record: SessionRecord) -> Routine[OSError | None]:
     try:
         handle = yield from locked(path)
         try:
+            # Only a token login saves a record with no username.
+            if record.username is None:
+                replaced = yield from load(path)
+                if replaced is not None and replaced.username is not None:
+                    logger.warning(USERNAME_FILE_REPLACED, path)
             yield from save(path, record)
         finally:
             handle.release()

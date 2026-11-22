@@ -134,6 +134,13 @@ and the file is left as it is. Build that account's client with a different `ses
 `session_path`. A file that records no username, such as one `login_with_tokens` wrote, is
 used whatever username `login` is given, and so is any file when `login` is given no username.
 
+A client logged in with a username also checks the file when it renews its session. When
+another client sharing the file has saved there a pair for another username, or one that
+records none, such as a `login_with_tokens` call's, the call that renews raises
+`SessionUsernameMismatchError` before it sends anything, and leaves the file and the client's
+session as they were. A client logged in by `login_with_tokens` knows no username, and takes
+whatever pair the file holds.
+
 `login` ignores the `robinhood*.pickle` file robin_stocks 3.4.16 stored its session in, so the
 first login after upgrading is a fresh one: a full login, which may need your approval in the
 Robinhood app. Log in once yourself after upgrading, before an unattended job next runs. You
@@ -156,7 +163,9 @@ Given only a refresh token, the client is logged in with no access token yet. `t
 neither token, `login_with_tokens` raises `ValueError` naming both; a token that isn't a
 `str` raises `TypeError`. After a successful call, the client's `kind` is `LoginKind.TOKEN`,
 and with storing on the tokens are written to the session file, so a later `login` can reuse
-them.
+them. They replace whatever session the file held, unasked. When that session recorded a
+username, `login_with_tokens` logs a WARNING naming the file, and the clients logged in with
+that username and sharing the file raise `SessionUsernameMismatchError` at their next renewal.
 
 ## The session file
 
@@ -218,8 +227,9 @@ can't be read, created or locked raises `OSError` before Robinhood issues or rot
 from `login`, which leaves the client logged out and the file as it was; from
 `refresh_token()`; and from any call whose session is due for renewal, which then isn't sent.
 Writing the session is different: a `login` or `login_with_tokens` whose session can't be
-written logs a WARNING naming the file and the reason, and the client stays logged in, since
-raising would throw away tokens Robinhood has already issued.
+written, or a `login_with_tokens` that can't read the file it would replace, logs a WARNING
+naming the file and the reason, and the client stays logged in, since raising would throw away
+tokens Robinhood has already issued or the caller holds.
 
 ## Logging out
 
@@ -327,6 +337,10 @@ from the file instead of refreshing again. They take turns through the lock file
 session file, so the pair rotates once however many share it, and no one retires a pair another
 has just been given. Every write replaces the file whole, so a reader always finds a whole
 session, the pair before a renewal or the pair after it, never a mix of the two.
+
+A client logged in with a username takes from the file only a pair saved for that username,
+as [Another account's file](#logging-in-without-approval) says: any other pair makes its next
+renewal raise `SessionUsernameMismatchError`.
 
 This holds for the clients that share one file. Two copies of one session file are not shared:
 a copy on another machine, in a backup or in a synced home directory is a second session that

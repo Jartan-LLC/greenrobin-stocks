@@ -21,7 +21,8 @@ In-process tests use ``handle`` (a ``MockTransport`` handler for a ``Client``) o
 Across processes, ``EndpointManager`` serves one endpoint from a ``spawn`` manager process;
 ``run_sharer`` is the child target, whose client forwards each request to the endpoint's
 proxy, so the endpoint is the only transport a child has. ``hold_lock`` is the target of a
-child that takes the session file's locks and holds them until it is killed. Every token is synthetic, of
+child that takes the session file's locks and holds them until it is killed, and
+``log_in_by_token`` of one that makes a token login on the shared file. Every token is synthetic, of
 letters, digits and ``-``; session files live under the test's ``tmp_path``.
 
 The module holds definitions only: pytest imports it under ``--doctest-modules``, and every
@@ -55,7 +56,12 @@ from tests.sessions.renewal_support import (
     GuardedClient,
     bound_clients,
 )
-from tests.sessions.support import PLANTED_ACCESS_TOKEN, PLANTED_REFRESH_TOKEN, token_answer
+from tests.sessions.support import (
+    PLANTED_ACCESS_TOKEN,
+    PLANTED_DEVICE_TOKEN,
+    PLANTED_REFRESH_TOKEN,
+    token_answer,
+)
 
 # How long the first refresh waits for the other sharers, and how long a test waits on a
 # barrier, a thread or a process, in seconds: a deadlock fails the case instead of hanging.
@@ -461,6 +467,20 @@ def _share(client: GuardedClient, barrier: threading.Barrier, mode: Mode) -> Sha
         outcome,
         None if kind is None else kind.value,
     )
+
+
+def log_in_by_token(session_dir: Path, pair: Pair) -> None:
+    """A child process's work: a token login of ``pair`` on the shared file, sending nothing."""
+    client = build_client(
+        bound_clients(session_path=session_dir)[0], handler=sends_nothing, logged_in=False
+    )
+    set_clock(client._state, SystemClock())
+    try:
+        client.login_with_tokens(
+            access_token=pair[0], refresh_token=pair[1], device_token=PLANTED_DEVICE_TOKEN
+        )
+    finally:
+        cast("httpx2.Client", client._state.http).close()
 
 
 def hold_lock(session_file: Path, held: Event) -> None:

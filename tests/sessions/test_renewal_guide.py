@@ -43,6 +43,7 @@ NAMES = (
     "ConnectionFailedError",
     "RequestTimeoutError",
     "RequestRefusedError",
+    "SessionUsernameMismatchError",
     "LoginKind.STORED_SESSION",
     "AsyncClient",
 )

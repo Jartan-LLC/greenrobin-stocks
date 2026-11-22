@@ -16,7 +16,7 @@ from typing import cast
 import httpx2
 import pytest
 
-from greenrobin_stocks import FullLoginRequiredError, LoginKind
+from greenrobin_stocks import FullLoginRequiredError, LoginKind, SessionUsernameMismatchError
 from greenrobin_stocks._sessions.state import SessionRecord
 from tests.harness import FakeClock, build_client
 from tests.request.leak_check import leak_check
@@ -31,8 +31,13 @@ from tests.sessions.cross_process import (
     locked_load,
     rotated_pair,
 )
-from tests.sessions.renewal_support import GuardedClient, bound_clients
-from tests.sessions.support import PLANTED_DEVICE_TOKEN
+from tests.sessions.renewal_support import (
+    OTHER_ACCESS_TOKEN,
+    OTHER_REFRESH_TOKEN,
+    GuardedClient,
+    bound_clients,
+)
+from tests.sessions.support import PLANTED_DEVICE_TOKEN, USERNAME
 
 pytestmark = pytest.mark.unit
 
@@ -79,11 +84,13 @@ def make_client(session_dir: Path) -> Iterator[MakeClient]:
         cast("httpx2.Client", client._state.http).close()
 
 
-def write_session(session_file: Path, *, expires_in: int | None = LIFETIME) -> None:
+def write_session(
+    session_file: Path, *, expires_in: int | None = LIFETIME, username: str | None = None
+) -> None:
     """The shared file: the initial pair, issued at the clients' start time."""
     support.write_session_file(
         session_file,
-        support.saved_record(issued_at=START, expires_in=expires_in),
+        support.saved_record(issued_at=START, expires_in=expires_in, username=username),
     )
 
 
@@ -273,6 +280,65 @@ def test_a_client_with_a_dead_pair_uses_the_pair_another_sharer_saved(
     assert result == SAMPLE_ANSWER
     assert (after.refreshes, after.refused) == (1, 1)
     assert after.sample_authorizations[-1] == NEW
+
+
+# Threads: a username's clients adopt only a pair recorded for that username
+
+
+def test_two_clients_of_one_username_on_two_threads_rotate_once_and_adopt(
+    make_client: MakeClient, session_file: Path
+) -> None:
+    # GIVEN two clients logged in as USERNAME from one file, both answered 401, the refresh
+    # held until both were
+    endpoint = TokenEndpoint(hold_for=2)
+    write_session(session_file, username=USERNAME)
+    first, second = make_client(endpoint), make_client(endpoint)
+    first.login(USERNAME)
+    second.login(USERNAME)
+    endpoint.expire()
+
+    # WHEN both make a guarded call at once
+    results = run_together([first.fetch_sample, second.fetch_sample])
+
+    # THEN one refresh: the other client adopted the pair saved for its username
+    counts = endpoint.counts()
+    assert results == [SAMPLE_ANSWER, SAMPLE_ANSWER]
+    assert not counts.hold_timed_out
+    assert (counts.refreshes, counts.refused) == (1, 0)
+    assert counts.sample_authorizations == (OLD, OLD, NEW, NEW)
+
+
+def test_a_token_login_on_another_thread_makes_a_username_client_raise_at_renewal(
+    make_client: MakeClient, session_file: Path
+) -> None:
+    # GIVEN a client logged in as USERNAME, then a token login of other tokens on the same
+    # file, from another client on another thread
+    endpoint = TokenEndpoint()
+    write_session(session_file, username=USERNAME)
+    client, other = make_client(endpoint), make_client(endpoint)
+    client.login(USERNAME)
+    results = run_together(
+        [
+            lambda: other.login_with_tokens(
+                access_token=OTHER_ACCESS_TOKEN,
+                refresh_token=OTHER_REFRESH_TOKEN,
+                device_token=PLANTED_DEVICE_TOKEN,
+            )
+        ]
+    )
+    assert results == [None]
+    data = session_file.read_bytes()
+    endpoint.expire()
+
+    # WHEN the first client's call is answered 401
+    with pytest.raises(SessionUsernameMismatchError):
+        client.fetch_sample()
+
+    # THEN no refresh was sent, and the file and the client's pair are as they were
+    counts = endpoint.counts()
+    assert (counts.refreshes, counts.refused) == (0, 0)
+    assert session_file.read_bytes() == data
+    assert client._state.headers()["Authorization"] == OLD
 
 
 # Threads: concurrent login() on one refused stored session

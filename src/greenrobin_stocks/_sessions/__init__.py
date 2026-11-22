@@ -67,6 +67,9 @@ a ``str``, is added to the file's name, ``""`` by default.
 ``store_session``, a ``bool``, says whether a login stores its session: with ``True``, the
 default, a login uses and writes the session file; with ``False``, the client keeps its
 session in memory and leaves any session file as it is, so every ``login`` is a full login.
+Clients of one account may share one session file. A client logged in with a username takes
+from it only a pair another sharer saved for that username: any other pair makes the call
+that renews the session raise ``SessionUsernameMismatchError``, sending nothing.
 
 ``expires_in``, an ``int`` of at least 1 second, and ``scope``, a ``str``, are sent with the
 login as the token lifetime and scope asked for; they default to ``86400`` and
@@ -176,8 +179,11 @@ class SyncMethods(SyncCore):
         checked; with ``store_session`` on, the tokens are written to the session file,
         readable by its owner only, so a later ``login`` on any client can reuse them; with
         it off, any session file is left as it is. A session file or lock file that can't be
-        written or locked doesn't raise: a WARNING names the file, and the client stays
-        logged in. ``None`` and ``""`` count as a token not given.
+        read, written or locked doesn't raise: a WARNING names the file, and the client
+        stays logged in. When the session file it replaces records a username, a WARNING names the
+        file: the clients logged in with that username and sharing the file raise
+        ``SessionUsernameMismatchError`` at their next renewal. ``None`` and ``""`` count as a
+        token not given.
 
         Args:
             access_token: The access token.
@@ -241,6 +247,10 @@ class SyncMethods(SyncCore):
                 refresh, its answer was lost once sent or held no new pair, the session has
                 no refresh or device token, or its pair was already marked dead. Call
                 ``login()``.
+            SessionUsernameMismatchError: With ``store_session`` on, the client logged in
+                with a username, and the session file holds a pair another sharer saved for
+                another username or for none. Nothing is sent and the session is unchanged;
+                give each account its own session file.
             RetryLaterError: Robinhood answered the refresh 429 or 503; the session is
                 unchanged, so call again later.
             ConnectionFailedError: The refresh's connection was never made (refused, or a
@@ -336,8 +346,11 @@ class AsyncMethods(AsyncCore):
         checked; with ``store_session`` on, the tokens are written to the session file,
         readable by its owner only, so a later ``login`` on any client can reuse them; with
         it off, any session file is left as it is. A session file or lock file that can't be
-        written or locked doesn't raise: a WARNING names the file, and the client stays
-        logged in. ``None`` and ``""`` count as a token not given.
+        read, written or locked doesn't raise: a WARNING names the file, and the client
+        stays logged in. When the session file it replaces records a username, a WARNING names the
+        file: the clients logged in with that username and sharing the file raise
+        ``SessionUsernameMismatchError`` at their next renewal. ``None`` and ``""`` count as a
+        token not given.
 
         Args:
             access_token: The access token.
@@ -401,6 +414,10 @@ class AsyncMethods(AsyncCore):
                 refresh, its answer was lost once sent or held no new pair, the session has
                 no refresh or device token, or its pair was already marked dead. Call
                 ``login()``.
+            SessionUsernameMismatchError: With ``store_session`` on, the client logged in
+                with a username, and the session file holds a pair another sharer saved for
+                another username or for none. Nothing is sent and the session is unchanged;
+                give each account its own session file.
             RetryLaterError: Robinhood answered the refresh 429 or 503; the session is
                 unchanged, so call again later.
             ConnectionFailedError: The refresh's connection was never made (refused, or a

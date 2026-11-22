@@ -55,16 +55,22 @@ class FullLoginRequiredError(GreenrobinStocksError):
 
 
 class SessionUsernameMismatchError(GreenrobinStocksError):
-    """The session file holds the session of another username than the one ``login()`` was given.
+    """The session file holds a session that isn't the client's username's.
 
     A full login records its username in the session file it writes. ``login()`` given another
     username, ignoring case and leading or trailing spaces, raises this before it sends
-    anything: the client stays logged out and the file is left as it is. Each account needs
-    its own session file, so build the other account's client with a different
-    ``session_name`` or ``session_path``. A session file that records no username, such as one
-    a token login wrote, is used whatever username ``login()`` is given.
+    anything: the client stays logged out and the file is left as it is. A session file that
+    records no username, such as one a token login wrote, is used whatever username
+    ``login()`` is given.
 
-    The message names the file and the remedy, and neither username.
+    A client whose session records a username raises it too when, renewing its session, it
+    finds in the file a pair another sharer saved for another username or for none, such as
+    a token login's: it sends nothing, and the file and the client's session are left as they
+    are. A client logged in by token knows no username, and takes any sharer's pair.
+
+    Each account needs its own session file, so build the other account's client with a
+    different ``session_name`` or ``session_path``. The message names the file and the
+    remedy, and no username.
 
     Attributes:
         session_file: The session file.
@@ -74,10 +80,10 @@ class SessionUsernameMismatchError(GreenrobinStocksError):
         """Build the exception and its message, naming the session file.
 
         Args:
-            session_file: The session file whose recorded username differs.
+            session_file: The session file whose recorded username differs, or is absent.
         """
         self.session_file = session_file
         super().__init__(
-            f"The session file {session_file} holds another username's session: give each "
-            "account its own session file, with a different session_name or session_path"
+            f"The session file {session_file} holds a session that isn't this username's: give "
+            "each account its own session file, with a different session_name or session_path"
         )

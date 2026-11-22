@@ -11,7 +11,9 @@ trigger decides whether to renew, and ``renew`` decides how. Under the session f
    held when the client last read or wrote it (``Session.synced``): another sharer saved it
    since, so the client adopts that pair, sending nothing. A client with no synced pair (its
    login's save failed) adopts nothing: no sharer can have rotated a pair it never saved, so
-   the file holds an older pair or another login's.
+   the file holds an older pair or another login's. A client whose session records a
+   username adopts only a pair recorded for the same username, compared as the login
+   compares them; any other pair raises ``SessionUsernameMismatchError``, nothing changed.
 3. ``stale`` is the pair a renewal already failed to refresh: ``FullLoginRequiredError``,
    nothing sent.
 4. ``stale`` has no refresh token or no device token: it is marked dead, and the same.
@@ -66,7 +68,11 @@ from greenrobin_stocks._request import (
 )
 from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._sessions import wire
-from greenrobin_stocks._sessions.errors import FULL_LOGIN_MESSAGE, FullLoginRequiredError
+from greenrobin_stocks._sessions.errors import (
+    FULL_LOGIN_MESSAGE,
+    FullLoginRequiredError,
+    SessionUsernameMismatchError,
+)
 from greenrobin_stocks._sessions.keepalive import keep_alive_due
 from greenrobin_stocks._sessions.state import (
     AUTHORIZATION,
@@ -76,6 +82,7 @@ from greenrobin_stocks._sessions.state import (
     SessionState,
     lifetime,
     replace_current,
+    same_username,
     text,
 )
 from greenrobin_stocks._sessions.store import failure_reason, load, locked, save
@@ -132,6 +139,8 @@ def before_request(state: ClientState) -> Routine[None]:
 
     Raises:
         FullLoginRequiredError: The session can't be renewed.
+        SessionUsernameMismatchError: The session file holds a pair not recorded for the
+            session's username; nothing was sent, nothing changed.
         RetryLaterError: Robinhood answered the refresh 429 or 503 and the session is stale;
             nothing changed.
         RequestFailedError: The refresh's connection was never made, so nothing was sent, and
@@ -174,6 +183,8 @@ def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[N
 
     Raises:
         FullLoginRequiredError: The session can't be renewed.
+        SessionUsernameMismatchError: The session file holds a pair not recorded for the
+            session's username; nothing was sent, nothing changed.
         RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
         RequestFailedError: The refresh's connection was never made, so nothing was sent;
             nothing changed.
@@ -236,6 +247,8 @@ def renew(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[Non
 
     Raises:
         FullLoginRequiredError: The session can't be renewed.
+        SessionUsernameMismatchError: The session file holds a pair not recorded for the
+            session's username; nothing was sent, nothing changed.
         RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
         RequestFailedError: The refresh's connection was never made, so nothing was sent;
             nothing changed.
@@ -262,6 +275,8 @@ def _renew_held(state: ClientState, stale: SessionRecord, trigger: str) -> Routi
     if settings.store_session:
         found = yield from load(settings.session_file)
         if found is not None and _adoptable(found, stale, current.synced):
+            if not _same_account(current.record.username, found.username):
+                raise SessionUsernameMismatchError(settings.session_file)
             adopted = replace(current, record=found, dead=None, synced=found)
             if replace_current(state, current, adopted):
                 logger.info(ADOPTED, trigger, settings.session_file)
@@ -299,6 +314,17 @@ def _renew_held(state: ClientState, stale: SessionRecord, trigger: str) -> Routi
 
 def _adoptable(found: SessionRecord, stale: SessionRecord, synced: SessionRecord | None) -> bool:
     return synced is not None and not found.same_pair(stale) and not found.same_pair(synced)
+
+
+def _same_account(own: str | None, found: str | None) -> bool:
+    """Whether a client whose session records ``own`` may adopt a pair recorded for ``found``.
+
+    A client that knows no username (a token login's) adopts any pair; one that knows its
+    username adopts only a pair recorded for the same username.
+    """
+    if not own:
+        return True
+    return found is not None and same_username(own, found)
 
 
 def _mark_dead(state: ClientState, current: Session, stale: SessionRecord) -> None:
