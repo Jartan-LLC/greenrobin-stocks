@@ -2,17 +2,19 @@
 
 Every check of an argument runs before the routine's first effect, so a refused argument
 sends nothing. A transfer given an account number reads the account listing before its
-POST, and sends nothing when the listing refuses the account. Each routine sends its POST
-once; the request path sends it once more only after a 401, with the renewed session.
-Neither routine logs or remembers anything. Only a transfer's timeout is caught, to say the
-money may have moved.
+POST, and sends nothing when the listing refuses the account. Only the account the number
+names is read into a model, so another listed account the model can't read doesn't stop the
+transfer. Each routine sends its POST once; the request path sends it once more only after
+a 401, with the renewed session. Neither routine logs or remembers anything. Only a
+transfer's timeout is caught, to say the money may have moved.
 """
 
 from decimal import Decimal
 from typing import Literal
 from uuid import uuid4
 
-from greenrobin_stocks._accounts import check_account_number, list_accounts
+from greenrobin_stocks._accounts import Account, check_account_number
+from greenrobin_stocks._accounts._selection.operations import ACCOUNTS_URL, LISTING_PARAMS
 from greenrobin_stocks._banking._bank_records import (
     RELATIONSHIPS_URL,
     TRANSFERS_URL,
@@ -22,9 +24,9 @@ from greenrobin_stocks._banking._bank_records import (
     check_relationship_url,
 )
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
-from greenrobin_stocks._request import RequestTimeoutError, request
+from greenrobin_stocks._request import JSONValue, RequestTimeoutError, paginate, request
 
 TIMEOUT_DETAIL = "the transfer may have been made: read the bank transfers before trying again"
 
@@ -73,7 +75,9 @@ def check_transfer_account(state: ClientState, account_number: str) -> Routine[s
     The listing is read afresh; the number passes only when it is listed and every listed
     account holding it has a type that isn't an IRA. An account Robinhood sends no type for,
     or a number the listing doesn't hold, is refused too, since neither can be shown not to
-    be an IRA.
+    be an IRA. Only the accounts holding the number are read into models. Every entry's
+    ``account_number`` is read strictly, so an entry that isn't an object or whose number
+    isn't a string raises rather than being skipped unread.
 
     Args:
         state: The client's state.
@@ -84,9 +88,14 @@ def check_transfer_account(state: ClientState, account_number: str) -> Routine[s
 
     Raises:
         ValueError: The number isn't listed, or names an IRA or an account of no type.
+        UnreadableFieldError: A listed entry isn't an object, or its ``account_number``
+            isn't a string, or an account holding the number holds a value its model
+            can't read.
     """
-    accounts = yield from list_accounts(state)
-    matching = [a for a in accounts if a.account_number == account_number]
+    entries = yield from paginate(state, ACCOUNTS_URL, params=LISTING_PARAMS)
+    matching = [
+        build(Account, entry) for entry in entries if listed_number(entry) == account_number
+    ]
     if not matching:
         raise ValueError(UNLISTED_MESSAGE)
     if any(a.is_ira for a in matching):
@@ -94,6 +103,23 @@ def check_transfer_account(state: ClientState, account_number: str) -> Routine[s
     if any(a.is_ira is None for a in matching):
         raise ValueError(UNTYPED_MESSAGE)
     return account_number
+
+
+def listed_number(entry: JSONValue) -> str | None:
+    """Read one listing entry's ``account_number`` as ``Account`` reads it, building nothing.
+
+    Raises:
+        UnreadableFieldError: ``entry`` isn't an object, or its number isn't a string; with
+            the message ``Account`` gives.
+    """
+    if not isinstance(entry, dict):
+        msg = "Account: expected a JSON object"
+        raise UnreadableFieldError(msg)
+    number = entry.get("account_number")
+    if number is None or isinstance(number, str):
+        return number
+    msg = "Account.account_number: expected a string"
+    raise UnreadableFieldError(msg)
 
 
 def transfer(

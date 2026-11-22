@@ -76,7 +76,11 @@ class SyncMethods(SyncCore):
                 ``UnexpectedResponseError`` for a body that can't be read, says how. A
                 failure of the account listing's read, a timeout included, raises before
                 any money moves.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read. In
+                the account listing, only the account ``account_number`` names is read, so
+                another account with such a value doesn't stop the transfer; an entry that
+                isn't an object or whose ``account_number`` isn't a string raises before
+                any money moves.
         """
         return self._run(
             transfer(
@@ -139,7 +143,11 @@ class SyncMethods(SyncCore):
                 ``UnexpectedResponseError`` for a body that can't be read, says how. A
                 failure of the account listing's read, a timeout included, raises before
                 any money moves.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read. In
+                the account listing, only the account ``account_number`` names is read, so
+                another account with such a value doesn't stop the transfer; an entry that
+                isn't an object or whose ``account_number`` isn't a string raises before
+                any money moves.
         """
         return self._run(
             transfer(
@@ -235,7 +243,11 @@ class AsyncMethods(AsyncCore):
                 ``UnexpectedResponseError`` for a body that can't be read, says how. A
                 failure of the account listing's read, a timeout included, raises before
                 any money moves.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read. In
+                the account listing, only the account ``account_number`` names is read, so
+                another account with such a value doesn't stop the transfer; an entry that
+                isn't an object or whose ``account_number`` isn't a string raises before
+                any money moves.
         """
         return await self._run(
             transfer(
@@ -298,7 +310,11 @@ class AsyncMethods(AsyncCore):
                 ``UnexpectedResponseError`` for a body that can't be read, says how. A
                 failure of the account listing's read, a timeout included, raises before
                 any money moves.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: Robinhood answered with a value a field can't read. In
+                the account listing, only the account ``account_number`` names is read, so
+                another account with such a value doesn't stop the transfer; an entry that
+                isn't an object or whose ``account_number`` isn't a string raises before
+                any money moves.
         """
         return await self._run(
             transfer(
