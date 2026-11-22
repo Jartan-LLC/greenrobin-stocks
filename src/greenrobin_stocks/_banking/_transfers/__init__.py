@@ -151,6 +151,10 @@ class SyncMethods(SyncCore):
     def unlink_bank_account(self, bank_id: str) -> BankAccount | None:
         """Unlink one bank account from the login.
 
+        After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
+        result, the account may have been unlinked: read the linked bank accounts before
+        calling again.
+
         Args:
             bank_id: The linked bank account's ``id`` (``BankAccount.id``): ASCII
                 letters, digits and hyphens.
@@ -305,6 +309,10 @@ class AsyncMethods(AsyncCore):
     @requires_login
     async def unlink_bank_account(self, bank_id: str) -> BankAccount | None:
         """Unlink one bank account from the login.
+
+        After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
+        result, the account may have been unlinked: read the linked bank accounts before
+        calling again.
 
         Args:
             bank_id: The linked bank account's ``id`` (``BankAccount.id``): ASCII
