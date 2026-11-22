@@ -48,6 +48,7 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: An answer has no ``results`` list, more than one
                 instrument for a symbol, or a result that isn't an object.
             RequestFailedError: A request failed, for the whole call.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(instruments_by_symbols(self._state, input_symbols))
 
@@ -65,6 +66,7 @@ class SyncMethods(SyncCore):
             TypeError: ``url`` isn't a ``str``; nothing is sent.
             ValueError: ``url`` isn't an instrument URL on a Robinhood host; nothing is sent.
             RequestFailedError: The request failed, a 404 included.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(instrument_by_url(self._state, url))
 
@@ -82,7 +84,10 @@ class SyncMethods(SyncCore):
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has neither name.
+            UnexpectedResponseError: The instrument lookup's answer has no ``results``
+                list, more than one instrument, or a result that isn't an object.
             RequestFailedError: The request failed.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(name_by_symbol(self._state, symbol))
 
@@ -100,6 +105,7 @@ class SyncMethods(SyncCore):
             ValueError: ``url`` isn't an instrument URL on a Robinhood host; nothing is sent.
             IncompleteResponseError: The instrument has neither name.
             RequestFailedError: The request failed, a 404 included.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(name_by_url(self._state, url))
 
@@ -117,6 +123,7 @@ class SyncMethods(SyncCore):
             ValueError: ``url`` isn't an instrument URL on a Robinhood host; nothing is sent.
             IncompleteResponseError: The instrument has no symbol.
             RequestFailedError: The request failed, a 404 included.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(symbol_by_url(self._state, url))
 
@@ -136,6 +143,7 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A page's request failed; no partial list is returned.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(search_instruments(self._state, query))
 
@@ -160,6 +168,7 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: The quotes don't match the symbols one to one.
             RequestFailedError: The request failed, a 400 other than Robinhood's report of
                 inactive instruments included.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(quotes_for_symbols(self._state, input_symbols))
 
@@ -176,6 +185,7 @@ class SyncMethods(SyncCore):
             TypeError: ``stock_id`` isn't a ``str``; nothing is sent.
             ValueError: ``stock_id`` isn't an instrument id; nothing is sent.
             RequestFailedError: The request failed, a 404 included.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(stock_quote_by_id(self._state, stock_id))
 
@@ -195,7 +205,10 @@ class SyncMethods(SyncCore):
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
+            UnexpectedResponseError: The instrument lookup's answer has no ``results``
+                list, more than one instrument, or a result that isn't an object.
             RequestFailedError: A request failed.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(stock_quote_by_symbol(self._state, symbol))
 
@@ -213,6 +226,7 @@ class SyncMethods(SyncCore):
             ValueError: ``stock_id`` isn't an instrument id; nothing is sent.
             RequestFailedError: The request failed, such as a 403 for an account without
                 Level II access; its ``status`` and ``body`` hold Robinhood's answer.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(pricebook_by_id(self._state, stock_id))
 
@@ -232,8 +246,11 @@ class SyncMethods(SyncCore):
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
+            UnexpectedResponseError: The instrument lookup's answer has no ``results``
+                list, more than one instrument, or a result that isn't an object.
             RequestFailedError: A request failed, such as a 403 for an account without
                 Level II access.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(pricebook_by_symbol(self._state, symbol))
 
@@ -269,6 +286,7 @@ class SyncMethods(SyncCore):
                 symbol and the field.
             UnexpectedResponseError: The quotes don't match the symbols one to one.
             RequestFailedError: The request failed.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(
             latest_prices(
@@ -301,6 +319,7 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: An answer has no ``results`` list, more than one
                 instrument for a symbol, or a result that isn't an object.
             RequestFailedError: A request failed, for the whole call.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(instruments_by_symbols(self._state, input_symbols))
 
@@ -317,6 +336,7 @@ class AsyncMethods(AsyncCore):
             TypeError: ``url`` isn't a ``str``; nothing is sent.
             ValueError: ``url`` isn't an instrument URL on a Robinhood host; nothing is sent.
             RequestFailedError: The request failed, a 404 included.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(instrument_by_url(self._state, url))
 
@@ -334,7 +354,10 @@ class AsyncMethods(AsyncCore):
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has neither name.
+            UnexpectedResponseError: The instrument lookup's answer has no ``results``
+                list, more than one instrument, or a result that isn't an object.
             RequestFailedError: The request failed.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(name_by_symbol(self._state, symbol))
 
@@ -352,6 +375,7 @@ class AsyncMethods(AsyncCore):
             ValueError: ``url`` isn't an instrument URL on a Robinhood host; nothing is sent.
             IncompleteResponseError: The instrument has neither name.
             RequestFailedError: The request failed, a 404 included.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(name_by_url(self._state, url))
 
@@ -369,6 +393,7 @@ class AsyncMethods(AsyncCore):
             ValueError: ``url`` isn't an instrument URL on a Robinhood host; nothing is sent.
             IncompleteResponseError: The instrument has no symbol.
             RequestFailedError: The request failed, a 404 included.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(symbol_by_url(self._state, url))
 
@@ -388,6 +413,7 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts.
             RequestFailedError: A page's request failed; no partial list is returned.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(search_instruments(self._state, query))
 
@@ -408,6 +434,7 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: The quotes don't match the symbols one to one.
             RequestFailedError: The request failed, a 400 other than Robinhood's report of
                 inactive instruments included.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(quotes_for_symbols(self._state, input_symbols))
 
@@ -424,6 +451,7 @@ class AsyncMethods(AsyncCore):
             TypeError: ``stock_id`` isn't a ``str``; nothing is sent.
             ValueError: ``stock_id`` isn't an instrument id; nothing is sent.
             RequestFailedError: The request failed, a 404 included.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(stock_quote_by_id(self._state, stock_id))
 
@@ -441,7 +469,10 @@ class AsyncMethods(AsyncCore):
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
+            UnexpectedResponseError: The instrument lookup's answer has no ``results``
+                list, more than one instrument, or a result that isn't an object.
             RequestFailedError: A request failed.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(stock_quote_by_symbol(self._state, symbol))
 
@@ -459,6 +490,7 @@ class AsyncMethods(AsyncCore):
             ValueError: ``stock_id`` isn't an instrument id; nothing is sent.
             RequestFailedError: The request failed, such as a 403 for an account without
                 Level II access; its ``status`` and ``body`` hold Robinhood's answer.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(pricebook_by_id(self._state, stock_id))
 
@@ -476,8 +508,11 @@ class AsyncMethods(AsyncCore):
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
+            UnexpectedResponseError: The instrument lookup's answer has no ``results``
+                list, more than one instrument, or a result that isn't an object.
             RequestFailedError: A request failed, such as a 403 for an account without
                 Level II access.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(pricebook_by_symbol(self._state, symbol))
 
@@ -508,6 +543,7 @@ class AsyncMethods(AsyncCore):
                 symbol and the field.
             UnexpectedResponseError: The quotes don't match the symbols one to one.
             RequestFailedError: The request failed.
+            UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(
             latest_prices(
