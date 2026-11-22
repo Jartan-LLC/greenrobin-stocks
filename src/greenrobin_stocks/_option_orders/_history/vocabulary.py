@@ -8,7 +8,7 @@ order's or a cancel's POST, so placement, spreads and both cancels judge a reply
 
 from typing import Final
 
-from greenrobin_stocks._accounts import check_order_id
+from greenrobin_stocks._accounts import check_account_number, check_order_id
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._option_orders._history.models import OptionOrder
@@ -21,9 +21,10 @@ OPTION_ORDERS_URL: Final = "https://api.robinhood.com/options/orders/"
 def filter_params(account_number: object, start_date: object) -> dict[str, str]:
     """Check the list's filters and return them as its query parameters.
 
-    An empty ``account_number`` is refused rather than sent, since Robinhood may read
-    ``account_numbers=`` as no filter, and a cancel-all meant for one account would then
-    cancel every account's open orders.
+    ``account_number`` is checked with the accounts slot's ``check_account_number``, as the
+    stock history's is, so only ASCII letters and digits are sent. Robinhood may read an
+    empty, blank or comma-separated ``account_numbers`` as no filter or as several accounts,
+    and a cancel-all meant for one account would then cancel other accounts' open orders.
 
     Example:
         >>> filter_params("900000001", None)
@@ -40,17 +41,12 @@ def filter_params(account_number: object, start_date: object) -> dict[str, str]:
 
     Raises:
         TypeError: ``account_number`` or ``start_date`` is neither ``None`` nor a ``str``.
-        ValueError: ``account_number`` is empty. No message holds the value.
+        ValueError: ``account_number`` isn't ASCII letters and digits. No message holds the
+            value.
     """
     params: dict[str, str] = {}
     if account_number is not None:
-        if not isinstance(account_number, str):
-            msg = "account_number must be a string or None"
-            raise TypeError(msg)
-        if account_number == "":
-            msg = "account_number must not be empty; pass None for every account"
-            raise ValueError(msg)
-        params["account_numbers"] = account_number
+        params["account_numbers"] = check_account_number(account_number)
     if start_date is not None:
         if not isinstance(start_date, str):
             msg = "start_date must be a string or None"
@@ -126,8 +122,7 @@ def list_option_orders(
 
     Args:
         state: The client's state.
-        account_number: Only this account's orders, sent as given; every account's when
-            ``None``.
+        account_number: Only this account's orders; every account's when ``None``.
         start_date: Only orders updated at or after it, sent as given.
 
     Returns:
@@ -135,7 +130,7 @@ def list_option_orders(
 
     Raises:
         TypeError: A filter is neither ``None`` nor a ``str``; nothing is sent.
-        ValueError: ``account_number`` is empty; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         RequestFailedError: A page's request failed; no partial list is returned.
         UnreadableFieldError: An order holds a field the model can't read.
     """

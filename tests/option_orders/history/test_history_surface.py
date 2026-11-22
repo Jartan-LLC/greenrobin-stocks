@@ -155,8 +155,33 @@ def test_no_function_of_history_or_the_slot_root_silences_a_size_rule():
 def test_an_empty_account_number_is_refused_and_sends_nothing(
     client: Client, http: HttpMock, name: str
 ):
-    with pytest.raises(ValueError, match=r"^account_number must not be empty"):
+    with pytest.raises(
+        ValueError,
+        match=r"^account_number must be a non-empty string of ASCII letters and digits only$",
+    ):
         getattr(client, name)(account_number="")
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("name", ACCOUNT_METHODS)
+@pytest.mark.parametrize(
+    "account_number",
+    [
+        pytest.param(" ", id="blank"),
+        pytest.param(f"{ACCOUNT_1},900000002", id="comma-list"),
+        pytest.param(f"{ACCOUNT_1} ", id="trailing-space"),
+        pytest.param("Ä1234567", id="non-ascii"),
+    ],
+)
+def test_an_account_number_of_anything_but_ascii_letters_and_digits_is_refused_and_sends_nothing(
+    client: Client, http: HttpMock, name: str, account_number: str
+):
+    with pytest.raises(
+        ValueError,
+        match=r"^account_number must be a non-empty string of ASCII letters and digits only$",
+    ):
+        getattr(client, name)(account_number=account_number)
 
     assert http.calls == []
 
@@ -165,7 +190,9 @@ def test_an_empty_account_number_is_refused_and_sends_nothing(
 def test_an_account_number_that_isnt_a_string_is_refused_and_sends_nothing(
     client: Client, http: HttpMock, name: str
 ):
-    with pytest.raises(TypeError, match=r"^account_number must be a string or None$") as raised:
+    with pytest.raises(
+        TypeError, match=r"^account_number must be a string of ASCII letters and digits$"
+    ) as raised:
         getattr(client, name)(account_number=900000001)
 
     assert "900000001" not in str(raised.value)

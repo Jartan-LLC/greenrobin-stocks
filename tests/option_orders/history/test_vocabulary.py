@@ -92,13 +92,13 @@ def test_the_list_reads_every_page_with_the_exact_query(
         pytest.param(
             {"account_number": ""},
             ValueError,
-            "account_number must not be empty; pass None for every account",
+            "account_number must be a non-empty string of ASCII letters and digits only",
             id="empty-account",
         ),
         pytest.param(
             {"account_number": 5},
             TypeError,
-            "account_number must be a string or None",
+            "account_number must be a string of ASCII letters and digits",
             id="account-not-str",
         ),
         pytest.param(

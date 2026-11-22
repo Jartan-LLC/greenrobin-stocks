@@ -31,7 +31,7 @@ class SyncMethods(SyncCore):
         type; no option instrument is read.
 
         Args:
-            account_number: Only this account's orders; ``""`` is refused.
+            account_number: Only this account's orders.
             start_date: Only the orders updated at or after it, sent as given, such as
                 ``"2026-01-02"``.
 
@@ -42,7 +42,7 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` or ``start_date`` isn't a ``str``; nothing is
                 sent.
-            ValueError: ``account_number`` is ``""``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status,
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or
@@ -90,7 +90,7 @@ class SyncMethods(SyncCore):
         are read; with one, only that account's.
 
         Args:
-            account_number: Only this account's open orders; ``""`` is refused.
+            account_number: Only this account's open orders.
 
         Returns:
             The orders whose ``cancel_url`` is present, in Robinhood's order; ``[]`` when
@@ -99,7 +99,7 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` is ``""``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status,
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or
@@ -155,7 +155,7 @@ class SyncMethods(SyncCore):
         orders (``get_all_open_option_orders``) to see what is left.
 
         Args:
-            account_number: Only this account's open orders; ``""`` is refused.
+            account_number: Only this account's open orders.
 
         Returns:
             The open orders, as read before cancelling, when every cancel succeeded; ``[]``
@@ -164,7 +164,7 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` is ``""``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             IncompleteResponseError: An open order has no id; no cancel is sent.
             CancelAllError: At least one cancel failed, after every cancel was sent; the
                 first failure is its ``__cause__``.
@@ -192,7 +192,7 @@ class AsyncMethods(AsyncCore):
         type; no option instrument is read.
 
         Args:
-            account_number: Only this account's orders; ``""`` is refused.
+            account_number: Only this account's orders.
             start_date: Only the orders updated at or after it, sent as given, such as
                 ``"2026-01-02"``.
 
@@ -203,7 +203,7 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` or ``start_date`` isn't a ``str``; nothing is
                 sent.
-            ValueError: ``account_number`` is ``""``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status,
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or
@@ -253,7 +253,7 @@ class AsyncMethods(AsyncCore):
         are read; with one, only that account's.
 
         Args:
-            account_number: Only this account's open orders; ``""`` is refused.
+            account_number: Only this account's open orders.
 
         Returns:
             The orders whose ``cancel_url`` is present, in Robinhood's order; ``[]`` when
@@ -262,7 +262,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` is ``""``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status,
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or
@@ -320,7 +320,7 @@ class AsyncMethods(AsyncCore):
         orders (``get_all_open_option_orders``) to see what is left.
 
         Args:
-            account_number: Only this account's open orders; ``""`` is refused.
+            account_number: Only this account's open orders.
 
         Returns:
             The open orders, as read before cancelling, when every cancel succeeded; ``[]``
@@ -329,7 +329,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` is ``""``; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             IncompleteResponseError: An open order has no id; no cancel is sent.
             CancelAllError: At least one cancel failed, after every cancel was sent; the
                 first failure is its ``__cause__``.
