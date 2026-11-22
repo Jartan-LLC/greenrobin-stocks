@@ -303,6 +303,29 @@ def test_the_first_of_several_failed_cancels_is_the_cause(client: Client, http: 
         assert count(http, "POST", order_cancel_url(order_id)) == 1
 
 
+# Only a RequestFailedError counts as a failed cancel: any other exception stops the run
+
+
+class SyntheticStopError(Exception):
+    """An exception no request raises, standing in for one such as a failed session renewal."""
+
+
+def test_an_exception_other_than_a_request_failure_stops_cancel_all_unwrapped(
+    client: Client, http: HttpMock
+):
+    stop = SyntheticStopError("synthetic")
+    http.get(ORDERS_URL, query={}, json=THREE_OPEN)
+    http.post(order_cancel_url(ORDER_ID_A), json={})
+    http.post(order_cancel_url(ORDER_ID_B), body=stop)
+    http.post(order_cancel_url(ORDER_ID_C), json={})
+
+    with pytest.raises(SyntheticStopError) as caught:
+        client.cancel_all_crypto_orders()
+
+    assert caught.value is stop
+    assert posts(http) == [order_cancel_url(ORDER_ID_A), order_cancel_url(ORDER_ID_B)]
+
+
 def test_cancel_all_with_every_cancel_failed_names_none_cancelled(client: Client, http: HttpMock):
     http.get(ORDERS_URL, query={}, json=page(open_order(ORDER_ID_A), open_order(ORDER_ID_B)))
     http.post(order_cancel_url(ORDER_ID_A), status=400, json=REFUSAL)
