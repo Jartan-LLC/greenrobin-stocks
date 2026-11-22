@@ -41,7 +41,8 @@ CURRENCY_ID = "c0de0000-0000-4000-8000-000000000002"
 ACCOUNT_ID = "acc00000-0000-4000-8000-000000000003"
 USER_ID = "05e40000-0000-4000-8000-000000000004"
 
-# How a request can fail: an HTTP error, a timeout, a transport error or a malformed body. No status the request path retries.
+# How a request can fail: an HTTP error, a timeout, a transport error or a malformed body. No
+# status the request path retries.
 FAILURES: list[Any] = [
     pytest.param(({"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError), id="500"),
     pytest.param(
