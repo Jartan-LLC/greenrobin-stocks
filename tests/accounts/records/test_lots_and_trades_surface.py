@@ -51,7 +51,7 @@ EXPECTED_EXPORTS = [
     "ClosedTaxLot",
 ]
 EXPORTS = ["DayTradeHistory", "DayTrade", "MarginCall", "TaxLot", "SelectedTaxLot", "ClosedTaxLot"]
-# The modules that read symbols through the stock lookups.
+# The modules allowed to import the stock lookups.
 LOOKUP_READERS = {"day_trades.py", "margin_calls.py", "tax_lots.py"}
 FORBIDDEN_PACKAGES = (
     "greenrobin_stocks._accounts._holdings",
@@ -86,7 +86,10 @@ PRICE_RULE = (
     "It sends the stock's latest price, which Robinhood requires: written with 2 decimal "
     "places at or above $1 and 4 below, rounded half up."
 )
-SETTLEMENT_RULE = "The closed lots are empty until the order settles."
+SETTLEMENT_RULE = (
+    "Upstream robin_stocks PR 1648 reports that the closed lots are empty until the order "
+    "settles; no recorded answer confirms it."
+)
 
 
 # The exports
@@ -104,7 +107,7 @@ def test_the_classes_are_exported_from_the_package_in_order():
         assert getattr(greenrobin_stocks, name) is getattr(_records, name), name
 
 
-# Imports: the stock lookups only where symbols are read
+# Imports: the stock lookups only in the modules allowed them
 
 
 @pytest.mark.parametrize("path", sorted(RECORDS_DIR.rglob("*.py")), ids=lambda p: p.name)

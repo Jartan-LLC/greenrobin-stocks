@@ -50,7 +50,7 @@ INACTIVE_RULE = (
 )
 PERCENTAGE_RULE = (
     "percentage is absent from every holding of an account whose cash, uncleared_deposits or "
-    "portfolio equity is absent, or whose equity less cash is 0."
+    "portfolio equity is absent, or whose total equity less cash is 0."
 )
 ROUNDING_RULE = (
     "Sums, differences and products are exact; percent_change, intraday_percent_change and "

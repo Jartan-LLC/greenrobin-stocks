@@ -300,8 +300,8 @@ class SyncMethods(SyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
             UnreadableFieldError: A value can't be read, or, without ``account_number``, the
-                default account's number isn't ASCII letters and digits; no day-trade request
-                is sent for that.
+                default account has no number or one that isn't ASCII letters and digits; no
+                day-trade request is sent for that.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -362,8 +362,8 @@ class SyncMethods(SyncCore):
             ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't
                 ASCII letters and digits only; nothing is sent.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
-                ``account_number``, the default account's number isn't ASCII letters and
-                digits; no tax-lot request is sent for that.
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits; no tax-lot request is sent for that.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A request failed; no partial list is returned.
@@ -396,8 +396,8 @@ class SyncMethods(SyncCore):
                 ``..``, or ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
-                ``account_number``, the default account's number isn't ASCII letters and
-                digits; no tax-lot request is sent for that.
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits; no tax-lot request is sent for that.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A request failed; no partial list is returned.
@@ -413,8 +413,9 @@ class SyncMethods(SyncCore):
 
         With no ``account_number``, the call reads the account Robinhood marks as the
         default, wherever it is listed, and raises ``DefaultAccountError`` when none or
-        several are marked. With one, it reads that account. The closed lots are empty until
-        the order settles.
+        several are marked. With one, it reads that account. Upstream robin_stocks PR 1648
+        reports that the closed lots are empty until the order settles; no recorded answer
+        confirms it.
 
         Args:
             order_id: The order's id.
@@ -431,8 +432,8 @@ class SyncMethods(SyncCore):
                 ``..``, or ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
-                ``account_number``, the default account's number isn't ASCII letters and
-                digits; no tax-lot request is sent for that.
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits; no tax-lot request is sent for that.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A request failed; no partial list is returned.
@@ -699,8 +700,8 @@ class AsyncMethods(AsyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
             UnreadableFieldError: A value can't be read, or, without ``account_number``, the
-                default account's number isn't ASCII letters and digits; no day-trade request
-                is sent for that.
+                default account has no number or one that isn't ASCII letters and digits; no
+                day-trade request is sent for that.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -761,8 +762,8 @@ class AsyncMethods(AsyncCore):
             ValueError: ``symbol`` is empty after trimming, or ``account_number`` isn't
                 ASCII letters and digits only; nothing is sent.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
-                ``account_number``, the default account's number isn't ASCII letters and
-                digits; no tax-lot request is sent for that.
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits; no tax-lot request is sent for that.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A request failed; no partial list is returned.
@@ -795,8 +796,8 @@ class AsyncMethods(AsyncCore):
                 ``..``, or ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
-                ``account_number``, the default account's number isn't ASCII letters and
-                digits; no tax-lot request is sent for that.
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits; no tax-lot request is sent for that.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A request failed; no partial list is returned.
@@ -814,8 +815,9 @@ class AsyncMethods(AsyncCore):
 
         With no ``account_number``, the call reads the account Robinhood marks as the
         default, wherever it is listed, and raises ``DefaultAccountError`` when none or
-        several are marked. With one, it reads that account. The closed lots are empty until
-        the order settles.
+        several are marked. With one, it reads that account. Upstream robin_stocks PR 1648
+        reports that the closed lots are empty until the order settles; no recorded answer
+        confirms it.
 
         Args:
             order_id: The order's id.
@@ -832,8 +834,8 @@ class AsyncMethods(AsyncCore):
                 ``..``, or ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
-                ``account_number``, the default account's number isn't ASCII letters and
-                digits; no tax-lot request is sent for that.
+                ``account_number``, the default account has no number or one that isn't ASCII
+                letters and digits; no tax-lot request is sent for that.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A request failed; no partial list is returned.

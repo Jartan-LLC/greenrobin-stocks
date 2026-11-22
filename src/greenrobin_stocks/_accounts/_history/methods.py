@@ -56,9 +56,10 @@ class SyncMethods(SyncCore):
                 included, with Robinhood's status), ``RequestTimeoutError`` or
                 ``UnexpectedResponseError`` for a body that can't be read, says how.
             UnreadableFieldError: The history or, without ``account_number``, the default
-                account holds a value its model can't read, the default's number isn't ASCII
-                letters and digits, or a listed entry isn't a JSON object or its
-                ``is_default`` is neither ``true``, ``false``, null, ``""`` nor absent.
+                account holds a value its model can't read, the default account has no number
+                or one that isn't ASCII letters and digits, or a listed entry isn't a JSON
+                object or its ``is_default`` is neither ``true``, ``false``, null, ``""`` nor
+                absent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
         return self._run(
@@ -115,9 +116,10 @@ class AsyncMethods(AsyncCore):
                 included, with Robinhood's status), ``RequestTimeoutError`` or
                 ``UnexpectedResponseError`` for a body that can't be read, says how.
             UnreadableFieldError: The history or, without ``account_number``, the default
-                account holds a value its model can't read, the default's number isn't ASCII
-                letters and digits, or a listed entry isn't a JSON object or its
-                ``is_default`` is neither ``true``, ``false``, null, ``""`` nor absent.
+                account holds a value its model can't read, the default account has no number
+                or one that isn't ASCII letters and digits, or a listed entry isn't a JSON
+                object or its ``is_default`` is neither ``true``, ``false``, null, ``""`` nor
+                absent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
         return await self._run(

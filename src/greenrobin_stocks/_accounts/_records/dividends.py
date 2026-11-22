@@ -1,7 +1,8 @@
 """Dividends as response models, and the rules that narrow, total and summarize them.
 
-The dividends are read once, every page; narrowing to accounts, the total and the
-per-instrument summary send no request.
+Every page of the dividends is read once, by ``read_dividends`` or ``read_dividends_of``,
+which narrows them to accounts as it reads; the total and the per-instrument summary send
+no request.
 """
 
 import datetime

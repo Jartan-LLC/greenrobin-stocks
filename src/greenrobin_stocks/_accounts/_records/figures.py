@@ -1,7 +1,7 @@
 """Exact sums of ``Decimal`` values and their written form, whatever the caller's context.
 
-A caller's ``decimal`` context (``decimal.getcontext().prec = 2``, say) must not change a
-figure the library computes, as it changes none the model base reads.
+A caller's ``decimal`` context (``decimal.getcontext().prec = 2``, say) changes no value
+the model base reads, and must not change a figure the library computes either.
 """
 
 import decimal

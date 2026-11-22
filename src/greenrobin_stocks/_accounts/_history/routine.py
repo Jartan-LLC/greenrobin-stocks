@@ -39,8 +39,8 @@ def portfolio_history(
         ValueError: An argument outside its list, or a refused ``account_number``.
         TypeError: ``account_number`` isn't a ``str``.
         DefaultAccountError: Without a number, none or several accounts are marked.
-        UnreadableFieldError: A value can't be read, or the default's number isn't ASCII
-            letters and digits.
+        UnreadableFieldError: A value can't be read, or the default account has no number or
+            one that isn't ASCII letters and digits.
     """
     params = check_history_arguments(interval, span, bounds)
     number = yield from resolve_account_number(state, account_number)

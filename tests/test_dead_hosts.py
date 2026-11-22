@@ -1,4 +1,7 @@
-"""No 4.0.0 code reaches the dead unified-account hosts.
+"""No 4.0.0 code reaches the unified-account hosts.
+
+Phoenix's host is dead. Bonfire's ``accounts/unified`` endpoint is its reported
+replacement (issue 51), which nobody has captured and this package doesn't use yet.
 
 The scan reads every ``.py`` file under the package whose first path component below it
 starts with ``_``: the package root, ``_clients.py`` and every slot.
@@ -12,11 +15,12 @@ import greenrobin_stocks
 
 pytestmark = pytest.mark.unit
 
+# The bonfire entry goes when a read is ported onto that endpoint, after a live capture of it.
 DEAD_HOSTS = ("phoenix.robinhood.com", "bonfire.robinhood.com/accounts/unified")
 
 
 def dead_host_files(root: Path) -> list[Path]:
-    """Every 4.0.0 source file under ``root`` that names a dead unified-account host, sorted."""
+    """Every 4.0.0 source file under ``root`` that names a unified-account host, sorted."""
     return sorted(
         path
         for path in root.rglob("*.py")

@@ -47,8 +47,8 @@ def read_day_trades(state: ClientState, account_number: str | None) -> Routine[D
         ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         DefaultAccountError: Without a number, none or several accounts are marked; no
             day-trade request is sent.
-        UnreadableFieldError: A value can't be read, or the default's number isn't ASCII
-            letters and digits; no day-trade request is sent for that.
+        UnreadableFieldError: A value can't be read, or the default account has no number or
+            one that isn't ASCII letters and digits; no day-trade request is sent for that.
     """
     number = yield from resolve_account_number(state, account_number)
     record = yield from request(state, "GET", day_trades_url(number))

@@ -32,9 +32,9 @@ class SyncMethods(SyncCore):
         A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
         reports unknown, lacks the same values but ``pe_ratio``. ``percentage`` is absent from
         every holding of an account whose ``cash``, ``uncleared_deposits`` or portfolio
-        ``equity`` is absent, or whose equity less cash is ``0``. Sums, differences and products
-        are exact; ``percent_change``, ``intraday_percent_change`` and ``percentage`` are
-        rounded to 28 significant digits.
+        ``equity`` is absent, or whose total equity less cash is ``0``. Sums, differences and
+        products are exact; ``percent_change``, ``intraday_percent_change`` and ``percentage``
+        are rounded to 28 significant digits.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -81,9 +81,9 @@ class SyncMethods(SyncCore):
         A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
         reports unknown, lacks the same values but ``pe_ratio``. ``percentage`` is absent from
         every holding of an account whose ``cash``, ``uncleared_deposits`` or portfolio
-        ``equity`` is absent, or whose equity less cash is ``0``. Sums, differences and products
-        are exact; ``percent_change``, ``intraday_percent_change`` and ``percentage`` are
-        rounded to 28 significant digits.
+        ``equity`` is absent, or whose total equity less cash is ``0``. Sums, differences and
+        products are exact; ``percent_change``, ``intraday_percent_change`` and ``percentage``
+        are rounded to 28 significant digits.
 
         Args:
             with_dividends: Whether to read the dividends, for each holding's ``dividend_rate``,
@@ -129,9 +129,9 @@ class AsyncMethods(AsyncCore):
         A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
         reports unknown, lacks the same values but ``pe_ratio``. ``percentage`` is absent from
         every holding of an account whose ``cash``, ``uncleared_deposits`` or portfolio
-        ``equity`` is absent, or whose equity less cash is ``0``. Sums, differences and products
-        are exact; ``percent_change``, ``intraday_percent_change`` and ``percentage`` are
-        rounded to 28 significant digits.
+        ``equity`` is absent, or whose total equity less cash is ``0``. Sums, differences and
+        products are exact; ``percent_change``, ``intraday_percent_change`` and ``percentage``
+        are rounded to 28 significant digits.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -178,9 +178,9 @@ class AsyncMethods(AsyncCore):
         A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
         reports unknown, lacks the same values but ``pe_ratio``. ``percentage`` is absent from
         every holding of an account whose ``cash``, ``uncleared_deposits`` or portfolio
-        ``equity`` is absent, or whose equity less cash is ``0``. Sums, differences and products
-        are exact; ``percent_change``, ``intraday_percent_change`` and ``percentage`` are
-        rounded to 28 significant digits.
+        ``equity`` is absent, or whose total equity less cash is ``0``. Sums, differences and
+        products are exact; ``percent_change``, ``intraday_percent_change`` and ``percentage``
+        are rounded to 28 significant digits.
 
         Args:
             with_dividends: Whether to read the dividends, for each holding's ``dividend_rate``,

@@ -19,8 +19,8 @@ class Holding(Model):
     stock takes a delisted stock's ticker. A holding whose quote has no trade price or no
     instrument id, or whose quote Robinhood reports unknown, lacks the same values but
     ``pe_ratio``. ``percentage`` is absent from every holding of an account whose ``cash``,
-    ``uncleared_deposits`` or portfolio ``equity`` is absent, or whose equity less cash is
-    ``0``. Sums, differences and products are exact; ``percent_change``,
+    ``uncleared_deposits`` or portfolio ``equity`` is absent, or whose total equity less
+    cash is ``0``. Sums, differences and products are exact; ``percent_change``,
     ``intraday_percent_change`` and ``percentage`` are rounded to 28 significant digits.
 
     Attributes:
@@ -44,7 +44,10 @@ class Holding(Model):
             ``0`` when ``average_buy_price`` is ``0``.
         intraday_percent_change: The price change against the average price paid today,
             in percent; ``0`` when that price is ``0``.
-        percentage: The holding's share of its account's equity less cash, in percent.
+        percentage: The holding's ``equity`` as a percentage of its account's total equity
+            less cash. Total equity is the larger of the portfolio's ``equity`` and
+            ``extended_hours_equity``; cash is the account's ``cash`` plus its
+            ``uncleared_deposits``.
         pe_ratio: The price-to-earnings ratio, from the fundamentals.
         dividend_rate: The rate of the stock's first dividend in its account, in the order
             Robinhood lists the account's dividends, whatever its state.

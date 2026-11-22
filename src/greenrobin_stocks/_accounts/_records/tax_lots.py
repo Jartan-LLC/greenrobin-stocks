@@ -37,13 +37,12 @@ _DOT_SEGMENTS = (".", "..")
 class TaxLot(Model):
     """One open tax lot of one stock in one account: the shares bought together and their cost.
 
-    It declares the fields below, every identifier ``get_tax_lots`` returns among them;
-    every other key is in ``.raw``. Every field may be ``None`` when Robinhood leaves it out,
-    sends it null or sends an empty string. Quantities and amounts are exact ``Decimal``
-    values, as Robinhood wrote them; the lot id, the term and the date are text, as sent.
-    The field names are those reported in upstream robin_stocks PR 1648. This project has
-    recorded no answer from this endpoint, so a field Robinhood names otherwise reads as
-    ``None``.
+    It declares the fields below; every other key is in ``.raw``. Every field may be
+    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
+    Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the lot
+    id, the term and the date are text, as sent. The field names are those reported in
+    upstream robin_stocks PR 1648. This project has recorded no answer from this endpoint,
+    so a field Robinhood names otherwise reads as ``None``.
 
     Attributes:
         open_lot_id: The lot's id, which a sell of specific lots names.
@@ -81,13 +80,12 @@ class TaxLot(Model):
 class SelectedTaxLot(Model):
     """One tax lot a sell order selected: which open lot, and how many of its shares.
 
-    It declares the fields below, every identifier ``get_selected_tax_lots`` returns among
-    them; every other key is in ``.raw``. Every field may be ``None`` when Robinhood leaves
-    it out, sends it null or sends an empty string. Quantities and amounts are exact
-    ``Decimal`` values, as Robinhood wrote them; the selection and lot ids, the term and
-    the date are text, as sent. The field names are those reported in upstream robin_stocks
-    PR 1648. This project has recorded no answer from this endpoint, so a field Robinhood
-    names otherwise reads as ``None``.
+    It declares the fields below; every other key is in ``.raw``. Every field may be
+    ``None`` when Robinhood leaves it out, sends it null or sends an empty string.
+    Quantities and amounts are exact ``Decimal`` values, as Robinhood wrote them; the
+    selection and lot ids, the term and the date are text, as sent. The field names are
+    those reported in upstream robin_stocks PR 1648. This project has recorded no answer
+    from this endpoint, so a field Robinhood names otherwise reads as ``None``.
 
     Attributes:
         id: The selection's id.
@@ -207,8 +205,8 @@ def read_open_lots(
         DefaultAccountError: Without a number, none or several accounts are marked.
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The quote has no price.
-        UnreadableFieldError: A lot holds a value its model can't read, or the default's
-            number isn't ASCII letters and digits.
+        UnreadableFieldError: A lot holds a value its model can't read, or the default
+            account has no number or one that isn't ASCII letters and digits.
     """
     sent = normalize_symbol(symbol)
     number = yield from resolve_account_number(state, account_number)
@@ -250,8 +248,8 @@ def read_order_lots(
         ValueError: ``order_id`` breaks the order-id rule, or ``account_number`` isn't
             ASCII letters and digits; nothing is sent.
         DefaultAccountError: Without a number, none or several accounts are marked.
-        UnreadableFieldError: A lot holds a value its model can't read, or the default's
-            number isn't ASCII letters and digits.
+        UnreadableFieldError: A lot holds a value its model can't read, or the default
+            account has no number or one that isn't ASCII letters and digits.
     """
     checked = check_order_id(order_id)
     number = yield from resolve_account_number(state, account_number)
