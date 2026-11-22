@@ -327,8 +327,9 @@ class SyncMethods(SyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                or ``time_in_force`` is ``"gtc"``; nothing is sent. A quantity off the pair's
-                increment raises it after the account and pairs reads; no quote or order is sent.
+                or ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing
+                is sent. A quantity off the pair's increment raises it after the account and pairs
+                reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -399,7 +400,8 @@ class SyncMethods(SyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                or ``time_in_force`` is ``"gtc"``; nothing is sent.
+                or ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing
+                is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -626,8 +628,9 @@ class SyncMethods(SyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                or ``time_in_force`` is ``"gtc"``; nothing is sent. A quantity off the pair's
-                increment raises it after the account and pairs reads; no quote or order is sent.
+                or ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing
+                is sent. A quantity off the pair's increment raises it after the account and pairs
+                reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -700,7 +703,8 @@ class SyncMethods(SyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                or ``time_in_force`` is ``"gtc"``; nothing is sent.
+                or ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing
+                is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -955,8 +959,9 @@ class SyncMethods(SyncCore):
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
                 ``side`` or ``amount_in`` is outside its values, or a market order's
-                ``time_in_force`` is ``"gtc"``; nothing is sent. A price or quantity off the pair's
-                increment raises it after the account and pairs reads; no quote or order is sent.
+                ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing is
+                sent. A price or quantity off the pair's increment raises it after the account and
+                pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1407,8 +1412,9 @@ class AsyncMethods(AsyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                or ``time_in_force`` is ``"gtc"``; nothing is sent. A quantity off the pair's
-                increment raises it after the account and pairs reads; no quote or order is sent.
+                or ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing
+                is sent. A quantity off the pair's increment raises it after the account and pairs
+                reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1479,7 +1485,8 @@ class AsyncMethods(AsyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                or ``time_in_force`` is ``"gtc"``; nothing is sent.
+                or ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing
+                is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1706,8 +1713,9 @@ class AsyncMethods(AsyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                or ``time_in_force`` is ``"gtc"``; nothing is sent. A quantity off the pair's
-                increment raises it after the account and pairs reads; no quote or order is sent.
+                or ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing
+                is sent. A quantity off the pair's increment raises it after the account and pairs
+                reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1780,7 +1788,8 @@ class AsyncMethods(AsyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                or ``time_in_force`` is ``"gtc"``; nothing is sent.
+                or ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing
+                is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -2035,8 +2044,9 @@ class AsyncMethods(AsyncCore):
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
                 ``side`` or ``amount_in`` is outside its values, or a market order's
-                ``time_in_force`` is ``"gtc"``; nothing is sent. A price or quantity off the pair's
-                increment raises it after the account and pairs reads; no quote or order is sent.
+                ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing is
+                sent. A price or quantity off the pair's increment raises it after the account and
+                pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
