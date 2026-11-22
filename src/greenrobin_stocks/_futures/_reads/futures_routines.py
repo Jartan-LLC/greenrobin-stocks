@@ -22,7 +22,6 @@ from greenrobin_stocks._futures._reads.errors import (
     Product,
     UnknownContract,
     UnknownContractError,
-    unknown_on_not_found,
 )
 from greenrobin_stocks._futures._reads.futures_models import (
     FuturesAccount,
@@ -32,7 +31,12 @@ from greenrobin_stocks._futures._reads.futures_models import (
     FuturesPosition,
     FuturesQuote,
 )
-from greenrobin_stocks._futures._reads.quotes import matched_by_id, quote_payloads, read_quote_by_id
+from greenrobin_stocks._futures._reads.quotes import (
+    matched_by_id,
+    quote_payloads,
+    read_quote_by_id,
+    unknown_on_not_found,
+)
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
     JSONValue,

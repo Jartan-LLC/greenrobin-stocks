@@ -1,7 +1,8 @@
 """The quote reads' shared steps: a quotes answer's payloads, matched to the ids sent.
 
 Both products read quotes by id, one request for any number of ids; a read of one id
-reduces the batch to its single quote here.
+reduces the batch to its single quote here. A read of one quote, or of one contract, turns a
+404 into ``UnknownContractError`` through ``unknown_on_not_found``.
 """
 
 from collections.abc import Callable, Iterable, Sequence
@@ -13,11 +14,13 @@ from greenrobin_stocks._futures._reads.errors import (
     Product,
     UnknownContract,
     UnknownContractError,
-    unknown_on_not_found,
 )
-from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
+from greenrobin_stocks._request import JSONValue, RequestRefusedError, UnexpectedResponseError
 
 _Q = TypeVar("_Q")
+_T = TypeVar("_T")
+
+_NOT_FOUND = 404
 
 
 def matched_by_id(
@@ -98,6 +101,20 @@ def _holds_no_quote(url: str, answer: JSONValue) -> UnexpectedResponseError:
     return UnexpectedResponseError(
         method="GET", url=url, body=answer, detail="a data item holds no quote"
     )
+
+
+def unknown_on_not_found(routine: Routine[_T], error: UnknownContractError) -> Routine[_T]:
+    """Run ``routine``; a 404 it raises becomes ``error``, chained from the refusal.
+
+    Raises:
+        UnknownContractError: ``routine`` raised a ``RequestRefusedError`` with status 404.
+    """
+    try:
+        return (yield from routine)
+    except RequestRefusedError as refusal:
+        if refusal.status != _NOT_FOUND:
+            raise
+        raise error from refusal
 
 
 def read_quote_by_id(

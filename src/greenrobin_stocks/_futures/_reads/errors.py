@@ -1,25 +1,19 @@
 """The futures slot's exception and batch report, and the product names they carry.
 
 ``UnknownContractError`` and ``UnknownContract`` are product-neutral, so one ``except``
-covers both products and the ``product`` attribute tells them apart. A read of one
-contract, or of its quote, turns a 404 into ``UnknownContractError`` through
-``unknown_on_not_found``.
+covers both products and the ``product`` attribute tells them apart.
 """
 
 from dataclasses import KW_ONLY, dataclass
-from typing import Literal, TypeAlias, TypeVar
+from typing import Literal, TypeAlias
 
-from greenrobin_stocks._core import GreenrobinStocksError, Routine
-from greenrobin_stocks._request import RequestRefusedError
+from greenrobin_stocks._core import GreenrobinStocksError
 
 __all__: list[str] = ["UnknownContract", "UnknownContractError"]
 
 # The products the slot serves, as each exception and report names them.
 Product: TypeAlias = Literal["futures", "event contracts"]
 
-_T = TypeVar("_T")
-
-_NOT_FOUND = 404
 
 # How a message names each product's contract, and its account.
 CONTRACT_NOUNS: dict[Product, str] = {
@@ -80,20 +74,6 @@ class UnknownContractError(GreenrobinStocksError):
         self.contract_id = contract_id
         asked = f"the symbol {symbol!r}" if symbol is not None else f"the id {contract_id!r}"
         super().__init__(f"no {CONTRACT_NOUNS[product]} has {asked}")
-
-
-def unknown_on_not_found(routine: Routine[_T], error: UnknownContractError) -> Routine[_T]:
-    """Run ``routine``; a 404 it raises becomes ``error``, chained from the refusal.
-
-    Raises:
-        UnknownContractError: ``routine`` raised a ``RequestRefusedError`` with status 404.
-    """
-    try:
-        return (yield from routine)
-    except RequestRefusedError as refusal:
-        if refusal.status != _NOT_FOUND:
-            raise
-        raise error from refusal
 
 
 @dataclass(frozen=True)
