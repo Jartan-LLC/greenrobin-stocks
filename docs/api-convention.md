@@ -41,7 +41,7 @@ Other documents cover what this page leaves out:
 ### N-1 Method names are snake_case
 
 A public method's name is lowercase ASCII words joined by single underscores: it matches
-`[a-z][a-z0-9]*(_[a-z0-9]+)*`. A word after the first may be all digits.
+`[a-z][a-z0-9]*(_[a-z0-9]+)*`. A word after the first may be all digits (3.4.16's `get_top_100`).
 
 **Applies to:** every method whose name doesn't start with `_`. `__init__` and the other dunder
 methods are not public methods, so this rule doesn't apply to them.
