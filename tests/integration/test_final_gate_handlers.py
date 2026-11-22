@@ -4,7 +4,9 @@ A ``FullLoginRequiredError`` must stop the run, which then prints the setup comm
 orders still open. A broad handler that caught it would turn a lost session into a skip, an
 empty read or a stop with the wrong cause, so in every module of the tool each handler of
 ``Exception``, ``BaseException`` or everything comes after one of the login error in its
-``try``. A module added to the tool later is held to the same rule.
+``try`` whose body is a bare ``raise`` (any other body would swallow it there instead), or
+itself ends in a bare ``raise`` with no other way out, as the run's last handler does. A
+module added to the tool later is held to the same rule.
 """
 
 import ast
@@ -30,8 +32,28 @@ def _caught(handler: ast.ExceptHandler) -> set[str]:
     return names
 
 
+def _reraises(handler: ast.ExceptHandler) -> bool:
+    match handler.body:
+        case [ast.Raise(exc=None)]:
+            return True
+        case _:
+            return False
+
+
+def _passes_on(handler: ast.ExceptHandler) -> bool:
+    last = handler.body[-1]
+    if not isinstance(last, ast.Raise) or last.exc is not None:
+        return False
+    return not any(
+        isinstance(node, ast.Return | ast.Break | ast.Continue)
+        or (isinstance(node, ast.Raise) and node.exc is not None)
+        for statement in handler.body
+        for node in ast.walk(statement)
+    )
+
+
 def unguarded(source: str) -> list[int]:
-    """Give the lines of broad handlers that no earlier handler of the login error precedes."""
+    """Give the lines of broad handlers that no earlier re-raise of the login error precedes."""
     lines: list[int] = []
     for node in ast.walk(ast.parse(source)):
         if not isinstance(node, ast.Try | ast.TryStar):
@@ -39,9 +61,9 @@ def unguarded(source: str) -> list[int]:
         guarded = False
         for handler in node.handlers:
             caught = _caught(handler)
-            if caught & BROAD and not guarded:
+            if caught & BROAD and not guarded and not _passes_on(handler):
                 lines.append(handler.lineno)
-            guarded = guarded or LOGIN_ERROR in caught
+            guarded = guarded or (LOGIN_ERROR in caught and _reraises(handler))
     return lines
 
 
@@ -84,6 +106,42 @@ def test_every_broad_handler_of_the_tool_lets_the_login_error_through() -> None:
             "except Exception:\n    pass\n",
             [],
             id="qualified-login-error",
+        ),
+        pytest.param(
+            "try:\n    f()\nexcept FullLoginRequiredError:\n    return None\n"
+            "except Exception:\n    pass\n",
+            [5],
+            id="login-error-returned",
+        ),
+        pytest.param(
+            "try:\n    f()\nexcept FullLoginRequiredError:\n    pass\nexcept Exception:\n    pass\n",
+            [5],
+            id="login-error-swallowed",
+        ),
+        pytest.param(
+            "try:\n    f()\nexcept FullLoginRequiredError:\n    raise RuntimeError\n"
+            "except Exception:\n    pass\n",
+            [5],
+            id="login-error-raised-as-another",
+        ),
+        pytest.param(
+            "try:\n    f()\nexcept FullLoginRequiredError:\n    log()\n    raise\n"
+            "except Exception:\n    pass\n",
+            [6],
+            id="login-error-handled-before-raise",
+        ),
+        pytest.param(
+            "try:\n    f()\nexcept Exception:\n    log()\n    raise\n", [], id="broad-reraised"
+        ),
+        pytest.param(
+            "try:\n    f()\nexcept Exception:\n    if g():\n        return None\n    raise\n",
+            [3],
+            id="broad-returned-before-reraise",
+        ),
+        pytest.param(
+            "try:\n    f()\nexcept Exception:\n    if g():\n        raise KeyError\n    raise\n",
+            [3],
+            id="broad-raised-as-another-before-reraise",
         ),
         pytest.param("try:\n    f()\nexcept KeyError:\n    pass\n", [], id="narrow"),
     ],
