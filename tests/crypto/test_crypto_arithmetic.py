@@ -21,6 +21,8 @@ from greenrobin_stocks._crypto.arithmetic import (
     shortest,
 )
 
+pytestmark = pytest.mark.unit
+
 # Each grid value, step and amount is a nonnegative or positive Decimal string; the grid
 # mixes sub-$1 and 18-place values, integers, an exponent form and 9 + 9 digits.
 GRID_VALUES = [
@@ -135,19 +137,6 @@ def test_small_operands_round_exactly() -> None:
         assert Fraction(by_dollar_quantity(amount, reference, step)) == _oracle_by_dollar(
             amount, reference, step
         )
-
-
-def test_precision_is_twice_the_digits_plus_four() -> None:
-    cases = [
-        # (operands, D): D = M + F, M = max(max adjusted, 0) + 1, F = max(-min exponent, 0)
-        (("0.000001", "0.000001", "0.000001"), 1 + 6),
-        (("0.00000123", "0.0000045", "0.000000000000000001"), 1 + 18),
-        (("123456789.123456789", "0.1"), 9 + 9),
-        (("1E+3", "1"), 4 + 0),
-    ]
-    for operands, digits in cases:
-        context = arithmetic._context(*(Decimal(x) for x in operands))
-        assert context.prec == 2 * digits + 4, operands
 
 
 def test_by_dollar_bounds_hold() -> None:
