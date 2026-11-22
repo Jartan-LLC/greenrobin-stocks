@@ -131,16 +131,40 @@ def _read_pair(state: ClientState, symbol: str) -> Routine[CryptoApiTradingPair]
     return pair
 
 
+def _placed_order(answer: Answer) -> CryptoApiOrder:
+    """Read the POST's 2xx answer as the order placed.
+
+    The one place that decides what a success answer that isn't an order raises; ``_send``
+    maps it to the subclass that says the order may have been placed.
+
+    Raises:
+        UnreadableFieldError: The answer isn't a JSON object, or holds a value the model
+            can't read.
+        UnexpectedResponseError: The answer reads as an order with no ``id``, as ``{}`` or a
+            gateway's ``{"detail": ...}`` does; ``status`` and ``body`` hold it.
+    """
+    order = build(CryptoApiOrder, answer.value)
+    if not order.id:
+        raise UnexpectedResponseError(
+            method="POST",
+            url=OFFICIAL_HOST + ORDERS_PATH,
+            status=answer.status,
+            body=answer.value,
+            detail="the answer has no order id",
+        )
+    return order
+
+
 def _send(state: ClientState, body: JSONValue, client_order_id: str) -> Routine[CryptoApiOrder]:
     """Send the order's POST once and read its answer, mapping failures to carry the id.
 
     Raises:
-        CryptoApiOrderSentError: The POST or reading its answer failed, as the subclass
-            of the kind raised.
+        CryptoApiOrderSentError: The POST or reading its answer failed, or the answer is no
+            order, as the subclass of the kind raised.
     """
     try:
-        answer = yield from signed_request(state, "POST", ORDERS_PATH, json=body)
-        return build(CryptoApiOrder, answer)
+        answer = yield from signed_exchange(state, "POST", ORDERS_PATH, json=body)
+        return _placed_order(answer)
     except SENT_KINDS as error:
         sent = sent_error(error, client_order_id)
     # Raised once the handler has exited, so the mapped error chains nothing.

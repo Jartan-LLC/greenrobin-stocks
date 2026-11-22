@@ -462,10 +462,11 @@ holds the order's client order id: look for its `client_order_id` among the orde
 ### CryptoApiOrderUnexpectedResponseError
 
 Derives from `UnexpectedResponseError` and `CryptoApiOrderSentError`. Robinhood answered the
-order's POST with a success status and a body that isn't JSON, so the order may have been
-placed, and the message says so. `status` and `body` hold that answer. `client_order_id` holds
-the order's client order id: look for its `client_order_id` among the orders
-`get_all_crypto_api_orders()` returns before placing the order again
+order's POST with a success status and a body that isn't JSON, or JSON with no order id, such
+as `{}`, so the order may have been placed, and the message says so. `status` and `body` hold
+that answer. `client_order_id` holds the order's client order id: look for its
+`client_order_id` among the orders `get_all_crypto_api_orders()` returns before placing the
+order again
 ([`CryptoApiOrderUnexpectedResponseError`](project:#greenrobin_stocks.CryptoApiOrderUnexpectedResponseError)).
 
 ### CryptoApiOrderUnreadableFieldError

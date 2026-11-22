@@ -170,11 +170,11 @@ class CryptoApiOrderConnectionFailedError(ConnectionFailedError, CryptoApiOrderS
 
 
 class CryptoApiOrderUnexpectedResponseError(UnexpectedResponseError, CryptoApiOrderSentError):
-    """Robinhood answered an official-API crypto order with a body that isn't JSON.
+    """Robinhood answered an official-API crypto order with a body that isn't JSON or has no id.
 
-    An ``UnexpectedResponseError`` carrying the client order id; ``status`` and ``body`` hold
-    the answer. The answer's status was a success, so the message says the order may have
-    been placed.
+    An ``UnexpectedResponseError`` carrying the client order id: the answer isn't JSON, or
+    reads as an order with no ``id``, such as ``{}``. ``status`` and ``body`` hold the answer.
+    The answer's status was a success, so the message says the order may have been placed.
     """
 
     def __init__(self, sent: UnexpectedResponseError, *, client_order_id: str) -> None:

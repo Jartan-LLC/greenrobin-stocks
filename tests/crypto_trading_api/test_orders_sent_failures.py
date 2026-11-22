@@ -150,6 +150,24 @@ FAILURES = [
         id="text-answer",
     ),
     pytest.param(
+        (
+            {"status": 201, "json": dict[str, str]()},
+            CryptoApiOrderUnexpectedResponseError,
+            UnexpectedResponseError,
+            201,
+        ),
+        id="empty-object",
+    ),
+    pytest.param(
+        (
+            {"status": 201, "json": {"detail": "gateway"}},
+            CryptoApiOrderUnexpectedResponseError,
+            UnexpectedResponseError,
+            201,
+        ),
+        id="no-order-id",
+    ),
+    pytest.param(
         ({"status": 201}, CryptoApiOrderUnreadableFieldError, UnreadableFieldError, None),
         id="no-body",
     ),
@@ -334,6 +352,25 @@ def test_a_text_answer_says_the_order_may_have_been_placed(
 
     assert str(raised.value).endswith(
         f"; the order may have been placed; client order id {CLIENT_ORDER_ID}"
+    )
+    assert posts_sent(http) == 1
+
+
+@pytest.mark.parametrize("answer", [{}, {"detail": "gateway"}], ids=["empty", "detail"])
+def test_a_success_answer_with_no_order_id_says_the_order_may_have_been_placed(
+    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch, answer: dict[str, str]
+):
+    fix_client_order_id(monkeypatch)
+    serve_pair(http)
+    http.post(ORDERS_URL, status=201, json=answer)
+
+    with pytest.raises(CryptoApiOrderUnexpectedResponseError) as raised:
+        place(keyed(client))
+
+    assert str(raised.value) == (
+        "Unexpected answer: POST https://trading.robinhood.com/api/{id}/crypto/trading/orders/, "
+        "status 201: the answer has no order id; the order may have been placed; "
+        f"client order id {CLIENT_ORDER_ID}"
     )
     assert posts_sent(http) == 1
 
