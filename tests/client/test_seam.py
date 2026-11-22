@@ -95,7 +95,7 @@ def test_the_seam_and_every_slot_say_which_names_an_area_fills(module: ModuleTyp
 
 
 def is_slot_import_forbidden(name: str) -> bool:
-    """The root, ``_clients`` and any interim module (``globals`` included) are off limits."""
+    """The root, ``_clients`` and any module without a leading ``_`` (``globals``) are off limits."""
     if name == "greenrobin_stocks":
         return True
     if not within(name, "greenrobin_stocks"):

@@ -27,7 +27,7 @@ and its ``tests/<slot>/`` tree. A slot fills the same five names, which the comp
   constructors' ``timeout`` entry.
 
 A slot imports ``_core``, its own submodules and other slots' private routines; never
-``_clients``, the package root or an interim module.
+``_clients`` or the package root.
 
 At import, ``check_members`` refuses a name two mixins of one client define, or a mixin and
 the core base or the client itself, and ``check_exports`` refuses a name exported twice, a
