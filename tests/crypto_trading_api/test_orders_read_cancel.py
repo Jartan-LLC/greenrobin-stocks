@@ -217,6 +217,17 @@ def test_a_cancel_answer_neither_json_nor_v1s_text_says_the_cancel_may_have_been
     assert methods_sent(http) == [("POST", f"{ORDERS}{ORDER_ID}/cancel/")]
 
 
+def test_a_cancel_answer_that_cant_be_decoded_says_so(client: Client, http: HttpMock):
+    http.post(CANCEL_URL, body=b"not gzip", headers={"Content-Encoding": "gzip"})
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        keyed(client).cancel_crypto_api_order(ORDER_ID)
+
+    error = raised.value
+    assert (error.status, error.body) == (None, None)
+    assert str(error).endswith("the cancel may have been accepted, but its reply can't be decoded")
+
+
 # A failed cancel raises its kind and is never resent
 
 

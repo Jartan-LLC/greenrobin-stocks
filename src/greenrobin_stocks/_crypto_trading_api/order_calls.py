@@ -419,11 +419,12 @@ def _send_cancel(state: ClientState, order_id: str) -> Routine[CryptoApiOrder | 
         body, ``{}``, or v1's ``text/plain`` sentence.
 
     Raises:
-        UnexpectedResponseError: The 2xx answer is neither JSON nor ``text/plain`` (chained
-            from the request path's ``UnexpectedResponseError``), can't be read as an order
+        UnexpectedResponseError: The answer's content encoding can't be decoded, or the 2xx
+            answer is neither JSON nor ``text/plain`` (both chained from the request path's
+            ``UnexpectedResponseError``), can't be read as an order
             (chained from the ``UnreadableFieldError``) or is a non-empty object with no
             order ``id``, though the cancel may have been accepted; ``status`` and ``body``
-            hold the answer.
+            hold the answer, or ``None`` when it can't be decoded.
     """
     # v1 answers a cancel with a text/plain sentence, so only here a 2xx text/plain answer
     # that isn't JSON is success, as an empty answer is. Any other body, such as a
@@ -433,9 +434,11 @@ def _send_cancel(state: ClientState, order_id: str) -> Routine[CryptoApiOrder | 
             state, "POST", _cancel_path(order_id), plain_text_ok=True
         )
     except UnexpectedResponseError as error:
-        raise _unconfirmed_cancel(
-            order_id, error.status, error.body, "isn't JSON or v1's text/plain answer"
-        ) from error
+        # With no status, httpx2 couldn't decode the answer's content encoding.
+        reason = (
+            "can't be decoded" if error.status is None else "isn't JSON or v1's text/plain answer"
+        )
+        raise _unconfirmed_cancel(order_id, error.status, error.body, reason) from error
     if answer.value is None or answer.value == {}:
         return None
     try:
