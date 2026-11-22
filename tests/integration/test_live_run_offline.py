@@ -266,7 +266,6 @@ def test_the_offline_plugin_refuses_a_run_without_a_scenario(
 def test_the_offline_plugin_guards_the_network_the_live_login_and_env_then_undoes_it(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    # GIVEN
     record = tmp_path / "requests.json"
     monkeypatch.setenv(offline.SCENARIO_ENV, support_sample.__name__)
     monkeypatch.setenv(offline.REQUESTS_ENV, str(record))
@@ -278,10 +277,8 @@ def test_the_offline_plugin_guards_the_network_the_live_login_and_env_then_undoe
     )
     config = fake_config()
 
-    # WHEN
     offline.pytest_configure(config)
     try:
-        # THEN
         with pytest.raises(offline.OfflineGuardError):
             live_login.live_client()
         with pytest.raises(offline.OfflineGuardError):

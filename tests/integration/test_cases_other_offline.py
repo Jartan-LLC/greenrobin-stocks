@@ -178,7 +178,6 @@ def test_case_calls_exactly_its_method_once_with_the_planned_arguments(
     source_value, expected = EXPECTED[case.method]
     stand_in = _stand_in()
 
-    # WHEN
     value = case.call(CaseContext(stand_in, source_value, tmp_path))
 
     # THEN one call, to its own method, with the planned arguments
@@ -191,14 +190,11 @@ def test_case_calls_exactly_its_method_once_with_the_planned_arguments(
 def test_file_saving_case_returns_the_files_saved_in_the_run_directory(
     method: str, tmp_path: Path
 ) -> None:
-    # GIVEN
     case = documents.CASES[[c.method for c in documents.CASES].index(method)]
     source_value, _ = EXPECTED[method]
 
-    # WHEN
     value = case.call(CaseContext(_stand_in(), source_value, tmp_path))
 
-    # THEN
     assert value == [tmp_path / "saved.file"]
 
 
@@ -216,10 +212,8 @@ def test_download_all_documents_breaks_a_frequency_tie_by_type_name(tmp_path: Pa
     ]
     stand_in = _stand_in()
 
-    # WHEN
     case.call(CaseContext(stand_in, source, tmp_path))
 
-    # THEN
     assert stand_in.method_calls == [
         call.download_all_documents(doctype="account_statement", dirpath=tmp_path)
     ]

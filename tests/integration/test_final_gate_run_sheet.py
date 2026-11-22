@@ -91,9 +91,6 @@ def defined_options(capsys: pytest.CaptureFixture[str]) -> set[str]:
     return set(re.findall(r"--[a-z][a-z-]*", capsys.readouterr().out)) - {"--help"}
 
 
-# The steps against the tool's table
-
-
 def test_the_steps_section_lists_the_tools_steps_by_name_in_its_order() -> None:
     assert step_names(read_run_sheet()) == [step.name for step in STEPS]
 
@@ -123,9 +120,6 @@ def test_each_step_has_its_purpose_safeguard_session_and_expected_answer(step: S
     for label in NESTED_LABELS:
         nested_line = rf"  - {re.escape(label)}(?: |$)"
         assert any(re.match(nested_line, line) for line in nested), label
-
-
-# The content
 
 
 @pytest.mark.parametrize("term", NAMED_TERMS)

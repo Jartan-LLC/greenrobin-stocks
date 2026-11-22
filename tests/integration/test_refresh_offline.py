@@ -82,7 +82,6 @@ def _refuse_prompt(*_args: object, **_kwargs: object) -> NoReturn:
 def test_f1_the_refresh_rotates_the_pair_and_the_file_keeps_it(
     tmp_path: Path, http: HttpMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    # WHEN
     run = run_offline(
         scenario=refresh_rotates.__name__,
         selection=REFRESH,
@@ -90,7 +89,6 @@ def test_f1_the_refresh_rotates_the_pair_and_the_file_keeps_it(
         tmp_path=tmp_path,
     )
 
-    # THEN
     assert run.exit_code == 0, run.output
     assert "refresh: pair rotated" in run.output.splitlines()
     assert requests_without_query(run) == [CHECK, TOKEN, USER_READ]

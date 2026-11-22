@@ -177,9 +177,6 @@ def cancelled_ids(http: HttpMock) -> list[str]:
     ]
 
 
-# The reads before any order.
-
-
 def test_the_account_reads_line_comes_first_with_the_type_and_count_only(
     final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
@@ -369,9 +366,6 @@ def test_an_xsp_option_id_not_on_xsp_stops_before_any_order_naming_its_role(
     assert non_gets(http) == []
 
 
-# The day-trade plan.
-
-
 @pytest.mark.parametrize(
     ("account_type", "trades", "penny", "fractional"),
     [
@@ -409,9 +403,6 @@ def test_the_day_trade_plan_holds_the_later_round_trip_first_on_margin_only(  # 
     for name in held:
         assert placed(http, f"{name} round trip buy") == []
     assert ran.code == 0
-
-
-# Settled cash.
 
 
 @pytest.mark.parametrize(
@@ -473,9 +464,6 @@ def test_a_buy_settled_cash_doesnt_cover_is_skipped_and_its_round_trip_sell_with
     # The sells need no cash, and the run goes on.
     assert ran.outcome("limit sell") == RESTED
     assert ran.code == 0
-
-
-# Distance from the market and the session.
 
 
 STOCK_ON_SYMBOL = ("limit buy", "stop-limit buy", "extended-hours limit buy", "penny round trip")
@@ -642,9 +630,6 @@ def test_a_round_trip_sell_reached_after_its_session_closes_stops_with_it_unfini
     assert ran.code == STOP_EXIT
 
 
-# Declines.
-
-
 def test_a_declined_resting_order_sends_nothing_and_the_run_goes_on(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
@@ -709,9 +694,6 @@ def test_declining_every_order_sends_nothing_and_exits_zero(
     assert ran.code == 0
 
 
-# Input that isn't a terminal.
-
-
 def test_input_that_isnt_a_terminal_stops_at_the_first_order_with_nothing_sent(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
@@ -741,9 +723,6 @@ def test_input_that_isnt_a_terminal_stops_at_the_first_order_reached(
     assert ran.outcome("limit buy") == "skipped, settled cash short"
     assert ran.outside[-1] == "stopped at limit sell: input is not a terminal"
     assert non_gets(http) == []
-
-
-# Cancels.
 
 
 def test_a_rested_order_is_cancelled_and_reread_until_cancelled_on_the_fake_clock(
@@ -869,9 +848,6 @@ def test_a_ctrl_c_while_an_order_is_sent_lists_it_still_open_before_raising(
         "stopped at limit buy: KeyboardInterrupt",
         "still open: limit buy",
     ]
-
-
-# Surprises.
 
 
 def test_a_rejection_prints_its_step_line_then_its_reason_line_and_sends_nothing_more(
@@ -1004,9 +980,6 @@ def test_a_session_that_cant_be_renewed_mid_run_stops_with_the_setup_message(
     assert ran.code == STOP_EXIT
 
 
-# The XSP order.
-
-
 def test_the_xsp_buy_is_placed_last_on_half_the_bid_with_its_cost_multiplier_included(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
@@ -1079,9 +1052,6 @@ def test_the_xsp_buy_isnt_placed_with_a_bought_quantity_unsold(
     assert not ran.screened("XSP buy limit")
     assert placed(http, "XSP buy limit") == []
     assert ran.code == STOP_EXIT
-
-
-# The resting sells and the tax-lot sell.
 
 
 def test_each_resting_sell_sells_one_share_of_the_held_position_and_nothing_is_bought_for_it(
@@ -1187,9 +1157,6 @@ def test_the_tax_lot_sell_without_an_open_lot_that_fits_is_skipped_with_nothing_
     assert ran.outcome("equity option limit buy") == RESTED
 
 
-# The round trips.
-
-
 def test_each_round_trip_sells_exactly_what_its_buy_filled(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
@@ -1213,8 +1180,6 @@ def test_each_round_trip_sells_exactly_what_its_buy_filled(
     fractional_buy = placed(http, "fractional round trip buy")[0]
     assert "preset_percent_limit" in json.loads(fractional_buy.content)
 
-
-# Planted values.
 
 PLANTED_RUNS = [
     pytest.param({}, APPROVE_ALL, id="full-run"),

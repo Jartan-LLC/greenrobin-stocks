@@ -107,9 +107,6 @@ def test_trail_far_enough_passes_from_fifty(percent: str, expected: str | None) 
     assert trail_far_enough(D(percent)) == expected
 
 
-# Far prices on the instrument's increment.
-
-
 @pytest.mark.parametrize(
     ("side", "quote", "tick", "expected"),
     [
@@ -226,9 +223,6 @@ def test_step_price_refuses_zero_and_a_missing_quote(
     assert step_price(side, quote, D("0.01")) == expected
 
 
-# The most a buy can cost.
-
-
 def test_most_limit_is_price_times_quantity() -> None:
     assert most_limit(D("0.3800"), D("3")) == D("1.14")
 
@@ -252,9 +246,6 @@ def test_most_by_dollar_adds_one_step_at_the_ask() -> None:
     assert most_by_dollar(D("1"), D("0.00000001"), D("64000")) == D("1.00064")
 
 
-# Settled cash.
-
-
 def account(cash: str | None, unsettled: str | None) -> Account:
     return build(Account, {"cash": cash, "unsettled_funds": unsettled})
 
@@ -274,9 +265,6 @@ def test_covers_at_the_option_boundary() -> None:
     assert covers(most, D("35.00"))
     assert not covers(most, D("34.99"))
     assert not covers(most, None)
-
-
-# The day-trade plan.
 
 
 def day_trades(count: int | None) -> list[dict[str, object]] | None:
@@ -311,8 +299,6 @@ def test_stock_round_trips_on_margin_keep_below_four(count: int, allowed: int) -
 def test_stock_round_trips_on_cash_are_both(count: int) -> None:
     assert stock_round_trips_allowed("cash", count) == 2
 
-
-# Sessions.
 
 OPENS = datetime.datetime(2026, 11, 18, 14, 30, tzinfo=datetime.UTC)
 CLOSES = datetime.datetime(2026, 11, 18, 21, 0, tzinfo=datetime.UTC)
@@ -383,9 +369,6 @@ def test_no_session_is_always_open() -> None:
     assert session_open(hours(is_open=False), Session.NONE, CLOSES.timestamp())
 
 
-# Held positions and lots that fit.
-
-
 def position(symbol: str | None, available: str | None) -> StockPosition:
     return build(StockPosition, {"symbol": symbol, "shares_available_for_sells": available})
 
@@ -447,9 +430,6 @@ def test_fitting_lot_at_exactly_the_available_shares() -> None:
 def test_fitting_lot_none_fits() -> None:
     assert fitting_lot([lot("lot-too-big", "3.000001")], D("3")) is None
     assert fitting_lot([], D("3")) is None
-
-
-# Order states.
 
 
 @pytest.mark.parametrize(

@@ -79,10 +79,8 @@ def test_collect_merges_every_module_in_name_order(make_package: PackageMaker) -
         }
     )
 
-    # WHEN
     collected = collect(package)
 
-    # THEN
     assert [c.method for c in collected.cases] == ["get_a1", "get_a2", "get_z"]
     assert collected.never_call == (
         NeverCall("withdraw_a", Kind.MONEY),

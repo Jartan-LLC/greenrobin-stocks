@@ -231,9 +231,6 @@ def product_orders(http: HttpMock) -> list[Mapping[str, Any]]:
     ]
 
 
-# Collecting the product steps.
-
-
 @pytest.fixture
 def make_package(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -267,10 +264,8 @@ def declaring(*products: str) -> str:
 
 
 def test_collecting_the_real_package_gives_only_product_steps() -> None:
-    # WHEN
     steps = collect_product_steps()
 
-    # THEN
     assert all(isinstance(step, ProductStep) for step in steps)
 
 
@@ -280,10 +275,8 @@ def test_a_packages_modules_are_collected_in_name_order(
     # GIVEN modules written in the reverse of their name order
     package = make_package(zz_second=declaring("third"), aa_first=declaring("first", "second"))
 
-    # WHEN
     steps = collect_product_steps(package)
 
-    # THEN
     assert [step.product for step in steps] == ["first", "second", "third"]
 
 
@@ -295,15 +288,11 @@ def test_a_packages_modules_are_collected_in_name_order(
 def test_a_module_without_a_steps_tuple_is_named(
     make_package: Callable[..., ModuleType], source: str
 ) -> None:
-    # GIVEN
     package = make_package(aa_good=declaring("first"), bb_bad=source)
 
     # WHEN / THEN
     with pytest.raises(TypeError, match=rf"^{TEST_PACKAGE}\.bb_bad "):
         collect_product_steps(package)
-
-
-# The product step in the run.
 
 
 def test_the_product_row_comes_before_the_xsp_buy() -> None:
@@ -341,7 +330,6 @@ def test_with_no_product_step_the_line_says_so_and_run_never_scans_the_package(
             **extra,
         )
 
-        # THEN
         ran = Ran(setup, code)
         assert ran.outcome(STEP_NAME) == "skipped, no product step"
         assert not [line for line in ran.lines if "PLANTEDX" in line]
@@ -370,10 +358,8 @@ def test_a_product_the_account_doesnt_have_is_skipped_as_not_enabled(
     else:
         http.get(f"{PRODUCT_URL}/account/", json={"detail": "no"}, status=404)
 
-    # WHEN
     ran = start(final_gate_setup, final_gate_scenario)
 
-    # THEN
     assert ran.outcome(LINE_NAME) == "skipped, product not enabled"
     assert ran.outcome(STEP_NAME) is None
     assert not non_gets(http)
@@ -385,13 +371,11 @@ def test_a_product_with_no_contract_named_is_skipped(
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    # GIVEN
     product_replies(http)
 
     # WHEN the operator names a contract for another product only
     ran = start(final_gate_setup, final_gate_scenario, contracts={"OTHERX": CONTRACT})
 
-    # THEN
     assert ran.outcome(LINE_NAME) == "skipped, no contract named"
     assert not non_gets(http)
     assert not [
@@ -410,7 +394,6 @@ def test_a_product_order_rests_at_half_the_bid_through_the_screen_and_is_cancell
     open_read = ("queued", "0")
     product_replies(http, states=(open_read, open_read, open_read, ("cancelled", "0")))
 
-    # WHEN
     ran = start(final_gate_setup, final_gate_scenario)
 
     # THEN one order, at half the bid on the tick, in the gate account
@@ -460,15 +443,12 @@ def test_a_product_order_its_safeguards_refuse_is_skipped_with_nothing_sent(  # 
     most_cost: Callable[[ProductOrder], Decimal],
     outcome: str,
 ) -> None:
-    # GIVEN
     product_replies(http, quote=quote)
 
-    # WHEN
     ran = start(
         final_gate_setup, final_gate_scenario, steps=(replace(TEST_STEP, most_cost=most_cost),)
     )
 
-    # THEN
     assert ran.outcome(LINE_NAME) == outcome
     assert SCREEN_OPEN not in ran.lines
     assert not non_gets(http)
@@ -480,7 +460,6 @@ def test_settled_cash_that_just_covers_the_product_order_lets_it_go_on(
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    # GIVEN
     product_replies(http)
 
     # WHEN the most it can cost is exactly the settled cash
@@ -490,7 +469,6 @@ def test_settled_cash_that_just_covers_the_product_order_lets_it_go_on(
         steps=(replace(TEST_STEP, most_cost=settled_cost),),
     )
 
-    # THEN
     assert ran.outcome(LINE_NAME) == "rested, cancel confirmed"
 
 
@@ -499,13 +477,10 @@ def test_a_declined_product_order_sends_nothing_and_the_run_goes_on(
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    # GIVEN
     product_replies(http)
 
-    # WHEN
     ran = start(final_gate_setup, final_gate_scenario, "no\n")
 
-    # THEN
     assert ran.outcome(LINE_NAME) == "declined"
     assert not non_gets(http)
     assert ran.outcome("XSP buy limit") is not None
@@ -527,13 +502,10 @@ def test_a_product_fill_stops_the_run(
     states: tuple[tuple[str, str], ...],
     cancels: int,
 ) -> None:
-    # GIVEN
     product_replies(http, states=states)
 
-    # WHEN
     ran = start(final_gate_setup, final_gate_scenario)
 
-    # THEN
     assert ran.code == STOP_EXIT
     stop = next(line for line in ran.outside if line.startswith("stopped at "))
     assert stop.startswith(f"stopped at {LINE_NAME}: ")
@@ -556,7 +528,6 @@ def test_a_stray_order_request_from_a_product_read_is_refused_with_nothing_sent(
 
     product_replies(http)
 
-    # WHEN
     ran = start(
         final_gate_setup, final_gate_scenario, steps=(replace(TEST_STEP, account=placing_account),)
     )
@@ -581,7 +552,6 @@ def test_a_stray_cancel_of_another_order_is_refused_and_stops_with_the_order_ope
     http.post(f"{ORDERS_URL}{other}/cancel/", json={})
     product_replies(http)
 
-    # WHEN
     ran = start(
         final_gate_setup,
         final_gate_scenario,

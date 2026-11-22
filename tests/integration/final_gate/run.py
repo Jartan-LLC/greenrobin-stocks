@@ -344,8 +344,6 @@ class _Run:
         self._stdout.write("".join(f"{line}\n" for line in lines))
         self._stdout.flush()
 
-    # The reads before any order.
-
     def _check_roles(self) -> None:
         crypto = ("crypto pair", self._arguments.crypto_pair)
         roles = (
@@ -480,8 +478,6 @@ class _Run:
         self._terminal_checked = True
         if not self._stdin.isatty():
             raise _Stop(step.name, "input is not a terminal")
-
-    # Placing, cancelling and waiting.
 
     def _screen(self, step: Step, most: Decimal | None, *, cancel_at_once: bool) -> Screen:
         return Screen(step.name, self._type, self._number, most, cancel_at_once)
@@ -634,8 +630,6 @@ class _Run:
                 raise self._record_surprise(step, state, waited=True)
             self._clock.sleep(POLL_SECONDS)
 
-    # The resting stock orders and the tax-lot sell.
-
     def _limit_buy(self, step: Step) -> str:
         symbol = self._required(self._arguments.stock)
         price = self._far_stock_price(PriceSide.BELOW, symbol)
@@ -746,8 +740,6 @@ class _Run:
         except Exception:
             return []
 
-    # The option orders.
-
     def _equity_option_buy(self, step: Step) -> str:
         return self._option_buy(step, self._required(self._arguments.option_id))
 
@@ -779,8 +771,6 @@ class _Run:
             self._option_orders,
             rejection_is_result=rejection_is_result,
         )
-
-    # The product orders.
 
     def _run_products(self, step: Step) -> None:
         if not self._product_steps:
@@ -828,8 +818,6 @@ class _Run:
             lambda: self._await(step, reread, _same, OrderState.CANCELLED, CANCEL_WAIT_SECONDS),
         )
 
-    # The $1 deposit.
-
     def _run_deposit(self, step: Step) -> None:
         self._write(
             run_deposit(
@@ -841,8 +829,6 @@ class _Run:
                 check_terminal=lambda: self.check_terminal(step),
             )
         )
-
-    # The stock round trips.
 
     def _held_back(self, step: Step) -> bool:
         return _ROUND_TRIPS.index(step) >= self._trips_allowed

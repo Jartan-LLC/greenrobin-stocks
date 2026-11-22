@@ -106,9 +106,6 @@ def planted_in(text: str) -> list[str]:
     return [value for value in PLANTED if value in text]
 
 
-# --- compare: the field rules -------------------------------------------------------------
-
-
 def test_a_model_receiving_every_declared_field_and_nothing_else_has_no_drift() -> None:
     assert compare(full_panel()) == Comparison((), ())
 
@@ -120,7 +117,6 @@ def test_in_a_list_a_field_some_items_carry_is_received_and_one_none_carry_is_no
         panel(shade=full_shade(), shades=[]),
     ]
 
-    # THEN
     assert compare(items) == Comparison((), ("size",))
 
 
@@ -216,9 +212,6 @@ def test_an_answer_with_no_model_compares_to_none(value: object) -> None:
     assert compare(value) is None
 
 
-# --- drift_line: the read line ------------------------------------------------------------
-
-
 def test_a_models_line_gives_one_item_and_both_lists() -> None:
     value = panel(title=PLANTED_TITLE, shade={"tone": PLANTED_TONE}, gloss=PLANTED_CODE)
 
@@ -296,9 +289,6 @@ def test_the_summariser_returns_the_line_and_records_methods_listing_a_field() -
     assert summariser.listed == {"get_listing"}
 
 
-# --- outcomes, the closing line and the exit ----------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("previous", "report_outcome", "when", "expected"),
     [
@@ -366,9 +356,6 @@ def test_no_read_exit_is_non_zero() -> None:
     assert NO_READ_EXIT != 0
 
 
-# --- read_method: which items count -------------------------------------------------------
-
-
 @pytest.mark.parametrize(
     ("nodeid", "expected"),
     [
@@ -383,9 +370,6 @@ def test_no_read_exit_is_non_zero() -> None:
 )
 def test_read_method_names_only_a_registered_read_item(nodeid: str, expected: str | None) -> None:
     assert read_method(nodeid, frozenset({"get_panel", "get_board"})) == expected
-
-
-# --- the recorder: outcomes per read and the exit it sets --------------------------------
 
 
 class NoTerminal:

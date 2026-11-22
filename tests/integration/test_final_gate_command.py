@@ -122,9 +122,6 @@ def logged_out(http: HttpMock, tmp_path: Path) -> Iterator[tuple[Client, Gate, i
         http_client.close()
 
 
-# parse_arguments
-
-
 def test_every_option_maps_into_the_run_arguments() -> None:
     assert parse_arguments(EVERY_OPTION) == RunArguments(
         stock="PENYX",
@@ -179,9 +176,6 @@ def test_the_options_this_task_defines_are_all_mapped(capsys: pytest.CaptureFixt
     named = {part for part in EVERY_OPTION if part.startswith("--")}
 
     assert named <= defined_options(capsys)
-
-
-# launch
 
 
 def test_with_no_session_file_launch_stops_with_the_setup_message_and_sends_nothing(
@@ -278,9 +272,6 @@ def test_a_run_reached_under_pytests_capture_stops_at_its_first_order(
     assert "stopped at limit buy: input is not a terminal" in stdout.getvalue().splitlines()
     assert non_gets(http) == []
     assert code == STOP_EXIT
-
-
-# The entry module
 
 
 def test_importing_the_entry_starts_nothing(

@@ -68,16 +68,11 @@ def assert_offline(run: OfflineRun, planted: tuple[str, ...]) -> None:
     assert "OfflineGuardError" not in run.output
 
 
-# --- child runs ---------------------------------------------------------------------------
-
-
 def test_d1_every_read_passing_or_skipped_prints_its_drift_line_and_exits_0(
     tmp_path: Path,
 ) -> None:
-    # WHEN
     run = drift_run(drift.__name__, *drift.PASS_RUN, tmp_path=tmp_path)
 
-    # THEN
     assert run.exit_code == 0, run.output
     assert missing(PASSING_LINES, run) == []
     assert "drift-check: 6 passed, 1 skipped, 0 failed; 4 with fields listed" in lines(run)
@@ -132,9 +127,6 @@ def test_d5_another_login_failure_stops_with_the_login_line(tmp_path: Path) -> N
     assert SETUP_MESSAGE not in run.output
     assert NO_READ_CLOSING in lines(run)
     assert_offline(run, support_login_failure.PLANTED)
-
-
-# --- the make target ----------------------------------------------------------------------
 
 
 def makefile_lines() -> list[str]:

@@ -207,9 +207,6 @@ def http_of(client: Client) -> httpx2.Client:
     return cast("httpx2.Client", client._state.http)
 
 
-# The step table.
-
-
 def test_the_crypto_rows_follow_the_stock_round_trips_and_come_before_the_product_step() -> None:
     names = [step.name for step in STEPS]
     first = names.index(NINETY)
@@ -465,9 +462,6 @@ def test_input_that_isnt_a_terminal_stops_before_90s_screen(
     assert ran.code == STOP_EXIT
 
 
-# With a crypto account.
-
-
 def test_with_a_crypto_account_the_crypto_orders_rest_and_round_trip(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
@@ -559,9 +553,6 @@ def test_a_crypto_limit_buy_that_fills_stops_and_lists_it(
     assert ran.code == STOP_EXIT
 
 
-# The crypto-only mode.
-
-
 @pytest.mark.parametrize("has_account", [False, True], ids=["no-crypto-account", "crypto-account"])
 def test_crypto_only_runs_the_reads_and_the_crypto_section_and_needs_only_the_pair(
     final_gate_setup: FinalGateFactory,
@@ -650,8 +641,6 @@ def test_crypto_only_without_the_pair_stops_naming_it(
     assert code == STOP_EXIT
 
 
-# The full runs.
-
 FULL_RUN_APPROVALS = 8 + 4 + 1 + 1 + 1
 """The full run's screens: the resting orders, the round trips' buys and sells, #90, the
 deposit and the XSP order."""
@@ -735,8 +724,6 @@ def test_the_full_run_with_the_xsp_buy_rejected_ends_on_its_result_and_reason_li
     assert str(last.url).split("?", 1)[0] == OPTION_ORDERS_URL
     assert final_gate_order_key(str(last.url), json.loads(last.content)) == XSP
 
-
-# Planted values.
 
 PLANTED_RUNS = [
     pytest.param({}, id="90-raised"),

@@ -44,12 +44,10 @@ def requests_without_query(run: OfflineRun) -> list[tuple[str, str]]:
 
 
 def test_r1_passing_failing_and_skipped_lines_hold_report_terms_only(tmp_path: Path) -> None:
-    # WHEN
     run = run_offline(
         scenario=support_sample.__name__, selection=[*READ, *VERBOSE], tmp_path=tmp_path
     )
 
-    # THEN
     assert run.exit_code == 1, run.output
     expected = [
         "get_sample_model: fields symbol, price",

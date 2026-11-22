@@ -207,9 +207,6 @@ def form_of(request: httpx2.Request) -> dict[str, str]:
     return dict(parse_qsl(request.content.decode()))
 
 
-# The gate.
-
-
 def deposit_screen() -> Screen:
     return Screen(STEP_NAME, GATE.type or "", GATE.number, None, cancel_at_once=False)
 
@@ -256,9 +253,6 @@ def test_a_401_resend_of_the_deposit_is_refused_and_nothing_more_is_sent(
         )
 
     assert len(deposits(http)) == 1
-
-
-# Approved.
 
 
 @pytest.mark.parametrize(
@@ -343,9 +337,6 @@ def test_the_deposit_amount_is_one_dollar() -> None:
     assert Decimal(1) == DEPOSIT_AMOUNT
 
 
-# Declined.
-
-
 @pytest.mark.parametrize("typed", ["no\n", "\n", f" {APPROVAL_WORD}x\n", ""])
 def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_xsp_buy(
     final_gate_setup: FinalGateFactory,
@@ -361,9 +352,6 @@ def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_xsp_buy(
     assert ran.outcome(XSP_NAME) is not None
     assert ran.index_of(STEP_NAME) < ran.index_of(XSP_NAME)
     assert ran.code == 0
-
-
-# Not resent.
 
 
 @pytest.mark.parametrize(
@@ -437,9 +425,6 @@ def test_a_full_login_needed_at_the_deposit_stops_with_the_setup_message(
     assert len(deposits(http)) == 1
 
 
-# Skips.
-
-
 @pytest.mark.parametrize(
     ("links", "reason"),
     [
@@ -505,9 +490,6 @@ def test_usable_link_needs_exactly_one_linked_verified_link_with_a_url() -> None
     assert usable_link([bank(url=None)]) is None
 
 
-# Its place.
-
-
 def test_steps_hold_the_deposit_row_once_directly_before_the_xsp_buy() -> None:
     names = [step.name for step in STEPS]
 
@@ -527,9 +509,6 @@ def test_the_deposit_line_follows_the_product_line_and_comes_before_the_xsp_buys
     assert ran.index_of(PRODUCT_NAME) < ran.index_of(STEP_NAME) < ran.index_of(XSP_NAME)
 
 
-# The terminal check.
-
-
 def test_input_that_isnt_a_terminal_stops_before_the_deposits_screen(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
@@ -543,9 +522,6 @@ def test_input_that_isnt_a_terminal_stops_before_the_deposits_screen(
     assert screen_blocks(ran.lines) == []
     assert [call for call in http.calls if call.request.method != "GET"] == []
     assert ran.deposit_calls == 0
-
-
-# Planted values.
 
 
 @pytest.mark.parametrize(

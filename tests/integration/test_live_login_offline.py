@@ -125,7 +125,6 @@ def test_a_session_that_cant_be_renewed_stops(
     answers: tuple[Callable[[HttpMock], None], ...],
     expected_calls: list[tuple[str, str]],
 ) -> None:
-    # GIVEN
     if stored is not None:
         write_session(client._state.get(SessionState).settings.session_file, stored)
     for answer in answers:

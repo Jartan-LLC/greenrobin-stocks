@@ -145,7 +145,6 @@ def test_setup_replaces_the_session_with_a_full_login(
     caplog: pytest.LogCaptureFixture,
     stored: bytes | None,
 ) -> None:
-    # GIVEN
     if stored is not None:
         session_file.parent.mkdir(parents=True)
         session_file.write_bytes(stored)
@@ -154,7 +153,6 @@ def test_setup_replaces_the_session_with_a_full_login(
     out = io.StringIO()
     caplog.set_level(logging.WARNING)
 
-    # WHEN
     code = run_setup(env_file, session_file, clients, out)
 
     # THEN: one full login with the .env's values, nothing reused from the old file
@@ -191,7 +189,6 @@ def test_a_failed_login_leaves_the_session_file_as_it_was(
     caplog: pytest.LogCaptureFixture,
     existing: bool,
 ) -> None:
-    # GIVEN
     before = store.encode(stored_record(refresh_token=None))
     if existing:
         session_file.parent.mkdir(parents=True)
@@ -200,10 +197,8 @@ def test_a_failed_login_leaves_the_session_file_as_it_was(
     out = io.StringIO()
     caplog.set_level(logging.WARNING)
 
-    # WHEN
     code = run_setup(env_file, session_file, clients, out)
 
-    # THEN
     assert (code, out.getvalue()) == (1, "login: RequestRefusedError 400\n")
     if existing:
         assert session_file.read_bytes() == before

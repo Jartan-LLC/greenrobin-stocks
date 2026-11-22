@@ -56,7 +56,6 @@ def test_n2_with_every_probe_covered_the_check_passes(tmp_path: Path) -> None:
         tmp_path=tmp_path,
     )
 
-    # THEN
     assert run.exit_code == 0, run.output
     assert "uncovered: none" in run.output.splitlines()
     assert named_methods(run) == []
