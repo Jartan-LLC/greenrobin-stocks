@@ -231,6 +231,17 @@ def test_many_retries_stop_at_the_total_wait(kind: str, http: HttpMock):
     assert sum(waits) <= MAX_RETRY_WAIT < sum(waits) + LAST_STEP
 
 
+@pytest.mark.parametrize("kind", CLIENT_KINDS)
+def test_a_retry_after_of_zero_stops_at_max_retries(kind: str, http: HttpMock):
+    http.get(URL, status=429, headers={"Retry-After": "0"}, json=REFUSAL)
+
+    outcome = run_one(kind, http, GET, max_retries=10)
+
+    assert outcome.raised is not None
+    assert outcome.sends == 10 + 1
+    assert sum(outcome.clock.waits) == 0
+
+
 # Only a GET is retried, whatever max_retries says
 
 
@@ -313,6 +324,7 @@ def test_the_max_retries_fragment_states_the_constants():
         f"{MAX_RETRIES} by default; ``0`` sends it once.",
         "It must be a whole number, 0 or more.",
         f"The waits stay within {MAX_RETRY_WAIT:g} seconds in all, whatever the number.",
+        "A ``Retry-After`` of 0 asks for no wait, so this number alone bounds those retries.",
     ):
         assert stated in MAX_RETRIES_DOC, stated
     assert "{" not in MAX_RETRIES_DOC

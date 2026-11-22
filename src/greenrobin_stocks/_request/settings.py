@@ -41,7 +41,8 @@ TIMEOUT_DOC: Final = (
 MAX_RETRIES_DOC: Final = (
     f" A GET answered 429 or 503 is sent again at most this many times, {MAX_RETRIES} by"
     f" default; ``0`` sends it once. It must be a whole number, 0 or more. The waits stay"
-    f" within {MAX_RETRY_WAIT:g} seconds in all, whatever the number."
+    f" within {MAX_RETRY_WAIT:g} seconds in all, whatever the number. A ``Retry-After`` of 0"
+    f" asks for no wait, so this number alone bounds those retries."
 )
 
 # Added to both clients' docstrings: the rules every request follows.
