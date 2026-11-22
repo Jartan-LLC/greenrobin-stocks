@@ -282,6 +282,42 @@ def test_cancel_all_tries_every_order_after_a_failed_cancel(
     assert requests(http) == [WHOLE_READ, *(cancel_request(order_id) for order_id in ids)]
 
 
+def test_an_order_listed_twice_is_cancelled_and_returned_once(client: Client, http: HttpMock):
+    first, second = open_order(0), open_order(2)
+    register_open_orders(http, first, second, dict(first))
+    http.post(f"{OPTION_ORDERS_URL}{first['id']}/cancel/", json={})
+    http.post(f"{OPTION_ORDERS_URL}{second['id']}/cancel/", json={})
+
+    cancelled = client.cancel_all_option_orders()
+
+    assert [order.raw for order in cancelled] == [first, second]
+    assert requests(http) == [
+        WHOLE_READ,
+        cancel_request(first["id"]),
+        cancel_request(second["id"]),
+    ]
+
+
+def test_an_order_listed_twice_is_named_once_when_its_cancel_fails(client: Client, http: HttpMock):
+    first, second = open_order(0), open_order(2)
+    register_open_orders(http, first, second, dict(first))
+    http.post(f"{OPTION_ORDERS_URL}{first['id']}/cancel/", status=400, json=REFUSAL)
+    http.post(f"{OPTION_ORDERS_URL}{second['id']}/cancel/", json={})
+
+    with pytest.raises(CancelAllError) as raised:
+        client.cancel_all_option_orders()
+
+    assert (raised.value.cancelled_ids, raised.value.failed_ids) == (
+        (second["id"],),
+        (first["id"],),
+    )
+    assert requests(http) == [
+        WHOLE_READ,
+        cancel_request(first["id"]),
+        cancel_request(second["id"]),
+    ]
+
+
 def test_an_order_filled_between_the_read_and_its_cancel_is_named_failed(
     client: Client, http: HttpMock
 ):

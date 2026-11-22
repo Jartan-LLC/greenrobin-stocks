@@ -40,7 +40,16 @@ def list_open_option_orders(
     """
     start = open_window_start(state.clock.now())
     orders = yield from list_option_orders(state, account_number=account_number, start_date=start)
-    return [order for order in orders if order.cancel_url is not None]
+    return [order for order in orders if is_open(order)]
+
+
+def is_open(order: OptionOrder) -> bool:
+    """Tell whether an order is open: Robinhood still gives it a ``cancel_url``.
+
+    The open-orders read and cancel-all both filter with it, so they agree on which orders
+    are open.
+    """
+    return order.cancel_url is not None
 
 
 def cancel_one_option_order(state: ClientState, order_id: str) -> Routine[OptionOrder | None]:
@@ -89,7 +98,8 @@ def cancel_open_option_orders(
 
     The open orders are read from the whole history, not the open-order window. Every open
     order must have an id before the first POST is sent; the model has already checked that
-    each id present is a UUID. Each cancel is sent with :func:`send_cancel`, so a failed
+    each id present is a UUID. An order the history lists more than once is cancelled and
+    returned once. Each cancel is sent with :func:`send_cancel`, so a failed
     request and a success reply that holds no order with an id both count as a failed
     cancel. Any other exception stops the run at once and propagates with a note saying the
     cancel it stopped may have been accepted and counting the orders cancelled, failed and not
@@ -111,12 +121,16 @@ def cancel_open_option_orders(
             it is raised after the last cancel, chained to the first failure.
     """
     orders = yield from list_option_orders(state, account_number=account_number)
-    open_orders = [order for order in orders if order.cancel_url is not None]
-    ids: list[str] = []
-    for order in open_orders:
+    # Paging over a history that changes during the read may list an order twice; a second
+    # cancel would be refused and report a cancelled order as failed.
+    open_by_id: dict[str, OptionOrder] = {}
+    for order in orders:
+        if not is_open(order):
+            continue
         if order.id is None:
             raise IncompleteResponseError("id", subject=OPTION_ORDERS_URL)
-        ids.append(order.id)
+        open_by_id.setdefault(order.id, order)
+    ids = list(open_by_id)
     cancelled: list[str] = []
     failed: list[str] = []
     first_failure: RequestFailedError | None = None
@@ -136,7 +150,7 @@ def cancel_open_option_orders(
         raise CancelAllError(
             cancelled_ids=cancelled, failed_ids=failed, first_failure=first_failure
         )
-    return open_orders
+    return list(open_by_id.values())
 
 
 def _stopped_note(cancelled: int, failed: int, untried: int) -> str:
