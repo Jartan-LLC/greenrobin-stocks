@@ -94,7 +94,10 @@ jobs:
             *) echo "::error::The notes job set no notes source"; exit 1 ;;
           esac
           # The newest push run of publish-pypi.yml for this tag and commit. A failed
-          # gh call, no run yet, or a run not completed counts as still waiting.
+          # gh call, no run yet, or a run not completed counts as still waiting. Waited for
+          # here rather than through a workflow_run trigger, which would run the default
+          # branch's copy of this workflow and queue runs in the order the publishes finish,
+          # not the push order that decides Latest.
           polls=$((WAIT_SECONDS / POLL_SECONDS))
           i=0
           failure=""
