@@ -65,9 +65,8 @@ _CHOSEN_FILTERS = {
 _TIME_FILTERS = frozenset(
     {"created_at_start", "created_at_end", "updated_at_start", "updated_at_end"}
 )
-# The characters of Robinhood's order ids, which are UUIDs. Anything else could end the id's
-# path segment (``/``, ``?``, ``#``), be resolved by httpx2 (``.`` and ``..``), be read as a
-# separator by a server (``\``, or ``%2f`` decoded) or make httpx2 raise (control characters).
+# The characters of Robinhood's order ids, which are UUIDs; ``_ID`` in ``_crypto/reads.py``
+# says why no other character is taken.
 _ORDER_ID = re.compile(r"[A-Za-z0-9-]+")
 
 # Passed for an option the order's kind doesn't take, so it is neither checked nor sent;
@@ -981,14 +980,18 @@ class SyncMethods(SyncCore):
 
         Only the open orders are read with the full model: an ended order holding a value
         the model can't read is left out, and an open one raises ``UnreadableFieldError``
-        before any cancel. To cancel the other open orders then, cancel with
-        ``cancel_crypto_api_order`` each order whose state isn't ``canceled``, ``filled`` or
-        ``failed``, as cancel-all does, listing them with ``get_all_crypto_api_orders``
-        narrowed so the list leaves out every order that can't be read. ``state="open"`` and
-        then ``state="partially_filled"`` find the two open states the API publishes, though
-        that filter isn't yet confirmed against Robinhood. An order in a state the API doesn't
-        publish, or in none, has no ``state`` filter: narrow the list with the others, such as
-        ``symbol`` or ``updated_at_start``.
+        before any cancel. That error names the model and the field, not the order. To cancel
+        the other open orders then, list them with ``get_all_crypto_api_orders``, which raises
+        the same error for any order in the list it can't read, so narrow it with its filters
+        until each list reads: ``state="open"``, then ``state="partially_filled"``, the two
+        open states the API publishes (that filter isn't yet confirmed against Robinhood); an
+        order in a state the API doesn't publish, or in none, has no ``state`` filter. Split
+        a list that still raises by ``symbol``, ``side`` or a ``created_at_start`` and
+        ``created_at_end`` window: the narrowest list that raises brackets the symbol, side and
+        creation time of the order that can't be read. Cancel each order listed whose state
+        isn't ``canceled``, ``filled`` or ``failed`` with ``cancel_crypto_api_order``. The
+        library can't read the id of the order that raises: cancel it with
+        ``cancel_crypto_api_order`` by the id its placement returned.
 
         Returns:
             The open orders as read before cancelling, when every cancel succeeded; ``[]``,
@@ -1425,14 +1428,18 @@ class AsyncMethods(AsyncCore):
 
         Only the open orders are read with the full model: an ended order holding a value
         the model can't read is left out, and an open one raises ``UnreadableFieldError``
-        before any cancel. To cancel the other open orders then, cancel with
-        ``cancel_crypto_api_order`` each order whose state isn't ``canceled``, ``filled`` or
-        ``failed``, as cancel-all does, listing them with ``get_all_crypto_api_orders``
-        narrowed so the list leaves out every order that can't be read. ``state="open"`` and
-        then ``state="partially_filled"`` find the two open states the API publishes, though
-        that filter isn't yet confirmed against Robinhood. An order in a state the API doesn't
-        publish, or in none, has no ``state`` filter: narrow the list with the others, such as
-        ``symbol`` or ``updated_at_start``.
+        before any cancel. That error names the model and the field, not the order. To cancel
+        the other open orders then, list them with ``get_all_crypto_api_orders``, which raises
+        the same error for any order in the list it can't read, so narrow it with its filters
+        until each list reads: ``state="open"``, then ``state="partially_filled"``, the two
+        open states the API publishes (that filter isn't yet confirmed against Robinhood); an
+        order in a state the API doesn't publish, or in none, has no ``state`` filter. Split
+        a list that still raises by ``symbol``, ``side`` or a ``created_at_start`` and
+        ``created_at_end`` window: the narrowest list that raises brackets the symbol, side and
+        creation time of the order that can't be read. Cancel each order listed whose state
+        isn't ``canceled``, ``filled`` or ``failed`` with ``cancel_crypto_api_order``. The
+        library can't read the id of the order that raises: cancel it with
+        ``cancel_crypto_api_order`` by the id its placement returned.
 
         Returns:
             The open orders as read before cancelling, when every cancel succeeded.
