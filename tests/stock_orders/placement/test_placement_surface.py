@@ -62,6 +62,9 @@ TRAILING = [
     "It is rounded toward the market to its increment, up for a sell and down for a buy, so "
     "the trail is never wider than asked.",
     "A buy's limit price is its stop price times 1.05, rounded up.",
+    "The order is refused when the last trade price isn't above zero, when a sell's stop price "
+    "would be at or below zero, and when the rounded stop price isn't below the last trade price "
+    "for a sell or above it for a buy",
     "trail_type is percentage",
 ]
 DOLLAR = [

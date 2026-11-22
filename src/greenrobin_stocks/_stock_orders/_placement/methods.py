@@ -464,8 +464,10 @@ class SyncMethods(SyncCore):
         The stop price is computed from the last regular-hours trade price: less the trail for a
         sell, plus the trail for a buy. It is rounded toward the market to its increment, up for a
         sell and down for a buy, so the trail is never wider than asked. A buy's limit price is its
-        stop price times 1.05, rounded up. The trail is sent as written. A sell whose stop price
-        would be at or below zero is refused.
+        stop price times 1.05, rounded up. The trail is sent as written. The order is refused when
+        the last trade price isn't above zero, when a sell's stop price would be at or below zero,
+        and when the rounded stop price isn't below the last trade price for a sell or above it for
+        a buy, as a trail under one increment can make it.
 
         ``trail_type`` is ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
         ``"amount"``, for a trail of ``trail_amount`` dollars.
@@ -500,8 +502,9 @@ class SyncMethods(SyncCore):
                 a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``. Each
-                is raised before the order is sent.
+                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
+                last trade price isn't above zero; the rounded stop price isn't above the last trade
+                price. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -971,8 +974,10 @@ class SyncMethods(SyncCore):
         The stop price is computed from the last regular-hours trade price: less the trail for a
         sell, plus the trail for a buy. It is rounded toward the market to its increment, up for a
         sell and down for a buy, so the trail is never wider than asked. A buy's limit price is its
-        stop price times 1.05, rounded up. The trail is sent as written. A sell whose stop price
-        would be at or below zero is refused.
+        stop price times 1.05, rounded up. The trail is sent as written. The order is refused when
+        the last trade price isn't above zero, when a sell's stop price would be at or below zero,
+        and when the rounded stop price isn't below the last trade price for a sell or above it for
+        a buy, as a trail under one increment can make it.
 
         ``trail_type`` is ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
         ``"amount"``, for a trail of ``trail_amount`` dollars.
@@ -1008,7 +1013,9 @@ class SyncMethods(SyncCore):
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
-                stop price would be at or below zero. Each is raised before the order is sent.
+                last trade price isn't above zero; the stop price would be at or below zero; the
+                rounded stop price isn't below the last trade price. Each is raised before the order
+                is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1053,8 +1060,10 @@ class SyncMethods(SyncCore):
         The stop price is computed from the last regular-hours trade price: less the trail for a
         sell, plus the trail for a buy. It is rounded toward the market to its increment, up for a
         sell and down for a buy, so the trail is never wider than asked. A buy's limit price is its
-        stop price times 1.05, rounded up. The trail is sent as written. A sell whose stop price
-        would be at or below zero is refused.
+        stop price times 1.05, rounded up. The trail is sent as written. The order is refused when
+        the last trade price isn't above zero, when a sell's stop price would be at or below zero,
+        and when the rounded stop price isn't below the last trade price for a sell or above it for
+        a buy, as a trail under one increment can make it.
 
         ``side`` is ``"buy"`` or ``"sell"``.
 
@@ -1092,9 +1101,10 @@ class SyncMethods(SyncCore):
                 a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; a
-                sell's stop price would be at or below zero. Each is raised before the order is
-                sent.
+                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
+                last trade price isn't above zero; a sell's stop price would be at or below zero;
+                the rounded stop price isn't below the last trade price for a sell or above it for a
+                buy. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1657,8 +1667,10 @@ class AsyncMethods(AsyncCore):
         The stop price is computed from the last regular-hours trade price: less the trail for a
         sell, plus the trail for a buy. It is rounded toward the market to its increment, up for a
         sell and down for a buy, so the trail is never wider than asked. A buy's limit price is its
-        stop price times 1.05, rounded up. The trail is sent as written. A sell whose stop price
-        would be at or below zero is refused.
+        stop price times 1.05, rounded up. The trail is sent as written. The order is refused when
+        the last trade price isn't above zero, when a sell's stop price would be at or below zero,
+        and when the rounded stop price isn't below the last trade price for a sell or above it for
+        a buy, as a trail under one increment can make it.
 
         ``trail_type`` is ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
         ``"amount"``, for a trail of ``trail_amount`` dollars.
@@ -1693,8 +1705,9 @@ class AsyncMethods(AsyncCore):
                 a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``. Each
-                is raised before the order is sent.
+                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
+                last trade price isn't above zero; the rounded stop price isn't above the last trade
+                price. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -2164,8 +2177,10 @@ class AsyncMethods(AsyncCore):
         The stop price is computed from the last regular-hours trade price: less the trail for a
         sell, plus the trail for a buy. It is rounded toward the market to its increment, up for a
         sell and down for a buy, so the trail is never wider than asked. A buy's limit price is its
-        stop price times 1.05, rounded up. The trail is sent as written. A sell whose stop price
-        would be at or below zero is refused.
+        stop price times 1.05, rounded up. The trail is sent as written. The order is refused when
+        the last trade price isn't above zero, when a sell's stop price would be at or below zero,
+        and when the rounded stop price isn't below the last trade price for a sell or above it for
+        a buy, as a trail under one increment can make it.
 
         ``trail_type`` is ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
         ``"amount"``, for a trail of ``trail_amount`` dollars.
@@ -2201,7 +2216,9 @@ class AsyncMethods(AsyncCore):
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
-                stop price would be at or below zero. Each is raised before the order is sent.
+                last trade price isn't above zero; the stop price would be at or below zero; the
+                rounded stop price isn't below the last trade price. Each is raised before the order
+                is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -2246,8 +2263,10 @@ class AsyncMethods(AsyncCore):
         The stop price is computed from the last regular-hours trade price: less the trail for a
         sell, plus the trail for a buy. It is rounded toward the market to its increment, up for a
         sell and down for a buy, so the trail is never wider than asked. A buy's limit price is its
-        stop price times 1.05, rounded up. The trail is sent as written. A sell whose stop price
-        would be at or below zero is refused.
+        stop price times 1.05, rounded up. The trail is sent as written. The order is refused when
+        the last trade price isn't above zero, when a sell's stop price would be at or below zero,
+        and when the rounded stop price isn't below the last trade price for a sell or above it for
+        a buy, as a trail under one increment can make it.
 
         ``side`` is ``"buy"`` or ``"sell"``.
 
@@ -2285,9 +2304,10 @@ class AsyncMethods(AsyncCore):
                 a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; a
-                sell's stop price would be at or below zero. Each is raised before the order is
-                sent.
+                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
+                last trade price isn't above zero; a sell's stop price would be at or below zero;
+                the rounded stop price isn't below the last trade price for a sell or above it for a
+                buy. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.

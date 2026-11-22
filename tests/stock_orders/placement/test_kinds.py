@@ -266,6 +266,67 @@ def test_a_trailing_sell_whose_stop_would_reach_zero_is_refused_after_the_quote(
     assert posts(http) == []
 
 
+@pytest.mark.parametrize(
+    ("name", "extra"), [*TRAILING_SELLS, *TRAILING_BUYS], ids=ids([*TRAILING_SELLS, *TRAILING_BUYS])
+)
+@pytest.mark.parametrize("last", ["0.00", "-1"])
+def test_a_trailing_order_from_a_last_trade_price_not_above_zero_is_refused_with_no_post(
+    client: Client, http: HttpMock, name: str, extra: dict[str, object], last: str
+):
+    answer_placement(http, last=last)
+
+    with pytest.raises(ValueError, match=r"^no usable quote price") as raised:
+        getattr(client, name)(**arguments(name, trail_amount="5.00", trail_type="amount", **extra))
+
+    assert str(raised.value) == (
+        f"no usable quote price was returned: last_trade_price for {SYMBOL!r} is {last}"
+    )
+    assert requests(http) == [LISTING_REQUEST, instrument_request(), quote_request()]
+    assert posts(http) == []
+
+
+# A trail under one increment: the stop is rounded toward the market onto or past the last price.
+ROUNDED_ONTO_THE_LAST: list[tuple[str, dict[str, object], str, str, str, str, str]] = [
+    # 8.00 less 0.1% is 7.992, rounded up.
+    ("order_sell_trailing_stop", {}, "8.00", "0.1", "percentage", "8.00", "below"),
+    ("order_trailing_stop", {"side": "sell"}, "8.00", "0.1", "percentage", "8.00", "below"),
+    # 100.00 less 0.004 is 99.996, rounded up.
+    ("order_sell_trailing_stop", {}, "100.00", "0.004", "amount", "100.00", "below"),
+    # 10.005 plus 0.001 is 10.006, rounded down, below the last price.
+    ("order_buy_trailing_stop", {}, "10.005", "0.001", "amount", "10.00", "above"),
+    ("order_trailing_stop", {"side": "buy"}, "10.005", "0.001", "amount", "10.00", "above"),
+]
+
+
+@pytest.mark.parametrize(
+    ("name", "extra", "last", "trail", "trail_type", "stop", "side"),
+    ROUNDED_ONTO_THE_LAST,
+    ids=[f"{case[0]}-{case[2]}-{case[3]}" for case in ROUNDED_ONTO_THE_LAST],
+)
+def test_a_rounded_stop_not_beyond_the_last_price_on_its_side_is_refused_with_no_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
+    client: Client,
+    http: HttpMock,
+    name: str,
+    extra: dict[str, object],
+    last: str,
+    trail: str,
+    trail_type: str,
+    stop: str,
+    side: str,
+):
+    answer_placement(http, last=last)
+
+    with pytest.raises(ValueError, match=r"^trail_amount") as raised:
+        getattr(client, name)(**arguments(name, trail_amount=trail, trail_type=trail_type, **extra))
+
+    assert str(raised.value) == (
+        f"trail_amount is {trail}, but the stop price rounded to its increment, {stop}, would "
+        f"not be {side} the last trade price, {last}"
+    )
+    assert requests(http) == [LISTING_REQUEST, instrument_request(), quote_request()]
+    assert posts(http) == []
+
+
 @pytest.mark.parametrize("call", CALLS, ids=call_ids)
 def test_each_method_returns_the_stock_order_robinhood_answered(
     client: Client, http: HttpMock, call: Call

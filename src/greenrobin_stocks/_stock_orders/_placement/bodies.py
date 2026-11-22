@@ -153,13 +153,13 @@ def _quantity(spec: OrderSpec, price: Decimal) -> str:
     if spec.amount_in_dollars is None:
         msg = "an order spec holds neither a quantity nor an amount"
         raise ValueError(msg)
-    return plain_decimal(dollar_quantity(spec.amount_in_dollars, _usable(spec, price)))
+    field = "ask_price" if spec.side == "buy" else "bid_price"
+    return plain_decimal(dollar_quantity(spec.amount_in_dollars, _usable(spec, price, field)))
 
 
-def _usable(spec: OrderSpec, price: Decimal) -> Decimal:
+def _usable(spec: OrderSpec, price: Decimal, field: str) -> Decimal:
     """Return the quote price an order is computed from, refusing one not above zero."""
     if not price > 0:
-        field = "ask_price" if spec.side == "buy" else "bid_price"
         msg = (
             f"no usable quote price was returned: {field} for {spec.symbol!r} "
             f"is {plain_decimal(price)}"
@@ -174,7 +174,7 @@ def _kind_fields(spec: OrderSpec, ask: Decimal, tick: Decimal | None) -> dict[st
     if spec.kind == "market":
         if spec.side == "sell":
             return {"type": "market", "trigger": "immediate"}
-        collar = plain_decimal(shape_price(_usable(spec, ask), "up", tick=tick))
+        collar = plain_decimal(shape_price(_usable(spec, ask, "ask_price"), "up", tick=tick))
         return {
             "type": "limit",
             "trigger": "immediate",
@@ -198,7 +198,9 @@ def _trailing_fields(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:
     if spec.quantity is None or spec.trail_amount is None or spec.trail_type is None:
         msg = "a trailing-stop spec lacks its quantity, trail or trail type"
         raise ValueError(msg)
-    last = select_price(reads.quote, include_extended_hours=False)
+    last = _usable(
+        spec, select_price(reads.quote, include_extended_hours=False), "last_trade_price"
+    )
     sell = spec.side == "sell"
     exact = trailing_stop(
         last, spec.trail_amount, percentage=spec.trail_type == "percentage", sell=sell
@@ -208,6 +210,15 @@ def _trailing_fields(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:
         msg = f"trail_amount is {trail}, but the stop price would be at or below zero"
         raise ValueError(msg)
     stop = shape_price(exact, "up" if sell else "down", tick=reads.tick)
+    # A trail under one increment rounds onto or past the last price, so the order would
+    # trigger at once.
+    if (stop >= last) if sell else (stop <= last):
+        msg = (
+            f"trail_amount is {trail}, but the stop price rounded to its increment, "
+            f"{plain_decimal(stop)}, would not be {'below' if sell else 'above'} the last trade "
+            f"price, {plain_decimal(last)}"
+        )
+        raise ValueError(msg)
     fields: dict[str, JSONValue] = {
         "quantity": plain_decimal(spec.quantity),
         "type": "market",
