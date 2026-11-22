@@ -1,7 +1,7 @@
 """Sample models declared on the base the way an area declares its own, never shipped.
 
 The number and value kinds add their fields by subclassing these in their own test
-modules, so this file has one writer.
+modules.
 """
 
 from greenrobin_stocks._models.base import Model, model_field, model_list_field, text_field

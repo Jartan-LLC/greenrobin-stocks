@@ -159,7 +159,7 @@ def low_precision_context() -> Generator[None, None, None]:
         assert not any(ctx.flags.values()), ctx.flags
 
 
-# --- Accepted and refused types --------------------------------------------------
+# Accepted and refused types
 
 
 @pytest.mark.parametrize(
@@ -268,7 +268,7 @@ def test_type_error_is_builtin(value: object) -> None:
     assert_not_chained(info.value)
 
 
-# --- The exact value and its plain string ----------------------------------------
+# The exact value and its plain string
 
 
 @pytest.mark.parametrize(("value", "expected"), EXACT)
@@ -414,7 +414,7 @@ def test_100_digits_on_a_side_accepted(value: str) -> None:
     assert Decimal(plain_decimal(checked)) == checked
 
 
-# --- The contract, privacy and imports -----------------------------------------------
+# The contract, privacy and imports
 
 
 def test_contract() -> None:

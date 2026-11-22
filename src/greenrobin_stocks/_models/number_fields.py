@@ -4,8 +4,8 @@ A number reads every digit Robinhood wrote, whatever the caller's decimal contex
 conversion here rounds, traps or signals under it, and a value that isn't finite is refused.
 
 A response string must use ASCII digits, with no whitespace or underscores, since anything
-else means the response isn't what the library expects, and a float is read, since JSON
-numbers arrive as floats. Numbers a caller sends follow their own rule, in
+else means the response isn't what the library expects. A response float is read, since
+JSON numbers arrive as floats. Numbers a caller sends follow their own rule, in
 :mod:`greenrobin_stocks._models.numeric_input`.
 """
 
