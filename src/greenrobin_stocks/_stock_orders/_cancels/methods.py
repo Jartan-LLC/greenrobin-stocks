@@ -61,8 +61,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
-                ``..``; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#``, whitespace or a
+                non-printable character, or is ``.`` or ``..``; nothing is sent.
             RequestFailedError: The cancel failed, and isn't resent: a refusal or a server
                 error as ``RequestRefusedError`` with Robinhood's status and body (a 429 or
                 503 as ``RetryLaterError``), a timeout as ``RequestTimeoutError``.
@@ -166,8 +166,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
-                ``..``; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#``, whitespace or a
+                non-printable character, or is ``.`` or ``..``; nothing is sent.
             RequestFailedError: The cancel failed, and isn't resent: a refusal or a server
                 error as ``RequestRefusedError`` with Robinhood's status and body (a 429 or
                 503 as ``RetryLaterError``), a timeout as ``RequestTimeoutError``.

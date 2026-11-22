@@ -62,8 +62,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
-                ``..``; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#``, whitespace or a
+                non-printable character, or is ``.`` or ``..``; nothing is sent.
             RequestFailedError: The request failed, a 404 for an unknown order included.
                 Its kind, such as ``RequestRefusedError`` for an error status, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -153,8 +153,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
-                ``..``; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#``, whitespace or a
+                non-printable character, or is ``.`` or ``..``; nothing is sent.
             RequestFailedError: The request failed, a 404 for an unknown order included.
                 Its kind, such as ``RequestRefusedError`` for an error status, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.

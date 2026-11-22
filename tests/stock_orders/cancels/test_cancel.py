@@ -30,6 +30,10 @@ REFUSED_VALUES = [
     pytest.param("a/b", id="slash"),
     pytest.param("a?b", id="question-mark"),
     pytest.param("a#b", id="hash"),
+    pytest.param("a\tb", id="tab"),
+    pytest.param("a\nb", id="newline"),
+    pytest.param("a\x00b", id="nul"),
+    pytest.param("a b", id="space"),
     pytest.param(".", id="dot"),
     pytest.param("..", id="dot-dot"),
 ]
