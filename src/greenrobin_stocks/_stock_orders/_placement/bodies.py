@@ -51,7 +51,8 @@ from greenrobin_stocks._stock_orders._placement.increments import (
 
 ORDER_FORM_VERSION: Final = 4
 # The version upstream robin_stocks' ``order_sell_tax_lot`` sends
-# (https://github.com/jmfernandes/robin_stocks/pull/1648); no live order has confirmed it yet.
+# (https://github.com/jmfernandes/robin_stocks/pull/1648). No live order has confirmed it, or
+# the fee fields the tax-lot sell adds, yet: issue #73's live sell does.
 TAX_LOT_ORDER_FORM_VERSION: Final = 7
 MARKET_BUY_COLLAR: Final = "0.05"
 TIMESTAMP_FORMAT: Final = "%Y-%m-%d %H:%M:%S.%f"

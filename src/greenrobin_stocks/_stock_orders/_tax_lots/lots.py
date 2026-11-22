@@ -254,8 +254,7 @@ def lot_fields(sale: TaxLotSale) -> dict[str, JSONValue]:
         A new dict for each call: the custom lot selection, each lot's trimmed id and its
         quantity as the caller wrote it, in the caller's order, the closing position effect,
         and the fee fields upstream robin_stocks' ``order_sell_tax_lot`` sends
-        (https://github.com/jmfernandes/robin_stocks/pull/1648). No live order has confirmed
-        them yet.
+        (https://github.com/jmfernandes/robin_stocks/pull/1648).
     """
     return {
         "tax_lot_selection_type": "custom",
