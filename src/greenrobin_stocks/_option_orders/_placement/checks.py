@@ -305,7 +305,7 @@ def single_leg_order(
     time_in_force = check_choice(args.time_in_force, "time_in_force", TIMES_IN_FORCE)
     if kind == "market" and time_in_force == "gtc":
         msg = (
-            "time_in_force 'gtc' is refused for a market order, which takes 'gfd': "
+            "time_in_force 'gtc' is refused for a market order, which takes 'gfd', 'ioc' or 'opg': "
             'pass time_in_force="gfd"'
         )
         raise ValueError(msg)

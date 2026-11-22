@@ -193,7 +193,7 @@ def test_a_market_order_given_gtc_is_refused_and_sends_nothing(
     client: Client, http: HttpMock, name: str
 ):
     text = (
-        "time_in_force 'gtc' is refused for a market order, which takes 'gfd': "
+        "time_in_force 'gtc' is refused for a market order, which takes 'gfd', 'ioc' or 'opg': "
         'pass time_in_force="gfd"'
     )
 
