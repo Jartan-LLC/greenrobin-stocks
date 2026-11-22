@@ -1,11 +1,10 @@
 """The crypto order history, open-order, details and cancel routines, and the id check.
 
 Each read or cancel is a routine over a client's ``ClientState``, composed with
-``yield from``. :func:`read_orders` is the routine the crypto order export runs with
-``yield from``, beside ``greenrobin_stocks._crypto.reads.read_pairs``, to match each
-order's ``currency_pair_id`` to a pair's ``id``. A history field reads ``None`` whether
-Robinhood left it out or sent ``null``; whether ``fees`` was absent or ``null`` is
-``"fees" in order.raw``.
+``yield from``. :func:`read_orders` reads the whole history; an order's
+``currency_pair_id`` is the ``id`` of a pair ``greenrobin_stocks._crypto.reads.read_pairs``
+returns. A history field reads ``None`` whether Robinhood left it out or sent ``null``;
+whether ``fees`` was absent or ``null`` is ``"fees" in order.raw``.
 
 An order is open when its ``cancel_url`` is set, whatever its ``state``; the URL is only
 read, never requested. No routine reads the crypto account, logs, retries or remembers an
