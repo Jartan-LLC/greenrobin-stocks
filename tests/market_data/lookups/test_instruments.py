@@ -55,7 +55,9 @@ URL_METHODS = ("get_instrument_by_url", "get_name_by_url", "get_symbol_by_url")
 REFUSED_URLS = [
     pytest.param(f"http://api.robinhood.com/instruments/{AAPL_ID}/", id="http"),
     pytest.param(f"https://example.com/instruments/{AAPL_ID}/", id="other-host"),
-    pytest.param(f"https://api.robinhood.com@example.com/instruments/{AAPL_ID}/", id="userinfo"),
+    pytest.param(
+        f"https://api.robinhood.com@example.com/instruments/{AAPL_ID}/", id="host-confusion"
+    ),
     pytest.param(f"{API}/quotes/{AAPL_ID}/", id="not-an-instrument"),
     pytest.param(f"{AAPL_URL}?symbol=AAPL", id="query"),
     pytest.param(42, id="not-a-str"),
