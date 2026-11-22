@@ -1,4 +1,4 @@
-"""Every read case of the ten 4.0.0 case modules, on one generic 200 answer with planted values.
+"""Every read case of the case modules imported here, on one generic 200 answer with planted values.
 
 Loaded with ``-p`` too, so its hooks run in the child. Its ``pytest_configure`` sets the run's
 client source to a ``RecordingClient`` whose every request the generic handler answers with
