@@ -155,9 +155,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   against Robinhood: `stream_quotes(input_symbols)` subscribes to quote updates for a set of
   stock symbols and returns a `QuoteStream` on `Client`, or an `AsyncQuoteStream` on
   `AsyncClient`, which gives each update as a `StockQuoteUpdate`, with exact `Decimal`
-  prices, as it arrives, until `close()` or the end of a `with` block. An empty set raises
-  `ValueError` before anything is sent, and an unknown symbol `UnknownQuoteSymbolsError` before
-  the stream is opened.
+  prices, as it arrives, until `close()` (`aclose()` on `AsyncQuoteStream`) or the end of a
+  `with` (`async with`) block. An empty set raises `ValueError` before anything is sent, and an
+  unknown symbol `UnknownQuoteSymbolsError` before the stream is opened.
   The stream raises `QuoteStreamEndedError` when the stream ends without the caller stopping
   it, and `QuoteStreamTimeoutError` after 150 seconds of silence; it never reconnects, so
   subscribe again after either.
