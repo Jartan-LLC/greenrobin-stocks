@@ -99,9 +99,8 @@ def history_bars(answer: object, symbol: str) -> list[OptionHistoricalBar]:
         raise IncompleteResponseError("data_points", subject=symbol)
     bars = list(series.data_points)
     for bar in bars:
-        # A bar's .raw stays the data point as received, so the symbol is set past the
-        # model's freeze. Ceiling: one declared field of one model; once the model base can
-        # supply a field from outside the payload, this moves to it.
+        # Set past the model's freeze, for the reason and to the ceiling stated where
+        # _crypto/reads.py sets a crypto bar's symbol.
         object.__setattr__(bar, "symbol", symbol)
     return bars
 

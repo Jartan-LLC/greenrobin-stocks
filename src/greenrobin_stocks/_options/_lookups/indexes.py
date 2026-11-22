@@ -102,9 +102,9 @@ def index_chain_ids(state: ClientState, symbol: str) -> Routine[list[str]]:
     results = yield from paginate(state, INDEXES, params={"symbol": asked})
     if not results:
         raise UnknownSymbolError(asked)
-    item = results[0]
     if len(results) > 1:
         raise _unexpected(INDEXES, results, "more than one index record")
+    item = results[0]
     if not isinstance(item, Mapping):
         raise _unexpected(INDEXES, results, "a result isn't an object")
     record = build(IndexRecord, item)

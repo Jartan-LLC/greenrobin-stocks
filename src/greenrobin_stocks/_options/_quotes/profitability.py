@@ -6,17 +6,16 @@ one raises ``TypeError`` as Python would, and the bounds go through the numeric-
 rule, since a ``float`` can't be compared exactly.
 """
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import cast
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import UnknownSymbol, normalize_symbols
 from greenrobin_stocks._models.numeric_input import check_number
 from greenrobin_stocks._options._lookups import check_filters
 from greenrobin_stocks._options._quotes.finders import find_quoted
-from greenrobin_stocks._options._quotes.models import QuotedOption
+from greenrobin_stocks._options._quotes.models import OptionQuote, QuotedOption
 
 _KEYWORDS = (
     "expiration_date",
@@ -26,7 +25,11 @@ _KEYWORDS = (
     "profit_floor",
     "profit_ceiling",
 )
-_PROFIT_FIELDS = ("chance_of_profit_short", "chance_of_profit_long")
+# Each ``type_profit`` value and the quote field it reads.
+_CHANCES: dict[str, Callable[[OptionQuote], Decimal | None]] = {
+    "chance_of_profit_short": lambda quote: quote.chance_of_profit_short,
+    "chance_of_profit_long": lambda quote: quote.chance_of_profit_long,
+}
 
 
 @dataclass(frozen=True)
@@ -34,18 +37,19 @@ class ProfitRule:
     """Which chance of profit a result is kept by, and its inclusive range.
 
     Attributes:
-        field: ``"chance_of_profit_short"`` or ``"chance_of_profit_long"``.
+        chance: Reads the chance compared from a quote, ``chance_of_profit_short`` or
+            ``chance_of_profit_long``.
         floor: The lowest chance kept.
         ceiling: The highest chance kept.
     """
 
-    field: str
+    chance: Callable[[OptionQuote], Decimal | None]
     floor: Decimal
     ceiling: Decimal
 
     def keeps(self, result: QuotedOption) -> bool:
         """Say whether ``result``'s chance lies in the range; an absent one never does."""
-        value = cast("Decimal | None", getattr(result.quote, self.field))
+        value = self.chance(result.quote)
         return value is not None and self.floor <= value <= self.ceiling
 
 
@@ -65,7 +69,7 @@ def check_profitability(options: Mapping[str, object]) -> ProfitRule:
             and ``None`` included.
     """
     field = options.get("type_profit", "chance_of_profit_short")
-    if field not in _PROFIT_FIELDS:
+    if not isinstance(field, str) or field not in _CHANCES:
         msg = "type_profit must be 'chance_of_profit_short' or 'chance_of_profit_long'"
         raise ValueError(msg)
     floor = check_number(options.get("profit_floor", 0), "profit_floor")
@@ -74,7 +78,7 @@ def check_profitability(options: Mapping[str, object]) -> ProfitRule:
     if floor > ceiling:
         msg = f"profit_floor must not be above profit_ceiling, got {floor} and {ceiling}"
         raise ValueError(msg)
-    return ProfitRule(cast("str", field), floor, ceiling)
+    return ProfitRule(_CHANCES[field], floor, ceiling)
 
 
 def options_by_profitability(
