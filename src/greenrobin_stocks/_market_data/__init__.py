@@ -16,7 +16,7 @@ the package root read the same way in each slot:
 
 The slot is composed from three sub-packages, each with its own mixins and ``__all__``:
 ``_lookups`` (instrument and quote lookups and the shared vocabulary), ``_company``
-(company data) and ``_markets`` (markets). This module is the only place the three are
+(company data) and ``_markets`` (markets, no methods yet). This module is the only place the three are
 composed: the mixins derive from the three sub-packages' in that order, and ``__all__``
 merges theirs in the same order. At import, ``check_members`` fails on a member that two
 sub-packages define, or that one defines beside the core base, and ``check_exports`` on a
@@ -25,9 +25,9 @@ class that two of them export.
 The shared lookup vocabulary and operations are re-imported here from ``_lookups``, and
 ``fundamentals_for_refs`` from ``_company``. Other slots import them from here rather than
 from a sub-package, and the market-data tests import them from here too; some, such as
-``read_by_symbols`` and ``assemble``, only the tests import. ``_company`` and ``_markets``
-import the shared names from ``greenrobin_stocks._market_data._lookups`` instead, never
-from this module, since this module imports them.
+``read_by_symbols`` and ``assemble``, only the tests import. A sub-package imports the
+shared names from ``greenrobin_stocks._market_data._lookups`` instead, never from this
+module, since this module imports them.
 
 ``IncompleteResponseError`` is re-imported here and in ``_lookups``, for the code that
 imports it from this slot; ``greenrobin_stocks._request`` defines and exports it, and new

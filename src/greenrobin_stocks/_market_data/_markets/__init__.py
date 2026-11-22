@@ -1,7 +1,4 @@
-"""Markets: markets, their hours and the movers.
-
-It imports the shared lookup names as the slot root's docstring says.
-"""
+"""Markets: market data that isn't about one stock, such as market hours. No methods yet."""
 
 from greenrobin_stocks._core import AsyncCore, SyncCore
 
@@ -9,8 +6,8 @@ __all__: list[str] = []
 
 
 class SyncMethods(SyncCore):
-    """The market methods on ``Client``."""
+    """The market methods on ``Client``; none yet."""
 
 
 class AsyncMethods(AsyncCore):
-    """The market methods on ``AsyncClient``, as coroutines."""
+    """The market methods on ``AsyncClient``, as coroutines; none yet."""
