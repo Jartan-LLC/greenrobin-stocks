@@ -122,8 +122,8 @@ class SyncMethods(SyncCore):
                 account listing first, and refuses an IRA, an account whose type Robinhood
                 didn't send and a number the listing doesn't hold before the transfer is
                 sent; the number then goes into the request as ``account_id``, the field
-                Robinhood's transfer records name the account by. No live transfer has yet
-                shown that Robinhood reads that field when a transfer is made.
+                Robinhood's transfer records name the account by. No live withdrawal has yet
+                shown that Robinhood reads that field when a withdrawal is made.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -302,8 +302,8 @@ class AsyncMethods(AsyncCore):
                 account listing first, and refuses an IRA, an account whose type Robinhood
                 didn't send and a number the listing doesn't hold before the transfer is
                 sent; the number then goes into the request as ``account_id``, the field
-                Robinhood's transfer records name the account by. No live transfer has yet
-                shown that Robinhood reads that field when a transfer is made.
+                Robinhood's transfer records name the account by. No live withdrawal has yet
+                shown that Robinhood reads that field when a withdrawal is made.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
