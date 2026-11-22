@@ -47,7 +47,10 @@ How: TypeAlias = Literal["robinhood", "lost", "session", "refused", "unreadable"
 _PHRASES: dict[How, str] = {
     "robinhood": "Robinhood ended it",
     "lost": "the connection was lost",
-    "session": "the session ended the stream; a new subscription renews the session first",
+    "session": (
+        "the session ended the stream;"
+        " a new subscription renews the session if Robinhood refuses it"
+    ),
     "refused": "Robinhood refused a message",
     "unreadable": "Robinhood sent a message the library can't read",
 }

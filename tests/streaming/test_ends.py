@@ -206,7 +206,7 @@ def test_an_unauthorized_after_the_call_raises_ended_by_the_session(subscriber: 
     assert error.how == "session"
     assert str(error) == (
         "the quote stream ended: the session ended the stream;"
-        " a new subscription renews the session first"
+        " a new subscription renews the session if Robinhood refuses it"
     )
     assert_closed_and_never_reopened(subscriber)
 
