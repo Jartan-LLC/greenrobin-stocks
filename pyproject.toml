@@ -30,7 +30,7 @@ classifiers = [
 ]
 # No upper bounds: a cap in a library constrains its users' resolvers.
 dependencies = [
-    "httpx2[ws]>=2.16.2", # HTTP client; ws: it opens a WebSocket (the #85 quote stream) only with it
+    "httpx2[ws]>=2.16.2", # the HTTP client; its ws extra provides the WebSocket the quote stream (#85) opens
 ]
 
 [project.urls]

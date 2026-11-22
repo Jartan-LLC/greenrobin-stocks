@@ -19,8 +19,8 @@ the new pair. Run it alone::
     make test-integration ARGS='tests/integration/test_live.py::test_refresh'
 
 ``test_quiet_stream`` subscribes to quotes again and again, each time sending nothing for a
-longer pause, and reports which pauses the stream lasted through. It takes about 14 minutes;
-``final_gate_run_sheet.md``'s quiet-stream section gives its lines. Run it alone, or leave it
+longer pause, and reports which pauses the stream lasted through. Its pauses and reads stay
+within ``PROBE_BOUND_SECONDS`` (``cases/streaming.py``); ``final_gate_run_sheet.md``'s quiet-stream section gives its lines. Run it alone, or leave it
 out of a run::
 
     make test-integration ARGS='tests/integration/test_live.py::test_quiet_stream'

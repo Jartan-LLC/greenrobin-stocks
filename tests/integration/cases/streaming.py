@@ -47,8 +47,9 @@ class NoQuoteUpdateError(Exception):
 # Builds the timer that closes the stream; the in-process test replaces it.
 timer_factory: Callable[[float, Callable[[], None]], _Timer] = threading.Timer
 
-# The probe's pauses, from below the 60-second keepalive timeout the client's SETUP asks
-# for to past the 150-second silent-stream bound.
+# The probe's pauses, from below the keepalive timeout the client's SETUP asks for
+# (``_streaming.protocol.KEEPALIVE_TIMEOUT``) to past the silent-stream bound
+# (``_streaming.protocol.SILENT_SECONDS``).
 PROBE_PAUSES: Final = (45, 75, 105, 135, 165, 195)
 PROBE_READ_SECONDS: Final = 15
 PROBE_BOUND_SECONDS: Final = 15 * 60
