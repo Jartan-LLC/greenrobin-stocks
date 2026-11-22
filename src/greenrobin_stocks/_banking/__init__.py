@@ -14,12 +14,12 @@ package only. It fills the five names every slot has, which the composition
 
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 
-The slot is composed from three sub-packages, each with its own mixins, ``__all__`` and
+The slot is composed from sub-packages, each with its own mixins, ``__all__`` and
 ``CLIENT_DOC``, around the shared records of ``_bank_records``: ``_transfers`` (deposits,
 withdrawals and unlinking), ``_bank_reads`` (bank accounts and transfer history) and
 ``_activity`` (activity reads). This module is their only composition: the mixins derive
-from the three sub-packages' in that order, ``__all__`` merges ``_bank_records``' and
-theirs in the same order, and ``CLIENT_DOC`` joins their non-empty sections. At import, a
+from the sub-packages' in that order, ``__all__`` merges ``_bank_records``' and theirs in
+the same order, and ``CLIENT_DOC`` joins their non-empty sections. At import, a
 member two sub-packages define, or one defines beside the core base, and a class two parts
 export, fail naming it.
 
