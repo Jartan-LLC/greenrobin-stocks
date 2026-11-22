@@ -1,7 +1,7 @@
 """The package root: its exports, and the 3.4.16 names that now raise ``RemovedNameError``.
 
 The removed names are read from ``REMOVED_NAMES`` in ``_core``, the one list of them; no test
-here holds a second copy. No test imports an interim module.
+here holds a second copy.
 """
 
 import importlib.metadata
@@ -152,7 +152,7 @@ def test_the_export_check_refuses_an_unbound_name():
         check_exports([("sample", {}, ["Missing"])])
 
 
-# The root loads no interim module and exposes no interim session or flag
+# The root loads only private modules and exposes no 3.4.16 session or flag
 
 ROOT_PROBE = """
 import json, sys
@@ -165,7 +165,7 @@ print(json.dumps({
 """
 
 
-def test_importing_the_root_loads_only_private_modules_and_no_interim_state():
+def test_importing_the_root_loads_only_private_modules_and_no_session_state():
     result = subprocess.run(  # noqa: S603 -- runs this interpreter on a fixed script
         [sys.executable, "-c", ROOT_PROBE], capture_output=True, text=True, check=True
     )

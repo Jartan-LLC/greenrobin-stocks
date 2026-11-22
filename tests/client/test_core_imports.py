@@ -92,14 +92,14 @@ def test_the_composition_imports_only_core_and_the_slots():
     ] == []
 
 
-def test_the_slot_rule_refuses_interim_modules_and_the_composition():
+def test_the_slot_rule_refuses_public_modules_and_the_composition():
     assert is_slot("greenrobin_stocks._ipo")
     assert not is_slot("greenrobin_stocks.request")
     assert not is_slot("greenrobin_stocks.globals")
     assert not is_slot("greenrobin_stocks._clients")
 
 
-def test_the_walk_sees_an_interim_import(tmp_path: Path):
+def test_the_walk_sees_a_public_module_import(tmp_path: Path):
     source = tmp_path / "sample.py"
     source.write_text(
         "from greenrobin_stocks import globals\ndef f():\n    import greenrobin_stocks.request\n",

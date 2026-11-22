@@ -2,7 +2,7 @@
 
 The constructors take the settings ``SessionConstructArgs`` lists and pass each, by
 keyword, to ``_sessions.construct``, which a recorder replaces here; the hook's behaviour is
-the sessions package's. No test sends a request or imports an interim module.
+the sessions package's. No test sends a request.
 """
 
 import asyncio

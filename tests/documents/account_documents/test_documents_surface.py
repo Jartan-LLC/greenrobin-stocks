@@ -210,7 +210,7 @@ def is_allowed(module: str) -> bool:
     )
 
 
-def test_the_slot_imports_no_interim_module():
+def test_the_slot_imports_only_the_stdlib_and_the_allowed_packages():
     # The account documents' files only: the watchlists and the export prove their own imports.
     sources = [PACKAGE / "__init__.py", *sorted((PACKAGE / "_account_documents").rglob("*.py"))]
     assert len(sources) == len(set(sources)) > 4

@@ -154,7 +154,7 @@ def test_the_classes_are_exported_from_the_package_in_order_after_the_selection(
         assert getattr(greenrobin_stocks, name) is getattr(_records, name), name
 
 
-# Imports: never the root, the clients, the slot root, a sibling but _selection, or interim code
+# Imports: never the root, the clients, the slot root, a sibling but _selection, or a public module
 
 
 def records_modules() -> list[Path]:

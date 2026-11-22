@@ -281,7 +281,7 @@ def test_the_builder_sends_through_its_handler_in_a_child_process():
     assert json.loads(done.stdout) == [reply, reply]
 
 
-# The harness imports no interim module
+# The harness imports nothing outside the clients
 
 
 def _imports_outside_the_clients(source: str) -> list[str]:
@@ -311,7 +311,7 @@ def _imports_outside_the_clients(source: str) -> list[str]:
     return found
 
 
-def test_the_harness_imports_no_interim_module():
+def test_the_harness_imports_nothing_outside_the_clients():
     source = (ROOT / "tests" / "harness.py").read_text()
 
     assert _imports_outside_the_clients(source) == []
@@ -325,7 +325,7 @@ def test_the_harness_imports_no_interim_module():
         ("import greenrobin_stocks.crypto", "greenrobin_stocks.crypto"),
     ],
 )
-def test_the_import_check_names_an_interim_import(line: str, named: str):
+def test_the_import_check_names_an_import_outside_the_clients(line: str, named: str):
     assert _imports_outside_the_clients(line) == [named]
 
 

@@ -452,7 +452,7 @@ def _source_tree(module: ModuleType) -> ast.Module:
 
 
 @pytest.mark.parametrize("module", [checks, increments], ids=["checks", "increments"])
-def test_neither_module_rounds_with_round_price_or_imports_interim_code(
+def test_neither_module_rounds_with_round_price_or_imports_3_4_16_orders(
     module: ModuleType,
 ) -> None:
     imported: set[str] = set()

@@ -90,7 +90,7 @@ def test_the_slot_re_imports_nothing_from_the_sub_package(name: str):
 
 
 @pytest.mark.parametrize("path", POSITIONS_MODULES, ids=lambda p: p.name)
-def test_no_module_imports_interim_code_logging_or_a_wrong_path(path: Path):
+def test_no_module_imports_the_clients_the_root_a_public_module_logging_or_a_wrong_path(path: Path):
     names = list(imported(path))
 
     assert [name for name in names if is_slot_import_forbidden(name)] == []

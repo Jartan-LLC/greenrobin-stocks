@@ -284,7 +284,7 @@ def test_a_session_cleared_during_the_first_renew_raises_full_login_with_no_seco
 FORBIDDEN_CALLS = {"request", "locked", "lock", "load", "save", "open"}
 
 
-def test_refresh_py_calls_no_request_lock_or_file_routine_and_imports_no_interim_module() -> None:
+def test_refresh_calls_no_request_lock_or_file_routine_and_imports_only_core_and_sessions() -> None:
     tree = ast.parse(Path(refresh_module.__file__).read_text(encoding="utf-8"))
     called = {
         node.func.id if isinstance(node.func, ast.Name) else node.func.attr
