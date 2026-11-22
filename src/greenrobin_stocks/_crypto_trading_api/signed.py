@@ -184,8 +184,9 @@ def signed_pages(
 
     Each page's request is signed over its own path and query; a ``next`` link is followed
     only to the official host on its default port, with no userinfo, and any other is
-    refused before another request is sent. The keys are read once, before anything is
-    sent.
+    refused before another request is sent. A ``next`` link that repeats a page isn't
+    caught, as ``paginate`` says, so the read keeps sending signed GETs. The keys are read
+    once, before anything is sent.
 
     Args:
         state: The client's state.

@@ -3,7 +3,8 @@
 Every read sends only signed GETs to the v1 endpoints, through ``signed_request`` and
 ``signed_pages``; none falls back to the app's private crypto
 endpoints or the session's request path. A paginated read follows every ``next`` link and
-returns every page's results, or raises. Several symbols go in the path's query, the
+returns every page's results, or raises; a ``next`` link that repeats a page isn't caught
+(``signed_pages``). Several symbols go in the path's query, the
 ``symbol`` key repeated once per symbol, and come back matched by their ``symbol`` field,
 in the order asked, an unknown one marked ``UnknownSymbol`` in its place. An answer of
 another shape than the read asked for raises ``UnexpectedResponseError`` with no status; a
