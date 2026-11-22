@@ -1,8 +1,8 @@
 """Cancels on both clients: one body-less POST per order, sent once, raising on failure.
 
 Every POST goes to the cancel URL built from the order's id. Cancel-all reads the whole
-history and tries every open order it read, in order; if a cancel failed, it raises
-``CancelAllError`` after the last one.
+history and tries every open order it can name, in order; if a cancel failed, or an open
+order has no id or can't be read, it raises ``CancelAllError`` after the last one.
 """
 
 from typing import Any
@@ -13,13 +13,11 @@ import pytest
 from greenrobin_stocks import (
     CancelAllError,
     Client,
-    IncompleteResponseError,
     OptionOrder,
     RequestFailedError,
     RequestRefusedError,
     RequestTimeoutError,
     UnexpectedResponseError,
-    UnreadableFieldError,
 )
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._option_orders._history import cancels
@@ -36,7 +34,6 @@ from tests.option_orders.history.fixtures import (
     REFUSAL,
     REFUSED_IDS,
     UNREADABLE,
-    UNREADABLE_PATHS,
     all_orders,
     bodies,
     cancel_request,
@@ -439,6 +436,19 @@ def test_an_error_that_stops_the_run_notes_how_many_orders_had_each_outcome(
     assert raised.value.__notes__ == [STOPPED_NOTE.format(1, 1, 2)]
 
 
+def test_the_note_of_an_error_that_stops_the_run_gives_the_uncancelled_count(
+    client: Client, http: HttpMock
+):
+    first, second = open_order(0), open_order(2)
+    register_open_orders(http, first, open_order_without_id(3), second)
+    http.post(f"{OPTION_ORDERS_URL}{first['id']}/cancel/", body=UnmappedError("synthetic"))
+
+    with pytest.raises(UnmappedError) as raised:
+        client.cancel_all_option_orders()
+
+    assert raised.value.__notes__ == [f"{STOPPED_NOTE.format(0, 0, 1)} {ONE_UNCANCELLED}."]
+
+
 def test_an_error_on_the_first_cancel_notes_none_cancelled(client: Client, http: HttpMock):
     first, second = open_order(0), open_order(2)
     register_open_orders(http, first, second)
@@ -522,18 +532,43 @@ def test_cancel_all_raises_with_no_post_when_the_read_fails(client: Client, http
     assert requests(http) == [WHOLE_READ]
 
 
-def test_cancel_all_raises_before_any_post_when_an_open_order_has_no_id(
+# An open order cancel-all can't name is counted, and the others are still cancelled
+
+
+ONE_UNCANCELLED = (
+    "1 open order with an id or record that can't be read wasn't cancelled:"
+    " cancel it in the Robinhood app"
+)
+
+
+def assert_counted_after_the_cancels(error: CancelAllError, cancelled: list[str]) -> None:
+    """``error`` reports one open order left uncancelled and no failed cancel."""
+    assert (error.cancelled_ids, error.failed_ids, error.uncancelled) == (tuple(cancelled), (), 1)
+    assert (error.method, error.url, error.status, error.body) == (
+        "GET",
+        OPTION_ORDERS_URL,
+        None,
+        None,
+    )
+    assert str(error) == f"Cancel-all failed: GET {OPTION_ORDERS_URL}: {ONE_UNCANCELLED}"
+    assert type(error.__cause__) is UnexpectedResponseError
+    for order_id in cancelled:
+        assert order_id not in str(error)
+
+
+def test_an_open_order_with_no_id_is_counted_after_the_others_are_cancelled(
     client: Client, http: HttpMock
 ):
-    first = open_order(0)
-    register_open_orders(http, first, open_order_without_id(2), open_order(4))
-    http.post(f"{OPTION_ORDERS_URL}{first['id']}/cancel/", json={})
+    first, third = open_order(0), open_order(4)
+    register_open_orders(http, first, open_order_without_id(2), third)
+    for order in (first, third):
+        http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
 
-    with pytest.raises(IncompleteResponseError) as raised:
+    with pytest.raises(CancelAllError) as raised:
         client.cancel_all_option_orders()
 
-    assert raised.value.field == "id"
-    assert requests(http) == [WHOLE_READ]
+    assert_counted_after_the_cancels(raised.value, [first["id"], third["id"]])
+    assert requests(http) == [WHOLE_READ, cancel_request(first["id"]), cancel_request(third["id"])]
 
 
 # Only the open orders are built: a closed record the model can't read stops nothing
@@ -557,7 +592,8 @@ def unreadable_open_item(kind: str) -> Any:
     """An open order the model can't read the way ``kind`` names, or an item that isn't one.
 
     ``"not-an-object"`` is a list item that isn't a JSON object, and ``"cancel-url"`` an order
-    whose ``cancel_url`` is a list: neither can be shown closed.
+    whose ``cancel_url`` is a list: neither can be shown closed. ``"id"`` is an order whose id
+    can't name an order.
     """
     if kind == "not-an-object":
         return "synthetic"
@@ -565,29 +601,67 @@ def unreadable_open_item(kind: str) -> Any:
         order = open_order(4)
         order["cancel_url"] = ["synthetic"]
         return order
+    if kind == "id":
+        order = open_order(4)
+        order["id"] = "../synthetic"
+        return order
     return malformed(open_order(4), kind)
 
 
-UNREADABLE_OPEN = [
-    *(pytest.param(kind, UNREADABLE_PATHS[kind], id=kind) for kind in UNREADABLE),
-    pytest.param("not-an-object", "OptionOrder: expected a JSON object", id="not-an-object"),
-    pytest.param("cancel-url", "OptionOrder.cancel_url:", id="cancel-url"),
-]
+UNREADABLE_OPEN = [*UNREADABLE, "not-an-object", "cancel-url", "id"]
 
 
-@pytest.mark.parametrize(("kind", "path"), UNREADABLE_OPEN)
-def test_an_unreadable_open_order_on_a_later_page_raises_with_nothing_cancelled(
-    client: Client, http: HttpMock, kind: str, path: str
+@pytest.mark.parametrize("kind", UNREADABLE_OPEN)
+def test_an_unreadable_open_order_on_a_later_page_is_counted_after_the_others_are_cancelled(
+    client: Client, http: HttpMock, kind: str
 ):
-    first = open_order(0)
+    first, last = open_order(0), open_order(2)
     http.get(OPTION_ORDERS_URL, query={}, json=page(first, link=PAGE_2_URL))
     http.get(
-        OPTION_ORDERS_URL, query={"cursor": "synthetic-2"}, json=page(unreadable_open_item(kind))
+        OPTION_ORDERS_URL,
+        query={"cursor": "synthetic-2"},
+        json=page(unreadable_open_item(kind), last),
     )
-    http.post(f"{OPTION_ORDERS_URL}{first['id']}/cancel/", json={})
+    for order in (first, last):
+        http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
 
-    with pytest.raises(UnreadableFieldError) as raised:
+    with pytest.raises(CancelAllError) as raised:
         client.cancel_all_option_orders()
 
-    assert str(raised.value).startswith(path)
-    assert requests(http) == [WHOLE_READ, ("GET", OPTION_ORDERS_URL, {"cursor": "synthetic-2"})]
+    assert_counted_after_the_cancels(raised.value, [first["id"], last["id"]])
+    assert requests(http) == [
+        WHOLE_READ,
+        ("GET", OPTION_ORDERS_URL, {"cursor": "synthetic-2"}),
+        cancel_request(first["id"]),
+        cancel_request(last["id"]),
+    ]
+
+
+def test_the_uncancelled_count_joins_the_failed_cancels(client: Client, http: HttpMock):
+    first, second = open_order(0), open_order(2)
+    register_open_orders(
+        http, first, open_order_without_id(3), second, unreadable_open_item("decimal")
+    )
+    http.post(f"{OPTION_ORDERS_URL}{first['id']}/cancel/", status=400, json=REFUSAL)
+    http.post(f"{OPTION_ORDERS_URL}{second['id']}/cancel/", json={})
+
+    with pytest.raises(CancelAllError) as raised:
+        client.cancel_all_option_orders()
+
+    error = raised.value
+    assert (error.cancelled_ids, error.failed_ids, error.uncancelled) == (
+        (second["id"],),
+        (first["id"],),
+        2,
+    )
+    assert (error.method, error.url, error.status) == ("POST", REDACTED_CANCEL_URL, 400)
+    assert type(error.__cause__) is RequestRefusedError
+    assert str(error).endswith(
+        "1 of 2 cancels failed, the first with RequestRefusedError; 2 open orders with an id"
+        " or record that can't be read weren't cancelled: cancel them in the Robinhood app"
+    )
+    assert requests(http) == [
+        WHOLE_READ,
+        cancel_request(first["id"]),
+        cancel_request(second["id"]),
+    ]

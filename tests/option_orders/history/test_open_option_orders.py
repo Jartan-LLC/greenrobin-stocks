@@ -207,6 +207,49 @@ def test_an_open_order_outside_the_account_given_refuses_the_run_before_any_canc
     assert requests(http) == [("GET", OPTION_ORDERS_URL, query)]
 
 
+def uncancellable(kind: str) -> Any:
+    """An open order of the account given that cancel-all counts instead of cancelling."""
+    if kind == "no-id":
+        order = of_account(open_order(4), ACCOUNT_1)
+        del order["id"]
+        return order
+    return malformed(of_account(open_order(4), ACCOUNT_1), "decimal")
+
+
+@pytest.mark.parametrize("kind", ["no-id", "unreadable"])
+def test_an_order_outside_the_account_still_refuses_the_run_beside_an_uncancellable_one(
+    client: Client, http: HttpMock, kind: str
+):
+    query = {"account_numbers": ACCOUNT_1}
+    own = of_account(open_order(0), ACCOUNT_1)
+    other = of_account(open_order(2), ACCOUNT_2)
+    http.get(OPTION_ORDERS_URL, query=query, json=page(own, uncancellable(kind), other))
+    for order in (own, other):
+        http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.cancel_all_option_orders(account_number=ACCOUNT_1)
+
+    assert raised.value.body == other
+    assert requests(http) == [("GET", OPTION_ORDERS_URL, query)]
+
+
+def test_an_order_with_no_id_outside_the_account_refuses_the_run(client: Client, http: HttpMock):
+    # An order that can't be cancelled by id still shows that Robinhood ignored the filter.
+    query = {"account_numbers": ACCOUNT_1}
+    own = of_account(open_order(0), ACCOUNT_1)
+    other = of_account(open_order(2), ACCOUNT_2)
+    del other["id"]
+    http.get(OPTION_ORDERS_URL, query=query, json=page(own, other))
+    http.post(f"{OPTION_ORDERS_URL}{own['id']}/cancel/", json={})
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.cancel_all_option_orders(account_number=ACCOUNT_1)
+
+    assert raised.value.body == other
+    assert requests(http) == [("GET", OPTION_ORDERS_URL, query)]
+
+
 @pytest.mark.parametrize("account", ELSEWHERE)
 def test_a_closed_order_outside_the_account_given_leaves_the_run_alone(
     client: Client, http: HttpMock, account: str | None

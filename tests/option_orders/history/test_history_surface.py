@@ -287,8 +287,10 @@ def test_the_cancel_docstrings_state_what_they_return_and_where_they_stop():
     assert "Only a ``RequestFailedError`` counts as a failed cancel" in every
     assert "counts the orders cancelled, failed and not attempted, naming no id" in every
     assert "an order in another account, or naming none, cancels nothing" in every
-    for raised in ("IncompleteResponseError", "CancelAllError"):
-        assert f"{raised}:" in every
+    assert "cancel those orders in the Robinhood app" in every
+    assert "CancelAllError:" in every
+    for not_raised in ("IncompleteResponseError:", "UnreadableFieldError:"):
+        assert not_raised not in every
 
 
 # No records of the slot's own, and no leak of an account number or an order id
