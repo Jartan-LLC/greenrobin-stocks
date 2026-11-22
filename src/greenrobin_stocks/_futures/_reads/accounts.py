@@ -17,7 +17,8 @@ ACCOUNTS_URL = f"{CERES_URL}accounts/"
 def product_account(entries: Iterable[JSONValue], *, account_type: str) -> JSONValue:
     """Return the login's account of a product: the first entry of ``account_type``.
 
-    The first entry of the type, in Robinhood's order, is the login's.
+    The first entry of the type, in Robinhood's order, is taken: whether a login can hold more
+    than one account of a product is not known.
 
     Args:
         entries: Every page's entries of the accounts list.
