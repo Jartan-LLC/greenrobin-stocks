@@ -40,8 +40,8 @@ class UnusableCryptoDataError(GreenrobinStocksError):
     increment that is absent, zero or negative, or too long to write (more than 100 digits
     before or after the decimal point, trailing zeros dropped), or when the quote price a
     market order uses (the ask for a buy, the bid for a sell) is absent, zero or negative,
-    or is a bid that rounds down to zero at the pair's price increment. A pair's increment
-    is checked after the pairs read, before any quote read.
+    or too long to write, or is a bid that rounds down to zero at the pair's price
+    increment. A pair's increment is checked after the pairs read, before any quote read.
 
     The message names the symbol, the field, the reason and, once known, the pair's id; that
     id is the only value Robinhood sent it holds, never a price, quantity or reply body. It
@@ -56,7 +56,7 @@ class UnusableCryptoDataError(GreenrobinStocksError):
         field: The model and field that can't be used, such as
             ``"CurrencyPair.min_order_price_increment"`` or ``"CryptoQuote.bid_price"``.
         reason: Why: ``"is absent"`` for an id, ``"is absent, zero or negative"``,
-            ``"is too long to write"`` for an increment, or
+            ``"is too long to write"`` for an increment or a quote price, or
             ``"rounds down to zero at the pair's price increment"``.
     """
 

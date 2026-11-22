@@ -199,10 +199,10 @@ def _usable_increment(value: Decimal | None, field: str, symbol: str, pair_id: s
     )
 
 
-def _writable(increment: Decimal) -> bool:
+def _writable(value: Decimal) -> bool:
     # In its shortest form, the form a message or a computed value is written in.
     try:
-        plain_decimal(shortest(increment))
+        plain_decimal(shortest(value))
     except ValueError:
         return False
     return True
@@ -233,14 +233,16 @@ def quote_price(quote: CryptoQuote, *, side: Side, symbol: str, pair_id: str) ->
     """Return the quote price a market order uses: the ask for a buy, the bid for a sell.
 
     Raises:
-        UnusableCryptoDataError: That price is absent, zero or negative.
+        UnusableCryptoDataError: That price is absent, zero or negative, or too long to write.
     """
     if side == "buy":
         price, field = quote.ask_price, "CryptoQuote.ask_price"
     else:
         price, field = quote.bid_price, "CryptoQuote.bid_price"
     if price is None or price <= 0:
-        raise UnusableCryptoDataError(
-            symbol=symbol, pair_id=pair_id, field=field, reason=ABSENT_OR_NOT_POSITIVE
-        )
-    return price
+        reason = ABSENT_OR_NOT_POSITIVE
+    elif not _writable(price):
+        reason = TOO_LONG_TO_WRITE
+    else:
+        return price
+    raise UnusableCryptoDataError(symbol=symbol, pair_id=pair_id, field=field, reason=reason)

@@ -472,7 +472,7 @@ def test_a_market_buy_reads_the_ask_and_a_sell_the_bid(client: Client, http: Htt
     assert (buy["price"], sell["price"]) == ("0.07", "0.03")
 
 
-# A quote price that is absent, zero or negative sends no order
+# A quote price that is absent, zero, negative or too long to write sends no order
 
 
 @pytest.mark.parametrize(
@@ -513,6 +513,47 @@ def test_an_unusable_quote_sends_no_order(
     assert (error.pair_id, error.field) == (DOGE_PAIR_ID, f"CryptoQuote.{field}")
     assert isinstance(error, GreenrobinStocksError)
     assert not isinstance(error, (ValueError, ZeroDivisionError))
+    assert sent_requests(http) == QUOTED
+
+
+@pytest.mark.parametrize("value", ["1E+100", TOO_MANY_PLACES], ids=["whole-part", "places"])
+@pytest.mark.parametrize(
+    ("call", "field"),
+    [
+        pytest.param(
+            on_client(lambda c: c.order_buy_crypto_by_quantity("DOGE", "10")), "ask_price", id="buy"
+        ),
+        pytest.param(
+            on_client(lambda c: c.order_buy_crypto_by_price("DOGE", "1")),
+            "ask_price",
+            id="buy-by-price",
+        ),
+        pytest.param(
+            on_client(lambda c: c.order_sell_crypto_by_quantity("DOGE", "10")),
+            "bid_price",
+            id="sell",
+        ),
+        pytest.param(
+            on_client(lambda c: c.order_sell_crypto_by_price("DOGE", "1")),
+            "bid_price",
+            id="sell-by-price",
+        ),
+    ],
+)
+def test_a_quote_price_too_long_to_write_is_unusable_data(
+    client: Client, http: HttpMock, call: Callable[[Client], object], field: str, value: str
+):
+    register_order_reads(http, quote=order_quote(**{field: value}))
+
+    with pytest.raises(UnusableCryptoDataError) as caught:
+        call(client)
+
+    error = caught.value
+    assert (error.pair_id, error.field, error.reason) == (
+        DOGE_PAIR_ID,
+        f"CryptoQuote.{field}",
+        TOO_LONG_TO_WRITE,
+    )
     assert sent_requests(http) == QUOTED
 
 
