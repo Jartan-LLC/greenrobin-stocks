@@ -251,12 +251,15 @@ RetryLaterError.__doc__ = (RetryLaterError.__doc__ or "").format(
 class CancelAllError(RequestFailedError):
     """A cancel-all cancelled what it could, and a cancel failed or an open order was left.
 
-    Each cancel was sent, whether or not an earlier one failed, and resent only after a 401.
+    Each cancel was tried, whether or not an earlier one failed, and resent only after a 401.
     An open order whose id or record can't be read isn't cancelled but counted in
     ``uncancelled``, and the others are still cancelled: cancel it in the Robinhood app.
-    When a cancel failed, the first failed cancel is the ``__cause__``, and ``method``,
-    ``url``, ``status`` and ``body`` are its own; when none did, they are the open-order
-    read's, with no status, and ``body`` may hold the records of the open orders not cancelled.
+    When a cancel failed, the exception it raised is the ``__cause__``, and ``method``,
+    ``url``, ``status`` and ``body`` are that exception's. They are usually the cancel's own,
+    but the session refresh's when the session renewal before the cancel or after its 401
+    failed without ending the session, such as a refresh answered 429 or 503. When no cancel
+    failed, they are the open-order read's, with no status, and ``body`` may hold the records
+    of the open orders not cancelled.
     A cancel that timed out or got an answer the call can't read may still have gone through:
     read the open orders to see what is left. The message gives how many cancels failed and the
     kind of the first failure, and how many open orders weren't cancelled, never an order id. A
@@ -287,9 +290,9 @@ class CancelAllError(RequestFailedError):
         Args:
             cancelled_ids: The ids whose cancel succeeded, in the order sent.
             failed_ids: The ids whose cancel failed, in the order sent.
-            first_failure: The exception the first failed cancel raised or, when none
-                failed, one for the open-order read; it becomes ``__cause__``, and its
-                method, URL, status and body become this one's.
+            first_failure: The exception the first failed cancel raised, a failed session
+                refresh's included, or, when none failed, one for the open-order read; it
+                becomes ``__cause__``, and its method, URL, status and body become this one's.
             uncancelled: How many open orders weren't cancelled because their id or record
                 can't be read.
         """

@@ -92,10 +92,10 @@ class SyncMethods(SyncCore):
         that account's. An open order with no id, an id that is empty or holds a character other
         than an ASCII letter, a digit or ``-``, or a record that can't be read, can't be named in a
         cancel: it is counted, not cancelled, and the rest are cancelled; cancel it in the Robinhood
-        app. Given an ``account_number``, the account each open order names, one with no usable id
-        included, is checked before the first cancel: an order in another account, or naming none,
-        cancels nothing. An order the history lists more than once is cancelled, counted and
-        returned once.
+        app. Given an ``account_number``, every open order whose record can be read, one with no
+        usable id included, must name that account, checked before the first cancel: an order in
+        another account, or naming none, cancels nothing. An order the history lists more than
+        once is cancelled, counted and returned once.
 
         Each order is cancelled by its id, with the POST ``cancel_stock_order`` sends, in the order
         read, resent only after a 401, never after a timeout, and its reply is read as
@@ -103,12 +103,13 @@ class SyncMethods(SyncCore):
         can name is tried, then ``CancelAllError`` names the ids cancelled and the ids that failed,
         such as an order that filled between the read and its cancel, and counts the open orders it
         couldn't name. A cancel answered 429 or 503 fails as ``RetryLaterError`` too, and the run
-        goes on to the next. So does a cancel whose success reply can't be read as an order, or is a
-        non-empty object with no order id, as ``UnexpectedResponseError``: Robinhood may have
-        accepted it.
+        goes on to the next. So does a cancel whose session refresh, before it or after its 401,
+        is answered 429 or 503, and the next cancel's renewal sends the refresh again. So does a
+        cancel whose success reply can't be read as an order, or is a non-empty object with no
+        order id, as ``UnexpectedResponseError``: Robinhood may have accepted it.
 
         Only a ``RequestFailedError`` counts as a failed cancel: any other exception, such as a
-        failed session renewal before a cancel, stops the run at once and sends none of the rest. A
+        session renewal that needs a full login, stops the run at once and sends none of the rest. A
         note on it says the cancel it stopped may have been accepted and counts the orders
         cancelled, failed, not attempted and not named, but names no id; a ``KeyboardInterrupt`` or
         a task cancellation carries no such note. The orders cancelled stay cancelled; re-read the
@@ -222,10 +223,10 @@ class AsyncMethods(AsyncCore):
         that account's. An open order with no id, an id that is empty or holds a character other
         than an ASCII letter, a digit or ``-``, or a record that can't be read, can't be named in a
         cancel: it is counted, not cancelled, and the rest are cancelled; cancel it in the Robinhood
-        app. Given an ``account_number``, the account each open order names, one with no usable id
-        included, is checked before the first cancel: an order in another account, or naming none,
-        cancels nothing. An order the history lists more than once is cancelled, counted and
-        returned once.
+        app. Given an ``account_number``, every open order whose record can be read, one with no
+        usable id included, must name that account, checked before the first cancel: an order in
+        another account, or naming none, cancels nothing. An order the history lists more than
+        once is cancelled, counted and returned once.
 
         Each order is cancelled by its id, with the POST ``cancel_stock_order`` sends, in the order
         read, resent only after a 401, never after a timeout, and its reply is read as
@@ -233,12 +234,13 @@ class AsyncMethods(AsyncCore):
         can name is tried, then ``CancelAllError`` names the ids cancelled and the ids that failed,
         such as an order that filled between the read and its cancel, and counts the open orders it
         couldn't name. A cancel answered 429 or 503 fails as ``RetryLaterError`` too, and the run
-        goes on to the next. So does a cancel whose success reply can't be read as an order, or is a
-        non-empty object with no order id, as ``UnexpectedResponseError``: Robinhood may have
-        accepted it.
+        goes on to the next. So does a cancel whose session refresh, before it or after its 401,
+        is answered 429 or 503, and the next cancel's renewal sends the refresh again. So does a
+        cancel whose success reply can't be read as an order, or is a non-empty object with no
+        order id, as ``UnexpectedResponseError``: Robinhood may have accepted it.
 
         Only a ``RequestFailedError`` counts as a failed cancel: any other exception, such as a
-        failed session renewal before a cancel, stops the run at once and sends none of the rest. A
+        session renewal that needs a full login, stops the run at once and sends none of the rest. A
         note on it says the cancel it stopped may have been accepted and counts the orders
         cancelled, failed, not attempted and not named, but names no id; a ``KeyboardInterrupt`` or
         a task cancellation carries no such note. The orders cancelled stay cancelled; re-read the
