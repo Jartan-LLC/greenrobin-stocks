@@ -86,7 +86,7 @@ def test_the_index_reaches_the_page_through_its_glob_not_by_name():
 # The outline, in order
 
 
-def test_the_page_has_one_title_and_the_eight_sections_in_order():
+def test_the_page_has_one_title_and_its_sections_in_order():
     text = page_text()
 
     assert len(headings(text, 1)) == 1

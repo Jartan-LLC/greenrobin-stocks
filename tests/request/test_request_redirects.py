@@ -48,10 +48,11 @@ def document(url: str = START):
     return make
 
 
-# A same-host redirect is followed as 3.4.16 followed it, judged by the final answer
+# A same-host redirect is followed and judged by the final answer: a 302 goes on as a GET
+# with no body, a 307 keeps the method and its body
 
 
-# (method, status, method of the request to the target, its body), as 3.4.16 sent them
+# (method, status, method of the request to the target, its body)
 REDIRECTS: list[tuple[Method, int, str, JSONValue]] = [
     ("GET", 302, "GET", None),
     ("GET", 307, "GET", None),
