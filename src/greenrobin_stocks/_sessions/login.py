@@ -225,8 +225,8 @@ def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -
     ``renew`` finds it current; it carries the client's ``scope`` and ``expires_in``, which
     the refresh sends. Renewed or adopted, the client is logged in from the stored session
     with the session ``renew`` left, which records the pair the file holds, and ``renew``
-    saved the file when it could. A ``RetryLaterError``, or any other failure, propagates, and ``run_login``
-    ends the login.
+    saved the file when it could. A ``RetryLaterError``, or any other failure, propagates, and
+    ``run_login`` ends the login.
     """
     settings = state.get(SessionState).settings
     stored = replace(record, scope=settings.scope, expires_in=settings.expires_in)

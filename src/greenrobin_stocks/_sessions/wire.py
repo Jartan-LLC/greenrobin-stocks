@@ -1,10 +1,10 @@
 """The endpoints and request bodies the login sends, as 3.4.16 sends them.
 
 A login from a stored session checks its token with one read. A full login posts its
-credentials to the token endpoint, where a refresh also posts, with the same client id. Robinhood answers a login that needs
-verification with a workflow; these are the requests that carry it through: start the
-workflow's machine, read its challenge, poll an app approval, switch to SMS, answer a code,
-and tell the workflow to continue.
+credentials to the token endpoint, where a refresh also posts, with the same client id.
+Robinhood answers a login that needs verification with a workflow; these are the requests that
+carry it through: start the workflow's machine, read its challenge, poll an app approval,
+switch to SMS, answer a code, and tell the workflow to continue.
 """
 
 from dataclasses import dataclass, field

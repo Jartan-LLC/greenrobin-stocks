@@ -417,8 +417,8 @@ between them, as [Sharing one session file](#sharing-one-session-file) describes
 The keep-alive needs to know when the session's pair was issued. A session of unknown age, such
 as one from a token login (`login_with_tokens`) or from the session file a token login stored,
 records no issue time, so it gets no keep-alive until its first renewal, on a 401 for example,
-records when its pair was issued; from then on its age counts from that renewal. A session with no refresh token
-or no device token can't be renewed, so the keep-alive leaves it alone.
+records when its pair was issued; from then on its age counts from that renewal. A session
+with no refresh token or no device token can't be renewed, so the keep-alive leaves it alone.
 
 When Robinhood answers a keep-alive refresh 429 or 503, or the refresh can't connect, Robinhood
 didn't act on it and the session is unchanged. If its access token is not within 60 seconds of
