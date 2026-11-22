@@ -102,6 +102,8 @@ def main() -> int:
     """
     return run_setup(
         CHECKOUT_ROOT / ".env",
+        # Written out: the library builds the default path only inside ``resolve_settings``,
+        # from all the session settings, so no library name gives the path alone.
         Path.home() / ".tokens" / "robinhood.session.json",
         lambda path: Client(session_path=path),
         sys.stdout,

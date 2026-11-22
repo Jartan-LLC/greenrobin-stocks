@@ -159,6 +159,7 @@ def stored_session_client(http: HttpMock, record: SessionRecord) -> Client:
     Raises:
         SessionStop: As ``log_in`` raises it; the client is closed first, as for any failure.
     """
+    # Written out for the reason ``setup_session.main`` gives: no library name holds the path.
     session_file = Path.home() / ".tokens" / "robinhood.session.json"
     session_file.parent.mkdir(parents=True, exist_ok=True)
     session_file.write_bytes(store.encode(record))
