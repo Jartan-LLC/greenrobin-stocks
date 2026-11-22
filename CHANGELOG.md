@@ -124,9 +124,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `rh = greenrobin_stocks.Client()`, then call the same names on `rh`, with the renames and
   removals below; on an `AsyncClient`, await each call. The
   [migration guide](https://jartan-llc.github.io/greenrobin-stocks/migrating.html) gives each
-  change as code to find and code to write. A 3.4.x function name used on the package
-  (`greenrobin_stocks.login`, `from greenrobin_stocks import get_quotes`) raises an
-  `ImportError`, also a `GreenrobinStocksError`, that names `Client` and the migration guide.
+  change as code to find and code to write. A name 3.4.16 exported, used on the package
+  (`greenrobin_stocks.login`, `from greenrobin_stocks import get_quotes`), raises an
+  `ImportError`, also a `GreenrobinStocksError`, that names `Client` and the migration guide;
+  any other missing name, such as `set_output`, raises an `AttributeError`.
 - Breaking: Python 3.11 or later is required.
 - Breaking: requests go through httpx2. The package installs one dependency, `httpx2`;
   `requests`, `pyotp`, `python-dotenv` and `cryptography` are no longer installed with it, so
@@ -296,8 +297,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `get_historical_portfolio`.
 - Breaking: `get_option_market_data` returns a flat list of `OptionQuote`, instead of a list of
   lists, and `get_option_market_data_by_id` one `OptionQuote`. The `find_options_*` methods
-  return `QuotedOption` results: `.option`, `.quote`, and `.raw`, the option record updated
-  with its market data. `find_options_by_specific_profitability` raises `ValueError` for an unknown
+  return a `QuotedOption` for each option found, with `.option`, `.quote`, and `.raw`, the
+  option record updated with its market data, and an `UnknownSymbol` in the place of a ticker
+  Robinhood doesn't know. `find_options_by_specific_profitability` raises `ValueError` for an unknown
   `type_profit` and `TypeError` for an unknown keyword.
 - Breaking: `find_stock_orders` refuses a keyword that isn't a field of `StockOrder` with
   `ValueError` before sending, compares number fields as numbers, and resolves `symbol` with
@@ -444,8 +446,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   and historicals for any number of symbols cost one request, and fundamentals two.
 - `find_tradable_options` returns only the options of the expiration date, strike and type you
   give, and drops any other option Robinhood's answer holds, as the `find_options_*` methods do.
-- `get_latest_price` prefers the overnight session's trade, then the extended-hours trade, then
-  the last trade, unless `include_extended_hours=False` (#74).
+- `get_latest_price` returns the last non-regular-hours trade only when it is later than the
+  last trade or there is no last trade; otherwise the extended-hours trade when there is one,
+  else the last trade. With `include_extended_hours=False`, it returns the last trade (#74).
 
 ### Removed
 

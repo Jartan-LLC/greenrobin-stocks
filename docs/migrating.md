@@ -60,12 +60,14 @@ with `rh = greenrobin_stocks.Client()` before the first call, and call each 3.4.
 method of that client, under the name the lists below give it. Several clients in one process are
 independent: each holds its own login and session.
 
-The package has no module-level functions and no public submodules. A 3.4.0 name used on the
-package, such as `greenrobin_stocks.login(...)` or `from greenrobin_stocks import get_quotes`,
-raises an `ImportError` (also a `GreenrobinStocksError`) naming `Client` and this page. Since that
-error is not an `AttributeError`, `hasattr(greenrobin_stocks, name)` and
+The package has no module-level functions and no public submodules. A name robin_stocks 3.4.16
+exported, used on the package, such as `greenrobin_stocks.login(...)` or
+`from greenrobin_stocks import get_quotes`, raises an `ImportError` (also a
+`GreenrobinStocksError`) naming `Client` and this page. Since that error is not an
+`AttributeError`, `hasattr(greenrobin_stocks, name)` and
 `getattr(greenrobin_stocks, name, default)` raise it for such a name instead of returning `False`
-or the default. The submodules `robin_stocks.robinhood.account`, `authentication`, `crypto`,
+or the default. Any other missing name, such as `set_output` or `get_output`, raises an
+`AttributeError`. The submodules `robin_stocks.robinhood.account`, `authentication`, `crypto`,
 `export`, `globals`, `helper`, `markets`, `options`, `orders`, `profiles`, `stocks` and `urls`
 have no counterpart.
 Where you called a submodule helper, `id_for_stock`, `id_for_chain`, `id_for_option` or
@@ -771,9 +773,10 @@ closes = [bar.close_price for bar in bars]
 ### Read option market data as a flat list
 
 `get_option_market_data` returns a flat list of `OptionQuote`, instead of a list of lists, and
-`get_option_market_data_by_id` one `OptionQuote`. The `find_options_*` methods return
-`QuotedOption` results: `.option` (the `OptionInstrument`), `.quote` (its `OptionQuote`) and
-`.raw`, the option record updated with its market data. `find_options_by_specific_profitability`
+`get_option_market_data_by_id` one `OptionQuote`. The `find_options_*` methods return a
+`QuotedOption` for each option found, with `.option` (the `OptionInstrument`), `.quote` (its
+`OptionQuote`) and `.raw`, the option record updated with its market data, and an
+`UnknownSymbol` in the place of a ticker Robinhood doesn't know. `find_options_by_specific_profitability`
 raises `ValueError` for an unknown `type_profit` and `TypeError` for an unknown keyword. The
 `find_options_*` methods draw no spinner on the terminal.
 
@@ -789,10 +792,12 @@ strikes = [option["strike_price"] for option in options]
 Write:
 
 ```python
+from greenrobin_stocks import QuotedOption
+
 quotes = rh.get_option_market_data("AAPL", "2026-12-18", "200", "call")
 mark = quotes[0].mark_price
 options = rh.find_options_by_expiration("AAPL", "2026-12-18", option_type="call")
-strikes = [found.option.strike_price for found in options]
+strikes = [found.option.strike_price for found in options if isinstance(found, QuotedOption)]
 ```
 
 ### Name the watchlist
