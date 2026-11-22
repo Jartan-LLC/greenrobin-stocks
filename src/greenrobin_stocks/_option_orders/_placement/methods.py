@@ -519,9 +519,9 @@ class SyncMethods(SyncCore):
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
         refused, since a buy pays a premium and a sell receives one; ``option_type`` must be
-        ``"call"`` or ``"put"``; ``time_in_force`` must be ``"gtc"``, ``"gfd"``, ``"ioc"`` or
-        ``"opg"``. A choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when
-        given, must be ASCII letters and digits.
+        ``"call"`` or ``"put"``; ``time_in_force`` must be ``"gfd"``, ``"ioc"`` or ``"opg"``. A
+        choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when given, must be
+        ASCII letters and digits.
 
         An exception raised after the order is sent, such as an unreadable answer or a timeout,
         doesn't mean nothing was placed: read the open orders and the recent order history
@@ -537,7 +537,7 @@ class SyncMethods(SyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
+            time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -624,9 +624,9 @@ class SyncMethods(SyncCore):
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
         refused, since a buy pays a premium and a sell receives one; ``option_type`` must be
-        ``"call"`` or ``"put"``; ``time_in_force`` must be ``"gtc"``, ``"gfd"``, ``"ioc"`` or
-        ``"opg"``. A choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when
-        given, must be ASCII letters and digits.
+        ``"call"`` or ``"put"``; ``time_in_force`` must be ``"gfd"``, ``"ioc"`` or ``"opg"``. A
+        choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when given, must be
+        ASCII letters and digits.
 
         An exception raised after the order is sent, such as an unreadable answer or a timeout,
         doesn't mean nothing was placed: read the open orders and the recent order history
@@ -642,7 +642,7 @@ class SyncMethods(SyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
+            time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -1125,9 +1125,9 @@ class SyncMethods(SyncCore):
         ``quantity`` must be a positive whole number of contracts; ``position_effect`` must be
         ``"open"`` or ``"close"``; ``credit_or_debit`` must be ``"credit"`` or ``"debit"``, and a
         buy marked ``"credit"`` or a sell marked ``"debit"`` is refused, since a buy pays a premium
-        and a sell receives one; ``time_in_force`` must be ``"gtc"``, ``"gfd"``, ``"ioc"`` or
-        ``"opg"``. A choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when
-        given, must be ASCII letters and digits.
+        and a sell receives one; ``time_in_force`` must be ``"gfd"``, ``"ioc"`` or ``"opg"``. A
+        choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when given, must be
+        ASCII letters and digits.
 
         An exception raised after the order is sent, such as an unreadable answer or a timeout,
         doesn't mean nothing was placed: read the open orders and the recent order history
@@ -1140,7 +1140,7 @@ class SyncMethods(SyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"debit"`` for a buy.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
+            time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -1216,9 +1216,9 @@ class SyncMethods(SyncCore):
         ``quantity`` must be a positive whole number of contracts; ``position_effect`` must be
         ``"open"`` or ``"close"``; ``credit_or_debit`` must be ``"credit"`` or ``"debit"``, and a
         buy marked ``"credit"`` or a sell marked ``"debit"`` is refused, since a buy pays a premium
-        and a sell receives one; ``time_in_force`` must be ``"gtc"``, ``"gfd"``, ``"ioc"`` or
-        ``"opg"``. A choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when
-        given, must be ASCII letters and digits.
+        and a sell receives one; ``time_in_force`` must be ``"gfd"``, ``"ioc"`` or ``"opg"``. A
+        choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when given, must be
+        ASCII letters and digits.
 
         An exception raised after the order is sent, such as an unreadable answer or a timeout,
         doesn't mean nothing was placed: read the open orders and the recent order history
@@ -1231,7 +1231,7 @@ class SyncMethods(SyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"credit"`` for a sell.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
+            time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -1775,9 +1775,9 @@ class AsyncMethods(AsyncCore):
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
         refused, since a buy pays a premium and a sell receives one; ``option_type`` must be
-        ``"call"`` or ``"put"``; ``time_in_force`` must be ``"gtc"``, ``"gfd"``, ``"ioc"`` or
-        ``"opg"``. A choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when
-        given, must be ASCII letters and digits.
+        ``"call"`` or ``"put"``; ``time_in_force`` must be ``"gfd"``, ``"ioc"`` or ``"opg"``. A
+        choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when given, must be
+        ASCII letters and digits.
 
         An exception raised after the order is sent, such as an unreadable answer or a timeout,
         doesn't mean nothing was placed: read the open orders and the recent order history
@@ -1793,7 +1793,7 @@ class AsyncMethods(AsyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
+            time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -1880,9 +1880,9 @@ class AsyncMethods(AsyncCore):
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
         refused, since a buy pays a premium and a sell receives one; ``option_type`` must be
-        ``"call"`` or ``"put"``; ``time_in_force`` must be ``"gtc"``, ``"gfd"``, ``"ioc"`` or
-        ``"opg"``. A choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when
-        given, must be ASCII letters and digits.
+        ``"call"`` or ``"put"``; ``time_in_force`` must be ``"gfd"``, ``"ioc"`` or ``"opg"``. A
+        choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when given, must be
+        ASCII letters and digits.
 
         An exception raised after the order is sent, such as an unreadable answer or a timeout,
         doesn't mean nothing was placed: read the open orders and the recent order history
@@ -1898,7 +1898,7 @@ class AsyncMethods(AsyncCore):
             strike: The option's strike price.
             option_type: ``"call"`` or ``"put"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
+            time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -2381,9 +2381,9 @@ class AsyncMethods(AsyncCore):
         ``quantity`` must be a positive whole number of contracts; ``position_effect`` must be
         ``"open"`` or ``"close"``; ``credit_or_debit`` must be ``"credit"`` or ``"debit"``, and a
         buy marked ``"credit"`` or a sell marked ``"debit"`` is refused, since a buy pays a premium
-        and a sell receives one; ``time_in_force`` must be ``"gtc"``, ``"gfd"``, ``"ioc"`` or
-        ``"opg"``. A choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when
-        given, must be ASCII letters and digits.
+        and a sell receives one; ``time_in_force`` must be ``"gfd"``, ``"ioc"`` or ``"opg"``. A
+        choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when given, must be
+        ASCII letters and digits.
 
         An exception raised after the order is sent, such as an unreadable answer or a timeout,
         doesn't mean nothing was placed: read the open orders and the recent order history
@@ -2396,7 +2396,7 @@ class AsyncMethods(AsyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"debit"`` for a buy.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
+            time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
@@ -2472,9 +2472,9 @@ class AsyncMethods(AsyncCore):
         ``quantity`` must be a positive whole number of contracts; ``position_effect`` must be
         ``"open"`` or ``"close"``; ``credit_or_debit`` must be ``"credit"`` or ``"debit"``, and a
         buy marked ``"credit"`` or a sell marked ``"debit"`` is refused, since a buy pays a premium
-        and a sell receives one; ``time_in_force`` must be ``"gtc"``, ``"gfd"``, ``"ioc"`` or
-        ``"opg"``. A choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when
-        given, must be ASCII letters and digits.
+        and a sell receives one; ``time_in_force`` must be ``"gfd"``, ``"ioc"`` or ``"opg"``. A
+        choice that isn't a ``str`` raises ``TypeError``. ``account_number``, when given, must be
+        ASCII letters and digits.
 
         An exception raised after the order is sent, such as an unreadable answer or a timeout,
         doesn't mean nothing was placed: read the open orders and the recent order history
@@ -2487,7 +2487,7 @@ class AsyncMethods(AsyncCore):
             position_effect: ``"open"`` or ``"close"``.
             credit_or_debit: ``"credit"`` for a sell.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
+            time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.
 
         Returns:
             The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.

@@ -32,7 +32,6 @@ EVERY_METHOD = [
     '``position_effect`` must be ``"open"`` or ``"close"``',
     'a buy marked ``"credit"`` or a sell marked ``"debit"`` is refused, since a buy pays a '
     "premium and a sell receives one",
-    '``time_in_force`` must be ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``',
     "With no ``account_number``, the order goes to the account Robinhood marks as the default; "
     "``DefaultAccountError`` is raised when the listing marks none or several.",
     "An exception raised after the order is sent, such as an unreadable answer or a timeout, "
@@ -47,10 +46,11 @@ EVERY_METHOD = [
     "RequestFailedError:",
     "UnreadableFieldError:",
     "TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type",
-    'time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.',
 ]
+PRICE_ARGS = ['time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.']
+MARKET_ARGS = ['time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.']
 # The rules stated in the Args, Returns and Raises sections, which the page renders differently.
-SECTION_RULES = EVERY_METHOD[8:]
+SECTION_RULES = [*EVERY_METHOD[7:], *PRICE_ARGS, *MARKET_ARGS]
 PRICE_RULES = [
     "Each price must be a positive whole number of cents and a multiple of the option's tick: of "
     "its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or "
@@ -58,6 +58,8 @@ PRICE_RULES = [
     "Where the option gives no tick for the price, a whole number of cents is the whole rule.",
     "The library never rounds a price",
     "The tick check needs the option's record, so it runs after the lookup's reads",
+    '``time_in_force`` must be ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``',
+    *PRICE_ARGS,
 ]
 STOP_LIMIT_RULES = [
     "The limit price and the stop price are each checked against the tick of their own band.",
@@ -66,6 +68,8 @@ MARKET_RULES = [
     "The order is sent as a market order with no price of the library's own",
     "it fills at the market price",
     'It defaults to good-for-day (``time_in_force="gfd"``), and ``"gtc"`` is refused for it.',
+    '``time_in_force`` must be ``"gfd"``, ``"ioc"`` or ``"opg"``',
+    *MARKET_ARGS,
 ]
 CONTRACT_RULES = [
     "The option is the one the option lookup finds for ``symbol``, ``expiration_date``, "
