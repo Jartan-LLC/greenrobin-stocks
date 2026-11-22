@@ -1,7 +1,8 @@
 """The tax-lot sell on ``Client`` and ``AsyncClient``: one guarded method pair.
 
-Each method checks its arguments with ``lots.tax_lot_sale`` when it is called, before any
-routine exists, so a refusal sends nothing on either client; then it runs ``sell_tax_lots``.
+Each method checks its arguments with ``lots.tax_lot_sale`` before any routine exists, so a
+refusal sends nothing on either client: on ``Client`` it is raised when the method is called,
+on ``AsyncClient`` when the coroutine is awaited. Then the method runs ``sell_tax_lots``.
 Both mixins hold the same method with the same docstring.
 """
 

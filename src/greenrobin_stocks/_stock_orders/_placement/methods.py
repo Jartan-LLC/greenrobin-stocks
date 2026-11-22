@@ -1,7 +1,8 @@
 """Stock order placement on ``Client`` and ``AsyncClient``: a guarded pair per order method.
 
-Each method checks its arguments with a stage-1 builder when it is called, before any routine
-exists, so a refusal sends nothing on either client; then it runs ``place_order``. The two
+Each method checks its arguments with a stage-1 builder before any routine exists, so a
+refusal sends nothing on either client: on ``Client`` it is raised when the method is called,
+on ``AsyncClient`` when the coroutine is awaited. Then the method runs ``place_order``. The two
 mixins hold the same methods with the same docstrings, and nothing else.
 """
 
