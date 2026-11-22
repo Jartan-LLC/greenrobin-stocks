@@ -131,8 +131,12 @@ def read_stream_token(state: ClientState) -> Routine[str]:
     return value
 
 
-def upgrade(state: ClientState) -> Routine[tuple[Connection, str]]:
+def upgrade(state: ClientState, opened: list[Connection]) -> Routine[tuple[Connection, str]]:
     """Open the stream's WebSocket at its fixed address, under the request path's policy.
+
+    Args:
+        state: The client's state.
+        opened: Gets the connection appended as soon as it is open.
 
     Returns:
         The open connection, and the access token it was opened with.
@@ -156,6 +160,7 @@ def upgrade(state: ClientState) -> Routine[tuple[Connection, str]]:
         answer = yield from open_connection(built, (protocol.BEARER, token))
         if isinstance(answer, httpx2.Response):
             return answer
+        opened.append(answer)
         return answer, token
 
     answer = yield from attempt_with(state, "GET", url, hooked=True, build=build, send=open_built)
@@ -273,7 +278,7 @@ def closing(connection: Connection, routine: Routine[_T]) -> Routine[_T]:
 
     Only an ``Exception`` is caught, so the routine is closed without another effect: a
     cancellation or interrupt during a wait or a send closes the connection itself, and
-    ``QuoteStream`` closes it after one raised between effects.
+    ``Client.stream_quotes`` and ``QuoteStream`` close it after one raised between effects.
     """
     try:
         return (yield from routine)
@@ -283,12 +288,16 @@ def closing(connection: Connection, routine: Routine[_T]) -> Routine[_T]:
     raise failure
 
 
-def open_subscription(state: ClientState, input_symbols: object) -> Routine[Subscription]:
+def open_subscription(
+    state: ClientState, input_symbols: object, opened: list[Connection]
+) -> Routine[Subscription]:
     """Check and look up the symbols, open the stream and subscribe: ``stream_quotes``' opening.
 
     Args:
         state: The client's state.
         input_symbols: One symbol, or an iterable of symbols, as ``get_quotes`` takes them.
+        opened: Gets the connection appended as soon as it is open, so the caller can close
+            it after an interrupt the opening's own code raised between two effects.
 
     Returns:
         The open subscription.
@@ -313,7 +322,7 @@ def open_subscription(state: ClientState, input_symbols: object) -> Routine[Subs
     if unknown:
         raise UnknownQuoteSymbolsError(unknown)
     stream_token = yield from read_stream_token(state)
-    connection, access_token = yield from upgrade(state)
+    connection, access_token = yield from upgrade(state, opened)
     subscribed = tuple(symbols)
     handshake = _handshake(
         state, connection, subscribed, access_token=access_token, stream_token=stream_token

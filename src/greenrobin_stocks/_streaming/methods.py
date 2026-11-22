@@ -1,6 +1,12 @@
 """``stream_quotes`` on both clients: the opening run through the client, the stream wrapped."""
 
-from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
+from greenrobin_stocks._core import (
+    AsyncCore,
+    Connection,
+    SyncCore,
+    close_connection,
+    requires_login,
+)
 from greenrobin_stocks._market_data import Symbols
 from greenrobin_stocks._streaming.opening import open_subscription
 from greenrobin_stocks._streaming.streams import AsyncQuoteStream, QuoteStream
@@ -72,7 +78,17 @@ class SyncMethods(SyncCore):
             QuoteStreamEndedError: Robinhood ended the stream, or refused a message or sent
                 one the library can't read, before the subscription was sent.
         """
-        return QuoteStream(self._state, self._run(open_subscription(self._state, input_symbols)))
+        opened: list[Connection] = []
+        try:
+            return QuoteStream(
+                self._state, self._run(open_subscription(self._state, input_symbols, opened))
+            )
+        except BaseException:
+            # An interrupt raised in the opening's own code, between two effects, skips
+            # ``closing``; closing an already closed connection does nothing.
+            for connection in opened:
+                self._run(close_connection(connection))
+            raise
 
 
 class AsyncMethods(AsyncCore):
@@ -122,5 +138,5 @@ class AsyncMethods(AsyncCore):
             QuoteStreamEndedError: Robinhood ended the stream, or refused a message or sent
                 one the library can't read, before the subscription was sent.
         """
-        subscription = await self._run(open_subscription(self._state, input_symbols))
+        subscription = await self._run(open_subscription(self._state, input_symbols, []))
         return AsyncQuoteStream(self._state, subscription)

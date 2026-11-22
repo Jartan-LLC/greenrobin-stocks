@@ -171,6 +171,35 @@ def test_an_interrupt_between_effects_closes_the_clients_connection(
     assert sync_subscriber.next_update() is None
 
 
+def test_an_interrupt_between_effects_during_the_opening_closes_the_clients_connection(
+    sync_subscriber: Subscriber, monkeypatch: pytest.MonkeyPatch
+):
+    # GIVEN a Client opening, its handshake's replies scripted
+    before = set(threading.enumerate())
+    sync_subscriber.prepare()
+    pumps: list[threading.Thread] = []
+
+    def interrupted(*_: object) -> protocol.Kind:
+        pumps.extend(
+            thread
+            for thread in threading.enumerate()
+            if thread not in before and thread.name == "greenrobin-stocks-pump"
+        )
+        raise KeyboardInterrupt
+
+    # WHEN Ctrl-C lands in the opening's own code, as it reads the first reply
+    monkeypatch.setattr(protocol, "kind_of", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        sync_subscriber.subscribe()
+    (pump,) = pumps
+    pump.join(LIMIT)
+
+    # THEN the connection is closed and its pump thread has ended, with no stream returned
+    assert sync_subscriber.stream.client_close == (1000, "")
+    assert not pump.is_alive()
+    assert sync_subscriber.quotes is None
+
+
 # The caller's own exception, or leaving the block, closes the stream
 
 
