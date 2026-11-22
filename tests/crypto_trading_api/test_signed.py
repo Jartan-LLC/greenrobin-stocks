@@ -321,22 +321,22 @@ def test_a_post_answered_500_is_sent_once(client: Client, http: HttpMock, status
     assert call.request.headers["User-Agent"].startswith("greenrobin-stocks/")
 
 
-# The non_json_ok flag is forwarded to the request path
+# The plain_text_ok flag is forwarded to the request path
 
-# A cancel path and a text answer of the form v1 gives (``_send_cancel`` in ``order_calls.py``).
+# A cancel path and a text/plain answer of the form v1 gives (``_send_cancel`` in ``order_calls.py``).
 CANCEL_PATH = "/api/v1/crypto/trading/orders/synthetic-order-1/cancel/"
 SUBMITTED = "Cancel request has been submitted for order synthetic-order-1"
 
 
-def test_with_non_json_ok_a_200_text_answer_returns_none(client: Client, http: HttpMock):
+def test_with_plain_text_ok_a_200_text_answer_returns_none(client: Client, http: HttpMock):
     http.post(OFFICIAL_HOST + CANCEL_PATH, body=SUBMITTED)
 
-    assert send(keyed(client), "POST", CANCEL_PATH, non_json_ok=True) is None
+    assert send(keyed(client), "POST", CANCEL_PATH, plain_text_ok=True) is None
 
     assert len(http.calls) == 1
 
 
-def test_without_non_json_ok_a_200_text_answer_still_raises_unexpected(
+def test_without_plain_text_ok_a_200_text_answer_still_raises_unexpected(
     client: Client, http: HttpMock
 ):
     http.post(OFFICIAL_HOST + CANCEL_PATH, body=SUBMITTED)

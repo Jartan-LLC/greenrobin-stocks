@@ -22,6 +22,7 @@ from greenrobin_stocks import (
 )
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
+    NOT_V1_TEXT,
     ORDERS_URL,
     assert_signed_request,
     keyed,
@@ -218,6 +219,26 @@ def test_cancel_all_counts_a_cancel_answer_the_one_order_cancel_refuses_as_faile
     cause = raised.value.__cause__
     assert type(cause) is UnexpectedResponseError
     assert (cause.status, cause.body) == (200, answer)
+    assert "the cancel may have been accepted" in str(cause)
+    assert methods_sent(http) == [("GET", ORDERS), cancel_path("A"), cancel_path("B")]
+
+
+@pytest.mark.parametrize(("content_type", "text"), NOT_V1_TEXT)
+def test_cancel_all_counts_a_cancel_answer_neither_json_nor_v1s_text_as_failed(
+    client: Client, http: HttpMock, content_type: str, text: str
+):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="A"), order(id="B")]))
+    http.post(cancel_url("A"), body=text, headers={"Content-Type": content_type})
+    http.post(cancel_url("B"), body="Cancel request has been submitted for order B")
+
+    with pytest.raises(CancelAllError) as raised:
+        keyed(client).cancel_all_crypto_api_orders()
+
+    assert raised.value.failed_ids == ("A",)
+    assert raised.value.cancelled_ids == ("B",)
+    cause = raised.value.__cause__
+    assert type(cause) is UnexpectedResponseError
+    assert (cause.status, cause.body) == (200, text)
     assert "the cancel may have been accepted" in str(cause)
     assert methods_sent(http) == [("GET", ORDERS), cancel_path("A"), cancel_path("B")]
 

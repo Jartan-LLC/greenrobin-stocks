@@ -1,8 +1,8 @@
 """One order read and one cancel on both clients.
 
 The read is one signed GET and the cancel one signed POST with no body. Only the cancel takes
-a 2xx answer that isn't JSON, the v1 API's sentence, as success; the read still
-raises for it.
+a 2xx ``text/plain`` answer that isn't JSON, the v1 API's sentence, as success; the read still
+raises for it, and the cancel raises for a non-JSON answer of any other type.
 """
 
 import re
@@ -24,6 +24,7 @@ from greenrobin_stocks import (
 )
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
+    NOT_V1_TEXT,
     ORDER_ID,
     ORDERS_URL,
     assert_signed_request,
@@ -103,6 +104,10 @@ def test_a_cancel_is_one_signed_post_with_no_body(
     "reply",
     [
         pytest.param({"body": SUBMITTED}, id="text"),
+        pytest.param(
+            {"body": SUBMITTED, "headers": {"Content-Type": "Text/Plain; charset=utf-8"}},
+            id="text-with-charset",
+        ),
         pytest.param({"body": ""}, id="empty"),
         pytest.param({"json": {}}, id="empty-object"),
         pytest.param({"json": None}, id="null"),
@@ -186,6 +191,29 @@ def test_a_cancel_answer_with_no_order_id_says_the_cancel_may_have_been_accepted
         answer,
     )
     assert str(error).endswith("the cancel may have been accepted, but its reply has no order id")
+    assert methods_sent(http) == [("POST", f"{ORDERS}{ORDER_ID}/cancel/")]
+
+
+@pytest.mark.parametrize(("content_type", "text"), NOT_V1_TEXT)
+def test_a_cancel_answer_neither_json_nor_v1s_text_says_the_cancel_may_have_been_accepted(
+    client: Client, http: HttpMock, content_type: str, text: str
+):
+    http.post(CANCEL_URL, body=text, headers={"Content-Type": content_type})
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        keyed(client).cancel_crypto_api_order(ORDER_ID)
+
+    error = raised.value
+    assert type(error) is UnexpectedResponseError
+    assert (error.method, error.url, error.status, error.body) == (
+        "POST",
+        "https://trading.robinhood.com/api/{id}/crypto/trading/orders/{id}/cancel/",
+        200,
+        text,
+    )
+    assert str(error).endswith(
+        "the cancel may have been accepted, but its reply isn't JSON or v1's text/plain answer"
+    )
     assert methods_sent(http) == [("POST", f"{ORDERS}{ORDER_ID}/cancel/")]
 
 

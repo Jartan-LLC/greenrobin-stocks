@@ -32,6 +32,14 @@ ORDERS_URL = OFFICIAL_HOST + ORDERS_PATH
 CLIENT_ORDER_ID = "aaaaaaaa-0000-4000-8000-000000000001"
 ORDER_ID = "bbbbbbbb-0000-4000-8000-000000000001"
 ACCOUNT_NUMBER = "synthetic-account-0001"
+# 2xx cancel answers that are neither JSON nor v1's text/plain sentence, as a gateway or
+# proxy might send them: (Content-Type, body).
+NOT_V1_TEXT = [
+    pytest.param("text/html", "<html><body>Maintenance</body></html>", id="html"),
+    pytest.param("application/json", '{"detail": ', id="truncated-json"),
+    pytest.param("application/octet-stream", "synthetic", id="octet-stream"),
+    pytest.param("", "synthetic", id="empty-content-type"),
+]
 
 
 def doge_pair(**fields: Any) -> dict[str, Any]:

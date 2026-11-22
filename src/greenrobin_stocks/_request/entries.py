@@ -32,7 +32,7 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
     hooked: bool,
     headers: Mapping[str, str] | None = None,
     signer: Signer | None = None,
-    non_json_ok: bool = False,
+    plain_text_ok: bool = False,
 ) -> Routine[Answer]:
     """Do what ``request`` does, keeping the final status beside the value.
 
@@ -46,7 +46,8 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
         hooked: Whether the session hook runs around this request.
         headers: This request's own headers, as ``request`` takes them.
         signer: Signs each send, as ``request`` takes it.
-        non_json_ok: Take a 2xx body that isn't JSON as ``None``, as ``request`` takes it.
+        plain_text_ok: Take a 2xx ``text/plain`` body that isn't JSON as ``None``, as
+            ``request`` takes it.
 
     Raises:
         ValueError: As ``request`` raises it; nothing is sent.
@@ -63,7 +64,7 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
         signer=signer,
     )
     value = json_result(
-        response, method=method, url=url, empty_ok=method != "GET", non_json_ok=non_json_ok
+        response, method=method, url=url, empty_ok=method != "GET", plain_text_ok=plain_text_ok
     )
     return Answer(response.status_code, value)
 
@@ -128,7 +129,7 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
     hooked: bool = True,
     headers: Mapping[str, str] | None = None,
     signer: Signer | None = None,
-    non_json_ok: bool = False,
+    plain_text_ok: bool = False,
 ) -> Routine[JSONValue | None]:
     """Send a GET, POST, PATCH or DELETE and return the decoded JSON answer.
 
@@ -148,22 +149,24 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
             or ``User-Agent``, in any letter case.
         signer: Signs each send, for the signed mode; ``None``, the default, sends the
             request with the client's login.
-        non_json_ok: ``True`` takes a 2xx answer whose body isn't JSON, an empty one
-            included, as success and returns ``None``, as a POST answered with no body
-            does; a JSON body is still decoded, and a status outside 200 to 299 still
-            raises. ``False``, the default, raises ``UnexpectedResponseError`` for such a
-            body.
+        plain_text_ok: ``True`` takes a 2xx ``text/plain`` answer whose body isn't JSON,
+            an empty one included, as success and returns ``None``, as a POST answered with
+            no body does; a JSON body is still decoded, a body of another type that isn't
+            JSON still raises ``UnexpectedResponseError``, and a status outside 200 to 299
+            still raises. ``False``, the default, raises ``UnexpectedResponseError`` for any
+            body that isn't JSON.
 
     Returns:
         The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body,
-        and for a 2xx answer whose body isn't JSON when ``non_json_ok``.
+        and for a 2xx ``text/plain`` answer whose body isn't JSON when ``plain_text_ok``.
 
     Raises:
         RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
         RequestRefusedError: The final status is outside 200 to 299, a signed request's
             401, 403 and redirect included; ``body`` is the decoded JSON, else the text.
         UnexpectedResponseError: A body that isn't JSON, an empty body to a GET included,
-            unless ``non_json_ok``; or a content encoding httpx2 can't decode.
+            unless it is ``text/plain`` and ``plain_text_ok``; or a content encoding httpx2
+            can't decode.
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
         httpx2.InvalidURL: ``url`` with ``params`` can't be built into a URL; nothing is sent.
@@ -180,7 +183,7 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
         hooked=hooked,
         headers=headers,
         signer=signer,
-        non_json_ok=non_json_ok,
+        plain_text_ok=plain_text_ok,
     )
     return answer.value
 

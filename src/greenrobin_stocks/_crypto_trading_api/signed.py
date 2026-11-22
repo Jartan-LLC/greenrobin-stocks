@@ -102,7 +102,7 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
     *,
     params: QueryParams | None = None,
     json: JSONValue | None = None,
-    non_json_ok: bool = False,
+    plain_text_ok: bool = False,
 ) -> Routine[Answer]:
     """Send one signed request to ``OFFICIAL_HOST + path``; return its status and answer.
 
@@ -116,13 +116,13 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
         path: The operation's path, starting ``/api/``; its own query is kept.
         params: Query parameters, each replacing a key of the path's own query.
         json: A body sent as JSON.
-        non_json_ok: As ``request`` takes it: ``True`` takes a 2xx answer whose body isn't
-            JSON as success; ``False``, the default, raises for it.
+        plain_text_ok: As ``request`` takes it: ``True`` takes a 2xx ``text/plain`` answer
+            whose body isn't JSON as success; ``False``, the default, raises for it.
 
     Returns:
         The final status and the decoded answer, ``None`` for a POST, PATCH or DELETE
-        answered with no body, and for a 2xx answer whose body isn't JSON when
-        ``non_json_ok``.
+        answered with no body, and for a 2xx ``text/plain`` answer whose body isn't JSON
+        when ``plain_text_ok``.
 
     Raises:
         ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
@@ -130,8 +130,8 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
         CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299, a 403 and a redirect's
             3XX included.
-        UnexpectedResponseError: As ``request`` raises it, so not for a 2xx body that
-            isn't JSON when ``non_json_ok``.
+        UnexpectedResponseError: As ``request`` raises it, so not for a 2xx ``text/plain``
+            body that isn't JSON when ``plain_text_ok``.
         RequestTimeoutError: As ``request`` raises it.
         ConnectionFailedError: As ``request`` raises it.
     """
@@ -146,7 +146,7 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
         data=None,
         hooked=False,
         signer=signer,
-        non_json_ok=non_json_ok,
+        plain_text_ok=plain_text_ok,
     )
     return (yield from _keys_checked(sent))
 
@@ -158,7 +158,7 @@ def signed_request(  # noqa: PLR0913 -- the request's parts, each a keyword a ca
     *,
     params: QueryParams | None = None,
     json: JSONValue | None = None,
-    non_json_ok: bool = False,
+    plain_text_ok: bool = False,
 ) -> Routine[JSONValue | None]:
     """Send one signed request as ``signed_exchange`` does and return only its answer.
 
@@ -172,7 +172,7 @@ def signed_request(  # noqa: PLR0913 -- the request's parts, each a keyword a ca
         ConnectionFailedError: As ``signed_exchange`` raises it.
     """
     answer = yield from signed_exchange(
-        state, method, path, params=params, json=json, non_json_ok=non_json_ok
+        state, method, path, params=params, json=json, plain_text_ok=plain_text_ok
     )
     return answer.value
 

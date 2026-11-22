@@ -3,8 +3,8 @@
 Each case runs on both clients through the harness. The signer here is a fake that records
 each ``SigningInput`` it gets and returns made-up ``x-`` headers, a new signature per call;
 no Ed25519. The redirect cases also run on a client with its own httpx2 client and one on a
-caller-built httpx2 client. The last cases cover the ``non_json_ok`` opt-in the signed
-cancel uses, which takes a 2xx answer whose body isn't JSON as success.
+caller-built httpx2 client. The last cases cover the ``plain_text_ok`` opt-in the signed
+cancel uses, which takes a 2xx ``text/plain`` answer whose body isn't JSON as success.
 """
 
 import json
@@ -468,7 +468,7 @@ def test_the_signed_headers_values_are_in_no_record_or_exception(
     assert any(r.name.startswith("greenrobin_stocks") for r in check.records)
 
 
-# (8) A call may opt in to take a 2xx answer that isn't JSON as success (#86)
+# (8) A call may opt in to take a 2xx text/plain answer that isn't JSON as success (#86)
 
 # The same v1 cancel and text answer as ``tests/crypto_trading_api/test_signed.py`` uses.
 CANCEL = f"{ORDERS}synthetic-order-1/cancel/"
@@ -482,7 +482,7 @@ def test_with_the_flag_a_signed_post_answered_200_text_returns_none_after_one_se
     http.post(CANCEL, body=SUBMITTED)
     signer = RecordingSigner()
 
-    assert signed(client, "POST", CANCEL, signer, non_json_ok=True) is None
+    assert signed(client, "POST", CANCEL, signer, plain_text_ok=True) is None
 
     (call,) = http.calls
     assert call.request.method == "POST"
@@ -492,7 +492,20 @@ def test_with_the_flag_a_signed_post_answered_200_text_returns_none_after_one_se
 def test_with_the_flag_a_200_json_answer_is_still_decoded(client: Client, http: HttpMock):
     http.post(CANCEL, json=CANCELED)
 
-    assert signed(client, "POST", CANCEL, RecordingSigner(), non_json_ok=True) == CANCELED
+    assert signed(client, "POST", CANCEL, RecordingSigner(), plain_text_ok=True) == CANCELED
+
+
+@pytest.mark.parametrize("content_type", ["text/html", "application/json", ""])
+def test_with_the_flag_a_200_answer_of_another_type_still_raises_unexpected(
+    client: Client, http: HttpMock, content_type: str
+):
+    http.post(CANCEL, body="<html>synthetic</html>", headers={"Content-Type": content_type})
+
+    with pytest.raises(UnexpectedResponseError, match="body is not JSON") as raised:
+        signed(client, "POST", CANCEL, RecordingSigner(), plain_text_ok=True)
+
+    assert (raised.value.status, raised.value.body) == (200, "<html>synthetic</html>")
+    assert len(http.calls) == 1
 
 
 @pytest.mark.parametrize("status", [302, 400, 401, 403, 404])
@@ -504,7 +517,7 @@ def test_with_the_flag_a_refused_text_answer_still_raises_refused(
     )
 
     with pytest.raises(RequestRefusedError) as raised:
-        signed(client, "POST", CANCEL, RecordingSigner(), non_json_ok=True)
+        signed(client, "POST", CANCEL, RecordingSigner(), plain_text_ok=True)
 
     assert (raised.value.status, raised.value.body) == (status, REFUSED_KEY)
     assert len(http.calls) == 1
@@ -526,6 +539,6 @@ def test_the_flag_without_a_signer_also_takes_a_200_text_answer_as_none(
 ):
     http.post(CANCEL, body=SUBMITTED)
 
-    assert client._run(request(client._state, "POST", CANCEL, non_json_ok=True)) is None
+    assert client._run(request(client._state, "POST", CANCEL, plain_text_ok=True)) is None
 
     assert len(http.calls) == 1
