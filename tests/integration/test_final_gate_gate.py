@@ -25,7 +25,6 @@ from tests.conftest import (
     SYMBOL,
     HttpMock,
 )
-from tests.integration.conftest import FinalGateFactory, FinalGateSetup
 from tests.integration.final_gate.gate import (
     APPROVAL_WORD,
     Declined,
@@ -35,6 +34,7 @@ from tests.integration.final_gate.gate import (
     gated_http_client,
 )
 from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN, Screen
+from tests.integration.final_gate_offline import FinalGateFactory, FinalGateSetup
 
 ORDERS_URL = f"{API}/orders/"
 ORDER_ID = "77777777-7777-4777-8777-777777777777"

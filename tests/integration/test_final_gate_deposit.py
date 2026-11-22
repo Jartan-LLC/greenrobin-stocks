@@ -21,24 +21,6 @@ import pytest
 from greenrobin_stocks import BankAccount, BankTransfer, Client, FullLoginRequiredError
 from greenrobin_stocks._models.base import build
 from tests.conftest import HttpMock
-from tests.integration.conftest import (
-    FINAL_GATE_ACCOUNTS,
-    FINAL_GATE_BANK_ID,
-    FINAL_GATE_BANK_LINK,
-    FINAL_GATE_FRACTIONAL,
-    FINAL_GATE_OPTION_ID,
-    FINAL_GATE_REASON,
-    FINAL_GATE_STOCK,
-    FINAL_GATE_TRANSFER_ID,
-    FINAL_GATE_TRANSFER_STATE,
-    FINAL_GATE_TRANSFERS,
-    FINAL_GATE_XSP_ID,
-    FinalGateFactory,
-    FinalGateRefusal,
-    FinalGateScenario,
-    FinalGateScenarioFactory,
-    FinalGateSetup,
-)
 from tests.integration.final_gate.deposit import (
     ACCOUNT_DIFFERS,
     ACCOUNT_MATCHES,
@@ -61,6 +43,24 @@ from tests.integration.final_gate.output import (
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import Session
 from tests.integration.final_gate.steps import STEPS, Section
+from tests.integration.final_gate_offline import (
+    FINAL_GATE_ACCOUNTS,
+    FINAL_GATE_BANK_ID,
+    FINAL_GATE_BANK_LINK,
+    FINAL_GATE_FRACTIONAL,
+    FINAL_GATE_OPTION_ID,
+    FINAL_GATE_REASON,
+    FINAL_GATE_STOCK,
+    FINAL_GATE_TRANSFER_ID,
+    FINAL_GATE_TRANSFER_STATE,
+    FINAL_GATE_TRANSFERS,
+    FINAL_GATE_XSP_ID,
+    FinalGateFactory,
+    FinalGateRefusal,
+    FinalGateScenario,
+    FinalGateScenarioFactory,
+    FinalGateSetup,
+)
 from tests.integration.live_login import SETUP_MESSAGE
 
 GATE = FINAL_GATE_ACCOUNTS[1]

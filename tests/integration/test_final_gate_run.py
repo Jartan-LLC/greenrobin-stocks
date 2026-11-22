@@ -20,7 +20,18 @@ import pytest
 
 from greenrobin_stocks import FullLoginRequiredError
 from tests.conftest import HttpMock
-from tests.integration.conftest import (
+from tests.integration.final_gate.gate import APPROVAL_WORD
+from tests.integration.final_gate.output import REASON_PREFIX, SCREEN_CLOSE, SCREEN_OPEN
+from tests.integration.final_gate.run import (
+    CANCEL_WAIT_SECONDS,
+    FILL_WAIT_SECONDS,
+    POLL_SECONDS,
+    STOP_EXIT,
+    RunArguments,
+    run,
+)
+from tests.integration.final_gate.steps import STEPS, Section
+from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_FRACTIONAL,
     FINAL_GATE_OPTION_ID,
@@ -37,17 +48,6 @@ from tests.integration.conftest import (
     FinalGateSetup,
     final_gate_order_key,
 )
-from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.output import REASON_PREFIX, SCREEN_CLOSE, SCREEN_OPEN
-from tests.integration.final_gate.run import (
-    CANCEL_WAIT_SECONDS,
-    FILL_WAIT_SECONDS,
-    POLL_SECONDS,
-    STOP_EXIT,
-    RunArguments,
-    run,
-)
-from tests.integration.final_gate.steps import STEPS, Section
 from tests.integration.live_login import SETUP_MESSAGE
 
 API = "https://api.robinhood.com"

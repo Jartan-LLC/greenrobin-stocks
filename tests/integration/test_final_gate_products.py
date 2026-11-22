@@ -26,16 +26,6 @@ import pytest
 from greenrobin_stocks import Client
 from tests.conftest import HttpMock
 from tests.integration import gate_products
-from tests.integration.conftest import (
-    FINAL_GATE_ACCOUNTS,
-    FINAL_GATE_FRACTIONAL,
-    FINAL_GATE_OPTION_ID,
-    FINAL_GATE_STOCK,
-    FINAL_GATE_XSP_ID,
-    FinalGateFactory,
-    FinalGateScenarioFactory,
-    FinalGateSetup,
-)
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import CANCEL_NOTE, SCREEN_CLOSE, SCREEN_OPEN
 from tests.integration.final_gate.products import (
@@ -47,6 +37,16 @@ from tests.integration.final_gate.products import (
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import OrderState, order_state
 from tests.integration.final_gate.steps import STEPS, Section
+from tests.integration.final_gate_offline import (
+    FINAL_GATE_ACCOUNTS,
+    FINAL_GATE_FRACTIONAL,
+    FINAL_GATE_OPTION_ID,
+    FINAL_GATE_STOCK,
+    FINAL_GATE_XSP_ID,
+    FinalGateFactory,
+    FinalGateScenarioFactory,
+    FinalGateSetup,
+)
 
 API = "https://api.robinhood.com"
 PRODUCT_URL = f"{API}/test-products"

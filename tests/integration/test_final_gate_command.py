@@ -20,12 +20,12 @@ import pytest
 from greenrobin_stocks import Client, FullLoginRequiredError
 from tests.conftest import HttpMock
 from tests.harness import FakeClock
-from tests.integration.conftest import FinalGateFactory, FinalGateScenarioFactory
 from tests.integration.final_gate import command
 from tests.integration.final_gate.command import launch, parse_arguments
 from tests.integration.final_gate.gate import Gate, GatedTransport
 from tests.integration.final_gate.products import ProductStep
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments
+from tests.integration.final_gate_offline import FinalGateFactory, FinalGateScenarioFactory
 from tests.integration.live_login import SETUP_MESSAGE
 
 ENTRY = "tests.integration.final_gate.__main__"
