@@ -106,8 +106,9 @@ def decode(data: bytes) -> SessionRecord | None:
     """Read a session file's content, or ``None`` when it can't be used as a session.
 
     A usable file is a UTF-8 JSON object with a non-empty ``token_type`` and at least one of
-    ``access_token`` and ``refresh_token``; every other key it holds has its type. A key that
-    is null, or an empty string, is absent. Unknown keys are ignored.
+    ``access_token`` and ``refresh_token``; every other key it holds has its type, and
+    ``issued_at`` and ``expires_in`` convert to finite floats. A key that is null, or an
+    empty string, is absent. Unknown keys are ignored.
 
     Args:
         data: The file's bytes.
@@ -139,11 +140,11 @@ def _record(found: dict[str, object]) -> SessionRecord | None:
     if issued_at is not None and (
         isinstance(issued_at, bool)
         or not isinstance(issued_at, int | float)
-        # JSON's NaN and Infinity, which no clock check would ever find due.
-        or not math.isfinite(issued_at)
+        or not _finite(issued_at)
     ):
         return None
-    if expires_in is not None and lifetime(expires_in) is None:
+    seconds = lifetime(expires_in)
+    if expires_in is not None and (seconds is None or not _finite(seconds)):
         return None
     return SessionRecord(
         token_type=token_type,
@@ -151,9 +152,18 @@ def _record(found: dict[str, object]) -> SessionRecord | None:
         refresh_token=text(strings["refresh_token"]),
         device_token=text(strings["device_token"]),
         issued_at=issued_at,
-        expires_in=lifetime(expires_in),
+        expires_in=seconds,
         scope=text(strings["scope"]),
     )
+
+
+def _finite(number: float) -> bool:
+    # JSON's NaN and Infinity, which no clock check would ever find due, and an integer too
+    # large for a float, which makes the clock check raise.
+    try:
+        return math.isfinite(number)
+    except OverflowError:
+        return False
 
 
 def make_private_dirs(directory: Path) -> None:
