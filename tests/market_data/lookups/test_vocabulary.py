@@ -11,7 +11,6 @@ import pytest
 
 from greenrobin_stocks import GreenrobinStocksError, _request
 from greenrobin_stocks._market_data import (
-    IncompleteResponseError,
     InstrumentRef,
     NoPrice,
     NotFound,
@@ -26,7 +25,12 @@ from greenrobin_stocks._market_data._lookups import (
     check_instrument_url,
     checks,
 )
-from greenrobin_stocks._request import UnexpectedResponseError, is_robinhood_url, pagination
+from greenrobin_stocks._request import (
+    IncompleteResponseError,
+    UnexpectedResponseError,
+    is_robinhood_url,
+    pagination,
+)
 from tests.market_data.lookups.fixtures import AAPL_ID, AAPL_URL, API, INSTRUMENTS
 
 pytestmark = pytest.mark.unit

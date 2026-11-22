@@ -9,11 +9,7 @@ from collections.abc import Callable
 from typing import cast
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import (
-    IncompleteResponseError,
-    UnknownSymbol,
-    normalize_symbols,
-)
+from greenrobin_stocks._market_data import UnknownSymbol, normalize_symbols
 from greenrobin_stocks._options._lookups import (
     OptionFilters,
     OptionInstrument,
@@ -23,6 +19,7 @@ from greenrobin_stocks._options._lookups import (
 from greenrobin_stocks._options._quotes.batch import quotes_for_options
 from greenrobin_stocks._options._quotes.market_data import marker_if_unknown
 from greenrobin_stocks._options._quotes.models import QuotedOption
+from greenrobin_stocks._request import IncompleteResponseError
 
 
 def refuse_none(value: object, argument: str) -> object:

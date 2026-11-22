@@ -9,7 +9,7 @@ from collections.abc import Mapping
 from typing import Final, Literal, TypeAlias, TypedDict, Unpack, cast, get_args
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import IncompleteResponseError, normalize_symbol
+from greenrobin_stocks._market_data import normalize_symbol
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._options._lookups import check_contract, find_contract
 from greenrobin_stocks._options._positions.models import (
@@ -17,7 +17,7 @@ from greenrobin_stocks._options._positions.models import (
     OptionHistoricalSeries,
 )
 from greenrobin_stocks._options._positions.urls import OPTION_HISTORICALS
-from greenrobin_stocks._request import request
+from greenrobin_stocks._request import IncompleteResponseError, request
 
 Interval: TypeAlias = Literal["5minute", "10minute", "hour", "day", "week"]
 Span: TypeAlias = Literal["day", "week", "year", "5year"]

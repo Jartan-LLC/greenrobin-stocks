@@ -14,7 +14,6 @@ from typing import cast
 
 from greenrobin_stocks._accounts import resolve_account
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import IncompleteResponseError
 from greenrobin_stocks._option_orders._history import (
     OPTION_ORDERS_URL,
     OptionOrder,
@@ -32,7 +31,7 @@ from greenrobin_stocks._options import (
     option_for_contract,
     option_for_id,
 )
-from greenrobin_stocks._request import JSONValue
+from greenrobin_stocks._request import IncompleteResponseError, JSONValue
 from greenrobin_stocks._request.entries import post_noting_outcome
 
 # A copy of the stock pipeline's _PLACED_OUTCOME, whose comment gives the reason; a change

@@ -13,17 +13,12 @@ from dataclasses import replace
 from typing import Final, cast
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import (
-    IncompleteResponseError,
-    UnknownSymbolError,
-    check_instrument_id,
-    normalize_symbol,
-)
+from greenrobin_stocks._market_data import UnknownSymbolError, check_instrument_id, normalize_symbol
 from greenrobin_stocks._models.base import Model, build, converted_field, text_field
 from greenrobin_stocks._options._lookups.errors import NoTradableChainError
 from greenrobin_stocks._options._lookups.models import ChainRef, OptionChain
 from greenrobin_stocks._options._lookups.urls import INDEXES, OPTION_CHAINS
-from greenrobin_stocks._request import UnexpectedResponseError, paginate
+from greenrobin_stocks._request import IncompleteResponseError, UnexpectedResponseError, paginate
 
 INDEX_SYMBOLS: Final = ("SPX", "NDX", "VIX", "RUT", "XSP")
 

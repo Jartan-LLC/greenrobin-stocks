@@ -63,9 +63,6 @@ from greenrobin_stocks._market_data._lookups.vocabulary import (
     normalize_symbols as normalize_symbols,
 )
 
-# The slot root's docstring says why this is re-imported.
-from greenrobin_stocks._request import IncompleteResponseError as IncompleteResponseError
-
 # Ordered, not sorted: the models, then the markers, then the exception.
 __all__: list[str] = [  # noqa: RUF022
     "StockInstrument",
