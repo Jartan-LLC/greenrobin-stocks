@@ -43,16 +43,12 @@ from greenrobin_stocks._crypto_trading_api.signed import (
     signed_pages,
     signed_request,
 )
-from greenrobin_stocks._market_data import (
-    IncompleteResponseError,
-    UnknownSymbol,
-    UnknownSymbolError,
-    normalize_symbol,
-)
+from greenrobin_stocks._market_data import UnknownSymbol, UnknownSymbolError, normalize_symbol
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._request import (
     CancelAllError,
+    IncompleteResponseError,
     JSONValue,
     RequestFailedError,
     UnexpectedResponseError,

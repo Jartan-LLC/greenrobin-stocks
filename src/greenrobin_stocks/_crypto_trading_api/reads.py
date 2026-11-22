@@ -36,7 +36,6 @@ from greenrobin_stocks._crypto_trading_api.signed import (
     signed_request,
 )
 from greenrobin_stocks._market_data import (
-    IncompleteResponseError,
     Symbols,
     UnknownSymbol,
     normalize_symbol,
@@ -44,7 +43,7 @@ from greenrobin_stocks._market_data import (
 )
 from greenrobin_stocks._models.base import Model, build
 from greenrobin_stocks._models.numeric_input import plain_decimal
-from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
+from greenrobin_stocks._request import IncompleteResponseError, JSONValue, UnexpectedResponseError
 
 _M = TypeVar("_M", bound=Model)
 
