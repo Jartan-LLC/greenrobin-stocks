@@ -1,4 +1,4 @@
-"""The stock-order vocabulary: orders URL, order-id check, model builds and the two reads.
+"""The stock-order vocabulary: orders URL, order-id check, model builds, reads and reply reader.
 
 The order-id check is the tax-lot reads' own, imported from the accounts slot, so a stock
 order id and a tax-lot order id are refused by one rule. Cancels, placement and tax-lot sells

@@ -2,7 +2,7 @@
 
 Each method checks its arguments with ``lots.tax_lot_sale`` when it is called, before any
 routine exists, so a refusal sends nothing on either client; then it runs ``sell_tax_lots``.
-The two mixins hold the same method with the same docstring.
+Both mixins hold the same method with the same docstring.
 """
 
 from collections.abc import Mapping, Sequence

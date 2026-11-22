@@ -1,6 +1,6 @@
 """The stock order history methods of ``Client`` and ``AsyncClient``, each guarded.
 
-Each method runs one routine. The two mixins hold the same methods with the same
+Each method runs one routine. Both mixins hold the same methods with the same
 docstrings, and nothing else, so the clients' member check finds no helper to clash with.
 """
 

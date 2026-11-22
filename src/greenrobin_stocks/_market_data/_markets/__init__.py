@@ -2,7 +2,7 @@
 
 It imports the shared lookup names as the slot root's docstring says.
 
-The modules: ``methods`` holds the two mixins, each method a thin pair over one routine of
+The modules: ``methods`` holds both mixins, each method a thin pair over one routine of
 ``reads``; ``arguments`` the argument rules checked before any request; ``urls`` the
 endpoints; ``models`` the response models; ``errors`` ``UnknownMarketError``.
 """
