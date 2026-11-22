@@ -1416,33 +1416,16 @@ class AsyncMethods(AsyncCore):
         """Cancel every open official-API crypto order, one at a time, as ``Client``'s does.
 
         The open orders are read, then cancelled one at a time, in the order read, each
-        cancel sent once and never resent and its answer read as ``cancel_crypto_api_order``
-        reads it. A failed cancel doesn't stop the rest: every open order read is tried, then
-        ``CancelAllError`` names the ids cancelled and the ids that failed. Only a
-        ``RequestFailedError`` counts as a failed cancel: any other exception stops the run at
-        once and sends none of the rest. A note on it says the cancel it stopped may have been
-        accepted and counts the orders cancelled, failed and not attempted, naming no order
-        id; a ``KeyboardInterrupt`` or a task cancellation carries no such note. The orders
-        cancelled stay cancelled. Read the open orders again with
-        ``get_all_open_crypto_api_orders`` to see what is left.
-
-        Only the open orders are read with the full model: an ended order holding a value
-        the model can't read is left out, and an open one raises ``UnreadableFieldError``
-        before any cancel. That error names the model and the field, not the order. To cancel
-        the other open orders then, list them with ``get_all_crypto_api_orders``, which raises
-        the same error for any order in the list it can't read, so narrow it with its filters
-        until each list reads: ``state="open"``, then ``state="partially_filled"``, the two
-        open states the API publishes (that filter isn't yet confirmed against Robinhood); an
-        order in a state the API doesn't publish, or in none, has no ``state`` filter. Split
-        a list that still raises by ``symbol``, ``side`` or a ``created_at_start`` and
-        ``created_at_end`` window: the narrowest list that raises brackets the symbol, side and
-        creation time of the order that can't be read. Cancel each order listed whose state
-        isn't ``canceled``, ``filled`` or ``failed`` with ``cancel_crypto_api_order``. The
-        library can't read the id of the order that raises: cancel it with
-        ``cancel_crypto_api_order`` by the id its placement returned.
+        cancel sent once and never resent. A failed cancel doesn't stop the rest: every open
+        order read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
+        failed. The orders cancelled stay cancelled. Read the open orders again with
+        ``get_all_open_crypto_api_orders`` to see what is left. ``Client``'s docstring says
+        which failures stop the run, and how to cancel the other open orders when one can't
+        be read.
 
         Returns:
-            The open orders as read before cancelling, when every cancel succeeded.
+            The open orders as read before cancelling, when every cancel succeeded; ``[]``,
+            with no cancel sent, when none is open.
 
         Raises:
             IncompleteResponseError: An open order has no ``id``; no cancel is sent.
