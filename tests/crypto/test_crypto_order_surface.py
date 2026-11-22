@@ -202,6 +202,31 @@ def test_only_a_by_dollar_docstring_refuses_an_amount_too_large_after_the_reads(
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
+def test_a_docstring_names_an_increment_too_long_to_write_only_where_it_writes_from_it(
+    cls: type, name: str
+):
+    value_error = (
+        doc_of(cls, name)
+        .split(" ValueError: ", maxsplit=1)[1]
+        .split(" NoCryptoAccountError: ", maxsplit=1)[0]
+    )
+    by_dollar = name in BY_DOLLAR or name == "order_crypto"
+    market = name in MARKET or name == "order_crypto"
+
+    assert ("quantity step with too many decimal places to write" in value_error) == by_dollar
+    assert ("price increment with too many" in value_error) == market
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
+def test_a_docstring_refuses_a_symbol_or_time_in_force_empty_once_trimmed(cls: type, name: str):
+    value_error = doc_of(cls, name).split(" ValueError: ", maxsplit=1)[1]
+
+    assert "``symbol`` or ``time_in_force`` is empty once trimmed" in value_error
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
 def test_only_a_limit_docstring_refuses_a_none_limit_price(cls: type, name: str):
     raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
 

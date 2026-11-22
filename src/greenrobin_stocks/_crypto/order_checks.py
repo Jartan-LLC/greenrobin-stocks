@@ -99,8 +99,9 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
         TypeError: A number ``check_number`` refuses by type, ``None`` for a required limit
             price included; a ``symbol`` or ``time_in_force`` that isn't a ``str``.
         ValueError: A malformed or non-finite number, a number zero or below, a ``side``
-            or ``amount_in`` outside its values, an empty ``symbol`` or ``time_in_force``, or a
-            market order's ``time_in_force`` ``"gtc"`` in any case, surrounding spaces ignored.
+            or ``amount_in`` outside its values, a ``symbol`` or ``time_in_force`` empty once
+            trimmed, or a market order's ``time_in_force`` ``"gtc"`` in any case, surrounding
+            spaces ignored.
     """
     checked_amount = check_number(amount, amount_name)
     checked_limit = None

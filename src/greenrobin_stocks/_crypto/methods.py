@@ -338,9 +338,11 @@ class SyncMethods(SyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` or
-                ``time_in_force`` is empty, or ``time_in_force`` is ``"gtc"`` in any case,
-                surrounding spaces ignored; nothing is sent. A quantity off the pair's increment
-                raises it after the account and pairs reads; no quote or order is sent.
+                ``time_in_force`` is empty once trimmed, or ``time_in_force`` is ``"gtc"`` in any
+                case, surrounding spaces ignored; nothing is sent. A quantity off the pair's
+                increment raises it after the account and pairs reads; no quote or order is sent. A
+                pair's price increment with too many decimal places to write the price sent raises
+                it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -411,10 +413,12 @@ class SyncMethods(SyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` or
-                ``time_in_force`` is empty, or ``time_in_force`` is ``"gtc"`` in any case,
-                surrounding spaces ignored; nothing is sent. An ``amount_in_dollars`` too large for
-                the price, whose quantity is too long to send, raises it after the account, pairs
-                and quote reads; no order is sent.
+                ``time_in_force`` is empty once trimmed, or ``time_in_force`` is ``"gtc"`` in any
+                case, surrounding spaces ignored; nothing is sent. An ``amount_in_dollars`` too
+                large for the price, whose quantity is too long to send, raises it after the
+                account, pairs and quote reads; no order is sent. So does a pair's quantity step
+                with too many decimal places to write the quantity sent, or price increment with too
+                many to write the price sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -490,8 +494,9 @@ class SyncMethods(SyncCore):
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty; nothing is sent. A price or quantity off the pair's
-                increment raises it after the account and pairs reads; no quote or order is sent.
+                ``time_in_force`` is empty once trimmed; nothing is sent. A price or quantity off
+                the pair's increment raises it after the account and pairs reads; no quote or order
+                is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -570,10 +575,11 @@ class SyncMethods(SyncCore):
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty; nothing is sent. A limit price off the pair's increment
-                raises it after the account and pairs reads; no quote or order is sent. An
-                ``amount_in_dollars`` too large for the limit price, whose quantity is too long to
-                send, raises it after those reads; no quote or order is sent.
+                ``time_in_force`` is empty once trimmed; nothing is sent. A limit price off the
+                pair's increment raises it after the account and pairs reads; no quote or order is
+                sent. An ``amount_in_dollars`` too large for the limit price, whose quantity is too
+                long to send, raises it after those reads; no quote or order is sent. So does a
+                pair's quantity step with too many decimal places to write the quantity sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -643,9 +649,11 @@ class SyncMethods(SyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` or
-                ``time_in_force`` is empty, or ``time_in_force`` is ``"gtc"`` in any case,
-                surrounding spaces ignored; nothing is sent. A quantity off the pair's increment
-                raises it after the account and pairs reads; no quote or order is sent.
+                ``time_in_force`` is empty once trimmed, or ``time_in_force`` is ``"gtc"`` in any
+                case, surrounding spaces ignored; nothing is sent. A quantity off the pair's
+                increment raises it after the account and pairs reads; no quote or order is sent. A
+                pair's price increment with too many decimal places to write the price sent raises
+                it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -718,10 +726,12 @@ class SyncMethods(SyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` or
-                ``time_in_force`` is empty, or ``time_in_force`` is ``"gtc"`` in any case,
-                surrounding spaces ignored; nothing is sent. An ``amount_in_dollars`` too large for
-                the price, whose quantity is too long to send, raises it after the account, pairs
-                and quote reads; no order is sent.
+                ``time_in_force`` is empty once trimmed, or ``time_in_force`` is ``"gtc"`` in any
+                case, surrounding spaces ignored; nothing is sent. An ``amount_in_dollars`` too
+                large for the price, whose quantity is too long to send, raises it after the
+                account, pairs and quote reads; no order is sent. So does a pair's quantity step
+                with too many decimal places to write the quantity sent, or price increment with too
+                many to write the price sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -797,8 +807,9 @@ class SyncMethods(SyncCore):
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty; nothing is sent. A price or quantity off the pair's
-                increment raises it after the account and pairs reads; no quote or order is sent.
+                ``time_in_force`` is empty once trimmed; nothing is sent. A price or quantity off
+                the pair's increment raises it after the account and pairs reads; no quote or order
+                is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -879,10 +890,11 @@ class SyncMethods(SyncCore):
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty; nothing is sent. A limit price off the pair's increment
-                raises it after the account and pairs reads; no quote or order is sent. An
-                ``amount_in_dollars`` too large for the limit price, whose quantity is too long to
-                send, raises it after those reads; no quote or order is sent.
+                ``time_in_force`` is empty once trimmed; nothing is sent. A limit price off the
+                pair's increment raises it after the account and pairs reads; no quote or order is
+                sent. An ``amount_in_dollars`` too large for the limit price, whose quantity is too
+                long to send, raises it after those reads; no quote or order is sent. So does a
+                pair's quantity step with too many decimal places to write the quantity sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -977,13 +989,15 @@ class SyncMethods(SyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` or
-                ``time_in_force`` is empty, ``side`` or ``amount_in`` is outside its values, or a
-                market order's ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces
-                ignored; nothing is sent. A price or quantity off the pair's increment raises it
-                after the account and pairs reads; no quote or order is sent. A dollar
+                ``time_in_force`` is empty once trimmed, ``side`` or ``amount_in`` is outside its
+                values, or a market order's ``time_in_force`` is ``"gtc"`` in any case, surrounding
+                spaces ignored; nothing is sent. A price or quantity off the pair's increment raises
+                it after the account and pairs reads; no quote or order is sent. A dollar
                 ``quantity_or_price`` too large for the price, whose quantity is too long to send,
                 raises it after the account and pairs reads, and the quote read for a market order;
-                no order is sent.
+                no order is sent. So does a pair's quantity step with too many decimal places to
+                write the quantity a dollar amount buys, or price increment with too many to write a
+                market order's price.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1449,9 +1463,11 @@ class AsyncMethods(AsyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` or
-                ``time_in_force`` is empty, or ``time_in_force`` is ``"gtc"`` in any case,
-                surrounding spaces ignored; nothing is sent. A quantity off the pair's increment
-                raises it after the account and pairs reads; no quote or order is sent.
+                ``time_in_force`` is empty once trimmed, or ``time_in_force`` is ``"gtc"`` in any
+                case, surrounding spaces ignored; nothing is sent. A quantity off the pair's
+                increment raises it after the account and pairs reads; no quote or order is sent. A
+                pair's price increment with too many decimal places to write the price sent raises
+                it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1522,10 +1538,12 @@ class AsyncMethods(AsyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` or
-                ``time_in_force`` is empty, or ``time_in_force`` is ``"gtc"`` in any case,
-                surrounding spaces ignored; nothing is sent. An ``amount_in_dollars`` too large for
-                the price, whose quantity is too long to send, raises it after the account, pairs
-                and quote reads; no order is sent.
+                ``time_in_force`` is empty once trimmed, or ``time_in_force`` is ``"gtc"`` in any
+                case, surrounding spaces ignored; nothing is sent. An ``amount_in_dollars`` too
+                large for the price, whose quantity is too long to send, raises it after the
+                account, pairs and quote reads; no order is sent. So does a pair's quantity step
+                with too many decimal places to write the quantity sent, or price increment with too
+                many to write the price sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1601,8 +1619,9 @@ class AsyncMethods(AsyncCore):
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty; nothing is sent. A price or quantity off the pair's
-                increment raises it after the account and pairs reads; no quote or order is sent.
+                ``time_in_force`` is empty once trimmed; nothing is sent. A price or quantity off
+                the pair's increment raises it after the account and pairs reads; no quote or order
+                is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1681,10 +1700,11 @@ class AsyncMethods(AsyncCore):
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty; nothing is sent. A limit price off the pair's increment
-                raises it after the account and pairs reads; no quote or order is sent. An
-                ``amount_in_dollars`` too large for the limit price, whose quantity is too long to
-                send, raises it after those reads; no quote or order is sent.
+                ``time_in_force`` is empty once trimmed; nothing is sent. A limit price off the
+                pair's increment raises it after the account and pairs reads; no quote or order is
+                sent. An ``amount_in_dollars`` too large for the limit price, whose quantity is too
+                long to send, raises it after those reads; no quote or order is sent. So does a
+                pair's quantity step with too many decimal places to write the quantity sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1754,9 +1774,11 @@ class AsyncMethods(AsyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` or
-                ``time_in_force`` is empty, or ``time_in_force`` is ``"gtc"`` in any case,
-                surrounding spaces ignored; nothing is sent. A quantity off the pair's increment
-                raises it after the account and pairs reads; no quote or order is sent.
+                ``time_in_force`` is empty once trimmed, or ``time_in_force`` is ``"gtc"`` in any
+                case, surrounding spaces ignored; nothing is sent. A quantity off the pair's
+                increment raises it after the account and pairs reads; no quote or order is sent. A
+                pair's price increment with too many decimal places to write the price sent raises
+                it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1829,10 +1851,12 @@ class AsyncMethods(AsyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` or
-                ``time_in_force`` is empty, or ``time_in_force`` is ``"gtc"`` in any case,
-                surrounding spaces ignored; nothing is sent. An ``amount_in_dollars`` too large for
-                the price, whose quantity is too long to send, raises it after the account, pairs
-                and quote reads; no order is sent.
+                ``time_in_force`` is empty once trimmed, or ``time_in_force`` is ``"gtc"`` in any
+                case, surrounding spaces ignored; nothing is sent. An ``amount_in_dollars`` too
+                large for the price, whose quantity is too long to send, raises it after the
+                account, pairs and quote reads; no order is sent. So does a pair's quantity step
+                with too many decimal places to write the quantity sent, or price increment with too
+                many to write the price sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1908,8 +1932,9 @@ class AsyncMethods(AsyncCore):
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty; nothing is sent. A price or quantity off the pair's
-                increment raises it after the account and pairs reads; no quote or order is sent.
+                ``time_in_force`` is empty once trimmed; nothing is sent. A price or quantity off
+                the pair's increment raises it after the account and pairs reads; no quote or order
+                is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1990,10 +2015,11 @@ class AsyncMethods(AsyncCore):
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty; nothing is sent. A limit price off the pair's increment
-                raises it after the account and pairs reads; no quote or order is sent. An
-                ``amount_in_dollars`` too large for the limit price, whose quantity is too long to
-                send, raises it after those reads; no quote or order is sent.
+                ``time_in_force`` is empty once trimmed; nothing is sent. A limit price off the
+                pair's increment raises it after the account and pairs reads; no quote or order is
+                sent. An ``amount_in_dollars`` too large for the limit price, whose quantity is too
+                long to send, raises it after those reads; no quote or order is sent. So does a
+                pair's quantity step with too many decimal places to write the quantity sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -2088,13 +2114,15 @@ class AsyncMethods(AsyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` or
-                ``time_in_force`` is empty, ``side`` or ``amount_in`` is outside its values, or a
-                market order's ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces
-                ignored; nothing is sent. A price or quantity off the pair's increment raises it
-                after the account and pairs reads; no quote or order is sent. A dollar
+                ``time_in_force`` is empty once trimmed, ``side`` or ``amount_in`` is outside its
+                values, or a market order's ``time_in_force`` is ``"gtc"`` in any case, surrounding
+                spaces ignored; nothing is sent. A price or quantity off the pair's increment raises
+                it after the account and pairs reads; no quote or order is sent. A dollar
                 ``quantity_or_price`` too large for the price, whose quantity is too long to send,
                 raises it after the account and pairs reads, and the quote read for a market order;
-                no order is sent.
+                no order is sent. So does a pair's quantity step with too many decimal places to
+                write the quantity a dollar amount buys, or price increment with too many to write a
+                market order's price.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
