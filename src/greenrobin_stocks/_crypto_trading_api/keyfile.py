@@ -98,6 +98,8 @@ def load_keys(state: ClientState, *, path: object) -> Routine[None]:
         FileNotFoundError: No file is at the path; the keys held are kept.
         ValueError: The file isn't one this library wrote, or holds a key that can't be
             used; the keys held are kept.
+        OSError: The file couldn't be read, such as for its permissions; the keys held are
+            kept.
     """
     source = key_file_path(state, path)
     data = yield from blocking(source.read_bytes)

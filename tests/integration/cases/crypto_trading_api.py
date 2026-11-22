@@ -9,7 +9,8 @@ session; how that load ends sets the case's mode for the call:
 - Owner mode, the file loads: the case calls its read with real inputs. The by-symbols and
   best-bid-ask cases take every pair's symbol from the all-pairs case; the estimated-price
   case takes the first pair quoted in USD, its minimum order size and the ``"ask"`` side.
-  The order-info case takes the first order the order-list case read, and fails with
+  The order-info case takes the first order the order-list case read (with no order, the
+  run reports it ``skipped: nothing to read`` through its source), and fails with
   ``LookupError`` when that order has no id. The load case returns what the load returns.
 - No-access mode, no key file: the load case returns ``NoKeyFile``. A read case writes the
   test half's plainly fake keys to a key file under its temporary directory, loads it, and
