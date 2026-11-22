@@ -101,6 +101,7 @@ def caller_record(
         issued_at=None,
         expires_in=None,
         scope=None,
+        username=None,
     )
 
 

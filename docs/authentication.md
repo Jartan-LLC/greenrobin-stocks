@@ -1,7 +1,9 @@
 # Authentication
 
 Each `Client` or `AsyncClient` holds its own login: two clients in one process can log in as
-different users, or one can stay logged out.
+different users, or one can stay logged out. Each account needs its own session file, so give
+the clients of different accounts a different `session_name` or `session_path` (see
+[The session file](#the-session-file)).
 
 The examples use placeholders: replace `<username>`, `<password>` and the paths with your
 own.
@@ -125,6 +127,13 @@ goes on to a full login. When the request fails in another way, such as a timeou
 raises that exception and keeps the file, so a passing failure doesn't stop a job at a
 password prompt.
 
+**Another account's file.** The session file records the username of the full login that
+wrote it. A `login` given another username, ignoring case and leading or trailing spaces,
+raises `SessionUsernameMismatchError` before it sends anything: the client stays logged out
+and the file is left as it is. Build that account's client with a different `session_name` or
+`session_path`. A file that records no username, such as one `login_with_tokens` wrote, is
+used whatever username `login` is given, and so is any file when `login` is given no username.
+
 `login` ignores the `robinhood*.pickle` file robin_stocks 3.4.16 stored its session in, so the
 first login after upgrading is a fresh one: a full login, which may need your approval in the
 Robinhood app. Log in once yourself after upgrading, before an unattended job next runs. You
@@ -168,7 +177,8 @@ rh = greenrobin_stocks.Client(
   home directory. A relative directory is resolved against the working directory when the
   client is built; `~` is not expanded. Where there is no home directory, pass
   `session_path`.
-- `session_name`: added to the file's name, `""` by default, to keep several sessions apart.
+- `session_name`: added to the file's name, `""` by default, to keep several sessions apart,
+  such as one for each account.
 - `store_session`: whether a login uses and writes the session file, `True` by default.
 - `expires_in` and `scope`: the token lifetime in seconds and the scope a login asks for.
 
@@ -177,8 +187,8 @@ The file is `<session_path>/robinhood<session_name>.session.json`, so by default
 client is built, before any request, and an `expires_in` below 1 raises `ValueError`.
 
 **What it holds.** The file holds the account's access token and refresh token, the device
-token they were issued to, the token type, when they were issued, and the lifetime and scope
-asked for. Anyone who reads it can act on the account as you. Never share it, never copy it
+token they were issued to, the token type, when they were issued, the lifetime and scope
+asked for, and the username of the full login that wrote it. Anyone who reads it can act on the account as you. Never share it, never copy it
 into a repository, and never commit it: add `*.session.json` to your `.gitignore`.
 
 **How it is kept private.** Every write replaces the file whole and leaves it mode `0600`,
@@ -309,8 +319,9 @@ Robinhood or for another client to finish its own renewal.
 
 ## Sharing one session file
 
-Any number of processes, threads, clients and coroutines may share one session file: give each
-client the same `session_path` and `session_name`, with `store_session` on. When the session
+Any number of processes, threads, clients and coroutines logged in to one account may share
+one session file: give each client the same `session_path` and `session_name`, with
+`store_session` on. When the session
 needs renewing, one of them renews it and saves the new pair, and the others pick that pair up
 from the file instead of refreshing again. They take turns through the lock file beside the
 session file, so the pair rotates once however many share it, and no one retires a pair another

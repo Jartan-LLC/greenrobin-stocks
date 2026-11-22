@@ -215,6 +215,7 @@ def saved_record(
     issued_at: float | None = SAVED_AT,
     expires_in: int | None = SAVED_EXPIRES_IN,
     scope: str | None = SAVED_SCOPE,
+    username: str | None = None,
 ) -> SessionRecord:
     """A session record as a 4.0.0 login saves it, with the planted tokens."""
     return SessionRecord(
@@ -225,6 +226,7 @@ def saved_record(
         issued_at=issued_at,
         expires_in=expires_in,
         scope=scope,
+        username=username,
     )
 
 

@@ -59,6 +59,7 @@ LEGACY_RECORD = SessionRecord(
     issued_at=None,
     expires_in=None,
     scope=None,
+    username=None,
 )
 
 

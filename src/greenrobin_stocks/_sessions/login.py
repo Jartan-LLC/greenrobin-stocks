@@ -6,8 +6,9 @@ logged out with nothing saved. A login that succeeds ends with one commit: save 
 the login flag and install the session hook. A stored session that ``renew`` renewed at the
 refused point is already current and saved, so only the last two steps remain.
 
-With storing on, ``login`` first reads the session file. A file with an access token is
-checked with one read carrying it: accepted, the client is logged in from the stored session;
+With storing on, ``login`` first reads the session file. A file that records another username
+than the one ``login`` was given raises ``SessionUsernameMismatchError`` before anything is
+sent. A file with an access token is checked with one read carrying it: accepted, the client is logged in from the stored session;
 refused 401, or a file with no access token, goes to the refused point, which renews the
 stored session first and runs a full login with the file's device token only when it can't be
 renewed; any other failure raises, the client logged out and the file kept. With storing off,
@@ -47,7 +48,11 @@ from greenrobin_stocks._request import (
 )
 from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._sessions import renewal, wire
-from greenrobin_stocks._sessions.errors import FullLoginRequiredError, VerificationTimeoutError
+from greenrobin_stocks._sessions.errors import (
+    FullLoginRequiredError,
+    SessionUsernameMismatchError,
+    VerificationTimeoutError,
+)
 from greenrobin_stocks._sessions.state import (
     LoginKind,
     LoginState,
@@ -167,6 +172,8 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
         RequestFailedError: A request failed, as the request path raised it.
         VerificationTimeoutError: A step of the verification ran out of time.
         UnexpectedResponseError: An answer the login can't use.
+        SessionUsernameMismatchError: The session file records another username than
+            ``options.username``; nothing was sent.
     """
     end_login(state)
     settings = state.get(SessionState).settings
@@ -174,6 +181,8 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
     try:
         if settings.store_session:
             record = yield from _load_stored(settings.session_file)
+        if record is not None and not _same_username(record.username, options.username):
+            raise SessionUsernameMismatchError(settings.session_file)
         if record is None:
             yield from _full_login(state, options, device_token=new_device_token())
         elif record.access_token is None:
@@ -184,6 +193,16 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
         # The stored session may be current, not logged in: a failed login leaves none.
         end_login(state)
         raise
+
+
+def _same_username(recorded: str | None, given: str | None) -> bool:
+    """Whether a login given ``given`` may use a session that records ``recorded``.
+
+    Either one absent (a token login's file, or a username left to the prompt) matches.
+    """
+    if recorded is None or not given:
+        return True
+    return recorded.strip().casefold() == given.strip().casefold()
 
 
 def _load_stored(path: Path) -> Routine[SessionRecord | None]:
@@ -288,10 +307,12 @@ def token_login(
         access_token=access,
         refresh_token=refresh,
         device_token=device,
-        # The caller's tokens were issued at a time the library doesn't know.
+        # The caller's tokens were issued at a time the library doesn't know, to a username
+        # it isn't told.
         issued_at=None,
         expires_in=None,
         scope=None,
+        username=None,
     )
     yield from _commit(state, record, LoginKind.TOKEN)
 
@@ -323,7 +344,12 @@ def _full_login(state: ClientState, options: LoginOptions, *, device_token: str)
         answer = yield from _relogin(state, login_request.body())
     else:
         answer = first
-    record = _token_record(answer, device_token=device_token, issued_at=state.clock.now())
+    record = _token_record(
+        answer,
+        device_token=device_token,
+        issued_at=state.clock.now(),
+        username=login_request.username,
+    )
     yield from _commit(state, record, LoginKind.FULL)
 
 
@@ -395,7 +421,9 @@ def _relogin(state: ClientState, body: JSONValue) -> Routine[Answer]:
     raise VerificationTimeoutError(RELOGIN_STEP)
 
 
-def _token_record(answer: Answer, *, device_token: str, issued_at: float) -> SessionRecord:
+def _token_record(
+    answer: Answer, *, device_token: str, issued_at: float, username: str
+) -> SessionRecord:
     """Build the session record from Robinhood's token answer.
 
     ``expires_in`` and ``scope`` are taken when the answer holds them well typed, else absent.
@@ -419,6 +447,7 @@ def _token_record(answer: Answer, *, device_token: str, issued_at: float) -> Ses
         issued_at=issued_at,
         expires_in=lifetime(value.get("expires_in")),
         scope=text(value.get("scope")),
+        username=username,
     )
 
 

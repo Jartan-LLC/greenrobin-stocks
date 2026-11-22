@@ -44,6 +44,7 @@ FULL = SessionRecord(
     issued_at=1_700_000_000.5,
     expires_in=86400,
     scope="internal",
+    username="synthetic-user-1",
 )
 V3_FILE = {
     "token_type": "Bearer",
@@ -132,6 +133,7 @@ def test_a_full_record_round_trips_with_its_keys_in_order():
         "issued_at",
         "expires_in",
         "scope",
+        "username",
     ]
     assert store.decode(data) == FULL
 
@@ -145,6 +147,7 @@ def test_absent_keys_are_not_written():
         issued_at=None,
         expires_in=None,
         scope=None,
+        username=None,
     )
 
     assert json.loads(store.encode(record)) == {
@@ -163,6 +166,7 @@ def test_a_four_key_file_decodes_with_unknown_age():
         issued_at=None,
         expires_in=None,
         scope=None,
+        username=None,
     )
 
 
@@ -210,6 +214,7 @@ UNUSABLE: list[tuple[str, bytes]] = [
             ("expires-in-bool", {**V3_FILE, "expires_in": True}),
             ("expires-in-too-large-for-a-float", {**V3_FILE, "expires_in": 10**400}),
             ("scope-not-str", {**V3_FILE, "scope": 1}),
+            ("username-not-str", {**V3_FILE, "username": ["synthetic-user-1"]}),
         ]
     ),
 ]

@@ -1,5 +1,6 @@
 """The exceptions a login and a renewal raise on their own, beside the request path's."""
 
+from pathlib import Path
 from typing import Final
 
 from greenrobin_stocks._core import GreenrobinStocksError
@@ -51,3 +52,32 @@ class FullLoginRequiredError(GreenrobinStocksError):
     The message is fixed text and holds no token. When Robinhood's answer or the lack of one
     is the reason, the request path's exception is the ``__cause__``.
     """
+
+
+class SessionUsernameMismatchError(GreenrobinStocksError):
+    """The session file holds the session of another username than the one ``login()`` was given.
+
+    A full login records its username in the session file it writes. ``login()`` given another
+    username, ignoring case and leading or trailing spaces, raises this before it sends
+    anything: the client stays logged out and the file is left as it is. Each account needs
+    its own session file, so build the other account's client with a different
+    ``session_name`` or ``session_path``. A session file that records no username, such as one
+    a token login wrote, is used whatever username ``login()`` is given.
+
+    The message names the file and the remedy, and neither username.
+
+    Attributes:
+        session_file: The session file.
+    """
+
+    def __init__(self, session_file: Path) -> None:
+        """Build the exception and its message, naming the session file.
+
+        Args:
+            session_file: The session file whose recorded username differs.
+        """
+        self.session_file = session_file
+        super().__init__(
+            f"The session file {session_file} holds another username's session: give each "
+            "account its own session file, with a different session_name or session_path"
+        )

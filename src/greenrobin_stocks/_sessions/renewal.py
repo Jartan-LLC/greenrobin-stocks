@@ -342,4 +342,5 @@ def _renewed_record(
         issued_at=issued_at,
         expires_in=lifetime(value.get("expires_in")),
         scope=text(value.get("scope")),
+        username=stale.username,
     )

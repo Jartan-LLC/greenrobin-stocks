@@ -58,7 +58,7 @@ class SessionRecord:
     """One session: the tokens and what is known of their age, as the session file holds them.
 
     ``None`` marks an absent value. A token login's file holds none but the first four values,
-    so its age is unknown.
+    so its age and its username are unknown.
 
     Attributes:
         token_type: The tokens' type, such as ``Bearer``.
@@ -69,6 +69,8 @@ class SessionRecord:
             client's clock.
         expires_in: The access token's lifetime from ``issued_at``, in seconds.
         scope: The tokens' scope.
+        username: The username the full login that made the session was given; absent after
+            a token login.
     """
 
     token_type: str
@@ -80,6 +82,8 @@ class SessionRecord:
     issued_at: float | None
     expires_in: int | None
     scope: str | None
+    # Kept out of the repr as the tokens are: it is half of the account's credentials.
+    username: str | None = field(repr=False)
 
     def same_pair(self, other: "SessionRecord") -> bool:
         """Whether ``other`` holds the same access and refresh tokens as this record.

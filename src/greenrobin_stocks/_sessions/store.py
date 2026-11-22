@@ -76,7 +76,7 @@ LOCK_RETRY_SECONDS: Final = 0.1
 
 _PRIVATE_FILE: Final = 0o600
 _PRIVATE_DIRECTORY: Final = 0o700
-_STR_KEYS: Final = ("access_token", "refresh_token", "device_token", "scope")
+_STR_KEYS: Final = ("access_token", "refresh_token", "device_token", "scope", "username")
 
 
 def encode(record: SessionRecord) -> bytes:
@@ -96,6 +96,7 @@ def encode(record: SessionRecord) -> bytes:
         "issued_at": record.issued_at,
         "expires_in": record.expires_in,
         "scope": record.scope,
+        "username": record.username,
     }
     return json.dumps({key: value for key, value in values.items() if value is not None}).encode()
 
@@ -153,6 +154,7 @@ def _record(found: dict[str, object]) -> SessionRecord | None:
         issued_at=issued_at,
         expires_in=seconds,
         scope=text(strings["scope"]),
+        username=text(strings["username"]),
     )
 
 

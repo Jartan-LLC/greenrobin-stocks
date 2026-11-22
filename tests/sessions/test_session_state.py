@@ -39,6 +39,7 @@ RECORD = SessionRecord(
     issued_at=1_700_000_000.0,
     expires_in=86400,
     scope="internal",
+    username=None,
 )
 
 

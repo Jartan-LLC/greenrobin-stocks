@@ -256,6 +256,7 @@ def test_a_successful_refresh_rotates_the_pair_and_records_the_saved_one_as_sync
         issued_at=harness_run.clock.now(),
         expires_in=renewal_support.ANSWER_EXPIRES_IN,
         scope=renewal_support.ANSWER_SCOPE,
+        username=None,
     )
     assert (renewed.synced, renewed.dead) == (renewed.record, None)
     assert authorization(logged_out_client) == f"Bearer {NEW_ACCESS_TOKEN}"

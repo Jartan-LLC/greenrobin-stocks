@@ -171,6 +171,7 @@ def test_a_refused_stored_session_is_refreshed_once_and_logged_in_from_it(
         issued_at=harness_run.clock.now(),
         expires_in=ANSWER_EXPIRES_IN,
         scope=ANSWER_SCOPE,
+        username=None,
     )
 
 

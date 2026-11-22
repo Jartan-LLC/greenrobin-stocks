@@ -189,6 +189,7 @@ def test_refresh_token_sends_one_refresh_returns_none_and_saves_the_new_pair(
         issued_at=harness_run.clock.now(),
         expires_in=ANSWER_EXPIRES_IN,
         scope=ANSWER_SCOPE,
+        username=None,
     )
     # The next guarded call carries the new token and sends no refresh.
     assert_sample_carries(client, http, NEW_ACCESS_TOKEN)
