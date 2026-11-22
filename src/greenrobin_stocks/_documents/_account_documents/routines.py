@@ -9,7 +9,6 @@ A download URL, the caller's or a document's, is sent nothing unless the request
 another host.
 """
 
-import datetime
 import os
 from dataclasses import dataclass
 from pathlib import Path
@@ -110,8 +109,8 @@ def download_all(
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
         ValueError: An empty ``dirpath``, before any request; or a kept document lacking a
-            field its file needs, or whose ``type`` would place the file elsewhere, before
-            any download.
+            field its file needs, or whose ``type`` would place the file outside
+            ``dirpath``, before any download.
         UnexpectedResponseError: A kept document's ``download_url`` isn't ``https`` on a
             Robinhood host, before any download.
     """
@@ -123,19 +122,16 @@ def download_all(
     saved: list[Path] = []
     for item in _saveable(listed, doctype):
         content = yield from read_document(state, item.download_url)
-        file = folder / all_documents_name(item.created.date(), item.type, item.id)
-        saved.append((yield from blocking(saver(file, content))))
+        saved.append((yield from blocking(saver(folder / item.name, content))))
     return saved
 
 
 @dataclass(frozen=True)
 class _Saveable:
-    """A document with every field its download and file name need."""
+    """A checked document's download URL and the file name it is saved under."""
 
-    id: str
-    type: str
-    created: datetime.datetime
     download_url: str
+    name: Path
 
 
 def _saveable(listed: list[JSONValue], doctype: str | None) -> list[_Saveable]:
@@ -160,12 +156,12 @@ def _saveable(listed: list[JSONValue], doctype: str | None) -> list[_Saveable]:
 
 
 def _checked(position: int, document: Document) -> _Saveable:
-    """Return the fields ``document``'s download and file name need, checked in that order.
+    """Return ``document``'s download URL and file name, checking the fields they need in order.
 
     Raises:
         ValueError: ``id``, ``type``, ``created_at`` or ``download_url`` is absent, named
-            with the document's id, or with its ``position`` when the id is absent; or
-            ``type`` holds ``/``, a backslash or ``..``.
+            with the document's id, or with its ``position`` when the id is absent; or the
+            file name built from ``type`` would place the file outside the directory.
         UnexpectedResponseError: ``download_url`` isn't ``https`` on a Robinhood host; the
             error's ``body`` is the document's record.
     """
@@ -189,13 +185,9 @@ def _checked(position: int, document: Document) -> _Saveable:
             body=document.raw,
             detail="a document's download_url isn't an https URL on robinhood.com or a subdomain",
         )
-    if any(part in document.type for part in ("/", "\\", "..")):
-        msg = (
-            f"{place}: its type field holds '/', '\\' or '..', "
-            "which would place its file outside dirpath"
-        )
-        raise ValueError(msg)
-    return _Saveable(document.id, document.type, document.created_at, document.download_url)
+    name = Path(all_documents_name(document.created_at.date(), document.type, document.id))
+    check_inside(f"{place}'s file name", name)
+    return _Saveable(document.download_url, name)
 
 
 def _account_of(document: Document) -> str | None:

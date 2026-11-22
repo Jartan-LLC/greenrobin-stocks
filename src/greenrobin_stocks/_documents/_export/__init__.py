@@ -94,13 +94,9 @@ class SyncMethods(SyncCore):
     ) -> Path:
         """Write the completed option orders to a CSV under ``dir_path``.
 
-        The file is ``dir_path`` joined with the name: ``file_name`` with its last suffix
-        replaced by ``.csv`` (``.csv`` added when it has none), or, when ``file_name`` is
-        ``None`` or ``""``, ``option_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
-        ``file_name`` holding folders lands in those folders under ``dir_path``, and they must
-        exist; one with a root, a drive or a ``..`` part is refused, so the file never lands
-        outside ``dir_path``. A file already there is replaced, and a write that fails
-        part-way, on a full disk say, leaves it partial.
+        The file is named and written under ``dir_path`` as ``export_completed_stock_orders``
+        names and writes its file, with ``option_orders_<Mon-DD-YYYY>.csv`` as the dated
+        default name.
 
         The columns are ``chain_symbol``, ``expiration_date``, ``strike_price``,
         ``option_type``, ``side``, ``order_created_at``, ``direction``,
@@ -152,14 +148,9 @@ class SyncMethods(SyncCore):
     ) -> Path:
         """Write the completed crypto orders to a CSV under ``dir_path``.
 
-        The file is ``dir_path`` joined with the name: ``file_name`` with its last suffix
-        replaced by ``.csv`` (``.csv`` added when it has none), or, when ``file_name`` is
-        ``None`` or ``""``, ``crypto_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
-        ``file_name`` holding folders lands in those folders under ``dir_path``, and they must
-        exist; one with a root, a drive or a ``..`` part is refused, so the file never lands
-        outside ``dir_path``. A file already there is replaced, and a write that fails
-        part-way, on a full disk say, leaves it partial. The login's one crypto account is
-        exported.
+        The file is named and written under ``dir_path`` as ``export_completed_stock_orders``
+        names and writes its file, with ``crypto_orders_<Mon-DD-YYYY>.csv`` as the dated
+        default name. The login's one crypto account is exported.
 
         The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``,
         ``quantity`` and ``average_price``. Each ``filled`` order with no ``cancel_url``,
@@ -275,13 +266,9 @@ class AsyncMethods(AsyncCore):
     ) -> Path:
         """Write the completed option orders to a CSV under ``dir_path``.
 
-        The file is ``dir_path`` joined with the name: ``file_name`` with its last suffix
-        replaced by ``.csv`` (``.csv`` added when it has none), or, when ``file_name`` is
-        ``None`` or ``""``, ``option_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
-        ``file_name`` holding folders lands in those folders under ``dir_path``, and they must
-        exist; one with a root, a drive or a ``..`` part is refused, so the file never lands
-        outside ``dir_path``. A file already there is replaced, and a write that fails
-        part-way, on a full disk say, leaves it partial.
+        The file is named and written under ``dir_path`` as ``export_completed_stock_orders``
+        names and writes its file, with ``option_orders_<Mon-DD-YYYY>.csv`` as the dated
+        default name.
 
         The columns are ``chain_symbol``, ``expiration_date``, ``strike_price``,
         ``option_type``, ``side``, ``order_created_at``, ``direction``,
@@ -333,14 +320,9 @@ class AsyncMethods(AsyncCore):
     ) -> Path:
         """Write the completed crypto orders to a CSV under ``dir_path``.
 
-        The file is ``dir_path`` joined with the name: ``file_name`` with its last suffix
-        replaced by ``.csv`` (``.csv`` added when it has none), or, when ``file_name`` is
-        ``None`` or ``""``, ``crypto_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
-        ``file_name`` holding folders lands in those folders under ``dir_path``, and they must
-        exist; one with a root, a drive or a ``..`` part is refused, so the file never lands
-        outside ``dir_path``. A file already there is replaced, and a write that fails
-        part-way, on a full disk say, leaves it partial. The login's one crypto account is
-        exported.
+        The file is named and written under ``dir_path`` as ``export_completed_stock_orders``
+        names and writes its file, with ``crypto_orders_<Mon-DD-YYYY>.csv`` as the dated
+        default name. The login's one crypto account is exported.
 
         The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``,
         ``quantity`` and ``average_price``. Each ``filled`` order with no ``cancel_url``,

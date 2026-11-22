@@ -38,8 +38,8 @@ def csv_name(kind: str, file_name: str | os.PathLike[str] | None, now: float) ->
 
     The default, for ``None`` or ``""``, is ``<kind>_orders_<Mon-DD-YYYY>.csv`` from the
     local date of ``now``, in seconds since the epoch, with the English month abbreviation
-    whatever the locale. Otherwise the last suffix of
-    ``file_name`` is replaced by ``.csv``, or ``.csv`` is added when it has none.
+    whatever the locale. Otherwise the last suffix of ``file_name`` is replaced by ``.csv``,
+    or ``.csv`` is added when it has none.
 
     Raises:
         ValueError: ``file_name`` has a root, a drive or a ``..`` part, or no name to put the

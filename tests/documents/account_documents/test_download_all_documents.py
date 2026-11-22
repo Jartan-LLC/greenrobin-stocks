@@ -424,26 +424,55 @@ def test_a_download_url_off_robinhoods_hosts_raises_before_any_download(
     assert files_under(tmp_path) == []
 
 
-# A type that would place the file elsewhere raises before any download
+# A type that would place the file outside dirpath raises before any download
 
 
 @pytest.mark.parametrize(
     "unsafe",
-    ["../escape", "sub/dir", "back\\slash", "..", "a..b"],
-    ids=["parent", "slash", "backslash", "dots", "inner-dots"],
+    ["x/../../escape", "/../escape", "x/../y"],
+    ids=["climbs-out", "rooted-climb", "dots-part"],
 )
-def test_an_unsafe_type_raises_before_any_download(
+def test_a_type_leaving_dirpath_raises_before_any_download(
     client: Client, http: HttpMock, tmp_path: Path, unsafe: str
 ):
     documents = three_documents()
     documents[1] = document(ID_2, type=unsafe)
     register_pages(http, documents)
 
-    with pytest.raises(ValueError, match=rf"^document {ID_2}: its type field holds "):
+    with pytest.raises(
+        ValueError, match=rf"^document {ID_2}'s file name must name a file inside the directory"
+    ):
         client.download_all_documents(doctype=None, dirpath=tmp_path / "d")
 
     assert sent(http) == [f"GET {DOCUMENTS_URL}"]
     assert files_under(tmp_path) == []
+
+
+# A type that stays inside dirpath is saved, in a folder below it when it holds a separator
+
+
+@pytest.mark.parametrize(
+    ("doctype", "saved_as"),
+    [
+        ("a..b", f"2026-01-02-a..b-{ID_1}.pdf"),
+        ("..", f"2026-01-02-..-{ID_1}.pdf"),
+        ("tax/1099", f"2026-01-02-tax/1099-{ID_1}.pdf"),
+    ],
+    ids=["inner-dots", "dots", "slash"],
+)
+def test_a_type_staying_inside_dirpath_is_saved(
+    client: Client, http: HttpMock, tmp_path: Path, doctype: str, saved_as: str
+):
+    folder = tmp_path / "d"
+    register_pages(
+        http, [document(ID_1, type=doctype, created_at="2026-01-02T03:04:05.000000-05:00")]
+    )
+    register_downloads(http, ID_1)
+
+    saved = client.download_all_documents(dirpath=folder)
+
+    assert saved == [folder / saved_as]
+    assert saved[0].read_bytes() == pdf(ID_1)
 
 
 # The inputs are checked before any request

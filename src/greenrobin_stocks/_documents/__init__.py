@@ -1,8 +1,8 @@
 """The documents package: documents, watchlists and CSV export.
 
 Documents add to ``Client``, ``AsyncClient`` and the package exports from this package
-only. It fills the five names every slot has, which the composition (``_clients.py``) and
-the package root read the same way in each slot:
+only. This package fills the five names every slot has, which the composition
+(``_clients.py``) and the package root read the same way in each slot:
 
 - ``SyncMethods``: ``Client``'s methods from this slot.
 - ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the

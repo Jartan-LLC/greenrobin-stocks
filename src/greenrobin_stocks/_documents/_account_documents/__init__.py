@@ -102,10 +102,10 @@ class SyncMethods(SyncCore):
 
         ``<date>`` is the day Robinhood created the document (``created_at``), in its own
         offset. The documents are read as ``get_documents`` reads them, then downloaded
-        one at a time, in list order. The directory is created if it is missing, and a
-        file already at a path is replaced. Every matching document's ``download_url`` is
-        checked before the first download, so the session's token goes only to
-        Robinhood.
+        one at a time, in list order. The directory is created if it is missing, with any
+        folder below it that a ``type`` holding a separator names, and a file already at a
+        path is replaced. Every matching document's ``download_url`` is checked before the
+        first download, so the session's token goes only to Robinhood.
 
         If a download fails part-way, the call raises: the files saved before it stay on
         disk, nothing is written for the failed one, and the later ones aren't
@@ -127,7 +127,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dirpath`` is empty, before any request; or, before any
                 download, a matching document has no ``id``, ``type``, ``created_at`` or
-                ``download_url``, or its ``type`` holds ``/``, a backslash or ``..``.
+                ``download_url``, or the file name its ``type`` gives has a ``..`` part,
+                which would place the file outside the directory.
             UnexpectedResponseError: Before any download, a matching document's
                 ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain;
                 ``body`` holds the document's record, and ``status`` is ``None``.
@@ -230,10 +231,10 @@ class AsyncMethods(AsyncCore):
 
         ``<date>`` is the day Robinhood created the document (``created_at``), in its own
         offset. The documents are read as ``get_documents`` reads them, then downloaded
-        one at a time, in list order. The directory is created if it is missing, and a
-        file already at a path is replaced. Every matching document's ``download_url`` is
-        checked before the first download, so the session's token goes only to
-        Robinhood.
+        one at a time, in list order. The directory is created if it is missing, with any
+        folder below it that a ``type`` holding a separator names, and a file already at a
+        path is replaced. Every matching document's ``download_url`` is checked before the
+        first download, so the session's token goes only to Robinhood.
 
         If a download fails part-way, the call raises: the files saved before it stay on
         disk, nothing is written for the failed one, and the later ones aren't
@@ -255,7 +256,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dirpath`` is empty, before any request; or, before any
                 download, a matching document has no ``id``, ``type``, ``created_at`` or
-                ``download_url``, or its ``type`` holds ``/``, a backslash or ``..``.
+                ``download_url``, or the file name its ``type`` gives has a ``..`` part,
+                which would place the file outside the directory.
             UnexpectedResponseError: Before any download, a matching document's
                 ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain;
                 ``body`` holds the document's record, and ``status`` is ``None``.

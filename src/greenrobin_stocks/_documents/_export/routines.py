@@ -214,6 +214,11 @@ def _pair_symbols(state: ClientState, orders: list[CryptoOrder]) -> Routine[list
 
 
 def _check_account_number(value: object) -> str | None:
+    """Return ``value`` typed ``str | None`` for the order slots' reads, which check its text.
+
+    Raises:
+        TypeError: ``value`` is neither a ``str`` nor ``None``.
+    """
     if value is not None and not isinstance(value, str):
         msg = f"account_number must be a str or None, not {type(value).__name__}"
         raise TypeError(msg)
