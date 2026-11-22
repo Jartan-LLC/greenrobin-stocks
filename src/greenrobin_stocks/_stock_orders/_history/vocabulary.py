@@ -1,9 +1,9 @@
 """The stock-order vocabulary: orders URL, order-id check, model build and the two reads.
 
 The order-id check is the tax-lot reads' own, imported from the accounts slot, so a stock
-order id and a tax-lot order id are refused by one rule. Cancels, placement, tax-lot sells and
-the CSV export call these. The routines check their inputs before their first request, keep
-nothing, and let every request and page failure propagate as the request path raised it.
+order id and a tax-lot order id are refused by one rule. Cancels, placement and tax-lot sells
+call these. The routines check their inputs before their first request, keep nothing, and let
+every request and page failure propagate as the request path raised it.
 """
 
 from typing import Final
