@@ -197,8 +197,9 @@ def _check_no_return_type_switch(judged: _Judged) -> Iterator[_Violation]:
 
 
 # Transcribed from docs/api-convention.md: every rule it marks Checked, in page order.
-# test_rule_table_matches_page ties each rule's ID, title and parts to the page; nothing ties
-# `applies` to the rule's Applies to line, so a change of scope on the page is made here by hand.
+# test_rule_table_matches_page ties each rule's ID, title and parts to the page; nothing ties a
+# rule's check to what the rule requires, or `applies` to its Applies to line, so a change of
+# either on the page is made here by hand.
 _RULES: tuple[_Rule, ...] = (
     _Rule(
         id="N-1",
