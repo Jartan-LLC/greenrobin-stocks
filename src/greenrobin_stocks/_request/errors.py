@@ -136,11 +136,11 @@ class IncompleteResponseError(GreenrobinStocksError):
     Raised for a missing field the call needs, such as a name, symbol, id, instrument or
     price, in an answer that otherwise has the shape the call reads; an answer of another
     shape, such as one without its ``results`` list or a list that doesn't match the values
-    sent, raises ``UnexpectedResponseError``. A quote price a stock order is computed from,
-    and the instrument's ``min_tick_size`` a stock order is checked against, count as missing
-    when zero or negative. It isn't a ``RequestFailedError``: the request succeeded, and the
-    exception has no method, URL, status or body. The message names the field and what was
-    asked about, never a value from the answer.
+    sent, raises ``UnexpectedResponseError``. A call may also count a value it can't use, such
+    as a zero or negative price, as missing; its docstring says which. It isn't a
+    ``RequestFailedError``: the request succeeded, and the exception has no method, URL, status
+    or body. The message names the field and what was asked about, never a value from the
+    answer.
 
     Example:
         >>> from greenrobin_stocks import IncompleteResponseError
@@ -256,12 +256,12 @@ class CancelAllError(RequestFailedError):
     ``uncancelled``, and the others are still cancelled: cancel it in the Robinhood app.
     When a cancel failed, the first failed cancel is the ``__cause__``, and ``method``,
     ``url``, ``status`` and ``body`` are its own; when none did, they are the open-order
-    read's, with no status, and with no body except from ``cancel_all_stock_orders``, whose
-    ``body`` holds the records of the open orders it didn't cancel. A cancel that timed out or got
-    an answer the call can't read may still have gone through: read the open orders to see what is
-    left. The message gives how many cancels failed and the kind of the first failure, and how many
-    open orders weren't cancelled, never an order id. A pickled or copied ``CancelAllError`` keeps
-    its message and attributes but, like any exception, not its ``__cause__``.
+    read's, with no status, and ``body`` may hold the records of the open orders not cancelled.
+    A cancel that timed out or got an answer the call can't read may still have gone through:
+    read the open orders to see what is left. The message gives how many cancels failed and the
+    kind of the first failure, and how many open orders weren't cancelled, never an order id. A
+    pickled or copied ``CancelAllError`` keeps its message and attributes but, like any
+    exception, not its ``__cause__``.
 
     Attributes:
         cancelled_ids: The ids of the orders whose cancel Robinhood accepted, in the order
