@@ -336,7 +336,7 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   raises when one of them matches nothing. A lookup for several symbols (instruments, quotes,
   fundamentals and the like) is the exception: it returns one entry per symbol, in the order
   asked, and for a symbol Robinhood doesn't know that entry names the symbol instead of holding a
-  result, so none goes missing silently.
+  result, so none goes missing silently. The API reference documents the entry's class.
   A lookup for a single symbol Robinhood doesn't know still raises, naming it, and a request
   failure (an HTTP error or a malformed response) raises for the whole call.
 - A call that filters a collection by criteria, such as `find_options_by_expiration_and_strike`,
@@ -388,7 +388,7 @@ Every other function the 3.4.16 reference documents outside the exports is priva
 
 | #59 problem | Decision | Rule | Reason |
 |---|---|---|---|
-| Keyword-only options: the crypto order functions take `time_in_force` and `jsonify` by position | Every option of every order method is keyword-only, `time_in_force` included. No method takes `jsonify` | A-2, R-5 | A positional option changes meaning when options are added or reordered. `jsonify` changes the return type (R-4); a rejected order raises with Robinhood's status and body instead |
+| Keyword-only options: the crypto order functions take `time_in_force` and `jsonify` by position | Every option of every order method is keyword-only, `time_in_force` included. No method takes `jsonify` | A-2, R-5 | See A-2 and R-4 |
 | Leading arguments in different orders across `order`, `order_option_spread` and `order_buy_option_limit` | One order: what is traded, the amount, the order's choices, the prices; an option's contract keyword-only. The signatures below apply it | A-1 | Order methods that take the same kinds of argument take them in the same order, and a strike can't be passed where a price goes |
 | `order_buy_trailing_stop` and `order_sell_trailing_stop` take no `account_number`, though `order_trailing_stop` does | Every stock and option order method takes keyword-only `account_number`, these two included. Crypto order methods take none | A-4 | A caller with several accounts places every kind of stock and option order in any of them. Crypto orders go to the login's one crypto account |
 | Spread legs take the camelCase keys `expirationDate` and `optionType` | Spread legs take `expiration_date` and `option_type`. Their other keys stay: `strike`, `effect`, `action`, `ratio_quantity` | N-3 | The two keys break the snake_case every other name uses; renamed, they match the parameters of a single-leg option order. The other keys already follow it, so renaming them would cost callers an edit and fix nothing |
@@ -439,6 +439,6 @@ def order_buy_option_limit(
 
 | Question | Decision | Rule | Reason |
 |---|---|---|---|
-| Does 4.0.0 keep `info=`? | No. No method takes `info` | R-4, R-5 | Every record is a model with typed attributes, so one field is an attribute read. `info=` returned untyped values and changed a call's return type by argument |
+| Does 4.0.0 keep `info=`? | No. No method takes `info` | R-4, R-5 | See R-4 |
 | What does a 3.4.16 caller of `info=` do instead? | Read the field from the returned model, or from each model of a returned list with a list comprehension. `.raw` holds the original payload, so `[quote.raw["ask_price"] for quote in rh.get_quotes(symbols)]` gives what 3.4.16 gave for `info="ask_price"` | R-1 | One expression replaces the argument, and the result keeps its type |
 | What does `get_option_market_data(..., info=...)` return over several tickers? | The call takes no `info`. Over several tickers it returns a flat list of market-data models, one list for one ticker as for several; a caller reads the field from each model | R-1, R-3 | One rule fixes the shape for one item and for several, so the list-of-lists shape that #27 found broken goes away |
