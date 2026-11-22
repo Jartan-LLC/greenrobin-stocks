@@ -90,7 +90,9 @@ def async_http(state: ClientState) -> httpx2.AsyncClient:
     return http
 
 
-def _perform_sync(http: httpx2.Client, state: ClientState, effect: Effect) -> object:
+def _perform_sync(
+    http: httpx2.Client, state: ClientState, effect: Effect, unsent: list[threading.Lock]
+) -> object:
     match effect:
         case SendEffect(request):
             return http.send(request)
@@ -102,6 +104,7 @@ def _perform_sync(http: httpx2.Client, state: ClientState, effect: Effect) -> ob
         case LockEffect(name):
             held = _thread_lock(name)
             held.acquire()
+            unsent.append(held)
             return held
 
 
@@ -158,17 +161,25 @@ def run_sync(state: ClientState, routine: Routine[_T]) -> _T:
     http = sync_http(state)
     answer: object = None
     failure: Exception | None = None
+    # A thread lock acquired for the routine stays here until the routine is resumed with
+    # it: an interrupt in between (Ctrl-C in a REPL) finds it here and releases it, as no
+    # ``finally`` of the routine holds it yet. A signal can still land between ``acquire``
+    # returning and the append.
+    unsent: list[threading.Lock] = []
     try:
         while True:
+            unsent.clear()
             effect = _resume(routine, answer, failure)
             answer, failure = None, None
             try:
-                answer = _perform_sync(http, state, effect)
+                answer = _perform_sync(http, state, effect, unsent)
             except Exception as exc:
                 failure = exc
     except StopIteration as stop:
         return cast("_T", stop.value)
     except BaseException:
+        for held in unsent:
+            held.release()
         routine.close()
         raise
 

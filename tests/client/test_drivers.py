@@ -6,9 +6,11 @@ built on a ``MockTransport``. No test imports an interim module.
 
 import asyncio
 import contextvars
+import sys
 import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from types import FrameType
 from typing import Any, Literal, TypeVar, cast
 
 import httpx2
@@ -18,6 +20,7 @@ from greenrobin_stocks._core import (
     ClientState,
     Routine,
     blocking,
+    drivers,
     lock,
     new_async_state,
     new_sync_state,
@@ -448,6 +451,38 @@ def test_a_keyboard_interrupt_from_a_sync_blocking_call_closes_the_routine_and_p
         run_sync(state_for("sync", ok), held.routine)
 
     held.assert_closed_and_released(type(threading.Lock()))
+
+
+def test_an_interrupt_before_the_routine_receives_its_sync_lock_releases_the_lock():
+    # A KeyboardInterrupt (Ctrl-C in a REPL) can land between two lines of the driver. The
+    # trace raises one in ``run_sync`` at its first line after the lock is acquired, before
+    # the routine has received it, so no ``finally`` of the routine can release it.
+    acquired: list[threading.Lock] = []
+
+    def in_run_sync(frame: FrameType, event: str, _: object) -> Any:
+        answer = frame.f_locals.get("answer")
+        if event == "line" and isinstance(answer, type(threading.Lock())):
+            acquired.append(answer)
+            raise KeyboardInterrupt
+        return in_run_sync
+
+    def trace(frame: FrameType, _event: str, _arg: object) -> Any:
+        return in_run_sync if frame.f_code is drivers.run_sync.__code__ else None
+
+    def routine() -> Routine[None]:
+        handle = yield from lock("drivers-interrupt-handover")
+        handle.release()
+
+    previous = sys.gettrace()
+    sys.settrace(trace)
+    try:
+        with pytest.raises(KeyboardInterrupt):
+            run_sync(state_for("sync", ok), routine())
+    finally:
+        sys.settrace(previous)
+
+    [held] = acquired
+    assert not held.locked()
 
 
 def test_a_keyboard_interrupt_from_an_async_blocking_call_closes_the_routine_and_propagates():
