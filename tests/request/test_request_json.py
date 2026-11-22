@@ -28,6 +28,8 @@ from tests.request.support import (
 pytestmark = pytest.mark.unit
 
 METHODS: tuple[Method, ...] = ("GET", "POST", "PATCH", "DELETE")
+# Too deep for json.loads, which raises RecursionError rather than a ValueError on it.
+TOO_DEEP = "[" * 100_000
 
 
 def refused(client: Client, method: Method, url: str = URL) -> RequestRefusedError:
@@ -145,6 +147,16 @@ def test_a_refusal_with_a_non_json_body_gives_the_body_as_received(client: Clien
     assert (exc.status, exc.body) == (502, HTML)
 
 
+def test_a_refusal_with_json_nested_too_deep_to_decode_gives_the_body_as_received(
+    client: Client, http: HttpMock
+):
+    http.get(URL, status=502, body=TOO_DEEP)
+
+    exc = refused(client, "GET")
+
+    assert (exc.status, exc.body) == (502, TOO_DEEP)
+
+
 def test_a_refusal_with_an_empty_body_gives_an_empty_body(client: Client, http: HttpMock):
     http.delete(URL, status=404)
 
@@ -154,7 +166,11 @@ def test_a_refusal_with_an_empty_body_gives_an_empty_body(client: Client, http: 
 # A 2xx body the path can't use raises "unexpected answer"
 
 
-@pytest.mark.parametrize("body", [HTML, '{"results": [1, 2', "", " \n"])
+@pytest.mark.parametrize(
+    "body",
+    [HTML, '{"results": [1, 2', "", " \n", TOO_DEEP],
+    ids=["html", "truncated", "empty", "whitespace", "too-deep"],
+)
 def test_a_get_answered_with_a_body_that_isnt_json_raises_unexpected(
     client: Client, http: HttpMock, body: str
 ):
