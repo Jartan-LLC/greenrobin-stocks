@@ -19,9 +19,9 @@ class SyncMethods(SyncCore):
     def stream_quotes(self, input_symbols: Symbols) -> QuoteStream:
         """Subscribe to quote updates for a set of stock symbols, and return the stream.
 
-        The call checks the symbols, looks them up with one quotes request, reads a stream
-        token, opens one connection to Robinhood's quote stream and sends every symbol in
-        one subscription; it returns without waiting for an update. The library sets no
+        The call checks the symbols, looks them up with one quotes request per 500 symbols,
+        reads a stream token, opens one connection to Robinhood's quote stream and sends every
+        symbol in one subscription; it returns without waiting for an update. The library sets no
         limit on how many symbols one subscription takes, and Robinhood's limit, if any, is
         not known. Each symbol is trimmed and upper-cased, and subscribed once, in the
         order first asked.

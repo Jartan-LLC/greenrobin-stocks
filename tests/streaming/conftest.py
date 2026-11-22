@@ -24,6 +24,7 @@ import pytest
 
 from greenrobin_stocks import AsyncClient, AsyncQuoteStream, Client, QuoteStream, StockQuoteUpdate
 from greenrobin_stocks._core import ClientState, set_clock
+from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from tests.conftest import HttpMock
 from tests.harness import CLIENT_KINDS, FakeClock, ScriptedStream, build_client
 from tests.streaming import messages
@@ -173,12 +174,17 @@ class Subscriber:
     def prepare(
         self, symbols: tuple[str, ...] = messages.SYMBOLS, *, unknown: tuple[str, ...] = ()
     ) -> None:
-        """Register the lookup and the token read for ``symbols``, and script the handshake."""
-        self.http.get(
-            messages.QUOTES_URL,
-            query={"symbols": ",".join(symbols)},
-            json=messages.quotes_answer(symbols, unknown),
-        )
+        """Register the lookup and the token read for ``symbols``, and script the handshake.
+
+        The lookup is one quotes request per ``QUOTES_BATCH`` symbols, as the quotes read sends.
+        """
+        for start in range(0, len(symbols), QUOTES_BATCH):
+            batch = symbols[start : start + QUOTES_BATCH]
+            self.http.get(
+                messages.QUOTES_URL,
+                query={"symbols": ",".join(batch)},
+                json=messages.quotes_answer(batch, unknown),
+            )
         self.http.get(messages.TOKEN_URL, json=messages.token_answer())
         self.stream.text(*messages.HANDSHAKE)
 
