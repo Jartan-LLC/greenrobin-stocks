@@ -38,11 +38,13 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_CRYPTO_PAIR,
     FINAL_GATE_CRYPTO_QUOTE,
     FINAL_GATE_CRYPTO_SMALLEST,
+    FINAL_GATE_READ_OUTCOMES,
     FINAL_GATE_REASON,
     FINAL_GATE_RESTING_KEYS,
     FINAL_GATE_TRANSFERS,
     FINAL_GATE_TRIP_KEYS,
     FINAL_GATE_XSP_ID,
+    FINAL_GATE_XSP_KEYS,
     FinalGateAccount,
     FinalGateFactory,
     FinalGateRefusal,
@@ -50,6 +52,7 @@ from tests.integration.final_gate_offline import (
     FinalGateScenarioFactory,
     FinalGateSetup,
     final_gate_order_key,
+    final_gate_order_keys,
 )
 
 pytestmark = pytest.mark.unit
@@ -189,14 +192,12 @@ def crypto_orders(http: HttpMock) -> list[Mapping[str, Any]]:
 def placed(http: HttpMock, key: str) -> list[Mapping[str, Any]]:
     """The bodies of the order requests sent for one order, by its scenario key."""
     order_urls = {ORDERS_URL, OPTION_ORDERS_URL, FINAL_GATE_CRYPTO_ORDERS}
-    found: list[Mapping[str, Any]] = []
-    for request in non_gets(http):
-        url = str(request.url).split("?", 1)[0]
-        if url in order_urls:
-            body = cast("Mapping[str, Any]", json.loads(request.content))
-            if final_gate_order_key(url, body) == key:
-                found.append(body)
-    return found
+    sent = [r for r in non_gets(http) if str(r.url).split("?", 1)[0] in order_urls]
+    return [
+        cast("Mapping[str, Any]", json.loads(request.content))
+        for request, named in zip(sent, final_gate_order_keys(sent), strict=True)
+        if named == key
+    ]
 
 
 def cancels(http: HttpMock) -> list[str]:
@@ -641,9 +642,9 @@ def test_crypto_only_without_the_pair_stops_naming_it(
     assert code == STOP_EXIT
 
 
-FULL_RUN_APPROVALS = 8 + 4 + 1 + 1 + 1
+FULL_RUN_APPROVALS = 8 + 4 + 1 + 1 + 1 + 3
 """The full run's screens: the resting orders, the round trips' buys and sells, #90, the
-deposit and the XSP order."""
+deposit and the four XSP orders."""
 _FILLED_BY_TRIP = {"penny round trip": "1.00000000", "fractional round trip": "0.004709"}
 
 
@@ -674,6 +675,7 @@ def expected_full_run() -> list[str]:
         TRIP: PARKED,
         "product order": "skipped, no product step",
         DEPOSIT: "sent, account matches",
+        **FINAL_GATE_READ_OUTCOMES,
     }
     return [f"{step.name}: {outcomes.get(step.name, RESTED)}" for step in STEPS]
 
@@ -689,14 +691,15 @@ def test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step(
     assert ran.code == 0
     assert ran.setup.stdin.read() == ""
     # One order request per order, one cancel per resting order, one deposit, nothing else
-    for key in (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS):
+    resting = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_XSP_KEYS)
+    for key in (*resting, *FINAL_GATE_TRIP_KEYS):
         assert len(placed(http, key)) == 1, key
-    resting_ids = [ran.scenario.order_ids[key] for key in FINAL_GATE_RESTING_KEYS]
+    resting_ids = [ran.scenario.order_ids[key] for key in resting]
     assert sorted(url.split("/")[-3] for url in cancels(http)) == sorted(resting_ids)
     deposits = [r for r in non_gets(http) if str(r.url) == FINAL_GATE_TRANSFERS]
     assert len(deposits) == 1
-    orders = len(FINAL_GATE_RESTING_KEYS) + len(FINAL_GATE_TRIP_KEYS)
-    assert len(non_gets(http)) == orders + len(FINAL_GATE_RESTING_KEYS) + 1
+    orders = len(resting) + len(FINAL_GATE_TRIP_KEYS)
+    assert len(non_gets(http)) == orders + len(resting) + 1
     assert crypto_orders(http) == []
     # Each round trip's sell is exactly its buy's filled quantity
     for trip, filled in _FILLED_BY_TRIP.items():
@@ -715,11 +718,14 @@ def test_the_full_run_with_the_xsp_buy_rejected_ends_on_its_result_and_reason_li
         f"{XSP}: rejected, RequestRefusedError, status 400",
         masked_reason(),
     ]
-    assert ran.outside[:-2] == expected_full_run()[:-1]
+    expected = expected_full_run()
+    assert ran.outside[:-2] == expected[: expected.index(f"{XSP}: {RESTED}")]
     assert ran.outcome(DEPOSIT) == "sent, account matches"
     assert ran.code == 0
-    # The XSP order's one request is the last request of the run
+    # The XSP buy limit's one request is the last request of the run: no later XSP order
     assert len(placed(http, XSP)) == 1
+    for key in FINAL_GATE_XSP_KEYS:
+        assert placed(http, key) == [], key
     last = http.calls[-1].request
     assert str(last.url).split("?", 1)[0] == OPTION_ORDERS_URL
     assert final_gate_order_key(str(last.url), json.loads(last.content)) == XSP

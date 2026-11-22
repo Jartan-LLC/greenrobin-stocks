@@ -8,7 +8,7 @@ so pytest finds them. The final-gate tests import the data and builders from her
 import datetime
 import io
 import json
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Protocol, cast
@@ -76,6 +76,8 @@ def final_gate_setup(http: HttpMock) -> Iterator[FinalGateFactory]:
 
 _FINAL_GATE_ORDERS = f"{API}/orders/"
 _FINAL_GATE_OPTION_ORDERS = f"{API}/options/orders/"
+_FINAL_GATE_MARKET_DATA = f"{API}/marketdata/options/"
+_FINAL_GATE_OPTION_SEARCH = f"{API}/options/instruments/"
 _FINAL_GATE_OPEN = (-3600, 4 * 3600)
 _FINAL_GATE_EXTENDED = (-2 * 3600, 6 * 3600)
 FINAL_GATE_REASON = "PLANTED-REASON qx7 price off its tick"
@@ -130,6 +132,15 @@ FINAL_GATE_STOCK = "PENYX"
 FINAL_GATE_FRACTIONAL = "FRACX"
 FINAL_GATE_OPTION_ID = "0e000001-0000-4000-8000-0000000000e1"
 FINAL_GATE_XSP_ID = "0e000002-0000-4000-8000-0000000000e2"
+FINAL_GATE_XSP_SPREAD_ID = "0e000003-0000-4000-8000-0000000000e3"
+FINAL_GATE_XSP_CHAIN_ID = "0e000004-0000-4000-8000-0000000000e4"
+FINAL_GATE_XSP_EXPIRATION = "2026-01-16"
+FINAL_GATE_XSP_STRIKE = "600"
+FINAL_GATE_XSP_OTHER_IDS = tuple(
+    f"2e{index:06x}-0000-4000-8000-{index:012x}" for index in range(1, 19)
+)
+"""The XSP options of the contract's expiration and type beside the two named, enough that
+the market-data check's options cross one batch."""
 
 FINAL_GATE_ACCOUNTS: tuple[FinalGateAccount, ...] = (
     FinalGateAccount("5QR71113", "margin", False, "6702.19", "3.33", (2, 1), "OTHAX", "7.000000"),
@@ -149,6 +160,8 @@ FINAL_GATE_RESTING_KEYS = (
     "equity option limit buy",
     "XSP buy limit",
 )
+FINAL_GATE_XSP_KEYS = ("XSP buy limit by contract", "XSP stop-limit buy", "XSP debit spread")
+"""The XSP orders after the buy limit by option id, each resting and cancelled."""
 FINAL_GATE_TRIP_KEYS = (
     "penny round trip buy",
     "penny round trip sell",
@@ -156,7 +169,20 @@ FINAL_GATE_TRIP_KEYS = (
     "fractional round trip sell",
 )
 FINAL_GATE_CRYPTO_KEYS = ("crypto limit buy", "crypto round trip buy", "crypto round trip sell")
-_FINAL_GATE_OPTION_KEYS = {"equity option limit buy", "XSP buy limit"}
+_FINAL_GATE_OPTION_KEYS = {"equity option limit buy", "XSP buy limit", *FINAL_GATE_XSP_KEYS}
+_FINAL_GATE_REPEATED_KEYS = {"XSP buy limit": "XSP buy limit by contract"}
+"""The order whose body a later order repeats exactly, and the later order's key: a second
+order request with that body is the later order's."""
+FINAL_GATE_READ_OUTCOMES: Mapping[str, str] = {
+    "option market data batches": "20 options in 2 market-data requests",
+    "option finder by strike and type": "1 option, 0 off the strike or type",
+    "index chain": "XSP chain, 2 expiration dates",
+    "option orders account filter": (
+        "blank: 6 orders of 3 accounts; "
+        "two named: 4 orders of 2 accounts, 0 of other accounts; history: 6 orders"
+    ),
+}
+"""What each read-only option check prints on the default scenario."""
 _FINAL_GATE_FILLED = {
     "penny round trip": "1.00000000",
     "fractional round trip": "0.004709",
@@ -189,6 +215,9 @@ FINAL_GATE_TRANSFER_STATE = "pending-qx3"
 
 _FINAL_GATE_NUMMUS = "https://nummus.robinhood.com"
 FINAL_GATE_CRYPTO_ORDERS = f"{_FINAL_GATE_NUMMUS}/orders/"
+_FINAL_GATE_ORDER_URLS = frozenset(
+    {_FINAL_GATE_ORDERS, _FINAL_GATE_OPTION_ORDERS, FINAL_GATE_CRYPTO_ORDERS}
+)
 FINAL_GATE_CRYPTO_PAIR = "QDOGX"
 FINAL_GATE_CRYPTO_PAIR_ID = "0a000001-0000-4000-8000-0000000000a1"
 FINAL_GATE_CRYPTO_ACCOUNT_ID = "0a000002-0000-4000-8000-0000000000a2"
@@ -281,6 +310,21 @@ def final_gate_order_key(url: str, body: Mapping[str, Any]) -> str:
     return _final_gate_stock_key(body)
 
 
+def final_gate_order_keys(requests: Iterable[httpx2.Request]) -> list[str]:
+    """Name each order request among ``requests``, in order, as the scenario answers it.
+
+    As ``final_gate_order_key`` names it, except that the second request with the XSP buy
+    limit's body is the XSP buy limit by contract's.
+    """
+    keys: list[str] = []
+    for request in requests:
+        url = str(request.url).split("?", 1)[0]
+        if request.method == "POST" and url in _FINAL_GATE_ORDER_URLS:
+            key = final_gate_order_key(url, json.loads(request.content))
+            keys.append(_FINAL_GATE_REPEATED_KEYS.get(key, key) if key in keys else key)
+    return keys
+
+
 def _final_gate_crypto_key(body: Mapping[str, Any]) -> str:
     if body.get("side") == "sell":
         return "crypto round trip sell"
@@ -289,8 +333,12 @@ def _final_gate_crypto_key(body: Mapping[str, Any]) -> str:
 
 def _final_gate_option_key(body: Mapping[str, Any]) -> str:
     legs = cast("list[Mapping[str, Any]]", body.get("legs") or [{}])
+    if len(legs) > 1:
+        return "XSP debit spread"
     option = str(legs[0].get("option", ""))
-    return "XSP buy limit" if FINAL_GATE_XSP_ID in option else "equity option limit buy"
+    if FINAL_GATE_XSP_ID not in option:
+        return "equity option limit buy"
+    return "XSP stop-limit buy" if body.get("trigger") == "stop" else "XSP buy limit"
 
 
 def _final_gate_stock_key(body: Mapping[str, Any]) -> str:
@@ -451,20 +499,42 @@ def _final_gate_symbols(
     return planted
 
 
+@dataclass(frozen=True)
+class _FinalGateOptions:
+    """A scenario's options: each one's quote by id, the XSP records a search answers from."""
+
+    quotes: Mapping[str, tuple[str | None, str | None]]
+    xsp: Sequence[Mapping[str, object]]
+    planted: list[str]
+
+
 def _final_gate_options(
     http: HttpMock,
     options: Mapping[str, Mapping[str, object]],
     option_quotes: Mapping[str, tuple[str | None, str | None]],
-) -> list[str]:
-    planted: list[str] = []
+) -> _FinalGateOptions:
+    others = FINAL_GATE_XSP_OTHER_IDS
     quotes = {
         FINAL_GATE_OPTION_ID: ("0.70", "0.84"),
         FINAL_GATE_XSP_ID: ("0.12", "0.19"),
+        FINAL_GATE_XSP_SPREAD_ID: ("0.03", "0.05"),
+        **dict.fromkeys(others, ("0.01", "0.02")),
         **option_quotes,
     }
-    for option_id, chain in ((FINAL_GATE_OPTION_ID, FINAL_GATE_STOCK), (FINAL_GATE_XSP_ID, "XSP")):
+    named = (
+        (FINAL_GATE_OPTION_ID, FINAL_GATE_STOCK, None),
+        (FINAL_GATE_XSP_ID, "XSP", FINAL_GATE_XSP_STRIKE),
+        (FINAL_GATE_XSP_SPREAD_ID, "XSP", "605"),
+    )
+    listed = [
+        *named,
+        *((option_id, "XSP", str(610 + index)) for index, option_id in enumerate(others)),
+    ]
+    planted: list[str] = [FINAL_GATE_XSP_CHAIN_ID, *others]
+    xsp: list[Mapping[str, object]] = []
+    for option_id, chain, strike in listed:
         option_url = f"{API}/options/instruments/{option_id}/"
-        instrument = {
+        instrument: dict[str, object] = {
             "id": option_id,
             "url": option_url,
             "chain_symbol": chain,
@@ -473,23 +543,100 @@ def _final_gate_options(
             "tradability": "tradable",
             "trade_value_multiplier": "100.0000",
             "min_ticks": _FINAL_GATE_TICKS,
-            **options.get(option_id, {}),
         }
+        if strike is not None:
+            instrument |= {
+                "chain_id": FINAL_GATE_XSP_CHAIN_ID,
+                "expiration_date": FINAL_GATE_XSP_EXPIRATION,
+                "strike_price": f"{strike}.0000",
+            }
+        instrument |= options.get(option_id, {})
+        if chain == "XSP":
+            xsp.append(instrument)
+        if option_id in others:
+            continue
         bid, ask = quotes[option_id]
         planted += [option_id, *(value for value in (bid, ask) if value)]
-        market = {
-            "instrument": option_url,
-            "instrument_id": option_id,
-            "bid_price": bid,
-            "ask_price": ask,
-        }
         http.get(option_url, json=instrument)
-        http.get(
-            f"{API}/marketdata/options/",
-            query={"instruments": option_url},
-            json={"results": [market]},
+    chain_record = {
+        "id": FINAL_GATE_XSP_CHAIN_ID,
+        "symbol": "XSP",
+        "expiration_dates": [FINAL_GATE_XSP_EXPIRATION, "2026-02-20"],
+    }
+    index_record = {"symbol": "XSP", "tradable_chain_ids": [FINAL_GATE_XSP_CHAIN_ID]}
+    http.get(
+        f"{API}/indexes/", query={"symbol": "XSP"}, json={"results": [index_record], "next": None}
+    )
+    http.get(
+        f"{API}/options/chains/",
+        query={"ids": FINAL_GATE_XSP_CHAIN_ID},
+        json={"results": [chain_record], "next": None},
+    )
+    return _FinalGateOptions(quotes, xsp, planted)
+
+
+def _final_gate_market_data(
+    query: Mapping[str, str], quotes: Mapping[str, tuple[str | None, str | None]]
+) -> dict[str, object]:
+    """Answer a market-data read: an entry for each instrument asked that has a quote."""
+    entries: list[dict[str, object]] = []
+    for option_url in query.get("instruments", "").split(","):
+        option_id = option_url.rstrip("/").rsplit("/", 1)[-1]
+        if option_id in quotes:
+            bid, ask = quotes[option_id]
+            entries.append(
+                {
+                    "instrument": option_url,
+                    "instrument_id": option_id,
+                    "bid_price": bid,
+                    "ask_price": ask,
+                }
+            )
+    return {"results": entries}
+
+
+def _final_gate_search(
+    query: Mapping[str, str], records: Sequence[Mapping[str, object]]
+) -> dict[str, object]:
+    """Answer an option search on the XSP chain: the records fitting every filter sent."""
+
+    def fits(record: Mapping[str, object]) -> bool:
+        strike = query.get("strike_price")
+        return (
+            query.get("chain_id") == record.get("chain_id")
+            and query.get("state") == record.get("state")
+            and query.get("expiration_dates", record.get("expiration_date"))
+            == record.get("expiration_date")
+            and query.get("type", record.get("type")) == record.get("type")
+            and (strike is None or Decimal(strike) == Decimal(str(record.get("strike_price"))))
         )
-    return planted
+
+    return {"results": [record for record in records if fits(record)], "next": None}
+
+
+def _final_gate_option_orders(http: HttpMock, listed: Sequence[FinalGateAccount]) -> list[str]:
+    """Answer the account-filter check's reads: two cancelled orders of each listed account.
+
+    The blank filter and the history answer every order. Two accounts named, whichever
+    listed account the run takes as the gate account and the first other one listed, answer
+    only theirs.
+    """
+    records = [
+        {"id": _final_gate_id("3d", index), "account_number": account.number, "state": "cancelled"}
+        for index, account in enumerate((*listed, *listed), 1)
+    ]
+    url = f"{API}/options/orders/"
+    http.get(url, query={"account_numbers": ""}, json={"results": records, "next": None})
+    for gate in listed:
+        other = next((account.number for account in listed if account != gate), "")
+        named = [record for record in records if record["account_number"] in {gate.number, other}]
+        http.get(
+            url,
+            query={"account_numbers": f"{gate.number},{other}"},
+            json={"results": named, "next": None},
+        )
+    http.get(url, query={}, json={"results": records, "next": None})
+    return [record["id"] for record in records]
 
 
 def _final_gate_hours(
@@ -593,7 +740,12 @@ def _final_gate_orders(
 ) -> dict[str, str]:
     order_ids: dict[str, str] = {}
     answers_by_key.clear()
-    keys = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *FINAL_GATE_CRYPTO_KEYS)
+    keys = (
+        *FINAL_GATE_RESTING_KEYS,
+        *FINAL_GATE_TRIP_KEYS,
+        *FINAL_GATE_CRYPTO_KEYS,
+        *FINAL_GATE_XSP_KEYS,
+    )
     for index, key in enumerate(keys, 1):
         order_id = _final_gate_id("0d", index)
         order_ids[key] = order_id
@@ -609,7 +761,11 @@ def _final_gate_orders(
             if isinstance(answer, Mapping)
             else answer
         )
-        resting = key in FINAL_GATE_RESTING_KEYS or key == FINAL_GATE_CRYPTO_KEYS[0]
+        resting = (
+            key in FINAL_GATE_RESTING_KEYS
+            or key in FINAL_GATE_XSP_KEYS
+            or key == FINAL_GATE_CRYPTO_KEYS[0]
+        )
         if resting:
             default_reread = {"state": "cancelled", filled_field: "0"}
         else:
@@ -642,17 +798,31 @@ def final_gate_scenario(
     ``crypto_account`` or ``crypto_quote`` says otherwise; ``crypto_pair`` changes the pair's
     fields, and a crypto order's answers, re-reads and cancel are keyed by
     ``FINAL_GATE_CRYPTO_KEYS``.
+
+    The XSP contracts sit on one XSP chain, which its index record lists, beside
+    the ``FINAL_GATE_XSP_OTHER_IDS`` options of the same expiration and type. A market-data
+    read is answered with an entry for each option asked that has a quote, and an option
+    search with the XSP records fitting the filters it sends, both as the request arrives.
+    The XSP buy limit by contract sends the body of the buy limit by option id, so the
+    second order request with that body is answered as the by-contract order's. The
+    account-filter check's reads answer two orders of each listed account.
     """
     answers_by_key: dict[str, object] = {}
+    posted: list[httpx2.Request] = []
+    known: list[_FinalGateOptions] = []
     handle = http.handle
 
     def dispatch(request: httpx2.Request) -> httpx2.Response:
         request.read()
         url = str(request.url).split("?", 1)[0]
-        order_urls = {_FINAL_GATE_ORDERS, _FINAL_GATE_OPTION_ORDERS, FINAL_GATE_CRYPTO_ORDERS}
-        if request.method == "POST" and url in order_urls:
-            body = cast("Mapping[str, Any]", json.loads(request.content))
-            key = final_gate_order_key(url, body)
+        query = dict(request.url.params)
+        if request.method == "GET" and url == _FINAL_GATE_MARKET_DATA:
+            http.get(url, query=query, json=_final_gate_market_data(query, known[-1].quotes))
+        elif request.method == "GET" and url == _FINAL_GATE_OPTION_SEARCH:
+            http.get(url, query=query, json=_final_gate_search(query, known[-1].xsp))
+        if request.method == "POST" and url in _FINAL_GATE_ORDER_URLS:
+            posted.append(request)
+            key = final_gate_order_keys(posted)[-1]
             _final_gate_reply(http, "POST", url, answers_by_key[key])
         return handle(request)
 
@@ -683,6 +853,8 @@ def final_gate_scenario(
         crypto_pair: Mapping[str, object] | None = None,
     ) -> FinalGateScenario:
         listed = tuple(accounts)
+        posted.clear()
+        known.append(_final_gate_options(http, options or {}, option_quotes or {}))
         symbol_quotes = {**_FINAL_GATE_QUOTES, **(quotes or {})}
         instrument_ids = {
             symbol: _final_gate_id("1d", index) for index, symbol in enumerate(symbol_quotes, 1)
@@ -699,7 +871,8 @@ def final_gate_scenario(
                 lots=lots,
             ),
             *_final_gate_symbols(http, symbol_quotes, instrument_ids, ticks or {}),
-            *_final_gate_options(http, options or {}, option_quotes or {}),
+            *known[-1].planted,
+            *_final_gate_option_orders(http, listed),
             *_FINAL_GATE_FILLED.values(),
         ]
         _final_gate_hours(
@@ -727,6 +900,7 @@ def final_gate_scenario(
             fractional_stock=FINAL_GATE_FRACTIONAL,
             option_id=FINAL_GATE_OPTION_ID,
             xsp_option_id=FINAL_GATE_XSP_ID,
+            xsp_spread_option_id=FINAL_GATE_XSP_SPREAD_ID,
             crypto_pair=FINAL_GATE_CRYPTO_PAIR,
         )
         planted += order_ids.values()

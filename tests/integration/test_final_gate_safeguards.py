@@ -41,6 +41,8 @@ from tests.integration.final_gate.safeguards import (
     order_state,
     session_open,
     settled_cash,
+    spread_price,
+    spread_quote,
     step_price,
     stock_price,
     stock_round_trips_allowed,
@@ -161,7 +163,7 @@ def test_option_price_is_half_the_bid_floored_to_its_tick(
 ) -> None:
     quote = Quote(D(bid), None)
 
-    price = option_price(quote, ticks)
+    price = option_price(PriceSide.BELOW, quote, ticks)
 
     assert str(price) == expected
     assert isinstance(price, Decimal)
@@ -183,7 +185,91 @@ def test_option_price_refuses_below_the_tick_and_without_a_bid_or_schedule(
 ) -> None:
     quote = Quote(None if bid is None else D(bid), D("9.99"))
 
-    assert option_price(quote, ticks) == expected
+    assert option_price(PriceSide.BELOW, quote, ticks) == expected
+
+
+@pytest.mark.parametrize(
+    ("ask", "ticks", "expected"),
+    [
+        pytest.param("0.19", schedule("0.01", "0.05", "3.00"), "0.29", id="below-cutoff"),
+        pytest.param("0.37", schedule("0.05", "0.10", "3.00"), "0.60", id="below-cutoff-nickel"),
+        pytest.param(
+            "2.006", schedule("0.05", "0.10", "3.03"), "3.10", id="ceiling-reaches-the-next-band"
+        ),
+    ],
+)
+def test_option_price_above_is_one_and_a_half_times_the_ask_ceiled_to_its_tick(
+    ask: str, ticks: OptionTickSchedule, expected: str
+) -> None:
+    quote = Quote(D("0.01"), D(ask))
+
+    price = option_price(PriceSide.ABOVE, quote, ticks)
+
+    assert str(price) == expected
+    assert isinstance(price, Decimal)
+    assert far_enough(PriceSide.ABOVE, price, quote) is None
+
+
+@pytest.mark.parametrize(
+    ("ask", "ticks"),
+    [
+        pytest.param(None, schedule("0.01", "0.05", "3.00"), id="no-ask"),
+        pytest.param("0.19", None, id="no-schedule"),
+        pytest.param("2.006", schedule("0.05", None, "3.03"), id="next-band-without-a-tick"),
+    ],
+)
+def test_option_price_above_refuses_without_an_ask_or_a_tick_for_its_price(
+    ask: str | None, ticks: OptionTickSchedule | None
+) -> None:
+    quote = Quote(D("0.12"), None if ask is None else D(ask))
+
+    assert option_price(PriceSide.ABOVE, quote, ticks) == NO_QUOTE
+
+
+@pytest.mark.parametrize(
+    ("bought", "sold", "expected"),
+    [
+        pytest.param(
+            Quote(D("0.12"), D("0.19")), Quote(D("0.03"), D("0.05")), Quote(D("0.07"), D("0.16")),
+            id="both-sides",
+        ),
+        pytest.param(
+            Quote(None, D("0.19")), Quote(D("0.03"), D("0.05")), Quote(None, D("0.16")),
+            id="no-bought-bid",
+        ),
+        pytest.param(
+            Quote(D("0.12"), D("0.19")), Quote(None, D("0.05")), Quote(D("0.07"), None),
+            id="no-sold-bid",
+        ),
+    ],
+)  # fmt: skip
+def test_spread_quote_is_the_bought_legs_price_less_the_sold_legs_opposite_one(
+    bought: Quote, sold: Quote, expected: Quote
+) -> None:
+    assert spread_quote(bought, sold) == expected
+
+
+@pytest.mark.parametrize(
+    ("bid", "expected"),
+    [
+        pytest.param("0.07", "0.03", id="half-floored-to-the-cent"),
+        pytest.param("0.50", "0.25", id="whole-cents"),
+        pytest.param(None, NO_QUOTE, id="no-bid"),
+        pytest.param("0", TOO_NEAR, id="no-debit"),
+        pytest.param("-0.03", TOO_NEAR, id="a-credit"),
+        pytest.param("0.01", TOO_NEAR, id="half-under-a-cent"),
+    ],
+)
+def test_spread_price_is_half_the_spreads_bid_in_whole_cents(
+    bid: str | None, expected: str
+) -> None:
+    quote = Quote(None if bid is None else D(bid), D("0.16"))
+
+    price = spread_price(quote)
+
+    assert str(price) == expected
+    if isinstance(price, Decimal):
+        assert far_enough(PriceSide.BELOW, price, quote) is None
 
 
 @pytest.mark.parametrize(

@@ -16,8 +16,8 @@ ones its step lines print, and an offline test checks them against the tool's st
 
   ```text
   python -m tests.integration.final_gate --stock SYMBOL --fractional-stock SYMBOL
-      --option-id ID --xsp-option-id ID --crypto-pair PAIR [--account NUMBER]
-      [--product-contract PRODUCT=ID ...]
+      --option-id ID --xsp-option-id ID --xsp-spread-option-id ID --crypto-pair PAIR
+      [--account NUMBER] [--product-contract PRODUCT=ID ...]
   ```
 
   For the crypto section alone, run
@@ -31,9 +31,15 @@ ones its step lines print, and an offline test checks them against the tool's st
     above $1, so $1 buys a fraction of a share.
   - `--option-id`: the equity option contract's id. Pick one far from the money with a small
     premium.
-  - `--xsp-option-id`: the XSP contract's id, for the XSP order. Pick one far from the money
-    with a small premium, so the most the buy can cost (half the bid times the multiplier) is a
-    few dollars at most. The tool stops before any order if it isn't an option on XSP.
+  - `--xsp-option-id`: the XSP contract's id, for the XSP orders and the read-only option
+    checks. Pick one far from the money with a small premium, so the most the buy limits can
+    cost (half the bid times the multiplier) is a few dollars at most, and the stop-limit buy
+    (one and a half times the ask times the multiplier) a few tens of dollars. The tool stops before any
+    order if it isn't an option on XSP.
+  - `--xsp-spread-option-id`: the XSP contract the debit spread sells, while it buys
+    `--xsp-option-id`'s. Pick one of the same expiration and type, one strike further from
+    the money, whose ask is below the other's bid: the spread is skipped otherwise. The tool
+    stops before any order if it isn't an option on XSP.
   - `--crypto-pair`: the crypto pair's asset code.
   - `--account`: the gate account's number. Without it the gate account is the one the account
     listing marks as default. Every read and order that takes an account number names the gate
@@ -50,9 +56,10 @@ ones its step lines print, and an offline test checks them against the tool's st
 - Each buy needs settled cash that covers the most it can cost, read just before it; otherwise
   it is skipped. On a margin account, the recent day-trade count decides the stock round trips:
   with 2 the fractional round trip is held, with 3 or more both are. A cash account runs both.
-- The sessions: the resting stock orders, the tax-lot sell, the crypto steps, the product step
-  and the deposit need none; the extended-hours limit buy needs the extended session; the equity
-  option, the stock round trips and the XSP order need regular hours. Start the run in regular
+- The sessions: the resting stock orders, the tax-lot sell, the read-only option checks, the
+  crypto steps, the product step and the deposit need none; the extended-hours limit buy needs
+  the extended session; the equity option, the stock round trips and the XSP orders need
+  regular hours. Start the run in regular
   hours: the extended session spans the regular one, so every session one run needs is then
   open. A step reached outside its session is skipped, apart from a round-trip sell, which stops
   the run.
@@ -97,7 +104,8 @@ check whenever there is no crypto account, and that check sends no request.
 ## Steps
 
 Each resting order is placed at least 50% from the market and cancelled at once, and the cancel
-is confirmed before the next step. A step line reads `<step>: <outcome>`.
+is confirmed before the next step. The read-only option checks place nothing and show no
+approval screen. A step line reads `<step>: <outcome>`.
 
 - account reads — the gate account's type and recent day-trade count, read before any order.
   - Purpose: the first safeguard: the account type and the day-trade count (equity and
@@ -105,7 +113,7 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
   - Safeguard: an account or day-trade read that fails, a type that is neither `cash` nor
     `margin`, an `--account` the listing doesn't hold, or no single default account stops the
     run before any order. So does a missing instrument, and in a full run an `--xsp-option-id`
-    contract that isn't on XSP.
+    or `--xsp-spread-option-id` contract that isn't on XSP.
   - Session: none.
   - Expected answer: `account reads: <type>, <count> day trades`, for example
     `account reads: cash, 0 day trades`.
@@ -158,6 +166,48 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
   - Session: none.
   - Expected answer: `tax-lot limit sell: rested, cancel confirmed`, or
     `tax-lot limit sell: skipped, no open lot (#73 stays proven offline)`.
+- option market data batches — every XSP option of the `--xsp-option-id` contract's
+  expiration and type, with its market data, through `find_options_by_expiration`.
+  - Purpose: the library reads option market data in batches of at most 17 options; more than
+    17 options cross a batch, so Robinhood answers the batched reads live.
+  - Safeguard: read-only, GETs only. The line holds counts only.
+  - Session: none.
+  - Expected answer: `option market data batches: <n> options in <b> market-data requests`,
+    with `n` above 17. With 17 or fewer, the line ends `, batch size not crossed` and the
+    batching stays proven offline. A read that fails prints
+    `failed, <exception type>, status <n>` and the run goes on.
+- option finder by strike and type — the XSP options of the contract's strike and type,
+  through `find_options_by_strike`.
+  - Purpose: checks that every option the finder returns has the strike and type asked.
+  - Safeguard: read-only, GETs only. The line holds counts only.
+  - Session: none.
+  - Expected answer: `option finder by strike and type: <n> options, 0 off the strike or type`.
+    Any other count off is a finding to report. A read that fails prints
+    `failed, <exception type>, status <n>` and the run goes on.
+- index chain — the XSP chain, through `get_chains("XSP")`, which reads the index's
+  `indexes/` record and then each chain it lists.
+  - Purpose: one live index chain lookup.
+  - Safeguard: read-only, GETs only. The line holds the chain's symbol and a count only.
+  - Session: none.
+  - Expected answer: `index chain: XSP chain, <n> expiration dates`. A read that fails prints
+    `failed, <exception type>, status <n>` and the run goes on.
+- option orders account filter — `options/orders/` read twice with a raw GET, its
+  `account_numbers` blank and then naming the gate account and one other account of the login
+  joined by a comma, then the whole option order history through `get_all_option_orders`.
+  - Purpose: shows how Robinhood reads the `account_numbers` filter the option order POST and
+    the order list send: whether it filters by account, returns every account's orders or
+    refuses. The library refuses both forms, so they go as raw GETs. The history read shows
+    whether every id the order model holds to the UUID form is one: one that isn't raises
+    `UnreadableFieldError`.
+  - Safeguard: read-only, GETs only. The second read names an account other than the gate
+    account; it places nothing. The line holds counts and statuses only, never an account
+    number. Each part is read even when another fails.
+  - Session: none.
+  - Expected answer: `option orders account filter: blank: <n> orders of <k> accounts; two
+    named: <n> orders of <k> accounts, <m> of other accounts; history: <n> orders`, a raw
+    read's counts from its answer's first page. A refused read shows `refused, status <n>` in
+    its place, a part that failed otherwise `<exception type>, <status>`, and with one
+    account the second part reads `skipped, fewer than two accounts`.
 - equity option limit buy — one contract of `--option-id`, a buy limit far below the market.
   - Purpose: the one resting option limit order.
   - Safeguard: the limit is at most half the bid, on the contract's tick; settled cash covers
@@ -240,8 +290,8 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
     `sent, account not shown` mean that form isn't confirmed. `sent, no record` and any `rejected`
     line mean the transfer may have been made (`## After a stop`). Without a usable link,
     `skipped, no single linked bank account` or `skipped, linked bank accounts not read`.
-- XSP buy limit — one contract of `--xsp-option-id`, a buy limit far below the market,
-  last.
+- XSP buy limit — one contract of `--xsp-option-id`, a buy limit by option id through
+  `order_buy_option_limit_by_id`, far below the market, the first XSP order.
   - Purpose: #83's live proof of an index option order. It is not a round trip and adds no
     day trade.
   - Safeguard: the limit is at most half the bid; the screen shows the most it can cost,
@@ -251,8 +301,39 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
   - Expected answer: `XSP buy limit: rested, cancel confirmed`. A rejection, such as index
     options not being enabled on the account, is the result:
     `XSP buy limit: rejected, <exception type>, status <n>` and its reason line end the
-    order section, nothing is retried, and the run exits 0. With an order open or a round trip
-    unfinished, `XSP buy limit: skipped, round trip unfinished or order open`.
+    order section, so no later XSP order is placed, nothing is retried, and the run exits 0.
+    With an order open or a round trip unfinished,
+    `XSP buy limit: skipped, round trip unfinished or order open`.
+- XSP buy limit by contract — one contract of the `--xsp-option-id` contract, named by its
+  symbol, expiration, strike and type through `order_buy_option_limit`, far below the market.
+  - Purpose: the by-contract path of #83's index option order: the lookup through the index's
+    `indexes/` record and chains.
+  - Safeguard: as the XSP buy limit's: the limit is at most half the bid, on the contract's
+    tick; settled cash covers the limit times the multiplier; cancelled at once; placed only
+    when no order of the run is still open and every round trip is sold back.
+  - Session: regular hours.
+  - Expected answer: `XSP buy limit by contract: rested, cancel confirmed`. A rejection stops
+    the run (`## After a stop`); without the contract's expiration, strike or type in its
+    record, `skipped, XSP option's contract incomplete`.
+- XSP stop-limit buy — one contract of the `--xsp-option-id` contract through
+  `order_buy_option_stop_limit`, its stop and limit equal, far above the market.
+  - Purpose: an option stop-limit order, both prices on the option's tick. The buy side needs
+    no held option.
+  - Safeguard: the stop is at least one and a half times the ask, ceiled to the contract's
+    tick, so it can't trigger; settled cash covers the limit times the multiplier; cancelled at
+    once; placed only when no order is open and every round trip is sold back.
+  - Session: regular hours.
+  - Expected answer: `XSP stop-limit buy: rested, cancel confirmed`. A rejection stops the run.
+- XSP debit spread — one spread through `order_option_debit_spread`, buying `--xsp-option-id`
+  and selling `--xsp-spread-option-id`, both opening, at a net price far below the spread's.
+  - Purpose: an option spread order on an index.
+  - Safeguard: the spread's bid is the bought leg's bid less the sold leg's ask; the net price
+    is at most half of it, in whole cents, and a spread bid of zero or less skips the step as
+    too near the market; settled cash covers the net price times the multiplier; cancelled at
+    once; placed only when no order is open and every round trip is sold back.
+  - Session: regular hours.
+  - Expected answer: `XSP debit spread: rested, cancel confirmed`. A rejection, such as spreads
+    not being enabled on the account, stops the run.
 
 ## After a stop
 
@@ -264,7 +345,7 @@ the reason line when Robinhood answered. It then prints `stopped at <step>: <cau
 A run that ends with a round trip unfinished lists it the same way. A Ctrl-C, or an error in the
 tool itself, prints `stopped at <step>: <exception type>` and the same lists before its
 traceback, and an order it cut off while being sent counts as still open. The exit is non-zero
-after a stop or with a round trip unfinished, and 0 otherwise, the XSP order's rejection
+after a stop or with a round trip unfinished, and 0 otherwise, the XSP buy limit's rejection
 included.
 
 - Unwind by hand in the app, from those lists: cancel each order still open, and sell the bought

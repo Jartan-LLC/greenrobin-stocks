@@ -40,6 +40,7 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_STOCK,
     FINAL_GATE_TRIP_KEYS,
     FINAL_GATE_XSP_ID,
+    FINAL_GATE_XSP_KEYS,
     FinalGateAccount,
     FinalGateFactory,
     FinalGateRefusal,
@@ -66,7 +67,7 @@ RESTING_SELLS = ("limit sell", "stop-loss sell", "trailing-stop sell")
 OWN_SECTIONS = {Section.RESTING, Section.TAX_LOT, Section.OPTION, Section.ROUND_TRIPS, Section.XSP}
 OWN_STEPS = tuple(step.name for step in STEPS if step.section in OWN_SECTIONS)
 """The order steps of these sections; no test here asserts the other sections' rows."""
-OWN_ORDER_KEYS = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS)
+OWN_ORDER_KEYS = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *FINAL_GATE_XSP_KEYS)
 """The orders of those steps, a round trip's buy and sell apart."""
 RESTED = "rested, cancel confirmed"
 NO_LOT = "skipped, no open lot (#73 stays proven offline)"
@@ -239,9 +240,18 @@ def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_
         clock=setup.clock,
     )
 
-    # THEN no request names another account, and each that names one names the gate's
+    # THEN no request names another account but the account-filter check's one read of two
+    # named accounts, a GET; each that names one names the gate's
+    named_two = [
+        call.request
+        for call in http.calls
+        if "," in call.request.url.params.get("account_numbers", "")
+    ]
+    assert [request.method for request in named_two] == ["GET"]
     others = [account.number for account in FINAL_GATE_ACCOUNTS if account is not gate]
     for call in http.calls:
+        if call.request in named_two:
+            continue
         sent = f"{call.request.url} {call.request.content.decode()}"
         assert not any(number in sent for number in others), sent
     urls = [str(call.request.url) for call in http.calls]
@@ -687,7 +697,7 @@ def test_declining_every_order_sends_nothing_and_exits_zero(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, "")
 
-    assert (OWN_STEPS[0], OWN_STEPS[-1]) == ("limit buy", "XSP buy limit")
+    assert (OWN_STEPS[0], OWN_STEPS[-1]) == ("limit buy", "XSP debit spread")
     for name in OWN_STEPS:
         assert ran.outcome(name) == "declined", name
     assert non_gets(http) == []
@@ -980,7 +990,7 @@ def test_a_session_that_cant_be_renewed_mid_run_stops_with_the_setup_message(
     assert ran.code == STOP_EXIT
 
 
-def test_the_xsp_buy_is_placed_last_on_half_the_bid_with_its_cost_multiplier_included(
+def test_the_xsp_buy_is_the_first_xsp_order_on_half_the_bid_with_its_cost_multiplier_included(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
@@ -989,12 +999,16 @@ def test_the_xsp_buy_is_placed_last_on_half_the_bid_with_its_cost_multiplier_inc
 
     assert ran.outcome("XSP buy limit") == RESTED
     assert ran.index("fractional round trip: filled") < ran.index(f"XSP buy limit: {RESTED}")
-    *_, last = orders(http)
-    assert FINAL_GATE_XSP_ID in last["legs"][0]["option"]
-    assert last["price"] == "0.06"
+    xsp_orders = [body for body in orders(http) if FINAL_GATE_XSP_ID in json.dumps(body)]
+    first = xsp_orders[0]
+    assert len(xsp_orders) == 1 + len(FINAL_GATE_XSP_KEYS)
+    assert first["legs"][0]["option"].endswith(f"/{FINAL_GATE_XSP_ID}/")
+    assert first["price"] == "0.06"
+    assert first["trigger"] == "immediate"
     screen = ran.lines[ran.lines.index("step: XSP buy limit") :]
     assert "most it can cost: 6.000000" in screen[: screen.index(SCREEN_CLOSE)]
-    assert cancelled_ids(http)[-1] == ran.scenario.order_ids["XSP buy limit"]
+    xsp_ids = [ran.scenario.order_ids[key] for key in ("XSP buy limit", *FINAL_GATE_XSP_KEYS)]
+    assert cancelled_ids(http)[-len(xsp_ids) :] == xsp_ids
     assert ran.code == 0
 
 

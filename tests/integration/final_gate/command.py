@@ -36,7 +36,14 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--stock", help="the stock of the resting buys and the penny round trip")
     parser.add_argument("--fractional-stock", help="the stock of the fractional round trip")
     parser.add_argument("--option-id", help="the equity option contract's id")
-    parser.add_argument("--xsp-option-id", help="the XSP option contract's id, for the XSP order")
+    parser.add_argument(
+        "--xsp-option-id",
+        help="the XSP option contract's id, for the XSP orders and the read-only option checks",
+    )
+    parser.add_argument(
+        "--xsp-spread-option-id",
+        help="the id of the XSP contract the debit spread sells; it buys --xsp-option-id",
+    )
     parser.add_argument("--crypto-pair", help="the crypto pair's asset code")
     parser.add_argument(
         "--account", help="the gate account's number; the listing's default without it"
@@ -81,6 +88,7 @@ def parse_arguments(argv: Sequence[str]) -> RunArguments:
         fractional_stock=options.fractional_stock,
         option_id=options.option_id,
         xsp_option_id=options.xsp_option_id,
+        xsp_spread_option_id=options.xsp_spread_option_id,
         account_number=options.account,
         product_contracts=contracts,
         crypto_pair=options.crypto_pair,

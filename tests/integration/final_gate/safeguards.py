@@ -8,9 +8,10 @@ whether a step's session is open, which held position or lot a sell may use, and
 of state an order is in.
 
 A stock price and a stock market buy's collar go through the library's ``shape_price``.
-Option, crypto and product prices are floored or ceiled on their increment by ``_on_step``,
-an option's increment being the tick the library's ``band_tick`` picks. A function that can
-refuse returns the price or the refusal's words, :data:`NO_QUOTE` or :data:`TOO_NEAR`.
+Option, spread, crypto and product prices are floored or ceiled on their increment by
+``_on_step``, an option's increment being the tick the library's ``band_tick`` picks and a
+spread's net price a whole cent. A function that can refuse returns the price or the
+refusal's words, :data:`NO_QUOTE` or :data:`TOO_NEAR`.
 Every product, floor and ceiling is exact: it runs in a decimal context that raises rather
 than round.
 """
@@ -51,6 +52,9 @@ TRAIL_PERCENT: Final = Decimal(50)
 
 STOCK_QUANTITY_STEP: Final = Decimal(1).scaleb(-QUANTITY_PLACES)
 """The one quantity step a stock by-dollar buy may exceed its amount by."""
+
+SPREAD_TICK: Final = Decimal("0.01")
+"""A spread's net price increment: the library takes any whole number of cents."""
 
 _HALF: Final = Decimal("0.5")
 _ONE_AND_A_HALF: Final = Decimal("1.5")
@@ -158,27 +162,77 @@ def stock_price(side: PriceSide, quote: Quote, tick: Decimal | None) -> Decimal 
     return price or TOO_NEAR
 
 
-def option_price(quote: Quote, ticks: OptionTickSchedule | None) -> Decimal | str:
-    """Choose an option buy limit's far price: half the bid, floored to the option's tick.
+def option_price(side: PriceSide, quote: Quote, ticks: OptionTickSchedule | None) -> Decimal | str:
+    """Choose an option order's far price, on the option's tick.
 
     Args:
+        side: ``BELOW`` for a buy limit, ``ABOVE`` for a buy stop.
         quote: The option's market data, read as a quote.
         ticks: The option's ``min_ticks``, or ``None``.
 
     Returns:
-        Half the bid floored to the tick the library's ``band_tick`` picks for it;
-        :data:`NO_QUOTE` without a bid, without a schedule, or with a schedule that gives
-        no tick for that price; :data:`TOO_NEAR` when half the bid is below its tick, so
-        the floored price is zero.
+        Half the bid floored (``BELOW``), or one and a half times the ask ceiled
+        (``ABOVE``), to the tick the library's ``band_tick`` picks for it. A ceiling that
+        reaches the next band is ceiled again to that band's tick, so the price is on the
+        tick the library checks it against. :data:`NO_QUOTE` without the bid or ask
+        needed, without a schedule, or with a schedule that gives no tick for the price;
+        :data:`TOO_NEAR` when half the bid is below its tick, so the floored price is zero.
+    """
+    if side is PriceSide.BELOW:
+        if quote.bid is None:
+            return NO_QUOTE
+        far = _product(quote.bid, _HALF)
+    else:
+        if quote.ask is None:
+            return NO_QUOTE
+        far = _product(quote.ask, _ONE_AND_A_HALF)
+    up = side is PriceSide.ABOVE
+    chosen = band_tick(far, ticks)
+    if chosen is None:
+        return NO_QUOTE
+    price = _on_step(far, chosen[0], up=up)
+    if up:
+        landed = band_tick(price, ticks)
+        if landed is None:
+            return NO_QUOTE
+        price = _on_step(price, landed[0], up=True)
+    return price or TOO_NEAR
+
+
+def spread_quote(bought: Quote, sold: Quote) -> Quote:
+    """Give a debit spread's own market, from the quotes of the leg it buys and the one it sells.
+
+    Args:
+        bought: The quote of the leg the spread buys.
+        sold: The quote of the leg the spread sells.
+
+    Returns:
+        The bid the spread can be sold at, the bought leg's bid less the sold leg's ask, and
+        the ask it can be bought at, the bought leg's ask less the sold leg's bid; each
+        ``None`` when a price it needs is absent.
+    """
+    with localcontext(_exact()):
+        bid = None if bought.bid is None or sold.ask is None else bought.bid - sold.ask
+        ask = None if bought.ask is None or sold.bid is None else bought.ask - sold.bid
+    return Quote(bid, ask)
+
+
+def spread_price(quote: Quote) -> Decimal | str:
+    """Choose a debit spread's far net price: half the spread's bid, floored to the cent.
+
+    Args:
+        quote: The spread's own market, from :func:`spread_quote`.
+
+    Returns:
+        Half the bid floored to a whole cent; :data:`NO_QUOTE` without a bid;
+        :data:`TOO_NEAR` when the bid is not above zero, as when the legs' quotes leave no
+        debit, or when half of it is under a cent.
     """
     if quote.bid is None:
         return NO_QUOTE
-    half = _product(quote.bid, _HALF)
-    chosen = band_tick(half, ticks)
-    if chosen is None:
-        return NO_QUOTE
-    price = _on_step(half, chosen[0], up=False)
-    return price or TOO_NEAR
+    if quote.bid <= 0:
+        return TOO_NEAR
+    return step_price(PriceSide.BELOW, quote, SPREAD_TICK)
 
 
 def step_price(side: PriceSide, quote: Quote, step: Decimal) -> Decimal | str:

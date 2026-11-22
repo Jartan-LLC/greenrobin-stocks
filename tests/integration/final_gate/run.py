@@ -6,9 +6,11 @@ drive it on the harness client through the real gate. It reads the gate account 
 then runs each step of the table in order; a crypto-section-alone run goes through the account
 reads and the crypto section only. Before each order it takes every safeguard on the
 values it will send; a refusal or a decline skips that step and the run goes on, while
-Robinhood's surprises and the tool's own safety stops end the order section at once.
+Robinhood's surprises and the tool's own safety stops end the order section at once. A
+read-only option check places nothing: one that fails prints its failure and the run goes on.
 
-Every read and order that takes an account number gets the gate account's. Each order this
+Every read and order that takes an account number gets the gate account's, apart from the
+account-filter check's one read naming a second account of the login, a GET. Each order this
 run places is cancelled, or sold back, before the next step, and a cancel names only an id
 this run recorded. The run prints step lines, the approval screens (through the gate), the
 reason line after a rejection Robinhood answered, and the closing lists, by step name only.
@@ -24,6 +26,7 @@ from greenrobin_stocks import (
     Client,
     CryptoOrder,
     FullLoginRequiredError,
+    OptionInstrument,
     OptionOrder,
     RequestFailedError,
     RequestRefusedError,
@@ -33,9 +36,11 @@ from greenrobin_stocks import (
     TaxLot,
 )
 from greenrobin_stocks._core.clock import Clock
+from tests.integration.final_gate import option_reads
 from tests.integration.final_gate.crypto import CryptoSection
 from tests.integration.final_gate.deposit import run_deposit
 from tests.integration.final_gate.gate import Declined, Gate
+from tests.integration.final_gate.option_reads import Contract, contract_of
 from tests.integration.final_gate.output import (
     DECLINED,
     FILLED,
@@ -43,6 +48,7 @@ from tests.integration.final_gate.output import (
     RESTED,
     Screen,
     closing_lines,
+    failed,
     rejected,
     rejection_lines,
     skipped,
@@ -71,6 +77,8 @@ from tests.integration.final_gate.safeguards import (
     order_state,
     session_open,
     settled_cash,
+    spread_price,
+    spread_quote,
     step_price,
     stock_price,
     stock_round_trips_allowed,
@@ -81,8 +89,12 @@ from tests.integration.final_gate.steps import (
     EQUITY_OPTION_BUY,
     EXTENDED_HOURS_LIMIT_BUY,
     FRACTIONAL_ROUND_TRIP,
+    INDEX_CHAIN,
     LIMIT_BUY,
     LIMIT_SELL,
+    OPTION_FINDER,
+    OPTION_MARKET_DATA,
+    OPTION_ORDER_FILTER,
     PENNY_ROUND_TRIP,
     STEPS,
     STOP_LIMIT_BUY,
@@ -90,6 +102,9 @@ from tests.integration.final_gate.steps import (
     TAX_LOT_SELL,
     TRAILING_STOP_SELL,
     XSP_BUY,
+    XSP_CONTRACT_BUY,
+    XSP_DEBIT_SPREAD,
+    XSP_STOP_LIMIT_BUY,
     Section,
     Step,
 )
@@ -113,6 +128,7 @@ XSP_SYMBOL: Final = "XSP"
 NO_PRODUCT_STEP: Final = "no product step"
 NOT_ENABLED: Final = "product not enabled"
 NO_CONTRACT: Final = "no contract named"
+XSP_INCOMPLETE: Final = "XSP option's contract incomplete"
 
 _ONE: Final = Decimal(1)
 _ROUND_TRIPS: Final = (PENNY_ROUND_TRIP, FRACTIONAL_ROUND_TRIP)
@@ -132,7 +148,10 @@ class RunArguments:
         stock: The stock of the resting buys and the penny round trip.
         fractional_stock: The stock of the fractional round trip.
         option_id: The equity option contract's id.
-        xsp_option_id: The XSP contract's id, for the XSP order.
+        xsp_option_id: The XSP contract's id, for the XSP orders and the read-only option
+            checks.
+        xsp_spread_option_id: The id of the XSP contract the debit spread sells; it buys
+            ``xsp_option_id``.
         account_number: The gate account's number; ``None`` for the listing's default.
         product_contracts: The contract each product's order is placed on, by product.
         crypto_pair: The crypto pair's asset code, for the crypto section.
@@ -144,6 +163,7 @@ class RunArguments:
     fractional_stock: str | None = None
     option_id: str | None = None
     xsp_option_id: str | None = None
+    xsp_spread_option_id: str | None = None
     account_number: str | None = None
     product_contracts: Mapping[str, str] = field(default_factory=dict[str, str])
     crypto_pair: str | None = None
@@ -170,7 +190,7 @@ def run(
         product_steps: The product steps to run; the run never collects them itself.
 
     Returns:
-        0 when the run went through, the XSP order's rejection included; :data:`STOP_EXIT`
+        0 when the run went through, the XSP buy limit's rejection included; :data:`STOP_EXIT`
         when it stopped, or ended with a round trip unfinished.
 
     Raises:
@@ -203,7 +223,7 @@ class _Stop(Exception):  # noqa: N818 -- the end of the order section, caught in
         self.cause = cause
 
 
-class _SectionEnd(Exception):  # noqa: N818 -- the XSP order's rejection, the expected result
+class _SectionEnd(Exception):  # noqa: N818 -- the XSP buy limit's rejection, the expected result
     pass
 
 
@@ -254,7 +274,9 @@ class _Run:
         self._stdout = gate.stdout
         self._clock = clock
         self._number = ""
+        self._numbers: tuple[str, ...] = ()
         self._type = ""
+        self._xsp: OptionInstrument | None = None
         self._trips_allowed = 0
         self._terminal_checked = False
         self._at = ACCOUNT_READS.name
@@ -273,7 +295,14 @@ class _Run:
             EQUITY_OPTION_BUY: self._equity_option_buy,
             PENNY_ROUND_TRIP: self._penny_round_trip,
             FRACTIONAL_ROUND_TRIP: self._fractional_round_trip,
+            OPTION_MARKET_DATA: self._market_data_batches,
+            OPTION_FINDER: self._finder_by_strike,
+            INDEX_CHAIN: self._index_chain,
+            OPTION_ORDER_FILTER: self._order_account_filter,
             XSP_BUY: self._xsp_buy,
+            XSP_CONTRACT_BUY: self._xsp_contract_buy,
+            XSP_STOP_LIMIT_BUY: self._xsp_stop_limit_buy,
+            XSP_DEBIT_SPREAD: self._xsp_debit_spread,
         }
         # The run stops before any step when the pair isn't named.
         crypto = CryptoSection(self, client=client, gate=gate, pair=arguments.crypto_pair or "")
@@ -354,6 +383,7 @@ class _Run:
                 ("fractional stock", self._arguments.fractional_stock),
                 ("equity option", self._arguments.option_id),
                 ("XSP option", self._arguments.xsp_option_id),
+                ("XSP spread option", self._arguments.xsp_spread_option_id),
                 crypto,
             )
         )
@@ -363,7 +393,8 @@ class _Run:
 
     def _read_account(self) -> None:
         name = ACCOUNT_READS.name
-        account = self._gate_account(self._stopping(name, self._client.get_all_accounts))
+        accounts = self._stopping(name, self._client.get_all_accounts)
+        account = self._gate_account(accounts)
         if account.type not in {"cash", "margin"}:
             raise _Stop(name, "unknown account type")
         number = account.account_number
@@ -374,6 +405,8 @@ class _Run:
         if count is None:
             raise _Stop(name, "day trades not reported")
         self._number, self._type = number, account.type
+        listed = (other.account_number for other in accounts)
+        self._numbers = (number, *(found for found in listed if found and found != number))
         self._trips_allowed = stock_round_trips_allowed(account.type, count)
         self._write([step_line(name, f"{account.type}, {count} day trades")])
 
@@ -390,15 +423,19 @@ class _Run:
         return found[0]
 
     def _check_xsp_contract(self) -> None:
-        option_id = self._required(self._arguments.xsp_option_id)
+        self._xsp = self._xsp_instrument("XSP option", self._arguments.xsp_option_id)
+        self._xsp_instrument("XSP spread option", self._arguments.xsp_spread_option_id)
+
+    def _xsp_instrument(self, role: str, option_id: str | None) -> OptionInstrument:
         try:
-            instrument = self._client.get_option_instrument_data_by_id(option_id)
+            instrument = self._client.get_option_instrument_data_by_id(self._required(option_id))
         except FullLoginRequiredError:
             raise
         except Exception as exc:
-            raise _Stop(XSP_BUY.name, f"XSP option read failed, {_cause(exc)}") from None
+            raise _Stop(XSP_BUY.name, f"{role} read failed, {_cause(exc)}") from None
         if instrument.chain_symbol != XSP_SYMBOL:
-            raise _Stop(XSP_BUY.name, "XSP option is not an option on XSP")
+            raise _Stop(XSP_BUY.name, f"{role} is not an option on XSP")
+        return instrument
 
     def _stopping(self, step: str, read: Callable[[], _T]) -> _T:
         try:
@@ -744,24 +781,11 @@ class _Run:
         return self._option_buy(step, self._required(self._arguments.option_id))
 
     def _xsp_buy(self, step: Step) -> str:
-        if self._still_open or self._unfinished:
-            raise _Skip(XSP_HELD_BACK)
-        option_id = self._required(self._arguments.xsp_option_id)
+        option_id = self._xsp_ready()
         return self._option_buy(step, option_id, rejection_is_result=True)
 
     def _option_buy(self, step: Step, option_id: str, *, rejection_is_result: bool = False) -> str:
-        self._check_session(step)
-        instrument = self.read(
-            lambda: self._client.get_option_instrument_data_by_id(option_id), NO_QUOTE
-        )
-        market = self.read(lambda: self._client.get_option_market_data_by_id(option_id), NO_QUOTE)
-        quote = Quote(market.bid_price, market.ask_price)
-        price = option_price(quote, instrument.min_ticks)
-        if isinstance(price, str):
-            raise _Skip(price)
-        self._check_far(PriceSide.BELOW, price, quote)
-        most = most_option(price, _ONE, instrument.trade_value_multiplier)
-        self.check_cash(most)
+        price, most = self._far_option_order(step, option_id, PriceSide.BELOW)
         return self._rest(
             step,
             most,
@@ -771,6 +795,138 @@ class _Run:
             self._option_orders,
             rejection_is_result=rejection_is_result,
         )
+
+    # The XSP orders after the first. Only the first's rejection is a result (index options
+    # not enabled); a later one's is a surprise and stops the run.
+
+    def _xsp_contract_buy(self, step: Step) -> str:
+        option_id = self._xsp_ready()
+        contract = self._xsp_contract()
+        price, most = self._far_option_order(step, option_id, PriceSide.BELOW)
+        return self._rest(
+            step,
+            most,
+            lambda: self._client.order_buy_option_limit(
+                contract.symbol,
+                1,
+                "open",
+                "debit",
+                price,
+                expiration_date=contract.expiration_date,
+                strike=contract.strike,
+                option_type=contract.option_type,
+                account_number=self._number,
+            ),
+            self._option_orders,
+        )
+
+    def _xsp_stop_limit_buy(self, step: Step) -> str:
+        option_id = self._xsp_ready()
+        contract = self._xsp_contract()
+        # As the stock stop-limit buy: the limit equals the stop, far above the ask.
+        stop, most = self._far_option_order(step, option_id, PriceSide.ABOVE)
+        return self._rest(
+            step,
+            most,
+            lambda: self._client.order_buy_option_stop_limit(
+                contract.symbol,
+                1,
+                "open",
+                "debit",
+                stop,
+                stop,
+                expiration_date=contract.expiration_date,
+                strike=contract.strike,
+                option_type=contract.option_type,
+                account_number=self._number,
+            ),
+            self._option_orders,
+        )
+
+    def _xsp_debit_spread(self, step: Step) -> str:
+        bought_id = self._xsp_ready()
+        sold_id = self._required(self._arguments.xsp_spread_option_id)
+        self._check_session(step)
+        bought, bought_quote = self._option_quote(bought_id)
+        _, sold_quote = self._option_quote(sold_id)
+        quote = spread_quote(bought_quote, sold_quote)
+        price = spread_price(quote)
+        if isinstance(price, str):
+            raise _Skip(price)
+        self._check_far(PriceSide.BELOW, price, quote)
+        most = most_option(price, _ONE, bought.trade_value_multiplier)
+        self.check_cash(most)
+        legs = [
+            {"option_id": bought_id, "effect": "open", "action": "buy", "ratio_quantity": 1},
+            {"option_id": sold_id, "effect": "open", "action": "sell", "ratio_quantity": 1},
+        ]
+        return self._rest(
+            step,
+            most,
+            lambda: self._client.order_option_debit_spread(
+                XSP_SYMBOL, 1, price, spread=legs, account_number=self._number
+            ),
+            self._option_orders,
+        )
+
+    def _xsp_ready(self) -> str:
+        if self._still_open or self._unfinished:
+            raise _Skip(XSP_HELD_BACK)
+        return self._required(self._arguments.xsp_option_id)
+
+    def _xsp_contract(self) -> Contract:
+        contract = None if self._xsp is None else contract_of(self._xsp)
+        if contract is None:
+            raise _Skip(XSP_INCOMPLETE)
+        return contract
+
+    def _option_quote(self, option_id: str) -> tuple[OptionInstrument, Quote]:
+        instrument = self.read(
+            lambda: self._client.get_option_instrument_data_by_id(option_id), NO_QUOTE
+        )
+        market = self.read(lambda: self._client.get_option_market_data_by_id(option_id), NO_QUOTE)
+        return instrument, Quote(market.bid_price, market.ask_price)
+
+    def _far_option_order(
+        self, step: Step, option_id: str, side: PriceSide
+    ) -> tuple[Decimal, Decimal]:
+        self._check_session(step)
+        instrument, quote = self._option_quote(option_id)
+        price = option_price(side, quote, instrument.min_ticks)
+        if isinstance(price, str):
+            raise _Skip(price)
+        self._check_far(side, price, quote)
+        most = most_option(price, _ONE, instrument.trade_value_multiplier)
+        self.check_cash(most)
+        return price, most
+
+    # The read-only option checks: each places nothing, so a failed read doesn't stop the run.
+
+    def _market_data_batches(self, step: Step) -> str:
+        contract = self._xsp_contract()
+        return self._option_read(lambda: option_reads.market_data_batches(self._client, contract))
+
+    def _finder_by_strike(self, step: Step) -> str:
+        contract = self._xsp_contract()
+        return self._option_read(lambda: option_reads.finder_by_strike(self._client, contract))
+
+    def _index_chain(self, step: Step) -> str:
+        contract = self._xsp_contract()
+        return self._option_read(lambda: option_reads.index_chain(self._client, contract))
+
+    def _order_account_filter(self, step: Step) -> str:
+        return self._option_read(
+            lambda: option_reads.order_account_filter(self._client, self._numbers)
+        )
+
+    @staticmethod
+    def _option_read(read: Callable[[], str]) -> str:
+        try:
+            return read()
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            return failed(exc)
 
     def _run_products(self, step: Step) -> None:
         if not self._product_steps:

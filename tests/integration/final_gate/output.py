@@ -122,13 +122,39 @@ def rejected(exc: BaseException) -> str:
         ``rejected, <class name>, status <n>`` when ``exc.status`` is an ``int`` (not a
         ``bool``), else ``rejected, <class name>, no status``.
     """
+    return f"rejected, {error_kind(exc)}"
+
+
+def failed(exc: BaseException) -> str:
+    """Word the outcome of a read-only step whose read raised, by class and status only.
+
+    Args:
+        exc: What the read raised.
+
+    Returns:
+        ``failed, <class name>, status <n>``, or ``failed, <class name>, no status``, as
+        :func:`rejected` words them.
+    """
+    return f"failed, {error_kind(exc)}"
+
+
+def error_kind(exc: BaseException) -> str:
+    """Name an error by its class and HTTP status only.
+
+    Args:
+        exc: The error.
+
+    Returns:
+        ``<class name>, status <n>`` when ``exc.status`` is an ``int`` (not a ``bool``),
+        else ``<class name>, no status``.
+    """
     status = getattr(exc, "status", None)
     shown = (
         f"status {status}"
         if isinstance(status, int) and not isinstance(status, bool)
         else NO_STATUS
     )
-    return f"rejected, {type(exc).__name__}, {shown}"
+    return f"{type(exc).__name__}, {shown}"
 
 
 def reason_text(body: object) -> str:

@@ -8,8 +8,8 @@ the tool.
 From the checkout root, with the owner's stored session in place, type on one line::
 
     python -m tests.integration.final_gate --stock SYMBOL --fractional-stock SYMBOL
-        --option-id ID --xsp-option-id ID --crypto-pair PAIR [--account NUMBER]
-        [--product-contract PRODUCT=ID ...]
+        --option-id ID --xsp-option-id ID --xsp-spread-option-id ID --crypto-pair PAIR
+        [--account NUMBER] [--product-contract PRODUCT=ID ...]
 
 and, for the crypto section alone::
 
