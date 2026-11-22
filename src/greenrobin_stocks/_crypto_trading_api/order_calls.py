@@ -13,6 +13,7 @@ unfiltered list's orders in every state not in ``ENDED_STATES``. For the cancels
 when it stops, and the client methods' docstrings what a caller sees.
 """
 
+import datetime
 import re
 import uuid
 from collections.abc import Sequence
@@ -38,6 +39,7 @@ from greenrobin_stocks._crypto_trading_api.signed import (
 from greenrobin_stocks._market_data import UnknownSymbol, UnknownSymbolError, normalize_symbol
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import plain_decimal
+from greenrobin_stocks._models.time_input import check_instant
 from greenrobin_stocks._request import (
     CancelAllError,
     JSONValue,
@@ -61,7 +63,7 @@ _CHOSEN_FILTERS = {
     "order_type": (ORDER_TYPES, "type"),
     "state": (ORDER_STATES, "state"),
 }
-# The list filters sent as given, once checked as non-empty: the time bounds.
+# The list filters that name a point in time, each sent as ``check_instant`` writes it.
 _TIME_FILTERS = frozenset(
     {"created_at_start", "created_at_end", "updated_at_start", "updated_at_end"}
 )
@@ -338,13 +340,19 @@ def _query(filters: Sequence[tuple[str, object]]) -> dict[str, str]:
     """Return the list's query for the filters given, each checked, in signature order.
 
     Raises:
-        TypeError: A filter isn't ``None`` and isn't a ``str``.
-        ValueError: A time bound or ``symbol`` is empty after trimming, or a ``side``,
+        TypeError: A time bound is a naive ``datetime`` or isn't a ``datetime``, a
+            ``datetime.date`` or a ``str``, or another filter isn't ``None`` and isn't a
+            ``str``.
+        ValueError: A time bound is an empty or blank string, or a ``datetime`` outside the
+            years 1 to 9999 once in UTC; ``symbol`` is empty after trimming; or a ``side``,
             ``order_type`` or ``state`` isn't one of the official API's values.
     """
     query: dict[str, str] = {}
     for name, value in filters:
         if value is None:
+            continue
+        if name in _TIME_FILTERS:
+            query[name] = check_instant(value, name)
             continue
         if not isinstance(value, str):
             msg = f"{name} must be a str or None, not {type(value).__name__}"
@@ -354,11 +362,6 @@ def _query(filters: Sequence[tuple[str, object]]) -> dict[str, str]:
         elif name in _CHOSEN_FILTERS:
             values, key = _CHOSEN_FILTERS[name]
             query[key] = choice(value, name, values)
-        elif name in _TIME_FILTERS:
-            if not value.strip():
-                msg = f"{name} must not be empty"
-                raise ValueError(msg)
-            query[name] = value
         else:
             msg = f"{name} is not an order list filter"
             raise AssertionError(msg)
@@ -836,10 +839,10 @@ class SyncMethods(SyncCore):
     def get_all_crypto_api_orders(  # noqa: PLR0913 -- one keyword per filter the API takes
         self,
         *,
-        created_at_start: str | None = None,
-        created_at_end: str | None = None,
-        updated_at_start: str | None = None,
-        updated_at_end: str | None = None,
+        created_at_start: str | datetime.date | None = None,
+        created_at_end: str | datetime.date | None = None,
+        updated_at_start: str | datetime.date | None = None,
+        updated_at_end: str | datetime.date | None = None,
         symbol: str | None = None,
         side: str | None = None,
         order_type: str | None = None,
@@ -851,15 +854,16 @@ class SyncMethods(SyncCore):
         Each filter is sent only when given, as its query parameter on the first page;
         later pages follow Robinhood's ``next`` links as given.
 
+        Each time bound takes a ``datetime`` with a time zone, sent in UTC as
+        ``YYYY-MM-DDTHH:MM:SSZ`` (with ``.ffffff`` after the seconds when its microseconds
+        aren't zero); a ``datetime.date``, meaning midnight UTC that day; or an ISO 8601
+        string, sent as given with surrounding whitespace removed.
+
         Args:
-            created_at_start: Only orders placed at or after this ISO 8601 time, sent as
-                given.
-            created_at_end: Only orders placed at or before this ISO 8601 time, sent as
-                given.
-            updated_at_start: Only orders last changed at or after this ISO 8601 time, sent
-                as given.
-            updated_at_end: Only orders last changed at or before this ISO 8601 time, sent
-                as given.
+            created_at_start: Only orders placed at or after this time.
+            created_at_end: Only orders placed at or before this time.
+            updated_at_start: Only orders last changed at or after this time.
+            updated_at_end: Only orders last changed at or before this time.
             symbol: Only orders for this pair, such as ``"BTC-USD"``; trimmed and
                 upper-cased.
             side: Only ``"buy"`` or only ``"sell"`` orders.
@@ -872,9 +876,13 @@ class SyncMethods(SyncCore):
             The orders; ``[]`` when there are none.
 
         Raises:
-            TypeError: A filter isn't ``None`` and isn't a ``str``; nothing is sent.
-            ValueError: A time bound or ``symbol`` is empty after trimming, or ``side``,
-                ``order_type`` or ``state`` isn't one of its values; nothing is sent.
+            TypeError: A time bound is a ``datetime`` without a time zone or isn't a
+                ``datetime``, a ``datetime.date`` or a ``str``, or another filter isn't
+                ``None`` and isn't a ``str``; nothing is sent.
+            ValueError: A time bound is an empty or blank string, or a ``datetime`` outside
+                the years 1 to 9999 once in UTC; ``symbol`` is empty after trimming; or
+                ``side``, ``order_type`` or ``state`` isn't one of its values; nothing is
+                sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
@@ -1300,10 +1308,10 @@ class AsyncMethods(AsyncCore):
     async def get_all_crypto_api_orders(  # noqa: PLR0913 -- one keyword per filter the API takes
         self,
         *,
-        created_at_start: str | None = None,
-        created_at_end: str | None = None,
-        updated_at_start: str | None = None,
-        updated_at_end: str | None = None,
+        created_at_start: str | datetime.date | None = None,
+        created_at_end: str | datetime.date | None = None,
+        updated_at_start: str | datetime.date | None = None,
+        updated_at_end: str | datetime.date | None = None,
         symbol: str | None = None,
         side: str | None = None,
         order_type: str | None = None,
@@ -1311,13 +1319,15 @@ class AsyncMethods(AsyncCore):
     ) -> list[CryptoApiOrder]:
         """Read every official-API crypto order, or those the filters match, as ``Client``'s does.
 
-        Every page is read; each filter is sent only when given.
+        Every page is read; each filter is sent only when given. Each time bound takes a
+        ``datetime`` with a time zone (sent in UTC), a ``datetime.date`` (midnight UTC) or
+        an ISO 8601 string, as ``Client``'s does.
 
         Args:
-            created_at_start: Only orders placed at or after this ISO 8601 time.
-            created_at_end: Only orders placed at or before this ISO 8601 time.
-            updated_at_start: Only orders last changed at or after this ISO 8601 time.
-            updated_at_end: Only orders last changed at or before this ISO 8601 time.
+            created_at_start: Only orders placed at or after this time.
+            created_at_end: Only orders placed at or before this time.
+            updated_at_start: Only orders last changed at or after this time.
+            updated_at_end: Only orders last changed at or before this time.
             symbol: Only orders for this pair; trimmed and upper-cased.
             side: Only ``"buy"`` or only ``"sell"`` orders.
             order_type: ``"limit"``, ``"market"``, ``"stop_limit"`` or ``"stop_loss"``;
@@ -1329,9 +1339,13 @@ class AsyncMethods(AsyncCore):
             The orders; ``[]`` when there are none.
 
         Raises:
-            TypeError: A filter isn't ``None`` and isn't a ``str``; nothing is sent.
-            ValueError: A time bound or ``symbol`` is empty after trimming, or ``side``,
-                ``order_type`` or ``state`` isn't one of its values; nothing is sent.
+            TypeError: A time bound is a ``datetime`` without a time zone or isn't a
+                ``datetime``, a ``datetime.date`` or a ``str``, or another filter isn't
+                ``None`` and isn't a ``str``; nothing is sent.
+            ValueError: A time bound is an empty or blank string, or a ``datetime`` outside
+                the years 1 to 9999 once in UTC; ``symbol`` is empty after trimming; or
+                ``side``, ``order_type`` or ``state`` isn't one of its values; nothing is
+                sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.

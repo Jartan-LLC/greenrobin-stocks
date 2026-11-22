@@ -4,6 +4,7 @@ Every page is a signed GET to the v1 orders path; the filters go on the first pa
 later pages follow ``next`` as given. A failing page raises and returns nothing.
 """
 
+import datetime
 import re
 from collections.abc import Callable
 from typing import Any
@@ -177,26 +178,72 @@ def test_every_filter_together(client: Client, http: HttpMock):
     assert [key for key, _ in call.request.url.params.multi_items()] == list(query)
 
 
+# A time bound: a datetime with a time zone, a date or a string
+
+TIME_BOUNDS = ("created_at_start", "created_at_end", "updated_at_start", "updated_at_end")
+EASTERN = datetime.timezone(datetime.timedelta(hours=-5))
+
+
+@pytest.mark.parametrize("name", TIME_BOUNDS)
+@pytest.mark.parametrize(
+    ("value", "sent"),
+    [
+        pytest.param(
+            datetime.datetime(2026, 11, 18, 23, 59, 59, tzinfo=EASTERN),
+            "2026-11-19T04:59:59Z",
+            id="aware-datetime-in-utc",
+        ),
+        pytest.param(
+            datetime.datetime(2026, 11, 18, 9, 30, 0, 250000, tzinfo=EASTERN),
+            "2026-11-18T14:30:00.250000Z",
+            id="aware-datetime-with-microseconds",
+        ),
+        pytest.param(datetime.date(2026, 11, 18), "2026-11-18T00:00:00Z", id="date-midnight-utc"),
+        pytest.param(" 2026-11-18T23:59:59-05:00 ", "2026-11-18T23:59:59-05:00", id="string"),
+    ],
+)
+def test_a_time_bound_is_sent_as_utc_text_or_as_given(
+    client: Client, http: HttpMock, name: str, value: object, sent: str
+):
+    http.get(ORDERS_URL, query={name: sent}, json=page([order()]))
+
+    keyed(client).get_all_crypto_api_orders(**{name: value})  # pyright: ignore[reportArgumentType]
+
+    (call,) = http.calls
+    assert dict(call.request.url.params) == {name: sent}
+
+
+@pytest.mark.parametrize("name", TIME_BOUNDS)
+def test_a_naive_datetime_time_bound_raises_type_error_and_sends_nothing(
+    client: Client, http: HttpMock, name: str
+):
+    naive = datetime.datetime(2026, 11, 18, 9, 30)  # noqa: DTZ001
+
+    with pytest.raises(
+        TypeError, match=f"^{name} must be a datetime with a time zone, not a naive"
+    ):
+        keyed(client).get_all_crypto_api_orders(**{name: naive})  # pyright: ignore[reportArgumentType]
+
+    assert http.calls == []
+
+
 # A filter refused before anything is sent
 
 
 @pytest.mark.parametrize(
-    "name",
+    ("name", "types"),
     [
-        "created_at_start",
-        "created_at_end",
-        "updated_at_start",
-        "updated_at_end",
-        "symbol",
-        "side",
-        "order_type",
-        "state",
+        *((name, "a datetime with a time zone, a datetime.date or a str") for name in TIME_BOUNDS),
+        ("symbol", "a str or None"),
+        ("side", "a str or None"),
+        ("order_type", "a str or None"),
+        ("state", "a str or None"),
     ],
 )
 def test_a_filter_of_another_type_raises_type_error_and_sends_nothing(
-    client: Client, http: HttpMock, name: str
+    client: Client, http: HttpMock, name: str, types: str
 ):
-    with pytest.raises(TypeError, match=f"^{name} must be a str or None, not int$"):
+    with pytest.raises(TypeError, match=f"^{name} must be {types}, not int$"):
         keyed(client).get_all_crypto_api_orders(**{name: 5})  # pyright: ignore[reportArgumentType]
 
     assert http.calls == []
@@ -206,16 +253,22 @@ def test_a_filter_of_another_type_raises_type_error_and_sends_nothing(
     ("given", "message"),
     [
         pytest.param(
-            {"created_at_start": " "}, "created_at_start must not be empty", id="created_at_start"
+            {"created_at_start": " "},
+            "created_at_start must not be empty or blank",
+            id="created_at_start",
         ),
         pytest.param(
-            {"created_at_end": ""}, "created_at_end must not be empty", id="created_at_end"
+            {"created_at_end": ""}, "created_at_end must not be empty or blank", id="created_at_end"
         ),
         pytest.param(
-            {"updated_at_start": "  "}, "updated_at_start must not be empty", id="updated_at_start"
+            {"updated_at_start": "  "},
+            "updated_at_start must not be empty or blank",
+            id="updated_at_start",
         ),
         pytest.param(
-            {"updated_at_end": "\t"}, "updated_at_end must not be empty", id="updated_at_end"
+            {"updated_at_end": "\t"},
+            "updated_at_end must not be empty or blank",
+            id="updated_at_end",
         ),
         pytest.param({"symbol": "  "}, "symbol is empty after trimming", id="symbol"),
         pytest.param({"side": "BUY"}, "side must be 'buy' or 'sell', not 'BUY'", id="side"),

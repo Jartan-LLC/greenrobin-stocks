@@ -5,6 +5,7 @@ whole-surface test (``tests/client/test_surface.py``) also checks the methods ag
 convention and the clients' parity.
 """
 
+import datetime
 import importlib
 import inspect
 from decimal import Decimal
@@ -116,19 +117,15 @@ PLACEMENTS: dict[str, tuple[list[tuple[str, inspect._ParameterKind, object, obje
         CryptoApiOrder,
     ),
 }
-FILTERS = (
-    "created_at_start",
-    "created_at_end",
-    "updated_at_start",
-    "updated_at_end",
-    "symbol",
-    "side",
-    "order_type",
-    "state",
-)
+TIME_BOUNDS = ("created_at_start", "created_at_end", "updated_at_start", "updated_at_end")
+STR_FILTERS = ("symbol", "side", "order_type", "state")
+FILTERS = (*TIME_BOUNDS, *STR_FILTERS)
 CALLS: dict[str, tuple[list[tuple[str, inspect._ParameterKind, object, object]], object]] = {
     "get_all_crypto_api_orders": (
-        [(name, KEYWORD, None, str | None) for name in FILTERS],
+        [
+            *((name, KEYWORD, None, str | datetime.date | None) for name in TIME_BOUNDS),
+            *((name, KEYWORD, None, str | None) for name in STR_FILTERS),
+        ],
         list[CryptoApiOrder],
     ),
     "get_all_open_crypto_api_orders": ([], list[CryptoApiOrder]),

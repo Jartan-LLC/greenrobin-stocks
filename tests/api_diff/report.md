@@ -363,7 +363,7 @@ Each public method of `Client`, its constructor included.
 - `Client.get_aggregate_open_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
 - `Client.get_aggregate_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
 - `Client.get_all_accounts() -> list[Account]`
-- `Client.get_all_crypto_api_orders(*, created_at_start: str | None = None, created_at_end: str | None = None, updated_at_start: str | None = None, updated_at_end: str | None = None, symbol: str | None = None, side: str | None = None, order_type: str | None = None, state: str | None = None) -> list[CryptoApiOrder]`
+- `Client.get_all_crypto_api_orders(*, created_at_start: str | datetime.date | None = None, created_at_end: str | datetime.date | None = None, updated_at_start: str | datetime.date | None = None, updated_at_end: str | datetime.date | None = None, symbol: str | None = None, side: str | None = None, order_type: str | None = None, state: str | None = None) -> list[CryptoApiOrder]`
 - `Client.get_all_crypto_orders() -> list[CryptoOrder]`
 - `Client.get_all_event_contract_orders() -> list[EventContractOrder]`
 - `Client.get_all_event_contract_positions() -> list[EventContractPosition]`
@@ -565,7 +565,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_aggregate_open_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
 - `async AsyncClient.get_aggregate_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
 - `async AsyncClient.get_all_accounts() -> list[Account]`
-- `async AsyncClient.get_all_crypto_api_orders(*, created_at_start: str | None = None, created_at_end: str | None = None, updated_at_start: str | None = None, updated_at_end: str | None = None, symbol: str | None = None, side: str | None = None, order_type: str | None = None, state: str | None = None) -> list[CryptoApiOrder]`
+- `async AsyncClient.get_all_crypto_api_orders(*, created_at_start: str | datetime.date | None = None, created_at_end: str | datetime.date | None = None, updated_at_start: str | datetime.date | None = None, updated_at_end: str | datetime.date | None = None, symbol: str | None = None, side: str | None = None, order_type: str | None = None, state: str | None = None) -> list[CryptoApiOrder]`
 - `async AsyncClient.get_all_crypto_orders() -> list[CryptoOrder]`
 - `async AsyncClient.get_all_event_contract_orders() -> list[EventContractOrder]`
 - `async AsyncClient.get_all_event_contract_positions() -> list[EventContractPosition]`
