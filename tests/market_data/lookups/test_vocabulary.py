@@ -204,7 +204,7 @@ def test_a_link_on_robinhoods_https_hosts_is_accepted(origin: str):
 
 
 def test_the_url_checks_and_pagination_share_one_host_rule():
-    assert checks.is_robinhood_url is pagination.is_robinhood_url
+    assert vars(checks)["is_robinhood_url"] is pagination.is_robinhood_url
     assert _request.is_robinhood_url is pagination.is_robinhood_url
 
 
