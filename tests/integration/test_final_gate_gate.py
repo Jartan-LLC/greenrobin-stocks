@@ -8,12 +8,16 @@ only as ``{id}``.
 
 import io
 from decimal import Decimal
+from pathlib import Path
 
 import httpx2
 import pytest
 
-from greenrobin_stocks import GreenrobinStocksError
-from greenrobin_stocks._sessions.wire import TOKEN_URL
+from greenrobin_stocks import Client, GreenrobinStocksError
+from greenrobin_stocks._core import set_clock
+from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions.state import SessionRecord
+from greenrobin_stocks._sessions.wire import CHECK_URL, TOKEN_URL
 from tests.conftest import (
     ACCOUNT_NUMBER,
     ACCOUNT_URL,
@@ -25,6 +29,7 @@ from tests.conftest import (
     SYMBOL,
     HttpMock,
 )
+from tests.harness import FakeClock
 from tests.integration.final_gate.gate import (
     APPROVAL_WORD,
     Declined,
@@ -35,12 +40,31 @@ from tests.integration.final_gate.gate import (
 )
 from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN, Screen
 from tests.integration.final_gate_offline import FinalGateFactory, FinalGateSetup
+from tests.integration.live_login import log_in
 
 ORDERS_URL = f"{API}/orders/"
 ORDER_ID = "77777777-7777-4777-8777-777777777777"
 OTHER_ORDER_ID = "88888888-8888-4888-8888-888888888888"
 LIMIT_PRICE = "0.5"
 MOST_COST = Decimal("0.50")
+
+
+STORED = SessionRecord(
+    token_type="Bearer",  # noqa: S106 -- a token type
+    access_token="acc-Tq6Vn3",  # noqa: S106 -- synthetic
+    refresh_token="ref-Hb2Zx8",  # noqa: S106 -- synthetic
+    device_token="dev-Mw4Jc5",  # noqa: S106 -- synthetic
+    issued_at=1_699_000_000.0,
+    expires_in=86400,
+    scope="internal",
+)
+RENEWED = {
+    "access_token": "acc-Yd9Ke1",
+    "refresh_token": "ref-Ns7Gu4",
+    "token_type": "Bearer",
+    "expires_in": 86400,
+    "scope": "internal",
+}
 
 
 def cancel_url(order_id: str) -> str:
@@ -265,11 +289,36 @@ def test_gets_and_the_token_request_pass_disarmed(
     stock_reads(http)
 
     assert len(setup.client.get_instruments_by_symbols(SYMBOL)) == 1
-    setup.gate.check(httpx2.Request("POST", TOKEN_URL, data={"grant_type": "refresh_token"}))
+    setup.gate.check(httpx2.Request("POST", TOKEN_URL, json={"grant_type": "refresh_token"}))
 
     assert http.calls
     assert non_gets(http) == []
     assert setup.stdout.getvalue() == ""
+
+
+def test_the_librarys_own_session_refresh_passes_disarmed(http: HttpMock, tmp_path: Path) -> None:
+    gate = Gate(io.StringIO(), io.StringIO())
+    session_dir = tmp_path / "tokens"
+    session_dir.mkdir()
+    (session_dir / "robinhood.session.json").write_bytes(store.encode(STORED))
+    http.get(CHECK_URL, status=401, json={"detail": "synthetic refusal"})
+    http.post(TOKEN_URL, json=RENEWED)
+
+    with httpx2.Client(
+        transport=GatedTransport(gate, httpx2.MockTransport(http.handle)),
+        follow_redirects=True,
+        timeout=None,
+    ) as http_client:
+        client = Client(session_path=session_dir, http_client=http_client)
+        set_clock(client._state, FakeClock())
+        try:
+            log_in(client)
+        finally:
+            client.close()
+
+    assert [(request.method, str(request.url)) for request in non_gets(http)] == [
+        ("POST", TOKEN_URL)
+    ]
 
 
 def test_a_post_to_another_session_url_is_refused_disarmed() -> None:
@@ -277,6 +326,39 @@ def test_a_post_to_another_session_url_is_refused_disarmed() -> None:
 
     with pytest.raises(Refused):
         gate.check(httpx2.Request("POST", f"{API}/oauth2/revoke_token/"))
+
+
+@pytest.mark.parametrize("method", ["PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"])
+def test_any_other_method_is_refused_disarmed(method: str) -> None:
+    gate = Gate(io.StringIO(), io.StringIO())
+
+    with pytest.raises(Refused):
+        gate.check(httpx2.Request(method, cancel_url(ORDER_ID)))
+
+
+@pytest.mark.parametrize(
+    "request_",
+    [
+        pytest.param(
+            httpx2.Request("POST", TOKEN_URL, json={"grant_type": "password"}), id="password"
+        ),
+        pytest.param(httpx2.Request("POST", TOKEN_URL, json={}), id="no-grant"),
+        pytest.param(
+            httpx2.Request("POST", TOKEN_URL, data={"grant_type": "refresh_token"}), id="form"
+        ),
+        pytest.param(httpx2.Request("POST", TOKEN_URL), id="empty"),
+        pytest.param(
+            httpx2.Request("PUT", TOKEN_URL, json={"grant_type": "refresh_token"}), id="put"
+        ),
+    ],
+)
+def test_a_token_request_that_is_not_a_refresh_is_refused_disarmed(
+    request_: httpx2.Request,
+) -> None:
+    gate = Gate(io.StringIO(), io.StringIO())
+
+    with pytest.raises(Refused):
+        gate.check(request_)
 
 
 def test_cancelling_passes_that_orders_cancel_with_no_prompt(

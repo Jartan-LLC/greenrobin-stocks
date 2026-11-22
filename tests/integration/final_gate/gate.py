@@ -1,7 +1,8 @@
 """The final-gate tool's approval gate: the one place a request that isn't a read leaves its client.
 
 Every request the tool's client sends goes through ``Gate.check`` before the network. A GET
-and the session token request pass. Any other request passes only inside a window the tool
+and the session's refresh-token request pass; a token request with any other grant, a
+password login's included, does not. Any other request passes only inside a window the tool
 opens for it: ``armed`` shows the step's one order request on the approval screen and sends
 it only on the typed approval word (with its identical resend after a 401, unless the step
 refuses that resend, as the deposit does), ``cancelling`` passes the cancel of one order this run
@@ -11,10 +12,11 @@ neither a library nor an httpx2 error, so it leaves the order method unchanged w
 sent.
 """
 
+import json
 from collections.abc import Callable, Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Final, TextIO
+from typing import Final, TextIO, cast
 
 import httpx2
 
@@ -62,6 +64,18 @@ class _Refusing:
     step: str
 
 
+def _is_refresh(request: httpx2.Request) -> bool:
+    if request.method != "POST" or str(request.url) != TOKEN_URL:
+        return False
+    try:
+        body: object = json.loads(request.content)
+    except ValueError:
+        return False
+    if not isinstance(body, dict):
+        return False
+    return cast("dict[str, object]", body).get("grant_type") == "refresh_token"
+
+
 def _sent(request: httpx2.Request) -> _Sent:
     return request.method, str(request.url), request.content
 
@@ -86,7 +100,7 @@ class Gate:
             Refused: The request isn't one the current window lets out.
         """
         request.read()
-        if request.method == "GET" or (request.method == "POST" and str(request.url) == TOKEN_URL):
+        if request.method == "GET" or _is_refresh(request):
             return
         window = self._window
         if isinstance(window, _Armed):
