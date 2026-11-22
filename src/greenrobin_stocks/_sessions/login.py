@@ -170,17 +170,21 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
     end_login(state)
     settings = state.get(SessionState).settings
     record: SessionRecord | None = None
-    if settings.store_session:
-        record = yield from _load_stored(settings.session_file)
-    else:
-        yield from _delete_stored(settings.session_file)
-    if record is None:
-        yield from _full_login(state, options, device_token=new_device_token())
-        return
-    if record.access_token is None:
-        yield from _refused(state, options, record)
-        return
-    yield from _stored_login(state, options, record)
+    try:
+        if settings.store_session:
+            record = yield from _load_stored(settings.session_file)
+        else:
+            yield from _delete_stored(settings.session_file)
+        if record is None:
+            yield from _full_login(state, options, device_token=new_device_token())
+        elif record.access_token is None:
+            yield from _refused(state, options, record)
+        else:
+            yield from _stored_login(state, options, record)
+    except BaseException:
+        # The stored session may be current, not logged in: a failed login leaves none.
+        end_login(state)
+        raise
 
 
 def _load_stored(path: Path) -> Routine[SessionRecord | None]:
@@ -209,11 +213,7 @@ def _stored_login(
     """Log in from a stored record with an access token, once one read accepts that token."""
     session_file = state.get(SessionState).settings.session_file
     make_current(state, Session(record, LoginKind.STORED_SESSION, session_file))
-    try:
-        accepted = yield from _check(state)
-    except BaseException:
-        end_login(state)
-        raise
+    accepted = yield from _check(state)
     if not accepted:
         yield from _refused(state, options, record)
         return
@@ -238,7 +238,8 @@ def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -
     ``renew`` finds it current; it carries the client's ``scope`` and ``expires_in``, which
     the refresh sends. Renewed or adopted, the client is logged in from the stored session
     with the session ``renew`` left, which records the pair the file holds, and ``renew``
-    saved the file. A ``RetryLaterError``, or any other failure, ends the login and propagates.
+    saved the file. A ``RetryLaterError``, or any other failure, propagates, and ``run_login``
+    ends the login.
     """
     settings = state.get(SessionState).settings
     stored = replace(record, scope=settings.scope, expires_in=settings.expires_in)
@@ -250,9 +251,6 @@ def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -
         yield from renewal.renew(state, stored, "login")
     except FullLoginRequiredError:
         renewable = False
-    except BaseException:
-        end_login(state)
-        raise
     if renewable:
         _log_in(state)
         return
