@@ -19,6 +19,7 @@ from greenrobin_stocks import (
     EarningsCall,
     EarningsEps,
     EarningsReport,
+    IncompleteResponseError,
     NewsArticle,
     OptionEvent,
     Rating,
@@ -41,6 +42,7 @@ from tests.market_data.company.fixtures import (
     Request,
     answer_instrument,
     event,
+    instrument_page,
     load,
     lookup_request,
     news_url,
@@ -373,6 +375,25 @@ def test_an_unknown_symbol_raises_after_the_lookup_alone(
     assert sent(http) == [lookup_request("ZZZZ")]
 
 
+def instrument_page_without_an_id(symbol: str) -> dict[str, Any]:
+    answer = instrument_page(symbol)
+    del answer["results"][0]["id"]
+    return answer
+
+
+@pytest.mark.parametrize("method", BY_ID)
+def test_an_instrument_without_an_id_raises_naming_the_symbol(
+    client: Client, http: HttpMock, method: str
+):
+    answer_instrument(http, "AAPL", json=instrument_page_without_an_id("AAPL"))
+
+    with pytest.raises(IncompleteResponseError) as raised:
+        call(client, method, "AAPL")
+
+    assert (raised.value.field, raised.value.subject) == ("id", "AAPL")
+    assert sent(http) == [lookup_request("AAPL")]
+
+
 def empty_answer(http: HttpMock, method: str, symbol: str) -> Request:
     if method == "get_earnings":
         answer_earnings(http, symbol, json={"results": []})
@@ -401,6 +422,17 @@ def test_an_empty_answer_for_a_known_stock_is_empty_after_one_lookup(
 ):
     read = empty_answer(http, method, "AAPL")
     answer_instrument(http, "AAPL")
+
+    assert call(client, method, "AAPL") == []
+    assert sent(http) == [read, lookup_request("AAPL")]
+
+
+@pytest.mark.parametrize("method", ["get_earnings", "get_news"])
+def test_the_empty_answers_lookup_needs_no_instrument_id(
+    client: Client, http: HttpMock, method: str
+):
+    read = empty_answer(http, method, "AAPL")
+    answer_instrument(http, "AAPL", json=instrument_page_without_an_id("AAPL"))
 
     assert call(client, method, "AAPL") == []
     assert sent(http) == [read, lookup_request("AAPL")]

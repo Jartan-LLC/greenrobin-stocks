@@ -22,7 +22,11 @@ from greenrobin_stocks._market_data._company.urls import (
     ratings_url,
     splits_url,
 )
-from greenrobin_stocks._market_data._lookups import instrument_id_for_symbol, normalize_symbol
+from greenrobin_stocks._market_data._lookups import (
+    instrument_for_symbol,
+    instrument_id_for_symbol,
+    normalize_symbol,
+)
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import paginate, request
 
@@ -57,7 +61,7 @@ def earnings(state: ClientState, symbol: str) -> Routine[list[Earnings]]:
     items = yield from paginate(state, EARNINGS, params={"symbol": sent})
     records = [build(Earnings, item) for item in items]
     if not records:
-        yield from instrument_id_for_symbol(state, sent)
+        yield from instrument_for_symbol(state, sent)
     return records
 
 
@@ -67,5 +71,5 @@ def news(state: ClientState, symbol: str) -> Routine[list[NewsArticle]]:
     items = yield from paginate(state, news_url(sent))
     records = [build(NewsArticle, item) for item in items]
     if not records:
-        yield from instrument_id_for_symbol(state, sent)
+        yield from instrument_for_symbol(state, sent)
     return records

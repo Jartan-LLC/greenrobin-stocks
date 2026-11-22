@@ -163,6 +163,18 @@ def test_an_entry_without_bars_inactive_on_quotes_is_unknown(client: Client, htt
     assert len(http.calls) == 2
 
 
+def test_the_lookup_of_an_entry_without_bars_needs_no_instrument(client: Client, http: HttpMock):
+    answer_historicals(http, "AAPL", json=results(series(historicals=[])))
+    known = quote("AAPL")
+    del known["instrument_id"], known["instrument"]
+    answer_quotes(http, "AAPL", json=results(known))
+
+    [entry] = client.get_stock_historicals("AAPL")
+
+    assert isinstance(entry, StockHistoricalSeries)
+    assert entry.historicals == []
+
+
 # The input and answer-length rules of get_fundamentals
 
 

@@ -14,8 +14,8 @@ from greenrobin_stocks._market_data._company.models import StockHistoricalSeries
 from greenrobin_stocks._market_data._company.urls import HISTORICALS
 from greenrobin_stocks._market_data._lookups import (
     UnknownSymbol,
-    instrument_refs_for_symbols,
     normalize_symbols,
+    quotes_for_symbols,
     read_by_symbols,
 )
 from greenrobin_stocks._models.base import build
@@ -79,8 +79,8 @@ def stock_historicals(
     ]
     if not bare:
         return entries
-    refs = yield from instrument_refs_for_symbols(state, bare)
-    unknown = {ref.symbol for ref in refs if isinstance(ref, UnknownSymbol)}
+    quotes = yield from quotes_for_symbols(state, bare)
+    unknown = {marker.symbol for marker in quotes if isinstance(marker, UnknownSymbol)}
     return [
         UnknownSymbol(symbol) if symbol in unknown else entry
         for symbol, entry in zip(symbols, entries, strict=True)

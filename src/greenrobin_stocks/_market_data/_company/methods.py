@@ -97,6 +97,7 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
+            IncompleteResponseError: The instrument has no id.
             RequestFailedError: A request failed.
         """
         return self._run(ratings(self._state, symbol))
@@ -116,6 +117,7 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
+            IncompleteResponseError: The instrument has no id.
             RequestFailedError: A request failed; no partial list is returned.
         """
         return self._run(events(self._state, symbol))
@@ -176,6 +178,7 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
+            IncompleteResponseError: The instrument has no id.
             RequestFailedError: A request failed; no partial list is returned.
         """
         return self._run(splits(self._state, symbol))
@@ -252,6 +255,7 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
+            IncompleteResponseError: The instrument has no id.
             RequestFailedError: A request failed.
         """
         return await self._run(ratings(self._state, symbol))
@@ -269,6 +273,7 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
+            IncompleteResponseError: The instrument has no id.
             RequestFailedError: A request failed; no partial list is returned.
         """
         return await self._run(events(self._state, symbol))
@@ -321,6 +326,7 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty after trimming; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
+            IncompleteResponseError: The instrument has no id.
             RequestFailedError: A request failed; no partial list is returned.
         """
         return await self._run(splits(self._state, symbol))
