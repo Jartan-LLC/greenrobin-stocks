@@ -16,8 +16,8 @@ Each rule's **Mark** says how it is enforced:
 - `Checked — constrains <part>`: the project's signature checker
   (`assert_follows_convention` in `tests/convention.py`) judges a method against the rule from
   its signature alone, as `inspect.signature` reports it without `self`, and a method that
-  breaks it fails the test suite. The part is what the rule reads: the method name, a
-  parameter's name, kind, default or annotation, or the return annotation.
+  breaks it fails the test suite. The part is what a method changes to follow the rule: the
+  method name, a parameter's name, kind, default or annotation, or the return annotation.
 - `Review`: a reviewer applies the rule when the change is reviewed.
 
 Every rule gives the same verdict for a `Client` method and the `AsyncClient` method of the same
