@@ -249,9 +249,9 @@ class SyncMethods(SyncCore):
         """Read the positions of the login's futures account.
 
         It reads the futures account, then every page of its positions. No position field is
-        modelled, quantity included, so no position is left out: read each through
-        ``.raw``. A read of open positions alone can come once a live answer shows which
-        field holds a position's size. Every call reads them again.
+        modelled, quantity included: read each through ``.raw``. No position is left out: no
+        recorded answer shows which field holds a position's size, so no read of open
+        positions alone is offered. Every call reads them again.
 
         Returns:
             Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
@@ -536,9 +536,9 @@ class AsyncMethods(AsyncCore):
         """Read the positions of the login's futures account.
 
         It reads the futures account, then every page of its positions. No position field is
-        modelled, quantity included, so no position is left out: read each through
-        ``.raw``. A read of open positions alone can come once a live answer shows which
-        field holds a position's size. Every call reads them again.
+        modelled, quantity included: read each through ``.raw``. No position is left out: no
+        recorded answer shows which field holds a position's size, so no read of open
+        positions alone is offered. Every call reads them again.
 
         Returns:
             Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with

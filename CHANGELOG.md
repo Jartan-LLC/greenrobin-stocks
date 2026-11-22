@@ -134,15 +134,18 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
     read several quotes in one request, a contract with no quote reported as an
     `UnknownContract`. A futures or event contract that doesn't exist raises
     `UnknownContractError`.
-  - Account reads: `load_futures_profile()` returns the login's `FuturesAccount`,
+  - Futures account reads: `load_futures_profile()` returns the login's `FuturesAccount`,
     `get_all_futures_positions()` a `FuturesPosition` per position, `get_all_futures_orders()`
     every `FuturesOrder`, with its `FuturesOrderLeg` legs, `FuturesAmount` fees and
-    `FuturesRealizedPnl`, and `get_futures_pnl()` a `FuturesPnl`; read positions and P&L
-    through `.raw`: none of their fields is modelled yet. `load_event_contract_profile()`,
+    `FuturesRealizedPnl`, and `get_futures_pnl()` a `FuturesPnl`. `FuturesPosition` and
+    `FuturesPnl` model no field: read them through `.raw`.
+  - Event-contract account reads: `load_event_contract_profile()`,
     `get_all_event_contract_positions()` and `get_all_event_contract_orders()` return the
     login's `EventContractAccount`, an `EventContractPosition` per position, and every
-    `EventContractOrder` with its `EventContractOrderLeg` legs. With no account for the
-    product, the profile and P&L reads return `None` and the positions and orders `[]`.
+    `EventContractOrder` with its `EventContractOrderLeg` legs. `EventContractPosition` models
+    only `contractId`; its other fields, quantity included, stay in `.raw`.
+  - With no account for the product, the profile and P&L reads return `None`, and the
+    positions and orders reads `[]`.
   - The cancel: `cancel_futures_order(order_id)` cancels one order of the login's futures
     account and returns the `FuturesOrder` Robinhood sends back, or `None` for an empty
     answer; its POST is sent once more after a 401 and never again otherwise. With no futures

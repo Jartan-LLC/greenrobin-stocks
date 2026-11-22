@@ -115,8 +115,8 @@ class SyncMethods(SyncCore):
         """Read the positions of the login's event-contract account.
 
         It reads the event-contract account, then its positions. No quantity field is
-        modelled, so no position is left out. A read of open positions alone can come once
-        a live answer shows which field holds a position's size. Every call reads them
+        modelled, and no position is left out: no recorded answer shows which field holds a
+        position's size, so no read of open positions alone is offered. Every call reads them
         again.
 
         Returns:
@@ -253,8 +253,8 @@ class AsyncMethods(AsyncCore):
         """Read the positions of the login's event-contract account.
 
         It reads the event-contract account, then its positions. No quantity field is
-        modelled, so no position is left out. A read of open positions alone can come once
-        a live answer shows which field holds a position's size. Every call reads them
+        modelled, and no position is left out: no recorded answer shows which field holds a
+        position's size, so no read of open positions alone is offered. Every call reads them
         again.
 
         Returns:
