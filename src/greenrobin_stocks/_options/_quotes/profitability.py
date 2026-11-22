@@ -17,14 +17,13 @@ from greenrobin_stocks._options._lookups import check_filters
 from greenrobin_stocks._options._quotes.finders import find_quoted
 from greenrobin_stocks._options._quotes.models import OptionQuote, QuotedOption
 
-_KEYWORDS = (
-    "expiration_date",
-    "strike_price",
-    "option_type",
-    "type_profit",
-    "profit_floor",
-    "profit_ceiling",
-)
+# Each profit keyword and its default.
+_PROFIT_DEFAULTS: dict[str, object] = {
+    "type_profit": "chance_of_profit_short",
+    "profit_floor": 0,
+    "profit_ceiling": 1,
+}
+_KEYWORDS = ("expiration_date", "strike_price", "option_type", *_PROFIT_DEFAULTS)
 # Each ``type_profit`` value and the quote field it reads.
 _CHANCES: dict[str, Callable[[OptionQuote], Decimal | None]] = {
     "chance_of_profit_short": lambda quote: quote.chance_of_profit_short,
@@ -68,12 +67,13 @@ def check_profitability(options: Mapping[str, object]) -> ProfitRule:
         TypeError: A bound of a type the numeric-input rule refuses, ``float``, ``bool``
             and ``None`` included.
     """
-    field = options.get("type_profit", "chance_of_profit_short")
+    given = {**_PROFIT_DEFAULTS, **options}
+    field = given["type_profit"]
     if not isinstance(field, str) or field not in _CHANCES:
         msg = "type_profit must be 'chance_of_profit_short' or 'chance_of_profit_long'"
         raise ValueError(msg)
-    floor = check_number(options.get("profit_floor", 0), "profit_floor")
-    ceiling = check_number(options.get("profit_ceiling", 1), "profit_ceiling")
+    floor = check_number(given["profit_floor"], "profit_floor")
+    ceiling = check_number(given["profit_ceiling"], "profit_ceiling")
     # An empty range would read as "no option matches" after every request was sent.
     if floor > ceiling:
         msg = f"profit_floor must not be above profit_ceiling, got {floor} and {ceiling}"
