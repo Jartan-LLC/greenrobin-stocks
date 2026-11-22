@@ -15,7 +15,13 @@ import greenrobin_stocks
 from greenrobin_stocks import Client, StockOrder, _stock_orders
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._stock_orders import _placement
-from greenrobin_stocks._stock_orders._placement import bodies, checks, methods, pipeline
+from greenrobin_stocks._stock_orders._placement import (
+    bodies,
+    checks,
+    increments,
+    methods,
+    pipeline,
+)
 from greenrobin_stocks._stock_orders._placement.checks import OrderSpec, quantity_order
 from greenrobin_stocks._stock_orders._placement.pipeline import (
     place_order,
@@ -68,6 +74,7 @@ CONTRACT: dict[str, object] = {
     ),
     **dict.fromkeys(("prepare_order", "send_order"), pipeline),
     "TAX_LOT_ORDER_FORM_VERSION": bodies,
+    **dict.fromkeys(("exact_context", "finite_exponent"), increments),
     **dict.fromkeys(("SyncMethods", "AsyncMethods"), methods),
 }
 

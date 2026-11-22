@@ -55,6 +55,12 @@ from greenrobin_stocks._stock_orders._placement.checks import (
 from greenrobin_stocks._stock_orders._placement.checks import (
     check_symbol as check_symbol,
 )
+from greenrobin_stocks._stock_orders._placement.increments import (
+    exact_context as exact_context,
+)
+from greenrobin_stocks._stock_orders._placement.increments import (
+    finite_exponent as finite_exponent,
+)
 from greenrobin_stocks._stock_orders._placement.methods import (
     AsyncMethods as AsyncMethods,
 )

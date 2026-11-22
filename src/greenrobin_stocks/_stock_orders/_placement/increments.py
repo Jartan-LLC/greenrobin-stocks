@@ -30,12 +30,14 @@ Each argument is a finite ``Decimal``: order code passes values its checks retur
 """
 
 import math
+from collections.abc import Iterable
 from decimal import (
     MAX_EMAX,
     MIN_EMIN,
     ROUND_HALF_EVEN,
     Context,
     Decimal,
+    DecimalException,
     DivisionByZero,
     Inexact,
     InvalidOperation,
@@ -305,30 +307,59 @@ def _shape_down(value: Decimal, below: Decimal, from_one: Decimal) -> Decimal:
         return _ceiling(one, below) - below
 
 
-def _precision(*operands: Decimal) -> int:
-    # The bound of ``_crypto/arithmetic.py``'s ``_precision``, which gives its reason and ceiling.
-    top = max(0, *(operand.adjusted() for operand in operands)) + 1
-    fraction = max(_exponent_places(operand) for operand in operands)
-    return 2 * (top + fraction) + 4
+def exact_context(precision: int, traps: Iterable[type[DecimalException]]) -> Context:
+    """Build a decimal context that reads nothing from the caller's.
 
+    Every field is set, as ``_crypto/arithmetic.py``'s ``_context`` says why; only the
+    precision and the traps vary between the stock-order steps.
 
-def _exponent_places(operand: Decimal) -> int:
-    exponent = operand.as_tuple().exponent
-    if not isinstance(exponent, int):
-        msg = f"value must be finite, not {operand}"
-        raise ValueError(msg)
-    return max(-exponent, 0)
+    Args:
+        precision: The context's precision.
+        traps: The signals that raise.
 
-
-def _context(*operands: Decimal) -> Context:
-    # Every field is set, as ``_crypto/arithmetic.py``'s ``_context`` says why.
+    Returns:
+        A new context with no flags set.
+    """
     return Context(
-        prec=_precision(*operands),
+        prec=precision,
         rounding=ROUND_HALF_EVEN,
         Emin=MIN_EMIN,
         Emax=MAX_EMAX,
         capitals=1,
         clamp=0,
         flags=[],
-        traps=[Inexact, InvalidOperation, DivisionByZero, Overflow],
+        traps=list(traps),
+    )
+
+
+def finite_exponent(value: Decimal, name: str) -> int:
+    """Return a finite value's exponent.
+
+    Args:
+        value: The value.
+        name: What the value is, for the message.
+
+    Returns:
+        The exponent of ``value`` as written.
+
+    Raises:
+        ValueError: ``value`` isn't finite.
+    """
+    exponent = value.as_tuple().exponent
+    if not isinstance(exponent, int):
+        msg = f"{name} must be finite, not {value}"
+        raise ValueError(msg)
+    return exponent
+
+
+def _precision(*operands: Decimal) -> int:
+    # The bound of ``_crypto/arithmetic.py``'s ``_precision``, which gives its reason and ceiling.
+    top = max(0, *(operand.adjusted() for operand in operands)) + 1
+    fraction = max(max(-finite_exponent(operand, "value"), 0) for operand in operands)
+    return 2 * (top + fraction) + 4
+
+
+def _context(*operands: Decimal) -> Context:
+    return exact_context(
+        _precision(*operands), [Inexact, InvalidOperation, DivisionByZero, Overflow]
     )

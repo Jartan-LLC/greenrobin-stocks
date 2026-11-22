@@ -23,17 +23,7 @@ no message shows an ``open_lot_id`` value. The order's quantity is the lots' exa
 import functools
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from decimal import (
-    MAX_EMAX,
-    MIN_EMIN,
-    ROUND_HALF_EVEN,
-    Context,
-    Decimal,
-    Inexact,
-    InvalidOperation,
-    Overflow,
-    Rounded,
-)
+from decimal import Decimal, Inexact, InvalidOperation, Overflow, Rounded
 from typing import Final, cast
 
 from greenrobin_stocks._models.numeric_input import plain_decimal
@@ -52,6 +42,8 @@ from greenrobin_stocks._stock_orders._placement import (
     check_quantity,
     check_session,
     check_symbol,
+    exact_context,
+    finite_exponent,
 )
 
 LOT_KEYS: Final = ("open_lot_id", "quantity")
@@ -171,28 +163,10 @@ def exact_total(quantities: Sequence[Decimal]) -> Decimal:
         Their exact sum.
     """
     largest = max(quantity.adjusted() for quantity in quantities)
-    smallest = min(_exponent(quantity) for quantity in quantities)
+    smallest = min(finite_exponent(quantity, "a quantity") for quantity in quantities)
     precision = (largest - smallest + 1) + len(str(len(quantities)))
-    # Every field is set, as ``_crypto/arithmetic.py``'s ``_context`` says why.
-    context = Context(
-        prec=precision,
-        rounding=ROUND_HALF_EVEN,
-        Emin=MIN_EMIN,
-        Emax=MAX_EMAX,
-        capitals=1,
-        clamp=0,
-        flags=[],
-        traps=[Inexact, Rounded, InvalidOperation, Overflow],
-    )
+    context = exact_context(precision, [Inexact, Rounded, InvalidOperation, Overflow])
     return functools.reduce(context.add, quantities)
-
-
-def _exponent(quantity: Decimal) -> int:
-    exponent = quantity.as_tuple().exponent
-    if not isinstance(exponent, int):
-        msg = f"a quantity must be finite, not {quantity}"
-        raise ValueError(msg)
-    return exponent
 
 
 def tax_lot_sale(
