@@ -93,8 +93,8 @@ def private_index_lines(name: str, lines: Lines) -> list[str]:
     return [f"{name}:{number}: {line}" for number, line in lines if _PRIVATE_INDEX.search(line)]
 
 
-def publish_path() -> list[tuple[str, Lines]]:
-    """Return each part of the publish path, by name, with its numbered lines."""
+def publish_path() -> list[str]:
+    """Return the parts of the publish path, by path from the repository root."""
     workflows = ROOT / ".github" / "workflows"
     ci = sorted(
         path
@@ -102,10 +102,20 @@ def publish_path() -> list[tuple[str, Lines]]:
         if path.is_file() and "__pycache__" not in path.parts
     )
     parts = [workflows / "publish-pypi.yml", workflows / "release.yml", *ci]
-    named = [(str(path.relative_to(ROOT)), numbered(path)) for path in parts]
-    named.append(("RELEASING.md", before_one_time(numbered(RELEASING))))
-    named.append(("docs/scaffold.md", section(numbered(SCAFFOLD), "## Publishing")))
-    return named
+    return [*(str(path.relative_to(ROOT)) for path in parts), "RELEASING.md", "docs/scaffold.md"]
+
+
+def part_lines(name: str) -> Lines:
+    """Return a publish path part's numbered lines; of a document, only its publish path section.
+
+    Read inside the tests rather than at collection, so a renamed heading fails the
+    tests that read it, not the whole module.
+    """
+    if name == "RELEASING.md":
+        return before_one_time(numbered(RELEASING))
+    if name == "docs/scaffold.md":
+        return section(numbered(SCAFFOLD), "## Publishing")
+    return numbered(ROOT / name)
 
 
 def test_the_per_release_sections_keep_their_outline() -> None:
@@ -130,17 +140,19 @@ PUBLISH_PATH = publish_path()
 
 
 def test_the_publish_path_covers_both_workflows_ci_and_both_documents() -> None:
-    names = [name for name, _ in PUBLISH_PATH]
-    assert names[:2] == [".github/workflows/publish-pypi.yml", ".github/workflows/release.yml"]
-    assert "ci/requirements.txt" in names
-    assert "ci/declared_version.py" in names
-    assert names[-2:] == ["RELEASING.md", "docs/scaffold.md"]
-    assert all(lines for _, lines in PUBLISH_PATH)
+    assert PUBLISH_PATH[:2] == [
+        ".github/workflows/publish-pypi.yml",
+        ".github/workflows/release.yml",
+    ]
+    assert "ci/requirements.txt" in PUBLISH_PATH
+    assert "ci/declared_version.py" in PUBLISH_PATH
+    assert PUBLISH_PATH[-2:] == ["RELEASING.md", "docs/scaffold.md"]
+    assert all(part_lines(name) for name in PUBLISH_PATH)
 
 
-@pytest.mark.parametrize(("name", "lines"), PUBLISH_PATH, ids=[name for name, _ in PUBLISH_PATH])
-def test_the_publish_path_names_no_private_index(name: str, lines: Lines) -> None:
-    assert private_index_lines(name, lines) == []
+@pytest.mark.parametrize("name", PUBLISH_PATH)
+def test_the_publish_path_names_no_private_index(name: str) -> None:
+    assert private_index_lines(name, part_lines(name)) == []
 
 
 def test_the_search_stops_at_the_one_time_section() -> None:
