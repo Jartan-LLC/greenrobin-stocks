@@ -107,7 +107,7 @@ def _validated_max_retries(max_retries: object) -> int:
     return max_retries
 
 
-def construct(state: ClientState, timeout: float, *, max_retries: int) -> None:
+def construct(state: ClientState, *, timeout: float, max_retries: int) -> None:
     """Check the settings and register a new client's request settings; called once per client.
 
     ``timeout`` is checked first, and nothing is registered unless both pass.
