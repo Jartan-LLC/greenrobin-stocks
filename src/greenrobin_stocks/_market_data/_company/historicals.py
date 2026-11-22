@@ -64,6 +64,8 @@ def stock_historicals(
         state,
         HISTORICALS,
         symbols,
+        # No limit on this endpoint's symbols has been measured, so all go in one request.
+        batch=None,
         key=record_symbol,
         build=_build_series,
         params={"interval": interval, "span": span, "bounds": bounds},

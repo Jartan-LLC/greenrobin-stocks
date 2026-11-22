@@ -262,6 +262,64 @@ def test_a_bad_symbol_is_refused_before_any_request(
     assert http.calls == []
 
 
+# Many symbols: one request per batch of 500
+
+
+def tickers(count: int) -> list[str]:
+    """``count`` synthetic tickers, ``S0000`` upward."""
+    return [f"S{n:04}" for n in range(count)]
+
+
+def quoted(symbols: list[str]) -> dict[str, Any]:
+    """A quotes answer for ``symbols``, in reverse order, so only the symbols match them."""
+    return quotes(*(quote(symbol=symbol) for symbol in reversed(symbols)))
+
+
+@pytest.mark.parametrize(("count", "sizes"), [(500, [500]), (501, [500, 1])], ids=["500", "501"])
+def test_quotes_go_in_requests_of_at_most_500_symbols(
+    client: Client, http: HttpMock, count: int, sizes: list[int]
+):
+    asked = tickers(count)
+    answer_quotes(http, ",".join(asked[:500]), json=quoted(asked[:500]))
+    answer_quotes(http, ",".join(asked[500:]), json=quoted(asked[500:]))
+
+    entries = client.get_quotes(asked)
+
+    assert [entry.symbol for entry in entries if isinstance(entry, StockQuote)] == asked
+    assert [len(params["symbols"].split(",")) for _, _, params in sent(http)] == sizes
+
+
+def test_batches_are_joined_in_the_order_asked_with_an_unknown_of_the_second_in_place(
+    client: Client, http: HttpMock
+):
+    asked = tickers(502)
+    answer_quotes(http, ",".join(asked[:500]), json=quoted(asked[:500]))
+    answer_quotes(http, ",".join(asked[500:]), json=quotes(quote(symbol=asked[501]), None))
+
+    entries = client.get_quotes(asked)
+
+    assert [entry.symbol for entry in entries] == asked
+    assert entries[500] == UnknownSymbol(asked[500])
+    assert isinstance(entries[501], StockQuote)
+    assert sent(http) == [
+        quotes_request(",".join(asked[:500])),
+        quotes_request(",".join(asked[500:])),
+    ]
+
+
+@pytest.mark.parametrize("method", ["get_quotes", "get_latest_price"])
+def test_a_failed_second_batch_fails_the_whole_call(client: Client, http: HttpMock, method: str):
+    asked = tickers(501)
+    answer_quotes(http, ",".join(asked[:500]), json=quoted(asked[:500]))
+    answer_quotes(http, asked[500], status=500, json={})
+
+    with pytest.raises(RequestRefusedError) as raised:
+        call(client, method, asked)
+
+    assert raised.value.status == 500
+    assert len(http.calls) == 2
+
+
 # Results that don't match the symbols one to one
 
 

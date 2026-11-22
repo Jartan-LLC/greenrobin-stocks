@@ -1,6 +1,7 @@
 """Batched assembly: a list answer matched to the values sent, one entry per value.
 
-Also the batched symbol read, one ``?symbols=`` request whose answer is assembled so.
+Also the batched symbol read: ``?symbols=`` requests of at most the size each caller gives,
+each answer assembled so.
 """
 
 from collections.abc import Callable, Mapping
@@ -74,42 +75,74 @@ def assemble(  # noqa: PLR0913 -- what to match, how to key, build and mark it, 
     return [build(matched[value]) if value in matched else missing(value) for value in sent]
 
 
-def read_by_symbols(  # noqa: PLR0913 -- the batched read, assemble's callbacks and field, params
+def read_by_symbols(  # noqa: PLR0913 -- the read, its batch, assemble's callbacks and field, params
     state: ClientState,
     url: str,
     symbols: list[str],
     *,
+    batch: int | None,
     key: Callable[[Mapping[str, Any]], str | None],
     build: Callable[[Mapping[str, Any]], _T],
     field: str = "symbol",
     params: Mapping[str, str] = _NO_PARAMS,
 ) -> Routine[list[_T | UnknownSymbol]]:
-    """Read several symbols with one ``GET <url>?symbols=``, each answered in place.
+    """Read several symbols with ``GET <url>?symbols=``, at most ``batch`` per request.
 
-    Robinhood answers a ``results`` list with a ``null`` item for a symbol it has no record
-    of, or, when every symbol sent is inactive, a 400 whose body is exactly
-    ``{"inactive_instruments": [...]}``; both are read as ``UnknownSymbol`` entries.
+    The batches go out one after another, in the order of ``symbols``, and none follows a
+    batch that fails. Each answer is matched to its own batch's symbols by ``key``, never by
+    position. Robinhood answers a ``results`` list with a ``null`` item for a symbol it has
+    no record of, or, when every symbol of a request is inactive, a 400 whose body is
+    exactly ``{"inactive_instruments": [...]}``; both are read as ``UnknownSymbol`` entries.
 
     Args:
         state: The client's state.
         url: The batched endpoint.
         symbols: The distinct symbols to send, normalized.
+        batch: The most symbols one request carries; ``None`` sends them all in one.
         key: Maps a result item to the symbol it answers, or ``None`` when it names none.
         build: Turns a matched item into its record.
         field: The item field ``key`` reads, named when an item doesn't match.
-        params: Query entries sent beside ``symbols``.
+        params: Query entries sent beside ``symbols``, with every batch.
 
     Returns:
         One entry per symbol, in order: its record, or ``UnknownSymbol``. ``[]`` with no
         request for no symbols.
 
     Raises:
-        UnexpectedResponseError: The answer isn't an object, or its ``results`` don't match
-            the symbols one to one; its ``body`` is the answer and its ``status`` ``None``.
-        RequestFailedError: Any other request failure, a 400 with another body included.
+        UnexpectedResponseError: An answer isn't an object, or its ``results`` don't match
+            its batch's symbols one to one; its ``body`` is that answer and its ``status``
+            ``None``.
+        RequestFailedError: Any other request failure, a 400 with another body included,
+            for the whole call.
     """
     if not symbols:
         return []
+    size = len(symbols) if batch is None else batch
+    entries: list[_T | UnknownSymbol] = []
+    for start in range(0, len(symbols), size):
+        found = yield from _read_batch(
+            state,
+            url,
+            symbols[start : start + size],
+            key=key,
+            build=build,
+            field=field,
+            params=params,
+        )
+        entries.extend(found)
+    return entries
+
+
+def _read_batch(  # noqa: PLR0913 -- read_by_symbols' arguments, for one batch
+    state: ClientState,
+    url: str,
+    symbols: list[str],
+    *,
+    key: Callable[[Mapping[str, Any]], str | None],
+    build: Callable[[Mapping[str, Any]], _T],
+    field: str,
+    params: Mapping[str, str],
+) -> Routine[list[_T | UnknownSymbol]]:
     try:
         answer = yield from request(
             state, "GET", url, params={"symbols": ",".join(symbols), **params}

@@ -31,6 +31,10 @@ from greenrobin_stocks._request import IncompleteResponseError, request
 # a method annotation that names it resolves at run time.
 PriceType: TypeAlias = Literal["ask_price", "bid_price"]
 PRICE_TYPES: tuple[str, ...] = get_args(PriceType)
+# The most symbols one quotes request carries. Robinhood limits the URL's length here:
+# measured 2026-11-22, 1187 symbols accepted (a URL of 8.2 KB), 1218 refused (414).
+# Symbols vary in length, so the batch stays well under that.
+QUOTES_BATCH = 500
 
 
 def _check_price_type(price_type: object) -> PriceType | None:
@@ -151,7 +155,7 @@ def select_price(
 def instrument_refs_for_symbols(
     state: ClientState, input_symbols: object
 ) -> Routine[list[InstrumentRef | UnknownSymbol]]:
-    """Read several symbols' instrument ids and URLs from one quotes request.
+    """Read several symbols' instrument ids and URLs, one quotes request per ``QUOTES_BATCH``.
 
     Args:
         state: The client's state.
@@ -166,19 +170,21 @@ def instrument_refs_for_symbols(
         ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
         IncompleteResponseError: A quote has no ``instrument_id`` or ``instrument``, naming
             its symbol.
-        UnexpectedResponseError: The answer doesn't match the symbols one to one.
-        RequestFailedError: Any other request failure.
+        UnexpectedResponseError: An answer doesn't match its symbols one to one.
+        RequestFailedError: Any other request failure, for the whole call.
     """
     symbols = normalize_symbols(input_symbols)
     return (
-        yield from read_by_symbols(state, QUOTES, symbols, key=record_symbol, build=_instrument_ref)
+        yield from read_by_symbols(
+            state, QUOTES, symbols, batch=QUOTES_BATCH, key=record_symbol, build=_instrument_ref
+        )
     )
 
 
 def quotes_for_symbols(
     state: ClientState, input_symbols: object
 ) -> Routine[list[StockQuote | UnknownSymbol]]:
-    """Read several symbols' quotes with one request: ``get_quotes``'s routine.
+    """Read several symbols' quotes, one request per ``QUOTES_BATCH``: ``get_quotes``'s routine.
 
     Args:
         state: The client's state.
@@ -191,12 +197,15 @@ def quotes_for_symbols(
     Raises:
         TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
         ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
-        UnexpectedResponseError: The answer doesn't match the symbols one to one.
-        RequestFailedError: Any other request failure, a 400 with another body included.
+        UnexpectedResponseError: An answer doesn't match its symbols one to one.
+        RequestFailedError: Any other request failure, a 400 with another body included, for
+            the whole call.
     """
     symbols = normalize_symbols(input_symbols)
     return (
-        yield from read_by_symbols(state, QUOTES, symbols, key=record_symbol, build=_build_quote)
+        yield from read_by_symbols(
+            state, QUOTES, symbols, batch=QUOTES_BATCH, key=record_symbol, build=_build_quote
+        )
     )
 
 
@@ -219,7 +228,7 @@ def quote_for_symbol(state: ClientState, symbol: str) -> Routine[StockQuote]:
     """
     sent = normalize_symbol(symbol)
     [entry] = yield from read_by_symbols(
-        state, QUOTES, [sent], key=record_symbol, build=_build_quote
+        state, QUOTES, [sent], batch=QUOTES_BATCH, key=record_symbol, build=_build_quote
     )
     if isinstance(entry, UnknownSymbol):
         raise UnknownSymbolError(sent)
@@ -275,7 +284,7 @@ def latest_prices(
     price_type: PriceType | None,
     include_extended_hours: bool,
 ) -> Routine[list[Decimal | UnknownSymbol | NoPrice]]:
-    """``get_latest_price``: one quotes request; unknowns and missing prices marked."""
+    """``get_latest_price``: quotes in batches of ``QUOTES_BATCH``; unknowns and gaps marked."""
     asked = _check_price_type(price_type)
     quotes = yield from quotes_for_symbols(state, input_symbols)
     return [

@@ -70,7 +70,9 @@ def entries_of(found: list[StockQuote | UnknownSymbol]) -> list[object]:
 # read_by_symbols
 
 
-def test_read_by_symbols_sends_one_request_and_matches_by_its_key(client: Client, http: HttpMock):
+def test_read_by_symbols_without_a_batch_sends_one_request_matched_by_its_key(
+    client: Client, http: HttpMock
+):
     http.get(
         SAMPLE_URL,
         query={"symbols": "AAPL,ZZZZ,MSFT"},
@@ -84,6 +86,7 @@ def test_read_by_symbols_sends_one_request_and_matches_by_its_key(client: Client
             client._state,
             SAMPLE_URL,
             ["AAPL", "ZZZZ", "MSFT"],
+            batch=None,
             key=ticker,
             build=amount,
             field="ticker",
@@ -107,7 +110,13 @@ def test_read_by_symbols_names_its_field_for_an_item_that_doesnt_match(
     ) as raised:
         client._run(
             read_by_symbols(
-                client._state, SAMPLE_URL, ["AAPL"], key=ticker, build=amount, field="ticker"
+                client._state,
+                SAMPLE_URL,
+                ["AAPL"],
+                batch=None,
+                key=ticker,
+                build=amount,
+                field="ticker",
             )
         )
 
@@ -122,6 +131,7 @@ def test_read_by_symbols_carries_its_params_beside_the_symbols(client: Client, h
             client._state,
             SAMPLE_URL,
             ["AAPL"],
+            batch=None,
             key=ticker,
             build=amount,
             params={"interval": "day", "span": "year"},
@@ -136,7 +146,9 @@ def test_read_by_symbols_carries_its_params_beside_the_symbols(client: Client, h
 def test_read_by_symbols_without_params_sends_only_the_symbols(client: Client, http: HttpMock):
     http.get(SAMPLE_URL, json={"results": [{"ticker": "AAPL", "amount": "1"}]})
 
-    client._run(read_by_symbols(client._state, SAMPLE_URL, ["AAPL"], key=ticker, build=amount))
+    client._run(
+        read_by_symbols(client._state, SAMPLE_URL, ["AAPL"], batch=None, key=ticker, build=amount)
+    )
 
     assert sent(http) == [("GET", SAMPLE_URL, {"symbols": "AAPL"})]
 
@@ -147,7 +159,9 @@ def test_read_by_symbols_reads_the_inactive_400_as_every_symbol_unknown(
     http.get(SAMPLE_URL, status=400, json=INACTIVE)
 
     found = client._run(
-        read_by_symbols(client._state, SAMPLE_URL, ["AAPL", "MSFT"], key=ticker, build=amount)
+        read_by_symbols(
+            client._state, SAMPLE_URL, ["AAPL", "MSFT"], batch=None, key=ticker, build=amount
+        )
     )
 
     assert found == [UnknownSymbol("AAPL"), UnknownSymbol("MSFT")]
@@ -165,7 +179,11 @@ def test_read_by_symbols_lets_any_other_failure_through_unchanged(
     http.get(SAMPLE_URL, status=status, json=body)
 
     with pytest.raises(RequestRefusedError) as raised:
-        client._run(read_by_symbols(client._state, SAMPLE_URL, ["AAPL"], key=ticker, build=amount))
+        client._run(
+            read_by_symbols(
+                client._state, SAMPLE_URL, ["AAPL"], batch=None, key=ticker, build=amount
+            )
+        )
 
     assert type(raised.value) is RequestRefusedError
     assert (raised.value.status, raised.value.body) == (status, body)
@@ -179,16 +197,139 @@ def test_read_by_symbols_refuses_an_answer_that_isnt_an_object(
     http.get(SAMPLE_URL, json=answer)
 
     with pytest.raises(UnexpectedResponseError, match=r": no results list$") as raised:
-        client._run(read_by_symbols(client._state, SAMPLE_URL, ["AAPL"], key=ticker, build=amount))
+        client._run(
+            read_by_symbols(
+                client._state, SAMPLE_URL, ["AAPL"], batch=None, key=ticker, build=amount
+            )
+        )
 
     assert (raised.value.status, raised.value.body) == (None, answer)
 
 
 def test_read_by_symbols_sends_nothing_for_no_symbols(client: Client, http: HttpMock):
     assert (
-        client._run(read_by_symbols(client._state, SAMPLE_URL, [], key=ticker, build=amount)) == []
+        client._run(
+            read_by_symbols(client._state, SAMPLE_URL, [], batch=None, key=ticker, build=amount)
+        )
+        == []
     )
     assert http.calls == []
+
+
+# read_by_symbols in batches
+
+
+def item(symbol: str, value: int) -> dict[str, str]:
+    return {"ticker": symbol, "amount": str(value)}
+
+
+def test_read_by_symbols_sends_its_batches_in_order_and_joins_them_in_the_order_asked(
+    client: Client, http: HttpMock
+):
+    http.get(
+        SAMPLE_URL,
+        query={"symbols": "AAPL,ZZZZ", "span": "day"},
+        json={"results": [item("ZZZZ", 2), item("AAPL", 1)]},
+    )
+    http.get(
+        SAMPLE_URL,
+        query={"symbols": "MSFT,TSLA", "span": "day"},
+        json={"results": [None, item("MSFT", 3)]},
+    )
+    http.get(
+        SAMPLE_URL, query={"symbols": "QQQQ", "span": "day"}, json={"results": [item("QQQQ", 5)]}
+    )
+
+    found = client._run(
+        read_by_symbols(
+            client._state,
+            SAMPLE_URL,
+            ["AAPL", "ZZZZ", "MSFT", "TSLA", "QQQQ"],
+            batch=2,
+            key=ticker,
+            build=amount,
+            params={"span": "day"},
+        )
+    )
+
+    assert found == [Decimal(1), Decimal(2), Decimal(3), UnknownSymbol("TSLA"), Decimal(5)]
+    assert sent(http) == [
+        ("GET", SAMPLE_URL, {"symbols": "AAPL,ZZZZ", "span": "day"}),
+        ("GET", SAMPLE_URL, {"symbols": "MSFT,TSLA", "span": "day"}),
+        ("GET", SAMPLE_URL, {"symbols": "QQQQ", "span": "day"}),
+    ]
+
+
+def test_read_by_symbols_sends_no_batch_after_a_failed_one(client: Client, http: HttpMock):
+    http.get(
+        SAMPLE_URL,
+        query={"symbols": "AAPL,MSFT"},
+        json={"results": [item("AAPL", 1), item("MSFT", 2)]},
+    )
+    http.get(SAMPLE_URL, query={"symbols": "TSLA,QQQQ"}, status=500, json={})
+    http.get(SAMPLE_URL, query={"symbols": "ZZZZ"}, json={"results": [item("ZZZZ", 3)]})
+
+    with pytest.raises(RequestRefusedError) as raised:
+        client._run(
+            read_by_symbols(
+                client._state,
+                SAMPLE_URL,
+                ["AAPL", "MSFT", "TSLA", "QQQQ", "ZZZZ"],
+                batch=2,
+                key=ticker,
+                build=amount,
+            )
+        )
+
+    assert raised.value.status == 500
+    assert [params["symbols"] for _, _, params in sent(http)] == ["AAPL,MSFT", "TSLA,QQQQ"]
+
+
+def test_read_by_symbols_refuses_an_item_naming_a_symbol_of_another_batch(
+    client: Client, http: HttpMock
+):
+    second = {"results": [item("AAPL", 1)]}
+    http.get(SAMPLE_URL, query={"symbols": "AAPL"}, json={"results": [item("AAPL", 1)]})
+    http.get(SAMPLE_URL, query={"symbols": "MSFT"}, json=second)
+
+    with pytest.raises(
+        UnexpectedResponseError, match=r": a result's ticker matches no value sent$"
+    ) as raised:
+        client._run(
+            read_by_symbols(
+                client._state,
+                SAMPLE_URL,
+                ["AAPL", "MSFT"],
+                batch=1,
+                key=ticker,
+                build=amount,
+                field="ticker",
+            )
+        )
+
+    assert raised.value.body == second
+
+
+def test_read_by_symbols_reads_the_inactive_400_as_its_own_batch_unknown(
+    client: Client, http: HttpMock
+):
+    first = {"results": [item("MSFT", 2), item("AAPL", 1)]}
+    http.get(SAMPLE_URL, query={"symbols": "AAPL,MSFT"}, json=first)
+    http.get(SAMPLE_URL, query={"symbols": "TSLA,QQQQ"}, status=400, json=INACTIVE)
+
+    found = client._run(
+        read_by_symbols(
+            client._state,
+            SAMPLE_URL,
+            ["AAPL", "MSFT", "TSLA", "QQQQ"],
+            batch=2,
+            key=ticker,
+            build=amount,
+        )
+    )
+
+    assert found == [Decimal(1), Decimal(2), UnknownSymbol("TSLA"), UnknownSymbol("QQQQ")]
+    assert len(http.calls) == 2
 
 
 # instrument_refs_for_symbols

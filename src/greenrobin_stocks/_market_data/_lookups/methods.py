@@ -148,9 +148,10 @@ class SyncMethods(SyncCore):
         return self._run(search_instruments(self._state, query))
 
     def get_quotes(self, input_symbols: Symbols) -> list[StockQuote | UnknownSymbol]:
-        """Read the quotes of several symbols, with one request.
+        """Read the quotes of several symbols, with one request per 500 symbols.
 
-        Each symbol is trimmed and upper-cased, and sent once. Quotes are matched to the
+        Each symbol is trimmed and upper-cased, and sent once. The requests go out one after
+        another, the number growing by one per batch of 500. Quotes are matched to the
         symbols by their ``symbol``, never by position. Nothing is remembered: every call
         asks Robinhood.
 
@@ -165,9 +166,10 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
-            UnexpectedResponseError: The quotes don't match the symbols one to one.
-            RequestFailedError: The request failed, a 400 other than Robinhood's report of
-                inactive instruments included.
+            UnexpectedResponseError: A request's quotes don't match its symbols one to one.
+            RequestFailedError: A request failed, a 400 other than Robinhood's report of
+                inactive instruments included; no request follows it and no partial list is
+                returned.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(quotes_for_symbols(self._state, input_symbols))
@@ -261,7 +263,7 @@ class SyncMethods(SyncCore):
         price_type: PriceType | None = None,
         include_extended_hours: bool = True,
     ) -> list[Decimal | UnknownSymbol | NoPrice]:
-        """Read the latest price of several symbols, with one quotes request.
+        """Read the latest price of several symbols, with one quotes request per 500 symbols.
 
         By default each price is a last trade price: ``last_non_reg_trade_price`` when the
         quote's times show it is later than ``last_trade_price`` (or there is no
@@ -285,8 +287,9 @@ class SyncMethods(SyncCore):
             ValueError: ``price_type`` isn't one of the values accepted, or a symbol is
                 empty after trimming or holds a comma; nothing is sent.
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-            UnexpectedResponseError: The quotes don't match the symbols one to one.
-            RequestFailedError: The request failed.
+            UnexpectedResponseError: A request's quotes don't match its symbols one to one.
+            RequestFailedError: A request failed; no request follows it and no partial list
+                is returned.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(

@@ -1,8 +1,8 @@
 """``get_fundamentals`` on both clients: results, failures and repeats.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
-fixtures and synthetic variants of them, and asserts the exact requests sent: one quotes
-request, then one fundamentals request for the symbols quotes knew.
+fixtures and synthetic variants of them, and asserts the exact requests sent: the quotes
+requests, then the fundamentals requests for the symbols quotes knew.
 """
 
 import datetime
@@ -25,7 +25,9 @@ from tests.conftest import HttpMock
 from tests.market_data.company.fixtures import (
     AAPL_ID,
     FUNDAMENTALS,
+    INSTRUMENTS,
     MSFT_ID,
+    QUOTES,
     answer_quotes,
     fundamentals,
     fundamentals_request,
@@ -97,7 +99,7 @@ def test_one_symbol_reads_one_fundamentals_model_with_its_kinds(client: Client, 
     assert sent(http) == [quotes_request("AAPL"), fundamentals_request("AAPL")]
 
 
-# Matched by instrument id, unknowns in place, two requests for any N
+# Matched by instrument id, unknowns in place, two requests up to 100 symbols
 
 
 def test_several_symbols_match_by_instrument_and_mark_an_unknown_in_place(
@@ -124,7 +126,7 @@ def test_several_symbols_match_by_instrument_and_mark_an_unknown_in_place(
     assert no_log_records(caplog)
 
 
-def test_n_known_symbols_cost_two_requests_each_carrying_all_of_them(
+def test_a_few_known_symbols_cost_two_requests_each_carrying_all_of_them(
     client: Client, http: HttpMock
 ):
     answer_quotes(http, "AAPL,MSFT,TSLA", json=results(quote("AAPL"), quote("MSFT"), quote("TSLA")))
@@ -194,6 +196,98 @@ def test_another_400_raises_for_the_whole_call(client: Client, http: HttpMock, o
         client.get_fundamentals("AAPL")
 
     assert raised.value.status == 400
+
+
+# Many known symbols: one fundamentals request per batch of 100
+
+
+def tickers(count: int) -> list[str]:
+    """``count`` synthetic tickers, ``S0000`` upward."""
+    return [f"S{n:04}" for n in range(count)]
+
+
+def instrument_id(symbol: str) -> str:
+    """A synthetic instrument id of its own for each ``tickers`` symbol."""
+    return f"facade08-0000-4000-8000-{int(symbol[1:]):012}"
+
+
+def instrument_url(symbol: str) -> str:
+    return f"{INSTRUMENTS}{instrument_id(symbol)}/"
+
+
+def answer_many(http: HttpMock, asked: list[str], fundamentals_batches: list[list[str]]) -> None:
+    """Answer one quotes request for ``asked``, then one fundamentals request per batch.
+
+    Each answer lists its records in reverse order, so only the instrument matches them.
+    """
+    answer_quotes(
+        http,
+        ",".join(asked),
+        json=results(
+            *(
+                {
+                    **quote(),
+                    "symbol": symbol,
+                    "instrument": instrument_url(symbol),
+                    "instrument_id": instrument_id(symbol),
+                }
+                for symbol in reversed(asked)
+            )
+        ),
+    )
+    for batch in fundamentals_batches:
+        answer_fundamentals(
+            http,
+            ",".join(batch),
+            json=results(*(fundamentals(instrument=instrument_url(s)) for s in reversed(batch))),
+        )
+
+
+@pytest.mark.parametrize(("count", "sizes"), [(100, [100]), (101, [100, 1])], ids=["100", "101"])
+def test_fundamentals_go_in_requests_of_at_most_100_symbols(
+    client: Client, http: HttpMock, count: int, sizes: list[int]
+):
+    asked = tickers(count)
+    answer_many(http, asked, [asked[:100], asked[100:]])
+
+    entries = client.get_fundamentals(asked)
+
+    assert [entry.symbol for entry in entries if isinstance(entry, Fundamentals)] == asked
+    assert [(url, len(params["symbols"].split(","))) for _, url, params in sent(http)] == [
+        (QUOTES, count),
+        *((FUNDAMENTALS, size) for size in sizes),
+    ]
+
+
+def test_fundamentals_batches_are_joined_in_the_order_asked_with_an_unknown_in_place(
+    client: Client, http: HttpMock
+):
+    asked = tickers(102)
+    answer_many(http, asked, [asked[:100]])
+    answer_fundamentals(
+        http,
+        ",".join(asked[100:]),
+        json=results(fundamentals(instrument=instrument_url(asked[101])), None),
+    )
+
+    entries = client.get_fundamentals(asked)
+
+    assert [entry.symbol for entry in entries] == asked
+    assert entries[100] == UnknownSymbol(asked[100])
+    assert isinstance(entries[101], Fundamentals)
+    assert len(http.calls) == 3
+
+
+def test_a_failed_second_fundamentals_batch_fails_the_whole_call(client: Client, http: HttpMock):
+    asked = tickers(101)
+    answer_many(http, asked, [asked[:100]])
+    answer_fundamentals(http, asked[100], status=500, json={})
+
+    with pytest.raises(RequestRefusedError) as raised:
+        client.get_fundamentals(asked)
+
+    assert raised.value.status == 500
+    assert len(http.calls) == 3
 
 
 # Every symbol unknown

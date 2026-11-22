@@ -145,6 +145,70 @@ def test_instruments_for_ids_across_two_pages_matched_by_id(client: Client, http
     ]
 
 
+def many_ids(count: int) -> list[str]:
+    """``count`` synthetic instrument ids."""
+    return [f"facade08-0000-4000-8000-{n:012}" for n in range(count)]
+
+
+def record(instrument_id: str) -> dict[str, Any]:
+    """A synthetic instrument record for ``instrument_id``, whose symbol ends in its number."""
+    return {
+        **aapl(),
+        "id": instrument_id,
+        "url": f"{INSTRUMENTS}{instrument_id}/",
+        "symbol": f"S{int(instrument_id[-12:]):04}",
+    }
+
+
+def requests_sent(http: HttpMock) -> list[dict[str, str]]:
+    return [dict(c.request.url.params) for c in http.calls]
+
+
+@pytest.mark.parametrize(("count", "sizes"), [(75, [75]), (76, [75, 1])], ids=["75", "76"])
+def test_instruments_for_ids_go_in_requests_of_at_most_75_ids(
+    client: Client, http: HttpMock, count: int, sizes: list[int]
+):
+    ids = many_ids(count)
+    http.get(INSTRUMENTS, query={"ids": ",".join(ids[:75])}, json=page(*map(record, ids[:75])))
+    http.get(INSTRUMENTS, query={"ids": ",".join(ids[75:])}, json=page(*map(record, ids[75:])))
+
+    found = client._run(instruments_for_ids(client._state, ids))
+
+    assert [entry.id for entry in found if isinstance(entry, StockInstrument)] == ids
+    assert [len(params["ids"].split(",")) for params in requests_sent(http)] == sizes
+
+
+def test_batches_of_ids_are_paged_and_joined_in_the_order_asked(client: Client, http: HttpMock):
+    ids = many_ids(76)
+    first = ",".join(ids[:75])
+    # The first batch is answered over two pages, in reverse order.
+    backwards = [record(value) for value in reversed(ids[:75])]
+    http.get(INSTRUMENTS, query={"ids": first}, json=page(*backwards[:40], link=PAGE_2))
+    http.get(PAGE_2, json=page(*backwards[40:]))
+    http.get(INSTRUMENTS, query={"ids": ids[75]}, json=page(None))
+
+    found = client._run(instruments_for_ids(client._state, [*ids, ids[3].upper()]))
+
+    assert symbols(found) == [
+        *(f"S{n:04}" for n in range(75)),
+        NotFound(ids[75]),
+        "S0003",
+    ]
+    assert requests_sent(http) == [{"ids": first}, {"cursor": "c2"}, {"ids": ids[75]}]
+
+
+def test_a_failed_second_batch_of_ids_fails_the_whole_call(client: Client, http: HttpMock):
+    ids = many_ids(76)
+    http.get(INSTRUMENTS, query={"ids": ",".join(ids[:75])}, json=page(*map(record, ids[:75])))
+    http.get(INSTRUMENTS, query={"ids": ids[75]}, status=500, json={})
+
+    with pytest.raises(RequestRefusedError) as raised:
+        client._run(instruments_for_ids(client._state, ids))
+
+    assert raised.value.status == 500
+    assert len(http.calls) == 2
+
+
 def test_a_record_whose_id_is_upper_case_matches_its_id(client: Client, http: HttpMock):
     http.get(INSTRUMENTS, query={"ids": AAPL_ID}, json=page({**aapl(), "id": AAPL_ID.upper()}))
 

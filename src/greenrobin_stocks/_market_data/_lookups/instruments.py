@@ -30,6 +30,10 @@ from greenrobin_stocks._request import (
     request,
 )
 
+# The most ids one ``instruments/?ids=`` request carries. Robinhood caps the count, not the
+# URL's length: measured 2026-11-22, 75 accepted, 81 refused (400), a URL of only 3.2 KB.
+INSTRUMENTS_BATCH = 75
+
 
 def _instrument_or_none(state: ClientState, symbol: str) -> Routine[StockInstrument | None]:
     """Read ``symbol``'s instrument with one ``instruments/?symbol=`` request; ``None`` if none."""
@@ -118,7 +122,11 @@ def instrument_id_for_symbol(state: ClientState, symbol: str) -> Routine[str]:
 def instruments_for_ids(
     state: ClientState, ids: Iterable[str]
 ) -> Routine[list[StockInstrument | NotFound]]:
-    """Read the instruments of several ids with ``instruments/?ids=``, every page of it.
+    """Read the instruments of several ids, ``INSTRUMENTS_BATCH`` per ``instruments/?ids=``.
+
+    Each distinct id is sent once, in the order first asked, and every page of each batch's
+    answer is read. The batches go out one after another, and none follows a batch that
+    fails.
 
     Args:
         state: The client's state.
@@ -131,26 +139,27 @@ def instruments_for_ids(
     Raises:
         TypeError: An id isn't a ``str``; nothing is sent.
         ValueError: An id isn't in instrument-id form; nothing is sent.
-        UnexpectedResponseError: The records don't match the ids sent one to one; its
-            ``body`` is every page's records and its ``status`` ``None``.
+        UnexpectedResponseError: A batch's records don't match its ids one to one; its
+            ``body`` is every page's records of that batch and its ``status`` ``None``.
         RequestFailedError: Any request failure, for the whole call.
     """
     given = [
         check_instrument_id(value, argument=f"ids[{index}]") for index, value in enumerate(ids)
     ]
     distinct = list(dict.fromkeys(given))
-    if not distinct:
-        return []
-    items = yield from paginate(state, INSTRUMENTS, params={"ids": ",".join(distinct)})
-    try:
-        entries = assemble(
-            distinct, items, key=_record_id, build=_build_instrument, missing=NotFound, field="id"
-        )
-    except MismatchError as mismatch:
-        raise UnexpectedResponseError(
-            method="GET", url=INSTRUMENTS, body=items, detail=str(mismatch)
-        ) from None
-    found = dict(zip(distinct, entries, strict=True))
+    found: dict[str, StockInstrument | NotFound] = {}
+    for start in range(0, len(distinct), INSTRUMENTS_BATCH):
+        chunk = distinct[start : start + INSTRUMENTS_BATCH]
+        items = yield from paginate(state, INSTRUMENTS, params={"ids": ",".join(chunk)})
+        try:
+            entries = assemble(
+                chunk, items, key=_record_id, build=_build_instrument, missing=NotFound, field="id"
+            )
+        except MismatchError as mismatch:
+            raise UnexpectedResponseError(
+                method="GET", url=INSTRUMENTS, body=items, detail=str(mismatch)
+            ) from None
+        found.update(zip(chunk, entries, strict=True))
     return [found[value] for value in given]
 
 

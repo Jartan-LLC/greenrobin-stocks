@@ -21,11 +21,13 @@ class SyncMethods(SyncCore):
     """The company-data methods on ``Client``."""
 
     def get_fundamentals(self, input_symbols: Symbols) -> list[Fundamentals | UnknownSymbol]:
-        """Read the fundamentals of several symbols, with two requests for any number of them.
+        """Read the fundamentals of several symbols, with two requests for up to 100 of them.
 
-        One quotes request reads each symbol's instrument; one fundamentals request then
-        reads the known symbols, whose records are matched to them by instrument. Each
-        symbol is trimmed and upper-cased, and asked once. Nothing is remembered.
+        Quotes requests of up to 500 symbols read each symbol's instrument; fundamentals
+        requests of up to 100 then read the known symbols, whose records are matched to them
+        by instrument. The requests go out one after another, the number growing by one per
+        batch of either. Each symbol is trimmed and upper-cased, and asked once. Nothing is
+        remembered.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -39,8 +41,8 @@ class SyncMethods(SyncCore):
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
             IncompleteResponseError: A symbol's quote has no instrument or instrument id.
-            UnexpectedResponseError: An answer doesn't match the symbols one to one.
-            RequestFailedError: A request failed, for the whole call.
+            UnexpectedResponseError: An answer doesn't match its request's symbols one to one.
+            RequestFailedError: A request failed, for the whole call; no request follows it.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(fundamentals_for_symbols(self._state, input_symbols))

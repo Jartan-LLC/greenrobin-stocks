@@ -1,9 +1,9 @@
-"""Fundamentals for several symbols: one batched read, matched by instrument id.
+"""Fundamentals for several symbols: a batched read, matched by instrument id.
 
 A fundamentals record carries no ``symbol``, only its ``instrument`` URL, so records are
 matched to the symbols sent by the instrument id in that URL, never by position.
 ``fundamentals_for_refs`` serves callers that already hold each symbol's instrument;
-``fundamentals_for_symbols`` reads the instruments first, from one quotes request. Neither
+``fundamentals_for_symbols`` reads the instruments first, from the quotes. Neither
 remembers anything.
 """
 
@@ -21,6 +21,10 @@ from greenrobin_stocks._market_data._lookups import (
     normalize_symbols,
     read_by_symbols,
 )
+
+# The most symbols one fundamentals request carries. Robinhood caps the count: measured
+# 2026-11-22, 100 accepted, 106 refused (400).
+FUNDAMENTALS_BATCH = 100
 
 
 def _checked_refs(refs: object) -> list[InstrumentRef]:
@@ -51,7 +55,7 @@ def _symbol_by_instrument(
 def fundamentals_for_refs(
     state: ClientState, refs: Sequence[InstrumentRef]
 ) -> Routine[list[Fundamentals | UnknownSymbol]]:
-    """Read the fundamentals of several instruments, with one ``fundamentals/?symbols=`` request.
+    """Read the fundamentals of several instruments, ``FUNDAMENTALS_BATCH`` per request.
 
     Args:
         state: The client's state.
@@ -60,14 +64,16 @@ def fundamentals_for_refs(
 
     Returns:
         One entry per distinct ref symbol, in order: its ``Fundamentals``, whose ``symbol``
-        is the ref's, or ``UnknownSymbol`` for a ``null`` item and for every symbol when
-        Robinhood answers that all are inactive. ``[]`` with no request for no refs.
+        is the ref's, or ``UnknownSymbol`` for a ``null`` item and for every symbol of a
+        request Robinhood answers with its all-inactive 400. ``[]`` with no request for no
+        refs.
 
     Raises:
         TypeError: ``refs`` isn't a sequence of ``InstrumentRef``; nothing is sent.
-        UnexpectedResponseError: A record's ``instrument`` names no ref's instrument, or
-            the records don't match the refs one to one.
-        RequestFailedError: Any other request failure, for the whole call.
+        UnexpectedResponseError: A record's ``instrument`` names no ref's instrument of its
+            request, or a request's records don't match its refs one to one.
+        RequestFailedError: Any other request failure, for the whole call; no request
+            follows a failed one.
     """
     distinct = _checked_refs(refs)
     key = _symbol_by_instrument(distinct)
@@ -81,6 +87,7 @@ def fundamentals_for_refs(
             state,
             FUNDAMENTALS,
             [ref.symbol for ref in distinct],
+            batch=FUNDAMENTALS_BATCH,
             key=key,
             build=build_record,
             field="instrument",
@@ -93,8 +100,10 @@ def fundamentals_for_symbols(
 ) -> Routine[list[Fundamentals | UnknownSymbol]]:
     """Read the fundamentals of several symbols: ``get_fundamentals``'s routine.
 
-    One quotes request reads each symbol's instrument, then one fundamentals request reads
-    the known ones: two requests for any number of symbols, one when none is known.
+    Quotes requests of ``QUOTES_BATCH`` symbols read each symbol's instrument, then
+    fundamentals requests of ``FUNDAMENTALS_BATCH`` read the known ones, one after another:
+    two requests for up to ``FUNDAMENTALS_BATCH`` symbols, one when none is known, and one
+    more per further batch of either.
 
     Args:
         state: The client's state.
