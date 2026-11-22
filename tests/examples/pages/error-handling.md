@@ -60,7 +60,9 @@ a POST, PATCH or DELETE again, and an order's or a transfer's error carries a no
 Look it up before sending it again; for an order, among the
 [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
 [order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and
-crypto counterparts, since an order that filled in the meantime is no longer open
+crypto counterparts, since an order that filled in the meantime is no longer open. For an
+official Crypto Trading API order, see [`CryptoApiOrderSentError`](#cryptoapiordersenterror)
+instead
 ([`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError)).
 
 ### RetryLaterError
@@ -113,7 +115,9 @@ or other request that changes something may still have reached Robinhood: the li
 sends a POST, PATCH or DELETE again. Look it up before sending it again; for an order, among
 the [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
 [order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and
-crypto counterparts, since an order that filled in the meantime is no longer open
+crypto counterparts, since an order that filled in the meantime is no longer open. For an
+official Crypto Trading API order, see [`CryptoApiOrderSentError`](#cryptoapiordersenterror)
+instead
 ([`RequestTimeoutError`](project:#greenrobin_stocks.RequestTimeoutError)).
 
 ### ConnectionFailedError
@@ -125,7 +129,9 @@ timeout, a request that changes something may have reached Robinhood and is neve
 look it up before sending it again; for an order, among the
 [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
 [order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and
-crypto counterparts, since an order that filled in the meantime is no longer open
+crypto counterparts, since an order that filled in the meantime is no longer open. For an
+official Crypto Trading API order, see [`CryptoApiOrderSentError`](#cryptoapiordersenterror)
+instead
 ([`ConnectionFailedError`](project:#greenrobin_stocks.ConnectionFailedError)).
 
 ### CancelAllError
