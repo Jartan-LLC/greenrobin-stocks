@@ -648,9 +648,12 @@ def test_an_interrupt_during_a_pending_wait_closes_the_connection_and_propagates
     main = threading.main_thread().ident
     assert main is not None
 
+    rendezvous: list[bool] = []
+
     def interrupt() -> None:
-        if held_clock.entered.wait(LIMIT):
-            signal.pthread_kill(main, signal.SIGINT)
+        # Signals even when the wait never began, so the case fails instead of hanging.
+        rendezvous.append(held_clock.entered.wait(LIMIT))
+        signal.pthread_kill(main, signal.SIGINT)
 
     def raise_interrupt(signum: int, frame: FrameType | None) -> None:
         raise KeyboardInterrupt
@@ -663,6 +666,7 @@ def test_an_interrupt_during_a_pending_wait_closes_the_connection_and_propagates
     finally:
         signal.signal(signal.SIGINT, previous)
 
+    assert rendezvous == [True]
     assert side.stream.received() == [CloseConnection(code=1000, reason="")]
     assert run_sync(side.state, receive_message(connection, BOUND)) is Quiet.STOPPED
 

@@ -87,9 +87,11 @@ def test_a_stop_from_another_thread_ends_the_clients_wait_at_once(sync_subscribe
     clock = sync_subscriber.hold()
     quotes = sync_subscriber.sync_quotes()
     started = clock.now()
+    rendezvous: list[bool] = []
 
     def stop_once_waiting() -> None:
-        assert clock.entered.wait(LIMIT)
+        # Stops even when the wait never began, so the case fails instead of hanging.
+        rendezvous.append(clock.entered.wait(LIMIT))
         quotes.close()
 
     stopper = threading.Thread(target=stop_once_waiting)
@@ -100,6 +102,7 @@ def test_a_stop_from_another_thread_ends_the_clients_wait_at_once(sync_subscribe
     stopper.join(LIMIT)
 
     # THEN the wait ended with no update, no message and no clock advance; it is closed
+    assert rendezvous == [True]
     assert update is None
     assert clock.now() == started
     assert sync_subscriber.stream.client_close == (1000, "")
