@@ -73,9 +73,8 @@ from mocked Robinhood endpoints.
   [deprecation rule](docs/support.md#deprecations).
 - After a release, the pull request that first breaks a public name or signature, a model field
   or another public class attribute included, also sets `__version__` to the next major version
-  (`5.0.0` after `4.x`). Without it, CI's signature check fails a break in an exported name,
-  a method of `Client` or `AsyncClient`, or the constructor of an exported class that isn't a
-  model; it doesn't see the others.
+  (`5.0.0` after `4.x`). CI's signature check fails some of these breaks without it, but not
+  all: the docstring of `tests/signature_check/rule.py` says which.
 - `>>>` examples in docstrings run as tests, so keep them executable and their
   expected output exact — the suite fails when one drifts from the code.
 - `_RULES` in `tests/convention.py` restates each rule

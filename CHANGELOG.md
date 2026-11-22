@@ -230,9 +230,7 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   session renewal, rate limits, timeouts and logging.
 - `SECURITY.md` states a first response to a private report within 7 days, and which versions
   get security fixes.
-- `pyproject.toml` pins the build backend and every package it installs to an exact version,
-  and CI builds the project twice, from copies with different file times, and fails when the
-  two wheels or sdists differ by a byte.
+- `pyproject.toml` pins the build backend and every package it installs to an exact version.
 - If you pin a major version: from 4.0.0 on, a minor or patch release doesn't break a public
   signature. CI compares each change with the last release on three things: the names
   `greenrobin_stocks` exports, and whether each is a client, a model, an exception or another
