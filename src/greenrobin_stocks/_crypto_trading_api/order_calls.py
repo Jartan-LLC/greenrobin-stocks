@@ -975,10 +975,13 @@ class SyncMethods(SyncCore):
 
         Every order in the account's history is read with the full model, so one order
         holding a value the model can't read raises ``UnreadableFieldError`` before any
-        cancel. To cancel the open orders then, list them with
-        ``get_all_crypto_api_orders(state="open")`` and again with
-        ``state="partially_filled"``, a filter not yet confirmed against Robinhood, and cancel
-        each with ``cancel_crypto_api_order``.
+        cancel. To cancel the open orders then, cancel with ``cancel_crypto_api_order`` each
+        order whose state isn't ``canceled``, ``filled`` or ``failed``, as cancel-all does,
+        listing them with ``get_all_crypto_api_orders`` narrowed so the list leaves out the
+        order that can't be read. ``state="open"`` and then ``state="partially_filled"`` find
+        the two open states the API publishes, though that filter isn't yet confirmed against
+        Robinhood. An order in a state the API doesn't publish, or in none, has no ``state``
+        filter: narrow the list with the others, such as ``symbol`` or ``updated_at_start``.
 
         Returns:
             The open orders as read before cancelling, when every cancel succeeded; ``[]``,
@@ -1414,10 +1417,13 @@ class AsyncMethods(AsyncCore):
 
         Every order in the account's history is read with the full model, so one order
         holding a value the model can't read raises ``UnreadableFieldError`` before any
-        cancel. To cancel the open orders then, list them with
-        ``get_all_crypto_api_orders(state="open")`` and again with
-        ``state="partially_filled"``, a filter not yet confirmed against Robinhood, and cancel
-        each with ``cancel_crypto_api_order``.
+        cancel. To cancel the open orders then, cancel with ``cancel_crypto_api_order`` each
+        order whose state isn't ``canceled``, ``filled`` or ``failed``, as cancel-all does,
+        listing them with ``get_all_crypto_api_orders`` narrowed so the list leaves out the
+        order that can't be read. ``state="open"`` and then ``state="partially_filled"`` find
+        the two open states the API publishes, though that filter isn't yet confirmed against
+        Robinhood. An order in a state the API doesn't publish, or in none, has no ``state``
+        filter: narrow the list with the others, such as ``symbol`` or ``updated_at_start``.
 
         Returns:
             The open orders as read before cancelling, when every cancel succeeded.
