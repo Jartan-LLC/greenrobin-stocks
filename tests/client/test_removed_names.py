@@ -55,6 +55,16 @@ def test_a_removed_name_raises_on_from_import(name: str):
     assert_points_to_client(raised.value, name)
 
 
+def test_a_feature_check_on_a_removed_name_raises_instead_of_answering():
+    name = min(REMOVED_NAMES)
+
+    # hasattr and getattr's default catch only AttributeError, and the error is an ImportError.
+    with pytest.raises(RemovedNameError):
+        hasattr(greenrobin_stocks, name)
+    with pytest.raises(RemovedNameError):
+        getattr(greenrobin_stocks, name, None)
+
+
 # A name never listed raises Python's ordinary errors
 
 

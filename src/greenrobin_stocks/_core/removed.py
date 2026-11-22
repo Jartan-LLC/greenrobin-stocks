@@ -170,7 +170,9 @@ class RemovedNameError(GreenrobinStocksError, ImportError):
     links says what to use instead of each one.
 
     It derives from ``ImportError`` so that ``from greenrobin_stocks import <name>`` keeps
-    its message: Python replaces an ``AttributeError`` raised there with a bare one.
+    its message: Python replaces an ``AttributeError`` raised there with a bare one. So
+    ``hasattr(greenrobin_stocks, name)`` and ``getattr`` with a default raise it too, rather
+    than answering ``False`` or the default: they catch only ``AttributeError``.
     """
 
     def __init__(self, name: str) -> None:
