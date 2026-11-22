@@ -393,6 +393,20 @@ def test_plain_decimal_refuses_more_than_100_digits_on_a_side(value: object) -> 
         plain_decimal(number)
 
 
+@pytest.mark.parametrize("value", NON_FINITE)
+def test_plain_decimal_refuses_a_non_finite_number(value: object) -> None:
+    number = value if isinstance(value, Decimal) else Decimal(str(value))
+
+    with pytest.raises(
+        ValueError,
+        match=rf"^a number to write must be a finite decimal number, not {re.escape(repr(number))}$",
+    ) as info:
+        plain_decimal(number)
+
+    assert type(info.value) is ValueError
+    assert_not_chained(info.value)
+
+
 @pytest.mark.parametrize("value", LONGEST)
 def test_100_digits_on_a_side_accepted(value: str) -> None:
     checked = check_number(value, "amount")

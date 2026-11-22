@@ -23,11 +23,9 @@ rounded, whatever the caller's decimal context.
   characters. :func:`plain_decimal` refuses such a number itself too, so one that didn't
   come through the rule can't stall it either.
 
-Response values follow their own rule, in :mod:`greenrobin_stocks._models.number_fields`:
-there a string must use ASCII digits, with no whitespace or underscores, since anything
-else means the response isn't what the library expects, and a float is read, since JSON
-numbers arrive as floats. A caller can always pass a ``str`` or a ``Decimal`` instead of
-a float, and may write it any way ``Decimal`` reads.
+A float is refused because a caller can always pass a ``str`` or a ``Decimal`` instead,
+and may write it any way ``Decimal`` reads. Response values follow their own rule, in
+:mod:`greenrobin_stocks._models.number_fields`.
 
 >>> check_number(Decimal("0.38"), "limit_price")
 Decimal('0.38')
@@ -124,8 +122,8 @@ def plain_decimal(value: Decimal) -> str:
         the sign kept. It reads back as an equal ``Decimal``.
 
     Raises:
-        ValueError: ``value`` has more than 100 digits before or after the decimal
-            point, which :func:`check_number` refuses already.
+        ValueError: ``value`` isn't finite, or has more than 100 digits before or after
+            the decimal point; :func:`check_number` refuses both already.
 
     >>> plain_decimal(Decimal("1E+3"))
     '1000'
@@ -134,8 +132,12 @@ def plain_decimal(value: Decimal) -> str:
     >>> plain_decimal(Decimal("1.50"))
     '1.50'
     """
+    name = "a number to write"
+    # Before _check_size, which raises InvalidOperation on a NaN and calls an infinity too long.
+    if not value.is_finite():
+        raise _value_error(name, value)
     with localcontext(_CONTEXT):
-        return format(_check_size(value, "a number to write"), "f")
+        return format(_check_size(value, name), "f")
 
 
 def _type_error(name: str, value: object) -> TypeError:
