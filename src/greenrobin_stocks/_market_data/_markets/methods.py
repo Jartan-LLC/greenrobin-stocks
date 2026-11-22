@@ -93,8 +93,7 @@ class SyncMethods(SyncCore):
     def get_market_hours(self, market: str, date: str) -> MarketHours:
         """Read a market's hours on a date.
 
-        Sends one request, to ``markets/<MARKET>/hours/<date>/``. A market Robinhood doesn't
-        know raises the request path's error with Robinhood's status and body.
+        Sends one request, to ``markets/<MARKET>/hours/<date>/``.
 
         Args:
             market: The market's MIC, such as ``"XNYS"``; trimmed and upper-cased before it is
@@ -111,8 +110,10 @@ class SyncMethods(SyncCore):
                 nothing is sent.
             UnreadableFieldError: A field of an answer can't be read.
             RequestFailedError: A request failed, such as ``RequestRefusedError`` for a failure
-                status or ``UnexpectedResponseError`` for a malformed answer, for the whole
-                call.
+                status or ``UnexpectedResponseError`` for a malformed answer, for the whole call. A
+                market Robinhood doesn't know raises ``RequestRefusedError`` with Robinhood's
+                status, such as 404, not ``UnknownMarketError``, since this read sends the MIC
+                without reading the markets list.
         """
         return self._run(market_hours(self._state, market, date))
 
@@ -138,8 +139,10 @@ class SyncMethods(SyncCore):
                 Robinhood's HTTPS hosts; it isn't requested.
             UnreadableFieldError: A field of an answer can't be read.
             RequestFailedError: A request failed, such as ``RequestRefusedError`` for a failure
-                status or ``UnexpectedResponseError`` for a malformed answer, for the whole
-                call.
+                status or ``UnexpectedResponseError`` for a malformed answer, for the whole call. A
+                market Robinhood doesn't know raises ``RequestRefusedError`` with Robinhood's
+                status, such as 404, not ``UnknownMarketError``, since this read sends the MIC
+                without reading the markets list.
         """
         return self._run(next_open_hours_after_date(self._state, market, date))
 
@@ -248,8 +251,7 @@ class AsyncMethods(AsyncCore):
     async def get_market_hours(self, market: str, date: str) -> MarketHours:
         """Read a market's hours on a date, as ``Client.get_market_hours`` does.
 
-        Sends one request, to ``markets/<MARKET>/hours/<date>/``. A market Robinhood doesn't
-        know raises the request path's error with Robinhood's status and body.
+        Sends one request, to ``markets/<MARKET>/hours/<date>/``.
 
         Args:
             market: The market's MIC, such as ``"XNYS"``; trimmed and upper-cased before it is
@@ -266,8 +268,10 @@ class AsyncMethods(AsyncCore):
                 nothing is sent.
             UnreadableFieldError: A field of an answer can't be read.
             RequestFailedError: A request failed, such as ``RequestRefusedError`` for a failure
-                status or ``UnexpectedResponseError`` for a malformed answer, for the whole
-                call.
+                status or ``UnexpectedResponseError`` for a malformed answer, for the whole call. A
+                market Robinhood doesn't know raises ``RequestRefusedError`` with Robinhood's
+                status, such as 404, not ``UnknownMarketError``, since this read sends the MIC
+                without reading the markets list.
         """
         return await self._run(market_hours(self._state, market, date))
 
@@ -295,8 +299,10 @@ class AsyncMethods(AsyncCore):
                 Robinhood's HTTPS hosts; it isn't requested.
             UnreadableFieldError: A field of an answer can't be read.
             RequestFailedError: A request failed, such as ``RequestRefusedError`` for a failure
-                status or ``UnexpectedResponseError`` for a malformed answer, for the whole
-                call.
+                status or ``UnexpectedResponseError`` for a malformed answer, for the whole call. A
+                market Robinhood doesn't know raises ``RequestRefusedError`` with Robinhood's
+                status, such as 404, not ``UnknownMarketError``, since this read sends the MIC
+                without reading the markets list.
         """
         return await self._run(next_open_hours_after_date(self._state, market, date))
 
