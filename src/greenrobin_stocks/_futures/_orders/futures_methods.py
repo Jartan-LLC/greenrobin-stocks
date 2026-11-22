@@ -4,7 +4,7 @@ The two mixins hold the same methods with the same docstrings, and nothing else.
 """
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
-from greenrobin_stocks._futures._orders.futures_placement import send_futures_cancel
+from greenrobin_stocks._futures._orders.futures_cancel import send_futures_cancel
 from greenrobin_stocks._futures._reads.futures_models import FuturesOrder
 
 
