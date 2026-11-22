@@ -5,9 +5,10 @@ Requests leave only through history's ``list_stock_orders`` and the request path
 send through :func:`send_cancel`, which reads a success reply with history's
 ``order_of_reply``: one that holds no order with an id raises ``UnexpectedResponseError``,
 since the cancel may have been accepted. Only cancel-all catches an exception: a failed
-cancel's, so it can try the rest, and any other a cancel raises, to note which orders still
-stand before raising it again. Every other request or page failure propagates as the request
-path raised it.
+cancel's, so it can try the rest; any other a cancel raises, to note which orders still stand
+before raising it again; and an open order's ``account`` URL that ``httpx2`` can't parse,
+which its account check then refuses. Every other request or page failure propagates as the
+request path raised it.
 """
 
 from collections.abc import Iterable
