@@ -8,7 +8,6 @@ catches one.
 import httpx2
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data._lookups import IncompleteResponseError, is_robinhood_url
 from greenrobin_stocks._market_data._markets.arguments import (
     checked_date,
     checked_direction,
@@ -18,7 +17,12 @@ from greenrobin_stocks._market_data._markets.errors import UnknownMarketError
 from greenrobin_stocks._market_data._markets.models import Market, MarketHours, Mover
 from greenrobin_stocks._market_data._markets.urls import MARKETS, MOVERS, market_hours_url
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import paginate, request
+from greenrobin_stocks._request import (
+    IncompleteResponseError,
+    is_robinhood_url,
+    paginate,
+    request,
+)
 
 
 def markets(state: ClientState) -> Routine[list[Market]]:
