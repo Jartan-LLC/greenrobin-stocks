@@ -220,13 +220,14 @@ def _trailing_fields(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:
         msg = f"trail_amount is {trail}, but the stop price would be at or below zero"
         raise ValueError(msg)
     stop = shape_price(exact, "up" if sell else "down", tick=reads.tick)
-    # A trail under one increment rounds onto or past the last price, so the order would
-    # trigger at once.
-    if (stop >= last) if sell else (stop <= last):
+    # A trail under one increment rounds onto or past the last price.
+    triggers_at_once = stop >= last if sell else stop <= last
+    if triggers_at_once:
+        direction = "below" if sell else "above"
         msg = (
             f"trail_amount is {trail}, but the stop price rounded to its increment, "
-            f"{plain_decimal(stop)}, would not be {'below' if sell else 'above'} the last trade "
-            f"price, {plain_decimal(last)}"
+            f"{plain_decimal(stop)}, would not be {direction} the last trade price, "
+            f"{plain_decimal(last)}"
         )
         raise ValueError(msg)
     fields: dict[str, JSONValue] = {
