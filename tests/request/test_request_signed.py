@@ -51,8 +51,8 @@ pytestmark = pytest.mark.unit
 
 OFFICIAL = "https://trading.robinhood.com"
 ACCOUNTS = f"{OFFICIAL}/api/v1/crypto/trading/accounts/"
-HOLDINGS = f"{OFFICIAL}/api/v2/crypto/trading/holdings/"
-ORDERS = f"{OFFICIAL}/api/v2/crypto/trading/orders/"
+HOLDINGS = f"{OFFICIAL}/api/v1/crypto/trading/holdings/"
+ORDERS = f"{OFFICIAL}/api/v1/crypto/trading/orders/"
 ORDER: dict[str, JSONValue] = {"symbol": "BTC-USD", "side": "buy", "quantity": "0.0001"}
 DATA = {"ok": True}
 # A refused key is answered 401 with a text/plain body.
@@ -207,7 +207,7 @@ def test_the_signer_is_called_before_each_send_with_that_sends_exact_parts(
 
     assert signed(client, "GET", url, signer, params={"limit": "2"}) == DATA
 
-    path = "/api/v2/crypto/trading/holdings/?asset_code=BTC&limit=2"
+    path = "/api/v1/crypto/trading/holdings/?asset_code=BTC&limit=2"
     assert [(c.method, c.path, c.body) for c in signer.calls] == [("GET", path, b"")] * 2
     assert [c.request.url.raw_path.decode() for c in http.calls] == [path, path]
     # Each send carries the headers of the call made for it, and only those.
@@ -251,7 +251,7 @@ def test_a_json_bodys_signed_bytes_are_the_bytes_sent(
     signed(client, method, ORDERS, signer, json=ORDER)
 
     (signing,) = signer.calls
-    assert (signing.method, signing.path) == (method, "/api/v2/crypto/trading/orders/")
+    assert (signing.method, signing.path) == (method, "/api/v1/crypto/trading/orders/")
     assert signing.body == http.calls[0].request.content
     assert json.loads(signing.body) == ORDER
 
@@ -306,8 +306,8 @@ def test_a_signed_read_follows_next_on_the_official_host_signing_each_page(
 
     assert pages == [1, 2]
     assert [c.path for c in signer.calls] == [
-        "/api/v2/crypto/trading/holdings/?limit=1",
-        "/api/v2/crypto/trading/holdings/?cursor=c2&limit=1",
+        "/api/v1/crypto/trading/holdings/?limit=1",
+        "/api/v1/crypto/trading/holdings/?cursor=c2&limit=1",
     ]
     assert [c.request.headers["x-signature"] for c in http.calls] == ["sig-1", "sig-2"]
     assert all("Authorization" not in c.request.headers for c in http.calls)
@@ -315,14 +315,14 @@ def test_a_signed_read_follows_next_on_the_official_host_signing_each_page(
 
 
 REFUSED_LINKS = [
-    "https://api.robinhood.com/api/v2/crypto/trading/holdings/?cursor=c2",
-    "https://nummus.robinhood.com/api/v2/crypto/trading/holdings/?cursor=c2",
-    "http://trading.robinhood.com/api/v2/crypto/trading/holdings/?cursor=c2",
-    "https://trading.robinhood.com:8443/api/v2/crypto/trading/holdings/?cursor=c2",
-    "https://trading.robinhood.com.example.com/api/v2/crypto/trading/holdings/?cursor=c2",
-    "/api/v2/crypto/trading/holdings/?cursor=c2",
-    "https://synthetic-user:synthetic-pass@trading.robinhood.com/api/v2/crypto/trading/holdings/",
-    "https://synthetic-user@trading.robinhood.com/api/v2/crypto/trading/holdings/",
+    "https://api.robinhood.com/api/v1/crypto/trading/holdings/?cursor=c2",
+    "https://nummus.robinhood.com/api/v1/crypto/trading/holdings/?cursor=c2",
+    "http://trading.robinhood.com/api/v1/crypto/trading/holdings/?cursor=c2",
+    "https://trading.robinhood.com:8443/api/v1/crypto/trading/holdings/?cursor=c2",
+    "https://trading.robinhood.com.example.com/api/v1/crypto/trading/holdings/?cursor=c2",
+    "/api/v1/crypto/trading/holdings/?cursor=c2",
+    "https://synthetic-user:synthetic-pass@trading.robinhood.com/api/v1/crypto/trading/holdings/",
+    "https://synthetic-user@trading.robinhood.com/api/v1/crypto/trading/holdings/",
 ]
 
 
@@ -344,7 +344,7 @@ def test_a_signed_reads_next_off_the_official_host_is_refused_before_another_req
 def test_an_unsigned_read_still_follows_next_on_another_robinhood_host(
     client: Client, http: HttpMock
 ):
-    later = "https://api.robinhood.com/api/v2/crypto/trading/holdings/?cursor=c2"
+    later = "https://api.robinhood.com/api/v1/crypto/trading/holdings/?cursor=c2"
     http.get(HOLDINGS, json={"results": [1], "next": later})
     http.get(later, json={"results": [2], "next": None})
 
@@ -364,7 +364,7 @@ def test_a_redirect_on_a_signed_request_raises_with_no_hop_sent(
     redirect: tuple[Method, int],
 ):
     method, status = redirect
-    target = f"{OFFICIAL}/api/v2/crypto/trading/elsewhere/"
+    target = f"{OFFICIAL}/api/v1/crypto/trading/elsewhere/"
     http.add(method, ORDERS, status=status, headers={"Location": target})
     http.add(method, target, json=DATA)
     signer = RecordingSigner()

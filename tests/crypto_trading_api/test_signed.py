@@ -41,8 +41,8 @@ from tests.request.support import RecordingHook
 pytestmark = pytest.mark.unit
 
 ACCOUNTS_PATH = "/api/v1/crypto/trading/accounts/"
-HOLDINGS_PATH = "/api/v2/crypto/trading/holdings/"
-ORDERS_PATH = "/api/v2/crypto/trading/orders/"
+HOLDINGS_PATH = "/api/v1/crypto/trading/holdings/"
+ORDERS_PATH = "/api/v1/crypto/trading/orders/"
 ACCOUNTS = OFFICIAL_HOST + ACCOUNTS_PATH
 HOLDINGS = OFFICIAL_HOST + HOLDINGS_PATH
 ORDERS = OFFICIAL_HOST + ORDERS_PATH
@@ -144,8 +144,8 @@ def test_each_page_is_signed_over_its_own_path_and_query(
     assert pages(keyed(client), HOLDINGS_PATH, params={"limit": "1"}) == [1, 2]
 
     assert [c.request.url.raw_path for c in http.calls] == [
-        b"/api/v2/crypto/trading/holdings/?limit=1",
-        b"/api/v2/crypto/trading/holdings/?cursor=c2&limit=1",
+        b"/api/v1/crypto/trading/holdings/?limit=1",
+        b"/api/v1/crypto/trading/holdings/?cursor=c2&limit=1",
     ]
     for call in http.calls:
         assert_signed(
@@ -159,8 +159,8 @@ def test_each_page_is_signed_over_its_own_path_and_query(
 @pytest.mark.parametrize(
     "link",
     [
-        "https://api.robinhood.com/api/v2/crypto/trading/holdings/?cursor=c2",
-        "https://trading.robinhood.com.example.com/api/v2/crypto/trading/holdings/?cursor=c2",
+        "https://api.robinhood.com/api/v1/crypto/trading/holdings/?cursor=c2",
+        "https://trading.robinhood.com.example.com/api/v1/crypto/trading/holdings/?cursor=c2",
     ],
 )
 def test_a_next_link_off_the_official_host_raises_before_it_is_sent(

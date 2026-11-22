@@ -28,7 +28,7 @@ from tests.harness import FakeClock
 
 pytestmark = pytest.mark.unit
 
-PATH = "/api/v2/crypto/trading/orders/"
+PATH = "/api/v1/crypto/trading/orders/"
 PLANTABLE = re.compile(r"[A-Za-z0-9-]+")
 
 

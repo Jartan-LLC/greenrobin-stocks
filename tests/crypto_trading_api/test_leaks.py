@@ -111,8 +111,8 @@ def test_no_public_attribute_of_the_client_holds_a_key(
 
 PATHS = {
     "success": "/api/v1/crypto/trading/accounts/",
-    "retry": "/api/v2/crypto/trading/holdings/",
-    "refused": "/api/v2/crypto/trading/orders/",
+    "retry": "/api/v1/crypto/trading/holdings/",
+    "refused": "/api/v1/crypto/trading/orders/",
     "timeout": "/api/v1/crypto/trading/trading_pairs/",
     "redirect": "/api/v1/crypto/marketdata/best_bid_ask/",
 }
