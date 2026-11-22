@@ -76,7 +76,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -140,7 +142,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -205,7 +209,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = dollar_order(
@@ -271,7 +277,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -343,7 +351,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -417,7 +427,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -496,7 +508,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = trailing_order(
@@ -565,7 +579,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -628,7 +644,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -694,7 +712,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = dollar_order(
@@ -764,7 +784,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -836,7 +858,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -910,7 +934,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -989,7 +1015,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = trailing_order(
@@ -1073,7 +1101,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = trailing_order(
@@ -1163,7 +1193,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1237,7 +1269,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1301,7 +1335,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1366,7 +1402,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = dollar_order(
@@ -1432,7 +1470,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1504,7 +1544,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1578,7 +1620,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1657,7 +1701,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = trailing_order(
@@ -1726,7 +1772,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1789,7 +1837,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1855,7 +1905,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = dollar_order(
@@ -1925,7 +1977,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1997,7 +2051,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -2071,7 +2127,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -2150,7 +2208,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = trailing_order(
@@ -2234,7 +2294,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = trailing_order(
@@ -2324,7 +2386,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
                 needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
-                ``RequestRefusedError`` gives Robinhood's status and body.
+                ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
+                and never resent: after a timeout or a dropped connection on its POST it may have
+                been placed, so check the open orders before placing it again.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(

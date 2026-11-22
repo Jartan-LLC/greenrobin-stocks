@@ -159,7 +159,9 @@ SECTIONS = [
     "as the default; no order is sent.",
     "UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.",
     "RequestFailedError: A request failed, or Robinhood refused the order after its one POST; "
-    "RequestRefusedError gives Robinhood's status and body.",
+    "RequestRefusedError gives Robinhood's status and body. The order is sent once and never "
+    "resent: after a timeout or a dropped connection on its POST it may have been placed, so "
+    "check the open orders before placing it again.",
 ]
 
 
