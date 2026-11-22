@@ -165,9 +165,9 @@ reportPrivateUsage = false
 reportUnnecessaryIsInstance = false
 reportUnnecessaryComparison = false
 
-# ci/ runs on ubuntu-24.04's python3 (3.12), and tests/ci/ runs it on every supported
-# Python, so it is checked at the floor. Its scripts import each other by module name, which
-# needs ci/ as their import root.
+# ci/ runs on ubuntu-24.04's python3 (3.12), and tests/ci/ runs it on the suite's
+# interpreter, which can be the 3.11 floor, so it is checked at 3.11. Its scripts import
+# each other by module name, which needs ci/ as their import root.
 [[tool.pyright.executionEnvironments]]
 root = "ci"
 
