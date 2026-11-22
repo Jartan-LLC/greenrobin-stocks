@@ -921,8 +921,10 @@ Every stock and option order method defaults to `time_in_force="gfd"` (good for 
 that stayed in place across days in 3.4.0 is gone the next morning. To keep an order open until it
 fills or you cancel it, pass `time_in_force="gtc"` to its method. A stock or option market order
 given `"gtc"` raises `ValueError` before anything is sent. Crypto orders keep `"gtc"` as their
-default, as in 3.4.0, and a crypto market order accepts it, so a crypto order call needs no change
-for this.
+default, as in 3.4.0, a crypto market order included, and take no other value: a crypto order
+given another `time_in_force`, such as `"gfd"`, raises `ValueError` before anything is sent, where
+3.4.0 sent it. Drop the argument or pass `"gtc"`; `"GTC"` is taken too. A crypto call that passes
+no `time_in_force`, or `"gtc"`, needs no change.
 
 Find:
 

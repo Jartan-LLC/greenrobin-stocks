@@ -268,8 +268,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   order, that stayed in place across days in 3.4.0 is gone the next morning. To keep an order
   open until it fills or you cancel it, pass `time_in_force="gtc"` to its method. A stock or
   option market order given `"gtc"` raises `ValueError` before anything is sent (#48). Crypto
-  orders keep `"gtc"` as their default, as in 3.4.0, and a crypto market order accepts it, so a
-  crypto order call needs no change for this.
+  orders keep `"gtc"` as their default, as in 3.4.0, a crypto market order included, and take
+  no other value (see crypto orders below).
 - Breaking: stock orders. `market_hours` is the one argument for the session (#46): pass
   `market_hours="extended_hours"` where you passed `extendedHours=True`; only a limit order
   may run outside regular hours. A fractional quantity is accepted only on a market order in
@@ -302,8 +302,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   pair's quantity step, on sells too, so a by-dollar sell may ask for a little more than you
   hold. A pair or quote that can't place the order raises `UnusableCryptoDataError` before any
   order is sent, its `reason` saying why, such as `"is too long to write"` for a pair's price or
-  quantity increment with more than 100 digits before or after the decimal point. An empty or
-  blank `time_in_force` raises `ValueError` before any request.
+  quantity increment with more than 100 digits before or after the decimal point. A
+  `time_in_force` other than `"gtc"`, such as `"gfd"` or a blank one, raises `ValueError` before
+  any request, where 3.4.0 sent it as given; `"gtc"` is taken in any case, with spaces around it
+  trimmed.
   `load_crypto_profile` returns `None` for a login with no crypto account. Crypto symbols match
   without regard to case or surrounding spaces, and crypto volumes are `Decimal`.
 - Breaking: deposits and withdrawals take an amount greater than zero with at most two decimal
