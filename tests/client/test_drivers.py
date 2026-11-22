@@ -283,8 +283,8 @@ def test_two_sync_states_asking_one_name_exclude_each_other():
         two = pool.submit(run_sync, state_for("sync", ok), second())
 
         # The second waits for the first's release; without the shared lock it acquires at
-        # once. A thread lock shows no waiter, so this wait is timed: a slow runner can let
-        # a broken lock through here, and the order below then catches it.
+        # once. A thread lock shows no waiter, so this wait is timed, and a runner too slow
+        # to start the second within it lets a broken lock pass.
         assert not second_acquired.wait(0.2)
         release_first.set()
         # Each result re-raises the thread's exception, or fails if the thread hasn't ended.
