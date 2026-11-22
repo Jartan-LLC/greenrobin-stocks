@@ -199,8 +199,8 @@ def _place(  # noqa: PLR0913 -- one argument per part of the order, in the metho
     checked_amount = positive(amount_value, amount_name)
     checked_side = choice(side, "side", SIDES)
     checked_prices = [(name, positive(value, name)) for name, value in prices]
-    by_quantity = (
-        amount_in is _NOT_TAKEN or choice(amount_in, "amount_in", AMOUNT_FORMS) == "quantity"
+    checked_amount_in = (
+        "quantity" if amount_in is _NOT_TAKEN else choice(amount_in, "amount_in", AMOUNT_FORMS)
     )
     checked_time_in_force = (
         None
@@ -208,6 +208,7 @@ def _place(  # noqa: PLR0913 -- one argument per part of the order, in the metho
         else choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
     )
     checked_client_order_id = _checked_client_order_id(client_order_id)
+    by_quantity = checked_amount_in == "quantity"
 
     pair = yield from _read_pair(state, checked_symbol)
     amount_increment, amount_field = (
