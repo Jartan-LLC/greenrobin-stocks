@@ -155,28 +155,3 @@ def chain_for_symbol(state: ClientState, symbol: str) -> Routine[OptionChain]:
             method="GET", url=url, body=answer, detail="the record of another chain"
         )
     return chain
-
-
-def chain_id_for_symbol(state: ClientState, symbol: str) -> Routine[str]:
-    """Read a symbol's option chain id, with one instrument request for a stock.
-
-    Args:
-        state: The client's state.
-        symbol: The symbol; trimmed and upper-cased before it is sent.
-
-    Returns:
-        The chain id.
-
-    Raises:
-        TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-        ValueError: ``symbol`` is empty after trimming; nothing is sent.
-        UnknownSymbolError: Robinhood has no instrument for the symbol.
-        NoTradableChainError: The symbol has no tradable chain.
-        AmbiguousOptionError: As ``resolve_chain`` raises it.
-        UnexpectedResponseError: As ``resolve_chain`` raises it.
-        IncompleteResponseError: As ``resolve_chain`` raises it.
-        UnreadableFieldError: As ``resolve_chain`` raises it.
-    """
-    sent = normalize_symbol(symbol)
-    ref = yield from resolve_chain(state, sent)
-    return ref.id

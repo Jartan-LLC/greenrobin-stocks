@@ -16,9 +16,6 @@ them. Only the classes in ``__all__`` are exported from the package.
 
 from greenrobin_stocks._options._lookups.by_id import option_for_id as option_for_id
 from greenrobin_stocks._options._lookups.chains import chain_for_symbol as chain_for_symbol
-from greenrobin_stocks._options._lookups.chains import (
-    chain_id_for_symbol as chain_id_for_symbol,
-)
 from greenrobin_stocks._options._lookups.chains import pick_chain as pick_chain
 from greenrobin_stocks._options._lookups.checks import CheckedContract as CheckedContract
 from greenrobin_stocks._options._lookups.checks import OptionFilters as OptionFilters
@@ -47,9 +44,6 @@ from greenrobin_stocks._options._lookups.search import find_contract as find_con
 from greenrobin_stocks._options._lookups.search import fits as fits
 from greenrobin_stocks._options._lookups.search import matches as matches
 from greenrobin_stocks._options._lookups.search import option_for_contract as option_for_contract
-from greenrobin_stocks._options._lookups.search import (
-    option_id_for_contract as option_id_for_contract,
-)
 from greenrobin_stocks._options._lookups.search import search_symbol as search_symbol
 from greenrobin_stocks._options._lookups.search import tradable_options as tradable_options
 from greenrobin_stocks._options._lookups.urls import OPTION_CHAINS as OPTION_CHAINS

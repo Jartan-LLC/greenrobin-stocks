@@ -38,10 +38,8 @@ EXPORTS = (
 # check and search core the option orders build on.
 OPERATIONS = (
     "chain_for_symbol",
-    "chain_id_for_symbol",
     "tradable_options",
     "option_for_contract",
-    "option_id_for_contract",
     "option_for_id",
     "OptionFilters",
     "CheckedContract",

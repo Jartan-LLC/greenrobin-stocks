@@ -53,9 +53,6 @@ from greenrobin_stocks._options._lookups import (
     chain_for_symbol as chain_for_symbol,
 )
 from greenrobin_stocks._options._lookups import (
-    chain_id_for_symbol as chain_id_for_symbol,
-)
-from greenrobin_stocks._options._lookups import (
     check_contract as check_contract,
 )
 from greenrobin_stocks._options._lookups import (
@@ -72,9 +69,6 @@ from greenrobin_stocks._options._lookups import (
 )
 from greenrobin_stocks._options._lookups import (
     option_for_id as option_for_id,
-)
-from greenrobin_stocks._options._lookups import (
-    option_id_for_contract as option_id_for_contract,
 )
 from greenrobin_stocks._options._lookups import (
     tradable_options as tradable_options,

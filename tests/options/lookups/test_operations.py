@@ -22,10 +22,8 @@ from greenrobin_stocks import (
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._options import (
     chain_for_symbol,
-    chain_id_for_symbol,
     option_for_contract,
     option_for_id,
-    option_id_for_contract,
     tradable_options,
 )
 from tests.conftest import HttpMock
@@ -58,15 +56,8 @@ SEARCH = ("GET", OPTION_INSTRUMENTS, CONTRACT_QUERY)
 # Each operation taking a symbol, called on the fixtures' symbol.
 SYMBOL_OPERATIONS: dict[str, Callable[[ClientState, Any], Routine[Any]]] = {
     "chain_for_symbol": chain_for_symbol,
-    "chain_id_for_symbol": chain_id_for_symbol,
     "tradable_options": tradable_options,
     "option_for_contract": lambda state, symbol: option_for_contract(state, symbol, *CONTRACT),
-    "option_id_for_contract": lambda state, symbol: option_id_for_contract(
-        state, symbol, *CONTRACT
-    ),
-}
-CONTRACT_OPERATIONS = {
-    name: SYMBOL_OPERATIONS[name] for name in ("option_for_contract", "option_id_for_contract")
 }
 
 
@@ -86,13 +77,6 @@ def test_chain_for_symbol(logged_out_client: Client, http: HttpMock):
     assert isinstance(found, OptionChain)
     assert found.id == CHAIN_ID
     assert sent(http) == [INSTRUMENT_REQUEST, CHAIN_REQUEST]
-
-
-def test_chain_id_for_symbol(logged_out_client: Client, http: HttpMock):
-    answer_instrument(http)
-
-    assert run(logged_out_client, chain_id_for_symbol, "AAPL") == CHAIN_ID
-    assert sent(http) == [INSTRUMENT_REQUEST]
 
 
 def test_tradable_options_with_filters(logged_out_client: Client, http: HttpMock):
@@ -145,14 +129,6 @@ def test_option_for_contract_over_two_pages(logged_out_client: Client, http: Htt
     assert len(http.calls) == 3
 
 
-def test_option_id_for_contract(logged_out_client: Client, http: HttpMock):
-    answer_instrument(http)
-    http.get(OPTION_INSTRUMENTS, query=CONTRACT_QUERY, json=option_page())
-
-    assert run(logged_out_client, option_id_for_contract, "AAPL", *CONTRACT) == OPTION_ID
-    assert sent(http) == [INSTRUMENT_REQUEST, SEARCH]
-
-
 def test_option_for_id(logged_out_client: Client, http: HttpMock):
     http.get(OPTION_URL, json=option())
 
@@ -187,23 +163,21 @@ def test_no_tradable_chain_raises_after_one_request(
     assert sent(http) == [INSTRUMENT_REQUEST]
 
 
-@pytest.mark.parametrize("name", CONTRACT_OPERATIONS)
-def test_no_match_is_not_found(logged_out_client: Client, http: HttpMock, name: str):
+def test_no_match_is_not_found(logged_out_client: Client, http: HttpMock):
     answer_instrument(http)
     http.get(OPTION_INSTRUMENTS, json=page(other_option(type="put")))
 
     with pytest.raises(OptionNotFoundError):
-        run(logged_out_client, CONTRACT_OPERATIONS[name], "AAPL")
+        run(logged_out_client, option_for_contract, "AAPL", *CONTRACT)
     assert len(http.calls) == 2
 
 
-@pytest.mark.parametrize("name", CONTRACT_OPERATIONS)
-def test_two_matches_are_ambiguous(logged_out_client: Client, http: HttpMock, name: str):
+def test_two_matches_are_ambiguous(logged_out_client: Client, http: HttpMock):
     answer_instrument(http)
     http.get(OPTION_INSTRUMENTS, json=page(option(), other_option()))
 
     with pytest.raises(AmbiguousOptionError):
-        run(logged_out_client, CONTRACT_OPERATIONS[name], "AAPL")
+        run(logged_out_client, option_for_contract, "AAPL", *CONTRACT)
     assert len(http.calls) == 2
 
 
@@ -262,7 +236,7 @@ REFUSED: dict[str, tuple[Operation, str]] = {
         "strike_price",
     ),
     "contract-date": (
-        lambda state: option_id_for_contract(state, "AAPL", "x", "1", "call"),
+        lambda state: option_for_contract(state, "AAPL", "x", "1", "call"),
         "expiration_date",
     ),
     "id": (lambda state: option_for_id(state, "not-an-id"), "option_id"),

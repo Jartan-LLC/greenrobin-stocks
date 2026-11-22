@@ -22,7 +22,7 @@ from greenrobin_stocks import (
     UnknownSymbolError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._options import chain_for_symbol, chain_id_for_symbol
+from greenrobin_stocks._options import chain_for_symbol
 from greenrobin_stocks._options._lookups import ChainRef, pick_chain
 from tests.conftest import HttpMock
 from tests.options.index.payloads import (
@@ -52,14 +52,11 @@ pytestmark = pytest.mark.unit
 TWO_CHAIN_SPX = [(CHAIN_A, "SPX"), (CHAIN_B, "SPXW")]
 TWO_CHAIN_REQUESTS = [index_request("SPX"), chain_request(CHAIN_A), chain_request(CHAIN_B)]
 
-# The chain lookups of get_chains and the operations, each returning the picked chain's id.
+# The chain lookups of get_chains and chain_for_symbol, each returning the picked chain's id.
 CHAIN_ID_CALLS: dict[str, Callable[[Client, str], str]] = {
     "get_chains": lambda client, symbol: str(client.get_chains(symbol).id),
     "chain_for_symbol": lambda client, symbol: str(
         client._run(chain_for_symbol(client._state, symbol)).id
-    ),
-    "chain_id_for_symbol": lambda client, symbol: client._run(
-        chain_id_for_symbol(client._state, symbol)
     ),
 }
 METHODS: dict[str, Callable[[Client, str], object]] = {
@@ -122,7 +119,7 @@ def test_no_single_own_chain_is_ambiguous_over_the_chains(
     assert sent(http) == TWO_CHAIN_REQUESTS
 
 
-# The operations pick as get_chains does
+# The operation picks as get_chains does
 
 
 @pytest.mark.parametrize("call", CHAIN_ID_CALLS)
@@ -133,10 +130,13 @@ def test_each_chain_lookup_returns_the_picked_chains_id(client: Client, http: Ht
     assert sent(http) == [index_request("SPX"), chain_request(CHAIN_B), chain_request(CHAIN_A)]
 
 
-def test_the_chain_id_is_the_listed_one_as_read(client: Client, http: HttpMock):
+def test_the_chain_is_read_by_its_listed_id_as_written(client: Client, http: HttpMock):
     answer_chains(http, "XSP", [(CHAIN_A.upper(), "XSP")])
 
-    assert CHAIN_ID_CALLS["chain_id_for_symbol"](client, "XSP") == CHAIN_A.upper()
+    found = client.get_chains("XSP")
+
+    assert found.id == CHAIN_A
+    assert sent(http) == [index_request("XSP"), chain_request(CHAIN_A.upper())]
 
 
 @pytest.mark.parametrize("call", CHAIN_ID_CALLS)

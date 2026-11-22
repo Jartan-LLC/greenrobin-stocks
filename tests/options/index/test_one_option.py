@@ -20,7 +20,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnknownSymbolError,
 )
-from greenrobin_stocks._options import option_for_contract, option_id_for_contract
+from greenrobin_stocks._options import option_for_contract
 from tests.conftest import HttpMock
 from tests.options.index.payloads import (
     CHAIN_A,
@@ -54,16 +54,13 @@ FIVE_REQUESTS = [
     search_request(CHAIN_B, "SPXW", **CONTRACT_FILTERS),
 ]
 
-# The one-option lookup by contract on the client and as the operations, each giving the id.
+# The one-option lookup by contract on the client and as the operation, each giving the id.
 ID_CALLS: dict[str, Callable[[Client], str]] = {
     "get_option_instrument_data": lambda client: str(
         client.get_option_instrument_data("SPX", *CONTRACT).id
     ),
     "option_for_contract": lambda client: str(
         client._run(option_for_contract(client._state, "SPX", *CONTRACT)).id
-    ),
-    "option_id_for_contract": lambda client: client._run(
-        option_id_for_contract(client._state, "SPX", *CONTRACT)
     ),
 }
 
