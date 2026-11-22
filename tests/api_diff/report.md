@@ -4,7 +4,7 @@ Every public-API change from greenrobin-stocks 3.4.16 to 4.0.0: what became of e
 
 ## 3.4.16 names
 
-Each name in 3.4.16's `__all__`. A kept name is a method of both `Client` and `AsyncClient`; calling it at package level raises an error that points to `Client`.
+Each name in 3.4.16's `__all__`. A kept name is a method of both `Client` and `AsyncClient`; calling it at package level raises an error that points to `Client`. In the "Issue or decision" column, `#n` is a GitHub issue, and an N- or R- id is a rule of the Public API convention page.
 
 | 3.4.16 name | Fate | 4.0.0 method | Reason | Issue or decision |
 | --- | --- | --- | --- | --- |
