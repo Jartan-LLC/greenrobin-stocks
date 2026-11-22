@@ -78,7 +78,7 @@ def expected_requests(a_records: list[Record], b_records: list[Record]) -> list[
     ]
 
 
-# Per-account reads, then one batch for every account
+# Per-account reads, then the batched reads shared by every account
 
 
 def test_three_accounts_send_exactly_the_bounded_plan(client: Client, http: HttpMock):

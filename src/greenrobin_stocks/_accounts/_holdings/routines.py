@@ -2,13 +2,13 @@
 
 Every request comes from an operation another sub-package or slot owns, run with
 ``yield from``, each step starting only after the one before has returned: the account
-step, each account's positions, each portfolio, the instruments by id, one quotes and one
-fundamentals request, then the dividends when asked. The quotes and fundamentals requests
-are both left out when no holding that isn't inactive has a symbol, and the fundamentals
-request when every quote names an instrument no holding has. None of them grows in number
-with the positions, except at a page boundary; the instruments, quotes and fundamentals
-requests grow in length instead, each carrying every id or symbol in its URL. Every failure
-raises for the whole call; nothing is remembered between calls.
+step, each account's positions, each portfolio, the instruments by id, the quotes and the
+fundamentals, then the dividends when asked. The quotes and fundamentals requests are both
+left out when no holding that isn't inactive has a symbol, and the fundamentals requests
+when every quote names an instrument no holding has. The instruments, quotes and
+fundamentals are read in batches of 75 ids, 500 symbols and 100 symbols, so their requests
+grow by one per batch, and a read grows by one at each page boundary. Every failure raises
+for the whole call; nothing is remembered between calls.
 """
 
 from collections.abc import Sequence

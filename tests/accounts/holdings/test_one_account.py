@@ -58,7 +58,7 @@ def three() -> list[dict[str, object]]:
     return [by_state("active")[0], by_state("unlisted")[0], by_state("inactive")[0]]
 
 
-# The requests don't grow with the positions
+# Under every batch limit, more positions add requests only at a page boundary
 
 
 def test_38_positions_on_two_pages_send_exactly_seven_requests(client: Client, http: HttpMock):

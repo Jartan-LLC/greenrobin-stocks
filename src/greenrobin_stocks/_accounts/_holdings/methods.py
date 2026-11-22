@@ -15,16 +15,17 @@ class SyncMethods(SyncCore):
     def build_holdings(
         self, *, account_number: str | None = None, with_dividends: bool = False
     ) -> dict[str, Holding]:
-        """Build one account's holdings in a few requests, more only past a page of positions.
+        """Build one account's holdings in a few requests, more past a page or a batch.
 
         With no ``account_number``, the call builds the holdings of the account Robinhood marks as
         the default, wherever it is listed, and raises ``DefaultAccountError`` when none or several
         are marked. With one, it builds that account's holdings. The holdings are those of one
         account, each measured against that account's own portfolio and cash: the account is
-        resolved once, then its positions, its portfolio and their instruments are read. A
-        quotes request follows when a holding that isn't inactive has a symbol, then a
-        fundamentals request unless every quote names an instrument no holding has, and the
-        dividends when asked.
+        resolved once, then its positions, its portfolio and their instruments are read, one
+        instruments request per 75 ids. The quotes follow, one request per 500 symbols, when a
+        holding that isn't inactive has a symbol, then the fundamentals, one request per 100
+        symbols, unless every quote names an instrument no holding has, and the dividends when
+        asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
         ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
@@ -71,9 +72,10 @@ class SyncMethods(SyncCore):
         its account in ``account_number`` and is measured against that account's own portfolio and
         cash. No total across accounts is computed. The listing is read, then each account's
         positions and, for each account holding a position, its portfolio; then their
-        instruments. A quotes request follows when a holding that isn't inactive has a symbol,
-        then a fundamentals request unless every quote names an instrument no holding has, and
-        the dividends once when asked.
+        instruments, one request per 75 ids. The quotes follow, one request per 500 symbols,
+        when a holding that isn't inactive has a symbol, then the fundamentals, one request per
+        100 symbols, unless every quote names an instrument no holding has, and the dividends
+        once when asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
         ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
@@ -112,16 +114,17 @@ class AsyncMethods(AsyncCore):
     async def build_holdings(
         self, *, account_number: str | None = None, with_dividends: bool = False
     ) -> dict[str, Holding]:
-        """Build one account's holdings in a few requests, more only past a page of positions.
+        """Build one account's holdings in a few requests, more past a page or a batch.
 
         With no ``account_number``, the call builds the holdings of the account Robinhood marks as
         the default, wherever it is listed, and raises ``DefaultAccountError`` when none or several
         are marked. With one, it builds that account's holdings. The holdings are those of one
         account, each measured against that account's own portfolio and cash: the account is
-        resolved once, then its positions, its portfolio and their instruments are read. A
-        quotes request follows when a holding that isn't inactive has a symbol, then a
-        fundamentals request unless every quote names an instrument no holding has, and the
-        dividends when asked.
+        resolved once, then its positions, its portfolio and their instruments are read, one
+        instruments request per 75 ids. The quotes follow, one request per 500 symbols, when a
+        holding that isn't inactive has a symbol, then the fundamentals, one request per 100
+        symbols, unless every quote names an instrument no holding has, and the dividends when
+        asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
         ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
@@ -168,9 +171,10 @@ class AsyncMethods(AsyncCore):
         its account in ``account_number`` and is measured against that account's own portfolio and
         cash. No total across accounts is computed. The listing is read, then each account's
         positions and, for each account holding a position, its portfolio; then their
-        instruments. A quotes request follows when a holding that isn't inactive has a symbol,
-        then a fundamentals request unless every quote names an instrument no holding has, and
-        the dividends once when asked.
+        instruments, one request per 75 ids. The quotes follow, one request per 500 symbols,
+        when a holding that isn't inactive has a symbol, then the fundamentals, one request per
+        100 symbols, unless every quote names an instrument no holding has, and the dividends
+        once when asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
         ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
