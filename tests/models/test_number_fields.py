@@ -177,6 +177,19 @@ def test_a_non_finite_value_raises_naming_the_field(
         build(SampleNumbers, {field: sent})
 
 
+@pytest.mark.parametrize("context", [default_context, invalid_operation_untrapped])
+@pytest.mark.parametrize(("field", "description"), FIELDS)
+def test_an_exponent_past_decimals_range_raises_and_leaves_the_callers_flags_clear(
+    context: Context, field: str, description: str
+):
+    with context(), decimal.localcontext() as caller:
+        caller.clear_flags()
+        with pytest.raises(UnreadableFieldError, match=expected_message(field, description)):
+            build(SampleNumbers, {field: "1E+99999999999999999999"})
+
+    assert not any(caller.flags.values()), caller.flags
+
+
 @pytest.mark.parametrize(("field", "description"), FIELDS)
 @pytest.mark.parametrize("sent", [True, False, {}, []], ids=["true", "false", "object", "list"])
 def test_a_boolean_object_or_list_raises_naming_the_field(

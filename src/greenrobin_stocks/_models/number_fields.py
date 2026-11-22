@@ -1,19 +1,16 @@
 """The number and count kinds: exact ``Decimal`` numbers and whole ``int`` counts.
 
 A number reads every digit Robinhood wrote, whatever the caller's decimal context: no
-conversion here rounds, traps or signals under it, and a value that isn't finite is refused
-whether or not the context raised for it.
+conversion here rounds, traps or signals under it, and a value that isn't finite is refused.
 
-Numbers a caller sends follow their own rule, in
-:mod:`greenrobin_stocks._models.numeric_input`: it reads a string as ``Decimal`` does, with
-whitespace, underscores and non-ASCII digits, and refuses a float, which the caller can
-pass as a ``str`` instead. Here a response string must use ASCII digits, with no
-whitespace or underscores, since anything else means the response isn't what the library
-expects, and a float is read, since JSON numbers arrive as floats.
+A response string must use ASCII digits, with no whitespace or underscores, since anything
+else means the response isn't what the library expects, and a float is read, since JSON
+numbers arrive as floats. Numbers a caller sends follow their own rule, in
+:mod:`greenrobin_stocks._models.numeric_input`.
 """
 
 import re
-from decimal import Decimal
+from decimal import Context, Decimal, InvalidOperation, localcontext
 
 from greenrobin_stocks._models.model import FieldKind, kind_field
 
@@ -22,6 +19,10 @@ _NUMBER_PATTERN = re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+
 
 # No real count comes near it; int() of a value like "1E+999999999" would build every digit.
 _COUNT_LIMIT = Decimal("1E+100")
+
+# Decimal() reads a string exactly under any context, but an exponent past the largest
+# Decimal signals InvalidOperation, which would set the flag in the caller's context.
+_CONTEXT = Context(traps=[InvalidOperation])
 
 
 def _read_number(value: object) -> Decimal:
@@ -37,10 +38,11 @@ def _read_number(value: object) -> Decimal:
     elif isinstance(value, str):
         if _NUMBER_PATTERN.fullmatch(value) is None:
             raise ValueError
-        number = Decimal(value)
+        with localcontext(_CONTEXT):
+            number = Decimal(value)
     else:
         raise TypeError
-    # NaN and infinities as sent, and a NaN a context with InvalidOperation untrapped returns.
+    # NaN and infinities as sent: a float, or a Decimal kept as is.
     if not number.is_finite():
         raise ValueError
     return number
