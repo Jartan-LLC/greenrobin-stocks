@@ -115,7 +115,7 @@ def _group(
 
 
 def _open_positions(state: ClientState, number: str) -> Routine[list[_Position]]:
-    """One account's open positions, each with its instrument id, checked before any request."""
+    """One account's open positions, each with its instrument id; refuses one without an id."""
     positions = yield from read_open_positions(state, number)
     checked: list[_Position] = []
     for position in positions:

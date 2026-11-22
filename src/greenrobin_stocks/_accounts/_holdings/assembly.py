@@ -145,7 +145,8 @@ def _price(quote: StockQuote | UnknownSymbol | None) -> Decimal | None:
     try:
         return select_price(quote)
     except IncompleteResponseError:
-        # The quote has no trade price: the call sends nothing, so no request failure hides.
+        # The quote has no trade price, the one failure of select_price, which sends nothing:
+        # the holding is kept without its market values.
         return None
 
 

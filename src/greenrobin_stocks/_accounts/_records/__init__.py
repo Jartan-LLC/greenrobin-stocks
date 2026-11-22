@@ -2,16 +2,14 @@
 
 This sub-package holds the methods on ``SyncMethods`` and ``AsyncMethods`` that read the
 user's profiles, the positions, the dividends, the day trades and margin calls, the account
-summary and the tax lots, and their models. It reads
-symbols through the stock lookups of ``greenrobin_stocks._market_data``. It imports the
-account selection from ``greenrobin_stocks._accounts._selection``, never from
-``greenrobin_stocks._accounts``, which imports this package.
+summary and the tax lots, and their models. It reads symbols through the stock lookups of
+``greenrobin_stocks._market_data``. It imports the account selection from
+``greenrobin_stocks._accounts._selection``, never from ``greenrobin_stocks._accounts``,
+which imports this package.
 
-It also binds what ``_holdings`` builds holdings with, package-private: the routines
-``read_open_positions``, ``read_dividends``, ``dividends_of_account``,
-``summarize_dividends`` and ``total_dividends``, the exact ``decimal`` context ``EXACT`` and
-``written``. ``_holdings`` imports them from here. Only
-the classes in ``__all__`` are exported from the package.
+It also binds, package-private, the routines and helpers ``_holdings`` builds holdings
+with; ``_holdings`` imports them from here. Only the classes in ``__all__`` are exported
+from the package.
 """
 
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
