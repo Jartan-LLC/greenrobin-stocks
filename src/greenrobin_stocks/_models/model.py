@@ -13,6 +13,7 @@ module's own kinds, built by ``build`` itself.
 
 import dataclasses
 from collections.abc import Callable, Mapping
+from types import MappingProxyType
 from typing import Any, TypeVar, cast
 
 from greenrobin_stocks._models.errors import UnreadableFieldError
@@ -134,7 +135,7 @@ class Model:
         '1.20'
     """
 
-    _payload: Mapping[str, Any]
+    _payload: Mapping[str, Any] = MappingProxyType({})
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Make the subclass a frozen dataclass and check its declaration.
@@ -152,7 +153,11 @@ class Model:
 
     @property
     def raw(self) -> Mapping[str, Any]:
-        """The payload this model was read from, as received: the same object, unchanged."""
+        """The payload this model was read from, as received: the same object, unchanged.
+
+        A model constructed directly, rather than by ``build``, reads as one built from an
+        empty payload: every field ``None``, and ``.raw`` an empty read-only mapping.
+        """
         return self._payload
 
 

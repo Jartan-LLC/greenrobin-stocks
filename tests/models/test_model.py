@@ -216,6 +216,16 @@ def test_building_leaves_the_payload_unchanged():
     assert payload == before
 
 
+def test_a_model_constructed_directly_reads_as_built_from_an_empty_payload():
+    order = SampleOrder()
+
+    assert order.raw == {}
+    assert [getattr(order, name) for name in field_names(SampleOrder)] == [None] * 4
+    with pytest.raises(TypeError):
+        order.raw["symbol"] = "ABCD"  # pyright: ignore[reportIndexIssue]
+    assert SampleExecution().raw == {}
+
+
 # Nested models and lists of them
 
 
