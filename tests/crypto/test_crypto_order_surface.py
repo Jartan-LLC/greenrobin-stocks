@@ -5,6 +5,7 @@ exported class here against the convention, and the two clients' parity, with no
 """
 
 import inspect
+import pickle
 from collections.abc import Callable
 from typing import Any
 from unittest import mock
@@ -24,7 +25,12 @@ from greenrobin_stocks import (
     _crypto,
 )
 from greenrobin_stocks._core import ClientState
-from greenrobin_stocks._crypto.order_errors import ABSENT_OR_NOT_POSITIVE, NO_ID, ROUNDS_TO_ZERO
+from greenrobin_stocks._crypto.order_errors import (
+    ABSENT_OR_NOT_POSITIVE,
+    NO_ID,
+    ROUNDS_TO_ZERO,
+    TOO_LONG_TO_WRITE,
+)
 from tests.conftest import HttpMock
 from tests.crypto.support import DOGE_PAIR_ID, on_client
 
@@ -202,19 +208,16 @@ def test_only_a_by_dollar_docstring_refuses_an_amount_too_large_after_the_reads(
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
-def test_a_docstring_names_an_increment_too_long_to_write_only_where_it_writes_from_it(
+def test_a_docstring_gives_a_pair_increment_too_long_to_write_to_the_data_error(
     cls: type, name: str
 ):
-    value_error = (
-        doc_of(cls, name)
-        .split(" ValueError: ", maxsplit=1)[1]
-        .split(" NoCryptoAccountError: ", maxsplit=1)[0]
-    )
-    by_dollar = name in BY_DOLLAR or name == "order_crypto"
-    market = name in MARKET or name == "order_crypto"
+    raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
+    value_error = raises.split(" ValueError: ", maxsplit=1)[1].split(" NoCryptoAccountError: ")[0]
+    data_error = raises.split(" UnusableCryptoDataError: ", maxsplit=1)[1]
 
-    assert ("quantity step with too many decimal places to write" in value_error) == by_dollar
-    assert ("price increment with too many" in value_error) == market
+    assert "decimal places" not in value_error
+    assert "increment with too many" not in value_error
+    assert data_error.startswith("Robinhood's account, pair or quote data can't place the order")
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -365,12 +368,28 @@ def test_the_data_error_carries_its_four_attributes(pair_id: str | None, message
     assert not isinstance(error, ValueError | RequestFailedError)
 
 
-@pytest.mark.parametrize("reason", [NO_ID, ABSENT_OR_NOT_POSITIVE, ROUNDS_TO_ZERO])
+@pytest.mark.parametrize(
+    "reason", [NO_ID, ABSENT_OR_NOT_POSITIVE, ROUNDS_TO_ZERO, TOO_LONG_TO_WRITE]
+)
 def test_the_data_error_documents_each_reason_it_gives(reason: str):
     # The constants are private, so the docstring is where a caller learns the values.
     doc = " ".join((inspect.getdoc(UnusableCryptoDataError) or "").split())
 
     assert f'``"{reason}"``' in doc
+
+
+def test_the_data_error_comes_back_whole_through_pickle():
+    error = UnusableCryptoDataError(
+        symbol="DOGE",
+        pair_id=DOGE_PAIR_ID,
+        field="CurrencyPair.min_order_price_increment",
+        reason=TOO_LONG_TO_WRITE,
+    )
+
+    rebuilt = pickle.loads(pickle.dumps(error))  # noqa: S301 -- loads only what it dumped
+
+    assert type(rebuilt) is UnusableCryptoDataError
+    assert (rebuilt.args, vars(rebuilt)) == (error.args, vars(error))
 
 
 def test_the_data_error_takes_keywords_only():

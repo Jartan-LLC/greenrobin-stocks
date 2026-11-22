@@ -19,6 +19,7 @@ from greenrobin_stocks import (
     UnusableCryptoDataError,
 )
 from greenrobin_stocks._crypto.order_checks import CheckedOrder, PairTerms
+from greenrobin_stocks._crypto.order_errors import TOO_LONG_TO_WRITE
 from greenrobin_stocks._crypto.placement import order_price, order_quantity
 from tests.conftest import HttpMock
 from tests.crypto.support import (
@@ -224,19 +225,87 @@ def test_a_dollar_amount_too_large_to_size_is_refused_by_name(  # noqa: PLR0913,
     assert_not_logged_instead(caplog)
 
 
-def test_a_quantity_step_too_long_to_write_is_named_not_the_amount(client: Client, http: HttpMock):
-    # One dollar at 0.03 buys a quantity with as many places as the step, past the digit
-    # limit (``_MAX_DIGITS``).
-    register_order_reads(http, pairs=pairs_page(order_pair(min_order_quantity_increment="1E-101")))
+# A pair increment too long to write is Robinhood's data, refused before any quote or order
 
-    with pytest.raises(
-        ValueError,
-        match=r"^the pair's quantity step is too long to write, so the quantity "
-        r"amount_in_dollars buys can't be sent$",
-    ):
-        client.order_buy_crypto_limit_by_price("DOGE", "1", "0.03")
+# More places than the digit limit (``_MAX_DIGITS``) allows after the decimal point.
+TOO_MANY_PLACES = "3E-101"
 
+
+@pytest.mark.parametrize(
+    ("field", "call"),
+    [
+        pytest.param(
+            "min_order_quantity_increment",
+            on_client(lambda c: c.order_buy_crypto_limit_by_price("DOGE", "1", "0.03")),
+            id="step-limit-by-dollar",
+        ),
+        pytest.param(
+            "min_order_quantity_increment",
+            on_client(lambda c: c.order_sell_crypto_by_price("DOGE", "1")),
+            id="step-market-by-dollar",
+        ),
+        pytest.param(
+            "min_order_price_increment",
+            on_client(lambda c: c.order_buy_crypto_by_quantity("DOGE", "10")),
+            id="increment-market",
+        ),
+        pytest.param(
+            "min_order_price_increment",
+            on_client(lambda c: c.order_buy_crypto_limit("DOGE", "10", "0.013")),
+            id="increment-limit-off-it",
+        ),
+        pytest.param(
+            "min_order_price_increment",
+            on_client(lambda c: c.order_buy_crypto_limit("DOGE", "10", "0.03")),
+            id="increment-limit-on-it",
+        ),
+    ],
+)
+def test_a_pair_increment_with_too_many_places_is_unusable_data(
+    client: Client, http: HttpMock, field: str, call: Callable[[Client], object]
+):
+    register_order_reads(http, pairs=pairs_page(order_pair(**{field: TOO_MANY_PLACES})))
+
+    with pytest.raises(UnusableCryptoDataError) as caught:
+        call(client)
+
+    error = caught.value
+    assert (error.symbol, error.pair_id, error.field, error.reason) == (
+        "DOGE",
+        DOGE_PAIR_ID,
+        f"CurrencyPair.{field}",
+        TOO_LONG_TO_WRITE,
+    )
+    assert not isinstance(error, ValueError)
     assert sent_requests(http) == READS
+
+
+@pytest.mark.parametrize("field", ["min_order_price_increment", "min_order_quantity_increment"])
+def test_a_pair_increment_with_too_long_a_whole_part_is_unusable_data(
+    client: Client, http: HttpMock, field: str
+):
+    # One more digit before the decimal point than the digit limit (``_MAX_DIGITS``) allows.
+    register_order_reads(http, pairs=pairs_page(order_pair(**{field: "1E+100"})))
+
+    with pytest.raises(UnusableCryptoDataError) as caught:
+        client.order_sell_crypto_by_price("DOGE", "1")
+
+    assert (caught.value.field, caught.value.reason) == (f"CurrencyPair.{field}", TOO_LONG_TO_WRITE)
+    assert sent_requests(http) == READS
+
+
+def test_an_increment_long_only_in_trailing_zeros_places_the_order(client: Client, http: HttpMock):
+    # Past the digit limit (``_MAX_DIGITS``) as written, but short once the zeros are dropped.
+    pair = order_pair(
+        min_order_price_increment="0.01" + "0" * 120,
+        min_order_quantity_increment="0.1" + "0" * 120,
+    )
+    register_order_reads(http, pairs=pairs_page(pair))
+    http.post(ORDERS_URL, json=order_reply())
+
+    client.order_buy_crypto_limit_by_price("DOGE", "1", "0.05")
+
+    assert (posted_body(http)["price"], posted_body(http)["quantity"]) == ("0.05", "20")
 
 
 # A pair whose id or increments can't be used is refused before any quote

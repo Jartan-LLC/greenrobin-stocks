@@ -15,6 +15,7 @@ from greenrobin_stocks._crypto.models import CryptoAccount, CryptoQuote, Currenc
 from greenrobin_stocks._crypto.order_errors import (
     ABSENT_OR_NOT_POSITIVE,
     NO_ID,
+    TOO_LONG_TO_WRITE,
     NoCryptoAccountError,
     UnusableCryptoDataError,
 )
@@ -167,31 +168,46 @@ def account_id_of(account: CryptoAccount | None, symbol: str) -> str:
 def pair_terms(pair: CurrencyPair, symbol: str) -> PairTerms:
     """Return the pair's id and increments, checked in that order.
 
+    Every order uses both increments: a price is rounded to, or checked against, the price
+    increment, and a quantity computed on, or checked against, the quantity step. So an
+    increment too long to write refuses every order, even one whose values sent would fit.
+
     Raises:
         UnusableCryptoDataError: The id is absent, or an increment is absent, zero or
-            negative.
+            negative, or too long to write.
     """
     if pair.id is None:
         raise UnusableCryptoDataError(
             symbol=symbol, pair_id=None, field="CurrencyPair.id", reason=NO_ID
         )
-    price_increment = pair.min_order_price_increment
-    if price_increment is None or price_increment <= 0:
-        raise UnusableCryptoDataError(
-            symbol=symbol,
-            pair_id=pair.id,
-            field="CurrencyPair.min_order_price_increment",
-            reason=ABSENT_OR_NOT_POSITIVE,
-        )
-    quantity_step = pair.min_order_quantity_increment
-    if quantity_step is None or quantity_step <= 0:
-        raise UnusableCryptoDataError(
-            symbol=symbol,
-            pair_id=pair.id,
-            field="CurrencyPair.min_order_quantity_increment",
-            reason=ABSENT_OR_NOT_POSITIVE,
-        )
+    price_increment = _usable_increment(
+        pair.min_order_price_increment, "min_order_price_increment", symbol, pair.id
+    )
+    quantity_step = _usable_increment(
+        pair.min_order_quantity_increment, "min_order_quantity_increment", symbol, pair.id
+    )
     return PairTerms(pair.id, price_increment, quantity_step)
+
+
+def _usable_increment(value: Decimal | None, field: str, symbol: str, pair_id: str) -> Decimal:
+    if value is None or value <= 0:
+        reason = ABSENT_OR_NOT_POSITIVE
+    elif not _writable(value):
+        reason = TOO_LONG_TO_WRITE
+    else:
+        return value
+    raise UnusableCryptoDataError(
+        symbol=symbol, pair_id=pair_id, field=f"CurrencyPair.{field}", reason=reason
+    )
+
+
+def _writable(increment: Decimal) -> bool:
+    # In its shortest form, the form a message or a computed value is written in.
+    try:
+        plain_decimal(shortest(increment))
+    except ValueError:
+        return False
+    return True
 
 
 def check_on_increment(value: Decimal, step: Decimal, *, name: str, label: str) -> None:

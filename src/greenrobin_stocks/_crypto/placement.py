@@ -257,7 +257,7 @@ def place_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
         account_id=account_id,
         pair_id=terms.pair_id,
         price=_written_price(price, checked),
-        quantity=_written_quantity(quantity, checked, terms.quantity_step),
+        quantity=_written_quantity(quantity, checked),
         side=checked.side,
         time_in_force=checked.time_in_force,
         order_type="market" if checked.limit_price is None else "limit",
@@ -273,25 +273,16 @@ def _written_price(price: Decimal, checked: CheckedOrder) -> str:
     return plain_decimal(shortest(price))
 
 
-def _written_quantity(quantity: Decimal, checked: CheckedOrder, step: Decimal) -> str:
+def _written_quantity(quantity: Decimal, checked: CheckedOrder) -> str:
     if checked.amount_in != "price":
         return plain_decimal(quantity)
     try:
         return plain_decimal(shortest(quantity))
     except ValueError as error:
-        raise _unwritable_quantity(checked.amount_name, step) from error
-
-
-def _unwritable_quantity(amount_name: str, step: Decimal) -> ValueError:
-    # A by-dollar quantity is a whole number of steps, so it has no more decimal places than
-    # the step: if the step can be written, the quantity's whole part is what is too long.
-    try:
-        plain_decimal(shortest(step))
-    except ValueError:
-        return ValueError(
-            f"the pair's quantity step is too long to write, so the quantity {amount_name} "
-            "buys can't be sent"
+        # A by-dollar quantity is a whole number of steps, so it has no more decimal places
+        # than the step, which pair_terms found writable: only its whole part can be too long.
+        msg = (
+            f"{checked.amount_name} is too large for this price: the quantity it buys is too "
+            "long to send"
         )
-    return ValueError(
-        f"{amount_name} is too large for this price: the quantity it buys is too long to send"
-    )
+        raise ValueError(msg) from error

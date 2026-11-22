@@ -13,6 +13,7 @@ NO_CRYPTO_ACCOUNT = "this login has no crypto account: open one in Robinhood bef
 NO_ID = "is absent"
 ABSENT_OR_NOT_POSITIVE = "is absent, zero or negative"
 ROUNDS_TO_ZERO = "rounds down to zero at the pair's price increment"
+TOO_LONG_TO_WRITE = "is too long to write"
 
 
 class NoCryptoAccountError(GreenrobinStocksError):
@@ -35,10 +36,12 @@ class UnusableCryptoDataError(GreenrobinStocksError):
     """Robinhood's account, pair or quote data can't place the crypto order asked for.
 
     Raised by the crypto order methods before the order is sent, and nothing is sent after
-    it, when the crypto account has no id, when the pair has no id or an absent, zero or
-    negative price or quantity increment, or when the quote price a market order uses (the
-    ask for a buy, the bid for a sell) is absent, zero or negative, or is a bid that rounds
-    down to zero at the pair's price increment.
+    it, when the crypto account has no id, when the pair has no id or a price or quantity
+    increment that is absent, zero or negative, or too long to write (more than 100 digits
+    before or after the decimal point, trailing zeros dropped), or when the quote price a
+    market order uses (the ask for a buy, the bid for a sell) is absent, zero or negative,
+    or is a bid that rounds down to zero at the pair's price increment. A pair's increment
+    is checked after the pairs read, before any quote read.
 
     The message names the symbol, the field, the reason and, once known, the pair's id; that
     id is the only value Robinhood sent it holds, never a price, quantity or reply body. It
@@ -52,7 +55,8 @@ class UnusableCryptoDataError(GreenrobinStocksError):
             pair's own id.
         field: The model and field that can't be used, such as
             ``"CurrencyPair.min_order_price_increment"`` or ``"CryptoQuote.bid_price"``.
-        reason: Why: ``"is absent"`` for an id, ``"is absent, zero or negative"``, or
+        reason: Why: ``"is absent"`` for an id, ``"is absent, zero or negative"``,
+            ``"is too long to write"`` for an increment, or
             ``"rounds down to zero at the pair's price increment"``.
     """
 
