@@ -55,8 +55,8 @@ def read_event_contract_quote_by_id(
         UnexpectedResponseError: The answer has no ``data`` list, holds a quote for another
             id, or two quotes.
         TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-        ValueError: ``contract_id`` is empty, holds ``/``, ``?``, ``#`` or ``,``, or is ``.`` or
-            ``..``; nothing is sent.
+        ValueError: ``contract_id`` is empty, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.``
+            or ``..``; nothing is sent.
     """
     return (yield from read_quote_by_id(state, _read_quotes, contract_id, product=PRODUCT))
 
@@ -73,8 +73,8 @@ def read_event_contract_quotes_by_id(
         UnexpectedResponseError: The answer has no ``data`` list, holds a quote for an id
             not asked, or two for one id.
         TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing is sent.
-        ValueError: An id is empty, holds ``/``, ``?``, ``#`` or ``,``, or is ``.`` or ``..``;
-            nothing is sent.
+        ValueError: An id is empty, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or
+            ``..``; nothing is sent.
     """
     ids = checked_contract_ids(contract_ids)
     if not ids:

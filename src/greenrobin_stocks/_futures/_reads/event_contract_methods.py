@@ -48,8 +48,8 @@ class SyncMethods(SyncCore):
                 asked, or two quotes for one id.
             UnknownContractError: Robinhood answers 404, or with no quote for the id.
             TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``contract_id`` is empty once trimmed, holds ``/``, ``?``, ``#`` or ``,``,
-                or is ``.`` or ``..``; nothing is sent.
+            ValueError: ``contract_id`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or
+                ``%``, or is ``.`` or ``..``; nothing is sent.
         """
         return self._run(read_event_contract_quote_by_id(self._state, contract_id))
 
@@ -81,8 +81,8 @@ class SyncMethods(SyncCore):
                 asked, or two quotes for one id.
             TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing
                 is sent.
-            ValueError: An id is empty once trimmed, holds ``/``, ``?``, ``#`` or ``,``, or is ``.``
-                or ``..``; nothing is sent.
+            ValueError: An id is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or
+                is ``.`` or ``..``; nothing is sent.
         """
         return self._run(read_event_contract_quotes_by_id(self._state, contract_ids))
 
@@ -182,8 +182,8 @@ class AsyncMethods(AsyncCore):
                 asked, or two quotes for one id.
             UnknownContractError: Robinhood answers 404, or with no quote for the id.
             TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``contract_id`` is empty once trimmed, holds ``/``, ``?``, ``#`` or ``,``,
-                or is ``.`` or ``..``; nothing is sent.
+            ValueError: ``contract_id`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or
+                ``%``, or is ``.`` or ``..``; nothing is sent.
         """
         return await self._run(read_event_contract_quote_by_id(self._state, contract_id))
 
@@ -215,8 +215,8 @@ class AsyncMethods(AsyncCore):
                 asked, or two quotes for one id.
             TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing
                 is sent.
-            ValueError: An id is empty once trimmed, holds ``/``, ``?``, ``#`` or ``,``, or is ``.``
-                or ``..``; nothing is sent.
+            ValueError: An id is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or
+                is ``.`` or ``..``; nothing is sent.
         """
         return await self._run(read_event_contract_quotes_by_id(self._state, contract_ids))
 

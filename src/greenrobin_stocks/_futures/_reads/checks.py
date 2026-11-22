@@ -9,8 +9,10 @@ from typing import TypeAlias, cast
 # One contract id, or several, as a batched quote read's ``contract_ids`` takes them.
 ContractIds: TypeAlias = str | Iterable[str]
 
-# A symbol or id never holds these; each would change the URL or the comma-separated list.
-_REFUSED = ("/", "?", "#", ",")
+# A symbol or id never holds these. Each of ``/ ? # ,`` would change the URL or the
+# comma-separated list, and a server that decodes ``%`` before resolving the path would read
+# ``%2e%2e`` as ``..``.
+_REFUSED = ("/", "?", "#", ",", "%")
 # httpx2 resolves these as path segments, so the URL would name the parent resource.
 _DOT_SEGMENTS = (".", "..")
 
@@ -35,7 +37,7 @@ def checked_identifier(value: object, argument: str) -> str:
 
     Raises:
         TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is empty once trimmed, holds ``/``, ``?``, ``#`` or ``,``, or
+        ValueError: ``value`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or
             is ``.`` or ``..``. No message holds the value.
     """
     if not isinstance(value, str):

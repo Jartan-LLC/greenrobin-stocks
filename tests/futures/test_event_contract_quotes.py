@@ -188,6 +188,11 @@ REFUSALS: list[Any] = [
         r"^contract_id must not be \. or \.\.$",
         id="single-dot",
     ),
+    pytest.param(
+        on_client(lambda c: c.get_event_contract_quote_by_id("%2e%2e")),
+        r"^contract_id must not hold",
+        id="single-encoded-dot-dot",
+    ),
 ]
 
 

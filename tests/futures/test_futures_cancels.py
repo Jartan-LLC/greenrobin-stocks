@@ -238,12 +238,13 @@ def test_a_cancel_answered_401_twice_raises_after_two_posts(client: Client, http
         (7, TypeError, r"^order_id must be a str, not int$"),
         ("", ValueError, r"^order_id is empty after trimming$"),
         ("  \t ", ValueError, r"^order_id is empty after trimming$"),
-        ("a/b", ValueError, r"^order_id must not hold any of / \? # ,$"),
-        ("a?b", ValueError, r"^order_id must not hold any of / \? # ,$"),
-        ("a#b", ValueError, r"^order_id must not hold any of / \? # ,$"),
-        ("a,b", ValueError, r"^order_id must not hold any of / \? # ,$"),
+        ("a/b", ValueError, r"^order_id must not hold any of / \? # , %$"),
+        ("a?b", ValueError, r"^order_id must not hold any of / \? # , %$"),
+        ("a#b", ValueError, r"^order_id must not hold any of / \? # , %$"),
+        ("a,b", ValueError, r"^order_id must not hold any of / \? # , %$"),
         (".", ValueError, r"^order_id must not be \. or \.\.$"),
         (" .. ", ValueError, r"^order_id must not be \. or \.\.$"),
+        ("%2e%2e", ValueError, r"^order_id must not hold any of / \? # , %$"),
     ],
     ids=[
         "none",
@@ -256,6 +257,7 @@ def test_a_cancel_answered_401_twice_raises_after_two_posts(client: Client, http
         "comma",
         "dot",
         "dot-dot",
+        "encoded-dot-dot",
     ],
 )
 def test_a_bad_order_id_is_refused_before_any_request(

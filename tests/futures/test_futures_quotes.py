@@ -300,8 +300,9 @@ def test_no_ids_return_an_empty_list_and_send_nothing(client: Client, http: Http
         ([CONTRACT_ID, "  "], ValueError, r"^contract_ids\[1\] is empty after trimming$"),
         ([f"{CONTRACT_ID},{SECOND_ID}"], ValueError, r"^contract_ids\[0\] must not hold"),
         ([CONTRACT_ID, ".."], ValueError, r"^contract_ids\[1\] must not be \. or \.\.$"),
+        ([CONTRACT_ID, ".%2e"], ValueError, r"^contract_ids\[1\] must not hold"),
     ],
-    ids=["not-iterable", "item-type", "blank-item", "comma", "dot-dot"],
+    ids=["not-iterable", "item-type", "blank-item", "comma", "dot-dot", "encoded-dot-dot"],
 )
 def test_a_bad_id_is_refused_before_sending(
     client: Client, http: HttpMock, ids: Any, error: type[Exception], message: str

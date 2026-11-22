@@ -40,7 +40,7 @@ def send_futures_cancel(state: ClientState, order_id: object) -> Routine[Futures
 
     Raises:
         TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-        ValueError: ``order_id`` is empty once trimmed, holds ``/``, ``?``, ``#`` or ``,``,
+        ValueError: ``order_id`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``,
             or is ``.`` or ``..``; nothing is sent.
         NoContractAccountError: The login has no futures account; nothing is sent after the
             accounts read.

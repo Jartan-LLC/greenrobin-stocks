@@ -80,8 +80,8 @@ def read_futures_contract(state: ClientState, symbol: object) -> Routine[Futures
         UnknownContractError: Robinhood answers 404, or with no contract.
         UnexpectedResponseError: The answer isn't an object, or its ``result`` isn't one.
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-        ValueError: ``symbol`` is empty, holds ``/``, ``?``, ``#`` or ``,``, or is ``.`` or ``..``;
-            nothing is sent.
+        ValueError: ``symbol`` is empty, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or
+            ``..``; nothing is sent.
     """
     sent = checked_symbol(symbol)
     url = contract_by_symbol_url(sent)
@@ -101,8 +101,8 @@ def read_futures_contract_by_id(
         UnknownContractError: Robinhood answers 404, or with no contract.
         UnexpectedResponseError: The answer isn't an object.
         TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-        ValueError: ``contract_id`` is empty, holds ``/``, ``?``, ``#`` or ``,``, or is ``.`` or
-            ``..``; nothing is sent.
+        ValueError: ``contract_id`` is empty, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.``
+            or ``..``; nothing is sent.
     """
     sent = checked_contract_id(contract_id)
     url = contract_by_id_url(sent)
@@ -123,8 +123,8 @@ def read_futures_contracts(
     Raises:
         TypeError: Both criteria are ``None``, or one isn't a ``str`` or an iterable of
             ``str``; nothing is sent.
-        ValueError: An id is empty, holds ``/``, ``?``, ``#`` or ``,``, or is ``.`` or ``..``;
-            nothing is sent.
+        ValueError: An id is empty, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or
+            ``..``; nothing is sent.
     """
     if contract_ids is None and product_ids is None:
         msg = "give contract_ids, product_ids or both"
@@ -167,7 +167,7 @@ def read_futures_quote_by_id(state: ClientState, contract_id: object) -> Routine
         UnexpectedResponseError: The answer has no ``data`` list, holds a quote for another
             id, or two quotes.
         TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-        ValueError: ``contract_id`` is empty, holds ``/``, ``?``, ``#`` or ``,``, or is ``.``
+        ValueError: ``contract_id`` is empty, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.``
             or ``..``; nothing is sent.
     """
     return (yield from read_quote_by_id(state, _read_quotes, contract_id, product=PRODUCT))
@@ -206,8 +206,8 @@ def read_futures_quotes_by_id(
         UnexpectedResponseError: The answer has no ``data`` list, holds a quote for an id
             not asked, or two for one id.
         TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing is sent.
-        ValueError: An id is empty, holds ``/``, ``?``, ``#`` or ``,``, or is ``.`` or ``..``;
-            nothing is sent.
+        ValueError: An id is empty, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or
+            ``..``; nothing is sent.
     """
     ids = checked_contract_ids(contract_ids)
     if not ids:
