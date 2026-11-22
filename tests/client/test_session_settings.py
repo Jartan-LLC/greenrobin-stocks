@@ -162,8 +162,8 @@ def test_the_request_hook_still_receives_timeout_and_max_retries(
     close(default)
 
     assert request_hook.calls == [
-        (timed._state, (), {"timeout": 5, "max_retries": 3}),
-        (default._state, (), {"timeout": OMITTED, "max_retries": 3}),
+        (timed._state, (), {"timeout": 5, "max_retries": _request.MAX_RETRIES}),
+        (default._state, (), {"timeout": OMITTED, "max_retries": _request.MAX_RETRIES}),
     ]
     assert request_hook.calls[1][2]["timeout"] is OMITTED
     assert [kwargs for _, _, kwargs in sessions_hook.calls] == [DEFAULTS, DEFAULTS]

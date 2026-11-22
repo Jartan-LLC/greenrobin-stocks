@@ -435,7 +435,7 @@ def test_the_constructor_passes_timeout_to_the_request_hook_unchanged(
     assert timeouts[1] is None
     assert timeouts[2] == 5
     max_retries = [given for _, _, given in received]
-    assert max_retries[:2] == [3, 3]
+    assert max_retries[:2] == [_request.MAX_RETRIES, _request.MAX_RETRIES]
     assert max_retries[2] is retries
 
 
