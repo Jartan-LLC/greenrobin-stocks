@@ -183,7 +183,8 @@ def old_open_stop() -> dict[str, Any]:
 def test_an_open_stop_older_than_the_window_is_cancelled_by_cancel_all_and_not_listed(
     client: Client, http: HttpMock
 ):
-    # Robinhood answers the bounded read without the old stop, and the full read with it.
+    # Robinhood answers the bounded read without the stop last updated before the window, and
+    # the full read with it.
     stop = old_open_stop()
     assert stop["updated_at"] < BOUND
     http.get(ORDERS_URL, query=BOUNDED_QUERY, json=page())
