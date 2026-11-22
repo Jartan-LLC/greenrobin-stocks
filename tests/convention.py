@@ -25,7 +25,9 @@ if sys.version_info >= (3, 14):
     import annotationlib
 
 # (part, detail): the part spelled as the message spells it.
-Violation = tuple[str, str]
+_Violation = tuple[str, str]
+
+_RETURN_ANNOTATION = "return annotation"
 
 _SNAKE_CASE = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*")
 
@@ -55,7 +57,7 @@ class _Rule:
     title: str
     parts: tuple[str, ...]
     applies: Callable[[_Judged], bool]
-    check: Callable[[_Judged], Iterator[Violation]]
+    check: Callable[[_Judged], Iterator[_Violation]]
 
 
 def _is_public(judged: _Judged) -> bool:
@@ -66,18 +68,18 @@ def _is_public_or_init(judged: _Judged) -> bool:
     return _is_public(judged) or judged.name == "__init__"
 
 
-def _check_method_name(judged: _Judged) -> Iterator[Violation]:
+def _check_method_name(judged: _Judged) -> Iterator[_Violation]:
     if not _SNAKE_CASE.fullmatch(judged.name):
         yield "method name", f"{judged.name!r} is not snake_case"
 
 
-def _check_parameter_names(judged: _Judged) -> Iterator[Violation]:
+def _check_parameter_names(judged: _Judged) -> Iterator[_Violation]:
     for parameter in judged.parameters:
         if not _SNAKE_CASE.fullmatch(parameter.name):
             yield _parameter_part(parameter.name), "is not snake_case"
 
 
-def _check_options_keyword_only(judged: _Judged) -> Iterator[Violation]:
+def _check_options_keyword_only(judged: _Judged) -> Iterator[_Violation]:
     for parameter in judged.parameters:
         part = _parameter_part(parameter.name)
         if parameter.kind is inspect.Parameter.POSITIONAL_ONLY:
@@ -104,7 +106,7 @@ def _is_client_init(judged: _Judged) -> bool:
     )
 
 
-def _check_constructor_settings(judged: _Judged) -> Iterator[Violation]:
+def _check_constructor_settings(judged: _Judged) -> Iterator[_Violation]:
     for parameter in judged.parameters:
         part = _parameter_part(parameter.name)
         if parameter.kind is inspect.Parameter.VAR_KEYWORD:
@@ -124,7 +126,7 @@ def _is_stock_or_option_order(judged: _Judged) -> bool:
     return (name == "order" or name.startswith("order_")) and "crypto" not in name
 
 
-def _check_account_number(judged: _Judged) -> Iterator[Violation]:
+def _check_account_number(judged: _Judged) -> Iterator[_Violation]:
     part = _parameter_part("account_number")
     parameter = next((p for p in judged.parameters if p.name == "account_number"), None)
     if parameter is None:
@@ -164,26 +166,26 @@ def _mentions_any(annotation: object) -> bool:
     return annotation is Any or any(_mentions_any(arg) for arg in _type_arguments(annotation))
 
 
-def _check_return_type(judged: _Judged) -> Iterator[Violation]:
+def _check_return_type(judged: _Judged) -> Iterator[_Violation]:
     if judged.return_annotation is inspect.Signature.empty:
-        yield "return annotation", "is missing"
+        yield _RETURN_ANNOTATION, "is missing"
     elif _mentions_any(judged.return_annotation):
-        yield "return annotation", "mentions typing.Any"
+        yield _RETURN_ANNOTATION, "mentions typing.Any"
 
 
 def _takes_input_symbols(judged: _Judged) -> bool:
     return _is_public(judged) and any(p.name == "input_symbols" for p in judged.parameters)
 
 
-def _check_returns_list(judged: _Judged) -> Iterator[Violation]:
+def _check_returns_list(judged: _Judged) -> Iterator[_Violation]:
     if typing.get_origin(_without_metadata(judged.return_annotation)) is not list:
-        yield "return annotation", "is not list[...]"
+        yield _RETURN_ANNOTATION, "is not list[...]"
 
 
 _RETURN_TYPE_SWITCHES = frozenset({"info", "jsonify", "jsonify_data"})
 
 
-def _check_no_return_type_switch(judged: _Judged) -> Iterator[Violation]:
+def _check_no_return_type_switch(judged: _Judged) -> Iterator[_Violation]:
     for parameter in judged.parameters:
         if parameter.name in _RETURN_TYPE_SWITCHES:
             yield _parameter_part(parameter.name), "is not allowed"
@@ -229,14 +231,14 @@ _RULES: tuple[_Rule, ...] = (
     _Rule(
         id="R-2",
         title="Every method declares a concrete return type",
-        parts=("return annotation",),
+        parts=(_RETURN_ANNOTATION,),
         applies=_is_public,
         check=_check_return_type,
     ),
     _Rule(
         id="R-3",
         title="Several tickers give a list",
-        parts=("return annotation",),
+        parts=(_RETURN_ANNOTATION,),
         applies=_takes_input_symbols,
         check=_check_returns_list,
     ),
@@ -296,21 +298,16 @@ def _judge(obj: object) -> _Judged:
     if drops_receiver:
         parameters = parameters[1:]
 
-    unresolved: dict[str, str] = {}
-    resolved: list[inspect.Parameter] = []
-    for parameter in parameters:
-        part = _parameter_part(parameter.name)
-        annotation = _resolve(parameter.annotation, part, globalns, unresolved)
-        resolved.append(parameter.replace(annotation=annotation))
-    return_annotation = _resolve(
-        signature.return_annotation, "return annotation", globalns, unresolved
-    )
-
+    annotations = {_parameter_part(p.name): p.annotation for p in parameters}
+    annotations[_RETURN_ANNOTATION] = signature.return_annotation
+    resolved, unresolved = _resolve_parts(annotations, globalns)
     return _Judged(
         qualname=qualname,
         name=obj.__name__,
-        parameters=tuple(resolved),
-        return_annotation=return_annotation,
+        parameters=tuple(
+            p.replace(annotation=resolved[_parameter_part(p.name)]) for p in parameters
+        ),
+        return_annotation=resolved[_RETURN_ANNOTATION],
         unresolved=unresolved,
     )
 
@@ -345,12 +342,30 @@ def _signature(obj: Callable[..., object]) -> inspect.Signature:
     return inspect.signature(obj)
 
 
-def _resolve(
-    annotation: object, part: str, globalns: dict[str, Any], unresolved: dict[str, str]
-) -> object:
-    """Evaluate a string annotation; record a message line for ``part`` if it doesn't resolve.
+def _resolve_parts(
+    annotations: dict[str, object], globalns: dict[str, Any]
+) -> tuple[dict[str, object], dict[str, str]]:
+    """Resolve the annotation of each part.
 
-    An annotation with a quoted name inside it doesn't resolve either.
+    Returns:
+        Each part's annotation, resolved where it resolves and as written where it doesn't, and
+        for each part that doesn't, the message line that says why.
+    """
+    resolved: dict[str, object] = {}
+    unresolved: dict[str, str] = {}
+    for part, annotation in annotations.items():
+        resolved[part], reason = _resolve(annotation, globalns)
+        if reason is not None:
+            unresolved[part] = f"{part}: cannot resolve annotation {annotation!r}: {reason}"
+    return resolved, unresolved
+
+
+def _resolve(annotation: object, globalns: dict[str, Any]) -> tuple[object, str | None]:
+    """Evaluate a string annotation.
+
+    Returns:
+        The resolved annotation and ``None``, or ``annotation`` as written and why it doesn't
+        resolve. An annotation with a quoted name inside it doesn't resolve either.
     """
     resolved = annotation
     if isinstance(annotation, str):
@@ -361,18 +376,11 @@ def _resolve(
             if isinstance(resolved, str):
                 resolved = eval(resolved, globalns)  # noqa: S307
         except Exception as exc:
-            unresolved[part] = (
-                f"{part}: cannot resolve annotation {annotation!r}: {type(exc).__name__}: {exc}"
-            )
-            return annotation
+            return annotation, f"{type(exc).__name__}: {exc}"
     nested = _nested_forward_reference(resolved)
     if nested is not None:
-        unresolved[part] = (
-            f"{part}: cannot resolve annotation {annotation!r}: "
-            f"the quoted name {nested!r} inside it is not evaluated"
-        )
-        return annotation
-    return resolved
+        return annotation, f"the quoted name {nested!r} inside it is not evaluated"
+    return resolved, None
 
 
 def _nested_forward_reference(annotation: object) -> str | None:
@@ -396,15 +404,12 @@ def _parameter_part(name: str) -> str:
     return f"parameter '{name}'"
 
 
-# The rule parts that read an annotation, spelled as the page spells them.
-_ANNOTATION_PARTS = frozenset({"parameter annotation", "return annotation"})
-
-
 def _violation_lines(judged: _Judged) -> Iterator[str]:
     for rule in _RULES:
         if not rule.applies(judged):
             continue
-        reads_annotation = not _ANNOTATION_PARTS.isdisjoint(rule.parts)
+        # No Checked rule reads a parameter's annotation.
+        reads_annotation = _RETURN_ANNOTATION in rule.parts
         for part, detail in rule.check(judged):
             # A line judging an annotation that didn't resolve would judge its text.
             if not (reads_annotation and part in judged.unresolved):
