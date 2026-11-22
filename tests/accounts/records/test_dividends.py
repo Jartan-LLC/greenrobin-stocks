@@ -438,9 +438,10 @@ def test_read_dividends_of_reads_every_page_once_keeping_the_accounts_asked(
     first, second, third = two_account_dividends()
     answer_pages(http, DIVIDENDS, [first, second], [third])
 
-    result = client._run(read_dividends_of(client._state, {FIRST, SECOND}))
+    result = client._run(read_dividends_of(client._state, [FIRST, SECOND]))
 
-    assert [dividend.id for dividend in result] == [e["id"] for e in (first, second, third)]
+    assert [dividend.id for dividend in result[FIRST]] == [first["id"], second["id"]]
+    assert [dividend.id for dividend in result[SECOND]] == [third["id"]]
     assert sent(http) == [DIVIDENDS_REQUEST, DIVIDENDS_PAGE_2]
 
 
@@ -448,9 +449,10 @@ def test_read_dividends_of_builds_only_the_accounts_asked(client: Client, http: 
     first, second, third = two_account_dividends()
     answer_pages(http, DIVIDENDS, [first, second, edited(third, amount="abc")])
 
-    result = client._run(read_dividends_of(client._state, {FIRST}))
+    result = client._run(read_dividends_of(client._state, [FIRST]))
 
-    assert [dividend.id for dividend in result] == [first["id"], second["id"]]
+    assert list(result) == [FIRST]
+    assert [dividend.id for dividend in result[FIRST]] == [first["id"], second["id"]]
 
 
 def test_read_dividends_of_raises_on_a_failed_page_with_no_list(client: Client, http: HttpMock):
@@ -458,4 +460,4 @@ def test_read_dividends_of_raises_on_a_failed_page_with_no_list(client: Client, 
     http.get(page_link(DIVIDENDS), status=500, json={})
 
     with pytest.raises(RequestRefusedError):
-        client._run(read_dividends_of(client._state, {FIRST}))
+        client._run(read_dividends_of(client._state, [FIRST]))

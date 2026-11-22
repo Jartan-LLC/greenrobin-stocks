@@ -5,7 +5,7 @@ per-instrument summary send no request.
 """
 
 import datetime
-from collections.abc import Container, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from decimal import Decimal
 
 import httpx2
@@ -124,19 +124,23 @@ def read_dividends(state: ClientState) -> Routine[list[Dividend]]:
     return [build(Dividend, entry) for entry in entries]
 
 
-def read_dividends_of(state: ClientState, numbers: Container[str]) -> Routine[list[Dividend]]:
+def read_dividends_of(
+    state: ClientState, numbers: Iterable[str]
+) -> Routine[dict[str, list[Dividend]]]:
     """Read every page once, and build only the dividends of the accounts numbered ``numbers``.
 
     Each dividend is told by its own ``account`` URL, read on every item before anything
-    else of it, as ``dividends_of_account`` reads it. A dividend of another account is never
-    built, so a value it holds that its model can't read doesn't fail the read.
+    else of it: it belongs to the account when the URL's path is ``/accounts/<number>/``,
+    with or without the trailing slash. A dividend of another account is never built, so a
+    value it holds that its model can't read doesn't fail the read.
 
     Args:
         state: The client's state.
         numbers: The numbers of the accounts to keep.
 
     Returns:
-        Those accounts' dividends, in order; no partial list on a failure.
+        Each of those accounts' dividends in order, by its number; ``[]`` for an account
+        with none. No partial result on a failure.
 
     Raises:
         UnreadableFieldError: A dividend isn't a JSON object, or its ``account`` is absent
@@ -144,28 +148,13 @@ def read_dividends_of(state: ClientState, numbers: Container[str]) -> Routine[li
             would under-report a total. Or a dividend kept holds a value its model can't
             read.
     """
+    kept: dict[str, list[Dividend]] = {number: [] for number in numbers}
     entries = yield from paginate(state, DIVIDENDS)
-    return [build(Dividend, entry) for entry in entries if _entry_account_number(entry) in numbers]
-
-
-def dividends_of_account(dividends: Iterable[Dividend], account_number: str) -> list[Dividend]:
-    """Keep the dividends of one account, by each dividend's own ``account`` URL.
-
-    A dividend belongs to the account when its ``account`` URL's path is
-    ``/accounts/<account_number>/``, with or without the trailing slash. Sends nothing.
-
-    Args:
-        dividends: The dividends to narrow.
-        account_number: The account's number.
-
-    Returns:
-        That account's dividends, in order.
-
-    Raises:
-        UnreadableFieldError: A dividend's ``account`` is absent or isn't an account URL;
-            it is never dropped, which would under-report a total.
-    """
-    return [dividend for dividend in dividends if _number_in(dividend.account) == account_number]
+    for entry in entries:
+        number = _entry_account_number(entry)
+        if number in kept:
+            kept[number].append(build(Dividend, entry))
+    return kept
 
 
 def total_dividends(dividends: Iterable[Dividend]) -> Decimal:
@@ -260,7 +249,7 @@ def account_dividends(state: ClientState, account_number: str | None) -> Routine
     if account_number is None:
         return (yield from read_dividends(state))
     number = check_account_number(account_number)
-    return (yield from read_dividends_of(state, {number}))
+    return (yield from read_dividends_of(state, [number]))[number]
 
 
 def account_dividend_total(state: ClientState, account_number: str | None) -> Routine[Decimal]:

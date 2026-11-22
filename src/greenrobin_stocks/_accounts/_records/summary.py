@@ -57,7 +57,7 @@ def account_summary(state: ClientState, account_number: str | None) -> Routine[A
     account = yield from choose_account(state, account_number)
     number = account_number_of(account)
     portfolio = yield from read_portfolio(state, number)
-    dividends = yield from read_dividends_of(state, {number})
+    dividends = (yield from read_dividends_of(state, [number]))[number]
     values = {
         "equity": portfolio.equity,
         "extended_hours_equity": portfolio.extended_hours_equity,

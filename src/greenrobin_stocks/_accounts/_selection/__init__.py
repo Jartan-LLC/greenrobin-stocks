@@ -27,9 +27,6 @@ from greenrobin_stocks._accounts._selection.models import (
     AccountMarginBalance as AccountMarginBalance,
 )
 from greenrobin_stocks._accounts._selection.models import Portfolio as Portfolio
-from greenrobin_stocks._accounts._selection.operations import (
-    account_number_of as account_number_of,
-)
 from greenrobin_stocks._accounts._selection.operations import choose_account as choose_account
 from greenrobin_stocks._accounts._selection.operations import (
     list_account_entries as list_account_entries,
@@ -42,6 +39,9 @@ from greenrobin_stocks._accounts._selection.operations import (
 )
 from greenrobin_stocks._accounts._selection.operations import (
     resolve_account_number as resolve_account_number,
+)
+from greenrobin_stocks._accounts._selection.rules import (
+    account_number_of as account_number_of,
 )
 from greenrobin_stocks._accounts._selection.rules import (
     check_account_number as check_account_number,

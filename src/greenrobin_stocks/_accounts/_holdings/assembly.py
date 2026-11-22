@@ -126,24 +126,18 @@ def _asked_symbol(held: HeldPosition) -> str | None:
     return normalize_symbol(symbol)
 
 
-def symbols_sent(helds: Iterable[HeldPosition]) -> list[str]:
-    """The distinct normalized symbols of the non-inactive holdings, first seen first."""
-    found: dict[str, None] = {}
-    for held in helds:
-        symbol = _asked_symbol(held)
-        if symbol is not None:
-            found.setdefault(symbol)
-    return list(found)
+def refs_for(helds: Iterable[HeldPosition]) -> list[InstrumentRef]:
+    """One instrument ref per distinct normalized symbol of the non-inactive holdings.
 
-
-def refs_for(helds: Iterable[HeldPosition], symbols: Sequence[str]) -> list[InstrumentRef]:
-    """One instrument ref per symbol sent, from the first holding asked with it."""
+    Each ref is the first holding's asked with its symbol, in the order the symbols are
+    first seen; the quotes and fundamentals are asked for these symbols, in this order.
+    """
     first: dict[str, HeldPosition] = {}
     for held in helds:
         symbol = _asked_symbol(held)
         if symbol is not None:
             first.setdefault(symbol, held)
-    return [_ref(symbol, first[symbol]) for symbol in symbols]
+    return [_ref(symbol, held) for symbol, held in first.items()]
 
 
 def _instrument_url(held: HeldPosition) -> str | None:

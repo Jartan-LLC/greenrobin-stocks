@@ -1,6 +1,7 @@
-"""The pure dividend rules holdings calls, and exact figures in any context.
+"""The dividend rules holdings calls, and exact figures in any context.
 
-The pure routines run directly on built models. The public cases set the caller's decimal
+The pure routines run directly on built models; ``read_dividends_of`` runs through each
+client's ``_run``, so both drivers run it. The public cases set the caller's decimal
 precision to 2 and prove, with a control routine run through each client's ``_run``, that
 the hostile context reached the routine on both drivers.
 """
@@ -14,7 +15,7 @@ import pytest
 
 from greenrobin_stocks import Client, Dividend, UnreadableFieldError
 from greenrobin_stocks._accounts._records import (
-    dividends_of_account,
+    read_dividends_of,
     summarize_dividends,
     total_dividends,
 )
@@ -66,23 +67,40 @@ def with_account(value: object) -> dict[str, Any]:
     return edited(dividends()[0], account=value)
 
 
-# dividends_of_account
+# read_dividends_of's narrowing
 
 
-def test_narrowing_keeps_that_accounts_dividends_in_order():
+def test_narrowing_keeps_each_accounts_dividends_in_order(client: Client, http: HttpMock):
     first, second, third = two_account_dividends()
+    answer_pages(http, DIVIDENDS, [first, second, third])
 
-    assert ids(dividends_of_account(models([first, second, third]), FIRST)) == [
-        first["id"],
-        second["id"],
-    ]
-    assert ids(dividends_of_account(models([first, second, third]), SECOND)) == [third["id"]]
+    kept = client._run(read_dividends_of(client._state, [FIRST, SECOND]))
+
+    assert {number: ids(found) for number, found in kept.items()} == {
+        FIRST: [first["id"], second["id"]],
+        SECOND: [third["id"]],
+    }
 
 
-def test_narrowing_matches_an_account_url_without_its_trailing_slash():
+def test_narrowing_gives_an_empty_list_to_an_account_with_no_dividend(
+    client: Client, http: HttpMock
+):
+    answer_pages(http, DIVIDENDS, dividends())
+
+    kept = client._run(read_dividends_of(client._state, [FIRST, SECOND]))
+
+    assert (len(kept[FIRST]), kept[SECOND]) == (len(dividends()), [])
+
+
+def test_narrowing_matches_an_account_url_without_its_trailing_slash(
+    client: Client, http: HttpMock
+):
     entry = edited(dividends()[0], account=f"{ACCOUNTS}{FIRST}")
+    answer_pages(http, DIVIDENDS, [entry])
 
-    assert ids(dividends_of_account(models([entry]), FIRST)) == [entry["id"]]
+    kept = client._run(read_dividends_of(client._state, [FIRST]))
+
+    assert ids(kept[FIRST]) == [entry["id"]]
 
 
 @pytest.mark.parametrize(
@@ -95,12 +113,14 @@ def test_narrowing_matches_an_account_url_without_its_trailing_slash():
         pytest.param("https://api.robinhood.com:abc/accounts/1/", id="unparsable"),
     ],
 )
-def test_an_unattributable_dividend_raises_when_narrowing_with_no_chain(account: object):
+def test_an_unattributable_dividend_raises_when_narrowing_with_no_chain(
+    client: Client, http: HttpMock, account: object
+):
     first, second, _ = dividends()
-    entries = [first, edited(second, account=account)]
+    answer_pages(http, DIVIDENDS, [first, edited(second, account=account)])
 
     with pytest.raises(UnreadableFieldError, match=UNATTRIBUTABLE) as raised:
-        dividends_of_account(models(entries), FIRST)
+        client._run(read_dividends_of(client._state, [FIRST]))
 
     assert raised.value.__cause__ is None
     assert raised.value.__context__ is None
@@ -136,7 +156,7 @@ def test_an_unattributable_dividend_is_returned_when_not_narrowing(client: Clien
     ],
 )
 def test_the_account_number_is_read_as_the_dividend_model_reads_it(entry: Any):
-    # The model's reading: build, then the account URL parse dividends_of_account applies.
+    # The model's reading: build, then the account URL parse.
     expected = outcome(lambda: _number_in(build(Dividend, entry).account))
 
     assert outcome(lambda: _entry_account_number(entry)) == expected

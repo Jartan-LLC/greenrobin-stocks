@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import TypeVar
 
 from greenrobin_stocks._accounts._records.figures import written
-from greenrobin_stocks._accounts._records.urls import open_lots_url, order_lots_url
+from greenrobin_stocks._accounts._records.urls import OrderLotKind, open_lots_url, order_lots_url
 from greenrobin_stocks._accounts._selection import resolve_account_number
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import (
@@ -118,7 +118,7 @@ class ClosedTaxLot(Model):
 
 _Lot = TypeVar("_Lot", SelectedTaxLot, ClosedTaxLot)
 # The last segment of each order-lot model's path.
-_ORDER_LOT_KINDS: dict[type[SelectedTaxLot] | type[ClosedTaxLot], str] = {
+_ORDER_LOT_KINDS: dict[type[SelectedTaxLot] | type[ClosedTaxLot], OrderLotKind] = {
     SelectedTaxLot: "selected",
     ClosedTaxLot: "closed",
 }

@@ -55,7 +55,6 @@ EXPORTS = [
 HOLDINGS_ROUTINES = (
     "read_open_positions",
     "read_dividends_of",
-    "dividends_of_account",
     "summarize_dividends",
     "total_dividends",
 )

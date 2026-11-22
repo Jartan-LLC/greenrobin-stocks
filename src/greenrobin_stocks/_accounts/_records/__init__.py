@@ -20,9 +20,6 @@ from greenrobin_stocks._accounts._records.day_trades import DayTradeHistory as D
 from greenrobin_stocks._accounts._records.dividends import Dividend as Dividend
 from greenrobin_stocks._accounts._records.dividends import DividendSummary as DividendSummary
 from greenrobin_stocks._accounts._records.dividends import (
-    dividends_of_account as dividends_of_account,
-)
-from greenrobin_stocks._accounts._records.dividends import (
     read_dividends_of as read_dividends_of,
 )
 from greenrobin_stocks._accounts._records.dividends import (

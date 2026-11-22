@@ -142,7 +142,8 @@ def test_resolve_account_without_a_number_is_the_marked_default(client: Client, 
 
     found = client._run(resolve_account(client._state))
 
-    assert (found.account_number, found.url) == (DEFAULT, URLS[0])
+    assert (found.number, found.url) == (DEFAULT, URLS[0])
+    assert (found.account.account_number, found.account.url) == (DEFAULT, URLS[0])
     assert sent(http) == [LISTING_REQUEST]
 
 
@@ -151,7 +152,8 @@ def test_resolve_account_with_a_number_is_that_record(client: Client, http: Http
 
     found = client._run(resolve_account(client._state, SECOND))
 
-    assert (found.account_number, found.url) == (SECOND, URLS[1])
+    assert (found.number, found.url) == (SECOND, URLS[1])
+    assert (found.account.account_number, found.account.url) == (SECOND, URLS[1])
     assert sent(http) == [account_request(SECOND)]
 
 

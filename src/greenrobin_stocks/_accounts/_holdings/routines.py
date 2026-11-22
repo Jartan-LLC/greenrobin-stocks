@@ -18,12 +18,10 @@ from greenrobin_stocks._accounts._holdings.assembly import (
     holding,
     keyed,
     refs_for,
-    symbols_sent,
 )
 from greenrobin_stocks._accounts._holdings.models import Holding
 from greenrobin_stocks._accounts._records import (
     Dividend,
-    dividends_of_account,
     read_dividends_of,
     read_open_positions,
 )
@@ -65,10 +63,11 @@ def holdings_of_account(
         UnreadableFieldError: Two positions in one instrument would be keyed alike.
     """
     account = yield from choose_account(state, account_number)
-    positions = yield from _open_positions(state, account_number_of(account))
+    number = account_number_of(account)
+    positions = yield from _open_positions(state, number)
     if not positions:
         return {}
-    placed = yield from _in_account(state, account, positions)
+    placed = yield from _in_account(state, number, account, positions)
     assembled = yield from _assembled(state, placed, with_dividends)
     return keyed(assembled)
 
@@ -87,15 +86,16 @@ def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routi
         no open position in any.
     """
     accounts = yield from list_accounts(state)
-    opened: list[list[OpenPosition]] = []
+    opened: list[tuple[str, Account, list[OpenPosition]]] = []
     for account in accounts:
         # Passing None on would read every account's positions as this one's.
-        positions = yield from _open_positions(state, account_number_of(account))
-        opened.append(positions)
+        number = account_number_of(account)
+        positions = yield from _open_positions(state, number)
+        opened.append((number, account, positions))
     placed: list[AccountPosition] = []
-    for account, positions in zip(accounts, opened, strict=True):
+    for number, account, positions in opened:
         if positions:
-            placed += yield from _in_account(state, account, positions)
+            placed += yield from _in_account(state, number, account, positions)
     if not placed:
         return []
     assembled = yield from _assembled(state, placed, with_dividends)
@@ -119,10 +119,12 @@ def _open_positions(state: ClientState, number: str) -> Routine[list[OpenPositio
 
 
 def _in_account(
-    state: ClientState, account: Account, positions: list[OpenPosition]
+    state: ClientState, number: str, account: Account, positions: list[OpenPosition]
 ) -> Routine[list[AccountPosition]]:
-    """One account's open positions, each with that account's records, its portfolio read."""
-    number = account_number_of(account)
+    """One account's open positions, each with that account's records, its portfolio read.
+
+    ``number`` is the account's, already checked by ``account_number_of``.
+    """
     portfolio = yield from read_portfolio(state, number)
     records = AccountRecords(number=number, account=account, portfolio=portfolio)
     return [
@@ -145,19 +147,19 @@ def _assembled(
         )
         for one, entry in zip(placed, entries, strict=True)
     ]
-    symbols = symbols_sent(helds)
+    refs = refs_for(helds)
+    symbols = [ref.symbol for ref in refs]
     quotes: dict[str, StockQuote | UnknownSymbol] = {}
     fundamentals: dict[str, Fundamentals | UnknownSymbol] = {}
     if symbols:
         quoted = yield from quotes_for_symbols(state, symbols)
         quotes = dict(zip(symbols, quoted, strict=True))
-        answered = yield from fundamentals_for_refs(state, refs_for(helds, symbols))
+        answered = yield from fundamentals_for_refs(state, refs)
         fundamentals = dict(zip(symbols, answered, strict=True))
     dividends: dict[str, list[Dividend]] | None = None
     if with_dividends:
         numbers = dict.fromkeys(one.records.number for one in placed)
-        kept = yield from read_dividends_of(state, numbers)
-        dividends = {number: dividends_of_account(kept, number) for number in numbers}
+        dividends = yield from read_dividends_of(state, numbers)
     return [
         (held, holding(held, quotes=quotes, fundamentals=fundamentals, dividends=dividends))
         for held in helds

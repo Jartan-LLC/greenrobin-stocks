@@ -4,6 +4,11 @@ Each is a constant on Robinhood's API host, or a builder that puts values in a f
 an account number, an instrument id or an order id, each checked before it is passed.
 """
 
+from typing import Literal
+
+# The last segment of an order-lot path: the lots the order selected, or those it closed.
+OrderLotKind = Literal["selected", "closed"]
+
 API = "https://api.robinhood.com"
 USER = f"{API}/user/"
 BASIC_INFO = f"{API}/user/basic_info/"
@@ -24,6 +29,6 @@ def open_lots_url(account_number: str, instrument_id: str) -> str:
     return f"{API}/tax_lots/open/{account_number}/{instrument_id}/"
 
 
-def order_lots_url(order_id: str, kind: str) -> str:
+def order_lots_url(order_id: str, kind: OrderLotKind) -> str:
     """The URL of the tax lots one order selected or closed, by its checked id."""
     return f"{API}/tax_lots/order/{order_id}/{kind}/"
