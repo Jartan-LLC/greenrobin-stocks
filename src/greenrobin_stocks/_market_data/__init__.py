@@ -16,7 +16,7 @@ the package root read the same way in each slot:
 
 The slot is composed from three sub-packages, each with its own mixins and ``__all__``:
 ``_lookups`` (instrument and quote lookups and the shared vocabulary), ``_company``
-(company data) and ``_markets`` (markets, no methods yet). This module is the only place the three are
+(company data) and ``_markets`` (markets). This module is the only place the three are
 composed: the mixins derive from the three sub-packages' in that order, and ``__all__``
 merges theirs in the same order. At import, ``check_members`` fails on a member that two
 sub-packages define, or that one defines beside the core base, and ``check_exports`` on a
