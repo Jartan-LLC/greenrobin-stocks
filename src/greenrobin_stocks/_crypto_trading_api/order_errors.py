@@ -222,16 +222,8 @@ def _rebuilt(
     return cls.__new__(cls, *args)
 
 
-# The kinds a POST or reading its answer raises, each with its subclass above.
-SENT_KINDS = (
-    RequestRefusedError,
-    RequestTimeoutError,
-    ConnectionFailedError,
-    UnexpectedResponseError,
-    UnreadableFieldError,
-)
-
-# Each kind and its subclass, the most specific kind first.
+# Each kind a POST or reading its answer raises, with its subclass above, the most specific
+# kind first.
 _SUBCLASSES: tuple[tuple[type[Exception], Callable[..., CryptoApiOrderSentError]], ...] = (
     (CryptoApiKeysRefusedError, CryptoApiOrderKeysRefusedError),
     (RetryLaterError, CryptoApiOrderRetryLaterError),
@@ -241,6 +233,10 @@ _SUBCLASSES: tuple[tuple[type[Exception], Callable[..., CryptoApiOrderSentError]
     (UnexpectedResponseError, CryptoApiOrderUnexpectedResponseError),
     (UnreadableFieldError, CryptoApiOrderUnreadableFieldError),
 )
+
+# What a placement catches after its POST: taken from the mapping, so no kind it catches lacks
+# a subclass.
+SENT_KINDS: tuple[type[Exception], ...] = tuple(kind for kind, _ in _SUBCLASSES)
 
 
 def sent_error(error: Exception, client_order_id: str) -> CryptoApiOrderSentError:
@@ -255,8 +251,8 @@ def sent_error(error: Exception, client_order_id: str) -> CryptoApiOrderSentErro
         The matching exported subclass, the most specific kind first.
 
     Raises:
-        AssertionError: ``error`` is of no kind in the mapping, a bug in this module: the
-            placement would otherwise lose the real error and its id after the POST.
+        AssertionError: ``error`` is of no kind in the mapping, a bug in the caller: a
+            placement catches only ``SENT_KINDS``, which the mapping gives.
     """
     for kind, subclass in _SUBCLASSES:
         if isinstance(error, kind):

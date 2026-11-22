@@ -35,7 +35,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._crypto_trading_api import order_calls, order_errors
+from greenrobin_stocks._crypto_trading_api import order_calls
 from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
 from greenrobin_stocks._crypto_trading_api.order_errors import (
     _SUBCLASSES,
@@ -568,15 +568,17 @@ def test_every_sent_kind_maps_to_a_subclass_of_itself():
     kinds = {kind.__name__ for kind in SENT_KINDS}
 
     assert kinds == {
+        "CryptoApiKeysRefusedError",
+        "RetryLaterError",
         "RequestRefusedError",
         "RequestTimeoutError",
         "ConnectionFailedError",
         "UnexpectedResponseError",
         "UnreadableFieldError",
     }
-    # A kind caught but missing from the mapping would make sent_error raise
-    # AssertionError after the POST, in place of an error carrying the id.
-    assert set(SENT_KINDS) <= {kind for kind, _ in _SUBCLASSES}
+    for kind, subclass in _SUBCLASSES:
+        assert isinstance(subclass, type)
+        assert issubclass(subclass, kind)
 
 
 @pytest.mark.parametrize("error", [ValueError("synthetic"), GreenrobinStocksError("synthetic")])
@@ -585,18 +587,6 @@ def test_an_exception_of_no_kind_is_a_bug_not_a_none(error: Exception):
         AssertionError, match=rf"^no sent-error subclass for {type(error).__name__}$"
     ):
         sent_error(error, CLIENT_ORDER_ID)
-
-
-def test_a_placement_whose_sent_kind_has_no_subclass_raises_the_bug_not_none(
-    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
-):
-    unmapped = tuple(pair for pair in _SUBCLASSES if pair[0] is not RequestTimeoutError)
-    monkeypatch.setattr(order_errors, "_SUBCLASSES", unmapped)
-    serve_pair(http)
-    http.post(ORDERS_URL, body=httpx2.ReadTimeout("synthetic"))
-
-    with pytest.raises(AssertionError, match=r"^no sent-error subclass for RequestTimeoutError$"):
-        place(keyed(client))
 
 
 def test_the_subclass_order_puts_its_kind_before_the_sent_base():
