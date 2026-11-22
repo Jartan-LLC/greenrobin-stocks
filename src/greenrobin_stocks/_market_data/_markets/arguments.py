@@ -71,7 +71,6 @@ def _is_calendar_day(date: str) -> bool:
     try:
         datetime.date(year, month, day)
     except ValueError:
-        # The refusal is raised by the caller, after this handler, so nothing is chained.
         return False
     return True
 

@@ -122,5 +122,4 @@ def _parsed(link: str) -> httpx2.URL | None:
     try:
         return httpx2.URL(link)
     except httpx2.InvalidURL:
-        # The refusal is raised by the caller, after this handler, so nothing is chained.
         return None

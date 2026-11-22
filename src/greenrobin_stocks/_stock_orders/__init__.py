@@ -14,19 +14,17 @@ package root read the same way in each slot:
 
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 
-The slot is composed from sub-packages, each with its own mixins, ``__all__`` and
-``CLIENT_DOC``: ``_history`` (order history and the shared stock-order vocabulary),
-``_cancels`` (open orders and cancels), ``_placement`` (placement) and ``_tax_lots``
-(tax-lot sells). This module is their only composition: the mixins derive from the
-sub-packages' in that order, and ``__all__`` and ``CLIENT_DOC`` merge theirs in the same
-order. At import, a member two sub-packages define,
-or one defines beside the core base, and a class two of them export, fail naming it.
+The slot is composed from its sub-packages, each with its own mixins, ``__all__`` and
+``CLIENT_DOC``. This module is their only composition: the mixins derive from the
+sub-packages', and ``__all__`` and ``CLIENT_DOC`` merge theirs, in one order. At import, a
+member two sub-packages define, or one defines beside the core base, and a class two of them
+export, fail naming it.
 
 Nothing is remembered: the construction hook is empty and the slot has no state.
 
-``list_stock_orders`` is re-imported here, from ``_history``, for other slots to import.
-The sub-packages import the stock-order vocabulary from
-``greenrobin_stocks._stock_orders._history`` instead, since this module imports them.
+Other slots import the stock-order vocabulary they need from here, where it is re-imported
+from ``_history``. The sub-packages import it from ``greenrobin_stocks._stock_orders._history``
+instead, since this module imports them.
 """
 
 # The package-private name is re-imported with a redundant alias, the form type checkers
