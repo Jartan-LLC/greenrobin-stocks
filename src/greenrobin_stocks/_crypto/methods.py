@@ -300,8 +300,10 @@ class SyncMethods(SyncCore):
         The price sent is the ask rounded up to the pair's price increment, so the price sent never
         makes the order stricter than the quote; Robinhood sets the fill price.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -330,7 +332,7 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -365,8 +367,10 @@ class SyncMethods(SyncCore):
         pair's quantity step: never under the amount, and over it by less than one quantity step at
         the reference price, which is the ask as read.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -394,7 +398,7 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -431,8 +435,10 @@ class SyncMethods(SyncCore):
         (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
         ``ValueError``, never rounded.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -463,7 +469,7 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -504,8 +510,10 @@ class SyncMethods(SyncCore):
         pair's quantity step: never under the amount, and over it by less than one quantity step at
         the reference price, which is the limit price.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -536,7 +544,7 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -570,8 +578,10 @@ class SyncMethods(SyncCore):
         The price sent is the bid rounded down to the pair's price increment, so the price sent
         never makes the order stricter than the quote; Robinhood sets the fill price.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -600,7 +610,7 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -637,8 +647,10 @@ class SyncMethods(SyncCore):
         hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
         whole position, sell it with ``order_sell_crypto_by_quantity``.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -666,7 +678,7 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -703,8 +715,10 @@ class SyncMethods(SyncCore):
         (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
         ``ValueError``, never rounded.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -735,7 +749,7 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -778,8 +792,10 @@ class SyncMethods(SyncCore):
         hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
         whole position, sell it with ``order_sell_crypto_by_quantity``.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -810,7 +826,7 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -861,8 +877,10 @@ class SyncMethods(SyncCore):
         ``RequestRefusedError``. To close a whole position, sell it with
         ``order_sell_crypto_by_quantity``.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -898,7 +916,7 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -981,8 +999,9 @@ class SyncMethods(SyncCore):
     def cancel_crypto_order(self, order_id: str) -> CryptoOrder | None:
         """Cancel one crypto order by its id.
 
-        The cancel is one POST with no body, sent once and never resent, even after a timeout:
-        when it fails, read the order with ``get_crypto_order_info`` before cancelling again.
+        The cancel is one POST with no body, never resent after a timeout, a lost connection or
+        any answer but a 401, which gets one resend once the session is renewed. When it fails,
+        read the order with ``get_crypto_order_info`` before cancelling again.
 
         Args:
             order_id: The order's id, as Robinhood gives it; sent as given.
@@ -1011,11 +1030,13 @@ class SyncMethods(SyncCore):
         It reads the whole order history; an order is open when its ``cancel_url`` is set,
         whatever its ``state``. Every open order's id is checked before the first cancel. Each
         cancel is the POST ``cancel_crypto_order`` sends for the order's id, never to the
-        received ``cancel_url``, sent once and never resent, even after a timeout, and its
-        answer is not read. A failed cancel doesn't stop the rest: every open order read is
-        tried, then ``CancelAllError`` names the ids cancelled and the ids that failed, such as
-        an order that filled between the read and its cancel. The orders cancelled stay
-        cancelled. Call ``get_all_open_crypto_orders`` to see what is left.
+        received ``cancel_url``, resent only after a 401, as that method's is, and its answer
+        is not read. A failed cancel doesn't stop the rest: every open order read is tried,
+        then ``CancelAllError`` names the ids cancelled and the ids that failed, such as an
+        order that filled between the read and its cancel. Only a ``RequestFailedError``
+        counts as a failed cancel: any other exception, such as a session that can't be
+        renewed, stops the run at once. The orders cancelled stay cancelled. Call
+        ``get_all_open_crypto_orders`` to see what is left.
 
         Returns:
             The open orders, as read before cancelling, when every cancel succeeded; ``[]``
@@ -1299,8 +1320,10 @@ class AsyncMethods(AsyncCore):
         The price sent is the ask rounded up to the pair's price increment, so the price sent never
         makes the order stricter than the quote; Robinhood sets the fill price.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1329,7 +1352,7 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1364,8 +1387,10 @@ class AsyncMethods(AsyncCore):
         pair's quantity step: never under the amount, and over it by less than one quantity step at
         the reference price, which is the ask as read.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1393,7 +1418,7 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1430,8 +1455,10 @@ class AsyncMethods(AsyncCore):
         (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
         ``ValueError``, never rounded.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1462,7 +1489,7 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1503,8 +1530,10 @@ class AsyncMethods(AsyncCore):
         pair's quantity step: never under the amount, and over it by less than one quantity step at
         the reference price, which is the limit price.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1535,7 +1564,7 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1569,8 +1598,10 @@ class AsyncMethods(AsyncCore):
         The price sent is the bid rounded down to the pair's price increment, so the price sent
         never makes the order stricter than the quote; Robinhood sets the fill price.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1599,7 +1630,7 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1636,8 +1667,10 @@ class AsyncMethods(AsyncCore):
         hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
         whole position, sell it with ``order_sell_crypto_by_quantity``.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1665,7 +1698,7 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1702,8 +1735,10 @@ class AsyncMethods(AsyncCore):
         (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
         ``ValueError``, never rounded.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1734,7 +1769,7 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1777,8 +1812,10 @@ class AsyncMethods(AsyncCore):
         hold; that is left to Robinhood's answer, which raises ``RequestRefusedError``. To close a
         whole position, sell it with ``order_sell_crypto_by_quantity``.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1809,7 +1846,7 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1860,8 +1897,10 @@ class AsyncMethods(AsyncCore):
         ``RequestRefusedError``. To close a whole position, sell it with
         ``order_sell_crypto_by_quantity``.
 
-        The order is sent once and never resent after a timeout: when a call raises a
-        ``RequestFailedError``, check the open orders before placing it again.
+        The order's POST is never resent after a timeout, a lost connection or any answer but
+        a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
+        When a call raises a ``RequestFailedError``, check the open orders before placing it
+        again.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1897,7 +1936,7 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for a rejection with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how. A reply to the
                 POST that can't be read as an order raises ``UnexpectedResponseError``, with the
-                reply as ``body``. The POST is never resent.
+                reply as ``body``. Only a 401 resends the POST.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -1980,8 +2019,9 @@ class AsyncMethods(AsyncCore):
     async def cancel_crypto_order(self, order_id: str) -> CryptoOrder | None:
         """Cancel one crypto order by its id.
 
-        The cancel is one POST with no body, sent once and never resent, even after a timeout:
-        when it fails, read the order with ``get_crypto_order_info`` before cancelling again.
+        The cancel is one POST with no body, never resent after a timeout, a lost connection or
+        any answer but a 401, which gets one resend once the session is renewed. When it fails,
+        read the order with ``get_crypto_order_info`` before cancelling again.
 
         Args:
             order_id: The order's id, as Robinhood gives it; sent as given.
@@ -2010,11 +2050,13 @@ class AsyncMethods(AsyncCore):
         It reads the whole order history; an order is open when its ``cancel_url`` is set,
         whatever its ``state``. Every open order's id is checked before the first cancel. Each
         cancel is the POST ``cancel_crypto_order`` sends for the order's id, never to the
-        received ``cancel_url``, sent once and never resent, even after a timeout, and its
-        answer is not read. A failed cancel doesn't stop the rest: every open order read is
-        tried, then ``CancelAllError`` names the ids cancelled and the ids that failed, such as
-        an order that filled between the read and its cancel. The orders cancelled stay
-        cancelled. Call ``get_all_open_crypto_orders`` to see what is left.
+        received ``cancel_url``, resent only after a 401, as that method's is, and its answer
+        is not read. A failed cancel doesn't stop the rest: every open order read is tried,
+        then ``CancelAllError`` names the ids cancelled and the ids that failed, such as an
+        order that filled between the read and its cancel. Only a ``RequestFailedError``
+        counts as a failed cancel: any other exception, such as a session that can't be
+        renewed, stops the run at once. The orders cancelled stay cancelled. Call
+        ``get_all_open_crypto_orders`` to see what is left.
 
         Returns:
             The open orders, as read before cancelling, when every cancel succeeded; ``[]``

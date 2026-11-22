@@ -4,8 +4,9 @@
 crypto account read, the currency pairs read, the quote read for the pair (market orders
 only) and one POST of the order. Every part is its own function: the checks in
 ``order_checks``, the price and quantity computation, the body and the POST. None logs,
-retries or remembers, and the POST goes out once. Only :func:`post_order` catches: a reply
-it can't read raises a request failure, because the order may have been placed.
+retries or remembers. The request path resends the POST only after a 401, once the session
+is renewed, with the same body and so the same ``ref_id``. Only :func:`post_order` catches:
+a reply it can't read raises a request failure, because the order may have been placed.
 """
 
 import uuid
@@ -142,7 +143,7 @@ def order_body(  # noqa: PLR0913 -- the body's keys, each passed by name
 
 
 def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[CryptoOrder | None]:
-    """POST the order once and read Robinhood's reply; ``None`` for a reply with no body.
+    """POST the order and read Robinhood's reply; ``None`` for a reply with no body.
 
     Raises:
         UnexpectedResponseError: The reply can't be read as an order. Robinhood may have

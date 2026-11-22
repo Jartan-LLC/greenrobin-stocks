@@ -144,7 +144,11 @@ def test_each_docstring_states_the_no_account_and_send_once_rules(cls: type, nam
         "With no crypto account it raises ``NoCryptoAccountError`` after the account read "
         "and sends nothing else." in doc
     )
-    assert "The order is sent once and never resent after a timeout" in doc
+    assert (
+        "The order's POST is never resent after a timeout, a lost connection or any answer "
+        "but a 401, which gets one resend, with the same ``ref_id``, once the session is "
+        "renewed." in doc
+    )
     assert "check the open orders before placing it again" in doc
     raises = doc.split(" Raises: ", maxsplit=1)[1]
     for error in (

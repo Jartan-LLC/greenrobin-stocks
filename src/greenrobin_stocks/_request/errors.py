@@ -210,8 +210,8 @@ RetryLaterError.__doc__ = (RetryLaterError.__doc__ or "").format(
 class CancelAllError(RequestFailedError):
     """A cancel-all tried every open order it read, and at least one cancel failed.
 
-    Each cancel was sent once, whether or not an earlier one failed; none is resent. The
-    first failed cancel is the ``__cause__``, and ``method``, ``url``, ``status`` and
+    Each cancel was sent, whether or not an earlier one failed, and resent only after a 401.
+    The first failed cancel is the ``__cause__``, and ``method``, ``url``, ``status`` and
     ``body`` are its own. A cancel that timed out or got an answer the call can't read may
     still have gone through: read the open orders to see what is left. The message names
     the first failed cancel and how many failed, never an order id. A pickled or copied

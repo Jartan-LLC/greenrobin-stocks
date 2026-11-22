@@ -1,11 +1,13 @@
-"""Crypto order failures (#45, #68): one POST, never resent, and every failure raises.
+"""Crypto order failures (#45, #68): one POST, resent only after a 401, and every failure raises.
 
 A timeout, a transport error, a rejection of the order's POST or a reply to it that can't be
 read as an order raises the request path's exception after exactly one POST; a failed pairs
-or quote read raises before any POST.
+or quote read raises before any POST. A 401 to the POST gets one resend, the same body and so
+the same ``ref_id``, once the session is renewed.
 Nothing is logged in place of raising, and every request is answered by the suite mock.
 """
 
+import json
 import re
 from collections.abc import Callable
 
@@ -15,11 +17,13 @@ import pytest
 from greenrobin_stocks import (
     Client,
     ConnectionFailedError,
+    CryptoOrder,
     RequestRefusedError,
     RequestTimeoutError,
     RetryLaterError,
     UnexpectedResponseError,
 )
+from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
 from tests.crypto.support import (
     ACCOUNTS_URL,
@@ -44,6 +48,8 @@ from tests.crypto.support import (
     sent_requests,
     watch_logs,
 )
+from tests.harness import SYNTHETIC_AUTHORIZATION
+from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 
 pytestmark = pytest.mark.unit
 
@@ -182,6 +188,34 @@ def test_an_unreadable_reply_to_the_post_is_a_request_failure(  # noqa: PLR0913,
     assert count(http, "POST", ORDERS_URL) == 1
     assert sent_requests(http)[-1] == ("POST", ORDERS_URL)
     assert_not_logged_instead(caplog)
+
+
+# A 401 to the POST gets one resend, the same body, once the session is renewed
+
+
+@pytest.mark.parametrize("branch", BRANCHES)
+def test_a_post_answered_401_is_resent_once_with_the_same_ref_id(
+    client: Client, http: HttpMock, branch: Branch
+):
+    hook = RecordingHook(http, unauthorized=renew)
+    install_session_hook(client._state, hook)
+    register(http, branch)
+    http.post(ORDERS_URL, status=401, json={"detail": "synthetic"})
+    http.post(ORDERS_URL, status=201, json=order_reply())
+
+    order = branch.call(client)
+
+    posts = [call.request for call in http.calls if call.request.method == "POST"]
+    assert len(posts) == 2
+    first, second = (json.loads(post.content) for post in posts)
+    assert first == second
+    assert first["ref_id"]
+    assert [record for record in hook.records if record[0] == "401"] == [
+        ("401", SYNTHETIC_AUTHORIZATION)
+    ]
+    assert posts[1].headers["Authorization"] == RENEWED_AUTHORIZATION
+    assert isinstance(order, CryptoOrder)
+    assert order.raw == order_reply()
 
 
 # A failed pairs or quote read raises, and no POST is sent
