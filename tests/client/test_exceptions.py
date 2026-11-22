@@ -131,11 +131,15 @@ ROUND_TRIPS = [
     pytest.param(copy.deepcopy, id="deepcopy"),
 ]
 
+REMOVED = RemovedNameError("login")
+
 ERRORS = [
     pytest.param(GreenrobinStocksError("plain"), {}, id="base"),
     pytest.param(LoginRequiredError("guarded can only be called"), {}, id="login-required"),
     pytest.param(
-        RemovedNameError("login"), {"name": "greenrobin_stocks", "path": None}, id="removed-name"
+        REMOVED,
+        {"name": "greenrobin_stocks", "path": None, "msg": str(REMOVED)},
+        id="removed-name",
     ),
     pytest.param(
         KeywordOnlyError(method="GET", status=500),
