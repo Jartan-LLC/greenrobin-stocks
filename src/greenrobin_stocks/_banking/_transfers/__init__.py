@@ -1,9 +1,8 @@
 """Transfers: deposits, withdrawals and unlinking.
 
 The methods are on both clients, each guarded and run over one routine of
-``routines``. The records come from ``greenrobin_stocks._banking._bank_records``; this
-sub-package never imports the slot, which imports it. The two mixins hold the same methods
-with the same docstrings, and nothing else.
+``routines``. The records come from ``greenrobin_stocks._banking._bank_records``. The
+rules every banking sub-package follows are in ``greenrobin_stocks._banking``.
 """
 
 from decimal import Decimal
@@ -51,8 +50,10 @@ class SyncMethods(SyncCore):
                 account listing first, and refuses an IRA, an account whose type Robinhood
                 didn't send and a number the listing doesn't hold before the transfer is
                 sent; the number then goes into the request as ``account_id``, the field
-                Robinhood's transfer records name the account by. No live transfer has yet
-                shown that Robinhood reads that field when a transfer is made.
+                Robinhood's transfer records name the account by. It isn't confirmed
+                that Robinhood reads that field on a deposit. If it ignores it, the money
+                moves into the account Robinhood chooses, as with no ``account_number``,
+                and the IRA check guarded the account named here, not that one.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -122,8 +123,10 @@ class SyncMethods(SyncCore):
                 account listing first, and refuses an IRA, an account whose type Robinhood
                 didn't send and a number the listing doesn't hold before the transfer is
                 sent; the number then goes into the request as ``account_id``, the field
-                Robinhood's transfer records name the account by. No live withdrawal has yet
-                shown that Robinhood reads that field when a withdrawal is made.
+                Robinhood's transfer records name the account by. It isn't confirmed
+                that Robinhood reads that field on a withdrawal. If it ignores it, the money
+                moves out of the account Robinhood chooses, as with no ``account_number``,
+                and the IRA check guarded the account named here, not that one.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -231,8 +234,10 @@ class AsyncMethods(AsyncCore):
                 account listing first, and refuses an IRA, an account whose type Robinhood
                 didn't send and a number the listing doesn't hold before the transfer is
                 sent; the number then goes into the request as ``account_id``, the field
-                Robinhood's transfer records name the account by. No live transfer has yet
-                shown that Robinhood reads that field when a transfer is made.
+                Robinhood's transfer records name the account by. It isn't confirmed
+                that Robinhood reads that field on a deposit. If it ignores it, the money
+                moves into the account Robinhood chooses, as with no ``account_number``,
+                and the IRA check guarded the account named here, not that one.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
@@ -302,8 +307,10 @@ class AsyncMethods(AsyncCore):
                 account listing first, and refuses an IRA, an account whose type Robinhood
                 didn't send and a number the listing doesn't hold before the transfer is
                 sent; the number then goes into the request as ``account_id``, the field
-                Robinhood's transfer records name the account by. No live withdrawal has yet
-                shown that Robinhood reads that field when a withdrawal is made.
+                Robinhood's transfer records name the account by. It isn't confirmed
+                that Robinhood reads that field on a withdrawal. If it ignores it, the money
+                moves out of the account Robinhood chooses, as with no ``account_number``,
+                and the IRA check guarded the account named here, not that one.
 
         Returns:
             The ``BankTransfer`` Robinhood sends back, or ``None`` when it sends no record:
