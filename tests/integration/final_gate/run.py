@@ -5,8 +5,8 @@ input and the output stream, and a clock) and returns the exit code, so the offl
 drive it on the harness client through the real gate. It reads the gate account and its day
 trades first, then picks the instrument of each role the owner didn't name (``picks.py``) and
 shows one confirmation screen (``confirmation.py``): any answer but the approval word stops the
-run with nothing sent. Then it runs each step of the table in order; a crypto-section-alone run
-goes through the account reads and the crypto section only. Before each order it takes every
+run with nothing sent. Then it runs each step of the table in order, the read-only checks and
+the steps of the sections its selection chose (``selection.py``). Before each order it takes every
 safeguard on the values it will send; a refusal or a decline skips that step and the run goes
 on, while Robinhood's surprises and the tool's own safety stops end the order section at once.
 A read-only option check places nothing: one that fails prints its failure and the run goes on.
@@ -107,12 +107,14 @@ from tests.integration.final_gate.safeguards import (
     stock_price,
     stock_round_trips_allowed,
 )
+from tests.integration.final_gate.selection import EVERY_SECTION, Selection
 from tests.integration.final_gate.steps import (
     ACCOUNT_READS,
     CONFIRMATION,
     EQUITY_OPTION_BUY,
     EXTENDED_HOURS_LIMIT_BUY,
     FRACTIONAL_ROUND_TRIP,
+    GATE_SECTIONS,
     INDEX_CHAIN,
     LIMIT_BUY,
     LIMIT_SELL,
@@ -129,6 +131,7 @@ from tests.integration.final_gate.steps import (
     XSP_CONTRACT_BUY,
     XSP_DEBIT_SPREAD,
     XSP_STOP_LIMIT_BUY,
+    GateSection,
     Section,
     Step,
 )
@@ -167,9 +170,6 @@ PAIR_ROLE: Final = "crypto pair"
 _ONE: Final = Decimal(1)
 _ROUND_TRIPS: Final = (PENNY_ROUND_TRIP, FRACTIONAL_ROUND_TRIP)
 
-_CRYPTO_ONLY: Final = frozenset({Section.READS, Section.CRYPTO})
-"""The sections a crypto-section-alone run goes through."""
-
 _T = TypeVar("_T")
 _Order = StockOrder | OptionOrder | CryptoOrder
 
@@ -191,9 +191,10 @@ class RunArguments:
         account_number: The gate account's number; ``None`` for the listing's default.
         product_contracts: The contract each product's order is placed on, by product.
         crypto_pair: The crypto pair's asset code, for the crypto section.
-        crypto_only: Whether the run goes through the account reads and the crypto section
-            only, placing no stock, option or XSP order and sending no deposit; it picks the
-            crypto pair alone.
+        only: The sections ``--only`` names, which the command reads ``selection`` with.
+        selection: The sections the run places orders in; every section unless given. The
+            run picks only the instruments its sections need, the XSP option always, for
+            the read-only option checks.
     """
 
     stock: str | None = None
@@ -204,7 +205,8 @@ class RunArguments:
     account_number: str | None = None
     product_contracts: Mapping[str, str] = field(default_factory=dict[str, str])
     crypto_pair: str | None = None
-    crypto_only: bool = False
+    only: frozenset[GateSection] = frozenset()
+    selection: Selection = EVERY_SECTION
 
 
 def run(
@@ -326,6 +328,7 @@ class _Run:
         self._xsp_pick = unusable(XSP_ROLE, NOT_PICKED)
         self._spread = unusable(SPREAD_ROLE, NOT_PICKED)
         self._xsp: OptionInstrument | None = None
+        self._sections = arguments.selection.sections
         self._trips_allowed = 0
         self._terminal_checked = False
         self._at = ACCOUNT_READS.name
@@ -389,9 +392,8 @@ class _Run:
         return STOP_EXIT if self._unfinished else 0
 
     def _run_steps(self) -> None:
-        crypto_only = self._arguments.crypto_only
         for step in STEPS:
-            if step.section is Section.READS or (crypto_only and step.section not in _CRYPTO_ONLY):
+            if step is ACCOUNT_READS or GATE_SECTIONS[step.section] not in self._sections:
                 continue
             self._at = step.name
             if step.section is Section.PRODUCT:
@@ -451,55 +453,67 @@ class _Run:
         return found[0]
 
     def _pick(self) -> list[Pick]:
-        arguments = self._arguments
-        pair = self._named_or(
-            PAIR_ROLE, arguments.crypto_pair, "--crypto-pair", self._pair, PAIR_WHY
-        )
-        if arguments.crypto_only:
-            return [pair]
+        arguments, sections = self._arguments, self._sections
         # The UTC date is never behind the market's, so the days-out floor holds there too.
         today = datetime.datetime.fromtimestamp(self._clock.now(), datetime.UTC).date()
-        stock = self._named_or(STOCK_ROLE, arguments.stock, "--stock", self._stock, STOCK_WHY)
-        fractional = self._named_or(
-            FRACTIONAL_ROLE,
-            arguments.fractional_stock,
-            "--fractional-stock",
-            self._fractional,
-            STOCK_WHY,
-        )
-        if arguments.option_id:
-            self._option = given(OPTION_ROLE, arguments.option_id, "--option-id")
-        else:
-            self._option = pick_call(self._client, OPTION_ROLE, self._stock, today)
+        picks: list[Pick] = []
+        if GateSection.STOCK_ORDERS in sections:
+            picks += [
+                self._named_or(STOCK_ROLE, arguments.stock, "--stock", self._stock, STOCK_WHY),
+                self._named_or(
+                    FRACTIONAL_ROLE,
+                    arguments.fractional_stock,
+                    "--fractional-stock",
+                    self._fractional,
+                    STOCK_WHY,
+                ),
+            ]
+        options = GateSection.OPTION_ORDERS in sections
+        if options:
+            if arguments.option_id:
+                self._option = given(OPTION_ROLE, arguments.option_id, "--option-id")
+            else:
+                self._option = pick_call(self._client, OPTION_ROLE, self._stock, today)
+            picks.append(self._option)
         if arguments.xsp_option_id:
             self._xsp = self._xsp_instrument(XSP_ROLE, arguments.xsp_option_id)
             self._xsp_pick = given(XSP_ROLE, arguments.xsp_option_id, "--xsp-option-id")
         else:
             self._xsp_pick = pick_call(self._client, XSP_ROLE, XSP_SYMBOL, today)
             self._xsp = self._xsp_pick.option
-        if arguments.xsp_spread_option_id:
-            self._xsp_instrument(SPREAD_ROLE, arguments.xsp_spread_option_id)
-            self._spread = given(
-                SPREAD_ROLE, arguments.xsp_spread_option_id, "--xsp-spread-option-id"
-            )
+        picks.append(self._xsp_pick)
+        if options:
+            picks.append(self._pick_spread())
+        if GateSection.CRYPTO in sections:
+            pair = arguments.crypto_pair
+            picks.append(self._named_or(PAIR_ROLE, pair, "--crypto-pair", self._pair, PAIR_WHY))
+        return picks
+
+    def _pick_spread(self) -> Pick:
+        named = self._arguments.xsp_spread_option_id
+        if named:
+            self._xsp_instrument(SPREAD_ROLE, named)
+            self._spread = given(SPREAD_ROLE, named, "--xsp-spread-option-id")
         elif self._xsp is None:
             self._spread = unusable(SPREAD_ROLE, NO_XSP_OPTION)
         else:
             self._spread = pick_leg(self._client, SPREAD_ROLE, self._xsp)
-        return [stock, fractional, self._option, self._xsp_pick, self._spread, pair]
+        return self._spread
 
     @staticmethod
     def _named_or(role: str, named: str | None, flag: str, value: str, why: str) -> Pick:
         return given(role, named, flag) if named else default(role, value, why)
 
     def _confirm(self, picks: Sequence[Pick]) -> None:
-        transfers = None if self._arguments.crypto_only else self._todays_transfers()
+        selected = GateSection.TRANSFERS in self._sections
+        transfers = self._todays_transfers() if selected else None
         screen = confirmation_screen(
             Confirmation(
                 self._type,
                 self._number,
                 self._arguments.account_number is not None,
                 self._day_trades,
+                self._arguments.selection,
                 picks,
                 transfers,
             )

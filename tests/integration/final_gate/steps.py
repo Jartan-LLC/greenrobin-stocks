@@ -13,6 +13,7 @@ hours, and the read-only checks and the crypto steps need none.
 """
 
 import enum
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
@@ -32,6 +33,35 @@ class Section(enum.Enum):
     PRODUCT = "product"
     DEPOSIT = "deposit"
     XSP = "XSP"
+
+
+class GateSection(enum.Enum):
+    """A section a run can be told to place orders in; ``--only`` takes its value.
+
+    The read-only checks are :attr:`READS`, which every run goes through.
+    """
+
+    READS = "reads"
+    STOCK_ORDERS = "stock-orders"
+    OPTION_ORDERS = "option-orders"
+    CRYPTO = "crypto"
+    TRANSFERS = "transfers"
+    PRODUCTS = "products"
+
+
+GATE_SECTIONS: Final[Mapping[Section, GateSection]] = {
+    Section.READS: GateSection.READS,
+    Section.RESTING: GateSection.STOCK_ORDERS,
+    Section.TAX_LOT: GateSection.STOCK_ORDERS,
+    Section.OPTION_READS: GateSection.READS,
+    Section.OPTION: GateSection.OPTION_ORDERS,
+    Section.ROUND_TRIPS: GateSection.STOCK_ORDERS,
+    Section.CRYPTO: GateSection.CRYPTO,
+    Section.PRODUCT: GateSection.PRODUCTS,
+    Section.DEPOSIT: GateSection.TRANSFERS,
+    Section.XSP: GateSection.OPTION_ORDERS,
+}
+"""The selectable section of each part of the run."""
 
 
 @dataclass(frozen=True)

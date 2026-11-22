@@ -13,9 +13,11 @@ From the checkout root, with the owner's stored session in place, run::
 
 and, for the crypto section alone::
 
-    python -m tests.integration.final_gate --crypto-only [--crypto-pair PAIR] [--account NUMBER]
+    python -m tests.integration.final_gate --only crypto [--crypto-pair PAIR] [--account NUMBER]
 
-``--account`` names the gate account by its number; without it the run acts on the account
+A run places orders only in the sections the changes since the last passing run reach;
+``--only SECTION``, repeated per section, chooses them instead. ``--account`` names the gate
+account by its number; without it the run acts on the account
 the listing marks as default. The tool picks the instrument of each role no flag names, and
 shows every role's instrument on one confirmation screen before any order.
 ``--product-contract`` names the contract of one product's order and is repeated per

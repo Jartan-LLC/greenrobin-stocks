@@ -30,7 +30,8 @@ from tests.integration.final_gate.output import (
 from tests.integration.final_gate.picks import DEFAULT_CRYPTO_PAIR, PAIR_WHY
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import Session
-from tests.integration.final_gate.steps import STEPS, Section
+from tests.integration.final_gate.selection import EVERY_SECTION, selecting
+from tests.integration.final_gate.steps import STEPS, GateSection, Section
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_LINK,
@@ -44,7 +45,6 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_RESTING_KEYS,
     FINAL_GATE_TRANSFERS,
     FINAL_GATE_TRIP_KEYS,
-    FINAL_GATE_XSP_ID,
     FINAL_GATE_XSP_KEYS,
     FinalGateAccount,
     FinalGateFactory,
@@ -58,6 +58,9 @@ from tests.integration.final_gate_offline import (
 )
 
 pytestmark = pytest.mark.unit
+
+CRYPTO_ONLY = selecting({GateSection.CRYPTO}, "--only")
+"""The selection ``--only crypto`` gives."""
 
 API = "https://api.robinhood.com"
 NUMMUS = "https://nummus.robinhood.com"
@@ -123,7 +126,8 @@ def start(
     overrides.setdefault("crypto_quote", FINAL_GATE_CRYPTO_QUOTE)
     scenario = scenario_factory(**overrides)
     setup = setup_factory(typed, terminal=terminal, confirm=APPROVAL_WORD)
-    arguments = dataclasses.replace(scenario.arguments, crypto_only=crypto_only)
+    selection = CRYPTO_ONLY if crypto_only else scenario.arguments.selection
+    arguments = dataclasses.replace(scenario.arguments, selection=selection)
     code = run(
         arguments,
         client=setup.client,
@@ -327,7 +331,7 @@ def test_a_90_check_robinhood_refuses_stops_with_its_reason_line(
     monkeypatch.setattr(setup.client, "order_buy_crypto_limit", raising(error))
 
     code = run(
-        dataclasses.replace(scenario.arguments, crypto_only=True),
+        dataclasses.replace(scenario.arguments, selection=CRYPTO_ONLY),
         client=setup.client,
         gate=setup.gate,
         clock=setup.clock,
@@ -527,7 +531,7 @@ def test_a_crypto_order_answer_without_a_body_stops_with_the_order_listed_open(
     monkeypatch.setattr(setup.client, "order_buy_crypto_limit", answering)
 
     code = run(
-        dataclasses.replace(scenario.arguments, crypto_only=True),
+        dataclasses.replace(scenario.arguments, selection=CRYPTO_ONLY),
         client=setup.client,
         gate=setup.gate,
         clock=setup.clock,
@@ -556,7 +560,7 @@ def test_a_crypto_limit_buy_that_fills_stops_and_lists_it(
 
 
 @pytest.mark.parametrize("has_account", [False, True], ids=["no-crypto-account", "crypto-account"])
-def test_crypto_only_runs_the_reads_and_the_crypto_section_and_needs_only_the_pair(
+def test_only_crypto_runs_the_reads_and_the_crypto_section_and_needs_no_instrument(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
@@ -569,7 +573,7 @@ def test_crypto_only_runs_the_reads_and_the_crypto_section_and_needs_only_the_pa
         bank_links=[FINAL_GATE_BANK_LINK],
     )
     setup = final_gate_setup(APPROVE * 3, confirm=APPROVAL_WORD)
-    arguments = RunArguments(crypto_pair=FINAL_GATE_CRYPTO_PAIR, crypto_only=True)
+    arguments = RunArguments(crypto_pair=FINAL_GATE_CRYPTO_PAIR, selection=CRYPTO_ONLY)
 
     code = run(
         arguments,
@@ -578,16 +582,16 @@ def test_crypto_only_runs_the_reads_and_the_crypto_section_and_needs_only_the_pa
         clock=setup.clock,
     )
 
-    # THEN the lines are the account reads' and the crypto rows' only
+    # THEN the lines are the account reads', the read-only checks' and the crypto rows' only
     ran = Ran(setup, code, scenario)
-    assert [line.split(": ", 1)[0] for line in ran.outside] == ["account reads", *CRYPTO_ROWS]
+    reads = [step.name for step in STEPS if step.section is Section.OPTION_READS]
+    names = [line.split(": ", 1)[0] for line in ran.outside]
+    assert names == ["account reads", *reads, *CRYPTO_ROWS]
     assert code == 0
-    # AND no stock, option, XSP, bank or deposit request went out, not even a read
+    # AND no stock, equity option or bank read went out, and no order outside the crypto ones
     sent = urls(http)
-    for part in ("/orders/", "/options/", "/instruments/", "/quotes/?", "/ach/"):
-        assert not any(part in url for url in sent if not url.startswith(NUMMUS)), part
-    assert not any(FINAL_GATE_XSP_ID in url for url in sent)
-    assert not any(url.startswith(f"{API}/ach/") for url in sent)
+    for part in ("/orders/", "/instruments/", "/quotes/", "/ach/"):
+        assert not any(url.startswith(f"{API}{part}") for url in sent), part
     assert all(str(request.url).startswith(NUMMUS) for request in non_gets(http))
     if not has_account:
         assert non_gets(http) == []
@@ -602,7 +606,8 @@ def test_an_unnamed_crypto_pair_is_btc_shown_on_the_confirmation_screen(
 ) -> None:
     scenario = final_gate_scenario()
     setup = final_gate_setup(APPROVE, confirm="no")
-    arguments = dataclasses.replace(scenario.arguments, crypto_pair=None, crypto_only=crypto_only)
+    selection = CRYPTO_ONLY if crypto_only else EVERY_SECTION
+    arguments = dataclasses.replace(scenario.arguments, crypto_pair=None, selection=selection)
 
     code = run(
         arguments,

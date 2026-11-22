@@ -24,6 +24,8 @@ from tests.integration.final_gate.confirmation import CONFIRMATION_CLOSE, CONFIR
 from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN
 from tests.integration.final_gate.run import RunArguments
+from tests.integration.final_gate.selection import selecting
+from tests.integration.final_gate.steps import GateSection
 
 
 class TerminalInput(io.StringIO):
@@ -319,12 +321,19 @@ def _final_gate_id(prefix: str, index: int) -> str:
     return f"{prefix}{index:06x}-0000-4000-8000-{index:012x}"
 
 
+SCENARIO_SECTIONS = "the sections the scenario sets up"
+"""Why a scenario's arguments choose their sections."""
+
+
 @dataclass(frozen=True)
 class FinalGateScenario:
     """What a scenario registered: the run's arguments, the ids it answers with, its plants.
 
     Attributes:
-        arguments: The run's arguments: every role named, the default account.
+        arguments: The run's arguments: every role named, the default account, and the
+            sections the scenario sets up. The stock orders, the option orders and the
+            products always; the crypto section when a crypto account or quote is given;
+            the transfers when a bank link is listed.
         accounts: The listing it answers with.
         order_ids: The id each order (by step name, a round trip's by ``<name> buy`` and
             ``<name> sell``) is answered with.
@@ -1002,6 +1011,11 @@ def final_gate_scenario(
             crypto_quote=crypto_quote,
             crypto_pair=crypto_pair or {},
         )
+        sections = {GateSection.STOCK_ORDERS, GateSection.OPTION_ORDERS, GateSection.PRODUCTS}
+        if crypto_account is not False or crypto_quote != (None, None):
+            sections.add(GateSection.CRYPTO)
+        if bank_links:
+            sections.add(GateSection.TRANSFERS)
         arguments = RunArguments(
             stock=FINAL_GATE_STOCK,
             fractional_stock=FINAL_GATE_FRACTIONAL,
@@ -1009,6 +1023,7 @@ def final_gate_scenario(
             xsp_option_id=FINAL_GATE_XSP_ID,
             xsp_spread_option_id=FINAL_GATE_XSP_SPREAD_ID,
             crypto_pair=FINAL_GATE_CRYPTO_PAIR,
+            selection=selecting(sections, SCENARIO_SECTIONS),
         )
         planted += order_ids.values()
         return FinalGateScenario(arguments, listed, order_ids, instrument_ids, tuple(planted))

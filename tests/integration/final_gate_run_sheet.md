@@ -27,7 +27,7 @@ ones its step lines print, and an offline test checks them against the tool's st
   ```
 
   For the crypto section alone, run
-  `python -m tests.integration.final_gate --crypto-only [--account NUMBER]`
+  `python -m tests.integration.final_gate --only crypto [--account NUMBER]`
   (see `## The crypto gates`). `--help` lists the options. When the stored session can't be
   renewed, the tool stops before any read and names the setup command to run.
 - No instrument needs choosing: the tool picks each one a flag doesn't name, with GETs only.
@@ -60,12 +60,32 @@ ones its step lines print, and an offline test checks them against the tool's st
   - `--account`: the gate account's number. Without it the gate account is the one the account
     listing marks as default. Every read and order that takes an account number names the gate
     account, and the deposit goes into it.
-  - `--crypto-only`: run the account reads and the crypto section only. It places no stock,
-    option or XSP order and sends no deposit, and only `--crypto-pair` is required.
+  - `--only SECTION`: place orders only in this section, whatever changed; repeat it per
+    section. The sections are `stock-orders`, `option-orders`, `crypto`, `transfers`,
+    `products` and `reads`; the read-only checks run either way.
   - `--product-contract PRODUCT=ID`: the contract one product's order is placed on,
     repeated per product.
+- A run places orders only in the sections its changes reach:
+  - `stock-orders`: the resting stock orders, the tax-lot sell and the stock round trips;
+  - `option-orders`: the equity option limit buy and the XSP orders;
+  - `crypto`, `transfers` and `products`: their steps below.
+
+  The read-only checks (`reads`: the account reads and the read-only option checks) run every
+  time. The changes are the files that differ between `HEAD` and the commit the local tag
+  `final-gate-passed` names (a moved file counts at both paths), and the untracked files under
+  `src/`. Without the tag, the base is the newest release tag, and without either, every
+  section runs. `SECTIONS_BY_PATH` in `tests/integration/final_gate/selection.py` maps paths
+  to sections. Login, the request path, accounts and models, the gate's own files, a path
+  under `src/` the table doesn't name, and a change to `pyproject.toml`'s
+  `[project].dependencies` reach every section. `--only` replaces the choice.
+
+  A run that exits 0 then prints `final-gate-passed moved to <commit>`: the tag moves to the
+  commit it ran on, so the next run checks only what changed since. The tool never pushes it.
+  It prints `final-gate-passed not moved: <reason>` instead when `--only` left out a section
+  the changes chose, or git couldn't be read.
 - After the account reads, one confirmation screen shows the gate account (its type and
-  number masked as `{id}`, and whether `--account` named it), the recent day-trade count, each
+  number masked as `{id}`, and whether `--account` named it), the recent day-trade count, the
+  base the changes were read from and each chosen section with the paths that chose it, each
   role's instrument with why it is traded, and any $1 bank transfer made today. Type
   `approve` to go on; any other answer stops the run with nothing sent. Each order still has
   its own approval screen after it.
@@ -102,7 +122,7 @@ ones its step lines print, and an offline test checks them against the tool's st
 The gates run in this order:
 
 1. At a gate with the owner present, before the owner opens a crypto account, a
-   crypto-section-alone run (`--crypto-only`) gives the no crypto account check (#90: a crypto
+   crypto-section-alone run (`--only crypto`) gives the no crypto account check (#90: a crypto
    order with no crypto account raises before anything is sent) its live proof: the step line
    reads `no crypto account check: raised before sending`.
 2. Then the owner opens the crypto account.

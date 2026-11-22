@@ -21,6 +21,8 @@ from tests.integration.final_gate.confirmation import (
 )
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.run import STOP_EXIT, run
+from tests.integration.final_gate.selection import Selection, selecting
+from tests.integration.final_gate.steps import GateSection
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_OPTION_ID,
@@ -37,6 +39,9 @@ pytestmark = pytest.mark.unit
 GATE = FINAL_GATE_ACCOUNTS[1]
 APPROVE_ALL = f"{APPROVAL_WORD}\n" * 20
 TODAY = "2023-11-14"
+WITH_TRANSFERS = selecting(
+    {GateSection.STOCK_ORDERS, GateSection.TRANSFERS}, "the sections the tests choose"
+)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -50,10 +55,15 @@ def start(
     confirm: str = APPROVAL_WORD,
     *,
     account_number: str | None = None,
+    selection: Selection | None = None,
     **overrides: Any,
 ) -> Ran:
     scenario = scenario_factory(**overrides)
-    arguments = dataclasses.replace(scenario.arguments, account_number=account_number)
+    arguments = dataclasses.replace(
+        scenario.arguments,
+        account_number=account_number,
+        selection=selection or scenario.arguments.selection,
+    )
     setup = setup_factory(APPROVE_ALL, confirm=confirm)
     code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
     return Ran(setup, code)
@@ -110,6 +120,7 @@ def test_todays_dollar_transfers_are_listed_and_others_left_out(
     ran = start(
         final_gate_setup,
         final_gate_scenario,
+        selection=WITH_TRANSFERS,
         transfers=[
             transfer("1.00", f"{TODAY}T15:02:11.123456Z"),
             transfer("1.00", "2023-11-13T23:59:59Z", "withdraw"),
@@ -132,7 +143,12 @@ def test_without_a_dollar_transfer_today_the_screen_has_no_transfers_line(
 def test_a_failed_transfers_read_is_shown_by_its_error_kind(
     final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
-    ran = start(final_gate_setup, final_gate_scenario, transfers=FinalGateRefusal(404, {}))
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        selection=WITH_TRANSFERS,
+        transfers=FinalGateRefusal(404, {}),
+    )
 
     assert f"{TRANSFERS_PREFIX}not read, RequestRefusedError, status 404" in ran.confirmation
     assert ran.outcome("limit buy") == "rested, cancel confirmed"

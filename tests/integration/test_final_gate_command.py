@@ -25,6 +25,8 @@ from tests.integration.final_gate.command import launch, parse_arguments
 from tests.integration.final_gate.gate import Gate, GatedTransport
 from tests.integration.final_gate.products import ProductStep
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments
+from tests.integration.final_gate.selection import read_selection
+from tests.integration.final_gate.steps import GateSection
 from tests.integration.final_gate_offline import (
     FinalGateFactory,
     FinalGateScenarioFactory,
@@ -54,7 +56,8 @@ EVERY_OPTION = (
     "QDOGX",
     "--account",
     "5QR00001",
-    "--crypto-only",
+    "--only",
+    "crypto",
     "--product-contract",
     "futures=fut-1",
 )
@@ -83,6 +86,11 @@ def as_argv(arguments: RunArguments) -> list[str]:
 
 def no_login(client: Client) -> None:
     pass
+
+
+def no_git(arguments: Sequence[str]) -> str | None:
+    """A git that always fails, so the run selects every section and records nothing."""
+    return None
 
 
 def refusing_step() -> ProductStep:
@@ -135,7 +143,7 @@ def test_every_option_maps_into_the_run_arguments() -> None:
         account_number="5QR00001",
         product_contracts={"futures": "fut-1"},
         crypto_pair="QDOGX",
-        crypto_only=True,
+        only=frozenset({GateSection.CRYPTO}),
     )
 
 
@@ -245,10 +253,12 @@ def test_a_logged_in_launch_reaches_run_with_the_collected_product_steps(
         gate=setup.gate,
         clock=setup.clock,
         login=logins.append,
+        git=no_git,
     )
 
     assert logins == [setup.client]
-    assert seen == [(RunArguments(stock="PENYX"), collected)]
+    selection = read_selection(frozenset(), no_git)
+    assert seen == [(RunArguments(stock="PENYX", selection=selection), collected)]
     assert seen[0][1] is collected
     lines = setup.stdout.getvalue().splitlines()
     assert lines == ["stopped at account reads: no single default account"]
@@ -269,7 +279,12 @@ def test_a_run_reached_under_pytests_capture_stops_at_its_confirmation_screen(
 
     try:
         code = launch(
-            as_argv(scenario.arguments), client=client, gate=gate, clock=clock, login=no_login
+            as_argv(scenario.arguments),
+            client=client,
+            gate=gate,
+            clock=clock,
+            login=no_login,
+            git=no_git,
         )
     finally:
         cast("httpx2.Client", client._state.http).close()

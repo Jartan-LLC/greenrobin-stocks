@@ -44,7 +44,8 @@ from tests.integration.final_gate.output import (
 )
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import Session
-from tests.integration.final_gate.steps import STEPS, Section
+from tests.integration.final_gate.selection import selecting
+from tests.integration.final_gate.steps import STEPS, GateSection, Section
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_ID,
@@ -57,6 +58,7 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_TRANSFER_STATE,
     FINAL_GATE_TRANSFERS,
     FINAL_GATE_XSP_ID,
+    SCENARIO_SECTIONS,
     FinalGateFactory,
     FinalGateRefusal,
     FinalGateRun,
@@ -135,7 +137,12 @@ def start(  # noqa: PLR0913 -- the run's knobs a test varies
     )
     setup = setup_factory(typed, terminal=terminal, confirm=APPROVAL_WORD)
     calls = count_deposits(setup.client, monkeypatch)
-    arguments: RunArguments = dataclasses.replace(scenario.arguments, account_number=account_number)
+    sections = {*scenario.arguments.selection.sections, GateSection.TRANSFERS}
+    arguments: RunArguments = dataclasses.replace(
+        scenario.arguments,
+        account_number=account_number,
+        selection=selecting(sections, SCENARIO_SECTIONS),
+    )
     code = run(
         arguments,
         client=setup.client,

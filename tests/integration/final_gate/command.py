@@ -3,18 +3,23 @@
 ``parse_arguments`` maps the command's options into :class:`RunArguments`; every option is
 optional, and the run picks the instrument of a role no option names. ``launch`` parses them, logs the client in
 through the live support, and stops with the setup message when the stored session can't be
-renewed, before any read; otherwise it runs the steps with the collected product steps.
+renewed, before any read; otherwise it reads the run's sections from the checkout's changes,
+runs the steps with the collected product steps, and moves the passing tag after a run that
+exits 0.
 """
 
 import argparse
+import dataclasses
 from collections.abc import Callable, Sequence
-from typing import Final
+from typing import Final, cast
 
 from greenrobin_stocks import Client, FullLoginRequiredError
 from greenrobin_stocks._core.clock import Clock
 from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.products import collect_product_steps
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
+from tests.integration.final_gate.selection import Git, read_selection, record_pass, run_git
+from tests.integration.final_gate.steps import GateSection
 from tests.integration.live_login import SETUP_MESSAGE, SessionStop, log_in
 
 _START_COMMAND: Final = "python -m tests.integration.final_gate"
@@ -61,9 +66,17 @@ def _parser() -> argparse.ArgumentParser:
         "--account", help="the gate account's number; the listing's default without it"
     )
     parser.add_argument(
-        "--crypto-only",
-        action="store_true",
-        help="run the account reads and the crypto section only",
+        "--only",
+        action="append",
+        default=[],
+        type=GateSection,
+        choices=list(GateSection),
+        metavar="SECTION",
+        help=(
+            "place orders only in this section, repeated per section, whatever changed: "
+            + ", ".join(section.value for section in GateSection)
+            + "; the read-only checks always run"
+        ),
     )
     parser.add_argument(
         "--product-contract",
@@ -104,17 +117,18 @@ def parse_arguments(argv: Sequence[str]) -> RunArguments:
         account_number=options.account,
         product_contracts=contracts,
         crypto_pair=options.crypto_pair,
-        crypto_only=options.crypto_only,
+        only=frozenset(cast("list[GateSection]", options.only)),
     )
 
 
-def launch(
+def launch(  # noqa: PLR0913 -- the run's collaborators, each replaced offline
     argv: Sequence[str],
     *,
     client: Client,
     gate: Gate,
     clock: Clock,
     login: Callable[[Client], None] = log_in,
+    git: Git = run_git,
 ) -> int:
     """Parse ``argv``, log ``client`` in, and run the final gate's steps on it.
 
@@ -126,9 +140,11 @@ def launch(
             setup message goes to its ``stdout`` too.
         clock: The clock every wait reads and advances.
         login: Logs ``client`` in from its stored session or raises ``SessionStop``.
+        git: Runs ``git`` in the checkout, to read the changes and move the passing tag.
 
     Returns:
         The run's exit code, or :data:`STOP_EXIT` when the stored session can't be renewed.
+        After a run that exits 0, a line says whether the passing tag moved.
     """
     arguments = parse_arguments(argv)
     try:
@@ -137,10 +153,15 @@ def launch(
         gate.stdout.write(f"{SETUP_MESSAGE}\n")
         gate.stdout.flush()
         return STOP_EXIT
-    return run(
-        arguments,
+    selection = read_selection(arguments.only, git)
+    code = run(
+        dataclasses.replace(arguments, selection=selection),
         client=client,
         gate=gate,
         clock=clock,
         product_steps=collect_product_steps(),
     )
+    if code == 0:
+        gate.stdout.write(f"{record_pass(selection, git)}\n")
+        gate.stdout.flush()
+    return code

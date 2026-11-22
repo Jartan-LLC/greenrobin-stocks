@@ -136,7 +136,7 @@ def test_the_run_sheet_names_every_option_the_command_defines(
     options = defined_options(capsys)
     text = read_run_sheet()
 
-    assert "--crypto-only" in options
+    assert "--only" in options
     assert [option for option in sorted(options) if not names_term(text, option)] == []
 
 
@@ -147,5 +147,5 @@ def test_the_crypto_gates_section_orders_the_gates_and_says_when_90_is_still_owe
     positions = [gates.find(gate) for gate in CRYPTO_GATES_IN_ORDER]
     assert -1 not in positions, positions
     assert positions == sorted(positions)
-    assert "--crypto-only" in gates
+    assert "--only crypto" in gates
     assert "still owed" in gates
