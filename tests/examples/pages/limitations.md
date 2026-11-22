@@ -65,9 +65,7 @@ meanwhile.
     schema leaves out; that stop orders take each of `gtc`, `gfd`, `gfw` and `gfm`; that v1
     takes a `client_order_id` that isn't a UUID (if it doesn't, such an id is refused only once
     the order is sent); and that v1 refuses a second order with a `client_order_id` already
-    used. Meanwhile an order Robinhood refuses raises
-    [`CryptoApiOrderRefusedError`](project:#greenrobin_stocks.CryptoApiOrderRefusedError) with
-    its answer and is never sent again.
+    used.
   - Cancels and the order list: that a cancel is answered with a `text/plain` sentence, not JSON
     (the cancel then returns `None`); that the order list's `state` filter returns the orders in
     that state; and that an order that has ended is always `canceled`, `filled` or `failed`,
