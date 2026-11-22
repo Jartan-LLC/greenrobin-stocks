@@ -62,6 +62,7 @@ SLOTS = (
 
 def _construct(
     state: ClientState,
+    *,
     timeout: float,
     max_retries: int,
     **settings: Unpack[_sessions.SessionConstructArgs],
@@ -153,8 +154,8 @@ class Client(
         try:
             _construct(
                 self._state,
-                timeout,
-                max_retries,
+                timeout=timeout,
+                max_retries=max_retries,
                 session_path=session_path,
                 session_name=session_name,
                 store_session=store_session,
@@ -238,8 +239,8 @@ class AsyncClient(
         self._state = new_async_state(http_client)
         _construct(
             self._state,
-            timeout,
-            max_retries,
+            timeout=timeout,
+            max_retries=max_retries,
             session_path=session_path,
             session_name=session_name,
             store_session=store_session,
