@@ -366,14 +366,14 @@ def _order_info(state: ClientState, order_id: object) -> Routine[CryptoApiOrder]
     return build(CryptoApiOrder, answer)
 
 
+def _cancel_path(order_id: str) -> str:
+    return f"{ORDERS_PATH}{order_id}/cancel/"
+
+
 def _cancel_request(state: ClientState, order_id: str) -> Routine[Answer]:
     # v1 answers a cancel with a text sentence, so only here a 2xx answer that isn't JSON
     # is success, as an empty answer is.
     return (yield from signed_exchange(state, "POST", _cancel_path(order_id), non_json_ok=True))
-
-
-def _cancel_path(order_id: str) -> str:
-    return f"{ORDERS_PATH}{order_id}/cancel/"
 
 
 def _cancel(state: ClientState, order_id: object) -> Routine[CryptoApiOrder | None]:
