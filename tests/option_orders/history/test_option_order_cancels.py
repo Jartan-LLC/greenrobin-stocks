@@ -20,6 +20,8 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     UnexpectedResponseError,
 )
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._option_orders._history import cancels
 from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
 from tests.harness import SYNTHETIC_AUTHORIZATION
@@ -282,6 +284,32 @@ def test_cancel_all_tries_every_order_after_a_failed_cancel(
     assert requests(http) == [WHOLE_READ, *(cancel_request(order_id) for order_id in ids)]
 
 
+def test_a_cancel_all_cancel_answered_401_is_resent_once_after_renewal(
+    client: Client, http: HttpMock
+):
+    first, second = open_order(0), open_order(2)
+    register_open_orders(http, first, second)
+    hook = RecordingHook(http, unauthorized=renew)
+    install_session_hook(client._state, hook)
+    http.post(f"{OPTION_ORDERS_URL}{first['id']}/cancel/", status=401, json={"detail": "x"})
+    http.post(f"{OPTION_ORDERS_URL}{first['id']}/cancel/", json={})
+    http.post(f"{OPTION_ORDERS_URL}{second['id']}/cancel/", json={})
+
+    cancelled = client.cancel_all_option_orders()
+
+    assert [order.raw for order in cancelled] == [first, second]
+    assert requests(http) == [
+        WHOLE_READ,
+        cancel_request(first["id"]),
+        cancel_request(first["id"]),
+        cancel_request(second["id"]),
+    ]
+    assert [record for record in hook.records if record[0] == "401"] == [
+        ("401", SYNTHETIC_AUTHORIZATION)
+    ]
+    assert http.calls[2].request.headers["Authorization"] == RENEWED_AUTHORIZATION
+
+
 def test_an_order_listed_twice_is_cancelled_and_returned_once(client: Client, http: HttpMock):
     first, second = open_order(0), open_order(2)
     register_open_orders(http, first, second, dict(first))
@@ -414,6 +442,29 @@ def test_an_error_on_the_first_cancel_notes_none_cancelled(client: Client, http:
         client.cancel_all_option_orders()
 
     assert raised.value.__notes__ == [STOPPED_NOTE.format(0, 0, 1)]
+
+
+def test_a_keyboard_interrupt_during_a_cancel_stops_the_run_with_no_note(
+    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+):
+    orders = [open_order(0), open_order(2), open_order(4)]
+    ids = [order["id"] for order in orders]
+    register_open_orders(http, *orders)
+    http.post(f"{OPTION_ORDERS_URL}{ids[0]}/cancel/", json={})
+    real_send_cancel = cancels.send_cancel
+
+    def interrupted(state: ClientState, order_id: str) -> Routine[OptionOrder | None]:
+        if order_id == ids[1]:
+            raise KeyboardInterrupt
+        return (yield from real_send_cancel(state, order_id))
+
+    monkeypatch.setattr(cancels, "send_cancel", interrupted)
+
+    with pytest.raises(KeyboardInterrupt) as raised:
+        client.cancel_all_option_orders()
+
+    assert not hasattr(raised.value, "__notes__")
+    assert requests(http) == [WHOLE_READ, cancel_request(ids[0])]
 
 
 def test_a_cancel_answered_with_its_order_counts_as_cancelled(client: Client, http: HttpMock):
