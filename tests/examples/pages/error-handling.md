@@ -338,9 +338,10 @@ library never reconnects: subscribe again
 ### QuoteStreamTimeoutError
 
 Derives from `GreenrobinStocksError`, not from `QuoteStreamEndedError`, so it can be caught
-apart. No message of any kind arrived on a quote stream for `seconds` (150), though Robinhood's
-stream sends a keepalive at least once a minute, so the stream is taken as dead and its
-connection is closed. A quiet market doesn't raise it. Subscribe again
+apart. No message of any kind arrived on a quote stream for `seconds` (150), so the stream is
+taken as dead and its connection is closed. A quiet market doesn't raise it: when observed,
+Robinhood's stream sent a keepalive every few seconds, and the client asks it for a 60-second
+keepalive timeout. Subscribe again
 ([`QuoteStreamTimeoutError`](project:#greenrobin_stocks.QuoteStreamTimeoutError)).
 
 ## Values refused before sending

@@ -113,9 +113,10 @@ class QuoteStreamEndedError(GreenrobinStocksError):
 class QuoteStreamTimeoutError(GreenrobinStocksError):
     """A quote stream showed no sign of life for too long; its connection is closed.
 
-    Robinhood's stream sends some message, a keepalive when it has nothing else, at least
-    once a minute, so a quiet market is not an error. This is raised once no message of
-    any kind has arrived for ``seconds``: the stream is taken as dead. It is not a
+    A quiet market is not an error: when observed, Robinhood's stream sent a keepalive
+    every few seconds when it had nothing else, and the client asks it for a 60-second
+    keepalive timeout. This is raised once no message of any kind has arrived for
+    ``seconds``: the stream is taken as dead. It is not a
     ``QuoteStreamEndedError``. The library never reconnects: subscribe again.
 
     Example:
