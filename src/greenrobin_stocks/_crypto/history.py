@@ -106,8 +106,9 @@ def cancel_order(state: ClientState, order_id: object) -> Routine[CryptoOrder | 
 def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
     """Cancel every open order by its id, in order, each once, whatever the others' outcome.
 
-    Every open order's id is checked before the first POST. A cancel's answer is not read,
-    so only a failed request counts as a failed cancel.
+    Every open order's id is checked before the first POST. A cancel's answer is decoded
+    but not read as an order, so only a failed request counts as a failed cancel, a 2xx
+    answer that isn't JSON included.
 
     Returns:
         The open orders, as read before cancelling, when every cancel succeeded.
