@@ -126,7 +126,10 @@ class CryptoApiOrderRetryLaterError(RetryLaterError, CryptoApiOrderSentError):
 class CryptoApiOrderKeysRefusedError(CryptoApiKeysRefusedError, CryptoApiOrderSentError):
     """Robinhood refused the keys or the signature of an official-API crypto order (401).
 
-    A ``CryptoApiKeysRefusedError`` carrying the client order id; nothing is sent again.
+    A ``CryptoApiKeysRefusedError`` carrying the client order id; nothing is sent again. A
+    signed request has no session to renew, so a 401 is the key or the signature refused
+    and the order was not placed: check the keys and the machine's clock, then place it
+    again.
     """
 
     def __init__(self, sent: CryptoApiKeysRefusedError, *, client_order_id: str) -> None:

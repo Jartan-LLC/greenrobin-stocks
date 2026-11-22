@@ -440,9 +440,8 @@ the orders `get_all_crypto_api_orders()` returns before placing the order again
 
 Derives from `CryptoApiKeysRefusedError` and `CryptoApiOrderSentError`. Robinhood answered the
 order's POST 401: it refused the API key or the signature, as for `CryptoApiKeysRefusedError`,
-so check the keys and the machine's clock. `client_order_id` holds the id the POST carried:
-look for it among the orders `get_all_crypto_api_orders()` returns before placing the order
-again
+so the order was not placed. Check the keys and the machine's clock, then place the order
+again. `client_order_id` holds the id the POST carried
 ([`CryptoApiOrderKeysRefusedError`](project:#greenrobin_stocks.CryptoApiOrderKeysRefusedError)).
 
 ### CryptoApiOrderTimeoutError
