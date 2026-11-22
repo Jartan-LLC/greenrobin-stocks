@@ -44,7 +44,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-            ValueError: A symbol is empty after trimming; nothing is sent.
+            ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
             UnexpectedResponseError: An answer has no ``results`` list, more than one
                 instrument for a symbol, or a result that isn't an object.
             RequestFailedError: A request failed, for the whole call.
@@ -81,7 +81,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has neither name.
             UnexpectedResponseError: The instrument lookup's answer has no ``results``
@@ -164,7 +164,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-            ValueError: A symbol is empty after trimming; nothing is sent.
+            ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
             UnexpectedResponseError: The quotes don't match the symbols one to one.
             RequestFailedError: The request failed, a 400 other than Robinhood's report of
                 inactive instruments included.
@@ -202,7 +202,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: The instrument lookup's answer has no ``results``
@@ -243,7 +243,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: The instrument lookup's answer has no ``results``
@@ -281,7 +281,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             ValueError: ``price_type`` isn't one of the values accepted, or a symbol is
-                empty after trimming; nothing is sent.
+                empty after trimming or holds a comma; nothing is sent.
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             IncompleteResponseError: A known symbol's quote has no such price, naming the
                 symbol and the field.
@@ -316,7 +316,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-            ValueError: A symbol is empty after trimming; nothing is sent.
+            ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
             UnexpectedResponseError: An answer has no ``results`` list, more than one
                 instrument for a symbol, or a result that isn't an object.
             RequestFailedError: A request failed, for the whole call.
@@ -352,7 +352,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has neither name.
             UnexpectedResponseError: The instrument lookup's answer has no ``results``
@@ -431,7 +431,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-            ValueError: A symbol is empty after trimming; nothing is sent.
+            ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
             UnexpectedResponseError: The quotes don't match the symbols one to one.
             RequestFailedError: The request failed, a 400 other than Robinhood's report of
                 inactive instruments included.
@@ -467,7 +467,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: The instrument lookup's answer has no ``results``
@@ -506,7 +506,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: The instrument lookup's answer has no ``results``
@@ -538,7 +538,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             ValueError: ``price_type`` isn't one of the values accepted, or a symbol is
-                empty after trimming; nothing is sent.
+                empty after trimming or holds a comma; nothing is sent.
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             IncompleteResponseError: A known symbol's quote has no such price, naming the
                 symbol and the field.

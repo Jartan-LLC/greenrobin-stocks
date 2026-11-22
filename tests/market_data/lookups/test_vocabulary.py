@@ -48,6 +48,7 @@ HOST_RULE = "url must be an https URL on robinhood.com or a subdomain"
 PATH_RULE = "url must have the path /instruments/<id>/"
 QUERY_RULE = "url must have no query or fragment"
 ID_RULE = r"stock_id must be an instrument id \(8-4-4-4-12 hexadecimal digits\)"
+COMMA_RULE = "holds a comma; give each symbol as its own str"
 
 
 # Markers
@@ -164,6 +165,8 @@ def test_symbols_are_trimmed_upper_cased_and_taken_once_in_first_asked_order(
         ([None], TypeError, r"input_symbols\[0\] must be a str, not NoneType"),
         (["AAPL", "  "], ValueError, r"input_symbols\[1\] is empty after trimming"),
         ("  ", ValueError, "input_symbols is empty after trimming"),
+        (["AAPL", "MSFT,GOOG"], ValueError, rf"input_symbols\[1\] {COMMA_RULE}"),
+        ("AAPL,MSFT", ValueError, f"input_symbols {COMMA_RULE}"),
     ],
 )
 def test_a_bad_symbol_input_is_refused_naming_the_item(
@@ -179,7 +182,11 @@ def test_one_symbol_is_trimmed_and_upper_cased():
 
 @pytest.mark.parametrize(
     ("given", "error", "message"),
-    [(42, TypeError, "symbol must be a str, not int"), ("  ", ValueError, "symbol is empty")],
+    [
+        (42, TypeError, "symbol must be a str, not int"),
+        ("  ", ValueError, "symbol is empty"),
+        ("AAPL,MSFT", ValueError, "symbol holds a comma"),
+    ],
 )
 def test_a_bad_symbol_is_refused_naming_the_argument(
     given: object, error: type[Exception], message: str

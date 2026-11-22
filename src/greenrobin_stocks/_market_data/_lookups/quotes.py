@@ -153,7 +153,7 @@ def instrument_refs_for_symbols(
 
     Raises:
         TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-        ValueError: A symbol is empty after trimming; nothing is sent.
+        ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
         IncompleteResponseError: A quote has no ``instrument_id`` or ``instrument``, naming
             its symbol.
         UnexpectedResponseError: The answer doesn't match the symbols one to one.
@@ -180,7 +180,7 @@ def quotes_for_symbols(
 
     Raises:
         TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-        ValueError: A symbol is empty after trimming; nothing is sent.
+        ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
         UnexpectedResponseError: The answer doesn't match the symbols one to one.
         RequestFailedError: Any other request failure, a 400 with another body included.
     """
@@ -202,7 +202,7 @@ def quote_for_symbol(state: ClientState, symbol: str) -> Routine[StockQuote]:
 
     Raises:
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-        ValueError: ``symbol`` is empty after trimming; nothing is sent.
+        ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
         UnknownSymbolError: Robinhood has no quote for the symbol.
         UnexpectedResponseError: The answer doesn't match the symbol.
         RequestFailedError: Any other request failure.
@@ -237,7 +237,7 @@ def latest_price_for_symbol(
 
     Raises:
         ValueError: ``price_type`` isn't one of the values accepted, or ``symbol`` is empty
-            after trimming; nothing is sent.
+            after trimming or holds a comma; nothing is sent.
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
         UnknownSymbolError: Robinhood has no quote for the symbol.
         IncompleteResponseError: The quote has no such price, naming the field.

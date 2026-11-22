@@ -76,7 +76,7 @@ def instrument_for_symbol(state: ClientState, symbol: str) -> Routine[StockInstr
 
     Raises:
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-        ValueError: ``symbol`` is empty after trimming; nothing is sent.
+        ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol.
         UnexpectedResponseError: The answer has no ``results`` list, more than one
             instrument, or a result that isn't an object; its ``body`` is the answer and its
@@ -102,7 +102,7 @@ def instrument_id_for_symbol(state: ClientState, symbol: str) -> Routine[str]:
 
     Raises:
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-        ValueError: ``symbol`` is empty after trimming; nothing is sent.
+        ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol.
         IncompleteResponseError: The instrument has no ``id``.
         UnexpectedResponseError: As ``instrument_for_symbol`` raises it.

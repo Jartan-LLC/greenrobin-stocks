@@ -99,6 +99,11 @@ def _trimmed(symbol: str, argument: str) -> str:
     if not trimmed:
         msg = f"{argument} is empty after trimming"
         raise ValueError(msg)
+    # Robinhood reads ``?symbols=`` as a comma-separated list: a symbol holding a comma would
+    # go out as several.
+    if "," in trimmed:
+        msg = f"{argument} holds a comma; give each symbol as its own str"
+        raise ValueError(msg)
     return trimmed
 
 
@@ -114,7 +119,7 @@ def normalize_symbol(symbol: object, *, argument: str = "symbol") -> str:
 
     Raises:
         TypeError: ``symbol`` isn't a ``str``.
-        ValueError: ``symbol`` is empty after trimming.
+        ValueError: ``symbol`` is empty after trimming or holds a comma.
     """
     if not isinstance(symbol, str):
         msg = f"{argument} must be a str, not {type(symbol).__name__}"
@@ -136,7 +141,7 @@ def normalize_symbols(input_symbols: object) -> list[str]:
     Raises:
         TypeError: ``input_symbols`` is neither a ``str`` nor iterable, or an item isn't a
             ``str``; the message names the item's position.
-        ValueError: A symbol is empty after trimming.
+        ValueError: A symbol is empty after trimming or holds a comma.
     """
     if isinstance(input_symbols, str):
         return [_trimmed(input_symbols, "input_symbols")]

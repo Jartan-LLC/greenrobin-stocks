@@ -288,24 +288,11 @@ def test_results_not_one_to_one_with_the_symbols_raise(
     assert (raised.value.status, raised.value.body) == (None, {"results": results})
 
 
-@pytest.mark.parametrize(
-    ("results", "reason"),
-    [
-        ([quote(), quote("MSFT")], "results don't match the values sent one to one"),
-        ([quote()], "a result's symbol matches no value sent"),
-    ],
-    ids=["both-symbols", "first-symbol"],
-)
-def test_a_symbol_holding_a_comma_raises_rather_than_returning_another_symbols_quote(
-    client: Client, http: HttpMock, results: list[dict[str, Any]], reason: str
-):
-    answer_quotes(http, "AAPL,MSFT", json=quotes(*results))
-
-    with pytest.raises(UnexpectedResponseError) as raised:
+def test_a_symbol_holding_a_comma_is_refused_before_any_request(client: Client, http: HttpMock):
+    with pytest.raises(ValueError, match=r"^input_symbols holds a comma"):
         client.get_quotes("AAPL,MSFT")
 
-    assert str(raised.value).endswith(f"/quotes/: {reason}")
-    assert sent(http) == [quotes_request("AAPL,MSFT")]
+    assert http.calls == []
 
 
 @pytest.mark.parametrize("answer", [[], "results"], ids=["a-list", "a-str"])

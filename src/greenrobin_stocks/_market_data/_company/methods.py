@@ -37,7 +37,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-            ValueError: A symbol is empty after trimming; nothing is sent.
+            ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
             IncompleteResponseError: A symbol's quote has no instrument or instrument id.
             UnexpectedResponseError: An answer doesn't match the symbols one to one.
             RequestFailedError: A request failed, for the whole call.
@@ -74,8 +74,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-            ValueError: A symbol is empty after trimming, an option isn't one of its
-                values, or ``bounds`` needs ``span="day"``; nothing is sent.
+            ValueError: A symbol is empty after trimming or holds a comma, an option isn't one
+                of its values, or ``bounds`` needs ``span="day"``; nothing is sent.
             UnexpectedResponseError: An answer doesn't match the symbols one to one.
             RequestFailedError: A request failed, for the whole call.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -97,7 +97,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: The instrument lookup's answer has no ``results``
@@ -120,7 +120,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: A page isn't a page of results, or links off
@@ -145,7 +145,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or the instrument lookup's answer has no ``results``
@@ -169,8 +169,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming, or is ``.`` or ``..``; nothing
-                is sent.
+            ValueError: ``symbol`` is empty after trimming, holds a comma, or is ``.`` or
+                ``..``; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or the instrument lookup's answer has no ``results``
@@ -193,7 +193,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: A page isn't a page of results, or links off
@@ -220,7 +220,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-            ValueError: A symbol is empty after trimming; nothing is sent.
+            ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
             IncompleteResponseError: A symbol's quote has no instrument or instrument id.
             UnexpectedResponseError: An answer doesn't match the symbols one to one.
             RequestFailedError: A request failed, for the whole call.
@@ -253,8 +253,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-            ValueError: A symbol is empty after trimming, an option isn't one of its
-                values, or ``bounds`` needs ``span="day"``; nothing is sent.
+            ValueError: A symbol is empty after trimming or holds a comma, an option isn't one
+                of its values, or ``bounds`` needs ``span="day"``; nothing is sent.
             UnexpectedResponseError: An answer doesn't match the symbols one to one.
             RequestFailedError: A request failed, for the whole call.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -276,7 +276,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: The instrument lookup's answer has no ``results``
@@ -297,7 +297,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: A page isn't a page of results, or links off
@@ -319,7 +319,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or the instrument lookup's answer has no ``results``
@@ -340,8 +340,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming, or is ``.`` or ``..``; nothing
-                is sent.
+            ValueError: ``symbol`` is empty after trimming, holds a comma, or is ``.`` or
+                ``..``; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; or the instrument lookup's answer has no ``results``
@@ -362,7 +362,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming or holds a comma; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: A page isn't a page of results, or links off
