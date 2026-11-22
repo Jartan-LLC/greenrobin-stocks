@@ -27,9 +27,10 @@ It runs on every change: the `changes` job below never skips it.
 
 The `changes` job skips `python` and `test` when every changed file is Markdown,
 `.pre-commit-config.yaml`, or under `docs/`, `.claude/` or `.github/`. A change to
-`README.md`, `.github/workflows/ci.yml` or anything under `src/` or `tests/` always runs
-them. If a Python job comes to use a file in a skipped path, such as a local action under
-`.github/actions/`, add it to `_PYTHON_READS` in `ci/changes.py`.
+`README.md`, `.github/workflows/ci.yml`, `docs/api-convention.md` (which a unit test
+reads) or anything under `src/` or `tests/` always runs them. If a Python job comes to use
+a file in a skipped path, such as a local action under `.github/actions/`, add it to
+`_PYTHON_READS` in `ci/changes.py`.
 
 The `devcontainer` job builds the dev container and runs `.devcontainer/verify.sh` in it,
 which lists its checks. It runs only when a change touches one of the container's build

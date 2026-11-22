@@ -44,13 +44,15 @@ _PYTHON_SKIPS = (
     r"^\.pre-commit-config\.yaml$",
 )
 # The exceptions inside those paths that the Python jobs do read: README.md (the
-# package's readme), Markdown under src/ or tests/, and ci.yml, which defines
-# them. A skipped file that a Python job comes to use, such as a local action
-# under .github/actions/, joins this list.
+# package's readme), Markdown under src/ or tests/, ci.yml, which defines them,
+# and the convention page, which a unit test reads. A skipped file that a Python
+# job comes to use, such as a local action under .github/actions/, joins this
+# list.
 _PYTHON_READS = (
     r"^README\.md$",
     r"^(src|tests)/",
     r"^\.github/workflows/ci\.yml$",
+    r"^docs/api-convention\.md$",
 )
 
 
