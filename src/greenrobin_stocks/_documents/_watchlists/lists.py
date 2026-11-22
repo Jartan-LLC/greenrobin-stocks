@@ -5,7 +5,7 @@ raises every failure. None catches, logs or remembers anything.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._documents._keys import read_keys
+from greenrobin_stocks._documents._keys import read_key
 from greenrobin_stocks._documents._watchlists.errors import (
     AmbiguousWatchlistError,
     UnknownWatchlistError,
@@ -60,9 +60,7 @@ def resolve_list_id(state: ClientState, name: str) -> Routine[str]:
         IncompleteResponseError: The matched list has no ``id``.
     """
     items = yield from paginate(state, LISTS_URL)
-    matches = [
-        item for item in items if read_keys(Watchlist, item, "display_name")["display_name"] == name
-    ]
+    matches = [item for item in items if read_key(Watchlist, item, "display_name") == name]
     if not matches:
         raise UnknownWatchlistError(name)
     if len(matches) > 1:

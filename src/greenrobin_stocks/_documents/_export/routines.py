@@ -40,7 +40,7 @@ from greenrobin_stocks._documents._export.rows import (
     stock_kind,
     stock_rows,
 )
-from greenrobin_stocks._documents._keys import read_keys
+from greenrobin_stocks._documents._keys import read_key, read_keys
 from greenrobin_stocks._documents._paths import check_directory
 from greenrobin_stocks._market_data import (
     StockInstrument,
@@ -197,7 +197,7 @@ def _pair_symbols(state: ClientState, orders: list[CryptoOrder]) -> Routine[list
     items = yield from paginate(state, CURRENCY_PAIRS_URL)
     by_id: dict[str, CurrencyPair] = {}
     for item in items:
-        pair_id = read_keys(CurrencyPair, item, "id")["id"]
+        pair_id = read_key(CurrencyPair, item, "id")
         if pair_id is not None and pair_id in named and pair_id not in by_id:
             by_id[pair_id] = build(CurrencyPair, item)
     symbols: list[str] = []

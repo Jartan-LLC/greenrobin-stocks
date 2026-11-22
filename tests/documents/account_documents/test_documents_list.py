@@ -215,6 +215,25 @@ def test_an_account_url_with_no_path_never_matches(client: Client, http: HttpMoc
     assert client.get_documents(account_number="robinhood") == []
 
 
+def test_an_account_that_isnt_a_url_raises_given_a_number(client: Client, http: HttpMock):
+    documents = [document(ID_1), document(ID_2)]
+    documents[1]["account"] = "https://[bad/accounts/123456789/"
+    register_pages(http, documents)
+
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=(
+            rf"^Unexpected answer: GET {DOCUMENTS_URL}: a document's account isn't a URL "
+            r"that can be read$"
+        ),
+    ) as raised:
+        client.get_documents(account_number=ACCOUNT_A)
+
+    assert raised.value.status is None
+    assert raised.value.body == documents[1]
+    assert [d.id for d in client.get_documents()] == [ID_1, ID_2]
+
+
 # Given a number, only that account's documents are read into models
 
 

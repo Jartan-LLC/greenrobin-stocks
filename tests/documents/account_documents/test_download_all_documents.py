@@ -431,6 +431,32 @@ def test_a_download_url_off_robinhoods_hosts_raises_before_any_download(
     assert files_under(tmp_path) == []
 
 
+# An account that isn't a URL raises before any download, given an account number
+
+
+def test_an_account_that_isnt_a_url_raises_before_any_download(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    documents = three_documents()
+    documents[1]["account"] = "https://[bad/accounts/123456789/"
+    register_pages(http, documents)
+    register_downloads(http, ID_1, ID_3)
+
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=(
+            rf"^Unexpected answer: GET {DOCUMENTS_URL}: a document's account isn't a URL "
+            r"that can be read$"
+        ),
+    ) as raised:
+        client.download_all_documents(dirpath=tmp_path / "d", account_number=ACCOUNT_A)
+
+    assert raised.value.status is None
+    assert raised.value.body == documents[1]
+    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert files_under(tmp_path) == []
+
+
 # A type that would place the file outside dirpath raises before any download
 
 

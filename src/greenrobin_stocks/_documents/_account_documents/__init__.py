@@ -48,6 +48,9 @@ class SyncMethods(SyncCore):
                 or, given ``account_number``, a document's ``account`` isn't text. Only
                 that account's documents are read into models, so another account's
                 document stops nothing.
+            UnexpectedResponseError: Given ``account_number``, a document's ``account``
+                isn't a URL that can be read; ``body`` holds the document's record, and
+                ``status`` is ``None``.
         """
         return self._run(list_documents(self._state, account_number=account_number))
 
@@ -137,8 +140,9 @@ class SyncMethods(SyncCore):
                 the id is missing.
             UnexpectedResponseError: Before any download, a matching document's
                 ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain, or the
-                file name its ``type`` gives has a part that is ``..``; ``body`` holds the
-                document's record, and ``status`` is ``None``.
+                file name its ``type`` gives has a part that is ``..``, or, given
+                ``account_number``, a document's ``account`` isn't a URL that can be read;
+                ``body`` holds the document's record, and ``status`` is ``None``.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: The list read or a download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
@@ -184,6 +188,9 @@ class AsyncMethods(AsyncCore):
                 or, given ``account_number``, a document's ``account`` isn't text. Only
                 that account's documents are read into models, so another account's
                 document stops nothing.
+            UnexpectedResponseError: Given ``account_number``, a document's ``account``
+                isn't a URL that can be read; ``body`` holds the document's record, and
+                ``status`` is ``None``.
         """
         return await self._run(list_documents(self._state, account_number=account_number))
 
@@ -273,8 +280,9 @@ class AsyncMethods(AsyncCore):
                 the id is missing.
             UnexpectedResponseError: Before any download, a matching document's
                 ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain, or the
-                file name its ``type`` gives has a part that is ``..``; ``body`` holds the
-                document's record, and ``status`` is ``None``.
+                file name its ``type`` gives has a part that is ``..``, or, given
+                ``account_number``, a document's ``account`` isn't a URL that can be read;
+                ``body`` holds the document's record, and ``status`` is ``None``.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: The list read or a download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or

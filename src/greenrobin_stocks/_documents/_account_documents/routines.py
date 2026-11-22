@@ -24,7 +24,7 @@ from greenrobin_stocks._documents._account_documents.files import (
     saver,
 )
 from greenrobin_stocks._documents._account_documents.models import Document
-from greenrobin_stocks._documents._keys import read_keys
+from greenrobin_stocks._documents._keys import read_key
 from greenrobin_stocks._documents._paths import check_directory, is_inside
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
@@ -48,6 +48,7 @@ def list_documents(state: ClientState, *, account_number: str | None) -> Routine
         TypeError: ``account_number`` isn't a ``str`` or ``None``; nothing is sent.
         ValueError: ``account_number`` is empty or holds anything but ASCII letters and
             digits; nothing is sent.
+        UnexpectedResponseError: As ``_account_of`` raises it.
     """
     _check_account_number(account_number)
     items = yield from _account_items(state, account_number)
@@ -63,13 +64,17 @@ def _account_items(
     any record is left out. Each record's ``account`` is read by ``Document``'s rule before
     the record is kept, so a record of another account is never built, and one whose
     ``account`` can't be read raises rather than drop out.
+
+    Raises:
+        UnreadableFieldError: Given ``account_number``, a record isn't an object or its
+            ``account`` isn't text.
+        UnexpectedResponseError: As ``_account_of`` raises it.
     """
     items = yield from paginate(state, DOCUMENTS_URL)
     return [
         (position, item)
         for position, item in enumerate(items)
-        if account_number is None
-        or _account_of(read_keys(Document, item, "account")["account"]) == account_number
+        if account_number is None or _account_of(item) == account_number
     ]
 
 
@@ -120,8 +125,9 @@ def download_all(
         IncompleteResponseError: A kept document lacks a field its file needs, before any
             download.
         UnexpectedResponseError: A kept document's ``download_url`` isn't ``https`` on a
-            Robinhood host, or its ``type`` gives a file name with a ``..`` part, before any
-            download.
+            Robinhood host, or its ``type`` gives a file name with a ``..`` part, or, given
+            ``account_number``, a document's ``account`` isn't a URL that can be read, before
+            any download.
     """
     _check_optional_text("doctype", doctype)
     _check_dirpath(dirpath)
@@ -162,7 +168,7 @@ def _saveable(listed: list[tuple[int, JSONValue]], doctype: str | None) -> list[
     kept = [
         (position, build(Document, item))
         for position, item in listed
-        if doctype is None or read_keys(Document, item, "type")["type"] == doctype
+        if doctype is None or read_key(Document, item, "type") == doctype
     ]
     return [_checked(position, document) for position, document in kept]
 
@@ -204,11 +210,28 @@ def _bad_record(document: Document, detail: str) -> UnexpectedResponseError:
     )
 
 
-def _account_of(account: str | None) -> str | None:
-    """The account number a document's ``account`` URL ends in, or ``None``."""
+def _account_of(item: JSONValue) -> str | None:
+    """The account number a document record's ``account`` URL ends in, or ``None``.
+
+    Raises:
+        UnreadableFieldError: ``item`` isn't an object, or its ``account`` isn't text.
+        UnexpectedResponseError: Its ``account`` isn't a URL ``urlsplit`` can read, such as
+            one with an unclosed ``[``; the error's ``body`` is the record, and its message
+            doesn't echo the value.
+    """
+    account = read_key(Document, item, "account")
     if account is None:
         return None
-    segments = [segment for segment in urlsplit(account).path.split("/") if segment]
+    try:
+        path = urlsplit(account).path
+    except ValueError as error:
+        raise UnexpectedResponseError(
+            method="GET",
+            url=DOCUMENTS_URL,
+            body=item,
+            detail="a document's account isn't a URL that can be read",
+        ) from error
+    segments = [segment for segment in path.split("/") if segment]
     return segments[-1] if segments else None
 
 
