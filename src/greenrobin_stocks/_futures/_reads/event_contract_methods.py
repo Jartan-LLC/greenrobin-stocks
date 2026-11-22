@@ -82,9 +82,9 @@ class SyncMethods(SyncCore):
                 asked, or two quotes for one id.
             TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing
                 is sent.
-            ValueError: An id is empty once trimmed, holds whitespace, a control character, a
-                backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``; nothing is
-                sent.
+            ValueError: An id is empty once trimmed, holds whitespace, a control
+                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
+                nothing is sent.
         """
         return self._run(read_event_contract_quotes_by_id(self._state, contract_ids))
 
@@ -218,9 +218,9 @@ class AsyncMethods(AsyncCore):
                 asked, or two quotes for one id.
             TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing
                 is sent.
-            ValueError: An id is empty once trimmed, holds whitespace, a control character, a
-                backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``; nothing is
-                sent.
+            ValueError: An id is empty once trimmed, holds whitespace, a control
+                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
+                nothing is sent.
         """
         return await self._run(read_event_contract_quotes_by_id(self._state, contract_ids))
 

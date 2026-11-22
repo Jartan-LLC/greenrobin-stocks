@@ -37,9 +37,9 @@ def checked_identifier(value: object, argument: str) -> str:
 
     Raises:
         TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is empty once trimmed, holds whitespace, a control character, a
-            backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``. No message
-            holds the value.
+        ValueError: ``value`` is empty once trimmed, holds whitespace, a control
+            character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``.
+            No message holds the value.
     """
     if not isinstance(value, str):
         msg = f"{argument} must be a str, not {type(value).__name__}"

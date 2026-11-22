@@ -26,7 +26,7 @@ from greenrobin_stocks import (
     _futures,
 )
 from greenrobin_stocks._core import REMOVED_NAMES
-from greenrobin_stocks._futures._reads import event_contract_routines, futures_routines
+from greenrobin_stocks._futures._reads import checks, event_contract_routines, futures_routines
 from tests.conftest import HttpMock
 from tests.futures.support import on_client
 
@@ -171,6 +171,40 @@ def test_each_method_documents_what_it_raises(cls: type, name: str):
     assert "\nRaises:\n" in doc
     for raised in ("LoginRequiredError", "RequestFailedError", "TypeError", "ValueError"):
         assert raised in doc
+
+
+# The refused characters, as each docstring lists them, follow the check
+
+
+def _refused_sentence() -> str:
+    """What ``checked_identifier`` refuses, built from its tuples in the docstrings' words."""
+    # The docstrings name the backslash in words, first; every other character in its order.
+    refused = sorted(checks._REFUSED, key=lambda character: character != "\\")
+    named = ["a backslash" if c == "\\" else f"``{c}``" for c in refused]
+    listed = f"{', '.join(named[:-1])} or {named[-1]}"
+    dots = " or ".join(f"``{segment}``" for segment in checks._DOT_SEGMENTS)
+    return f"holds whitespace, a control character, {listed}, or is {dots}"
+
+
+def _collapsed(doc: str | None) -> str:
+    return " ".join((doc or "").split())
+
+
+def test_the_check_lists_what_it_refuses():
+    assert _refused_sentence() in _collapsed(inspect.getdoc(checks.checked_identifier))
+
+
+@pytest.mark.parametrize("mixin", [_futures.SyncMethods, _futures.AsyncMethods])
+def test_each_method_that_refuses_a_value_lists_what_the_check_refuses(mixin: type):
+    refusing = {
+        name: _collapsed(inspect.getdoc(member))
+        for name, member in inspect.getmembers(mixin, inspect.isfunction)
+        if not name.startswith("_") and "ValueError:" in (inspect.getdoc(member) or "")
+    }
+
+    assert set(refusing) == {*METHODS, "cancel_futures_order"}
+    for name, doc in refusing.items():
+        assert _refused_sentence() in doc, name
 
 
 @pytest.mark.parametrize("name", ACCOUNT_METHODS)
