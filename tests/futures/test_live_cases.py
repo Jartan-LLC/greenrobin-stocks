@@ -75,7 +75,7 @@ def test_case_calls_exactly_its_method_once_with_the_planned_arguments(
 ) -> None:
     # GIVEN the case's planned source value, a recording stand-in and a day ESZ26 is front
     source_value, expected = EXPECTED[case.method]
-    monkeypatch.setattr(futures, "_today", lambda: datetime.date(2026, 11, 21))
+    monkeypatch.setattr(futures, "local_today", lambda: datetime.date(2026, 11, 21))
     stand_in = create_autospec(Client, instance=True)
 
     # WHEN

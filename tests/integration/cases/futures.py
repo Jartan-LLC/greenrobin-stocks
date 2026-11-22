@@ -21,6 +21,7 @@ from typing import TypeVar, cast
 
 from greenrobin_stocks._futures._reads.event_contract_models import EventContractQuote
 from greenrobin_stocks._futures._reads.futures_models import FuturesContract
+from tests.integration.cases import local_today
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
 
 EVENT_CONTRACT_IDS: tuple[str, ...] = ()
@@ -33,11 +34,6 @@ _FRIDAY = 4
 _THIRD_WEEK = datetime.timedelta(days=14)
 
 _M = TypeVar("_M")
-
-
-def _today() -> datetime.date:
-    # The local date, as date.today() gives it, from a timezone-aware clock reading.
-    return datetime.datetime.now(datetime.UTC).astimezone().date()
 
 
 def _third_friday(year: int, month: int) -> datetime.date:
@@ -102,10 +98,10 @@ def _event_contract_quote_by_id(ctx: CaseContext) -> object:
 CASES = (
     ReadCase(
         "get_futures_contract",
-        lambda ctx: ctx.client.get_futures_contract(futures_symbol(_today())),
+        lambda ctx: ctx.client.get_futures_contract(futures_symbol(local_today())),
     ),
     ReadCase(
-        "get_futures_quote", lambda ctx: ctx.client.get_futures_quote(futures_symbol(_today()))
+        "get_futures_quote", lambda ctx: ctx.client.get_futures_quote(futures_symbol(local_today()))
     ),
     ReadCase("get_futures_contract_by_id", _contract_by_id, source="get_futures_contract"),
     ReadCase("get_futures_contracts", _contracts, source="get_futures_contract"),

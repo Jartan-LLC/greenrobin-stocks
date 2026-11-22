@@ -6,6 +6,7 @@ calls, both from ``tests.integration.registry``, whose ``collect`` reads every m
 module is named for its area, and ``client`` holds the core's methods.
 """
 
+import datetime
 from typing import TypeVar, cast
 
 _T = TypeVar("_T")
@@ -45,3 +46,8 @@ def first(value: object, model: type[_T]) -> _T:
     if not isinstance(value, model):
         raise TypeError(f"the source holds no {model.__name__}")
     return value
+
+
+def local_today() -> datetime.date:
+    """Return the local date, as ``date.today()`` gives it, from a timezone-aware clock reading."""
+    return datetime.datetime.now(datetime.UTC).astimezone().date()
