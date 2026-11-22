@@ -49,7 +49,7 @@ QUOTES_URL = "https://api.robinhood.com/marketdata/futures/quotes/v1/"
 
 def contract_by_symbol_url(symbol: str) -> str:
     """Return the URL of the contract lookup by ``symbol``."""
-    return f"https://api.robinhood.com/arsenal/v1/futures/contracts/symbol/{symbol}/"
+    return f"{CONTRACTS_URL}/symbol/{symbol}/"
 
 
 def contract_by_id_url(contract_id: str) -> str:
