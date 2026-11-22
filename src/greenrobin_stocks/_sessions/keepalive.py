@@ -1,8 +1,8 @@
 """The keep-alive rule: the ``keep_alive_age`` setting's check, and when a session is due by age.
 
 A client built with a keep-alive age renews, before its next call, a session older than that
-age. Age is counted from the record's ``issued_at``, so a session of unknown age (a 3.4.16
-file, a token login) is never due until a renewal records an issue time; a session without a
+age. Age is counted from the record's ``issued_at``, so a session of unknown age (a token
+login, or the file one stored) is never due until a renewal records an issue time; a session without a
 refresh token or a device token can't be refreshed, so it is never due either. Both functions
 are plain: they send nothing and record nothing.
 """

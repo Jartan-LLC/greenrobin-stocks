@@ -26,7 +26,7 @@ REQUIRED_TERMS = (
     "keep_alive_age=None",
     "24 hours",
     "unproven",
-    "3.4.16",
+    "unknown age",
     "token login",
     "`refresh_token()`",
     "FullLoginRequiredError",

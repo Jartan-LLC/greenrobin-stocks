@@ -1,8 +1,9 @@
 """The login from a stored session on both clients: one check, its refusal, its failure.
 
 Each case runs ``login`` through the harness on a client that has not logged in, on the
-suite mock, with the session file in a temporary directory: written by the test, in the
-4.0.0 or the 3.4.16 format, or by a full login on another client of the same kind. Every
+suite mock, with the session file in a temporary directory: written by the test, with all
+seven keys or the four a token login stores, or by a full login on another client of the same
+kind. Every
 token is synthetic (``support``).
 """
 
@@ -111,7 +112,9 @@ def write_legacy_file(run: HarnessRun, session_file: Path) -> None:
 
 
 FILE_FORMATS = pytest.mark.parametrize(
-    "write_file", [write_full_login_file, write_legacy_file], ids=["full-login-file", "3.4.16-file"]
+    "write_file",
+    [write_full_login_file, write_legacy_file],
+    ids=["full-login-file", "four-key-file"],
 )
 WriteFile = Callable[[HarnessRun, Path], None]
 
@@ -174,7 +177,7 @@ def test_the_stored_login_keeps_the_saved_record_s_age_lifetime_and_scope(
     assert current_record(harness_run) == support.saved_record()
 
 
-def test_a_3_4_16_file_s_record_keeps_its_age_lifetime_and_scope_absent(
+def test_a_four_key_file_s_record_keeps_its_age_lifetime_and_scope_absent(
     harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
 ) -> None:
     support.write_legacy_session_file(session_file)

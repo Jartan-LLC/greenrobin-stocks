@@ -103,7 +103,9 @@ def write_legacy_file(session_file: Path) -> None:
 
 
 FILE_FORMATS = pytest.mark.parametrize(
-    "write_file", [write_full_login_file, write_legacy_file], ids=["full-login-file", "3.4.16-file"]
+    "write_file",
+    [write_full_login_file, write_legacy_file],
+    ids=["full-login-file", "four-key-file"],
 )
 
 
@@ -172,7 +174,7 @@ def test_a_refused_stored_session_is_refreshed_once_and_logged_in_from_it(
     )
 
 
-def test_a_3_4_16_file_s_first_refresh_writes_all_seven_keys(
+def test_a_four_key_file_s_first_refresh_writes_all_seven_keys(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path
 ) -> None:
     support.write_legacy_session_file(session_file)

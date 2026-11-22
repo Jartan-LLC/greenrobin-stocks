@@ -138,7 +138,7 @@ def log_in_from_tokens(client: GuardedClient) -> None:
     )
 
 
-def log_in_from_3_4_16_file(client: GuardedClient, http: HttpMock, session_file: Path) -> None:
+def log_in_from_four_key_file(client: GuardedClient, http: HttpMock, session_file: Path) -> None:
     support.write_legacy_session_file(session_file)
     support.accept_check(http)
     client.login()
@@ -305,7 +305,7 @@ def _log_in_from_tokens(client: GuardedClient, http: HttpMock, session_file: Pat
 
 @pytest.mark.parametrize("keep_alive_age", ["default"])
 @pytest.mark.parametrize(
-    "log_in", [log_in_from_3_4_16_file, _log_in_from_tokens], ids=["3.4.16-file", "token-login"]
+    "log_in", [log_in_from_four_key_file, _log_in_from_tokens], ids=["four-key-file", "token-login"]
 )
 def test_a_session_of_unknown_age_is_renewed_by_age_only_after_a_renewal(
     harness_run: HarnessRun,

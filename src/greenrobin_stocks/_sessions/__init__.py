@@ -68,8 +68,8 @@ session older than it whose issue time is known is renewed before the client's n
 default, ``86400`` (24 hours), is unproven: Robinhood doesn't state a session's lifetime, and
 the authentication guide gives the grounds for it. ``None`` turns the keep-alive off. Zero, a
 negative number, NaN or infinity raise ``ValueError``, and another type ``TypeError``, each
-naming the setting. A session of unknown age, from a 3.4.16 session file or a token login,
-gets no keep-alive until its first renewal."""
+naming the setting. A session of unknown age, such as one from a token login, gets no
+keep-alive until its first renewal."""
 
 
 class SessionConstructArgs(TypedDict):

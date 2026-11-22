@@ -155,7 +155,7 @@ def test_a_call_before_the_margin_sends_no_refresh(
 # An access token with no expires_in never renews before a request
 
 
-def _log_in_from_3_4_16_file(client: GuardedClient, http: HttpMock, session_file: Path) -> None:
+def _log_in_from_four_key_file(client: GuardedClient, http: HttpMock, session_file: Path) -> None:
     support.write_legacy_session_file(session_file)
     support.accept_check(http)
     client.login()
@@ -171,8 +171,8 @@ def _log_in_with_an_access_token(client: GuardedClient, http: HttpMock, session_
 
 @pytest.mark.parametrize(
     "log_in",
-    [_log_in_from_3_4_16_file, _log_in_with_an_access_token],
-    ids=["3.4.16-file", "access-token-login"],
+    [_log_in_from_four_key_file, _log_in_with_an_access_token],
+    ids=["four-key-file", "access-token-login"],
 )
 def test_a_session_without_expires_in_sends_no_refresh_at_any_clock_time(
     harness_run: HarnessRun,

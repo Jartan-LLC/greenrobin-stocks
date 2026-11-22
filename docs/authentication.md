@@ -125,8 +125,10 @@ goes on to a full login. When the request fails in another way, such as a timeou
 raises that exception and keeps the file, so a passing failure doesn't stop a job at a
 password prompt.
 
-A session file written by robin_stocks 3.4 is reused the same way, so upgrading doesn't send
-you through the app approval again.
+`login` ignores the `robinhood*.pickle` file robin_stocks 3.4.16 stored its session in, so the
+first login after upgrading is a fresh one: a full login, which may need your approval in the
+Robinhood app. Log in once yourself after upgrading, before an unattended job next runs. You
+can delete the old file.
 
 **From tokens you hold.** `login_with_tokens` logs in from an access token, a refresh token or
 both, with the device token they were issued with when you have it. It sends nothing and asks
@@ -230,7 +232,7 @@ the session the login gave it.
 
 ## Why mfa_code is gone
 
-robin_stocks 3.4 took `mfa_code`, a one-time code from an authenticator app (TOTP), to answer
+robin_stocks 3.4.16 took `mfa_code`, a one-time code from an authenticator app (TOTP), to answer
 Robinhood's verification. Robinhood no longer offers TOTP login, so 4.0.0 removes the
 parameter: neither `login` nor `login_with_tokens` takes it, and a call that passes
 `mfa_code=` raises `TypeError` before sending anything. Approve the login in the app or enter
@@ -291,9 +293,8 @@ it, with the same refresh, so a long-running job keeps working across token expi
 - **On a 401.** When Robinhood answers a request `401`, the client renews the session once and
   sends the request once more, with the new access token. A second `401` raises
   `RequestRefusedError` with `status` 401. A session that records no `expires_in`, such as one
-  from a robin_stocks 3.4 session file or from `login_with_tokens` given an access token,
-  renews only this way; its first renewal records the `expires_in` Robinhood's answer
-  carries.
+  from `login_with_tokens` given an access token, renews only this way; its first renewal
+  records the `expires_in` Robinhood's answer carries.
 
 Renewal never logs in with a password and never asks for anything. When it can't renew the
 session, the call raises `FullLoginRequiredError` for the same reasons as above, and its own
@@ -414,10 +415,10 @@ session for its age: from a stored session older than the age, it logs in as it 
 and the first call after it renews the session. Clients sharing a session file renew it once
 between them, as [Sharing one session file](#sharing-one-session-file) describes.
 
-The keep-alive needs to know when the session's pair was issued. A session of unknown age, from
-a robin_stocks 3.4.16 session file or from a token login (`login_with_tokens`), records no issue
-time, so it gets no keep-alive until its first renewal, on a 401 for example, records when its
-pair was issued; from then on its age counts from that renewal. A session with no refresh token
+The keep-alive needs to know when the session's pair was issued. A session of unknown age, such
+as one from a token login (`login_with_tokens`) or from the session file a token login stored,
+records no issue time, so it gets no keep-alive until its first renewal, on a 401 for example,
+records when its pair was issued; from then on its age counts from that renewal. A session with no refresh token
 or no device token can't be renewed, so the keep-alive leaves it alone.
 
 A keep-alive renewal raises what any renewal before a request raises, as

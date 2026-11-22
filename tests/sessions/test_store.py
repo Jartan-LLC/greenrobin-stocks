@@ -154,7 +154,7 @@ def test_absent_keys_are_not_written():
     assert store.decode(store.encode(record)) == record
 
 
-def test_a_3_4_16_file_decodes_with_unknown_age():
+def test_a_four_key_file_decodes_with_unknown_age():
     assert store.decode(json.dumps(V3_FILE).encode()) == SessionRecord(
         token_type=BEARER,
         access_token=ACCESS,

@@ -57,8 +57,8 @@ class LoginState:
 class SessionRecord:
     """One session: the tokens and what is known of their age, as the session file holds them.
 
-    ``None`` marks an absent value. A 3.4.16 file holds the first four values only, so its
-    age is unknown.
+    ``None`` marks an absent value. A token login's file holds none but the first four values,
+    so its age is unknown.
 
     Attributes:
         token_type: The tokens' type, such as ``Bearer``.

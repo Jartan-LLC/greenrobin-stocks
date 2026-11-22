@@ -44,7 +44,7 @@ def write_saved_file(session_file: Path) -> None:
 @pytest.mark.parametrize(
     "write_file",
     [write_saved_file, support.write_legacy_session_file],
-    ids=["4.0.0-file", "3.4.16-file"],
+    ids=["4.0.0-file", "four-key-file"],
 )
 def test_a_stored_session_login_and_its_logout_leak_nothing(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path, write_file: Any

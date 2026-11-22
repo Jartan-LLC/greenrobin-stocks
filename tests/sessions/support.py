@@ -235,7 +235,7 @@ def write_session_file(path: Path, record: SessionRecord) -> None:
 
 
 def write_legacy_session_file(path: Path) -> None:
-    """Write the planted tokens to ``path`` as 3.4.16 wrote a session: four keys, nothing more."""
+    """Write the planted tokens to ``path`` as a token login stores them: four keys, nothing more."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(
