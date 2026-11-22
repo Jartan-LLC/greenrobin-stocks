@@ -157,7 +157,7 @@ def check_choice(value: object, name: str, accepted: tuple[C, ...]) -> C:
     raise ValueError(msg)
 
 
-def check_quantity(value: Decimal, name: str, *, kind: OrderKind, market_hours: Session) -> Decimal:
+def check_quantity(value: Decimal, name: str, *, kind: OrderKind, market_hours: Session) -> None:
     """Check a share quantity against the whole-share rule and the 6-place step.
 
     Only a market order in regular hours takes a fractional quantity; a whole value written
@@ -168,9 +168,6 @@ def check_quantity(value: Decimal, name: str, *, kind: OrderKind, market_hours: 
         name: The caller's label for it, shown verbatim (``"quantity"``, or a lot's).
         kind: The order kind.
         market_hours: The order's session.
-
-    Returns:
-        ``value``.
 
     Raises:
         ValueError: ``value`` is fractional on another kind or session, or has more than
@@ -188,7 +185,6 @@ def check_quantity(value: Decimal, name: str, *, kind: OrderKind, market_hours: 
     if places(value) > QUANTITY_PLACES:
         msg = f"{name} is {shown}, but a quantity takes at most {QUANTITY_PLACES} decimal places"
         raise ValueError(msg)
-    return value
 
 
 def check_prices(prices: Mapping[str, Decimal]) -> None:

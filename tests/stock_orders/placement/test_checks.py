@@ -205,14 +205,12 @@ def test_a_fractional_market_quantity_outside_regular_hours_is_refused(
 def test_a_whole_valued_quantity_is_accepted_on_every_kind_and_session(
     text: str, kind: OrderKind, market_hours: Session
 ) -> None:
-    value = Decimal(text)
-    assert check_quantity(value, "quantity", kind=kind, market_hours=market_hours) is value
+    check_quantity(Decimal(text), "quantity", kind=kind, market_hours=market_hours)
 
 
 @pytest.mark.parametrize("text", ["0.000001", "1.123456", "0.5000000", "0.5"])
 def test_a_regular_hours_market_quantity_takes_up_to_6_places(text: str) -> None:
-    value = Decimal(text)
-    assert check_quantity(value, "quantity", kind="market", market_hours="regular_hours") is value
+    check_quantity(Decimal(text), "quantity", kind="market", market_hours="regular_hours")
 
 
 @pytest.mark.parametrize("text", ["0.0000001", "1.1234567"])
