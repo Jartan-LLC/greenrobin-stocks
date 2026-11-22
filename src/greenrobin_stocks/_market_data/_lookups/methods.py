@@ -151,9 +151,8 @@ class SyncMethods(SyncCore):
         """Read the quotes of several symbols, with one request per 500 symbols.
 
         Each symbol is trimmed and upper-cased, and sent once. The requests go out one after
-        another, the number growing by one per batch of 500. Quotes are matched to the
-        symbols by their ``symbol``, never by position. Nothing is remembered: every call
-        asks Robinhood.
+        another. Quotes are matched to the symbols by their ``symbol``, never by position.
+        Nothing is remembered: every call asks Robinhood.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -435,9 +434,10 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
-            UnexpectedResponseError: The quotes don't match the symbols one to one.
-            RequestFailedError: The request failed, a 400 other than Robinhood's report of
-                inactive instruments included.
+            UnexpectedResponseError: A request's quotes don't match its symbols one to one.
+            RequestFailedError: A request failed, a 400 other than Robinhood's report of
+                inactive instruments included; no request follows it and no partial list is
+                returned.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(quotes_for_symbols(self._state, input_symbols))
@@ -544,8 +544,9 @@ class AsyncMethods(AsyncCore):
             ValueError: ``price_type`` isn't one of the values accepted, or a symbol is
                 empty after trimming or holds a comma; nothing is sent.
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-            UnexpectedResponseError: The quotes don't match the symbols one to one.
-            RequestFailedError: The request failed.
+            UnexpectedResponseError: A request's quotes don't match its symbols one to one.
+            RequestFailedError: A request failed; no request follows it and no partial list
+                is returned.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(

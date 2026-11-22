@@ -26,6 +26,7 @@ from greenrobin_stocks import (
     UnknownSymbolError,
 )
 from greenrobin_stocks._market_data import _lookups
+from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from greenrobin_stocks._market_data._lookups.vocabulary import PriceField
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
@@ -318,6 +319,17 @@ def test_a_failed_second_batch_fails_the_whole_call(client: Client, http: HttpMo
 
     assert raised.value.status == 500
     assert len(http.calls) == 2
+
+
+@pytest.mark.parametrize(
+    ("name", "phrase"),
+    [
+        ("get_quotes", f"with one request per {QUOTES_BATCH} symbols"),
+        ("get_latest_price", f"with one quotes request per {QUOTES_BATCH} symbols"),
+    ],
+)
+def test_the_docstring_states_the_batch_size(name: str, phrase: str):
+    assert phrase in " ".join((inspect.getdoc(getattr(Client, name)) or "").split())
 
 
 # Results that don't match the symbols one to one

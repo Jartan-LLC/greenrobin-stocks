@@ -23,11 +23,10 @@ class SyncMethods(SyncCore):
     def get_fundamentals(self, input_symbols: Symbols) -> list[Fundamentals | UnknownSymbol]:
         """Read the fundamentals of several symbols, with two requests for up to 100 of them.
 
-        Quotes requests of up to 500 symbols read each symbol's instrument; fundamentals
-        requests of up to 100 then read the known symbols, whose records are matched to them
-        by instrument. The requests go out one after another, the number growing by one per
-        batch of either. Each symbol is trimmed and upper-cased, and asked once. Nothing is
-        remembered.
+        One quotes request per 500 symbols reads each symbol's instrument; one fundamentals
+        request per 100 known symbols then reads their fundamentals, matched to them by
+        instrument. The requests go out one after another. Each symbol is trimmed and
+        upper-cased, and asked once. Nothing is remembered.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -42,7 +41,8 @@ class SyncMethods(SyncCore):
             ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
             IncompleteResponseError: A symbol's quote has no instrument or instrument id.
             UnexpectedResponseError: An answer doesn't match its request's symbols one to one.
-            RequestFailedError: A request failed, for the whole call; no request follows it.
+            RequestFailedError: A request failed, for the whole call; no request follows it
+                and no partial list is returned.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(fundamentals_for_symbols(self._state, input_symbols))
@@ -57,10 +57,10 @@ class SyncMethods(SyncCore):
     ) -> list[StockHistoricalSeries | UnknownSymbol]:
         """Read the price history of several symbols, with one request per 75 symbols.
 
-        The requests go out one after another, the number growing by one per batch of 75.
-        After the last batch, the symbols whose entries have no bars cost one more request,
-        shared by up to 500 of them, to tell a symbol Robinhood doesn't know from a stock
-        with no trade in the span. Each symbol is trimmed and upper-cased, and asked once.
+        The requests go out one after another. After the last, the symbols whose entries
+        have no bars, from every request, are looked up with one quotes request per 500 of
+        them, to tell a symbol Robinhood doesn't know from a stock with no trade in the span.
+        Each symbol is trimmed and upper-cased, and asked once.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -226,8 +226,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming or holds a comma; nothing is sent.
             IncompleteResponseError: A symbol's quote has no instrument or instrument id.
-            UnexpectedResponseError: An answer doesn't match the symbols one to one.
-            RequestFailedError: A request failed, for the whole call.
+            UnexpectedResponseError: An answer doesn't match its request's symbols one to one.
+            RequestFailedError: A request failed, for the whole call; no request follows it
+                and no partial list is returned.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(fundamentals_for_symbols(self._state, input_symbols))

@@ -22,7 +22,10 @@ from greenrobin_stocks import (
     UnknownSymbol,
 )
 from greenrobin_stocks._market_data import _company
+from greenrobin_stocks._market_data._company.fundamentals import FUNDAMENTALS_BATCH
+from greenrobin_stocks._market_data._company.historicals import HISTORICALS_BATCH
 from greenrobin_stocks._market_data._company.models import fundamentals_with_symbol
+from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from tests.convention import assert_follows_convention
 from tests.market_data.company.fixtures import fundamentals
 
@@ -112,6 +115,21 @@ def test_the_historicals_options_are_keyword_only_with_the_3_4_16_defaults():
             assert parameters[name].kind is inspect.Parameter.KEYWORD_ONLY
             assert parameters[name].default == default
             assert parameters[name].annotation == annotation
+
+
+@pytest.mark.parametrize(
+    ("name", "phrase"),
+    [
+        ("get_fundamentals", f"with two requests for up to {FUNDAMENTALS_BATCH} of them"),
+        ("get_fundamentals", f"One quotes request per {QUOTES_BATCH} symbols"),
+        ("get_fundamentals", f"one fundamentals request per {FUNDAMENTALS_BATCH} known symbols"),
+        ("get_stock_historicals", f"with one request per {HISTORICALS_BATCH} symbols"),
+        ("get_stock_historicals", f"one quotes request per {QUOTES_BATCH} of them"),
+    ],
+)
+def test_the_batched_reads_docstrings_state_the_batch_sizes(name: str, phrase: str):
+    doc = inspect.getdoc(getattr(greenrobin_stocks.Client, name)) or ""
+    assert phrase in " ".join(doc.split())
 
 
 def test_the_models_are_exported_in_the_listed_order():
