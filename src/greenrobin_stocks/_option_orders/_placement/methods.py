@@ -93,8 +93,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -205,8 +205,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -320,8 +320,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -436,8 +436,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -543,8 +543,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -648,8 +648,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -749,8 +749,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
@@ -848,8 +848,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
@@ -950,8 +950,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
@@ -1053,8 +1053,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
@@ -1146,8 +1146,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent.
             OptionNotFoundError: No option has that id; no order is sent.
@@ -1237,8 +1237,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent.
             OptionNotFoundError: No option has that id; no order is sent.
@@ -1349,8 +1349,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -1461,8 +1461,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -1576,8 +1576,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -1692,8 +1692,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -1799,8 +1799,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -1904,8 +1904,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
@@ -2005,8 +2005,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
@@ -2104,8 +2104,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
@@ -2206,8 +2206,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
@@ -2309,8 +2309,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent; a price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
@@ -2402,8 +2402,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent.
             OptionNotFoundError: No option has that id; no order is sent.
@@ -2493,8 +2493,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another refused type, or a choice or
-                ``account_number`` isn't a ``str``; nothing is sent.
+            TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
+                choice or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: A value its rule refuses, as listed above, is raised before anything is
                 sent.
             OptionNotFoundError: No option has that id; no order is sent.

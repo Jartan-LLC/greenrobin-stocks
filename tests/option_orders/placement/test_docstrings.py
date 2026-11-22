@@ -46,6 +46,7 @@ EVERY_METHOD = [
     "OptionNotFoundError:",
     "RequestFailedError:",
     "UnreadableFieldError:",
+    "TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type",
 ]
 # The rules stated in the Returns and Raises sections, which the page renders differently.
 SECTION_RULES = EVERY_METHOD[8:]

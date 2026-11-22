@@ -72,8 +72,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number of a type the numeric-input rule refuses (``bool``, ``float``), a
-                choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
+            TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
+                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
                 not iterable, or a leg that isn't a mapping; nothing is sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
@@ -172,8 +172,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number of a type the numeric-input rule refuses (``bool``, ``float``), a
-                choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
+            TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
+                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
                 not iterable, or a leg that isn't a mapping; nothing is sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
@@ -272,8 +272,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number of a type the numeric-input rule refuses (``bool``, ``float``), a
-                choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
+            TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
+                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
                 not iterable, or a leg that isn't a mapping; nothing is sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
@@ -376,8 +376,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number of a type the numeric-input rule refuses (``bool``, ``float``), a
-                choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
+            TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
+                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
                 not iterable, or a leg that isn't a mapping; nothing is sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
@@ -476,8 +476,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number of a type the numeric-input rule refuses (``bool``, ``float``), a
-                choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
+            TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
+                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
                 not iterable, or a leg that isn't a mapping; nothing is sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
@@ -576,8 +576,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number of a type the numeric-input rule refuses (``bool``, ``float``), a
-                choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
+            TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
+                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
                 not iterable, or a leg that isn't a mapping; nothing is sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice

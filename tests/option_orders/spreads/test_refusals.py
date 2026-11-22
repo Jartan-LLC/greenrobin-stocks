@@ -146,6 +146,12 @@ STAGE_ONE = [
     ("account-number", {"account_number": "AB 12"}, ValueError, "account_number"),
     ("account-number-type", {"account_number": 12345}, TypeError, "account_number"),
     ("time-in-force", {"time_in_force": "day"}, ValueError, "time_in_force"),
+    (
+        "price-none",
+        {"price": None},
+        TypeError,
+        "price must be a Decimal, a str or an int, not NoneType",
+    ),
 ]
 
 

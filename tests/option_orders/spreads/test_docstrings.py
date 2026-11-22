@@ -41,6 +41,7 @@ PHRASES = [
     "the same option",
     "another symbol",
     "open orders",
+    "the numeric-input rule refuses (``None``, ``bool``,",
     "``OptionOrder``",
 ]
 
