@@ -54,6 +54,11 @@ Robinhood endpoints.
 - User-facing changes go in `CHANGELOG.md` under `## [Unreleased]`.
 - `>>>` examples in docstrings run as tests, so keep them executable and their
   expected output exact — the suite fails when one drifts from the code.
+- `_RULES` in `tests/convention.py` restates each rule
+  [docs/api-convention.md](docs/api-convention.md) marks Checked. Marking, retitling or
+  changing the parts of a Checked rule means updating its entry, which the suite checks;
+  changing the rule's Applies to line means updating its `applies` predicate, which nothing
+  checks.
 - Tests and fixtures hold no real account data: make up every token, password, account
   number and ID, as `tests/conftest.py` does.
 - Report security issues privately via [SECURITY.md](.github/SECURITY.md), not a public issue.
