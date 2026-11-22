@@ -1,5 +1,6 @@
 """The account-number check, the default rule and ``DefaultAccountError``: pure, no request."""
 
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 
@@ -12,6 +13,8 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._accounts._selection import check_account_number, default_account
+from greenrobin_stocks._accounts._selection.rules import _is_marked
+from greenrobin_stocks._models.base import build
 
 pytestmark = pytest.mark.unit
 
@@ -26,6 +29,14 @@ def account(number: str, marker: object = False, **fields: object) -> dict[str, 
     if marker is not ...:
         payload["is_default"] = marker
     return payload
+
+
+def outcome(read: Callable[[], object]) -> tuple[str, object]:
+    """What ``read`` returns, or the text of the ``UnreadableFieldError`` it raises."""
+    try:
+        return ("returned", read())
+    except UnreadableFieldError as error:
+        return ("raised", str(error))
 
 
 # check_account_number
@@ -163,6 +174,33 @@ def test_no_single_marked_account_raises_with_the_counts(
         default_account(accounts)
 
     assert (raised.value.listed, raised.value.marked) == (listed, count)
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        pytest.param(account("1", True), id="true"),
+        pytest.param(account("1", False), id="false"),
+        pytest.param(account("1", None), id="null"),
+        pytest.param(account("1", ""), id="empty"),
+        pytest.param(account("1", ...), id="absent"),
+        pytest.param(account("1", " "), id="blank"),
+        pytest.param(account("1", "true"), id="string-true"),
+        pytest.param(account("1", "false"), id="string-false"),
+        pytest.param(account("1", 1), id="one"),
+        pytest.param(account("1", 0), id="zero"),
+        pytest.param(account("1", []), id="list"),
+        pytest.param(account("1", {}), id="object"),
+        pytest.param(None, id="entry-null"),
+        pytest.param("account", id="entry-text"),
+        pytest.param(1, id="entry-int"),
+        pytest.param(["1"], id="entry-list"),
+    ],
+)
+def test_the_marker_is_read_as_the_account_model_reads_it(entry: Any):
+    expected = outcome(lambda: build(Account, entry).is_default is True)
+
+    assert outcome(lambda: _is_marked(entry)) == expected
 
 
 # DefaultAccountError

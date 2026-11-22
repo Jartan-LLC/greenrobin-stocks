@@ -159,6 +159,19 @@ def test_the_defaults_unreadable_value_raises_naming_the_field(
     assert str(raised.value) == expected
 
 
+def test_several_marked_with_one_unreadable_raises_the_count_not_the_value(
+    client: Client, http: HttpMock
+):
+    first, second, third = marked(True, True, False)
+    answer_listing(http, [edited(second, cash="abc"), first, third])
+
+    with pytest.raises(DefaultAccountError) as raised:
+        client.load_account_profile()
+
+    assert (raised.value.listed, raised.value.marked) == (3, 2)
+    assert sent(http) == [LISTING_REQUEST]
+
+
 @pytest.mark.parametrize("index", [0, 2], ids=["default", "other"])
 @pytest.mark.parametrize("marker", ["true", 1], ids=["string", "number"])
 def test_an_is_default_that_isnt_a_boolean_raises_on_any_account(

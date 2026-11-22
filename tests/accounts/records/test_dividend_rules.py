@@ -6,7 +6,7 @@ the hostile context reached the routine on both drivers.
 """
 
 import decimal
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from decimal import Decimal
 from typing import Any
 
@@ -18,6 +18,7 @@ from greenrobin_stocks._accounts._records import (
     summarize_dividends,
     total_dividends,
 )
+from greenrobin_stocks._accounts._records.dividends import _entry_account_number, _number_in
 from greenrobin_stocks._accounts._records.figures import exact_sum, written
 from greenrobin_stocks._core import Routine
 from greenrobin_stocks._models.base import build
@@ -51,6 +52,18 @@ def models(entries: list[dict[str, Any]]) -> list[Dividend]:
 
 def ids(result: list[Dividend]) -> list[str | None]:
     return [dividend.id for dividend in result]
+
+
+def outcome(read: Callable[[], object]) -> tuple[str, object]:
+    """What ``read`` returns, or the text of the ``UnreadableFieldError`` it raises."""
+    try:
+        return ("returned", read())
+    except UnreadableFieldError as error:
+        return ("raised", str(error))
+
+
+def with_account(value: object) -> dict[str, Any]:
+    return edited(dividends()[0], account=value)
 
 
 # dividends_of_account
@@ -98,6 +111,35 @@ def test_an_unattributable_dividend_is_returned_when_not_narrowing(client: Clien
     answer_pages(http, DIVIDENDS, [first, edited(second, account="https://example.com/")])
 
     assert ids(client.get_dividends()) == [first["id"], second["id"]]
+
+
+@pytest.mark.parametrize(
+    "entry",
+    [
+        pytest.param(with_account(account_url(FIRST)), id="url"),
+        pytest.param(with_account(f"{ACCOUNTS}{FIRST}"), id="url-without-slash"),
+        pytest.param(with_account(None), id="null"),
+        pytest.param(with_account(""), id="empty"),
+        pytest.param(with_account(ABSENT), id="absent"),
+        pytest.param(with_account(" "), id="blank"),
+        pytest.param(with_account(f"https://api.robinhood.com/x/{FIRST}/"), id="other-path"),
+        pytest.param(with_account(f"{ACCOUNTS}{FIRST}/extra/"), id="longer-path"),
+        pytest.param(with_account("https://api.robinhood.com:abc/accounts/1/"), id="unparsable"),
+        pytest.param(with_account(5), id="number"),
+        pytest.param(with_account(True), id="boolean"),
+        pytest.param(with_account([]), id="list"),
+        pytest.param(with_account({}), id="object"),
+        pytest.param(None, id="entry-null"),
+        pytest.param("dividend", id="entry-text"),
+        pytest.param(1, id="entry-int"),
+        pytest.param(["1"], id="entry-list"),
+    ],
+)
+def test_the_account_number_is_read_as_the_dividend_model_reads_it(entry: Any):
+    # The model's reading: build, then the account URL parse dividends_of_account applies.
+    expected = outcome(lambda: _number_in(build(Dividend, entry).account))
+
+    assert outcome(lambda: _entry_account_number(entry)) == expected
 
 
 # total_dividends and summarize_dividends
