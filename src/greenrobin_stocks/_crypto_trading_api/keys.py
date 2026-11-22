@@ -1,7 +1,7 @@
 """The keys a client holds, the checks a key passes, and the per-client holder.
 
 A client holds at most one ``CryptoApiKeys``, in its ``CryptoTradingApiState``. Giving or
-loading keys checks both first, then replaces the holder in one assignment, so a refused
+loading keys checks both first, then replaces the held keys in one assignment, so a refused
 call keeps the keys held before, and a thread signing a request meanwhile sees the old
 pair or the new one, never half of each.
 """
