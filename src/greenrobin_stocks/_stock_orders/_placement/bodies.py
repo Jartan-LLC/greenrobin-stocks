@@ -144,24 +144,24 @@ def build_body(
 def _quoted_fields(spec: OrderSpec, reads: Reads, order_form_version: int) -> dict[str, JSONValue]:
     ask = select_price(reads.quote, price_type="ask_price")
     bid = select_price(reads.quote, price_type="bid_price")
+    sized_by = ("ask_price", ask) if spec.side == "buy" else ("bid_price", bid)
     fields: dict[str, JSONValue] = {
         "ask_price": plain_decimal(shape_price(ask, "half_up")),
         "bid_price": plain_decimal(shape_price(bid, "half_up")),
         "bid_ask_timestamp": bid_ask_timestamp(reads.now),
-        "quantity": _quantity(spec, ask if spec.side == "buy" else bid),
+        "quantity": _quantity(spec, *sized_by),
         "order_form_version": order_form_version,
     }
     fields.update(_kind_fields(spec, ask, reads.tick))
     return fields
 
 
-def _quantity(spec: OrderSpec, price: Decimal) -> str:
+def _quantity(spec: OrderSpec, field: str, price: Decimal) -> str:
     if spec.quantity is not None:
         return plain_decimal(spec.quantity)
     if spec.amount_in_dollars is None:
         msg = "an order spec holds neither a quantity nor an amount"
         raise ValueError(msg)
-    field = "ask_price" if spec.side == "buy" else "bid_price"
     return plain_decimal(dollar_quantity(spec.amount_in_dollars, _usable(spec, price, field)))
 
 
