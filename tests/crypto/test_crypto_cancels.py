@@ -23,6 +23,8 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
+from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._crypto import history
 from greenrobin_stocks._request import install_session_hook
 from tests.conftest import NUMMUS, HttpMock
 from tests.crypto.support import (
@@ -453,6 +455,27 @@ def test_an_exception_on_the_first_cancel_notes_none_cancelled(client: Client, h
         " Cancelled: 0. Failed: 0. Not attempted: 1."
         " Call get_all_open_crypto_orders to see which orders still stand."
     ]
+
+
+def test_a_keyboard_interrupt_during_a_cancel_stops_cancel_all_with_no_note(
+    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+):
+    http.get(ORDERS_URL, query={}, json=THREE_OPEN)
+    http.post(order_cancel_url(ORDER_ID_A), json={})
+    real_send_cancel = history.send_cancel
+
+    def interrupted(state: ClientState, order_id: str) -> Routine[CryptoOrder | None]:
+        if order_id == ORDER_ID_B:
+            raise KeyboardInterrupt
+        return (yield from real_send_cancel(state, order_id))
+
+    monkeypatch.setattr(history, "send_cancel", interrupted)
+
+    with pytest.raises(KeyboardInterrupt) as caught:
+        client.cancel_all_crypto_orders()
+
+    assert not hasattr(caught.value, "__notes__")
+    assert posts(http) == [order_cancel_url(ORDER_ID_A)]
 
 
 def test_cancel_all_with_every_cancel_failed_names_none_cancelled(client: Client, http: HttpMock):
