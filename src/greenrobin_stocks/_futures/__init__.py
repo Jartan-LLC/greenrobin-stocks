@@ -1,4 +1,4 @@
-"""The futures slot: futures.
+"""The futures package: futures.
 
 This slot adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. Created empty, it fills the five names every slot has, which the composition

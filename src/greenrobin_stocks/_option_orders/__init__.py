@@ -1,4 +1,4 @@
-"""The option orders slot: option order placement, queries and cancels.
+"""The option orders package: option order placement, queries and cancels.
 
 It adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. Created empty, it fills the five names every slot has, which the composition

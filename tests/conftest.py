@@ -129,9 +129,9 @@ class HttpMock:
     A request matches a registration by method and by URL without its query; a
     registration with ``query=``, or with a query in its URL, matches only that exact
     query. When several registrations match, the first answers and is dropped, or, if it
-    has answered before, it is dropped and the next one answers, as ``responses`` chose:
-    so they answer in registration order and the last repeats. A request nothing matches is
-    recorded, listed by ``unmatched()``, and answered by raising ``httpx2.ConnectError``.
+    has answered before, it is dropped and the next one answers, so they answer in
+    registration order and the last repeats. A request nothing matches is recorded, listed
+    by ``unmatched()``, and answered by raising ``httpx2.ConnectError``.
     Matching and recording hold one lock, so threads may share the mock.
     """
 
@@ -141,7 +141,7 @@ class HttpMock:
         self._unmatched: list[str] = []
         self.calls: list[Call] = []
 
-    def add(  # noqa: PLR0913 -- the registration words the suite used with responses
+    def add(  # noqa: PLR0913 -- each reply setting is its own registration keyword
         self,
         method: str,
         url: str,

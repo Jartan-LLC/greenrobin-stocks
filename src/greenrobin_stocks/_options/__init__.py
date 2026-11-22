@@ -1,4 +1,4 @@
-"""The options slot: option data: chains, instruments and market data.
+"""The options package: option chains, instruments and market data.
 
 It adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. Created empty, it fills the five names every slot has, which the composition

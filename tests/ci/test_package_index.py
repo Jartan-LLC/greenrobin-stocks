@@ -1,8 +1,8 @@
 """Tests that the package configuration names no package index besides PyPI.
 
-The release installs from public PyPI only (#54): an index named in ``pyproject.toml``
-would make uv resolve from it, and ``uv.lock`` records the registry each package was
-locked from. The planted cases mutate a copy of the real parsed configuration, so they
+With no other index, every dependency resolves from PyPI (#54): an index named in
+``pyproject.toml`` would make uv resolve from it, and ``uv.lock`` records the registry each
+package was locked from. The planted cases mutate a copy of the real parsed configuration, so they
 keep holding as later changes extend the file.
 """
 

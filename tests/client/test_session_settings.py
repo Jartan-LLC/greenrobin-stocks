@@ -1,8 +1,8 @@
 """The session settings on both constructors, handed unchanged to the ``_sessions`` hook.
 
-The constructors take the six settings and pass each, by keyword, to
-``_sessions.construct``, which a recorder replaces here; the hook's behaviour is the sessions
-package's. No test sends a request or imports an interim module.
+The constructors take the settings ``SessionConstructArgs`` lists and pass each, by
+keyword, to ``_sessions.construct``, which a recorder replaces here; the hook's behaviour is
+the sessions package's. No test sends a request or imports an interim module.
 """
 
 import asyncio
@@ -176,7 +176,7 @@ def test_the_sessions_hook_takes_the_state_and_the_settings_by_keyword():
     ]
 
 
-def test_the_settings_typeddict_has_exactly_the_six_required_keys_of_the_constructors_types():
+def test_the_settings_typeddict_has_exactly_the_constructors_settings_as_required_keys():
     constructor = inspect.signature(greenrobin_stocks.Client.__init__, eval_str=True).parameters
 
     assert SessionConstructArgs.__required_keys__ == frozenset(SETTINGS)
