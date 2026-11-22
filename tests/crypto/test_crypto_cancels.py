@@ -309,7 +309,8 @@ THREE_OPEN = page(open_order(ORDER_ID_A), open_order(ORDER_ID_B), open_order(ORD
     [
         pytest.param({"status": 400, "json": REFUSAL}, RequestRefusedError, id="400"),
         pytest.param({"status": 500, "json": REFUSAL}, RequestRefusedError, id="500"),
-        pytest.param({"body": "<html>"}, UnexpectedResponseError, id="not-json"),
+        # A 2xx answer that isn't JSON is a failed cancel, though the order may be cancelled.
+        pytest.param({"status": 200, "body": "<html>"}, UnexpectedResponseError, id="2xx-not-json"),
         pytest.param(
             {"body": httpx2.ReadTimeout("synthetic timeout")}, RequestTimeoutError, id="timeout"
         ),
@@ -427,7 +428,8 @@ def test_cancel_all_with_every_cancel_failed_names_none_cancelled(client: Client
     assert (caught.value.cancelled_ids, caught.value.failed_ids) == ((), (ORDER_ID_A, ORDER_ID_B))
 
 
-# A cancel's answer isn't read: an answer no order model reads is still a cancel
+# A cancel's answer is decoded but not read as an order: JSON no order model reads is still
+# a cancel
 
 
 def test_cancel_all_does_not_read_a_cancels_answer(client: Client, http: HttpMock):
@@ -439,6 +441,34 @@ def test_cancel_all_does_not_read_a_cancels_answer(client: Client, http: HttpMoc
 
     assert [order.id for order in cancelled] == [ORDER_ID_A, ORDER_ID_B]
     assert len(posts(http)) == 2
+
+
+# A 401 to a cancel gets one resend once the session is renewed, as the one-order cancel's
+
+
+def test_cancel_all_resends_a_cancel_answered_401_once(client: Client, http: HttpMock):
+    hook = RecordingHook(http, unauthorized=renew)
+    install_session_hook(client._state, hook)
+    http.get(ORDERS_URL, query={}, json=page(open_order(ORDER_ID_A), open_order(ORDER_ID_B)))
+    http.post(order_cancel_url(ORDER_ID_A), status=401, json={"detail": "synthetic"})
+    http.post(order_cancel_url(ORDER_ID_A), status=200, json={})
+    http.post(order_cancel_url(ORDER_ID_B), status=400, json=REFUSAL)
+
+    with pytest.raises(CancelAllError) as caught:
+        client.cancel_all_crypto_orders()
+
+    assert (caught.value.cancelled_ids, caught.value.failed_ids) == ((ORDER_ID_A,), (ORDER_ID_B,))
+    cancels = [call.request for call in http.calls if call.request.method == "POST"]
+    assert [str(post.url) for post in cancels] == [
+        order_cancel_url(ORDER_ID_A),
+        order_cancel_url(ORDER_ID_A),
+        order_cancel_url(ORDER_ID_B),
+    ]
+    assert [post.content for post in cancels] == [b"", b"", b""]
+    assert [record for record in hook.records if record[0] == "401"] == [
+        ("401", SYNTHETIC_AUTHORIZATION)
+    ]
+    assert cancels[1].headers["Authorization"] == RENEWED_AUTHORIZATION
 
 
 # A failing history page sends no POST
