@@ -232,8 +232,7 @@ class SyncMethods(SyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -304,8 +303,7 @@ class SyncMethods(SyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -378,8 +376,7 @@ class SyncMethods(SyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -728,8 +725,7 @@ class SyncMethods(SyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -800,8 +796,7 @@ class SyncMethods(SyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -874,8 +869,7 @@ class SyncMethods(SyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -1121,8 +1115,7 @@ class SyncMethods(SyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         ``side`` is ``"buy"`` or ``"sell"``.
 
@@ -1400,8 +1393,7 @@ class AsyncMethods(AsyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -1472,8 +1464,7 @@ class AsyncMethods(AsyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -1546,8 +1537,7 @@ class AsyncMethods(AsyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -1896,8 +1886,7 @@ class AsyncMethods(AsyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -1968,8 +1957,7 @@ class AsyncMethods(AsyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -2042,8 +2030,7 @@ class AsyncMethods(AsyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -2289,8 +2276,7 @@ class AsyncMethods(AsyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         ``side`` is ``"buy"`` or ``"sell"``.
 

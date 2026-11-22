@@ -43,7 +43,6 @@ PRICE_RULE = [
     "A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when "
     "the instrument has a min_tick_size, a price is also a whole multiple of it.",
     "A price off its increment is refused with ValueError and never rounded.",
-    "The 4-place rule holds at or below $0.01 too, until a live check shows otherwise.",
 ]
 REGULAR_ONLY = [
     "this method accepts only regular_hours, since every kind of order but a limit order is "

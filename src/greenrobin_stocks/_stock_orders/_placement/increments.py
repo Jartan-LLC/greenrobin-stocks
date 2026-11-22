@@ -7,9 +7,10 @@ by-dollar quantity) are put on an increment by :func:`shape_price` and
 :func:`dollar_quantity`, in the direction each order states.
 
 A price below $1 takes at most 4 decimal places, a price from $1 up at most 2, and, when the
-instrument has a ``min_tick_size``, a trading price is a whole multiple of it. A quantity takes
-at most :data:`QUANTITY_PLACES` decimal places. Places are counted on the value, so
-``0.38000`` has 2.
+instrument has a ``min_tick_size``, a trading price is a whole multiple of it. The 4-place
+rule is applied at or below $0.01 too; no live order has checked a price that low. A
+quantity takes at most :data:`QUANTITY_PLACES` decimal places. Places are counted on the
+value, so ``0.38000`` has 2.
 
 Every step runs in a decimal context of its own, sized from its operands so that products,
 sums and remainders are exact, and trapping ``Inexact``: the caller's precision, rounding,

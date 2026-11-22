@@ -138,7 +138,6 @@ PROSE = [
     "A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the "
     "instrument has a min_tick_size, a price is also a whole multiple of it.",
     "A price off its increment is refused with ValueError and never rounded.",
-    "The 4-place rule holds at or below $0.01 too, until a live check shows otherwise.",
     "With no account_number, the order goes to the account Robinhood marks as the default; "
     "DefaultAccountError is raised when the listing marks none or several.",
     "Robinhood, not the library, refuses a lot that isn't open, is another stock's, or lacks "

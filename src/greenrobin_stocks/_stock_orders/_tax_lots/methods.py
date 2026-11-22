@@ -1,7 +1,8 @@
 """The tax-lot sell on ``Client`` and ``AsyncClient``: one guarded method pair.
 
 Each method checks its arguments with ``lots.tax_lot_sale`` when it is called, before any
-routine exists, so a refusal sends nothing on either client; then it runs ``sell_tax_lots``. The two mixins hold the same method with the same docstring.
+routine exists, so a refusal sends nothing on either client; then it runs ``sell_tax_lots``.
+The two mixins hold the same method with the same docstring.
 """
 
 from collections.abc import Mapping, Sequence
@@ -51,8 +52,7 @@ class SyncMethods(SyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -147,8 +147,7 @@ class AsyncMethods(AsyncCore):
 
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
-        increment is refused with ``ValueError`` and never rounded. The 4-place rule holds at or
-        below $0.01 too, until a live check shows otherwise.
+        increment is refused with ``ValueError`` and never rounded.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
