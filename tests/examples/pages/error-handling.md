@@ -34,11 +34,11 @@ your own code; it doesn't catch `TypeError` or `ValueError`
 ### RequestFailedError
 
 Derives from `GreenrobinStocksError`. A request to Robinhood failed. Each failure raises one of
-the kinds below; a cancel-all with a failed cancel raises `CancelAllError`. It carries `method`,
-the redacted `url`, `status` (the HTTP status, or `None` without an answer) and `body`
-(Robinhood's answer, or `None` without one). The message names the kind, the method, the
-redacted URL, the status when Robinhood answered and a short reason; it never holds the response
-body, a header value or a query value, so it is safe to log.
+the kinds below; a cancel-all with a failed cancel, or with an open order it couldn't cancel,
+raises `CancelAllError`. It carries `method`, the redacted `url`, `status` (the HTTP status, or
+`None` without an answer) and `body` (Robinhood's answer, or `None` without one). The message
+names the kind, the method, the redacted URL, the status when Robinhood answered and a short
+reason; it never holds the response body, a header value or a query value, so it is safe to log.
 [Never logged](project:logging.md#never-logged) gives the redaction rule. Read the answer from
 `body`. Catch it to handle every request failure in one place
 ([`RequestFailedError`](project:#greenrobin_stocks.RequestFailedError)).
@@ -108,12 +108,18 @@ crypto counterparts, since an order that filled in the meantime is no longer ope
 
 ### CancelAllError
 
-Derives from `RequestFailedError`. A cancel-all, such as `cancel_all_stock_orders`, tried every
-open order it read and at least one cancel failed. Each cancel was sent once, whether or not an
-earlier one failed, and none is sent again. `cancelled_ids` lists the orders whose cancel
-Robinhood accepted and `failed_ids` those whose cancel failed, both in the order sent. The first
-failed cancel's exception is its `__cause__`, and `method`, `url`, `status` and `body` are that
-cancel's. The message names the first failed cancel and how many failed, never an order id. A
+Derives from `RequestFailedError`. A cancel-all, such as `cancel_all_stock_orders`, cancelled
+every open order it could, and at least one cancel failed or at least one open order couldn't be
+cancelled: one with no id, an id it can't use, or a record it can't read. Each cancel was sent
+whether or not an earlier one failed, and sent again only after a 401. `cancelled_ids` lists the
+orders whose cancel Robinhood accepted and `failed_ids` those whose cancel failed, both in the
+order sent; `uncancelled` counts the open orders it couldn't cancel, `0` when it tried them all.
+When a cancel failed, the first failed cancel's exception is its `__cause__`, and `method`,
+`url`, `status` and `body` are that cancel's. When none failed, its `__cause__` is an
+`UnexpectedResponseError` for the open-order read, `status` is `None`, and `body` is `None`
+except from `cancel_all_stock_orders`, where it holds the records of the open orders not
+cancelled. The message gives how many cancels failed and the first failure's kind, and how many
+open orders weren't cancelled, never an order id. Cancel those orders in the Robinhood app. A
 cancel that timed out or got an answer the call can't read may still have gone through: read
 the open orders to see what is left before cancelling again
 ([`CancelAllError`](project:#greenrobin_stocks.CancelAllError)).
