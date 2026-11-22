@@ -150,7 +150,7 @@ PHRASES: dict[str, tuple[str, ...]] = {
     "get_crypto_order_info": (
         "TypeError:",
         "ValueError:",
-        "``/``, ``?`` or ``#``",
+        "``/``, ``?``, ``#`` or ``%``",
         "``.`` or ``..``",
         "nothing is sent",
     ),

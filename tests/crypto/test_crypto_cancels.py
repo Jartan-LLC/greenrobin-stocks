@@ -398,8 +398,8 @@ def test_cancel_all_with_a_failing_history_page_sends_no_post(
 
 @pytest.mark.parametrize(
     "unusable",
-    [REMOVED, None, "..", ".", "a/b"],
-    ids=["absent", "null", "dot-dot", "dot", "slash"],
+    [REMOVED, None, "..", ".", "a/b", "%2e%2e"],
+    ids=["absent", "null", "dot-dot", "dot", "slash", "percent"],
 )
 def test_cancel_all_refuses_an_unusable_open_order_id_before_any_post(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, unusable: Any

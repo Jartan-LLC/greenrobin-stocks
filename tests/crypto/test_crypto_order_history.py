@@ -278,7 +278,7 @@ def test_an_unknown_order_raises_with_status_and_body(
 
 # An order id that can't name an order is refused, nothing sent
 
-REFUSED_VALUES = ["", "a/b", "a?b", "a#b", ".", "..", "/", "?", "#"]
+REFUSED_VALUES = ["", "a/b", "a?b", "a#b", "%2e%2e", "a%2fb", ".", "..", "/", "?", "#", "%"]
 
 
 def on_id(call: Callable[[Client, Any], object]) -> Callable[[Client, Any], object]:

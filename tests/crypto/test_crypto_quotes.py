@@ -77,7 +77,9 @@ def test_a_fractional_volume_reads(client: Client, http: HttpMock):
 # A pair id that can't name one pair in the URL path is refused, nothing sent
 
 
-@pytest.mark.parametrize("crypto_id", ["", "a/b", "a?b", "a#b", ".", "..", "/", "?", "#"])
+@pytest.mark.parametrize(
+    "crypto_id", ["", "a/b", "a?b", "a#b", "%2e%2e", "a%2fb", ".", "..", "/", "?", "#", "%"]
+)
 def test_an_unusable_pair_id_is_refused_before_any_request(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, crypto_id: str
 ):

@@ -30,8 +30,9 @@ SPANS = ("hour", "day", "week", "month", "3month", "year", "5year")
 BOUNDS = ("24_7", "extended", "regular", "trading")
 DAY_ONLY_BOUNDS = ("extended", "trading")
 
-# Characters that would end an id's path segment, and the dot segments httpx2 resolves.
-_SEPARATORS = ("/", "?", "#")
+# Characters that would end an id's path segment or, as ``%``, could encode one that does,
+# and the dot segments httpx2 resolves.
+_SEPARATORS = ("/", "?", "#", "%")
 _DOT_SEGMENTS = (".", "..")
 
 
@@ -49,7 +50,9 @@ def is_path_segment(value: str) -> bool:
     """Tell whether ``value`` can name one resource in a URL path, as given.
 
     An empty value, one holding ``/``, ``?`` or ``#``, or exactly ``.`` or ``..`` would
-    make the URL name another resource: the list it sits in, or a path above it.
+    make the URL name another resource: the list it sits in, or a path above it. One
+    holding ``%`` is refused too, since a server that decodes ``%2e%2e`` or ``%2f`` before
+    resolving the path would do the same.
     """
     return (
         bool(value)
@@ -63,8 +66,8 @@ def checked_crypto_id(crypto_id: object) -> str:
 
     Raises:
         TypeError: ``crypto_id`` isn't a ``str``.
-        ValueError: ``crypto_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
-            ``..``.
+        ValueError: ``crypto_id`` is empty, holds ``/``, ``?``, ``#`` or ``%``, or is ``.``
+            or ``..``.
     """
     if not isinstance(crypto_id, str):
         msg = f"crypto_id must be a str, not {type(crypto_id).__name__}"
