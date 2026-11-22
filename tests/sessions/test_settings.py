@@ -5,6 +5,7 @@ settings back from the client's ``SessionState``; no request is sent.
 """
 
 import asyncio
+import inspect
 import os
 from pathlib import Path
 
@@ -232,6 +233,14 @@ def test_client_doc_names_the_settings():
         assert f"``{name}``" in _sessions.CLIENT_DOC, name
     assert "robinhood<session_name>.session.json" in _sessions.CLIENT_DOC
     assert "~/.tokens" in _sessions.CLIENT_DOC
+
+
+def test_client_doc_states_the_constructors_default_expires_in_and_scope():
+    (expires_in,) = {inspect.signature(cls).parameters["expires_in"].default for cls in CLIENTS}
+    (scope,) = {inspect.signature(cls).parameters["scope"].default for cls in CLIENTS}
+    text = " ".join(_sessions.CLIENT_DOC.split())
+
+    assert f'they default to ``{expires_in}`` and ``"{scope}"``' in text
 
 
 def test_client_doc_states_the_margin_renewal_uses():

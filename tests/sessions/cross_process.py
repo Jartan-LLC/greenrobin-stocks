@@ -11,7 +11,9 @@ Overlap is shown, not hoped for: the first refresh waits until ``hold_for`` requ
 answered 401 and ``hold_arrivals`` sharers called ``arrive`` (``arrive_on_renew`` makes each
 renewal call it), and after ``hold_checks(count)`` each stored-session check waits until
 ``count`` checks have arrived, so every sharer calling ``login()`` has loaded the file before any check is
-answered. Each hold is bounded by ``HOLD_SECONDS``; ``Counts.hold_timed_out`` says whether
+answered. After ``hold_samples()``, every sample GET after the first rotation waits until
+``release_samples()``, so a test can act between two rotations. Each hold is bounded by
+``HOLD_SECONDS``; ``Counts.hold_timed_out`` says whether
 one had to give up.
 
 In-process tests use ``handle`` (a ``MockTransport`` handler for a ``Client``) or
@@ -137,6 +139,7 @@ class TokenEndpoint:
         self._hold_for = hold_for
         self._hold_arrivals = hold_arrivals
         self._hold_checks = 0
+        self._hold_samples = False
         self._checks = 0
         self._held = False
         self._hold_timed_out = False
@@ -172,6 +175,8 @@ class TokenEndpoint:
         if method == "GET" and path in (wire.CHECK_URL, SAMPLE_URL):
             if path == wire.CHECK_URL and may_wait:
                 self._hold_check()
+            if path == SAMPLE_URL and may_wait:
+                self._hold_sample()
             if not self._accepts(authorization, sample=path == SAMPLE_URL):
                 return 401, REFUSED_TOKEN
             return 200, SAMPLE_ANSWER if path == SAMPLE_URL else CHECK_ANSWER
@@ -201,6 +206,13 @@ class TokenEndpoint:
             self._condition.notify_all()
             if not self._condition.wait_for(
                 lambda: self._checks >= self._hold_checks, HOLD_SECONDS
+            ):
+                self._hold_timed_out = True
+
+    def _hold_sample(self) -> None:
+        with self._condition:
+            if not self._condition.wait_for(
+                lambda: not self._hold_samples or self._refreshes == 0, HOLD_SECONDS
             ):
                 self._hold_timed_out = True
 
@@ -234,6 +246,17 @@ class TokenEndpoint:
         """Answer each stored-session check only once ``count`` checks have arrived."""
         with self._condition:
             self._hold_checks = count
+
+    def hold_samples(self) -> None:
+        """Answer no sample GET after the first rotation until ``release_samples()``."""
+        with self._condition:
+            self._hold_samples = True
+
+    def release_samples(self) -> None:
+        """Answer the sample GETs ``hold_samples()`` held, and every later one at once."""
+        with self._condition:
+            self._hold_samples = False
+            self._condition.notify_all()
 
     def set_refusing(self, refusing: bool) -> None:
         """Refuse every refresh, or go back to rotating."""
@@ -334,6 +357,14 @@ class EndpointProxy(Protocol):
 
     def hold_checks(self, count: int) -> None:
         """Answer each stored-session check only once ``count`` checks have arrived."""
+        ...
+
+    def hold_samples(self) -> None:
+        """Answer no sample GET after the first rotation until ``release_samples()``."""
+        ...
+
+    def release_samples(self) -> None:
+        """Answer the sample GETs ``hold_samples()`` held, and every later one at once."""
         ...
 
     def counts(self) -> Counts:

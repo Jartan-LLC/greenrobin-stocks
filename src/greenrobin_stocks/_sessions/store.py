@@ -320,7 +320,7 @@ def locked(path: Path) -> Routine[LockHandle]:
     If it fails or is closed after taking the named lock, it releases that lock first.
 
     Args:
-        path: The session file's resolved path.
+        path: The session file's absolute path.
 
     Returns:
         A handle whose ``release()`` frees both locks at once; release it in ``finally``.

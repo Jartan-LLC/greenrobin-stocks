@@ -400,8 +400,9 @@ every few days starts each run by renewing a session that has gone unused for da
 
 The default age is 24 hours (`86400` seconds). Robinhood doesn't say how long a session lasts,
 so the default is unproven. It is the token lifetime a login asks for by default
-(`expires_in`), so with the default settings it adds no renewals. If your sessions end sooner,
-choose a shorter age.
+(`expires_in`), so with the default settings it adds no renewals while Robinhood grants the
+86400 seconds a login asks for; given a longer lifetime, the keep-alive renews before expiry
+would. If your sessions end sooner, choose a shorter age.
 
 Set a different age, or turn the keep-alive off with `keep_alive_age=None`, when you build the
 client, on `Client` and `AsyncClient` alike. The first client below renews its session once the

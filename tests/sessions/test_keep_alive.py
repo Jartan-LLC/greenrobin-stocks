@@ -984,7 +984,7 @@ def test_client_doc_states_the_constructors_default_as_unproven_and_none_to_turn
     }
     (default,) = defaults
 
-    assert f"``{default}`` (24 hours)" in CLIENT_DOC
+    assert f"``{default}`` ({default / 3600:g} hours)" in CLIENT_DOC
     assert "unproven" in CLIENT_DOC
     assert "``None`` turns the keep-alive off" in CLIENT_DOC
     assert "``ValueError``" in CLIENT_DOC

@@ -226,8 +226,11 @@ def test_loads_see_a_whole_session_while_processes_rotate_it(
     manager: EndpointManager, run_sharers: RunSharers, session_dir: Path, session_file: Path
 ) -> None:
     # GIVEN three processes whose every call renews (the stored lifetime and every
-    # answer's are within the margin), and a reader in the parent
+    # answer's are within the margin), and a reader in the parent; after the first rotation
+    # no child's call is answered until the reader has loaded a rotated pair, so the
+    # children's later rotations come after that load
     endpoint = remote_endpoint(manager, answer_expires_in=1)
+    endpoint.hold_samples()
     write_session(session_file, expires_in=1)
     reader = build_client(
         bound_clients(session_path=session_dir)[0],
@@ -238,7 +241,10 @@ def test_loads_see_a_whole_session_while_processes_rotate_it(
     loads: list[SessionRecord | None] = []
 
     def load() -> None:
-        loads.append(support.run_on(reader, lambda _: locked_load(session_file)))
+        loaded = support.run_on(reader, lambda _: locked_load(session_file))
+        loads.append(loaded)
+        if loaded is not None and (loaded.access_token, loaded.refresh_token) != INITIAL_PAIR:
+            endpoint.release_samples()
         time.sleep(LOAD_PAUSE_SECONDS)
 
     # WHEN the children renew and save while the parent loads the file in a loop
@@ -247,9 +253,15 @@ def test_loads_see_a_whole_session_while_processes_rotate_it(
     finally:
         cast("httpx2.Client", reader._state.http).close()
 
-    # THEN every call returned, and each load held one whole pair the endpoint issued
+    # THEN every call returned, a load fell between two of the children's saves (each load
+    # and save holds the file lock, so none overlaps a save itself), and each load held one
+    # whole pair the endpoint issued
     counts = endpoint.counts()
     assert [result.outcome for result in results] == ["ok"] * PROCESSES
+    assert not counts.hold_timed_out
+    assert rotated_pair(1) in {
+        (loaded.access_token, loaded.refresh_token) for loaded in loads if loaded is not None
+    }
     assert counts.refreshes >= 2
     assert counts.refused == 0
     assert counts.refreshes <= PROCESSES * ROTATIONS

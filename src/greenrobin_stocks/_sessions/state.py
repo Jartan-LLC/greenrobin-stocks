@@ -7,8 +7,9 @@ logout installs a new value, so a renewal that read a session can tell, with
 
 The rules a ``SessionRecord`` built from JSON follows live here, for the login's answer, the
 refresh's answer and the session file alike: ``text`` for its strings (the verification reads
-its answers with it too), ``lifetime`` for its ``expires_in``, and ``make_current`` for the
-``Authorization`` header it gives.
+its answers with it too), ``lifetime`` for its ``expires_in``, and
+``SessionRecord.authorization`` for the ``Authorization`` header it gives, which
+``make_current`` sets.
 """
 
 import itertools

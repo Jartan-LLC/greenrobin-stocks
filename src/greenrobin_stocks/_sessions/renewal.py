@@ -199,6 +199,8 @@ def _pair_kept(error: RequestFailedError) -> tuple[str, float] | None:
         The kind, for the record, and the seconds to wait before trying again, never less
         than ``KEEP_ALIVE_RETRY_SECONDS``; ``None`` for any other failure.
     """
+    # A 502 or 504 counts as any other failure, unlike a 429 or 503: a gateway answers it after
+    # forwarding the refresh, which may have reached Robinhood and rotated the pair.
     if isinstance(error, RetryLaterError):
         # A Retry-After of 0, or a date already past, would make the keep-alive due again
         # on the next call.

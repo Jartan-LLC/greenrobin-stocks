@@ -35,7 +35,7 @@ def lock_name(session_file: Path) -> str:
     """Return the named lock's name for ``session_file``, one per file in the process.
 
     Args:
-        session_file: The session file's resolved path.
+        session_file: The session file's absolute path.
 
     Returns:
         The lock name.

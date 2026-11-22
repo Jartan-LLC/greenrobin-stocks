@@ -34,6 +34,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._request import NO_SESSION_HOOK, RequestSettings
 from greenrobin_stocks._sessions import login as login_module
+from greenrobin_stocks._sessions import verification
 from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import HttpMock, sent
 from tests.harness import HarnessRun, build_client
@@ -710,3 +711,13 @@ def test_a_token_answer_without_a_lifetime_or_scope_commits_them_absent(
     assert record.issued_at == harness_run.clock.now()
     assert "expires_in" not in stored(session_file)
     assert "scope" not in stored(session_file)
+
+
+# The login docstrings state the approval wait the verification uses
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+def test_the_login_docstring_states_the_approval_wait(cls: type[Client | AsyncClient]) -> None:
+    doc = " ".join((cls.login.__doc__ or "").split())
+
+    assert f"within {verification.APPROVAL_SECONDS:g} seconds" in doc

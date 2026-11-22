@@ -120,6 +120,8 @@ class SessionHookImpl:
         """
         return renewal.before_request(state)
 
+    # ``request`` shadows the imported ``request()``: pyright strict requires the
+    # ``SessionHook`` protocol's parameter name.
     def after_unauthorized(self, state: ClientState, request: httpx2.Request) -> Routine[None]:
         """Run once when a hooked request is answered 401.
 
