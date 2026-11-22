@@ -3,11 +3,11 @@
 The fixtures are the captured ``build_holdings`` payloads, copied once: one position, the
 portfolio and the three-account listing with the scrubbed account number replaced by
 ``700000001`` (``700000002`` and ``700000003`` for the listing's other two accounts); the
-38 distinct instrument records in fixture order (27 active, 7 unlisted, 4 inactive), with
-their scrubbed symbols replaced by ``HD01`` to ``HD38``, and the 34 quotes, renamed alike,
-and 34 fundamentals of the non-inactive ones, each count (``volume``) written with its six
-decimal places all zeros, since the scrubber's fractional digits would fail the count rule;
-and the captured ``inactive_instruments`` 400 body. The instruments' ids, names, list dates
+distinct instrument records in fixture order, active, unlisted and inactive, with their
+symbols replaced by ``HD01`` and up, and the quotes, renamed alike, and fundamentals of the
+non-inactive ones, each count (``volume`` and the like) written with six zero decimal
+places, so it reads as the whole number the count rule requires; and the captured
+``inactive_instruments`` 400 body. The instruments' ids, names, list dates
 and Bloomberg ids are made up, the fundamentals' company details, share counts and volumes
 invented, and every price scaled by a fixed factor per instrument. Each loader parses its
 file afresh, so a case that edits its copy into a variant never changes another case's.
@@ -131,7 +131,7 @@ def portfolio(number: str = A, **fields: object) -> Record:
 
 
 def instruments() -> list[Record]:
-    """The 38 copied instrument records, in fixture order."""
+    """The copied instrument records, in fixture order."""
     return fresh("instruments")
 
 
@@ -141,7 +141,7 @@ def by_state(state: str) -> list[Record]:
 
 
 def synthetic_record(index: int) -> Record:
-    """An active instrument record beyond the 38, in the captured shape: id, URL, symbol new."""
+    """An active instrument record beyond the copied ones, in their shape: id, URL, symbol new."""
     record = by_state("active")[0]
     instrument_id = f"{index:08x}-0000-4000-8000-00000000abcd"
     return edited(
