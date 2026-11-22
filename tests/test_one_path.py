@@ -79,6 +79,7 @@ def package_modules(package: ModuleType) -> list[str]:
 
 
 def public_submodules(path: Path) -> list[tuple[str, str]]:
+    """Top level only: a module inside a private package is private whatever its name (N-7)."""
     return sorted(
         (str(path), info.name)
         for info in pkgutil.iter_modules([str(path)])
@@ -142,8 +143,9 @@ def clients_built(package: str, path: Path | None = None) -> int:
         [sys.executable, "-c", IMPORT_PROBE, package, *([str(path)] if path else [])],
         capture_output=True,
         text=True,
-        check=True,
+        check=False,
     )
+    assert result.returncode == 0, result.stderr
     return int(result.stdout)
 
 
