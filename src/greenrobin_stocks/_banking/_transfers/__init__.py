@@ -180,7 +180,9 @@ class SyncMethods(SyncCore):
 
         After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
         result, the account may have been unlinked: read the linked bank accounts before
-        calling again.
+        calling again. The same holds for an ``AsyncClient`` call cancelled once its
+        request was sent, under ``asyncio.timeout`` for example: the ``CancelledError``
+        carries no note.
 
         No reply to a successful unlink has been recorded, so what Robinhood sends back is
         unconfirmed. If it sends ``{}`` or another body with no ``id``, the call raises
@@ -376,7 +378,9 @@ class AsyncMethods(AsyncCore):
 
         After a timeout, a dropped connection, a 5xx, an unreadable reply or a ``None``
         result, the account may have been unlinked: read the linked bank accounts before
-        calling again.
+        calling again. The same holds for an ``AsyncClient`` call cancelled once its
+        request was sent, under ``asyncio.timeout`` for example: the ``CancelledError``
+        carries no note.
 
         No reply to a successful unlink has been recorded, so what Robinhood sends back is
         unconfirmed. If it sends ``{}`` or another body with no ``id``, the call raises

@@ -26,8 +26,8 @@ class CardTransaction(Model):
         id: The transaction's id, as text.
         description: What the transaction was for, as text.
         category: The transaction's category, as text.
-        direction: ``debit`` or ``credit``, as text.
-        state: The transaction's state, such as ``completed`` or ``pending``, as text.
+        direction: The transaction's direction, as text.
+        state: The transaction's state, as text.
         amount: The amount, an exact ``Decimal``.
         initiated_at: When it was initiated, a timezone-aware ``datetime``.
         completed_at: When it completed, a timezone-aware ``datetime``.
