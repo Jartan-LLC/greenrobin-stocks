@@ -36,7 +36,7 @@ USER_READ = ("GET", USER)
 
 
 def record(access_token: str, refresh_token: str) -> SessionRecord:
-    return SessionRecord("Bearer", access_token, refresh_token, "dev", 1.0, 60, "internal")
+    return SessionRecord("Bearer", access_token, refresh_token, "dev", 1.0, 60, "internal", None)
 
 
 PAIR_A = record("acc-a", "ref-a")

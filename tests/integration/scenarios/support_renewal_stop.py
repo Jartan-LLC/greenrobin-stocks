@@ -80,5 +80,6 @@ def client_source(http: HttpMock) -> Client:
             issued_at=1_699_999_000.0,
             expires_in=86400,
             scope="internal",
+            username=None,
         ),
     )

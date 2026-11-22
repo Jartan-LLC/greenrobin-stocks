@@ -50,6 +50,7 @@ def record(
         issued_at=1_699_000_000.0,
         expires_in=86400,
         scope="internal",
+        username=None,
     )
 
 
