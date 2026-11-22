@@ -501,9 +501,11 @@ cancel that raises `RequestFailedError` doesn't stop the rest: every open order 
 that failed in `failed_ids`, such as an order that filled before its cancel; the first failure is
 its `__cause__`. Any other exception, such as a session that can't be renewed, stops the run at
 once, and the orders cancelled before it stay cancelled: read the open orders to see what is
-left. Cancel-all raises before any cancel when an open order has no id. A single cancel,
-such as `cancel_stock_order`, returns `None` for an empty answer, else the order Robinhood sends
-back.
+left. Cancel-all raises before any cancel when an open order has no id. Given an
+`account_number`, `cancel_all_stock_orders` and `cancel_all_option_orders` raise
+`UnexpectedResponseError` before any cancel when an open order they read is in another account or
+names no account. A single cancel, such as `cancel_stock_order`, returns `None` for an empty
+answer, else the order Robinhood sends back.
 
 Find:
 
@@ -590,7 +592,7 @@ rh.order_sell_market("AAPL", 1)
 
 The single-leg option order methods take the symbol and quantity first:
 `order_buy_option_limit(symbol, quantity, position_effect, credit_or_debit, price, *,
-expiration_date, strike, option_type, account_number=None, time_in_force="gtc")`, the same order
+expiration_date, strike, option_type, account_number=None, time_in_force="gfd")`, the same order
 for `order_sell_option_limit`, and, with `limit_price` and `stop_price` in place of `price`, for
 `order_buy_option_stop_limit` and `order_sell_option_stop_limit`. `option_type` is required,
 `"call"` or `"put"`; `"both"` is gone. A buy marked credit, a sell marked debit, a fractional or
@@ -675,7 +677,7 @@ rh.order_option_debit_spread("AAPL", 1, "3.10", spread=legs)
 ### Pass side after the amount to order_crypto
 
 `order_crypto(symbol, quantity_or_price, side, *, amount_in="quantity", limit_price=None,
-time_in_force="gtc")` takes `side` after the amount, so a 3.4.0 positional call fails instead of
+time_in_force="gfd")` takes `side` after the amount, so a 3.4.0 positional call fails instead of
 placing another order. A login with no crypto account raises `NoCryptoAccountError` on a crypto
 order, and sends no order; `load_crypto_profile` returns `None` for it. A pair or quote that can't
 place the order raises `UnusableCryptoDataError` before any order is sent. A market order's price
@@ -865,6 +867,41 @@ Write:
 import logging
 
 logging.getLogger("greenrobin_stocks").setLevel(logging.WARNING)
+```
+
+### Pass gtc to keep an order open after the close
+
+Every stock, option and crypto order method defaults to `time_in_force="gfd"` (good for the day),
+where 3.4.0 defaulted to `"gtc"` (good till cancelled). A stock or option order placed without
+`time_in_force` expires at the close: a stop-loss, stop-limit or trailing stop, or a limit order,
+that stayed in place across days in 3.4.0 is gone the next morning. To keep an order open until it
+fills or you cancel it, pass `time_in_force="gtc"` to its method. A market order given `"gtc"`
+raises `ValueError` before anything is sent.
+
+Find:
+
+```python
+rh.order_sell_stop_loss("AAPL", 10, 140)
+rh.order_sell_trailing_stop("AAPL", 10, 5)
+rh.order_sell_option_limit("close", "credit", 2.50, "AAPL", 1, "2026-12-18", 200, "call")
+```
+
+Write:
+
+```python
+rh.order_sell_stop_loss("AAPL", 10, "140", time_in_force="gtc")
+rh.order_sell_trailing_stop("AAPL", 10, "5", time_in_force="gtc")
+rh.order_sell_option_limit(
+    "AAPL",
+    1,
+    "close",
+    "credit",
+    "2.50",
+    expiration_date="2026-12-18",
+    strike="200",
+    option_type="call",
+    time_in_force="gtc",
+)
 ```
 
 ## Renamed and removed names

@@ -213,14 +213,21 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   updated in the last 365 days instead of every order the account ever placed (#72). The
   cancel-alls (`cancel_all_stock_orders`, `cancel_all_option_orders` and
   `cancel_all_crypto_orders`) read the whole order history, cancel each open order by its id
-  and raise before any cancel when an open order has no id. A cancel that raises
-  `RequestFailedError` doesn't stop the rest: every open order is tried, then `CancelAllError`
-  names the ids cancelled (`cancelled_ids`) and the ids that failed (`failed_ids`). Any other
-  exception, such as a session that can't be renewed, stops the run at once. Either way, the
-  orders cancelled stay cancelled. A single cancel, such as `cancel_stock_order`, returns `None`
-  for an empty answer, else the order Robinhood sends back.
-- Breaking: stock orders. `order_sell_market` defaults to `"gfd"`, and `"gtc"` on a market sell
-  is refused (#48). `market_hours` is the one argument for the session (#46): pass
+  and raise before any cancel when an open order has no id. Given an `account_number`,
+  `cancel_all_stock_orders` and `cancel_all_option_orders` raise `UnexpectedResponseError`
+  before any cancel when an open order they read is in another account or names no account. A
+  cancel that raises `RequestFailedError` doesn't stop the rest: every open order is tried, then
+  `CancelAllError` names the ids cancelled (`cancelled_ids`) and the ids that failed
+  (`failed_ids`). Any other exception, such as a session that can't be renewed, stops the run at
+  once. Either way, the orders cancelled stay cancelled. A single cancel, such as
+  `cancel_stock_order`, returns `None` for an empty answer, else the order Robinhood sends back.
+- Breaking: every stock, option and crypto order method defaults to `time_in_force="gfd"` (good
+  for the day) instead of `"gtc"` (good till cancelled). A stock or option order placed without
+  `time_in_force` expires at the close: a stop-loss, stop-limit or trailing stop, or a limit
+  order, that stayed in place across days in 3.4.0 is gone the next morning. To keep an order
+  open until it fills or you cancel it, pass `time_in_force="gtc"` to its method. A market order
+  given `"gtc"` raises `ValueError` before anything is sent (#48).
+- Breaking: stock orders. `market_hours` is the one argument for the session (#46): pass
   `market_hours="extended_hours"` where you passed `extendedHours=True`; only a limit order
   may run outside regular hours. A fractional quantity is accepted only on a market order in
   regular hours; a quantity takes at most 6 decimal places, and a price at most 4 below $1 and
@@ -228,7 +235,7 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   its quantity is rounded up to 6 places.
 - Breaking: single-leg option orders take the symbol first: `order_buy_option_limit(symbol,
   quantity, position_effect, credit_or_debit, price, *, expiration_date, strike,
-  option_type, account_number=None, time_in_force="gtc")`, and the same order for
+  option_type, account_number=None, time_in_force="gfd")`, and the same order for
   `order_sell_option_limit` and, with `limit_price` and `stop_price` in place of `price`, the
   stop-limit methods. `option_type` is required, `"call"` or `"put"`; `"both"` is gone. A buy
   marked credit or a sell marked debit, a fractional or non-positive number of contracts, and a
