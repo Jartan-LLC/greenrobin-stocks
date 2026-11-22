@@ -36,7 +36,7 @@ import pytest
 
 from greenrobin_stocks import Client, FullLoginRequiredError
 from greenrobin_stocks._sessions import store
-from greenrobin_stocks._sessions.state import SessionRecord, SessionState
+from greenrobin_stocks._sessions.state import SessionRecord, SessionState, make_current
 from tests.integration import live_run, registry
 from tests.integration.live_login import SETUP_MESSAGE
 from tests.integration.live_run import CaseRunner, RunConfig, run_case
@@ -89,7 +89,7 @@ def test_refresh(run_client: Client, pytestconfig: pytest.Config) -> None:
     assert current is not None
     before = current.record
     expired = dataclasses.replace(before, issued_at=0.0, expires_in=0)
-    sessions.set_current(dataclasses.replace(current, record=expired))
+    make_current(run_client._state, dataclasses.replace(current, record=expired))
     if not _read_once(run_client):
         live_run.stop(SETUP_MESSAGE)
     renewed = sessions.current
