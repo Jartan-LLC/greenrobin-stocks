@@ -620,11 +620,24 @@ def get_label(symbol: Annotated[str, "ticker"]) -> Annotated[str, "label"]:
     raise NotImplementedError
 
 
+def get_score(symbol: str) -> Annotated[int, Any]:
+    raise NotImplementedError
+
+
+def get_labels(input_symbols: list[str]) -> Annotated[list[str], "labels"]:
+    raise NotImplementedError
+
+
 @pytest.mark.parametrize(
     "sample",
-    [pytest.param(get_side, id="literal-values"), pytest.param(get_label, id="annotated-metadata")],
+    [
+        pytest.param(get_side, id="literal-values"),
+        pytest.param(get_label, id="annotated-metadata"),
+        pytest.param(get_score, id="annotated-any-metadata"),
+        pytest.param(get_labels, id="annotated-list"),
+    ],
 )
-def test_string_that_is_not_a_type_passes(sample: Callable[..., object]):
+def test_argument_that_is_not_a_type_passes(sample: Callable[..., object]):
     assert assert_follows_convention(sample) is None
 
 

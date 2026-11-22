@@ -136,13 +136,32 @@ def _check_account_number(judged: _Judged) -> Iterator[Violation]:
         yield part, "does not default to None"
 
 
-def _mentions_any(annotation: object) -> bool:
-    if annotation is Any:
-        return True
+def _without_metadata(annotation: object) -> object:
+    """``annotation`` without the metadata of an ``Annotated`` type, which is not a type."""
+    if typing.get_origin(annotation) is typing.Annotated:
+        return typing.get_args(annotation)[0]
+    return annotation
+
+
+def _type_arguments(annotation: object) -> tuple[object, ...]:
+    """The types among ``annotation``'s arguments.
+
+    A ``Literal``'s values are not types, and an ``Annotated`` type's only type is its first
+    argument.
+    """
     # A Callable's parameter list arrives as a list among its arguments.
     if isinstance(annotation, list):
-        return any(_mentions_any(item) for item in typing.cast("list[object]", annotation))
-    return any(_mentions_any(argument) for argument in typing.get_args(annotation))
+        return tuple(typing.cast("list[object]", annotation))
+    origin = typing.get_origin(annotation)
+    if origin is typing.Literal:
+        return ()
+    if origin is typing.Annotated:
+        return typing.get_args(annotation)[:1]
+    return typing.get_args(annotation)
+
+
+def _mentions_any(annotation: object) -> bool:
+    return annotation is Any or any(_mentions_any(arg) for arg in _type_arguments(annotation))
 
 
 def _check_return_type(judged: _Judged) -> Iterator[Violation]:
@@ -157,7 +176,7 @@ def _takes_input_symbols(judged: _Judged) -> bool:
 
 
 def _check_returns_list(judged: _Judged) -> Iterator[Violation]:
-    if typing.get_origin(judged.return_annotation) is not list:
+    if typing.get_origin(_without_metadata(judged.return_annotation)) is not list:
         yield "return annotation", "is not list[...]"
 
 
@@ -360,18 +379,9 @@ def _nested_forward_reference(annotation: object) -> str | None:
     """The first quoted name among ``annotation``'s arguments, or ``None``.
 
     Evaluating an annotation leaves a quoted name inside it unevaluated, as a string or a
-    ``ForwardRef`` (``list["Quote"]``), and left so it would hide an ``Any`` from R-2. A
-    ``Literal``'s strings are values, and an ``Annotated`` type's metadata is not a type.
+    ``ForwardRef`` (``list["Quote"]``), and left so it would hide an ``Any`` from R-2.
     """
-    if isinstance(annotation, list):
-        arguments = tuple(typing.cast("list[object]", annotation))
-    elif typing.get_origin(annotation) is typing.Literal:
-        return None
-    elif typing.get_origin(annotation) is typing.Annotated:
-        arguments = typing.get_args(annotation)[:1]
-    else:
-        arguments = typing.get_args(annotation)
-    for argument in arguments:
+    for argument in _type_arguments(annotation):
         if isinstance(argument, str):
             return argument
         if isinstance(argument, typing.ForwardRef):
