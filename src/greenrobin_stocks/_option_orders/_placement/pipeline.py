@@ -5,8 +5,8 @@ POST, and nothing else. A price off the found option's tick stops it after the l
 no account read and no POST. Any exception raised after the POST may follow an order
 Robinhood accepted, so a caller reads the open orders and the recent order history before
 trying again. The send step reads the reply with history's ``order_of_reply``, which raises a
-reply that holds no order with an id as ``UnexpectedResponseError``, a ``RequestFailedError``,
-so that rule covers it.
+reply that holds no order with an id as ``UnexpectedResponseError``. That is a
+``RequestFailedError``, so the advice above to read the orders first applies to it.
 """
 
 from greenrobin_stocks._accounts import resolve_account

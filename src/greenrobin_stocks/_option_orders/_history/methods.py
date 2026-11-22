@@ -141,21 +141,21 @@ class SyncMethods(SyncCore):
         It reads the whole order history, not only the window ``get_all_open_option_orders``
         reads, so it also cancels an open order last updated before that window. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
-        account's. Every open order needs an id before the first cancel, and so, given an
-        ``account_number``, must name that account: an order in another account, or naming
-        none, cancels nothing. Each cancel is
-        one POST, resent only after a 401, never after a timeout, and its reply is read as
-        ``cancel_option_order`` reads it. A failed cancel doesn't stop the rest: every open
-        order read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
-        failed, such as an order that filled between the read and its cancel. A cancel whose
-        success reply can't be read as an order, or is a non-empty object with no order id,
-        fails too, as ``UnexpectedResponseError``: Robinhood may have accepted it. Only a
-        ``RequestFailedError`` counts as a failed cancel: any other exception, such as a failed
-        session renewal before a cancel, stops the run at once and sends none of the rest. A
-        note on it says the cancel it stopped may have been accepted and counts the orders
-        cancelled, failed and not attempted, naming no id; a ``KeyboardInterrupt`` or a task
-        cancellation carries no such note. The orders cancelled stay cancelled; re-read the open
-        orders (``get_all_open_option_orders``) to see what is left.
+        account's. Before the first cancel, every open order must have an id and, given an
+        ``account_number``, name that account: an order in another account, or naming none,
+        cancels nothing. Each cancel is one POST, resent only after a 401, never after a
+        timeout, and its reply is read as ``cancel_option_order`` reads it. A failed cancel
+        doesn't stop the rest: every open order read is tried, then ``CancelAllError`` names the
+        ids cancelled and the ids that failed, such as an order that filled between the read and
+        its cancel. A cancel whose success reply can't be read as an order, or is a non-empty
+        object with no order id, fails too, as ``UnexpectedResponseError``: Robinhood may have
+        accepted it. Only a ``RequestFailedError`` counts as a failed cancel: any other
+        exception, such as a failed session renewal before a cancel, stops the run at once and
+        sends none of the rest. A note on it says the cancel it stopped may have been accepted
+        and counts the orders cancelled, failed and not attempted, naming no id; a
+        ``KeyboardInterrupt`` or a task cancellation carries no such note. The orders cancelled
+        stay cancelled; re-read the open orders (``get_all_open_option_orders``) to see what is
+        left.
 
         Args:
             account_number: Only this account's open orders.
@@ -313,21 +313,21 @@ class AsyncMethods(AsyncCore):
         It reads the whole order history, not only the window ``get_all_open_option_orders``
         reads, so it also cancels an open order last updated before that window. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
-        account's. Every open order needs an id before the first cancel, and so, given an
-        ``account_number``, must name that account: an order in another account, or naming
-        none, cancels nothing. Each cancel is
-        one POST, resent only after a 401, never after a timeout, and its reply is read as
-        ``cancel_option_order`` reads it. A failed cancel doesn't stop the rest: every open
-        order read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
-        failed, such as an order that filled between the read and its cancel. A cancel whose
-        success reply can't be read as an order, or is a non-empty object with no order id,
-        fails too, as ``UnexpectedResponseError``: Robinhood may have accepted it. Only a
-        ``RequestFailedError`` counts as a failed cancel: any other exception, such as a failed
-        session renewal before a cancel, stops the run at once and sends none of the rest. A
-        note on it says the cancel it stopped may have been accepted and counts the orders
-        cancelled, failed and not attempted, naming no id; a ``KeyboardInterrupt`` or a task
-        cancellation carries no such note. The orders cancelled stay cancelled; re-read the open
-        orders (``get_all_open_option_orders``) to see what is left.
+        account's. Before the first cancel, every open order must have an id and, given an
+        ``account_number``, name that account: an order in another account, or naming none,
+        cancels nothing. Each cancel is one POST, resent only after a 401, never after a
+        timeout, and its reply is read as ``cancel_option_order`` reads it. A failed cancel
+        doesn't stop the rest: every open order read is tried, then ``CancelAllError`` names the
+        ids cancelled and the ids that failed, such as an order that filled between the read and
+        its cancel. A cancel whose success reply can't be read as an order, or is a non-empty
+        object with no order id, fails too, as ``UnexpectedResponseError``: Robinhood may have
+        accepted it. Only a ``RequestFailedError`` counts as a failed cancel: any other
+        exception, such as a failed session renewal before a cancel, stops the run at once and
+        sends none of the rest. A note on it says the cancel it stopped may have been accepted
+        and counts the orders cancelled, failed and not attempted, naming no id; a
+        ``KeyboardInterrupt`` or a task cancellation carries no such note. The orders cancelled
+        stay cancelled; re-read the open orders (``get_all_open_option_orders``) to see what is
+        left.
 
         Args:
             account_number: Only this account's open orders.
