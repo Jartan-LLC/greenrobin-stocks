@@ -4,7 +4,8 @@
 after them can cite steps by section and number. The publish path (both release
 workflows, `ci/`, those per-release sections and `docs/scaffold.md`'s Publishing
 section) names no private index: only the one-time section may, to retire it. Every
-wait the documents state in minutes is the release job's ``WAIT_SECONDS``.
+figure in minutes the documents state in a sentence naming `release.yml` or a wait is the
+release job's ``WAIT_SECONDS``.
 """
 
 import re
@@ -34,6 +35,7 @@ _PRIVATE_INDEX = re.compile(r"greenseed|PRIVATE_PYPI", re.IGNORECASE)
 _WAIT_SECONDS = re.compile(r'^ +WAIT_SECONDS: "(\d+)"$', re.MULTILINE)
 # "45 minutes" or "45-minute", wrapped across lines or not.
 _MINUTES = re.compile(r"(\d+)(?:-|\s+)minutes?\b")
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 Lines = list[tuple[int, str]]
 
@@ -73,6 +75,17 @@ def section(lines: Lines, heading: str) -> Lines:
         if match and len(match.group()) - 1 <= level:
             return lines[start:index]
     return lines[start:]
+
+
+def stated_waits(lines: Lines) -> list[int]:
+    """Return the minutes stated in each sentence of ``lines`` that names `release.yml` or a wait."""
+    sentences = _SENTENCE_END.split(" ".join(line for _, line in lines))
+    return [
+        int(minutes)
+        for sentence in sentences
+        if "release.yml" in sentence or "wait" in sentence
+        for minutes in _MINUTES.findall(sentence)
+    ]
 
 
 def private_index_lines(name: str, lines: Lines) -> list[str]:
@@ -184,11 +197,22 @@ def test_every_wait_the_documents_state_is_the_release_job_s() -> None:
         "RELEASING.md": numbered(RELEASING),
         "docs/scaffold.md": section(numbered(SCAFFOLD), "## Publishing"),
     }
-    stated = {
-        name: [int(m) for m in _MINUTES.findall(" ".join(line for _, line in lines))]
-        for name, lines in documents.items()
-    }
+    stated = {name: stated_waits(lines) for name, lines in documents.items()}
     assert all(stated.values())
     assert {name: {m * 60 for m in found} for name, found in stated.items()} == {
         name: {int(seconds)} for name in documents
     }
+
+
+def test_only_minutes_beside_the_wait_count() -> None:
+    lines = list(
+        enumerate(
+            [
+                "`release.yml` waits up to 45",
+                "minutes for that run. CI takes about 10 minutes.",
+                "A tag gets none after the 45-minute wait.",
+            ],
+            start=1,
+        )
+    )
+    assert stated_waits(lines) == [45, 45]
