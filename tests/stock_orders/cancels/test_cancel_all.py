@@ -194,17 +194,71 @@ def test_every_cancel_failed_names_none_cancelled(client: Client, http: HttpMock
     )
 
 
-def test_a_cancels_answer_is_not_read(client: Client, http: HttpMock):
-    # An answer no order model reads is still an accepted cancel.
+def test_a_cancel_answered_with_its_order_counts_as_cancelled(client: Client, http: HttpMock):
     first, second = open_orders(2)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
-    http.post(cancel_url(first["id"]), json=[])
-    http.post(cancel_url(second["id"]), json={"quantity": ["not", "a", "number"]})
+    http.post(cancel_url(first["id"]), json=dict(first, state="cancelled"))
+    http.post(cancel_url(second["id"]), json=cancel_answer())
 
     cancelled = client.cancel_all_stock_orders()
 
     assert [order.raw for order in cancelled] == [first, second]
     assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+
+
+def without_id(order: dict[str, Any]) -> dict[str, Any]:
+    """``order`` with its ``id`` removed."""
+    del order["id"]
+    return order
+
+
+def with_unreadable_quantity(order: dict[str, Any]) -> dict[str, Any]:
+    """``order`` with a ``quantity`` no decimal field reads."""
+    order["quantity"] = ["synthetic"]
+    return order
+
+
+# Each is a success reply that holds no order with an id, and isn't one that signals an
+# accepted cancel: no body, or {}.
+UNREADABLE_REPLIES = [
+    pytest.param(with_unreadable_quantity(open_orders(2)[1]), id="unreadable-field"),
+    pytest.param([], id="list"),
+    pytest.param("synthetic", id="string"),
+    pytest.param({"detail": "synthetic"}, id="object-without-id"),
+    pytest.param(without_id(open_orders(2)[1]), id="order-without-id"),
+]
+
+
+@pytest.mark.parametrize("reply", UNREADABLE_REPLIES)
+def test_a_cancel_whose_reply_holds_no_order_with_an_id_is_named_failed(
+    client: Client, http: HttpMock, reply: object
+):
+    first, second, third = open_orders(3)
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second, third))
+    http.post(cancel_url(first["id"]), json=cancel_answer())
+    http.post(cancel_url(second["id"]), json=reply)
+    http.post(cancel_url(third["id"]))
+
+    with pytest.raises(CancelAllError) as raised:
+        client.cancel_all_stock_orders()
+
+    error = raised.value
+    assert (error.cancelled_ids, error.failed_ids) == ((first["id"], third["id"]), (second["id"],))
+    cause = error.__cause__
+    assert type(cause) is UnexpectedResponseError
+    assert (cause.method, cause.url, cause.status, cause.body) == (
+        "POST",
+        REDACTED_CANCEL_URL,
+        200,
+        reply,
+    )
+    assert str(cause).endswith("; the cancel may have been accepted")
+    assert requests(http) == [
+        full_read(),
+        cancel(first["id"]),
+        cancel(second["id"]),
+        cancel(third["id"]),
+    ]
 
 
 def test_a_failed_read_raises_and_sends_no_cancel(client: Client, http: HttpMock):

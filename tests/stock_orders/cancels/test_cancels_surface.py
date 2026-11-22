@@ -159,6 +159,7 @@ def test_cancels_docstring_states_its_results_and_refusals():
     assert "StockOrder" in text
     for name in ("LoginRequiredError", "TypeError", "ValueError", "RequestFailedError"):
         assert f"{name}:" in text, name
+    assert "``UnexpectedResponseError`` with the status and the reply as ``body``" in text
 
 
 # No state, no export, no records

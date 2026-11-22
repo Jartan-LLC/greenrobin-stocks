@@ -55,20 +55,20 @@ class SyncMethods(SyncCore):
             order_id: The order's id, such as a ``StockOrder``'s ``id``.
 
         Returns:
-            ``None`` when Robinhood answers with no order, as it does for an accepted cancel;
-            the order as a ``StockOrder`` when it sends one back.
+            ``None`` when Robinhood answers with no body or ``{}``, as it does for an accepted
+            cancel; the order as a ``StockOrder`` when it sends one back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``; nothing is sent.
-            RequestFailedError: The cancel failed, and isn't resent: a refusal or a server
-                error as ``RequestRefusedError`` with Robinhood's status and body (a 429 or
-                503 as ``RetryLaterError``), a timeout as ``RequestTimeoutError``.
-            UnreadableFieldError: Robinhood accepted the cancel, but its answer holds a
-                value a field can't read; the cancel was sent, so re-read the order rather
-                than cancel it again.
+            RequestFailedError: The cancel failed, and isn't resent: a refusal or a server error as
+                ``RequestRefusedError`` with Robinhood's status and body (a 429 or 503 as
+                ``RetryLaterError``), a timeout as ``RequestTimeoutError``. A success reply that
+                can't be read as an order, or is a non-empty object with no order id, raises
+                ``UnexpectedResponseError`` with the status and the reply as ``body``: the cancel
+                may have been accepted, so re-read the order rather than cancel it again.
         """
         return self._run(cancel_order(self._state, order_id))
 
@@ -87,13 +87,16 @@ class SyncMethods(SyncCore):
         that account's. Every open order's id is checked before the first cancel, and an order the
         history lists more than once is cancelled and returned once. Each order is cancelled by its
         id, with the POST ``cancel_stock_order`` sends, in the order read, sent once and never
-        resent, even after a timeout, and its answer is not read. A failed cancel doesn't stop the
-        rest: every open order read is tried, then ``CancelAllError`` names the ids cancelled and
-        the ids that failed, such as an order that filled between the read and its cancel. A cancel
-        answered 429 or 503 fails as ``RetryLaterError`` too, and the run goes on to the next. Only
-        a ``RequestFailedError`` counts as a failed cancel: any other exception, such as a failed
-        session renewal before a cancel, stops the run at once, names no ids and sends none of the
-        rest. The orders cancelled stay cancelled; re-read the open orders to see what is left.
+        resent, even after a timeout, and its reply is read as ``cancel_stock_order`` reads it. A
+        failed cancel doesn't stop the rest: every open order read is tried, then ``CancelAllError``
+        names the ids cancelled and the ids that failed, such as an order that filled between the
+        read and its cancel. A cancel answered 429 or 503 fails as ``RetryLaterError`` too, and the
+        run goes on to the next. So does a cancel whose success reply can't be read as an order, or
+        is a non-empty object with no order id, as ``UnexpectedResponseError``: Robinhood may have
+        accepted it. Only a ``RequestFailedError`` counts as a failed cancel: any other exception,
+        such as a failed session renewal before a cancel, stops the run at once, names no ids and
+        sends none of the rest. The orders cancelled stay cancelled; re-read the open orders to see
+        what is left.
 
         Args:
             account_number: Only this account's open orders.
@@ -161,20 +164,20 @@ class AsyncMethods(AsyncCore):
             order_id: The order's id, such as a ``StockOrder``'s ``id``.
 
         Returns:
-            ``None`` when Robinhood answers with no order, as it does for an accepted cancel;
-            the order as a ``StockOrder`` when it sends one back.
+            ``None`` when Robinhood answers with no body or ``{}``, as it does for an accepted
+            cancel; the order as a ``StockOrder`` when it sends one back.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``; nothing is sent.
-            RequestFailedError: The cancel failed, and isn't resent: a refusal or a server
-                error as ``RequestRefusedError`` with Robinhood's status and body (a 429 or
-                503 as ``RetryLaterError``), a timeout as ``RequestTimeoutError``.
-            UnreadableFieldError: Robinhood accepted the cancel, but its answer holds a
-                value a field can't read; the cancel was sent, so re-read the order rather
-                than cancel it again.
+            RequestFailedError: The cancel failed, and isn't resent: a refusal or a server error as
+                ``RequestRefusedError`` with Robinhood's status and body (a 429 or 503 as
+                ``RetryLaterError``), a timeout as ``RequestTimeoutError``. A success reply that
+                can't be read as an order, or is a non-empty object with no order id, raises
+                ``UnexpectedResponseError`` with the status and the reply as ``body``: the cancel
+                may have been accepted, so re-read the order rather than cancel it again.
         """
         return await self._run(cancel_order(self._state, order_id))
 
@@ -195,13 +198,16 @@ class AsyncMethods(AsyncCore):
         that account's. Every open order's id is checked before the first cancel, and an order the
         history lists more than once is cancelled and returned once. Each order is cancelled by its
         id, with the POST ``cancel_stock_order`` sends, in the order read, sent once and never
-        resent, even after a timeout, and its answer is not read. A failed cancel doesn't stop the
-        rest: every open order read is tried, then ``CancelAllError`` names the ids cancelled and
-        the ids that failed, such as an order that filled between the read and its cancel. A cancel
-        answered 429 or 503 fails as ``RetryLaterError`` too, and the run goes on to the next. Only
-        a ``RequestFailedError`` counts as a failed cancel: any other exception, such as a failed
-        session renewal before a cancel, stops the run at once, names no ids and sends none of the
-        rest. The orders cancelled stay cancelled; re-read the open orders to see what is left.
+        resent, even after a timeout, and its reply is read as ``cancel_stock_order`` reads it. A
+        failed cancel doesn't stop the rest: every open order read is tried, then ``CancelAllError``
+        names the ids cancelled and the ids that failed, such as an order that filled between the
+        read and its cancel. A cancel answered 429 or 503 fails as ``RetryLaterError`` too, and the
+        run goes on to the next. So does a cancel whose success reply can't be read as an order, or
+        is a non-empty object with no order id, as ``UnexpectedResponseError``: Robinhood may have
+        accepted it. Only a ``RequestFailedError`` counts as a failed cancel: any other exception,
+        such as a failed session renewal before a cancel, stops the run at once, names no ids and
+        sends none of the rest. The orders cancelled stay cancelled; re-read the open orders to see
+        what is left.
 
         Args:
             account_number: Only this account's open orders.

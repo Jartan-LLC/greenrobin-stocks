@@ -1,5 +1,7 @@
 """The cancel: one body-less POST, sent once, its answer read once."""
 
+from typing import Any
+
 import httpx2
 import pytest
 
@@ -9,11 +11,12 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     RetryLaterError,
     StockOrder,
-    UnreadableFieldError,
+    UnexpectedResponseError,
 )
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.stock_orders.cancels.support import (
+    ORDERS_URL,
     REFUSAL_BODY,
     cancel,
     cancel_answer,
@@ -25,6 +28,8 @@ from tests.stock_orders.cancels.support import (
 pytestmark = pytest.mark.unit
 
 ORDER_ID: str = resting_order()["id"]
+# The request path names a URL with every id segment redacted.
+REDACTED_CANCEL_URL = f"{ORDERS_URL}{{id}}/cancel/"
 REFUSED_VALUES = [
     pytest.param("", id="empty"),
     pytest.param("a/b", id="slash"),
@@ -75,12 +80,53 @@ def test_an_order_sent_back_is_returned_as_a_stock_order(client: Client, http: H
     assert requests(http) == [cancel(ORDER_ID)]
 
 
-def test_an_answer_that_isnt_an_object_raises(client: Client, http: HttpMock):
-    http.post(cancel_url(ORDER_ID), json=[])
+def resting_order_without_id() -> dict[str, Any]:
+    """The recorded resting order with its ``id`` removed."""
+    order = resting_order()
+    del order["id"]
+    return order
 
-    with pytest.raises(UnreadableFieldError):
+
+def resting_order_with_unreadable_quantity() -> dict[str, Any]:
+    """The recorded resting order with a ``quantity`` no decimal field reads."""
+    order = resting_order()
+    order["quantity"] = ["synthetic"]
+    return order
+
+
+# Each is a success reply that holds no order with an id, and isn't one that signals an
+# accepted cancel: no body, or {}.
+UNREADABLE_REPLIES = [
+    pytest.param(resting_order_with_unreadable_quantity(), id="unreadable-field"),
+    pytest.param([], id="list"),
+    pytest.param("synthetic", id="string"),
+    pytest.param({"detail": "synthetic"}, id="object-without-id"),
+    pytest.param(resting_order_without_id(), id="order-without-id"),
+]
+
+
+@pytest.mark.parametrize("reply", UNREADABLE_REPLIES)
+def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after_one_post(
+    client: Client, http: HttpMock, reply: object
+):
+    http.post(cancel_url(ORDER_ID), json=reply)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
         client.cancel_stock_order(ORDER_ID)
 
+    error = raised.value
+    assert (error.method, error.url, error.status, error.body) == (
+        "POST",
+        REDACTED_CANCEL_URL,
+        200,
+        reply,
+    )
+    assert str(error).startswith(
+        f"Unexpected answer: POST {REDACTED_CANCEL_URL}, status 200: "
+        "the reply can't be read as an order ("
+    )
+    assert str(error).endswith("; the cancel may have been accepted")
+    assert ORDER_ID not in str(error)
     assert requests(http) == [cancel(ORDER_ID)]
 
 

@@ -4,7 +4,8 @@ The order-id check is the tax-lot reads' own, imported from the accounts slot, s
 order id and a tax-lot order id are refused by one rule. Cancels, placement and tax-lot sells
 call these. The routines check their inputs before their first request, keep nothing, and let
 every request and page failure propagate as the request path raised it. ``order_of_reply``
-reads the reply to an order's POST.
+reads the reply to an order's or a cancel's POST, so placement and both cancels judge a reply
+by one rule.
 """
 
 from typing import Final
@@ -36,7 +37,7 @@ def build_stock_order(payload: object) -> StockOrder:
 
 
 def order_of_reply(answer: Answer, *, url: str, outcome: str) -> StockOrder:
-    """Read the success reply to an order's POST as an order with an id.
+    """Read the success reply to an order's or a cancel's POST as an order with an id.
 
     Robinhood may have acted on the POST, so a reply that isn't one is a request failure,
     which a caller handling ``RequestFailedError`` already checks before trying again, and

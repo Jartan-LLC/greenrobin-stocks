@@ -1,26 +1,29 @@
 """The open-orders read, the cancel and cancel-all, as routines both clients run.
 
 Requests leave only through history's ``list_stock_orders`` and the request path's
-``request``. Every caller input is checked before the routine's first request. Only
-cancel-all catches an exception, a failed cancel's, so it can try the rest; every other
-request or page failure propagates as the request path raised it.
+``exchange``. Every caller input is checked before the routine's first request. Both cancels
+send through :func:`send_cancel`, which reads a success reply with history's
+``order_of_reply``: one that holds no order with an id raises ``UnexpectedResponseError``,
+since the cancel may have been accepted. Only cancel-all catches an exception, a failed
+cancel's, so it can try the rest; every other request or page failure propagates as the
+request path raised it.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import IncompleteResponseError
-from greenrobin_stocks._request import (
-    CancelAllError,
-    RequestFailedError,
-    request,
-)
+from greenrobin_stocks._request import CancelAllError, RequestFailedError
+from greenrobin_stocks._request.entries import exchange
 from greenrobin_stocks._stock_orders._cancels.window import window_start
 from greenrobin_stocks._stock_orders._history import (
     ORDERS_URL,
     StockOrder,
-    build_stock_order,
     check_order_id,
     list_stock_orders,
+    order_of_reply,
 )
+
+# Ends the error an unreadable reply to a cancel raises.
+_CANCELLED_OUTCOME = "the cancel may have been accepted"
 
 
 def open_orders(state: ClientState, account_number: str | None) -> Routine[list[StockOrder]]:
@@ -67,15 +70,36 @@ def cancel_order(state: ClientState, order_id: str) -> Routine[StockOrder | None
         TypeError: ``order_id`` isn't a ``str``; nothing is sent.
         ValueError: ``order_id`` is empty or holds a character other than an ASCII
             letter, a digit or ``-``; nothing is sent.
-        RequestFailedError: The cancel failed; it isn't resent.
-        UnreadableFieldError: The cancel was accepted, but the answer isn't an object, or
-            holds a field the model can't read.
+        RequestFailedError: The cancel failed; it isn't resent. A success reply that holds
+            no order with an id raises ``UnexpectedResponseError``.
     """
     checked = check_order_id(order_id)
-    value = yield from request(state, "POST", _cancel_url(checked))
-    if value is None or value == {}:
+    return (yield from send_cancel(state, checked))
+
+
+def send_cancel(state: ClientState, order_id: str) -> Routine[StockOrder | None]:
+    """Send the cancel of a checked order id with one body-less POST and read its reply.
+
+    Args:
+        state: The client's state.
+        order_id: The order's id, checked with ``check_order_id``.
+
+    Returns:
+        ``None`` when Robinhood answers with no body or ``{}``, its reply to an accepted
+        cancel; otherwise the order it sent.
+
+    Raises:
+        RequestFailedError: The cancel failed; it isn't resent.
+        UnexpectedResponseError: The success reply isn't a JSON object, holds a value a field
+            can't read, or is a non-empty object with no order id. Robinhood may have
+            cancelled the order, so this is a ``RequestFailedError``, and ``body`` holds the
+            reply.
+    """
+    url = _cancel_url(order_id)
+    answer = yield from exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
+    if answer.value is None or answer.value == {}:
         return None
-    return build_stock_order(value)
+    return order_of_reply(answer, url=url, outcome=_CANCELLED_OUTCOME)
 
 
 def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[StockOrder]]:
@@ -84,9 +108,9 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
     The open orders are read from the whole history, with no open-order window, so an open
     order last updated before the window starts is cancelled too. Every open order's id is
     checked with ``check_order_id`` before the first cancel. An order the history lists more
-    than once is cancelled and returned once. A cancel's answer is not read, so only a failed
-    request counts as a failed cancel. Any other exception propagates at once, without the
-    ids cancelled so far.
+    than once is cancelled and returned once. Each cancel is sent with :func:`send_cancel`, so
+    a failed request and a success reply that holds no order with an id both count as a failed
+    cancel. Any other exception propagates at once, without the ids cancelled so far.
 
     Args:
         state: The client's state.
@@ -100,8 +124,9 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
         ValueError: ``account_number`` isn't ASCII letters and digits, and nothing is sent;
             or an open order's id fails ``check_order_id``, and nothing is cancelled.
         IncompleteResponseError: An open order has no ``id``; nothing is cancelled.
-        CancelAllError: At least one cancel raised a ``RequestFailedError``; it is raised
-            after the last cancel, chained to the first failure.
+        CancelAllError: At least one cancel raised a ``RequestFailedError``, an
+            ``UnexpectedResponseError`` for a reply that holds no order with an id included;
+            it is raised after the last cancel, chained to the first failure.
         RequestFailedError: A page's request failed; nothing is cancelled.
         UnreadableFieldError: An order holds a value the model can't read.
     """
@@ -117,7 +142,7 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
     first_failure: RequestFailedError | None = None
     for order_id in open_by_id:
         try:
-            yield from request(state, "POST", _cancel_url(order_id))
+            yield from send_cancel(state, order_id)
         except RequestFailedError as error:
             failed.append(order_id)
             if first_failure is None:
