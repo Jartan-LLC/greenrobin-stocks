@@ -42,7 +42,7 @@ from tests.conftest import HttpMock
 pytestmark = pytest.mark.unit
 
 # The listing, three positions reads, two portfolios, instruments, quotes and fundamentals.
-AC_002_1_COUNT = 9
+EVERY_ACCOUNT_REQUESTS = 9
 
 
 def three_accounts(http: HttpMock, a_count: int, b_count: int) -> tuple[list[Record], list[Record]]:
@@ -87,7 +87,7 @@ def test_three_accounts_send_exactly_the_bounded_plan(client: Client, http: Http
     client.build_all_holdings()
 
     assert sent(http) == expected_requests(a_records, b_records)
-    assert len(sent(http)) == AC_002_1_COUNT
+    assert len(sent(http)) == EVERY_ACCOUNT_REQUESTS
     _, _, ids = sent(http)[6]
     assert len(ids["ids"].split(",")) == 24
     for _, _, query in sent(http)[7:]:
@@ -102,7 +102,7 @@ def test_twice_the_positions_send_the_same_number_of_requests(client: Client, ht
     client.build_all_holdings()
 
     assert sent(http) == expected_requests(a_records, b_records)
-    assert len(sent(http)) == AC_002_1_COUNT
+    assert len(sent(http)) == EVERY_ACCOUNT_REQUESTS
     assert_no_error_reply(http)
 
 
