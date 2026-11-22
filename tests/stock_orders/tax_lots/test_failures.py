@@ -1,11 +1,14 @@
-"""A tax-lot sell against a refusal, a server error, a retry-later, a timeout and an unreadable reply.
+"""A tax-lot sell against a refusal, a server error, a retry-later, a timeout, an unreadable reply and a 401.
 
 On both clients and for each branch kind, each case answers the reads and fails the one POST;
 the method raises the request path's exception, sends that POST once and waits for no retry.
 Each runs inside the leak check with the listing's account numbers, their URLs and the lot ids
-planted, so neither the exception nor any record carries one.
+planted, so neither the exception nor any record carries one. A 401 is the one exception: once
+the session is renewed, the POST is sent once more with the same body, and a second 401 is
+refused.
 """
 
+import json
 from typing import Any
 
 import httpx2
@@ -18,13 +21,16 @@ from greenrobin_stocks import (
     RetryLaterError,
     UnexpectedResponseError,
 )
+from greenrobin_stocks._request import install_session_hook
 from greenrobin_stocks._stock_orders._history import ORDERS_URL
 from tests.conftest import HttpMock
-from tests.harness import HarnessRun
+from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.request.leak_check import leak_check
+from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 from tests.stock_orders.tax_lots.support import (
     LOTS,
     PLANTED,
+    POST_REQUEST,
     SALE_REQUESTS,
     SYMBOL,
     WHOLE_LOTS,
@@ -156,3 +162,49 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after
     )
     assert requests(http) == SALE_REQUESTS
     assert harness_run.clock.waits == []
+
+
+# A 401 to the POST gets one resend, the same body and so the same ref_id, once the session is
+# renewed; a second 401 is refused
+
+
+def posts(http: HttpMock) -> list[httpx2.Request]:
+    return [call.request for call in http.calls if call.request.method == "POST"]
+
+
+@pytest.mark.parametrize("arguments", KINDS)
+def test_a_post_answered_401_is_resent_once_with_the_same_body(
+    client: Client, http: HttpMock, arguments: dict[str, Any]
+):
+    hook = RecordingHook(http, unauthorized=renew)
+    install_session_hook(client._state, hook)
+    answer_sale(http, post={"status": 401, "json": {"detail": "synthetic"}})
+    http.post(ORDERS_URL, status=201, json=order_answer())
+
+    client.order_sell_tax_lot(SYMBOL, **arguments)
+
+    first, second = posts(http)
+    assert (second.url, second.content) == (first.url, first.content)
+    assert json.loads(first.content)["ref_id"]
+    assert [record for record in hook.records if record[0] == "401"] == [
+        ("401", SYNTHETIC_AUTHORIZATION)
+    ]
+    assert second.headers["Authorization"] == RENEWED_AUTHORIZATION
+    assert requests(http) == [*SALE_REQUESTS, POST_REQUEST]
+
+
+@pytest.mark.parametrize("arguments", KINDS)
+def test_a_post_answered_401_twice_is_refused_after_two_posts(
+    client: Client, http: HttpMock, arguments: dict[str, Any]
+):
+    install_session_hook(client._state, RecordingHook(http, unauthorized=renew))
+    answer_sale(http, post={"status": 401, "json": {"detail": "synthetic"}})
+    http.post(ORDERS_URL, status=401, json={"detail": "synthetic"})
+    http.post(ORDERS_URL, status=201, json=order_answer())  # answers only a third POST
+
+    with pytest.raises(RequestRefusedError) as raised:
+        client.order_sell_tax_lot(SYMBOL, **arguments)
+
+    assert raised.value.status == 401
+    first, second = posts(http)
+    assert second.content == first.content

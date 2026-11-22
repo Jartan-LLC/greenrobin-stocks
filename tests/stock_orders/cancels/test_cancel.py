@@ -1,4 +1,4 @@
-"""The cancel: one body-less POST, sent once, its answer read once."""
+"""The cancel: one body-less POST, sent once and resent only after a 401, its answer read once."""
 
 from typing import Any
 
@@ -13,8 +13,10 @@ from greenrobin_stocks import (
     StockOrder,
     UnexpectedResponseError,
 )
+from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
-from tests.harness import HarnessRun
+from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
+from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 from tests.stock_orders.cancels.support import (
     ORDERS_URL,
     REFUSAL_BODY,
@@ -178,6 +180,40 @@ def test_a_503_is_not_retried(client: Client, http: HttpMock, harness_run: Harne
     assert raised.value.status == 503
     assert requests(http) == [cancel(ORDER_ID)]
     assert harness_run.clock.waits == []
+
+
+# A 401 gets one resend, the same body-less POST, once the session is renewed; a second 401 is
+# refused
+
+
+def test_a_cancel_answered_401_is_resent_once_with_the_same_body(client: Client, http: HttpMock):
+    hook = RecordingHook(http, unauthorized=renew)
+    install_session_hook(client._state, hook)
+    http.post(cancel_url(ORDER_ID), status=401, json={"detail": "synthetic"})
+    http.post(cancel_url(ORDER_ID), json=resting_order())
+
+    order = client.cancel_stock_order(ORDER_ID)
+
+    assert order is not None
+    assert order.raw == resting_order()
+    assert requests(http) == [cancel(ORDER_ID), cancel(ORDER_ID)]
+    assert [record for record in hook.records if record[0] == "401"] == [
+        ("401", SYNTHETIC_AUTHORIZATION)
+    ]
+    assert http.calls[1].request.headers["Authorization"] == RENEWED_AUTHORIZATION
+
+
+def test_a_cancel_answered_401_twice_is_refused_after_two_posts(client: Client, http: HttpMock):
+    install_session_hook(client._state, RecordingHook(http, unauthorized=renew))
+    http.post(cancel_url(ORDER_ID), status=401, json={"detail": "synthetic"})
+    http.post(cancel_url(ORDER_ID), status=401, json={"detail": "synthetic"})
+    http.post(cancel_url(ORDER_ID), json=cancel_answer())  # answers only a third POST
+
+    with pytest.raises(RequestRefusedError) as raised:
+        client.cancel_stock_order(ORDER_ID)
+
+    assert raised.value.status == 401
+    assert requests(http) == [cancel(ORDER_ID), cancel(ORDER_ID)]
 
 
 # A refused order_id sends nothing

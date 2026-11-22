@@ -17,8 +17,11 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
 )
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._request import install_session_hook
 from greenrobin_stocks._stock_orders._cancels import routines
 from tests.conftest import HttpMock
+from tests.harness import SYNTHETIC_AUTHORIZATION
+from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 from tests.stock_orders.cancels.support import (
     ACCOUNT,
     FULL_QUERY,
@@ -210,6 +213,60 @@ def test_an_error_on_the_first_cancel_notes_none_cancelled(client: Client, http:
         "Cancel-all stopped during a cancel, which may have been accepted."
         " Cancelled: 0. Failed: 0. Not attempted: 1."
         " Read the open orders (get_all_open_stock_orders) to see which still stand."
+    ]
+
+
+# A 401 to a cancel gets one resend once the session is renewed, as the one-order cancel's
+
+
+def test_a_cancel_answered_401_is_resent_once_and_the_run_goes_on(client: Client, http: HttpMock):
+    hook = RecordingHook(http, unauthorized=renew)
+    install_session_hook(client._state, hook)
+    first, second = open_orders(2)
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
+    http.post(cancel_url(first["id"]), status=401, json={"detail": "synthetic"})
+    http.post(cancel_url(first["id"]), json=cancel_answer())
+    http.post(cancel_url(second["id"]), json=cancel_answer())
+
+    cancelled = client.cancel_all_stock_orders()
+
+    assert [order.raw for order in cancelled] == [first, second]
+    assert requests(http) == [
+        full_read(),
+        cancel(first["id"]),
+        cancel(first["id"]),
+        cancel(second["id"]),
+    ]
+    assert [record for record in hook.records if record[0] == "401"] == [
+        ("401", SYNTHETIC_AUTHORIZATION)
+    ]
+    assert http.calls[2].request.headers["Authorization"] == RENEWED_AUTHORIZATION
+
+
+def test_a_cancel_answered_401_twice_is_named_failed_after_two_posts(
+    client: Client, http: HttpMock
+):
+    install_session_hook(client._state, RecordingHook(http, unauthorized=renew))
+    first, second = open_orders(2)
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
+    http.post(cancel_url(first["id"]), status=401, json={"detail": "synthetic"})
+    http.post(cancel_url(first["id"]), status=401, json={"detail": "synthetic"})
+    http.post(cancel_url(first["id"]), json=cancel_answer())  # answers only a third POST
+    http.post(cancel_url(second["id"]), json=cancel_answer())
+
+    with pytest.raises(CancelAllError) as raised:
+        client.cancel_all_stock_orders()
+
+    assert (raised.value.cancelled_ids, raised.value.failed_ids) == (
+        (second["id"],),
+        (first["id"],),
+    )
+    assert raised.value.status == 401
+    assert requests(http) == [
+        full_read(),
+        cancel(first["id"]),
+        cancel(first["id"]),
+        cancel(second["id"]),
     ]
 
 
