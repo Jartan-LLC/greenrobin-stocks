@@ -333,12 +333,13 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   returns what Robinhood answered.
 - A call that resolves each thing the caller names to its record (a symbol to its instrument, an
   order ID to its order, an option's symbol, expiration date, strike and type to the option)
-  raises when one of them matches nothing. A lookup for several symbols (instruments, quotes,
-  fundamentals and the like) is the exception: it returns one entry per symbol, in the order
-  asked, and for a symbol Robinhood doesn't know that entry names the symbol instead of holding a
-  result, so none goes missing silently. The API reference documents the entry's class.
-  A lookup for a single symbol Robinhood doesn't know still raises, naming it, and a request
-  failure (an HTTP error or a malformed response) raises for the whole call.
+  raises when one of them matches nothing. A method that takes `input_symbols` (instruments,
+  quotes, fundamentals and the like) is the exception: it returns one entry per symbol, in the
+  order asked, even when passed one ticker, and for a symbol Robinhood doesn't know that entry
+  names the symbol instead of holding a result, so none goes missing silently. The API reference
+  documents the entry's class. A request failure (an HTTP error or a malformed response) still
+  raises for the whole call. A method that takes a single `symbol` raises for one Robinhood
+  doesn't know, naming it.
 - A call that filters a collection by criteria, such as `find_options_by_expiration_and_strike`,
   which lists the options matching an expiration date and a strike, returns `[]` when nothing
   matches.
