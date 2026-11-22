@@ -31,9 +31,8 @@ greenrobin-stocks covers logging in, account and market data, and stock, option 
 orders, through two clients with the same methods: `Client`, and `AsyncClient`, whose methods
 are coroutines.
 
-The project is maintained: the
-[support contract](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/support.md)
-says which versions get bug and security fixes and how a public name is deprecated, and the
+The [support contract](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/docs/support.md)
+says which versions get bug and security fixes and how a public name is deprecated. The
 [security policy](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/.github/SECURITY.md)
 takes vulnerability reports privately and gives a first response within 7 days.
 
@@ -145,13 +144,16 @@ asyncio.run(main())
 
 ## Documentation
 
-- [Documentation](https://jartan-llc.github.io/greenrobin-stocks/):
-  [limitations](https://jartan-llc.github.io/greenrobin-stocks/limitations.html),
-  [getting started](https://jartan-llc.github.io/greenrobin-stocks/getting-started.html),
-  [examples](https://jartan-llc.github.io/greenrobin-stocks/examples.html),
-  [error handling](https://jartan-llc.github.io/greenrobin-stocks/error-handling.html),
-  [troubleshooting](https://jartan-llc.github.io/greenrobin-stocks/troubleshooting.html) and the
-  [API reference](https://jartan-llc.github.io/greenrobin-stocks/reference.html). `make docs` builds the site into `docs/_build/html`.
-- [CONTRIBUTING.md](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CONTRIBUTING.md): setup and the checks a change must pass.
-- [CHANGELOG.md](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CHANGELOG.md): what changes in each release, and what to change when
-  upgrading.
+The [documentation site](https://jartan-llc.github.io/greenrobin-stocks/) has these pages:
+
+- [Limitations](https://jartan-llc.github.io/greenrobin-stocks/limitations.html)
+- [Getting started](https://jartan-llc.github.io/greenrobin-stocks/getting-started.html)
+- [Examples](https://jartan-llc.github.io/greenrobin-stocks/examples.html)
+- [Error handling](https://jartan-llc.github.io/greenrobin-stocks/error-handling.html)
+- [Troubleshooting](https://jartan-llc.github.io/greenrobin-stocks/troubleshooting.html)
+- [API reference](https://jartan-llc.github.io/greenrobin-stocks/reference.html)
+
+[CONTRIBUTING.md](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CONTRIBUTING.md)
+gives setup and the checks a change must pass, and
+[CHANGELOG.md](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CHANGELOG.md) what
+changes in each release and what to change when upgrading.

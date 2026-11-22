@@ -33,13 +33,14 @@ your own code; it doesn't catch `TypeError` or `ValueError`
 
 ### RequestFailedError
 
-Derives from `GreenrobinStocksError`. A request to Robinhood failed; each failure raises one of
-its four kinds below, and a cancel-all with a failed cancel raises `CancelAllError`. It carries `method`, the redacted `url`, `status` (the HTTP status, or
-`None` without an answer) and `body` (Robinhood's answer, or `None` without one). The message
-names the kind, the method, the redacted URL, the status when Robinhood answered and a short
-reason; it never holds the response body, a header value or a query value, so it is safe to
-log. [Never logged](project:logging.md#never-logged) gives the redaction rule. Read the answer
-from `body`. Catch it to handle every request failure in one place
+Derives from `GreenrobinStocksError`. A request to Robinhood failed. Each failure raises one of
+the kinds below; a cancel-all with a failed cancel raises `CancelAllError`. It carries `method`,
+the redacted `url`, `status` (the HTTP status, or `None` without an answer) and `body`
+(Robinhood's answer, or `None` without one). The message names the kind, the method, the
+redacted URL, the status when Robinhood answered and a short reason; it never holds the response
+body, a header value or a query value, so it is safe to log.
+[Never logged](project:logging.md#never-logged) gives the redaction rule. Read the answer from
+`body`. Catch it to handle every request failure in one place
 ([`RequestFailedError`](project:#greenrobin_stocks.RequestFailedError)).
 
 ### RequestRefusedError
