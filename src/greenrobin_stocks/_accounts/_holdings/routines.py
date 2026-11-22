@@ -58,7 +58,8 @@ def holdings_of_account(
 
     Returns:
         The holdings by symbol, in position order; ``{}`` with no open position. A holding
-        with no symbol, or with one an earlier holding has, is keyed by its instrument id.
+        with no symbol (a blank one is none), or with one an earlier holding has, is keyed by
+        its instrument id.
 
     Raises:
         UnreadableFieldError: Two positions in one instrument would be keyed alike.

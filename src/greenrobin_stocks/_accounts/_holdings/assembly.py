@@ -78,12 +78,18 @@ def _record(held: HeldPosition) -> StockInstrument | None:
     return held.entry if isinstance(held.entry, StockInstrument) else None
 
 
+def _given(symbol: str | None) -> str | None:
+    """``symbol``, or ``None`` when it is blank once trimmed: it names no stock."""
+    return None if symbol is None or not symbol.strip() else symbol
+
+
 def symbol_of(held: HeldPosition) -> str | None:
-    """The position's symbol, else its instrument record's, as received."""
-    if held.position.symbol is not None:
-        return held.position.symbol
+    """The position's symbol, else its instrument record's, as received; a blank one is none."""
+    symbol = _given(held.position.symbol)
+    if symbol is not None:
+        return symbol
     record = _record(held)
-    return None if record is None else record.symbol
+    return None if record is None else _given(record.symbol)
 
 
 def key_of(held: HeldPosition) -> str:

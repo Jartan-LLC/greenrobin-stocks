@@ -36,7 +36,8 @@ class SyncMethods(SyncCore):
 
         Returns:
             The holdings keyed by symbol, in position order, one per open position; a holding
-            with no symbol, or with one an earlier holding has, is keyed by its instrument id.
+            with no symbol (a blank one is none), or with one an earlier holding has, is keyed
+            by its instrument id.
             ``{}`` when the account holds no open position.
 
         Raises:
@@ -117,7 +118,8 @@ class AsyncMethods(AsyncCore):
 
         Returns:
             The holdings keyed by symbol, in position order, one per open position; a holding
-            with no symbol, or with one an earlier holding has, is keyed by its instrument id.
+            with no symbol (a blank one is none), or with one an earlier holding has, is keyed
+            by its instrument id.
             ``{}`` when the account holds no open position.
 
         Raises:

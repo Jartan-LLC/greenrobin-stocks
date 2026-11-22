@@ -20,7 +20,8 @@ class Holding(Model):
 
     Attributes:
         symbol: The stock's ticker, as the position or its instrument gives it; ``None``
-            when neither does, and the holding is keyed by its instrument id.
+            when neither gives one that isn't blank, and the holding is keyed by its
+            instrument id.
         account_number: The number of the account the holding belongs to.
         instrument_state: The instrument's state, such as ``"active"`` or ``"unlisted"``;
             ``"inactive"`` for a delisted stock.

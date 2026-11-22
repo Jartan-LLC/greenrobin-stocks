@@ -282,10 +282,10 @@ def answer_instruments(
 
 
 def asked(records: Sequence[Record]) -> list[Record]:
-    """The distinct non-inactive records with a symbol, in first-seen order: those asked for."""
+    """The distinct non-inactive records with a non-blank symbol, first seen first: those asked for."""
     found: dict[str, Record] = {}
     for record in records:
-        if record["state"] != "inactive" and record.get("symbol"):
+        if record["state"] != "inactive" and (record.get("symbol") or "").strip():
             found.setdefault(record["symbol"].upper(), record)
     return list(found.values())
 
