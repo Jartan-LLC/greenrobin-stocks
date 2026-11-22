@@ -29,8 +29,11 @@ greenrobin-stocks began as a fork of [robin_stocks](https://github.com/jmfernand
 
 greenrobin-stocks has two clients with the same methods: `Client`, and `AsyncClient`, whose
 methods are coroutines. It also reads futures and event-contract data and cancels futures
-orders. Install it with `pip install greenrobin-stocks`; Quick start below has a first
-program.
+orders. Both clients also read and trade crypto through Robinhood's official Crypto Trading
+API, with your own API keys and no login; the
+[authentication guide](https://jartan-llc.github.io/greenrobin-stocks/authentication.html#keys-for-the-official-crypto-trading-api)
+says how to give a client its keys.
+Install it with `pip install greenrobin-stocks`; Quick start below has a first program.
 
 The [support contract](https://jartan-llc.github.io/greenrobin-stocks/support.html)
 says which versions get bug and security fixes and how a public name is deprecated. The
