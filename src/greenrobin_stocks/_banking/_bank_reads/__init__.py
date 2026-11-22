@@ -9,6 +9,8 @@ sub-package's to edit. The two mixins hold the same methods with the same docstr
 nothing else.
 """
 
+from typing import Literal
+
 from greenrobin_stocks._banking._bank_reads.models import UnifiedTransfer as UnifiedTransfer
 from greenrobin_stocks._banking._bank_reads.reads import (
     read_bank_account,
@@ -73,7 +75,9 @@ class SyncMethods(SyncCore):
         return self._run(read_bank_account(self._state, bank_id))
 
     @requires_login
-    def get_bank_transfers(self, *, direction: str | None = None) -> list[BankTransfer]:
+    def get_bank_transfers(
+        self, *, direction: Literal["received"] | None = None
+    ) -> list[BankTransfer]:
         """List the bank transfers, from every page.
 
         With ``direction`` left ``None``, the list holds the deposits and withdrawals made
@@ -169,7 +173,9 @@ class AsyncMethods(AsyncCore):
         return await self._run(read_bank_account(self._state, bank_id))
 
     @requires_login
-    async def get_bank_transfers(self, *, direction: str | None = None) -> list[BankTransfer]:
+    async def get_bank_transfers(
+        self, *, direction: Literal["received"] | None = None
+    ) -> list[BankTransfer]:
         """List the bank transfers, from every page.
 
         With ``direction`` left ``None``, the list holds the deposits and withdrawals made

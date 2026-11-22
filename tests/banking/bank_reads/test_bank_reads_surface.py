@@ -162,12 +162,13 @@ def test_the_details_read_takes_bank_id_by_position(cls: type):
 
 
 @pytest.mark.parametrize("cls", CLASSES, ids=lambda c: c.__name__)
-def test_the_transfer_read_takes_direction_by_keyword_defaulting_to_none(cls: type):
+def test_the_transfer_read_takes_received_or_none_by_keyword_defaulting_to_none(cls: type):
     parameters = parameters_of(cls, "get_bank_transfers")
 
     assert list(parameters) == ["self", "direction"]
     assert parameters["direction"].kind is inspect.Parameter.KEYWORD_ONLY
     assert parameters["direction"].default is None
+    assert parameters["direction"].annotation == typing.Literal["received"] | None
 
 
 @pytest.mark.parametrize("name", READ_NAMES)
