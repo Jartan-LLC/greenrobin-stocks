@@ -59,9 +59,12 @@ independent: each holds its own login and session.
 
 The package has no module-level functions and no public submodules. A 3.4.0 name used on the
 package, such as `greenrobin_stocks.login(...)` or `from greenrobin_stocks import get_quotes`,
-raises an `ImportError` (also a `GreenrobinStocksError`) naming `Client` and this page. The
-submodules `robin_stocks.robinhood.account`, `authentication`, `crypto`, `export`, `globals`,
-`helper`, `markets`, `options`, `orders`, `profiles`, `stocks` and `urls` have no counterpart.
+raises an `ImportError` (also a `GreenrobinStocksError`) naming `Client` and this page. Since that
+error is not an `AttributeError`, `hasattr(greenrobin_stocks, name)` and
+`getattr(greenrobin_stocks, name, default)` raise it for such a name instead of returning `False`
+or the default. The submodules `robin_stocks.robinhood.account`, `authentication`, `crypto`,
+`export`, `globals`, `helper`, `markets`, `options`, `orders`, `profiles`, `stocks` and `urls`
+have no counterpart.
 Where you called a submodule helper, `id_for_stock`, `id_for_chain`, `id_for_option` or
 `id_for_group`, read the id from what a lookup returns, such as
 `rh.get_stock_quote_by_symbol("AAPL").instrument_id` or `rh.get_chains("AAPL").id`. The package's
