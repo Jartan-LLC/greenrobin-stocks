@@ -23,10 +23,10 @@ KEYWORD = inspect.Parameter.KEYWORD_ONLY
 EMPTY = inspect.Parameter.empty
 
 
-def tail(time_in_force: str) -> list[tuple[str, object, object]]:
+def tail() -> list[tuple[str, object, object]]:
     return [
         ("account_number", KEYWORD, None),
-        ("time_in_force", KEYWORD, time_in_force),
+        ("time_in_force", KEYWORD, "gfd"),
         ("market_hours", KEYWORD, "regular_hours"),
     ]
 
@@ -37,46 +37,46 @@ def leading(*names: str) -> list[tuple[str, object, object]]:
 
 TRAIL_TYPE = ("trail_type", KEYWORD, "percentage")
 
-# The signatures, with the named market orders' "gfd" default.
+# The signatures, each with time_in_force defaulting to "gfd".
 SIGNATURES: dict[str, list[tuple[str, object, object]]] = {
-    "order_buy_market": [*leading("symbol", "quantity"), *tail("gfd")],
-    "order_sell_market": [*leading("symbol", "quantity"), *tail("gfd")],
-    "order_buy_fractional_by_quantity": [*leading("symbol", "quantity"), *tail("gfd")],
-    "order_sell_fractional_by_quantity": [*leading("symbol", "quantity"), *tail("gfd")],
-    "order_buy_fractional_by_price": [*leading("symbol", "amount_in_dollars"), *tail("gfd")],
-    "order_sell_fractional_by_price": [*leading("symbol", "amount_in_dollars"), *tail("gfd")],
-    "order_buy_limit": [*leading("symbol", "quantity", "limit_price"), *tail("gtc")],
-    "order_sell_limit": [*leading("symbol", "quantity", "limit_price"), *tail("gtc")],
-    "order_buy_stop_loss": [*leading("symbol", "quantity", "stop_price"), *tail("gtc")],
-    "order_sell_stop_loss": [*leading("symbol", "quantity", "stop_price"), *tail("gtc")],
+    "order_buy_market": [*leading("symbol", "quantity"), *tail()],
+    "order_sell_market": [*leading("symbol", "quantity"), *tail()],
+    "order_buy_fractional_by_quantity": [*leading("symbol", "quantity"), *tail()],
+    "order_sell_fractional_by_quantity": [*leading("symbol", "quantity"), *tail()],
+    "order_buy_fractional_by_price": [*leading("symbol", "amount_in_dollars"), *tail()],
+    "order_sell_fractional_by_price": [*leading("symbol", "amount_in_dollars"), *tail()],
+    "order_buy_limit": [*leading("symbol", "quantity", "limit_price"), *tail()],
+    "order_sell_limit": [*leading("symbol", "quantity", "limit_price"), *tail()],
+    "order_buy_stop_loss": [*leading("symbol", "quantity", "stop_price"), *tail()],
+    "order_sell_stop_loss": [*leading("symbol", "quantity", "stop_price"), *tail()],
     "order_buy_stop_limit": [
         *leading("symbol", "quantity", "limit_price", "stop_price"),
-        *tail("gtc"),
+        *tail(),
     ],
     "order_sell_stop_limit": [
         *leading("symbol", "quantity", "limit_price", "stop_price"),
-        *tail("gtc"),
+        *tail(),
     ],
     "order_buy_trailing_stop": [
         *leading("symbol", "quantity", "trail_amount"),
         TRAIL_TYPE,
-        *tail("gtc"),
+        *tail(),
     ],
     "order_sell_trailing_stop": [
         *leading("symbol", "quantity", "trail_amount"),
         TRAIL_TYPE,
-        *tail("gtc"),
+        *tail(),
     ],
     "order_trailing_stop": [
         *leading("symbol", "quantity", "side", "trail_amount"),
         TRAIL_TYPE,
-        *tail("gtc"),
+        *tail(),
     ],
     "order": [
         *leading("symbol", "quantity", "side"),
         ("limit_price", KEYWORD, None),
         ("stop_price", KEYWORD, None),
-        *tail("gtc"),
+        *tail(),
     ],
 }
 

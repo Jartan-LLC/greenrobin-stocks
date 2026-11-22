@@ -40,10 +40,9 @@ class SyncMethods(SyncCore):
         A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
         collar (``preset_percent_limit`` ``"0.05"``).
 
-        A market buy defaults to ``time_in_force="gfd"``, so one that hasn't filled expires at the
-        close instead of resting at its limit price and filling on a later day.
-
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
+        cancelled), so a market order that hasn't filled expires at the close instead of resting and
+        filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -60,7 +59,7 @@ class SyncMethods(SyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -73,8 +72,8 @@ class SyncMethods(SyncCore):
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity has more than 6 decimal places; the quote's ask is zero or
-                negative; ``market_hours`` isn't ``"regular_hours"``. Each is raised before the
-                order is sent.
+                negative; ``market_hours`` isn't ``"regular_hours"``; ``time_in_force`` is
+                ``"gtc"``. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -116,10 +115,9 @@ class SyncMethods(SyncCore):
         A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
         collar (``preset_percent_limit`` ``"0.05"``).
 
-        A market buy defaults to ``time_in_force="gfd"``, so one that hasn't filled expires at the
-        close instead of resting at its limit price and filling on a later day.
-
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
+        cancelled), so a market order that hasn't filled expires at the close instead of resting and
+        filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -136,7 +134,7 @@ class SyncMethods(SyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -149,8 +147,8 @@ class SyncMethods(SyncCore):
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity has more than 6 decimal places; the quote's ask is zero or
-                negative; ``market_hours`` isn't ``"regular_hours"``. Each is raised before the
-                order is sent.
+                negative; ``market_hours`` isn't ``"regular_hours"``; ``time_in_force`` is
+                ``"gtc"``. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -194,10 +192,9 @@ class SyncMethods(SyncCore):
         A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
         collar (``preset_percent_limit`` ``"0.05"``).
 
-        A market buy defaults to ``time_in_force="gfd"``, so one that hasn't filled expires at the
-        close instead of resting at its limit price and filling on a later day.
-
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
+        cancelled), so a market order that hasn't filled expires at the close instead of resting and
+        filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -214,7 +211,7 @@ class SyncMethods(SyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             amount_in_dollars: The amount to buy, in dollars; at least $1.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -227,7 +224,8 @@ class SyncMethods(SyncCore):
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; ``amount_in_dollars`` is under $1; the quote's ask is zero or negative;
-                ``market_hours`` isn't ``"regular_hours"``. Each is raised before the order is sent.
+                ``market_hours`` isn't ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is
+                raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -258,7 +256,7 @@ class SyncMethods(SyncCore):
         limit_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Buy shares at a limit price or better.
@@ -273,7 +271,8 @@ class SyncMethods(SyncCore):
 
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
         ``"extended_hours"`` or ``"all_day_hours"``, each accepted here, since a limit order trades
@@ -291,7 +290,7 @@ class SyncMethods(SyncCore):
             quantity: The number of shares.
             limit_price: The limit price.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
 
         Returns:
@@ -341,7 +340,7 @@ class SyncMethods(SyncCore):
         stop_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Buy shares at the market price once the price rises to a stop price.
@@ -356,7 +355,8 @@ class SyncMethods(SyncCore):
 
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -374,7 +374,7 @@ class SyncMethods(SyncCore):
             quantity: The number of shares.
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -426,7 +426,7 @@ class SyncMethods(SyncCore):
         stop_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Buy shares at a limit price once the price rises to a stop price.
@@ -441,7 +441,8 @@ class SyncMethods(SyncCore):
 
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -460,7 +461,7 @@ class SyncMethods(SyncCore):
             limit_price: The limit price.
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -513,7 +514,7 @@ class SyncMethods(SyncCore):
         *,
         trail_type: str = "percentage",
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Buy shares with a stop price that trails the price.
@@ -533,7 +534,8 @@ class SyncMethods(SyncCore):
         ``trail_type`` is ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
         ``"amount"``, for a trail of ``trail_amount`` dollars.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -552,7 +554,7 @@ class SyncMethods(SyncCore):
             trail_amount: The trail: dollars, or a percentage of the price, by ``trail_type``.
             trail_type: ``"percentage"`` or ``"amount"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -611,9 +613,9 @@ class SyncMethods(SyncCore):
         a ``str`` or an ``int``, sent exactly as given, and must be greater than zero; a ``float``
         or a ``bool`` raises ``TypeError``.
 
-        A market sell defaults to ``time_in_force="gfd"``, and ``"gtc"`` is refused for it.
-
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
+        cancelled), so a market order that hasn't filled expires at the close instead of resting and
+        filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -630,7 +632,7 @@ class SyncMethods(SyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -683,9 +685,9 @@ class SyncMethods(SyncCore):
         a ``str`` or an ``int``, sent exactly as given, and must be greater than zero; a ``float``
         or a ``bool`` raises ``TypeError``.
 
-        A market sell defaults to ``time_in_force="gfd"``, and ``"gtc"`` is refused for it.
-
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
+        cancelled), so a market order that hasn't filled expires at the close instead of resting and
+        filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -702,7 +704,7 @@ class SyncMethods(SyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -758,9 +760,9 @@ class SyncMethods(SyncCore):
         sent exactly as given, and must be greater than zero; a ``float`` or a ``bool`` raises
         ``TypeError``.
 
-        A market sell defaults to ``time_in_force="gfd"``, and ``"gtc"`` is refused for it.
-
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
+        cancelled), so a market order that hasn't filled expires at the close instead of resting and
+        filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -777,7 +779,7 @@ class SyncMethods(SyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             amount_in_dollars: The amount to sell, in dollars; at least $1.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -826,7 +828,7 @@ class SyncMethods(SyncCore):
         limit_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Sell shares at a limit price or better.
@@ -841,7 +843,8 @@ class SyncMethods(SyncCore):
 
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
         ``"extended_hours"`` or ``"all_day_hours"``, each accepted here, since a limit order trades
@@ -859,7 +862,7 @@ class SyncMethods(SyncCore):
             quantity: The number of shares.
             limit_price: The limit price.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
 
         Returns:
@@ -909,7 +912,7 @@ class SyncMethods(SyncCore):
         stop_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Sell shares at the market price once the price falls to a stop price.
@@ -924,7 +927,8 @@ class SyncMethods(SyncCore):
 
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -942,7 +946,7 @@ class SyncMethods(SyncCore):
             quantity: The number of shares.
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -994,7 +998,7 @@ class SyncMethods(SyncCore):
         stop_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Sell shares at a limit price once the price falls to a stop price.
@@ -1009,7 +1013,8 @@ class SyncMethods(SyncCore):
 
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1028,7 +1033,7 @@ class SyncMethods(SyncCore):
             limit_price: The limit price.
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -1081,7 +1086,7 @@ class SyncMethods(SyncCore):
         *,
         trail_type: str = "percentage",
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Sell shares with a stop price that trails the price.
@@ -1101,7 +1106,8 @@ class SyncMethods(SyncCore):
         ``trail_type`` is ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
         ``"amount"``, for a trail of ``trail_amount`` dollars.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1120,7 +1126,7 @@ class SyncMethods(SyncCore):
             trail_amount: The trail: dollars, or a percentage of the price, by ``trail_type``.
             trail_type: ``"percentage"`` or ``"amount"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -1174,7 +1180,7 @@ class SyncMethods(SyncCore):
         *,
         trail_type: str = "percentage",
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Buy or sell shares with a stop price that trails the price.
@@ -1196,7 +1202,8 @@ class SyncMethods(SyncCore):
         ``trail_type`` is ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
         ``"amount"``, for a trail of ``trail_amount`` dollars.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1216,7 +1223,7 @@ class SyncMethods(SyncCore):
             trail_amount: The trail: dollars, or a percentage of the price, by ``trail_type``.
             trail_type: ``"percentage"`` or ``"amount"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -1270,7 +1277,7 @@ class SyncMethods(SyncCore):
         limit_price: Decimal | str | int | None = None,
         stop_price: Decimal | str | int | None = None,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Place a stock order of the kind the prices given describe.
@@ -1292,10 +1299,9 @@ class SyncMethods(SyncCore):
 
         ``side`` is ``"buy"`` or ``"sell"``.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day). A
-        market sell through this method needs ``time_in_force="gfd"``: the ``"gtc"`` default is
-        refused for it. A market buy through this method is sent with the ``"gtc"`` default,
-        unlike ``order_buy_market``, unless ``time_in_force="gfd"`` is passed.
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled). ``"gtc"`` is refused for a market order, buy or sell, so one that hasn't
+        filled expires at the close instead of resting and filling on a later day.
 
         ``market_hours`` picks the session the order trades in: a limit order accepts
         ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``, and every other kind of
@@ -1315,7 +1321,7 @@ class SyncMethods(SyncCore):
             limit_price: The limit price, or ``None``.
             stop_price: The stop price that triggers the order, or ``None``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
 
         Returns:
@@ -1329,8 +1335,8 @@ class SyncMethods(SyncCore):
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional on any kind but a market order, or has more than
                 6 decimal places; a price is off its increment or the instrument's tick;
-                ``time_in_force`` is ``"gtc"`` on a market sell; the quote's ask is zero or negative
-                on a market buy; the order isn't a limit order and ``market_hours`` isn't
+                ``time_in_force`` is ``"gtc"`` on a market order; the quote's ask is zero or
+                negative on a market buy; the order isn't a limit order and ``market_hours`` isn't
                 ``"regular_hours"``. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
@@ -1383,10 +1389,9 @@ class AsyncMethods(AsyncCore):
         A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
         collar (``preset_percent_limit`` ``"0.05"``).
 
-        A market buy defaults to ``time_in_force="gfd"``, so one that hasn't filled expires at the
-        close instead of resting at its limit price and filling on a later day.
-
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
+        cancelled), so a market order that hasn't filled expires at the close instead of resting and
+        filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1403,7 +1408,7 @@ class AsyncMethods(AsyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -1416,8 +1421,8 @@ class AsyncMethods(AsyncCore):
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity has more than 6 decimal places; the quote's ask is zero or
-                negative; ``market_hours`` isn't ``"regular_hours"``. Each is raised before the
-                order is sent.
+                negative; ``market_hours`` isn't ``"regular_hours"``; ``time_in_force`` is
+                ``"gtc"``. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1459,10 +1464,9 @@ class AsyncMethods(AsyncCore):
         A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
         collar (``preset_percent_limit`` ``"0.05"``).
 
-        A market buy defaults to ``time_in_force="gfd"``, so one that hasn't filled expires at the
-        close instead of resting at its limit price and filling on a later day.
-
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
+        cancelled), so a market order that hasn't filled expires at the close instead of resting and
+        filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1479,7 +1483,7 @@ class AsyncMethods(AsyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -1492,8 +1496,8 @@ class AsyncMethods(AsyncCore):
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity has more than 6 decimal places; the quote's ask is zero or
-                negative; ``market_hours`` isn't ``"regular_hours"``. Each is raised before the
-                order is sent.
+                negative; ``market_hours`` isn't ``"regular_hours"``; ``time_in_force`` is
+                ``"gtc"``. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1537,10 +1541,9 @@ class AsyncMethods(AsyncCore):
         A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
         collar (``preset_percent_limit`` ``"0.05"``).
 
-        A market buy defaults to ``time_in_force="gfd"``, so one that hasn't filled expires at the
-        close instead of resting at its limit price and filling on a later day.
-
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
+        cancelled), so a market order that hasn't filled expires at the close instead of resting and
+        filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1557,7 +1560,7 @@ class AsyncMethods(AsyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             amount_in_dollars: The amount to buy, in dollars; at least $1.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -1570,7 +1573,8 @@ class AsyncMethods(AsyncCore):
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; ``amount_in_dollars`` is under $1; the quote's ask is zero or negative;
-                ``market_hours`` isn't ``"regular_hours"``. Each is raised before the order is sent.
+                ``market_hours`` isn't ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is
+                raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
@@ -1601,7 +1605,7 @@ class AsyncMethods(AsyncCore):
         limit_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Buy shares at a limit price or better.
@@ -1616,7 +1620,8 @@ class AsyncMethods(AsyncCore):
 
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
         ``"extended_hours"`` or ``"all_day_hours"``, each accepted here, since a limit order trades
@@ -1634,7 +1639,7 @@ class AsyncMethods(AsyncCore):
             quantity: The number of shares.
             limit_price: The limit price.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
 
         Returns:
@@ -1684,7 +1689,7 @@ class AsyncMethods(AsyncCore):
         stop_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Buy shares at the market price once the price rises to a stop price.
@@ -1699,7 +1704,8 @@ class AsyncMethods(AsyncCore):
 
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1717,7 +1723,7 @@ class AsyncMethods(AsyncCore):
             quantity: The number of shares.
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -1769,7 +1775,7 @@ class AsyncMethods(AsyncCore):
         stop_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Buy shares at a limit price once the price rises to a stop price.
@@ -1784,7 +1790,8 @@ class AsyncMethods(AsyncCore):
 
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1803,7 +1810,7 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price.
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -1856,7 +1863,7 @@ class AsyncMethods(AsyncCore):
         *,
         trail_type: str = "percentage",
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Buy shares with a stop price that trails the price.
@@ -1876,7 +1883,8 @@ class AsyncMethods(AsyncCore):
         ``trail_type`` is ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
         ``"amount"``, for a trail of ``trail_amount`` dollars.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1895,7 +1903,7 @@ class AsyncMethods(AsyncCore):
             trail_amount: The trail: dollars, or a percentage of the price, by ``trail_type``.
             trail_type: ``"percentage"`` or ``"amount"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -1954,9 +1962,9 @@ class AsyncMethods(AsyncCore):
         a ``str`` or an ``int``, sent exactly as given, and must be greater than zero; a ``float``
         or a ``bool`` raises ``TypeError``.
 
-        A market sell defaults to ``time_in_force="gfd"``, and ``"gtc"`` is refused for it.
-
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
+        cancelled), so a market order that hasn't filled expires at the close instead of resting and
+        filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1973,7 +1981,7 @@ class AsyncMethods(AsyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -2026,9 +2034,9 @@ class AsyncMethods(AsyncCore):
         a ``str`` or an ``int``, sent exactly as given, and must be greater than zero; a ``float``
         or a ``bool`` raises ``TypeError``.
 
-        A market sell defaults to ``time_in_force="gfd"``, and ``"gtc"`` is refused for it.
-
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
+        cancelled), so a market order that hasn't filled expires at the close instead of resting and
+        filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -2045,7 +2053,7 @@ class AsyncMethods(AsyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             quantity: The number of shares.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -2101,9 +2109,9 @@ class AsyncMethods(AsyncCore):
         sent exactly as given, and must be greater than zero; a ``float`` or a ``bool`` raises
         ``TypeError``.
 
-        A market sell defaults to ``time_in_force="gfd"``, and ``"gtc"`` is refused for it.
-
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day); this method refuses ``"gtc"`` (good till
+        cancelled), so a market order that hasn't filled expires at the close instead of resting and
+        filling on a later day.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -2120,7 +2128,7 @@ class AsyncMethods(AsyncCore):
             symbol: The stock's symbol; trimmed and upper-cased.
             amount_in_dollars: The amount to sell, in dollars; at least $1.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` only.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -2169,7 +2177,7 @@ class AsyncMethods(AsyncCore):
         limit_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Sell shares at a limit price or better.
@@ -2184,7 +2192,8 @@ class AsyncMethods(AsyncCore):
 
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
         ``"extended_hours"`` or ``"all_day_hours"``, each accepted here, since a limit order trades
@@ -2202,7 +2211,7 @@ class AsyncMethods(AsyncCore):
             quantity: The number of shares.
             limit_price: The limit price.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
 
         Returns:
@@ -2252,7 +2261,7 @@ class AsyncMethods(AsyncCore):
         stop_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Sell shares at the market price once the price falls to a stop price.
@@ -2267,7 +2276,8 @@ class AsyncMethods(AsyncCore):
 
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -2285,7 +2295,7 @@ class AsyncMethods(AsyncCore):
             quantity: The number of shares.
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -2337,7 +2347,7 @@ class AsyncMethods(AsyncCore):
         stop_price: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Sell shares at a limit price once the price falls to a stop price.
@@ -2352,7 +2362,8 @@ class AsyncMethods(AsyncCore):
 
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -2371,7 +2382,7 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price.
             stop_price: The stop price that triggers the order.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -2424,7 +2435,7 @@ class AsyncMethods(AsyncCore):
         *,
         trail_type: str = "percentage",
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Sell shares with a stop price that trails the price.
@@ -2444,7 +2455,8 @@ class AsyncMethods(AsyncCore):
         ``trail_type`` is ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
         ``"amount"``, for a trail of ``trail_amount`` dollars.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -2463,7 +2475,7 @@ class AsyncMethods(AsyncCore):
             trail_amount: The trail: dollars, or a percentage of the price, by ``trail_type``.
             trail_type: ``"percentage"`` or ``"amount"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -2517,7 +2529,7 @@ class AsyncMethods(AsyncCore):
         *,
         trail_type: str = "percentage",
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Buy or sell shares with a stop price that trails the price.
@@ -2539,7 +2551,8 @@ class AsyncMethods(AsyncCore):
         ``trail_type`` is ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
         ``"amount"``, for a trail of ``trail_amount`` dollars.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled).
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -2559,7 +2572,7 @@ class AsyncMethods(AsyncCore):
             trail_amount: The trail: dollars, or a percentage of the price, by ``trail_type``.
             trail_type: ``"percentage"`` or ``"amount"``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"`` only.
 
         Returns:
@@ -2613,7 +2626,7 @@ class AsyncMethods(AsyncCore):
         limit_price: Decimal | str | int | None = None,
         stop_price: Decimal | str | int | None = None,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Place a stock order of the kind the prices given describe.
@@ -2635,10 +2648,9 @@ class AsyncMethods(AsyncCore):
 
         ``side`` is ``"buy"`` or ``"sell"``.
 
-        ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day). A
-        market sell through this method needs ``time_in_force="gfd"``: the ``"gtc"`` default is
-        refused for it. A market buy through this method is sent with the ``"gtc"`` default,
-        unlike ``order_buy_market``, unless ``time_in_force="gfd"`` is passed.
+        ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
+        cancelled). ``"gtc"`` is refused for a market order, buy or sell, so one that hasn't
+        filled expires at the close instead of resting and filling on a later day.
 
         ``market_hours`` picks the session the order trades in: a limit order accepts
         ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``, and every other kind of
@@ -2658,7 +2670,7 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price, or ``None``.
             stop_price: The stop price that triggers the order, or ``None``.
             account_number: The account to place the order in; the marked default when ``None``.
-            time_in_force: ``"gtc"`` or ``"gfd"``.
+            time_in_force: ``"gfd"`` or ``"gtc"``.
             market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
 
         Returns:
@@ -2672,8 +2684,8 @@ class AsyncMethods(AsyncCore):
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional on any kind but a market order, or has more than
                 6 decimal places; a price is off its increment or the instrument's tick;
-                ``time_in_force`` is ``"gtc"`` on a market sell; the quote's ask is zero or negative
-                on a market buy; the order isn't a limit order and ``market_hours`` isn't
+                ``time_in_force`` is ``"gtc"`` on a market order; the quote's ask is zero or
+                negative on a market buy; the order isn't a limit order and ``market_hours`` isn't
                 ``"regular_hours"``. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.

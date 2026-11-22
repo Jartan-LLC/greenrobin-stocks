@@ -16,7 +16,7 @@ from greenrobin_stocks._stock_orders._placement.checks import (
     caller_prices,
     check_choice,
     check_dollar_minimum,
-    check_market_sell_time_in_force,
+    check_market_time_in_force,
     check_positive,
     check_prices,
     check_quantity,
@@ -327,7 +327,7 @@ def test_caller_prices_lists_the_limit_then_the_stop_price_given() -> None:
         ("limit_price", Decimal("0.38")),
         ("stop_price", Decimal("0.40")),
     ]
-    market = quantity_order("abcd", "1", "buy", time_in_force="gtc", market_hours="regular_hours")
+    market = quantity_order("abcd", "1", "buy", time_in_force="gfd", market_hours="regular_hours")
     assert caller_prices(market) == {}
 
 
@@ -348,26 +348,26 @@ def test_an_amount_under_one_dollar_is_refused(text: str) -> None:
     assert type(caught.value) is ValueError
 
 
-# check_market_sell_time_in_force
-
-MARKET_SELL_GTC = (
-    "time_in_force 'gtc' is refused for a market sell, which takes 'gfd': "
-    'pass time_in_force="gfd"'
-)
+# check_market_time_in_force
 
 
-def test_gtc_on_a_market_sell_is_refused() -> None:
-    with _raises_exactly(ValueError, MARKET_SELL_GTC) as caught:
-        check_market_sell_time_in_force("gtc", kind="market", side="sell")
+@pytest.mark.parametrize("side", SIDES)
+def test_gtc_on_a_market_order_is_refused(side: Side) -> None:
+    with _raises_exactly(
+        ValueError,
+        f"time_in_force 'gtc' is refused for a market {side}, which takes 'gfd': "
+        'pass time_in_force="gfd"',
+    ) as caught:
+        check_market_time_in_force("gtc", kind="market", side=side)
     assert type(caught.value) is ValueError
 
 
 @pytest.mark.parametrize("kind", ALL_KINDS)
 @pytest.mark.parametrize("side", SIDES)
 def test_every_other_time_in_force_kind_and_side_passes(kind: OrderKind, side: Side) -> None:
-    check_market_sell_time_in_force("gfd", kind=kind, side=side)
-    if (kind, side) != ("market", "sell"):
-        check_market_sell_time_in_force("gtc", kind=kind, side=side)
+    check_market_time_in_force("gfd", kind=kind, side=side)
+    if kind != "market":
+        check_market_time_in_force("gtc", kind=kind, side=side)
 
 
 # check_session

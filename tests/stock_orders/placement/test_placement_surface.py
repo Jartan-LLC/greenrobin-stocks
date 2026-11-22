@@ -31,7 +31,6 @@ EVERY_METHOD = [
     "Robinhood's records, the instrument's tick or the quote, run after those reads and before "
     "the order is sent.",
     "market_hours picks the session the order trades in",
-    "time_in_force is gtc (good till cancelled) or gfd (good for the day).",
     "Each number is a Decimal, a str or an int, sent exactly as given, and must be greater "
     "than zero; a float or a bool raises TypeError.",
     "The order Robinhood accepted, as a StockOrder.",
@@ -64,10 +63,11 @@ EVERY_SESSION = [
     "regular_hours, extended_hours or all_day_hours, each accepted here, since a limit order "
     "trades in every session."
 ]
-MARKET_SELL = ["A market sell defaults to time_in_force=gfd, and gtc is refused for it."]
-MARKET_BUY = [
-    "A market buy defaults to time_in_force=gfd, so one that hasn't filled expires at the close "
-    "instead of resting at its limit price and filling on a later day."
+GFD_OR_GTC = ["time_in_force is gfd (good for the day), the default, or gtc (good till cancelled)."]
+GFD_ONLY = [
+    "time_in_force is gfd (good for the day); this method refuses gtc (good till cancelled), so a "
+    "market order that hasn't filled expires at the close instead of resting and filling on a "
+    "later day."
 ]
 COLLAR = ["A market buy is sent as a limit order at the ask rounded up to its increment"]
 TRAILING = [
@@ -93,48 +93,49 @@ NONE_PRICE = [
 ]
 
 RULES: dict[str, list[str]] = {
-    "order_buy_market": [*REGULAR_ONLY, *COLLAR, *MARKET_BUY],
-    "order_sell_market": [*REGULAR_ONLY, *MARKET_SELL],
-    "order_buy_fractional_by_quantity": [*REGULAR_ONLY, *COLLAR, *MARKET_BUY],
-    "order_sell_fractional_by_quantity": [*REGULAR_ONLY, *MARKET_SELL],
+    "order_buy_market": [*REGULAR_ONLY, *COLLAR, *GFD_ONLY],
+    "order_sell_market": [*REGULAR_ONLY, *GFD_ONLY],
+    "order_buy_fractional_by_quantity": [*REGULAR_ONLY, *COLLAR, *GFD_ONLY],
+    "order_sell_fractional_by_quantity": [*REGULAR_ONLY, *GFD_ONLY],
     "order_buy_fractional_by_price": [
         *REGULAR_ONLY,
         *COLLAR,
-        *MARKET_BUY,
+        *GFD_ONLY,
         *DOLLAR,
         "divided by the ask",
     ],
     "order_sell_fractional_by_price": [
         *REGULAR_ONLY,
-        *MARKET_SELL,
+        *GFD_ONLY,
         *DOLLAR,
         "divided by the bid",
         "The rounded-up quantity can exceed the shares held, in which case Robinhood refuses "
         "the order.",
     ],
-    "order_buy_limit": [*EVERY_SESSION, *PRICE_RULE, *NONE_PRICE],
-    "order_sell_limit": [*EVERY_SESSION, *PRICE_RULE, *NONE_PRICE],
-    "order_buy_stop_loss": [*REGULAR_ONLY, *PRICE_RULE, *NONE_PRICE],
-    "order_sell_stop_loss": [*REGULAR_ONLY, *PRICE_RULE, *NONE_PRICE],
-    "order_buy_stop_limit": [*REGULAR_ONLY, *PRICE_RULE, *NONE_PRICE],
-    "order_sell_stop_limit": [*REGULAR_ONLY, *PRICE_RULE, *NONE_PRICE],
-    "order_buy_trailing_stop": [*REGULAR_ONLY, *TRAILING, *NONE_NUMBER],
+    "order_buy_limit": [*EVERY_SESSION, *GFD_OR_GTC, *PRICE_RULE, *NONE_PRICE],
+    "order_sell_limit": [*EVERY_SESSION, *GFD_OR_GTC, *PRICE_RULE, *NONE_PRICE],
+    "order_buy_stop_loss": [*REGULAR_ONLY, *GFD_OR_GTC, *PRICE_RULE, *NONE_PRICE],
+    "order_sell_stop_loss": [*REGULAR_ONLY, *GFD_OR_GTC, *PRICE_RULE, *NONE_PRICE],
+    "order_buy_stop_limit": [*REGULAR_ONLY, *GFD_OR_GTC, *PRICE_RULE, *NONE_PRICE],
+    "order_sell_stop_limit": [*REGULAR_ONLY, *GFD_OR_GTC, *PRICE_RULE, *NONE_PRICE],
+    "order_buy_trailing_stop": [*REGULAR_ONLY, *GFD_OR_GTC, *TRAILING, *NONE_NUMBER],
     "order_sell_trailing_stop": [
         *REGULAR_ONLY,
+        *GFD_OR_GTC,
         *TRAILING,
         *NONE_NUMBER,
         "the stop price would be at or below zero",
     ],
-    "order_trailing_stop": [*REGULAR_ONLY, *TRAILING, *SIDE, *NONE_NUMBER],
+    "order_trailing_stop": [*REGULAR_ONLY, *GFD_OR_GTC, *TRAILING, *SIDE, *NONE_NUMBER],
     "order": [
+        *GFD_OR_GTC,
         *PRICE_RULE,
         *COLLAR,
         *SIDE,
         "a limit order accepts regular_hours, extended_hours or all_day_hours, and every other "
         "kind of order is refused outside regular hours.",
-        "A market sell through this method needs time_in_force=gfd: the gtc default is refused "
-        "for it. A market buy through this method is sent with the gtc default, unlike "
-        "order_buy_market, unless time_in_force=gfd is passed.",
+        "gtc is refused for a market order, buy or sell, so one that hasn't filled expires at the "
+        "close instead of resting and filling on a later day.",
         "The kind follows from the prices given",
     ],
 }

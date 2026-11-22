@@ -59,7 +59,7 @@ CONTRACT: dict[str, object] = {
             "check_choice",
             "check_quantity",
             "check_prices",
-            "check_market_sell_time_in_force",
+            "check_market_time_in_force",
             "check_session",
             "SESSIONS",
             "TIMES_IN_FORCE",

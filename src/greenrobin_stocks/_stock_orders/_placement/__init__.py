@@ -38,7 +38,7 @@ from greenrobin_stocks._stock_orders._placement.checks import (
     check_choice as check_choice,
 )
 from greenrobin_stocks._stock_orders._placement.checks import (
-    check_market_sell_time_in_force as check_market_sell_time_in_force,
+    check_market_time_in_force as check_market_time_in_force,
 )
 from greenrobin_stocks._stock_orders._placement.checks import (
     check_positive as check_positive,

@@ -46,7 +46,7 @@ from greenrobin_stocks._stock_orders._placement import (
     Session,
     TimeInForce,
     check_choice,
-    check_market_sell_time_in_force,
+    check_market_time_in_force,
     check_positive,
     check_prices,
     check_quantity,
@@ -230,7 +230,7 @@ def tax_lot_sale(
         check_quantity(quantity, quantity_label(i), kind=kind, market_hours=checked_hours)
     if checked_limit is not None:
         check_prices({"limit_price": checked_limit})
-    check_market_sell_time_in_force(checked_time, kind=kind, side="sell")
+    check_market_time_in_force(checked_time, kind=kind, side="sell")
     check_session(checked_hours, kind=kind)
     spec = OrderSpec(
         symbol=checked_symbol,

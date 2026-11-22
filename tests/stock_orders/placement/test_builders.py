@@ -38,7 +38,7 @@ STAGE_1_NAMES = [
     "check_choice",
     "check_quantity",
     "check_prices",
-    "check_market_sell_time_in_force",
+    "check_market_time_in_force",
     "check_session",
 ]
 
@@ -109,7 +109,7 @@ def test_an_order_spec_has_the_contracts_fields_in_order() -> None:
 
 
 def test_an_order_spec_is_frozen() -> None:
-    spec = quantity_order("ABCD", "1", "buy", **REGULAR)
+    spec = quantity_order("ABCD", "1", "buy", time_in_force="gfd", market_hours="regular_hours")
     with pytest.raises(dataclasses.FrozenInstanceError):
         spec.quantity = Decimal(2)  # type: ignore[misc]
 
@@ -376,28 +376,25 @@ def test_a_quantity_past_6_places_is_refused_on_a_market_order() -> None:
 
 
 @pytest.mark.parametrize("side", SIDES)
-def test_a_market_sell_built_with_gtc_is_refused(side: Side) -> None:
-    gtc_sell = "time_in_force 'gtc' is refused for a market sell"
-    if side == "sell":
-        with _refusal(ValueError, gtc_sell):
-            quantity_order("ABCD", "1", side, **REGULAR)
-        with _refusal(ValueError, gtc_sell):
-            dollar_order("ABCD", "1", side, **REGULAR)
-    else:
-        assert quantity_order("ABCD", "1", side, **REGULAR).time_in_force == "gtc"
-        assert dollar_order("ABCD", "1", side, **REGULAR).time_in_force == "gtc"
+def test_a_market_order_built_with_gtc_is_refused(side: Side) -> None:
+    gtc_market = f"time_in_force 'gtc' is refused for a market {side}"
+    with _refusal(ValueError, gtc_market):
+        quantity_order("ABCD", "1", side, **REGULAR)
+    with _refusal(ValueError, gtc_market):
+        dollar_order("ABCD", "1", side, **REGULAR)
 
 
-def test_gtc_is_accepted_on_every_sell_but_a_market_one() -> None:
-    assert quantity_order("ABCD", "1", "sell", limit_price="1", **REGULAR).kind == "limit"
-    assert quantity_order("ABCD", "1", "sell", stop_price="1", **REGULAR).kind == "stop_loss"
+@pytest.mark.parametrize("side", SIDES)
+def test_gtc_is_accepted_on_every_kind_but_a_market_order(side: Side) -> None:
+    assert quantity_order("ABCD", "1", side, limit_price="1", **REGULAR).kind == "limit"
+    assert quantity_order("ABCD", "1", side, stop_price="1", **REGULAR).kind == "stop_loss"
     assert (
-        trailing_order("ABCD", "1", "sell", "50", trail_type="percentage", **REGULAR).kind
+        trailing_order("ABCD", "1", side, "50", trail_type="percentage", **REGULAR).kind
         == "trailing_stop"
     )
 
 
-def test_the_market_sell_rule_comes_before_the_session_rule() -> None:
+def test_the_market_time_in_force_rule_comes_before_the_session_rule() -> None:
     with _refusal(ValueError, "time_in_force 'gtc' is refused for a market sell"):
         quantity_order("ABCD", "1", "sell", time_in_force="gtc", market_hours="extended_hours")
 

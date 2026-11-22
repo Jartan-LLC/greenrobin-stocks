@@ -14,7 +14,7 @@ order, so a call with several mistakes is refused for the first:
    ``QUANTITY_PLACES``;
 5. each caller price's band places, every failing price named together; the by-dollar $1
    minimum;
-6. the market-sell time-in-force rule;
+6. the market time-in-force rule: a market order refuses ``"gtc"``;
 7. the session rule: only limit orders trade outside regular hours.
 
 The tick rule needs the instrument record, so it runs after that read
@@ -247,22 +247,20 @@ def check_dollar_minimum(amount: Decimal) -> None:
         raise ValueError(msg)
 
 
-def check_market_sell_time_in_force(
-    time_in_force: TimeInForce, *, kind: OrderKind, side: Side
-) -> None:
-    """Refuse ``"gtc"`` on a market sell, which takes ``"gfd"``.
+def check_market_time_in_force(time_in_force: TimeInForce, *, kind: OrderKind, side: Side) -> None:
+    """Refuse ``"gtc"`` on a market order, buy or sell, which takes ``"gfd"``.
 
     Args:
         time_in_force: The checked time in force.
         kind: The order kind.
-        side: The order side.
+        side: The order side, named in the message.
 
     Raises:
-        ValueError: A market sell has ``time_in_force`` ``"gtc"``.
+        ValueError: A market order has ``time_in_force`` ``"gtc"``.
     """
-    if kind == "market" and side == "sell" and time_in_force == "gtc":
+    if kind == "market" and time_in_force == "gtc":
         msg = (
-            "time_in_force 'gtc' is refused for a market sell, which takes 'gfd': "
+            f"time_in_force 'gtc' is refused for a market {side}, which takes 'gfd': "
             'pass time_in_force="gfd"'
         )
         raise ValueError(msg)
@@ -362,7 +360,7 @@ def quantity_order(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, 
         market_hours=checked_hours,
     )
     check_prices(caller_prices(spec))
-    check_market_sell_time_in_force(checked_time, kind=kind, side=checked_side)
+    check_market_time_in_force(checked_time, kind=kind, side=checked_side)
     check_session(checked_hours, kind=kind)
     return spec
 
@@ -397,7 +395,7 @@ def dollar_order(
     checked_time: TimeInForce = check_choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
     checked_hours: Session = check_choice(market_hours, "market_hours", SESSIONS)
     check_dollar_minimum(amount)
-    check_market_sell_time_in_force(checked_time, kind="market", side=checked_side)
+    check_market_time_in_force(checked_time, kind="market", side=checked_side)
     check_session(checked_hours, kind="market")
     return OrderSpec(
         symbol=checked_symbol,

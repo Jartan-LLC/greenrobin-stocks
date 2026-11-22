@@ -185,23 +185,7 @@ def test_no_sell_carries_the_collar(
     assert "preset_percent_limit" not in body
 
 
-def test_a_market_sell_left_to_its_default_is_sent_gfd(client: Client, http: HttpMock):
-    assert placed(client, http, "order_sell_market")["time_in_force"] == "gfd"
-
-
-NAMED_MARKET_BUYS = MARKET_BUYS[:3]
-
-
-@pytest.mark.parametrize(("name", "extra"), NAMED_MARKET_BUYS, ids=ids(NAMED_MARKET_BUYS))
-def test_a_named_market_buy_left_to_its_default_is_sent_gfd(
-    client: Client, http: HttpMock, name: str, extra: dict[str, object]
-):
-    assert placed(client, http, name, **extra)["time_in_force"] == "gfd"
-
-
-GTC_KINDS = [
-    *MARKET_BUYS[:2],
-    MARKET_BUYS[3],
+GTC_KINDS: list[Case] = [
     *LIMITS,
     *STOP_LOSS_BUYS,
     *STOP_LOSS_SELLS,
@@ -209,10 +193,28 @@ GTC_KINDS = [
     *TRAILING_BUYS,
     *TRAILING_SELLS,
 ]
+# Every kind on every method that places it; MARKET_SELLS' order case passes "gfd" itself.
+DEFAULT_KINDS: list[Case] = [
+    *MARKET_BUYS,
+    *MARKET_SELLS[:3],
+    ("order", {"side": "sell"}),
+    *GTC_KINDS,
+]
+
+
+@pytest.mark.parametrize(("name", "extra"), DEFAULT_KINDS, ids=ids(DEFAULT_KINDS))
+def test_every_kind_left_to_its_default_is_sent_gfd(
+    client: Client, http: HttpMock, name: str, extra: dict[str, object]
+):
+    assert placed(client, http, name, **extra)["time_in_force"] == "gfd"
+
+
+def test_the_default_cases_name_every_method():
+    assert {name for name, _ in DEFAULT_KINDS} == {name for name, _, _ in CALLS}
 
 
 @pytest.mark.parametrize(("name", "extra"), GTC_KINDS, ids=ids(GTC_KINDS))
-def test_gtc_is_accepted_and_sent_on_every_kind_but_a_market_sell(
+def test_gtc_is_accepted_and_sent_on_every_kind_but_a_market_order(
     client: Client, http: HttpMock, name: str, extra: dict[str, object]
 ):
     assert placed(client, http, name, time_in_force="gtc", **extra)["time_in_force"] == "gtc"

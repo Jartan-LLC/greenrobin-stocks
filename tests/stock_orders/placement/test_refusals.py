@@ -412,25 +412,30 @@ def test_a_by_dollar_amount_under_one_dollar_is_refused(
     assert str(raised.value) == f"amount_in_dollars must be at least $1, not {value}"
 
 
-MARKET_SELLS: list[tuple[str, dict[str, object]]] = [
-    ("order_sell_market", {"time_in_force": "gtc"}),
-    ("order_sell_fractional_by_quantity", {"time_in_force": "gtc"}),
-    ("order_sell_fractional_by_price", {"time_in_force": "gtc"}),
-    ("order", {"side": "sell", "time_in_force": "gtc"}),
-    ("order", {"side": "sell"}),
+MARKET_ORDERS: list[tuple[str, str, dict[str, object]]] = [
+    ("order_buy_market", "buy", {}),
+    ("order_buy_fractional_by_quantity", "buy", {}),
+    ("order_buy_fractional_by_price", "buy", {}),
+    ("order", "buy", {"side": "buy"}),
+    ("order_sell_market", "sell", {}),
+    ("order_sell_fractional_by_quantity", "sell", {}),
+    ("order_sell_fractional_by_price", "sell", {}),
+    ("order", "sell", {"side": "sell"}),
 ]
 
 
 @pytest.mark.parametrize(
-    ("name", "overrides"), MARKET_SELLS, ids=[f"{n}-{sorted(o)}" for n, o in MARKET_SELLS]
+    ("name", "side", "overrides"), MARKET_ORDERS, ids=[f"{n}-{s}" for n, s, _ in MARKET_ORDERS]
 )
-def test_gtc_on_a_market_sell_is_refused_telling_the_caller_to_pass_gfd(
-    client: Client, http: HttpMock, name: str, overrides: dict[str, object]
+def test_gtc_on_a_market_order_is_refused_telling_the_caller_to_pass_gfd(
+    client: Client, http: HttpMock, name: str, side: str, overrides: dict[str, object]
 ):
-    raised = refuse(client, http, name, ValueError, "^time_in_force", **overrides)
+    raised = refuse(
+        client, http, name, ValueError, "^time_in_force", time_in_force="gtc", **overrides
+    )
 
     assert str(raised.value) == (
-        "time_in_force 'gtc' is refused for a market sell, which takes 'gfd': "
+        f"time_in_force 'gtc' is refused for a market {side}, which takes 'gfd': "
         'pass time_in_force="gfd"'
     )
 
@@ -515,6 +520,7 @@ ONE_OF_EACH: list[tuple[str, type[Exception], dict[str, object]]] = [
     ("order_buy_limit", ValueError, {"limit_price": "0.37733"}),
     ("order_buy_fractional_by_price", ValueError, {"amount_in_dollars": "0.5"}),
     ("order_sell_market", ValueError, {"time_in_force": "gtc"}),
+    ("order_buy_market", ValueError, {"time_in_force": "gtc"}),
     ("order_buy_stop_loss", ValueError, {"market_hours": "extended_hours"}),
     ("order_buy_market", TypeError, {"symbol": None}),
     ("order_buy_market", ValueError, {"account_number": f"{NUMBERS[1]}/"}),
