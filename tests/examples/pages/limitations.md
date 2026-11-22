@@ -59,9 +59,11 @@ meanwhile.
   run: that the v1 endpoints are still served; that v1 takes an order's numbers as the decimal
   strings the library sends, where its schema shows JSON numbers; that a limit order is placed
   without a time in force, which v1's schema leaves out; that stop orders take each of `gtc`,
-  `gfd`, `gfw` and `gfm`; that the order list's `state` filter returns the orders in that
-  state; and that a cancel is answered with a `text/plain` sentence, not JSON (the cancel then
-  returns `None`).
+  `gfd`, `gfw` and `gfm`; that v1 takes a `client_order_id` that isn't a UUID (if it doesn't,
+  such an id is refused only once the order is sent); that v1 refuses a second order with a
+  `client_order_id` already used; that the order list's `state` filter returns the orders in
+  that state; and that a cancel is answered with a `text/plain` sentence, not JSON (the cancel
+  then returns `None`).
   Meanwhile an order Robinhood refuses raises
   [`CryptoApiOrderRefusedError`](project:#greenrobin_stocks.CryptoApiOrderRefusedError) with its
   answer and is never sent again ([Keys for the official Crypto Trading
