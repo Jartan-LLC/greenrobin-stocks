@@ -117,9 +117,12 @@ def run_sharers(manager: EndpointManager, session_dir: Path) -> RunSharers:
             prepare()
             barrier.wait(WAIT_SECONDS)
             deadline = time.monotonic() + WAIT_SECONDS
-            while while_running is not None and any(child.is_alive() for child in children):
-                assert time.monotonic() < deadline, "a sharer process deadlocked"
+            if while_running is not None:
+                # Once before the liveness check: the children may all have ended already.
                 while_running()
+                while any(child.is_alive() for child in children):
+                    assert time.monotonic() < deadline, "a sharer process deadlocked"
+                    while_running()
             for child in children:
                 child.join(WAIT_SECONDS)
             assert not any(child.is_alive() for child in children), "a sharer process deadlocked"
