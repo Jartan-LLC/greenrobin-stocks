@@ -7,7 +7,9 @@ Each client method is written once, as a routine: a generator that yields effect
 request, wait, run a blocking call, take a named lock) through the sub-routines ``send``,
 ``wait``, ``blocking`` and ``lock``, and returns the method's result. ``Client`` runs it on
 the blocking driver and ``AsyncClient`` on the awaiting one. A routine sees only the
-``ClientState`` it is given.
+``ClientState`` it is given. Its ``finally`` blocks must yield no effect: a cancellation or
+``KeyboardInterrupt`` closes the routine, and an effect yielded while it closes raises
+``RuntimeError`` in place of the interrupt and skips the rest of that ``finally``.
 
 Concurrency: one ``Client`` may be used from several threads at once, so its state must
 tolerate concurrent method calls. ``ClientState`` changes a header in one step under its lock,
