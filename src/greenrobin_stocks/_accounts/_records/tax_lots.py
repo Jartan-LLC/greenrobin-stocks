@@ -28,8 +28,6 @@ from greenrobin_stocks._models.base import (
 )
 from greenrobin_stocks._request import paginate
 
-_Lot = TypeVar("_Lot", bound=Model)
-
 # The characters that would move an order id out of its path segment, and the dot segments
 # httpx2 resolves to a path above it.
 _ORDER_ID_REFUSED = frozenset("/?#")
@@ -116,6 +114,11 @@ class ClosedTaxLot(Model):
 
     It declares no field; read its data from ``.raw``.
     """
+
+
+_Lot = TypeVar("_Lot", SelectedTaxLot, ClosedTaxLot)
+# The last segment of each order-lot model's path.
+_ORDER_LOT_KINDS: dict[type[Model], str] = {SelectedTaxLot: "selected", ClosedTaxLot: "closed"}
 
 
 def check_order_id(value: object) -> str:
@@ -219,7 +222,6 @@ def read_order_lots(
     state: ClientState,
     order_id: str,
     account_number: str | None,
-    kind: str,
     model: type[_Lot],
 ) -> Routine[list[_Lot]]:
     """Read the tax lots one order selected or closed, in one account, every page.
@@ -229,8 +231,7 @@ def read_order_lots(
         order_id: The order's id; checked before anything is sent.
         account_number: The account's number, or ``None`` for the default; checked before
             anything is sent.
-        kind: ``"selected"`` or ``"closed"``, the last segment of the path.
-        model: The model each lot is read as.
+        model: The model each lot is read as, which names the lots read.
 
     Returns:
         Every page's lots, in order.
@@ -246,7 +247,7 @@ def read_order_lots(
     number = yield from resolve_account_number(state, account_number)
     entries = yield from paginate(
         state,
-        order_lots_url(checked, kind),
+        order_lots_url(checked, _ORDER_LOT_KINDS[model]),
         params={"account_number": number, "fetch_max_abs_values": "true"},
     )
     return [build(model, entry) for entry in entries]

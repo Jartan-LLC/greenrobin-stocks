@@ -5,8 +5,6 @@ sends one request. It catches nothing, logs nothing and remembers nothing: a cal
 an account number reads the listing again.
 """
 
-from typing import cast
-
 from greenrobin_stocks._accounts._history.arguments import check_history_arguments
 from greenrobin_stocks._accounts._history.models import PortfolioHistoricalSeries
 from greenrobin_stocks._accounts._selection import resolve_account_number
@@ -43,9 +41,7 @@ def portfolio_history(
         DefaultAccountError: Without a number, none or several accounts are marked.
         UnreadableFieldError: A value can't be read.
     """
-    check_history_arguments(interval, span, bounds)
+    params = check_history_arguments(interval, span, bounds)
     number = yield from resolve_account_number(state, account_number)
-    # Each value passed the check, so it is one of its list's strings, sent as given.
-    params = cast("dict[str, str]", {"interval": interval, "span": span, "bounds": bounds})
     answer = yield from request(state, "GET", f"{HISTORICALS_URL}{number}/", params=params)
     return build(PortfolioHistoricalSeries, answer)

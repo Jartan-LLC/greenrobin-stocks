@@ -383,9 +383,7 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed; no partial list is returned.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
-        return self._run(
-            read_order_lots(self._state, order_id, account_number, "selected", SelectedTaxLot)
-        )
+        return self._run(read_order_lots(self._state, order_id, account_number, SelectedTaxLot))
 
     @requires_login
     def get_closed_tax_lots(
@@ -418,9 +416,7 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed; no partial list is returned.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
-        return self._run(
-            read_order_lots(self._state, order_id, account_number, "closed", ClosedTaxLot)
-        )
+        return self._run(read_order_lots(self._state, order_id, account_number, ClosedTaxLot))
 
 
 class AsyncMethods(AsyncCore):
@@ -768,7 +764,7 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
         return await self._run(
-            read_order_lots(self._state, order_id, account_number, "selected", SelectedTaxLot)
+            read_order_lots(self._state, order_id, account_number, SelectedTaxLot)
         )
 
     @requires_login
@@ -802,6 +798,4 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed; no partial list is returned.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
-        return await self._run(
-            read_order_lots(self._state, order_id, account_number, "closed", ClosedTaxLot)
-        )
+        return await self._run(read_order_lots(self._state, order_id, account_number, ClosedTaxLot))

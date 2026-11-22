@@ -17,7 +17,7 @@ BOUNDS: Final[tuple[str, ...]] = get_args(Bounds)
 DAY_ONLY_BOUNDS: Final[tuple[str, ...]] = ("extended", "trading")
 
 
-def check_history_arguments(interval: object, span: object, bounds: object) -> None:
+def check_history_arguments(interval: object, span: object, bounds: object) -> dict[str, str]:
     """Refuse an ``interval``, ``span`` or ``bounds`` outside its list, in that order.
 
     Membership is exact: no trimming and no case folding, and a value that isn't a
@@ -28,19 +28,25 @@ def check_history_arguments(interval: object, span: object, bounds: object) -> N
         span: The caller's ``span``.
         bounds: The caller's ``bounds``.
 
+    Returns:
+        The three values by parameter name, as given: the history request's query.
+
     Raises:
         ValueError: A value outside its list, or ``extended`` or ``trading`` bounds with
             a span other than ``day``.
     """
+    checked: dict[str, str] = {}
     for name, value, accepted in (
         ("interval", interval, INTERVALS),
         ("span", span, SPANS),
         ("bounds", bounds, BOUNDS),
     ):
-        if value not in accepted:
+        if not isinstance(value, str) or value not in accepted:
             listed = ", ".join(repr(item) for item in accepted)
             msg = f"{name} must be one of {listed}, not {value!r}"
             raise ValueError(msg)
+        checked[name] = value
     if bounds in DAY_ONLY_BOUNDS and span != "day":
         msg = f"bounds={bounds!r} needs span='day', not span={span!r}"
         raise ValueError(msg)
+    return checked
