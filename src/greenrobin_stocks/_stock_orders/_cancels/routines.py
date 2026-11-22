@@ -83,9 +83,10 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
 
     The open orders are read from the whole history, with no open-order window, so an open
     order last updated before the window starts is cancelled too. Every open order's id is
-    checked with ``check_order_id`` before the first cancel. A cancel's answer is not read, so
-    only a failed request counts as a failed cancel. Any other exception propagates at once,
-    without the ids cancelled so far.
+    checked with ``check_order_id`` before the first cancel. An order the history lists more
+    than once is cancelled and returned once. A cancel's answer is not read, so only a failed
+    request counts as a failed cancel. Any other exception propagates at once, without the
+    ids cancelled so far.
 
     Args:
         state: The client's state.
@@ -105,12 +106,16 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
         UnreadableFieldError: An order holds a value the model can't read.
     """
     history = yield from list_stock_orders(state, account_number=account_number)
-    orders = [order for order in history if is_open(order)]
-    ids = [_open_order_id(order) for order in orders]
+    # Paging over a history that changes during the read may list an order twice; a second
+    # cancel would be refused and report a cancelled order as failed.
+    open_by_id: dict[str, StockOrder] = {}
+    for order in history:
+        if is_open(order):
+            open_by_id.setdefault(_open_order_id(order), order)
     cancelled: list[str] = []
     failed: list[str] = []
     first_failure: RequestFailedError | None = None
-    for order_id in ids:
+    for order_id in open_by_id:
         try:
             yield from request(state, "POST", _cancel_url(order_id))
         except RequestFailedError as error:
@@ -123,7 +128,7 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
         raise CancelAllError(
             cancelled_ids=cancelled, failed_ids=failed, first_failure=first_failure
         )
-    return orders
+    return list(open_by_id.values())
 
 
 def _open_order_id(order: StockOrder) -> str:

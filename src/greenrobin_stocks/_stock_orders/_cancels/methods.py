@@ -83,17 +83,17 @@ class SyncMethods(SyncCore):
         documents no expiry for good-til-canceled stop-loss, stop-limit or trailing-stop orders,
         so such an order can still be open.
 
-        With no ``account_number``, the open orders of every account are cancelled; with one,
-        only that account's. Every open order's id is checked before the first cancel. Each
-        order is cancelled by its id, with the POST ``cancel_stock_order`` sends, in the order
-        read, sent once and never resent, even after a timeout, and its answer is not read. A
-        failed cancel doesn't stop the rest: every open order read is tried, then
-        ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
-        that filled between the read and its cancel. A cancel answered 429 or 503 fails as
-        ``RetryLaterError`` too, and the run goes on to the next. Only a ``RequestFailedError``
-        counts as a failed cancel: any other exception, such as a failed session renewal before
-        a cancel, stops the run at once, names no ids and sends none of the rest. The orders
-        cancelled stay cancelled; re-read the open orders to see what is left.
+        With no ``account_number``, the open orders of every account are cancelled; with one, only
+        that account's. Every open order's id is checked before the first cancel, and an order the
+        history lists more than once is cancelled and returned once. Each order is cancelled by its
+        id, with the POST ``cancel_stock_order`` sends, in the order read, sent once and never
+        resent, even after a timeout, and its answer is not read. A failed cancel doesn't stop the
+        rest: every open order read is tried, then ``CancelAllError`` names the ids cancelled and
+        the ids that failed, such as an order that filled between the read and its cancel. A cancel
+        answered 429 or 503 fails as ``RetryLaterError`` too, and the run goes on to the next. Only
+        a ``RequestFailedError`` counts as a failed cancel: any other exception, such as a failed
+        session renewal before a cancel, stops the run at once, names no ids and sends none of the
+        rest. The orders cancelled stay cancelled; re-read the open orders to see what is left.
 
         Args:
             account_number: Only this account's open orders.
@@ -191,17 +191,17 @@ class AsyncMethods(AsyncCore):
         documents no expiry for good-til-canceled stop-loss, stop-limit or trailing-stop orders,
         so such an order can still be open.
 
-        With no ``account_number``, the open orders of every account are cancelled; with one,
-        only that account's. Every open order's id is checked before the first cancel. Each
-        order is cancelled by its id, with the POST ``cancel_stock_order`` sends, in the order
-        read, sent once and never resent, even after a timeout, and its answer is not read. A
-        failed cancel doesn't stop the rest: every open order read is tried, then
-        ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
-        that filled between the read and its cancel. A cancel answered 429 or 503 fails as
-        ``RetryLaterError`` too, and the run goes on to the next. Only a ``RequestFailedError``
-        counts as a failed cancel: any other exception, such as a failed session renewal before
-        a cancel, stops the run at once, names no ids and sends none of the rest. The orders
-        cancelled stay cancelled; re-read the open orders to see what is left.
+        With no ``account_number``, the open orders of every account are cancelled; with one, only
+        that account's. Every open order's id is checked before the first cancel, and an order the
+        history lists more than once is cancelled and returned once. Each order is cancelled by its
+        id, with the POST ``cancel_stock_order`` sends, in the order read, sent once and never
+        resent, even after a timeout, and its answer is not read. A failed cancel doesn't stop the
+        rest: every open order read is tried, then ``CancelAllError`` names the ids cancelled and
+        the ids that failed, such as an order that filled between the read and its cancel. A cancel
+        answered 429 or 503 fails as ``RetryLaterError`` too, and the run goes on to the next. Only
+        a ``RequestFailedError`` counts as a failed cancel: any other exception, such as a failed
+        session renewal before a cancel, stops the run at once, names no ids and sends none of the
+        rest. The orders cancelled stay cancelled; re-read the open orders to see what is left.
 
         Args:
             account_number: Only this account's open orders.

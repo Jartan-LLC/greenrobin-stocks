@@ -238,6 +238,34 @@ def test_an_open_order_without_id_refuses_the_whole_run_before_any_cancel(
     assert with_id["account"] not in message
 
 
+def test_an_order_listed_twice_is_cancelled_and_returned_once(client: Client, http: HttpMock):
+    first, second = open_orders(2)
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second, dict(first)))
+    http.post(cancel_url(first["id"]), json=cancel_answer())
+    http.post(cancel_url(second["id"]), json=cancel_answer())
+
+    cancelled = client.cancel_all_stock_orders()
+
+    assert [order.raw for order in cancelled] == [first, second]
+    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+
+
+def test_an_order_listed_twice_is_named_once_when_its_cancel_fails(client: Client, http: HttpMock):
+    first, second = open_orders(2)
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second, dict(first)))
+    http.post(cancel_url(first["id"]), status=400, json=REFUSAL_BODY)
+    http.post(cancel_url(second["id"]), json=cancel_answer())
+
+    with pytest.raises(CancelAllError) as raised:
+        client.cancel_all_stock_orders()
+
+    assert (raised.value.cancelled_ids, raised.value.failed_ids) == (
+        (second["id"],),
+        (first["id"],),
+    )
+    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+
+
 def test_an_open_order_id_the_order_id_check_refuses_stops_the_run_before_any_cancel(
     client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
 ):
