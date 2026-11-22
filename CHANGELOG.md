@@ -164,8 +164,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `bool` raises `TypeError` saying how to pass it, and zero or a negative number raises
   `ValueError` (#44). A price or quantity off the increment Robinhood accepts is refused, never
   rounded. A malformed symbol, id, date, account number or choice raises `TypeError` or
-  `ValueError` naming the argument. A crypto order id or pair id that is empty, `.` or `..`, or
-  holds `/`, `?`, `#` or `%` is malformed. `get_instrument_by_url`, `get_name_by_url` and
+  `ValueError` naming the argument. A crypto order id or pair id that is empty or holds anything
+  but ASCII letters, digits and `-` is malformed. `get_instrument_by_url`, `get_name_by_url` and
   `get_symbol_by_url` take only an https instrument URL on a Robinhood host, so the session's
   token never reaches another host.
 - Breaking: an order, transfer, cancel or other POST, PATCH or DELETE is sent once, never again
@@ -212,10 +212,12 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   updated in the last 365 days instead of every order the account ever placed (#72). The
   cancel-alls (`cancel_all_stock_orders`, `cancel_all_option_orders` and
   `cancel_all_crypto_orders`) read the whole order history, cancel each open order by its id
-  and raise before any cancel when an open order has no id. A failed cancel doesn't stop the
-  rest: every open order is tried, then `CancelAllError` names the ids cancelled
-  (`cancelled_ids`) and the ids that failed (`failed_ids`); the orders cancelled stay
-  cancelled. A cancel returns `None` for an empty answer, else the order Robinhood sends back.
+  and raise before any cancel when an open order has no id. A cancel that raises
+  `RequestFailedError` doesn't stop the rest: every open order is tried, then `CancelAllError`
+  names the ids cancelled (`cancelled_ids`) and the ids that failed (`failed_ids`). Any other
+  exception, such as a session that can't be renewed, stops the run at once. Either way, the
+  orders cancelled stay cancelled. A cancel returns `None` for an empty answer, else the order
+  Robinhood sends back.
 - Breaking: stock orders. `order_sell_market` defaults to `"gfd"`, and `"gtc"` on a market sell
   is refused (#48). Stop-loss and stop-limit buys no longer carry the market-buy price collar
   (#47). `market_hours` is the one argument for the session (#46): pass
@@ -524,8 +526,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - Invalid prices, quantities, contracts and options are refused before anything is sent. An
   option order whose option isn't found raises `OptionNotFoundError`; before, it was sent for
   the URL that lists every option instrument (#44)
-- Every request has a timeout, and an order POST is sent once. Before, GET and DELETE had no
-  timeout and `order_crypto` resent its POST after a timeout (#45)
+- Every request has a timeout, and an order POST is never resent after a timeout. Before, GET
+  and DELETE had no timeout and `order_crypto` resent its POST after a timeout (#45)
 - An order with `market_hours="extended_hours"` sends a matching extended-hours flag. Before,
   `extendedHours=True` orders were rejected for a `market_hours` mismatch (#46)
 - Stop-loss and stop-limit buys are sent without the market-buy price collar (#47)

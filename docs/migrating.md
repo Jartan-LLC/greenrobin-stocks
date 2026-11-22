@@ -384,10 +384,10 @@ except ValueError as error:
 ### Expect arguments to be checked before anything is sent
 
 A malformed symbol, id, date, account number or choice raises `TypeError` or `ValueError` naming the
-argument, before any request. A crypto order id or pair id that is empty, `.` or `..`, or holds `/`,
-`?`, `#` or `%` counts as malformed. An interval, span or bounds outside the accepted values raises
-`ValueError` in `get_stock_historicals`, `get_historical_portfolio`, `get_crypto_historicals` and
-`get_option_historicals`, and so do extended or trading bounds without `span="day"` in the first
+argument, before any request. A crypto order id or pair id that is empty or holds anything but ASCII
+letters, digits and `-` counts as malformed. An interval, span or bounds outside the accepted values
+raises `ValueError` in `get_stock_historicals`, `get_historical_portfolio`, `get_crypto_historicals`
+and `get_option_historicals`, and so do extended or trading bounds without `span="day"` in the first
 two. `get_instrument_by_url`, `get_name_by_url` and `get_symbol_by_url` take only an https
 instrument URL on a Robinhood host. `find_stock_orders` refuses a keyword that isn't a field of
 `StockOrder` with `ValueError`, and compares number fields as numbers, so `quantity="1"` matches a
@@ -485,11 +485,13 @@ buying_power = rh.load_account_profile().buying_power
 `get_all_open_stock_orders` and `get_all_open_option_orders` read only the orders updated in the
 last 365 days, instead of every order the account ever placed: an open order last updated before
 that isn't listed. `cancel_all_stock_orders`, `cancel_all_option_orders` and
-`cancel_all_crypto_orders` read the whole order history and cancel each open order by its id, once.
-A failed cancel doesn't stop the rest: every open order is tried, then `CancelAllError` (a
-`RequestFailedError`) names the ids cancelled in `cancelled_ids` and the ids that failed in
-`failed_ids`, such as an order that filled before its cancel; the first failure is its
-`__cause__`. Cancel-all raises before any cancel when an open order has no id. A single cancel,
+`cancel_all_crypto_orders` read the whole order history and cancel each open order by its id. A
+cancel that raises `RequestFailedError` doesn't stop the rest: every open order is tried, then
+`CancelAllError` (a `RequestFailedError`) names the ids cancelled in `cancelled_ids` and the ids
+that failed in `failed_ids`, such as an order that filled before its cancel; the first failure is
+its `__cause__`. Any other exception, such as a session that can't be renewed, stops the run at
+once, and the orders cancelled before it stay cancelled: read the open orders to see what is
+left. Cancel-all raises before any cancel when an open order has no id. A single cancel,
 such as `cancel_stock_order`, returns `None` for an empty answer, else the order Robinhood sends
 back.
 
@@ -520,6 +522,9 @@ order whose POST went through but whose reply can't be read. A crypto or option 
 `UnexpectedResponseError`, whose message says the order may have been placed. A stock order raises
 `UnreadableFieldError`, or `UnexpectedResponseError` when the reply isn't JSON, without that
 message: after either one from a stock order method, read the open orders before placing it again.
+A crypto order method returns `None` when Robinhood accepted the order with an empty reply: the
+order is placed, so read its id from the open orders, or from the order history once filled, and
+don't place it again.
 
 Find:
 
