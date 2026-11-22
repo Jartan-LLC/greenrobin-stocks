@@ -1,7 +1,8 @@
 """Crypto order failures (#45, #68): one POST, never resent, and every failure raises.
 
-A timeout, a transport error or a rejection of the order's POST raises the request path's
-exception after exactly one POST; a failed pairs or quote read raises before any POST.
+A timeout, a transport error, a rejection of the order's POST or a reply to it that can't be
+read as an order raises the request path's exception after exactly one POST; a failed pairs
+or quote read raises before any POST.
 Nothing is logged in place of raising, and every request is answered by the suite mock.
 """
 
@@ -17,6 +18,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     RequestTimeoutError,
     RetryLaterError,
+    UnexpectedResponseError,
 )
 from tests.conftest import HttpMock
 from tests.crypto.support import (
@@ -35,6 +37,7 @@ from tests.crypto.support import (
     fixture,
     on_client,
     order_quote,
+    order_reply,
     page,
     quote_url,
     register_order_reads,
@@ -141,6 +144,44 @@ def test_a_503_with_retry_after_is_still_sent_once(client: Client, http: HttpMoc
         client.order_buy_crypto_limit("DOGE", "10", "0.01")
 
     assert count(http, "POST", ORDERS_URL) == 1
+
+
+# A reply to the POST that can't be read as an order is a request failure: the order may
+# have been placed, and a caller checks the open orders after a RequestFailedError
+
+
+@pytest.mark.parametrize(
+    ("reply", "field"),
+    [
+        ([], "CryptoOrder: expected a JSON object"),
+        (order_reply(price="synthetic"), "CryptoOrder.price: expected a decimal number"),
+    ],
+    ids=["list", "unreadable-field"],
+)
+@pytest.mark.parametrize("branch", BRANCHES)
+def test_an_unreadable_reply_to_the_post_is_a_request_failure(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    branch: Branch,
+    reply: object,
+    field: str,
+):
+    watch_logs(caplog)
+    register(http, branch)
+    http.post(ORDERS_URL, status=201, json=reply)
+
+    with pytest.raises(UnexpectedResponseError) as caught:
+        branch.call(client)
+
+    error = caught.value
+    assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
+    assert str(error).endswith(
+        f"the order may have been placed, but its reply can't be read: {field}"
+    )
+    assert count(http, "POST", ORDERS_URL) == 1
+    assert sent_requests(http)[-1] == ("POST", ORDERS_URL)
+    assert_not_logged_instead(caplog)
 
 
 # A failed pairs or quote read raises, and no POST is sent

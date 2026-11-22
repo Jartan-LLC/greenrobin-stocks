@@ -117,9 +117,10 @@ class UnexpectedResponseError(RequestFailedError):
     """Robinhood answered with a success status and a body the call can't use.
 
     Raised for a body that isn't JSON where JSON is expected, an empty body to a GET, a page
-    without a ``results`` list, and a page whose ``next`` link leads off Robinhood's HTTPS
-    hosts or back to a page already read; ``status`` and ``body`` hold that answer. Raised
-    also, with no status or body, for an answer whose content encoding can't be decoded.
+    without a ``results`` list, a page whose ``next`` link leads off Robinhood's HTTPS hosts
+    or back to a page already read, and a reply to an order that can't be read as an order,
+    which Robinhood may have placed; ``status`` and ``body`` hold that answer. Raised also,
+    with no status or body, for an answer whose content encoding can't be decoded.
     """
 
     _phrase: ClassVar[str] = "Unexpected answer"

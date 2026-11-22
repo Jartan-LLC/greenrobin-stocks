@@ -3,8 +3,9 @@
 :func:`place_order` sends, in this order and each only if no refusal stopped it: the
 crypto account read, the currency pairs read, the quote read for the pair (market orders
 only) and one POST of the order. Every part is its own function: the checks in
-``order_checks``, the price and quantity computation, the body and the POST. None catches,
-logs, retries or remembers; the POST goes out once.
+``order_checks``, the price and quantity computation, the body and the POST. None logs,
+retries or remembers, and the POST goes out once. Only :func:`post_order` catches: a reply
+it can't read raises a request failure, because the order may have been placed.
 """
 
 import uuid
@@ -29,9 +30,10 @@ from greenrobin_stocks._crypto.order_checks import (
 )
 from greenrobin_stocks._crypto.order_errors import ROUNDS_TO_ZERO, UnusableCryptoDataError
 from greenrobin_stocks._crypto.reads import read_account, read_pair_by_symbol, read_quote_by_id
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import plain_decimal
-from greenrobin_stocks._request import JSONValue, request
+from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
+from greenrobin_stocks._request.entries import exchange
 
 ORDERS_URL = "https://nummus.robinhood.com/orders/"
 
@@ -140,9 +142,28 @@ def order_body(  # noqa: PLR0913 -- the body's keys, each passed by name
 
 
 def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[CryptoOrder | None]:
-    """POST the order once and read Robinhood's reply; ``None`` for a reply with no body."""
-    reply = yield from request(state, "POST", ORDERS_URL, json=body)
-    return None if reply is None else build(CryptoOrder, reply)
+    """POST the order once and read Robinhood's reply; ``None`` for a reply with no body.
+
+    Raises:
+        UnexpectedResponseError: The reply can't be read as an order. Robinhood may have
+            placed it, so this is a ``RequestFailedError``, the failure the order methods
+            tell a caller to check the open orders after, and ``body`` holds the reply.
+    """
+    answer = yield from exchange(
+        state, "POST", ORDERS_URL, params=None, json=body, data=None, hooked=True
+    )
+    if answer.value is None:
+        return None
+    try:
+        return build(CryptoOrder, answer.value)
+    except UnreadableFieldError as error:
+        raise UnexpectedResponseError(
+            method="POST",
+            url=ORDERS_URL,
+            status=answer.status,
+            body=answer.value,
+            detail=f"the order may have been placed, but its reply can't be read: {error}",
+        ) from error
 
 
 def place_order(  # noqa: PLR0913 -- the order's arguments and its method's fixed choices
