@@ -185,9 +185,23 @@ def read_futures_quote(state: ClientState, contract: FuturesContract) -> Routine
 
 
 def read_futures_quote_by_symbol(state: ClientState, symbol: object) -> Routine[FuturesQuote]:
-    """Look the contract ``symbol`` names up, then read its quote by its id."""
-    contract = yield from read_futures_contract(state, symbol)
-    return (yield from read_futures_quote(state, contract))
+    """Look the contract ``symbol`` names up, then read its quote by its id.
+
+    Raises:
+        UnknownContractError: With ``symbol`` set, trimmed and upper-cased, both when no
+            contract has the symbol and when the contract found has no quote; a 404 is
+            chained as the ``__cause__``.
+        UnexpectedResponseError: As ``read_futures_contract`` and ``read_futures_quote``
+            raise it.
+        TypeError: ``symbol`` isn't a ``str``; nothing is sent.
+        ValueError: As ``checked_identifier`` raises it; nothing is sent.
+    """
+    sent = checked_symbol(symbol)
+    contract = yield from read_futures_contract(state, sent)
+    try:
+        return (yield from read_futures_quote(state, contract))
+    except UnknownContractError as missing:
+        raise UnknownContractError(product=PRODUCT, symbol=sent) from missing.__cause__
 
 
 def read_futures_quotes_by_id(

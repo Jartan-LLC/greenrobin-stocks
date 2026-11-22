@@ -150,16 +150,32 @@ def test_a_quote_for_an_unknown_symbol_sends_no_quote_request(client: Client, ht
     assert sent_requests(http) == [("GET", CONTRACT_BY_SYMBOL_URL)]
 
 
-def test_a_symbol_whose_contract_has_no_quote_raises_naming_the_contract_id(
+def test_a_symbol_whose_contract_has_no_quote_raises_naming_the_symbol(
     client: Client, http: HttpMock
 ):
     http.get(CONTRACT_BY_SYMBOL_URL, json=lookup_answer())
     register_quotes(http, CONTRACT_ID)
 
+    with pytest.raises(
+        UnknownContractError, match=r"^no futures contract has the symbol 'ESZ26'$"
+    ) as raised:
+        client.get_futures_quote(" esz26 ")
+
+    assert (raised.value.symbol, raised.value.contract_id) == ("ESZ26", None)
+    assert raised.value.__cause__ is None
+
+
+def test_a_symbol_whose_quote_read_answers_404_raises_naming_the_symbol_chained(
+    client: Client, http: HttpMock
+):
+    http.get(CONTRACT_BY_SYMBOL_URL, json=lookup_answer())
+    http.get(QUOTES_URL, status=404, json={"detail": "Not found."})
+
     with pytest.raises(UnknownContractError) as raised:
         client.get_futures_quote("ESZ26")
 
-    assert (raised.value.symbol, raised.value.contract_id) == (None, CONTRACT_ID)
+    assert (raised.value.symbol, raised.value.contract_id) == ("ESZ26", None)
+    assert isinstance(raised.value.__cause__, RequestRefusedError)
 
 
 @pytest.mark.parametrize(

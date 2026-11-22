@@ -296,10 +296,11 @@ lists every unknown symbol. Remove them and edit again
 
 Derives from `GreenrobinStocksError`. No futures or event contract has the symbol or the id a
 contract lookup or a single-contract quote read asked for: Robinhood answered 404, or with no
-contract or quote for it. `product` is `"futures"` or `"event contracts"`; `symbol` holds the
-symbol as sent, trimmed and upper-cased, or `None`, and `contract_id` the id as sent, trimmed
-and lower-cased, or `None`. After a 404, Robinhood's answer is the chained `__cause__`, a
-`RequestRefusedError`. A read of several quotes reports such a contract as an
+contract or quote for it. `product` is `"futures"` or `"event contracts"`. A read by symbol
+sets `symbol`, the symbol as sent, trimmed and upper-cased, also when `get_futures_quote`
+finds the contract but no quote for it; a read by id sets `contract_id`, the id as sent,
+trimmed and lower-cased. The other is `None`. After a 404, Robinhood's answer is the chained
+`__cause__`, a `RequestRefusedError`. A read of several quotes reports such a contract as an
 `UnknownContract` instead. Check the symbol or id
 ([`UnknownContractError`](project:#greenrobin_stocks.UnknownContractError)).
 

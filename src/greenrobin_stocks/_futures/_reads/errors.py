@@ -55,8 +55,10 @@ class UnknownContractError(GreenrobinStocksError):
 
     Attributes:
         product: ``"futures"`` or ``"event contracts"``.
-        symbol: The symbol as sent, trimmed and upper-cased; ``None`` for a lookup by id.
-        contract_id: The id as sent, trimmed and lower-cased; ``None`` for a lookup by symbol.
+        symbol: For a read by symbol, the symbol as sent, trimmed and upper-cased, also when
+            the contract found has no quote; ``None`` for a read by id.
+        contract_id: For a read by id, the id as sent, trimmed and lower-cased; ``None`` for a
+            read by symbol.
     """
 
     def __init__(
@@ -109,8 +111,10 @@ class UnknownContract:
 
     Attributes:
         product: ``"futures"`` or ``"event contracts"``.
-        symbol: The symbol as sent; ``None`` when the contract was named by id.
-        contract_id: The id as sent, trimmed and lower-cased; ``None`` when named by symbol.
+        symbol: The symbol of a contract named by symbol; ``None`` in the reports of the
+            batched quote reads, which name contracts by id.
+        contract_id: The id as sent, trimmed and lower-cased; ``None`` for a contract named by
+            symbol.
     """
 
     product: Product
