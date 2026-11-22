@@ -6,10 +6,10 @@ from collections.abc import Callable
 from types import TracebackType
 from typing import Any, Concatenate, ParamSpec, Self, TypeVar, cast
 
-from greenrobin_stocks._core.drivers import async_http, run_async, run_sync, sync_http
+from greenrobin_stocks._core.drivers import run_async, run_sync
 from greenrobin_stocks._core.effects import Routine
 from greenrobin_stocks._core.errors import GreenrobinStocksError
-from greenrobin_stocks._core.state import ClientState
+from greenrobin_stocks._core.state import ClientState, async_http, sync_http
 
 _T = TypeVar("_T")
 _P = ParamSpec("_P")

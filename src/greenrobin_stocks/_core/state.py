@@ -101,6 +101,32 @@ class ClientState:
             raise LookupError(msg) from None
 
 
+def sync_http(state: ClientState) -> httpx2.Client:
+    """Return the state's httpx2 client, which a sync driver needs to be an ``httpx2.Client``.
+
+    Raises:
+        TypeError: The state holds an ``httpx2.AsyncClient``.
+    """
+    http = state.http
+    if not isinstance(http, httpx2.Client):
+        msg = "the sync driver needs a state on an httpx2.Client"
+        raise TypeError(msg)
+    return http
+
+
+def async_http(state: ClientState) -> httpx2.AsyncClient:
+    """Return the state's httpx2 client, which the async driver needs to be async.
+
+    Raises:
+        TypeError: The state holds an ``httpx2.Client``.
+    """
+    http = state.http
+    if not isinstance(http, httpx2.AsyncClient):
+        msg = "the async driver needs a state on an httpx2.AsyncClient"
+        raise TypeError(msg)
+    return http
+
+
 def new_sync_state(http_client: httpx2.Client | None) -> ClientState:
     """Return the state of a ``Client`` on ``http_client``, or on an httpx2 client of its own.
 
