@@ -65,12 +65,15 @@ def _lookup(state: ClientState, url: str, error: UnknownContractError) -> Routin
 def _contract(
     payload: JSONValue, *, url: str, answer: JSONValue, error: UnknownContractError
 ) -> FuturesContract:
-    """Build the contract ``payload`` holds; ``error`` when it holds none."""
-    if payload is None or (isinstance(payload, dict) and payload.get("id") is None):
+    """Build the contract ``payload`` holds; ``error`` when it holds none or one with no id."""
+    if payload is None:
         raise error
     if not isinstance(payload, dict):
         raise UnexpectedResponseError(method="GET", url=url, body=answer, detail="no contract")
-    return build(FuturesContract, payload)
+    contract = build(FuturesContract, payload)
+    if contract.id is None:
+        raise error
+    return contract
 
 
 def read_futures_contract(state: ClientState, symbol: object) -> Routine[FuturesContract]:

@@ -135,6 +135,7 @@ UNKNOWN_SYMBOL_ANSWERS: list[Any] = [
     pytest.param({"json": {"result": None}}, id="null-result"),
     pytest.param({"json": {}}, id="no-result"),
     pytest.param({"json": {"result": {"symbol": "/ESZ26:XCME"}}}, id="no-id"),
+    pytest.param({"json": {"result": {"id": "", "symbol": "/ESZ26:XCME"}}}, id="empty-id"),
 ]
 
 
@@ -158,7 +159,11 @@ def test_a_404_lookup_chains_the_refusal(client: Client, http: HttpMock):
     assert error.__cause__.status == 404
 
 
-@pytest.mark.parametrize("payload", [{}, {"id": None, "symbol": "/ESZ26:XCME"}])
+@pytest.mark.parametrize(
+    "payload",
+    [{}, {"id": None, "symbol": "/ESZ26:XCME"}, {"id": "", "symbol": "/ESZ26:XCME"}],
+    ids=["empty", "null-id", "empty-id"],
+)
 def test_a_lookup_by_id_answered_with_no_contract_raises(
     client: Client, http: HttpMock, payload: dict[str, Any]
 ):
