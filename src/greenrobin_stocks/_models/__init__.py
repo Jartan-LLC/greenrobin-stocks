@@ -1,4 +1,4 @@
-"""The models package: the model base, field conversion and numeric input.
+"""The models package: the model base, field conversion, and numeric, date and time input.
 
 It adds to ``Client``, ``AsyncClient`` and the package exports from this package only.
 It fills the five names every slot has, which the composition (``_clients.py``) and the
