@@ -19,7 +19,7 @@ from greenrobin_stocks import (
     UnknownSymbolError,
 )
 from greenrobin_stocks._market_data._lookups.urls import INSTRUMENTS
-from tests.conftest import HttpMock, posts
+from tests.conftest import UUID, HttpMock, posts
 from tests.request.leak_check import leak_check
 from tests.stock_orders.tax_lots.support import (
     DEFAULT_URL,
@@ -150,7 +150,7 @@ def test_lot_quantities_and_the_total_are_sent_exactly_as_written(
     assert body["quantity"] == total
 
 
-# Each lot's id, trimmed
+# Each lot's id, trimmed, and a new ref_id for each sale
 
 
 def test_each_lot_id_is_sent_trimmed(client: Client, http: HttpMock):
@@ -159,6 +159,18 @@ def test_each_lot_id_is_sent_trimmed(client: Client, http: HttpMock):
     client.order_sell_tax_lot(SYMBOL, [lot("10", f" {LOT_A} "), lot("0.5", f"{LOT_B}\t")])
 
     assert [entry["open_lot_id"] for entry in posted(http)["tax_lots"]] == [LOT_A, LOT_B]
+
+
+def test_each_sale_sends_a_new_uuid_ref_id(client: Client, http: HttpMock):
+    answer_sale(http)
+
+    client.order_sell_tax_lot(SYMBOL, LOTS)
+    client.order_sell_tax_lot(SYMBOL, LOTS)
+
+    ref_ids = [body["ref_id"] for _, _, body in posts(http)]
+    assert len(ref_ids) == 2
+    assert all(UUID.match(ref_id) for ref_id in ref_ids)
+    assert ref_ids[0] != ref_ids[1]
 
 
 # The account, on the selection's operations

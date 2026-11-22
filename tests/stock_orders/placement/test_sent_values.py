@@ -1,7 +1,7 @@
 """The values each POST carries: sessions, caller numbers as written, ticks, by-dollar and computed.
 
-The accepted values, the tick refusals after the instrument read, the by-dollar sizing and the
-computed prices.
+The accepted values, a new ref_id for each order, the tick refusals after the instrument read,
+the by-dollar sizing and the computed prices.
 """
 
 from decimal import Decimal
@@ -12,7 +12,7 @@ import pytest
 
 from greenrobin_stocks import Client, IncompleteResponseError, RequestRefusedError
 from greenrobin_stocks._stock_orders import _placement
-from tests.conftest import HttpMock, posts
+from tests.conftest import UUID, HttpMock, posts
 from tests.stock_orders.placement.support import (
     CALLS,
     LISTING_REQUEST,
@@ -87,6 +87,22 @@ def test_a_limit_buy_outside_regular_hours_sends_the_session_and_the_flag(
     body = posted(http)
     assert (body["market_hours"], body["extended_hours"]) == (session, True)
     assert requests(http) == PLACEMENT_REQUESTS
+
+
+# A new ref_id for each order
+
+
+@pytest.mark.parametrize("call", CALLS, ids=call_ids)
+def test_each_order_sends_a_new_uuid_ref_id(client: Client, http: HttpMock, call: Call):
+    answer_placement(http)
+
+    place(client, call[0])
+    place(client, call[0])
+
+    ref_ids = [body["ref_id"] for _, _, body in posts(http)]
+    assert len(ref_ids) == 2
+    assert all(UUID.match(ref_id) for ref_id in ref_ids)
+    assert ref_ids[0] != ref_ids[1]
 
 
 # Caller numbers as written

@@ -160,6 +160,23 @@ def test_the_first_of_several_failed_cancels_is_the_cause(client: Client, http: 
     ]
 
 
+class UnmappedError(Exception):
+    """An exception the request path doesn't turn into a ``RequestFailedError``."""
+
+
+def test_an_error_that_isnt_a_request_failure_stops_the_run_at_once(client: Client, http: HttpMock):
+    first, second, third = open_orders(3)
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second, third))
+    http.post(cancel_url(first["id"]), json=cancel_answer())
+    http.post(cancel_url(second["id"]), body=UnmappedError("synthetic"))
+    http.post(cancel_url(third["id"]), json=cancel_answer())
+
+    with pytest.raises(UnmappedError):
+        client.cancel_all_stock_orders()
+
+    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+
+
 def test_every_cancel_failed_names_none_cancelled(client: Client, http: HttpMock):
     first, second = open_orders(2)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
