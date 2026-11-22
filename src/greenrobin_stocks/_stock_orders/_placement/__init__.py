@@ -13,9 +13,6 @@ test replaces to fix an order's ``ref_id``.
 The order methods are in ``methods``; nothing here is exported from the package.
 """
 
-from greenrobin_stocks._stock_orders._placement.bodies import (
-    TAX_LOT_ORDER_FORM_VERSION as TAX_LOT_ORDER_FORM_VERSION,
-)
 from greenrobin_stocks._stock_orders._placement.checks import (
     SESSIONS as SESSIONS,
 )

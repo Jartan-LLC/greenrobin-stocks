@@ -4,14 +4,17 @@ A sale sends what the matching sell sends, in placement's order and nothing else
 read, one instrument GET, one quotes GET and one POST. Nothing is caught.
 """
 
+from typing import Final
+
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._stock_orders._history import StockOrder
-from greenrobin_stocks._stock_orders._placement import (
-    TAX_LOT_ORDER_FORM_VERSION,
-    prepare_order,
-    send_order,
-)
+from greenrobin_stocks._stock_orders._placement import prepare_order, send_order
 from greenrobin_stocks._stock_orders._tax_lots.lots import TaxLotSale, lot_fields
+
+# The version upstream robin_stocks' ``order_sell_tax_lot`` sends
+# (https://github.com/jmfernandes/robin_stocks/pull/1648), unconfirmed by a live order as of
+# 2026-11, as are the fee fields ``lot_fields`` adds.
+TAX_LOT_ORDER_FORM_VERSION: Final = 7
 
 
 def sell_tax_lots(

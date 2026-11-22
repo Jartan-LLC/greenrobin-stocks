@@ -73,7 +73,6 @@ CONTRACT: dict[str, object] = {
         checks,
     ),
     **dict.fromkeys(("prepare_order", "send_order"), pipeline),
-    "TAX_LOT_ORDER_FORM_VERSION": bodies,
     **dict.fromkeys(("exact_context", "finite_exponent"), increments),
     **dict.fromkeys(("SyncMethods", "AsyncMethods"), methods),
 }

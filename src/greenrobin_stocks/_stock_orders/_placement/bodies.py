@@ -28,8 +28,8 @@ trailing buy              market     stop         computed        computed
 A market buy also sends ``preset_percent_limit`` :data:`MARKET_BUY_COLLAR`. Every kind but
 the trailing stops sends ``ask_price``, ``bid_price``, ``bid_ask_timestamp`` and
 ``order_form_version`` :data:`ORDER_FORM_VERSION`; the trailing stops send ``trailing_peg``
-instead. A tax-lot sell has its market or limit sell body built here with
-``order_form_version`` :data:`TAX_LOT_ORDER_FORM_VERSION`, then adds its lot and fee fields.
+instead. A tax-lot sell has its market or limit sell body built here with its own
+``order_form_version``, then adds its lot and fee fields.
 """
 
 import datetime
@@ -50,10 +50,6 @@ from greenrobin_stocks._stock_orders._placement.increments import (
 )
 
 ORDER_FORM_VERSION: Final = 4
-# The version upstream robin_stocks' ``order_sell_tax_lot`` sends
-# (https://github.com/jmfernandes/robin_stocks/pull/1648), unconfirmed by a live order as of
-# 2026-11, as are the fee fields the tax-lot sell adds.
-TAX_LOT_ORDER_FORM_VERSION: Final = 7
 MARKET_BUY_COLLAR: Final = "0.05"
 TIMESTAMP_FORMAT: Final = "%Y-%m-%d %H:%M:%S.%f"
 
