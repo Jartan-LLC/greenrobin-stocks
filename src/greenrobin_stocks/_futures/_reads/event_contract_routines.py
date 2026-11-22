@@ -99,8 +99,9 @@ def read_event_contract_positions(
 ) -> Routine[list[EventContractPosition]]:
     """Read ``account``'s event-contract positions, with Robinhood's own query parameters.
 
-    No pagination is known for this read: a ``next`` link is followed as the request path
-    follows one, and any other ``next`` raises rather than leave pages unread.
+    No pagination is known for this read: ``paginate`` follows a ``next`` link to ``https``
+    on ``robinhood.com`` or a subdomain, ends at a ``null`` or empty ``next``, and raises
+    for any other rather than leave pages unread.
 
     Raises:
         UnexpectedResponseError: ``account`` has no id, sending nothing; also as
@@ -117,8 +118,9 @@ def read_event_contract_orders(
 ) -> Routine[list[EventContractOrder]]:
     """Read every order of ``account``, complete or raising, in Robinhood's order.
 
-    No open-order filter is known, so there is no open-only flag, and no pagination is
-    known: paged as ``read_event_contract_positions`` is.
+    No open-order filter is known, so there is no open-only flag. No pagination is known
+    either: ``paginate`` follows a ``next`` link to ``https`` on ``robinhood.com`` or a
+    subdomain, ends at a ``null`` or empty ``next``, and raises for any other.
 
     Raises:
         UnexpectedResponseError: ``account`` has no id, sending nothing; also as
