@@ -124,9 +124,9 @@ def list_order_items(
 ) -> Routine[list[JSONValue]]:
     """Read every page of the stock orders list, each order as Robinhood sent it.
 
-    ``account_number`` and ``start_date`` are checked before the first request, so an empty
-    or blank value, from an unset variable say, can't go out as an empty filter: cancel-all reads its
-    orders here, and whether Robinhood takes an empty filter as no filter is unknown.
+    ``account_number`` and ``start_date`` are checked before the first request, so an empty or blank
+    value, from an unset variable say, can't go out as an empty filter: cancel-all reads its orders
+    here, and whether Robinhood takes an empty filter as no filter is unknown.
 
     Args:
         state: The client's state.

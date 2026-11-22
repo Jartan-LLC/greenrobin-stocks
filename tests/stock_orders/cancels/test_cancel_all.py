@@ -1,4 +1,6 @@
-"""Cancel-all: one read of the whole history, then one cancel per open order, each tried whatever the others' outcome."""
+"""Cancel-all: one read of the whole history, then one cancel per open order, each tried
+whatever the others' outcome.
+"""
 
 import asyncio
 from collections.abc import Callable

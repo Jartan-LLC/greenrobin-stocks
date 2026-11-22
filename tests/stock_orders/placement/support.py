@@ -196,7 +196,9 @@ def posted(http: HttpMock) -> dict[str, Any]:
 
 
 def expected_timestamp(clock: FakeClock) -> str:
-    """``bid_ask_timestamp`` for the run's fake clock: the local wall time, written as 3.4.16 does."""
+    """``bid_ask_timestamp`` for the run's fake clock: the local wall time, written as 3.4.16
+    does.
+    """
     moment = datetime.datetime.fromtimestamp(clock.now(), tz=datetime.UTC).astimezone()
     return moment.strftime("%Y-%m-%d %H:%M:%S.%f")
 

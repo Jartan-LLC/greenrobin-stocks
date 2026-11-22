@@ -1,4 +1,5 @@
-"""Every stock order method against a refusal, a server error, a retry-later, a timeout, an unreadable reply and a 401 on its POST.
+"""Every stock order method against a refusal, a server error, a retry-later, a timeout, an
+unreadable reply and a 401 on its POST.
 
 On both clients, each case answers the reads and fails the one POST; the method raises the
 request path's exception, sends that POST once and waits for no retry. Each runs inside the leak

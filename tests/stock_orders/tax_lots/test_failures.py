@@ -1,4 +1,5 @@
-"""A tax-lot sell against a refusal, a server error, a retry-later, a timeout, an unreadable reply and a 401.
+"""A tax-lot sell against a refusal, a server error, a retry-later, a timeout, an unreadable
+reply and a 401.
 
 On both clients and for each branch kind, each case answers the reads and fails the one POST;
 the method raises the request path's exception, sends that POST once and waits for no retry.

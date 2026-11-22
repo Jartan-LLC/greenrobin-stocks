@@ -133,9 +133,9 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
     failed request and a success reply that holds no order with an id both count as a failed
     cancel. Any other exception stops the run at once and propagates with a note saying the
     cancel it stopped may have been accepted and counting the orders cancelled, failed, not
-    attempted and not cancellable. Only an ``Exception`` is noted: a ``KeyboardInterrupt`` or a task cancellation
-    mostly arrives while a request is out, where the driver sees it and closes the routine, so
-    it carries no note.
+    attempted and not cancellable. Only an ``Exception`` is noted: a ``KeyboardInterrupt`` or a task
+    cancellation mostly arrives while a request is out, where the driver sees it and closes the
+    routine, so it carries no note.
 
     Args:
         state: The client's state.
