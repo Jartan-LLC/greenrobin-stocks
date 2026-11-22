@@ -20,6 +20,7 @@ from greenrobin_stocks import (
     IncompleteResponseError,
     RequestRefusedError,
     RequestTimeoutError,
+    RetryLaterError,
     UnexpectedResponseError,
 )
 from tests.conftest import HttpMock
@@ -131,6 +132,12 @@ def test_cancel_all_raises_a_failed_read_and_sends_no_cancel(
     [
         pytest.param({"status": 400, "json": REFUSAL}, RequestRefusedError, 400, id="refused"),
         pytest.param({"status": 500, "json": REFUSAL}, RequestRefusedError, 500, id="5xx"),
+        pytest.param(
+            {"status": 429, "json": REFUSAL, "headers": {"Retry-After": "2"}},
+            RetryLaterError,
+            429,
+            id="429",
+        ),
         pytest.param(
             {"body": httpx2.ReadTimeout("synthetic")}, RequestTimeoutError, None, id="timeout"
         ),
