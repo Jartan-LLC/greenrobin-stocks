@@ -72,8 +72,10 @@ class CurrencyPair(Model):
             exact ``Decimal``.
         min_order_quantity_increment: The step an order's quantity must be a multiple of,
             an exact ``Decimal``.
-        min_order_size: The smallest order quantity, an exact ``Decimal``.
-        max_order_size: The largest order quantity, an exact ``Decimal``.
+        min_order_size: The pair's minimum order size as Robinhood reports it, an exact
+            ``Decimal``.
+        max_order_size: The pair's maximum order size as Robinhood reports it, an exact
+            ``Decimal``.
         asset_currency: The currency traded, a ``CryptoCurrency``.
         quote_currency: The currency the pair is priced in, a ``CryptoCurrency``.
     """
@@ -186,7 +188,7 @@ class CryptoPosition(Model):
 
 
 class CryptoOrder(Model):
-    """One crypto order, as Robinhood answers the order placed.
+    """One crypto order, as Robinhood returns it when placed, read or cancelled.
 
     Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``;
     any other field of the answer is reachable through ``.raw``.

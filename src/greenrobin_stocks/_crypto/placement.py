@@ -98,7 +98,8 @@ def order_quantity(
 
     A by-dollar quantity is the amount at the reference price, rounded up to the quantity
     step: the limit price for a limit order, the ask as read for a market buy, and the
-    price sent for a market sell, the lower of the quote and the price sent in each case.
+    price sent for a market sell. For a market order, that is the lower of the quote and
+    the price sent.
 
     Args:
         checked: The checked order.

@@ -235,9 +235,9 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnknownCryptoPairError: No pair has the symbol as its asset code.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty once trimmed; nothing is sent.
-            ValueError: Also for an ``interval``, ``span`` or ``bounds`` outside its list,
-                or ``extended`` or ``trading`` bounds with another span; nothing is sent.
+            ValueError: ``symbol`` is empty once trimmed; nothing is sent. An ``interval``,
+                ``span`` or ``bounds`` outside its list, or ``extended`` or ``trading`` bounds
+                with another span, also raises it; nothing is sent.
             UnexpectedResponseError: The pair found has no id, or the answer has no
                 ``data_points`` list.
         """
@@ -1272,9 +1272,9 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnknownCryptoPairError: No pair has the symbol as its asset code.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty once trimmed; nothing is sent.
-            ValueError: Also for an ``interval``, ``span`` or ``bounds`` outside its list,
-                or ``extended`` or ``trading`` bounds with another span; nothing is sent.
+            ValueError: ``symbol`` is empty once trimmed; nothing is sent. An ``interval``,
+                ``span`` or ``bounds`` outside its list, or ``extended`` or ``trading`` bounds
+                with another span, also raises it; nothing is sent.
             UnexpectedResponseError: The pair found has no id, or the answer has no
                 ``data_points`` list.
         """
