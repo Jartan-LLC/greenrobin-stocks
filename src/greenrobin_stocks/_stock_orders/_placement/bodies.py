@@ -27,9 +27,9 @@ trailing buy              market     stop         computed        computed
 
 A market buy also sends ``preset_percent_limit`` ``"0.05"``. Every kind but the trailing
 stops sends ``ask_price``, ``bid_price``, ``bid_ask_timestamp`` and ``order_form_version``
-``4``; the trailing stops send ``trailing_peg`` instead. A tax-lot sell replaces
-``order_form_version`` with :data:`TAX_LOT_ORDER_FORM_VERSION` and adds its lot and fee
-fields to the market or limit sell body built here.
+``4``; the trailing stops send ``trailing_peg`` instead. A tax-lot sell has its market or limit
+sell body built here with ``order_form_version`` :data:`TAX_LOT_ORDER_FORM_VERSION`, then adds
+its lot and fee fields.
 """
 
 import datetime
@@ -50,6 +50,8 @@ from greenrobin_stocks._stock_orders._placement.increments import (
 )
 
 ORDER_FORM_VERSION: Final = 4
+# The version upstream robin_stocks' ``order_sell_tax_lot`` sends
+# (https://github.com/jmfernandes/robin_stocks/pull/1648); no live order has confirmed it yet.
 TAX_LOT_ORDER_FORM_VERSION: Final = 7
 MARKET_BUY_COLLAR: Final = "0.05"
 TIMESTAMP_FORMAT: Final = "%Y-%m-%d %H:%M:%S.%f"
@@ -96,12 +98,16 @@ def bid_ask_timestamp(now: float) -> str:
     return moment.strftime(TIMESTAMP_FORMAT)
 
 
-def build_body(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:
+def build_body(
+    spec: OrderSpec, reads: Reads, *, order_form_version: int = ORDER_FORM_VERSION
+) -> dict[str, JSONValue]:
     """Build the request body of one order.
 
     Args:
         spec: The checked order.
         reads: The account, instrument, quote and time read for it.
+        order_form_version: The ``order_form_version`` every kind but the trailing stops
+            sends.
 
     Returns:
         A new body for each call, which the caller may extend.
@@ -122,7 +128,7 @@ def build_body(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:
     if spec.kind == "trailing_stop":
         body.update(_trailing_fields(spec, reads))
     else:
-        body.update(_quoted_fields(spec, reads))
+        body.update(_quoted_fields(spec, reads, order_form_version))
     body.update(
         {
             "ref_id": new_ref_id(),
@@ -135,7 +141,7 @@ def build_body(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:
     return body
 
 
-def _quoted_fields(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:
+def _quoted_fields(spec: OrderSpec, reads: Reads, order_form_version: int) -> dict[str, JSONValue]:
     ask = select_price(reads.quote, price_type="ask_price")
     bid = select_price(reads.quote, price_type="bid_price")
     fields: dict[str, JSONValue] = {
@@ -143,7 +149,7 @@ def _quoted_fields(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:
         "bid_price": plain_decimal(shape_price(bid, "half_up")),
         "bid_ask_timestamp": bid_ask_timestamp(reads.now),
         "quantity": _quantity(spec, ask if spec.side == "buy" else bid),
-        "order_form_version": ORDER_FORM_VERSION,
+        "order_form_version": order_form_version,
     }
     fields.update(_kind_fields(spec, ask, reads.tick))
     return fields

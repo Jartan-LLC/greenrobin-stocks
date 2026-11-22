@@ -468,7 +468,7 @@ def test_the_total_takes_nothing_from_a_changed_default_context(monkeypatch: pyt
 # The lot fields
 
 
-def test_the_lot_fields_are_the_six_in_the_callers_order_quantities_as_written():
+def test_the_lot_fields_are_in_the_callers_order_quantities_as_written():
     checked = sale([lot("3.000", LOT_B), lot("2")], limit_price="0.3773")
 
     assert lot_fields(checked) == {
@@ -478,7 +478,6 @@ def test_the_lot_fields_are_the_six_in_the_callers_order_quantities_as_written()
             {"open_lot_id": LOT_A, "quantity": "2"},
         ],
         "position_effect": "close",
-        "order_form_version": 7,
         "estimated_fees": [],
         "estimated_total_fee": "0.00",
     }

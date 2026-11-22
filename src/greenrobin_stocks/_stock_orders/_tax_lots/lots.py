@@ -40,7 +40,6 @@ from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._request.values import JSONValue
 from greenrobin_stocks._stock_orders._placement import (
     SESSIONS,
-    TAX_LOT_ORDER_FORM_VERSION,
     TIMES_IN_FORCE,
     OrderKind,
     OrderSpec,
@@ -252,8 +251,9 @@ def lot_fields(sale: TaxLotSale) -> dict[str, JSONValue]:
     Returns:
         A new dict for each call: the custom lot selection, each lot's trimmed id and its
         quantity as the caller wrote it, in the caller's order, the closing position effect,
-        and the order form version and fee fields that robin_stocks pull request 1648's
-        ``order_sell_tax_lot`` sends.
+        and the fee fields upstream robin_stocks' ``order_sell_tax_lot`` sends
+        (https://github.com/jmfernandes/robin_stocks/pull/1648). No live order has confirmed
+        them yet.
     """
     return {
         "tax_lot_selection_type": "custom",
@@ -262,7 +262,6 @@ def lot_fields(sale: TaxLotSale) -> dict[str, JSONValue]:
             for lot_id, quantity in sale.lots
         ],
         "position_effect": "close",
-        "order_form_version": TAX_LOT_ORDER_FORM_VERSION,
         "estimated_fees": [],
         "estimated_total_fee": "0.00",
     }

@@ -23,7 +23,11 @@ from greenrobin_stocks._models.errors import UnreadableFieldError
 from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.entries import exchange
 from greenrobin_stocks._stock_orders._history import ORDERS_URL, StockOrder, order_of_reply
-from greenrobin_stocks._stock_orders._placement.bodies import Reads, build_body
+from greenrobin_stocks._stock_orders._placement.bodies import (
+    ORDER_FORM_VERSION,
+    Reads,
+    build_body,
+)
 from greenrobin_stocks._stock_orders._placement.checks import (
     OrderSpec,
     caller_prices,
@@ -39,7 +43,11 @@ _PLACED_OUTCOME = (
 
 
 def prepare_order(
-    state: ClientState, spec: OrderSpec, account_number: str | None
+    state: ClientState,
+    spec: OrderSpec,
+    account_number: str | None,
+    *,
+    order_form_version: int = ORDER_FORM_VERSION,
 ) -> Routine[dict[str, JSONValue]]:
     """Read what an order needs and build its body, sending no order.
 
@@ -47,6 +55,8 @@ def prepare_order(
         state: The client's state.
         spec: The checked order.
         account_number: The account to act on, or ``None`` for the marked default.
+        order_form_version: The ``order_form_version`` the body sends, unless the order is
+            a trailing stop.
 
     Returns:
         A new body for each call, which the caller may extend before sending it.
@@ -82,7 +92,7 @@ def prepare_order(
         quote=quote,
         now=state.clock.now(),
     )
-    return build_body(spec, reads)
+    return build_body(spec, reads, order_form_version=order_form_version)
 
 
 def send_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[StockOrder]:
