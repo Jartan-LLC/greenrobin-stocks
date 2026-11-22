@@ -15,6 +15,7 @@ from greenrobin_stocks import (
     IncompleteResponseError,
     OptionInstrument,
     OptionOrder,
+    UnexpectedResponseError,
     UnreadableFieldError,
 )
 from greenrobin_stocks._core import ClientState, Routine
@@ -148,21 +149,27 @@ def test_the_send_step_posts_once_and_returns_the_order(
 
 
 @pytest.mark.parametrize(
-    "reply",
+    ("reply", "status", "body"),
     [
-        pytest.param({"status": 204, "body": b""}, id="empty-2xx"),
-        pytest.param({"json": []}, id="non-object"),
-        pytest.param({"json": "placed"}, id="string"),
+        pytest.param({"status": 204, "body": b""}, 204, None, id="empty-2xx"),
+        pytest.param({"json": []}, 200, [], id="non-object"),
+        pytest.param({"json": "placed"}, 200, "placed", id="string"),
     ],
 )
-def test_an_answer_that_isnt_an_order_object_raises_after_one_post(
-    client: Client, http: HttpMock, reply: dict[str, Any]
+def test_an_answer_that_isnt_an_order_object_raises_unexpected_after_one_post(
+    client: Client, http: HttpMock, reply: dict[str, Any], status: int, body: object
 ):
     answer_post(http, **reply)
 
-    with pytest.raises(UnreadableFieldError):
+    with pytest.raises(UnexpectedResponseError) as raised:
         client._run(send_option_order(client._state, {**BODY}, account_number=None))
 
+    error = raised.value
+    assert (error.method, error.status, error.body) == ("POST", status, body)
+    assert str(error).endswith(
+        "the order may have been placed, but its reply can't be read: OptionOrder: expected a JSON object"
+    )
+    assert type(error.__cause__) is UnreadableFieldError
     assert requests(http) == [order_post(BODY)]
 
 

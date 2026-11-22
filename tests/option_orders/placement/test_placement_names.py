@@ -1,8 +1,8 @@
 """The sub-package's package-private names and the structure rules its modules keep.
 
 The stage names are what ``_spreads`` imports from ``greenrobin_stocks._option_orders._placement``.
-The source rules are read from every module of ``_placement/`` with ``ast``: no ``except``,
-no logging, no import outside the allowed providers, effects only in
+The source rules are read from every module of ``_placement/`` with ``ast``: no ``except``
+but the send step's, which raises again, no logging, no import outside the allowed providers, effects only in
 ``pipeline``, no size-rule ``noqa`` beyond ``PLR0913`` with its reason, and no module-level
 name from the 3.4.16 inventory.
 """
@@ -53,6 +53,7 @@ ALLOWED_PROVIDERS = (
     "greenrobin_stocks._core",
     "greenrobin_stocks._request",
     "greenrobin_stocks._models.numeric_input",
+    "greenrobin_stocks._models.errors",
     "greenrobin_stocks._options",
     "greenrobin_stocks._accounts",
     "greenrobin_stocks._market_data",
@@ -116,11 +117,27 @@ def test_the_sub_package_exports_nothing_and_adds_no_client_section():
 # Source rules
 
 
+def catching_functions(path: Path) -> list[str]:
+    """The name of each top-level function holding a ``try``, once per ``try``."""
+    return [
+        function.name
+        for function in tree(path).body
+        if isinstance(function, ast.FunctionDef)
+        for node in ast.walk(function)
+        if isinstance(node, ast.Try | ast.TryStar)
+    ]
+
+
 @pytest.mark.parametrize("path", MODULES, ids=lambda path: path.name)
 def test_no_module_catches_an_exception_or_logs(path: Path):
-    nodes = list(ast.walk(tree(path)))
+    tries = [node for node in ast.walk(tree(path)) if isinstance(node, ast.Try | ast.TryStar)]
+    # The send step raises an unreadable reply again as a request failure.
+    allowed = ["send_option_order"] if path.name == "pipeline.py" else []
 
-    assert not [node for node in nodes if isinstance(node, ast.Try | ast.TryStar)]
+    assert catching_functions(path) == allowed
+    assert len(tries) == len(allowed)
+    for handler in (handler for node in tries for handler in node.handlers):
+        assert isinstance(handler.body[-1], ast.Raise)
     assert "logging" not in set(imported(path))
 
 

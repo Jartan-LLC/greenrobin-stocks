@@ -105,10 +105,11 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -212,10 +213,11 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -322,10 +324,11 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -433,10 +436,11 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -535,10 +539,11 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -635,10 +640,11 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -728,10 +734,11 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -822,10 +829,11 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -919,10 +927,11 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -1017,10 +1026,11 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -1105,10 +1115,11 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -1191,10 +1202,11 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_single_leg(
@@ -1301,10 +1313,11 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1408,10 +1421,11 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1518,10 +1532,11 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1629,10 +1644,11 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1731,10 +1747,11 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1831,10 +1848,11 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -1924,10 +1942,11 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -2018,10 +2037,11 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -2115,10 +2135,11 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -2213,10 +2234,11 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -2301,10 +2323,11 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_single_leg(
@@ -2387,10 +2410,11 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
-                a timeout, ``ConnectionFailedError`` a failed connection. The POST is never sent
-                again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order object, or a field
-                can't read its value.
+                a timeout, ``ConnectionFailedError`` a failed connection. A reply to the POST that
+                is empty or can't be read as an order raises ``UnexpectedResponseError``, with the
+                reply as ``body``. The POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_single_leg(

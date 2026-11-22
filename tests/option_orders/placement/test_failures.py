@@ -1,4 +1,4 @@
-"""Every method against a refused, failed, timed-out or unreadable order POST, on both clients.
+"""Every method against a refused, failed or timed-out order POST, or an unreadable reply.
 
 Each case serves the lookup and the listing, the default listed last, and fails the one POST:
 the method raises the request path's exception after exactly that POST and waits for no retry.
@@ -20,6 +20,7 @@ from greenrobin_stocks import (
     RequestFailedError,
     RequestRefusedError,
     RequestTimeoutError,
+    UnexpectedResponseError,
     UnreadableFieldError,
 )
 from tests.client.test_core_imports import within
@@ -42,6 +43,7 @@ from tests.option_orders.placement.support import (
     answer_post,
     call,
     lookup_requests,
+    order_answer,
     order_post,
     place,
     requests,
@@ -132,27 +134,43 @@ def test_a_post_that_times_out_or_cant_connect_raises_after_one_post(  # noqa: P
     assert harness_run.clock.waits == []
 
 
-# An answer that isn't an order object
+# A reply that can't be read as an order is a request failure: the order may have been
+# placed, and a caller reads the open orders after a RequestFailedError
+
+UNREADABLE_FIELD = {**order_answer(), "price": "synthetic"}
+NOT_AN_OBJECT = "OptionOrder: expected a JSON object"
 
 
 @pytest.mark.parametrize("name", METHODS)
 @pytest.mark.parametrize(
-    "reply",
+    ("reply", "body", "field"),
     [
-        pytest.param({"body": b"", "status": 201}, id="empty"),
-        pytest.param({"json": ["not", "an", "order"]}, id="list"),
-        pytest.param({"json": "an order"}, id="string"),
+        pytest.param({"body": b""}, None, NOT_AN_OBJECT, id="empty"),
+        pytest.param({"json": []}, [], NOT_AN_OBJECT, id="list"),
+        pytest.param({"json": "an order"}, "an order", NOT_AN_OBJECT, id="string"),
+        pytest.param(
+            {"json": UNREADABLE_FIELD},
+            UNREADABLE_FIELD,
+            "OptionOrder.price: expected a decimal number",
+            id="unreadable-field",
+        ),
     ],
 )
-def test_an_answer_that_isnt_an_order_object_raises_unreadable_after_one_post(
-    client: Client, http: HttpMock, name: str, reply: dict[str, Any]
+def test_a_reply_that_cant_be_read_as_an_order_raises_unexpected_after_one_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client, http: HttpMock, name: str, reply: dict[str, Any], body: object, field: str
 ):
     answer_reads(http, name)
-    answer_post(http, **reply)
+    answer_post(http, status=201, **reply)
 
-    with pytest.raises(UnreadableFieldError):
+    with pytest.raises(UnexpectedResponseError) as raised:
         call(client, name)
 
+    error = raised.value
+    assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, body)
+    assert str(error).endswith(
+        f"the order may have been placed, but its reply can't be read: {field}"
+    )
+    assert type(error.__cause__) is UnreadableFieldError
     one_post(http, name)
 
 

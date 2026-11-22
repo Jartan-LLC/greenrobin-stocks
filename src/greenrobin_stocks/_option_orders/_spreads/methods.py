@@ -93,8 +93,11 @@ class SyncMethods(SyncCore):
                 order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
-                ``ConnectionFailedError``, says how. The order POST is never sent again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order.
+                ``ConnectionFailedError``, says how. A reply to the POST that is empty or can't be
+                read as an order raises ``UnexpectedResponseError``, with the reply as ``body``.
+                The order POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_spread(
@@ -187,8 +190,11 @@ class SyncMethods(SyncCore):
                 order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
-                ``ConnectionFailedError``, says how. The order POST is never sent again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order.
+                ``ConnectionFailedError``, says how. A reply to the POST that is empty or can't be
+                read as an order raises ``UnexpectedResponseError``, with the reply as ``body``.
+                The order POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_spread(
@@ -281,8 +287,11 @@ class SyncMethods(SyncCore):
                 order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
-                ``ConnectionFailedError``, says how. The order POST is never sent again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order.
+                ``ConnectionFailedError``, says how. A reply to the POST that is empty or can't be
+                read as an order raises ``UnexpectedResponseError``, with the reply as ``body``.
+                The order POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return self._run(
             place_spread(
@@ -379,8 +388,11 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
-                ``ConnectionFailedError``, says how. The order POST is never sent again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order.
+                ``ConnectionFailedError``, says how. A reply to the POST that is empty or can't be
+                read as an order raises ``UnexpectedResponseError``, with the reply as ``body``.
+                The order POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_spread(
@@ -473,8 +485,11 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
-                ``ConnectionFailedError``, says how. The order POST is never sent again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order.
+                ``ConnectionFailedError``, says how. A reply to the POST that is empty or can't be
+                read as an order raises ``UnexpectedResponseError``, with the reply as ``body``.
+                The order POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_spread(
@@ -567,8 +582,11 @@ class AsyncMethods(AsyncCore):
                 order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
-                ``ConnectionFailedError``, says how. The order POST is never sent again.
-            UnreadableFieldError: Robinhood's answer is empty or isn't an order.
+                ``ConnectionFailedError``, says how. A reply to the POST that is empty or can't be
+                read as an order raises ``UnexpectedResponseError``, with the reply as ``body``.
+                The order POST is never sent again.
+            UnreadableFieldError: A read before the order's POST answered with a value a field
+                can't read; no order is sent.
         """
         return await self._run(
             place_spread(

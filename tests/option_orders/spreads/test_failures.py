@@ -16,6 +16,7 @@ from greenrobin_stocks import (
     ConnectionFailedError,
     RequestRefusedError,
     RequestTimeoutError,
+    UnexpectedResponseError,
     UnreadableFieldError,
 )
 from tests.conftest import HttpMock, posts
@@ -23,6 +24,7 @@ from tests.option_orders.spreads.support import (
     ACCOUNT_URLS,
     FOREIGN_ID,
     NUMBERS,
+    ORDERS_URL,
     SECOND,
     answer_account,
     answer_by_id,
@@ -33,6 +35,7 @@ from tests.option_orders.spreads.support import (
     contract_leg,
     contract_legs,
     id_leg,
+    order_answer,
 )
 from tests.request.leak_check import leak_check
 
@@ -89,19 +92,57 @@ def test_a_server_error_timeout_or_transport_error_raises_after_one_post(
     assert len(posts(http)) == 1
 
 
+UNREADABLE_FIELD = {**order_answer(), "price": "synthetic"}
+
+
 @pytest.mark.parametrize(
-    "reply", [{"status": 204, "body": b""}, {"json": []}], ids=["empty-2xx", "not-an-object"]
+    ("reply", "status", "body", "field"),
+    [
+        pytest.param(
+            {"status": 204, "body": b""},
+            204,
+            None,
+            "OptionOrder: expected a JSON object",
+            id="empty-2xx",
+        ),
+        pytest.param(
+            {"status": 201, "json": []},
+            201,
+            [],
+            "OptionOrder: expected a JSON object",
+            id="not-an-object",
+        ),
+        pytest.param(
+            {"status": 201, "json": UNREADABLE_FIELD},
+            201,
+            UNREADABLE_FIELD,
+            "OptionOrder.price: expected a decimal number",
+            id="unreadable-field",
+        ),
+    ],
 )
 @pytest.mark.parametrize("name", NAMES)
-def test_an_answer_that_is_not_an_order_is_unreadable_after_one_post(
-    client: Client, http: HttpMock, name: str, reply: dict[str, Any]
+def test_a_reply_that_cant_be_read_as_an_order_raises_unexpected_after_one_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    name: str,
+    reply: dict[str, Any],
+    status: int,
+    body: object,
+    field: str,
 ):
     answer_all_but_the_post(http)
     answer_post(http, **reply)
 
-    with pytest.raises(UnreadableFieldError):
+    with pytest.raises(UnexpectedResponseError) as raised:
         place(client, name)
 
+    error = raised.value
+    assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, status, body)
+    assert str(error).endswith(
+        f"the order may have been placed, but its reply can't be read: {field}"
+    )
+    assert type(error.__cause__) is UnreadableFieldError
     assert len(posts(http)) == 1
 
 

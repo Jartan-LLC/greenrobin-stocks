@@ -3,8 +3,8 @@
 A spread sends, in this order, each leg's lookup requests in leg order, for an index
 spread with a leg by id one ``indexes/`` read, the account read and one POST, and nothing
 else. The account, the body and the send step are placement's.
-No exception is caught: any raised after the POST may follow an order Robinhood accepted,
-so a caller reads the open orders before trying again.
+No exception is caught here: any raised after the POST, an unreadable reply included, may
+follow an order Robinhood accepted, so a caller reads the open orders before trying again.
 """
 
 from greenrobin_stocks._accounts import resolve_account
@@ -42,8 +42,9 @@ def place_spread(state: ClientState, spec: SpreadSpec) -> Routine[OptionOrder]:
             follow.
         IncompleteResponseError: A found option or the account has no ``id`` or ``url``.
         DefaultAccountError: Without an account number, no single default is marked.
-        UnreadableFieldError: The answer is empty or isn't an order object.
-        RequestFailedError: A request failed.
+        UnreadableFieldError: A read before the POST can't be read; no order is sent.
+        RequestFailedError: A request failed, or the reply to the POST is empty or can't be
+            read as an order (``UnexpectedResponseError``).
     """
     options = yield from resolve_spread_legs(state, spec.legs)
     check_distinct_options(spec.legs, options)
