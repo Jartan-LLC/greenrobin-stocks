@@ -92,12 +92,12 @@ class AsyncMethods(AsyncCore):
         only while the loop waits for the next update. Every end but a stop raises as on
         ``Client``: ``QuoteStreamEndedError`` when the stream ends,
         ``QuoteStreamTimeoutError`` when no message of any kind arrives for 150 seconds,
-        ``UnreadableFieldError`` for an update whose field can't be read. Stop the stream with ``aclose()``, from any task, or by
-        leaving the ``async with`` block that holds it; cancelling the task awaiting the
-        next update closes the connection, and the cancellation propagates. An ``async
-        for`` loop left early doesn't close the stream: await ``aclose()``, or use
-        ``async with``. The library never reconnects or resubscribes: after a stream ends,
-        subscribe again.
+        ``UnreadableFieldError`` for an update whose field can't be read. Stop the stream
+        with ``aclose()``, from any task, or by leaving the ``async with`` block that holds
+        it; cancelling the task awaiting the next update closes the connection, and the
+        cancellation propagates. An ``async for`` loop left early doesn't close the stream:
+        await ``aclose()``, or use ``async with``. The library never reconnects or
+        resubscribes: after a stream ends, subscribe again.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
