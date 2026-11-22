@@ -19,6 +19,7 @@ from greenrobin_stocks import (
     ConnectionFailedError,
     RequestRefusedError,
     RequestTimeoutError,
+    RetryLaterError,
     UnexpectedResponseError,
 )
 from greenrobin_stocks._banking._transfers.routines import TRANSFER_OUTCOME
@@ -129,12 +130,12 @@ POST_FAILURES = [
     (
         "503",
         {"status": 503, "json": {"detail": "synthetic"}, "headers": {"Retry-After": "1"}},
-        RequestRefusedError,
+        RetryLaterError,
     ),
     (
         "429",
         {"status": 429, "json": {"detail": "synthetic"}, "headers": {"Retry-After": "1"}},
-        RequestRefusedError,
+        RetryLaterError,
     ),
     ("dropped", {"body": httpx2.RemoteProtocolError("synthetic")}, ConnectionFailedError),
     ("text-201", {"status": 201, "body": "not json"}, UnexpectedResponseError),
@@ -169,6 +170,7 @@ def test_a_failed_post_raises_after_the_listing_and_one_post(  # noqa: PLR0913, 
     with pytest.raises(error) as raised:
         send(client, name)
 
+    assert type(raised.value) is error
     if isinstance(raised.value, RequestRefusedError):
         assert raised.value.status == reply["status"]
         assert raised.value.body == reply["json"]

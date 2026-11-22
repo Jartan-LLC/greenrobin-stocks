@@ -78,8 +78,12 @@ def test_a_refused_transfer_raises_with_status_and_body(
 
 
 @pytest.mark.parametrize(
-    ("status", "headers"),
-    [(500, {}), (503, {"Retry-After": "1"}), (429, {"Retry-After": "1"})],
+    ("status", "headers", "kind"),
+    [
+        (500, {}, RequestRefusedError),
+        (503, {"Retry-After": "1"}, RetryLaterError),
+        (429, {"Retry-After": "1"}, RetryLaterError),
+    ],
     ids=["500", "503", "429"],
 )
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
@@ -91,13 +95,15 @@ def test_a_server_error_or_rate_limit_raises_after_one_post_without_waiting(  # 
     name: str,
     status: int,
     headers: dict[str, str],
+    kind: type[RequestRefusedError],
 ):
     watch_logs(caplog)
     http.post(TRANSFERS_URL, status=status, json={"detail": "synthetic"}, headers=headers)
 
-    with pytest.raises(RequestRefusedError) as raised:
+    with pytest.raises(kind) as raised:
         transfer(client, name, RELATIONSHIP_URL, "100")
 
+    assert type(raised.value) is kind
     assert raised.value.status == status
     assert harness_run.clock.waits == []
     assert_one_post(http)
