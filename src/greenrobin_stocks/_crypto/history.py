@@ -118,18 +118,21 @@ def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
     cancel, as is a 2xx answer that isn't JSON.
 
     Returns:
-        The open orders, as read before cancelling, when every cancel succeeded.
+        The open orders read before cancelling, each once, as first read, when every
+        cancel succeeded.
 
     Raises:
         CancelAllError: At least one cancel raised a ``RequestFailedError``; it is raised
             after the last cancel, chained to the first failure.
     """
     orders = yield from read_open_orders(state)
-    ids = list(dict.fromkeys(open_order_id(order) for order in orders))
+    unique: dict[str, CryptoOrder] = {}
+    for order in orders:
+        unique.setdefault(open_order_id(order), order)
     cancelled: list[str] = []
     failed: list[str] = []
     first_failure: RequestFailedError | None = None
-    for order_id in ids:
+    for order_id in unique:
         try:
             yield from send_cancel(state, order_id)
         except RequestFailedError as error:
@@ -142,4 +145,4 @@ def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
         raise CancelAllError(
             cancelled_ids=cancelled, failed_ids=failed, first_failure=first_failure
         )
-    return orders
+    return list(unique.values())

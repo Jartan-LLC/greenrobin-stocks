@@ -480,7 +480,7 @@ def test_cancel_all_counts_an_unreadable_cancel_answer_as_failed(
     ]
 
 
-# An order read twice, as when it moves across a page boundary, is cancelled once
+# An order read twice, as when it moves across a page boundary, is cancelled and returned once
 
 
 def test_cancel_all_cancels_an_order_read_twice_once(client: Client, http: HttpMock):
@@ -507,6 +507,21 @@ def test_cancel_all_cancels_an_order_read_twice_once(client: Client, http: HttpM
         order_cancel_url(ORDER_ID_B),
         order_cancel_url(ORDER_ID_C),
     ]
+
+
+def test_cancel_all_returns_an_order_read_twice_once(client: Client, http: HttpMock):
+    read = [open_order(ORDER_ID_A), open_order(ORDER_ID_B), open_order(ORDER_ID_A, state="queued")]
+    register_pages(http, ORDERS_URL, read, per_page=2, query={})
+    http.post(order_cancel_url(ORDER_ID_A), json={})
+    http.post(order_cancel_url(ORDER_ID_B), json={})
+
+    cancelled = client.cancel_all_crypto_orders()
+
+    assert [(order.id, order.state) for order in cancelled] == [
+        (ORDER_ID_A, "confirmed"),
+        (ORDER_ID_B, "confirmed"),
+    ]
+    assert posts(http) == [order_cancel_url(ORDER_ID_A), order_cancel_url(ORDER_ID_B)]
 
 
 # A 401 to a cancel gets one resend once the session is renewed, as the one-order cancel's

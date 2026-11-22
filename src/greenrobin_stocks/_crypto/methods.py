@@ -1080,8 +1080,8 @@ class SyncMethods(SyncCore):
         ``get_all_open_crypto_orders`` to see what is left.
 
         Returns:
-            The open orders, as read before cancelling, when every cancel succeeded; ``[]``
-            when none is open, and then no cancel is sent.
+            The open orders read before cancelling, each once, as first read, when every
+            cancel succeeded; ``[]`` when none is open, and then no cancel is sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -2141,8 +2141,8 @@ class AsyncMethods(AsyncCore):
         ``get_all_open_crypto_orders`` to see what is left.
 
         Returns:
-            The open orders, as read before cancelling, when every cancel succeeded; ``[]``
-            when none is open, and then no cancel is sent.
+            The open orders read before cancelling, each once, as first read, when every
+            cancel succeeded; ``[]`` when none is open, and then no cancel is sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
