@@ -146,8 +146,13 @@ class SyncMethods(SyncCore):
         order read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
         failed, such as an order that filled between the read and its cancel. A cancel whose
         success reply can't be read as an order, or is a non-empty object with no order id,
-        fails too, as ``UnexpectedResponseError``: Robinhood may have accepted it. The orders
-        cancelled stay cancelled.
+        fails too, as ``UnexpectedResponseError``: Robinhood may have accepted it. Only a
+        ``RequestFailedError`` counts as a failed cancel: any other exception, such as a failed
+        session renewal before a cancel, stops the run at once and sends none of the rest. A
+        note on it says the cancel it stopped may have been accepted and counts the orders
+        cancelled, failed and not attempted, naming no id; a ``KeyboardInterrupt`` or a task
+        cancellation carries no such note. The orders cancelled stay cancelled; re-read the open
+        orders (``get_all_open_option_orders``) to see what is left.
 
         Args:
             account_number: Only this account's open orders; ``""`` is refused.
@@ -306,8 +311,13 @@ class AsyncMethods(AsyncCore):
         order read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
         failed, such as an order that filled between the read and its cancel. A cancel whose
         success reply can't be read as an order, or is a non-empty object with no order id,
-        fails too, as ``UnexpectedResponseError``: Robinhood may have accepted it. The orders
-        cancelled stay cancelled.
+        fails too, as ``UnexpectedResponseError``: Robinhood may have accepted it. Only a
+        ``RequestFailedError`` counts as a failed cancel: any other exception, such as a failed
+        session renewal before a cancel, stops the run at once and sends none of the rest. A
+        note on it says the cancel it stopped may have been accepted and counts the orders
+        cancelled, failed and not attempted, naming no id; a ``KeyboardInterrupt`` or a task
+        cancellation carries no such note. The orders cancelled stay cancelled; re-read the open
+        orders (``get_all_open_option_orders``) to see what is left.
 
         Args:
             account_number: Only this account's open orders; ``""`` is refused.

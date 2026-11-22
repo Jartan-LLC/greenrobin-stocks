@@ -311,6 +311,58 @@ def test_the_first_of_several_failed_cancels_is_the_cause(client: Client, http: 
     assert requests(http) == [WHOLE_READ, *(cancel_request(order_id) for order_id in ids)]
 
 
+class UnmappedError(Exception):
+    """An exception the request path doesn't turn into a ``RequestFailedError``."""
+
+
+STOPPED_NOTE = (
+    "Cancel-all stopped during a cancel, which may have been accepted."
+    " Cancelled: {}. Failed: {}. Not attempted: {}."
+    " Read the open orders (get_all_open_option_orders) to see which still stand."
+)
+
+
+def test_an_error_that_isnt_a_request_failure_stops_the_run_at_once(client: Client, http: HttpMock):
+    orders = [open_order(0), open_order(2), open_order(4)]
+    ids = [order["id"] for order in orders]
+    register_open_orders(http, *orders)
+    http.post(f"{OPTION_ORDERS_URL}{ids[0]}/cancel/", json={})
+    http.post(f"{OPTION_ORDERS_URL}{ids[1]}/cancel/", body=UnmappedError("synthetic"))
+    http.post(f"{OPTION_ORDERS_URL}{ids[2]}/cancel/", json={})
+
+    with pytest.raises(UnmappedError):
+        client.cancel_all_option_orders()
+
+    assert requests(http) == [WHOLE_READ, cancel_request(ids[0]), cancel_request(ids[1])]
+
+
+def test_an_error_that_stops_the_run_notes_how_many_orders_had_each_outcome(
+    client: Client, http: HttpMock
+):
+    orders = [open_order(n) for n in (0, 2, 4, 5, 6)]
+    cancelled, failed, stopped, _, _ = (order["id"] for order in orders)
+    register_open_orders(http, *orders)
+    http.post(f"{OPTION_ORDERS_URL}{cancelled}/cancel/", json={})
+    http.post(f"{OPTION_ORDERS_URL}{failed}/cancel/", status=400, json=REFUSAL)
+    http.post(f"{OPTION_ORDERS_URL}{stopped}/cancel/", body=UnmappedError("synthetic"))
+
+    with pytest.raises(UnmappedError) as raised:
+        client.cancel_all_option_orders()
+
+    assert raised.value.__notes__ == [STOPPED_NOTE.format(1, 1, 2)]
+
+
+def test_an_error_on_the_first_cancel_notes_none_cancelled(client: Client, http: HttpMock):
+    first, second = open_order(0), open_order(2)
+    register_open_orders(http, first, second)
+    http.post(f"{OPTION_ORDERS_URL}{first['id']}/cancel/", body=UnmappedError("synthetic"))
+
+    with pytest.raises(UnmappedError) as raised:
+        client.cancel_all_option_orders()
+
+    assert raised.value.__notes__ == [STOPPED_NOTE.format(0, 0, 1)]
+
+
 def test_a_cancel_answered_with_its_order_counts_as_cancelled(client: Client, http: HttpMock):
     orders = [open_order(0), open_order(2)]
     register_open_orders(http, *orders)

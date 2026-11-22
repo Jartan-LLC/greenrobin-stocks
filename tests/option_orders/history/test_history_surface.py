@@ -248,6 +248,8 @@ def test_the_cancel_docstrings_state_what_they_return_and_where_they_stop():
     assert "A failed cancel doesn't stop the rest" in every
     assert "an order that filled between the read and its cancel" in every
     assert "The orders cancelled stay cancelled" in every
+    assert "Only a ``RequestFailedError`` counts as a failed cancel" in every
+    assert "counts the orders cancelled, failed and not attempted, naming no id" in every
     for raised in ("IncompleteResponseError", "CancelAllError"):
         assert f"{raised}:" in every
 

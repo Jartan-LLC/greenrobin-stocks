@@ -5,8 +5,9 @@ requested: every cancel is a POST to ``OPTION_ORDERS_URL`` plus the order's chec
 Both cancels send through :func:`send_cancel`, which reads a success reply with the
 vocabulary's ``order_of_reply``: one that holds no order with an id raises
 ``UnexpectedResponseError``, since the cancel may have been accepted. Only cancel-all catches
-a failed cancel, so that it can try the rest. Cancel-all reads the whole history, while the
-open-order read keeps to the window.
+an exception: a failed cancel's, so it can try the rest, and any other a cancel raises, to
+note how far the run got before raising it again. Cancel-all reads the whole history, while
+the open-order read keeps to the window.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
@@ -90,7 +91,11 @@ def cancel_open_option_orders(
     order must have an id before the first POST is sent; the model has already checked that
     each id present is a UUID. Each cancel is sent with :func:`send_cancel`, so a failed
     request and a success reply that holds no order with an id both count as a failed
-    cancel.
+    cancel. Any other exception stops the run at once and propagates with a note saying the
+    cancel it stopped may have been accepted and counting the orders cancelled, failed and not
+    attempted. Only an ``Exception`` is noted: a ``KeyboardInterrupt`` or a task
+    cancellation mostly arrives while a request is out, where the driver sees it and closes
+    the routine, so it carries no note.
 
     Args:
         state: The client's state.
@@ -115,13 +120,16 @@ def cancel_open_option_orders(
     cancelled: list[str] = []
     failed: list[str] = []
     first_failure: RequestFailedError | None = None
-    for order_id in ids:
+    for position, order_id in enumerate(ids):
         try:
             yield from send_cancel(state, order_id)
         except RequestFailedError as error:
             failed.append(order_id)
             if first_failure is None:
                 first_failure = error
+        except Exception as error:
+            error.add_note(_stopped_note(len(cancelled), len(failed), len(ids) - position - 1))
+            raise
         else:
             cancelled.append(order_id)
     if first_failure is not None:
@@ -129,6 +137,19 @@ def cancel_open_option_orders(
             cancelled_ids=cancelled, failed_ids=failed, first_failure=first_failure
         )
     return open_orders
+
+
+def _stopped_note(cancelled: int, failed: int, untried: int) -> str:
+    """Count, for an error that stopped cancel-all during a cancel, the orders of each outcome.
+
+    The note names no order id: it is printed with the traceback, and exception messages keep
+    order ids out, as ``CancelAllError``'s does.
+    """
+    return (
+        "Cancel-all stopped during a cancel, which may have been accepted."
+        f" Cancelled: {cancelled}. Failed: {failed}. Not attempted: {untried}."
+        " Read the open orders (get_all_open_option_orders) to see which still stand."
+    )
 
 
 def _cancel_url(order_id: str) -> str:
