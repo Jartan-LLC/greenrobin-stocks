@@ -251,8 +251,8 @@ def trailing_buy_limit(stop: Decimal, *, tick: Decimal | None) -> Decimal:
 
 
 def _check_tick(tick: Decimal) -> None:
-    # Ceiling: Robinhood has sent no zero or negative tick (every committed one is null);
-    # one would fail every price rather than let an order through unchecked.
+    # Ceiling: Robinhood has sent no zero or negative tick; one would fail every price rather
+    # than let an order through unchecked.
     if not tick.is_finite() or not tick > 0:
         msg = f"tick must be greater than zero, not {tick}"
         raise ValueError(msg)
