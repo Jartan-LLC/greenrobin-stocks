@@ -213,6 +213,8 @@ def test_cancel_all_does_not_read_a_cancels_answer(client: Client, http: HttpMoc
     [
         pytest.param({"id": "a/b"}, id="slash"),
         pytest.param({"id": ".."}, id="dot-dot"),
+        pytest.param({"id": "a\nb"}, id="newline"),
+        pytest.param({"id": "a\\b"}, id="backslash"),
     ],
 )
 def test_cancel_all_refuses_an_unusable_id_before_any_cancel(

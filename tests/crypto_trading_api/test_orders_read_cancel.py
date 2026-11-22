@@ -206,14 +206,14 @@ def cancel(client: Client, order_id: object) -> object:
 
 
 CALLS = [read, cancel]
-USABLE = "order_id must be a non-empty id without '/', '?' or '#', and not '.' or '..'"
-
-
 REFUSALS = [
     pytest.param((5, TypeError, "order_id must be a str, not int"), id="int"),
     pytest.param((None, TypeError, "order_id must be a str, not NoneType"), id="none"),
     *[
-        pytest.param((order_id, ValueError, USABLE), id=label)
+        pytest.param(
+            (order_id, ValueError, f"order_id must be a Robinhood order id, not {order_id!r}"),
+            id=label,
+        )
         for label, order_id in (
             ("empty", ""),
             ("slash", "a/b"),
@@ -221,6 +221,16 @@ REFUSALS = [
             ("fragment", "a#b"),
             ("dot", "."),
             ("dot-dot", ".."),
+            ("inner-dot", "a.b"),
+            ("backslash", "a\\b"),
+            ("percent", "a%2fb"),
+            ("space", "a b"),
+            ("tab", "a\tb"),
+            ("newline", "a\nb"),
+            ("trailing-newline", "a\n"),
+            ("nul", "a\x00b"),
+            ("non-ascii-letter", "\u00e9"),
+            ("non-ascii-digit", "\u0661"),
         )
     ],
 ]
@@ -240,3 +250,13 @@ def test_an_order_id_refused_sends_nothing(
         call(keyed(client), order_id)
 
     assert http.calls == []
+
+
+def test_an_order_id_of_ascii_letters_digits_and_dashes_is_sent_as_given(
+    client: Client, http: HttpMock
+):
+    http.get(f"{ORDERS_URL}aZ09-x/", json=order(id="aZ09-x"))
+
+    keyed(client).get_crypto_api_order_info("aZ09-x")
+
+    assert methods_sent(http) == [("GET", f"{ORDERS}aZ09-x/")]

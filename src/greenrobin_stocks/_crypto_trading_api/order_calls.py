@@ -15,6 +15,7 @@ success. Cancel-all checks every open order's id before sending any cancel, trie
 order whatever the others' outcome, and doesn't read a cancel's answer.
 """
 
+import re
 import uuid
 from collections.abc import Sequence
 from decimal import Decimal
@@ -66,9 +67,10 @@ _CHOSEN_FILTERS = {
     "order_type": (ORDER_TYPES, "type"),
     "state": (ORDER_STATES, "state"),
 }
-# An id holding one of these, or being one of the dot segments, names another resource.
-_ID_SEPARATORS = ("/", "?", "#")
-_DOT_SEGMENTS = (".", "..")
+# The characters of Robinhood's order ids, which are UUIDs. Anything else could end the id's
+# path segment (``/``, ``?``, ``#``), be resolved by httpx2 (``.`` and ``..``), be read as a
+# separator by a server (``\``, or ``%2f`` decoded) or make httpx2 raise (control characters).
+_ORDER_ID = re.compile(r"[A-Za-z0-9-]+")
 
 _QUANTITY_FIELD = "asset_increment"
 _PRICE_FIELD = "quote_increment"
@@ -313,11 +315,7 @@ def _stop_limit(  # noqa: PLR0913 -- the method's arguments, passed on
 
 
 def _is_usable_order_id(order_id: str) -> bool:
-    return (
-        bool(order_id)
-        and not any(separator in order_id for separator in _ID_SEPARATORS)
-        and order_id not in _DOT_SEGMENTS
-    )
+    return _ORDER_ID.fullmatch(order_id) is not None
 
 
 def _checked_order_id(order_id: object) -> str:
@@ -325,13 +323,14 @@ def _checked_order_id(order_id: object) -> str:
 
     Raises:
         TypeError: ``order_id`` isn't a ``str``.
-        ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or ``..``.
+        ValueError: ``order_id`` is empty or holds a character other than an ASCII letter, a
+            digit or ``-``.
     """
     if not isinstance(order_id, str):
         msg = f"order_id must be a str, not {type(order_id).__name__}"
         raise TypeError(msg)
     if not _is_usable_order_id(order_id):
-        msg = "order_id must be a non-empty id without '/', '?' or '#', and not '.' or '..'"
+        msg = f"order_id must be a Robinhood order id, not {order_id!r}"
         raise ValueError(msg)
     return order_id
 
@@ -835,8 +834,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
-                ``..``; nothing is sent.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``; nothing is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request, such as a 404 for an order
@@ -864,8 +863,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
-                ``..``; nothing is sent.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``; nothing is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the cancel, such as for an order already
@@ -1256,8 +1255,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
-                ``..``; nothing is sent.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``; nothing is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request, such as a 404 for an order
@@ -1283,8 +1282,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
-                ``..``; nothing is sent.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``; nothing is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the cancel, such as for an order already
