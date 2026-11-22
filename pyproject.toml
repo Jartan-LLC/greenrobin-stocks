@@ -43,7 +43,7 @@ Source = "https://github.com/Jartan-LLC/greenrobin-stocks"
 [dependency-groups]
 dev = [
     "pytest>=9.2.0,<10",            # test runner
-    "pytest-cov>=7.1.0,<8",         # per-module branch coverage of the unit suite (#68)
+    "pytest-cov>=7.1.0,<8",         # per-module branch coverage of the unit suite
     "pyright==1.1.414",             # static type checker; every release is 1.1.x
     # The integration tests' module-level imports.
     "pyotp>=2.10.0,<3",             # TOTP codes for the login
