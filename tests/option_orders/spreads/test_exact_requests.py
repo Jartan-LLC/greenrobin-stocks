@@ -64,7 +64,7 @@ def spread(client: Client, **keywords: Any) -> OptionOrder:
     return client.order_option_spread("aapl", 2, "debit", "0.35", **values)
 
 
-def test_ac_001_3_sends_each_legs_lookup_the_listing_and_one_post(client: Client, http: HttpMock):
+def test_a_spread_sends_each_legs_lookup_the_listing_and_one_post(client: Client, http: HttpMock):
     answer_spread(http)
 
     result = spread(client)
