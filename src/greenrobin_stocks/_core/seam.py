@@ -31,7 +31,7 @@ A slot imports ``_core``, its own submodules and other slots' private routines; 
 
 At import, ``check_members`` refuses a name two mixins of one client define, or a mixin and
 the core base or the client itself, and ``check_exports`` refuses a name exported twice, a
-name 3.4.16 exported (each now raises ``RemovedNameError``), a listed name the slot doesn't
+name 3.4.16 exported (each raises ``RemovedNameError``), a listed name the slot doesn't
 bind, and a function: the package exports classes only, and its API lives on ``Client`` and
 ``AsyncClient``.
 """
