@@ -1,7 +1,7 @@
 """The crypto history and cancel methods' surface: names, signatures, guard, docs.
 
 The whole-surface test (``tests/client/test_surface.py``) also checks these methods against
-the convention, and the two clients' parity, with no edit.
+the convention, and the two clients' parity.
 """
 
 import dataclasses

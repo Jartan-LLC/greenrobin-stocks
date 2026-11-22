@@ -1,7 +1,7 @@
 """The crypto order methods' public surface: names, signatures, docs, exports.
 
 The whole-surface test (``tests/client/test_surface.py``) also checks every method and
-exported class here against the convention, and the two clients' parity, with no edit.
+exported class here against the convention, and the two clients' parity.
 """
 
 import inspect

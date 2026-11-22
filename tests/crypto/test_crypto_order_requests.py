@@ -231,9 +231,11 @@ def test_a_limit_by_dollar_quantity_is_measured_at_the_limit_price(
 @pytest.mark.parametrize(
     ("side", "quoted", "amount", "other"),
     [
-        # At the ask as read 1 / 0.00499995 is 200.002 steps, so 201; at the price sent, 200.
+        # At the ask as read, 1 / 0.0499995 is 20.0002, 200.002 steps of 0.1, so 201;
+        # at the price sent, 200.
         ("buy", "0.0499995", "1", "20"),
-        # At the price sent 1.00001 / 0.005 is 200.002 steps, so 201; at the bid, 200.
+        # At the price sent, 1.00001 / 0.05 is 20.0002, 200.002 steps of 0.1, so 201;
+        # at the bid, 200.
         ("sell", "0.0500009", "1.00001", "20"),
     ],
     ids=["buy-at-the-ask-as-read", "sell-at-the-price-sent"],

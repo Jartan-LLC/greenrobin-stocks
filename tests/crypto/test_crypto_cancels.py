@@ -303,7 +303,7 @@ def test_cancel_all_with_no_open_order_sends_no_post(
     assert sent_requests(http) == [("GET", ORDERS_URL)]
 
 
-# A failed cancel doesn't stop the rest; CancelAllError names both lists
+# A failed cancel doesn't stop the rest; CancelAllError holds both lists
 
 
 THREE_OPEN = page(open_order(ORDER_ID_A), open_order(ORDER_ID_B), open_order(ORDER_ID_C))

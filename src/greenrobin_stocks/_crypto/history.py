@@ -110,7 +110,7 @@ def cancel_order(state: ClientState, order_id: object) -> Routine[CryptoOrder | 
 
 
 def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
-    """Cancel every open order it can name, by its id, in order, each once, whatever the others'.
+    """Cancel every open order it can name, by its id, in order, once each, even if another fails.
 
     An open order whose record can't be built, or whose id can't name an order, is counted
     and not cancelled; an id read twice is cancelled once. Each cancel is ``send_cancel``'s,
@@ -129,7 +129,8 @@ def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
     Raises:
         CancelAllError: At least one cancel raised a ``RequestFailedError``, or at least one
             open order was counted; it is raised after the last cancel, chained to the first
-            failure, or when none failed to an ``UnexpectedResponseError`` for the read.
+            failed cancel or, when none failed, to an ``UnexpectedResponseError`` for the
+            open-order read.
     """
     items = yield from paginate(state, ORDERS_URL)
     unique: dict[str, CryptoOrder] = {}

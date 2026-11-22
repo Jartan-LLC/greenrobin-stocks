@@ -1076,9 +1076,8 @@ class SyncMethods(SyncCore):
             ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
                 a digit or ``-``; nothing is sent.
             RequestFailedError: The request failed: its kind, such as ``RequestRefusedError``
-                for an error status (a 404 for an id Robinhood doesn't know),
-                ``RequestTimeoutError``, ``ConnectionFailedError`` or ``UnexpectedResponseError``
-                for a body that can't be read, says how.
+                for an error status, ``RequestTimeoutError``, ``ConnectionFailedError`` or
+                ``UnexpectedResponseError`` for a body that can't be read, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(read_order(self._state, order_id))
@@ -1132,7 +1131,7 @@ class SyncMethods(SyncCore):
         JSON, can't be read as an order or is a non-empty object with no order id also counts
         as a failed cancel, though Robinhood may have cancelled the order. A failed cancel
         doesn't stop the rest: every open order it can name is tried, then ``CancelAllError``
-        names the ids cancelled and the ids that failed. Only a ``RequestFailedError`` counts as
+        holds the ids cancelled and the ids that failed. Only a ``RequestFailedError`` counts as
         a failed cancel: any other exception, such as a session that can't be renewed, stops
         the run at once. A note on it says the cancel it stopped may have been accepted and
         counts the orders cancelled, failed, not attempted and not cancellable, naming no order
@@ -2196,9 +2195,8 @@ class AsyncMethods(AsyncCore):
             ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
                 a digit or ``-``; nothing is sent.
             RequestFailedError: The request failed: its kind, such as ``RequestRefusedError``
-                for an error status (a 404 for an id Robinhood doesn't know),
-                ``RequestTimeoutError``, ``ConnectionFailedError`` or ``UnexpectedResponseError``
-                for a body that can't be read, says how.
+                for an error status, ``RequestTimeoutError``, ``ConnectionFailedError`` or
+                ``UnexpectedResponseError`` for a body that can't be read, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(read_order(self._state, order_id))
@@ -2252,7 +2250,7 @@ class AsyncMethods(AsyncCore):
         JSON, can't be read as an order or is a non-empty object with no order id also counts
         as a failed cancel, though Robinhood may have cancelled the order. A failed cancel
         doesn't stop the rest: every open order it can name is tried, then ``CancelAllError``
-        names the ids cancelled and the ids that failed. Only a ``RequestFailedError`` counts as
+        holds the ids cancelled and the ids that failed. Only a ``RequestFailedError`` counts as
         a failed cancel: any other exception, such as a session that can't be renewed, stops
         the run at once. A note on it says the cancel it stopped may have been accepted and
         counts the orders cancelled, failed, not attempted and not cancellable, naming no order

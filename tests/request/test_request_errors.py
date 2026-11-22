@@ -218,7 +218,7 @@ def test_retry_later_documents_the_retry_limits_from_the_constants():
     assert "{" not in doc
 
 
-# CancelAllError: a request failure built from the first failed cancel, naming both lists
+# CancelAllError: a request failure built from the first failed cancel, holding both lists
 
 
 def first_failure() -> RequestRefusedError:
