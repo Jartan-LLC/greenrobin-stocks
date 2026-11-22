@@ -63,8 +63,9 @@ def quote_payloads(
 ) -> list[JSONValue]:
     """Return the quotes of a quotes answer's ``data`` list, each its item's ``data``.
 
-    A ``null`` item, or an item whose ``data`` is ``null``, is Robinhood's report of a
-    contract and is left out, so the contract gets its ``UnknownContract``.
+    A ``null`` item, or an item whose ``data`` is ``null``, is how Robinhood reports a
+    contract it has no quote for, so the item is left out and the contract gets its
+    ``UnknownContract``.
 
     Args:
         answer: The decoded answer.

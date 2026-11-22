@@ -61,7 +61,7 @@ SOURCES = {
     "get_event_contract_quote_by_id": "get_event_contract_quotes_by_id",
 }
 BUILT_READS = tuple(EXPECTED)
-# The reads' cases; the orders' cases are in the same module.
+# The reads' cases; the cancel is a never-call entry, not a case.
 OWN_CASES = [c for c in futures.CASES if c.method in EXPECTED]
 
 

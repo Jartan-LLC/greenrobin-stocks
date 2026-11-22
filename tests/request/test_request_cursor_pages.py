@@ -190,7 +190,7 @@ def test_a_next_cursor_repeating_the_one_sent_is_refused(client: Client, http: H
     assert len(http.calls) == 2
 
 
-# The existing error paths are unchanged
+# A later page that fails, or has no results list, raises as in link mode
 
 
 @pytest.mark.parametrize(("reply", "kind"), FAILURES)

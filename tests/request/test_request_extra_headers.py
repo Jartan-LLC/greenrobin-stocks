@@ -184,7 +184,7 @@ def test_the_header_is_on_every_page_a_paginated_read_reads(client: Client, http
         assert_carries_protected(call.request)
 
 
-# Without headers, the request is built as before
+# With headers=None, the request is the one built without the argument: no added header
 
 
 def built(request: httpx2.Request) -> tuple[object, ...]:

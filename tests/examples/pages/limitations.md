@@ -29,8 +29,8 @@ meanwhile.
   [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), which
   acts on a real order, are built from public evidence only and have been tested only against
   mocked answers. A cancel that returns `None` tells you only that Robinhood accepted the
-  request, and one that raises `UnexpectedResponseError` may have been accepted: either way,
-  read the order back with
+  request, and one whose answer raises `UnexpectedResponseError` because it isn't an order may
+  have been accepted: either way, read the order back with
   [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
   cancelling again.
 - **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.

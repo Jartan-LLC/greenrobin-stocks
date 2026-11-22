@@ -89,8 +89,8 @@ wrong shape after the request returned, `status` is `None` and `body` holds the 
 records read from it. An answer whose content encoding can't be decoded raises it with no
 status or body. It points to a change on Robinhood's side: report it with the method and URL
 from the message. From
-[`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), the cancel
-may have been accepted: read the order back with
+[`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), an answer
+that isn't an order means the cancel may have been accepted: read the order back with
 [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
 cancelling again, as [Limitations](project:limitations.md#not-yet-proven-against-robinhood)
 says ([`UnexpectedResponseError`](project:#greenrobin_stocks.UnexpectedResponseError)).
@@ -301,12 +301,9 @@ lists every unknown symbol. Remove them and edit again
 
 Derives from `GreenrobinStocksError`. No futures or event contract has the symbol or the id a
 contract lookup or a single-contract quote read asked for: Robinhood answered 404, or with no
-contract or quote for it. `product` is `"futures"` or `"event contracts"`. A read by symbol
-sets `symbol`, the symbol as sent, trimmed and upper-cased, also when `get_futures_quote`
-finds the contract but no quote for it; a read by id sets `contract_id`, the id as sent,
-trimmed and lower-cased. The other is `None`. After a 404, Robinhood's answer is the chained
-`__cause__`, a `RequestRefusedError`. A read of several quotes reports such a contract as an
-`UnknownContract` instead. Check the symbol or id
+contract or quote for it. A read by symbol sets `symbol`, and a read by id sets
+`contract_id`. A read of several quotes reports such a contract as an `UnknownContract`
+instead. Check the symbol or id
 ([`UnknownContractError`](project:#greenrobin_stocks.UnknownContractError)).
 
 ### NoContractAccountError
