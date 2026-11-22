@@ -4,7 +4,7 @@ Every public-API change from greenrobin-stocks 3.4.16 to 4.0.0: what became of e
 
 ## 3.4.16 names
 
-Each name in 3.4.16's `__all__`. A kept name is a method of both `Client` and `AsyncClient`; calling it at package level raises an error that points to `Client`. In the "Issue or decision" column, `#n` is a GitHub issue, and an N- or R- id is a rule of the Public API convention page.
+Each name in 3.4.16's `__all__`. A kept name is a method of both `Client` and `AsyncClient`; calling it at package level raises an error that points to `Client`. In the "Issue or decision" column, `#n` is a GitHub issue, an N- or R- id is a rule of the Public API convention page, and "dead-endpoint removal" marks a name removed without an issue because its endpoint answers 404.
 
 | 3.4.16 name | Fate | 4.0.0 method | Reason | Issue or decision |
 | --- | --- | --- | --- | --- |
@@ -41,7 +41,7 @@ Each name in 3.4.16's `__all__`. A kept name is a method of both `Client` and `A
 | `get_all_option_positions` | kept |  |  |  |
 | `get_all_positions` | kept |  |  |  |
 | `get_all_stock_orders` | kept |  |  |  |
-| `get_all_stocks_from_market_tag` | removed |  | its midlands/tags endpoint answers 404 at the baseline, and nothing replaces it | #61 |
+| `get_all_stocks_from_market_tag` | removed |  | its midlands/tags endpoint answers 404, and nothing replaces it | #61 |
 | `get_all_watchlists` | kept |  |  |  |
 | `get_bank_account_info` | kept |  |  |  |
 | `get_bank_transfers` | kept |  |  |  |
@@ -66,7 +66,7 @@ Each name in 3.4.16's `__all__`. A kept name is a method of both `Client` and `A
 | `get_instrument_by_url` | kept |  |  |  |
 | `get_instruments_by_symbols` | kept |  |  |  |
 | `get_interest_payments` | kept |  |  |  |
-| `get_latest_notification` | removed |  | its notification_tracker endpoint answers 404 at the baseline, and nothing replaces it | dead-endpoint removal |
+| `get_latest_notification` | removed |  | its notification_tracker endpoint answers 404, and nothing replaces it | dead-endpoint removal |
 | `get_latest_price` | kept |  |  |  |
 | `get_linked_bank_accounts` | kept |  |  |  |
 | `get_margin_calls` | kept |  |  |  |
@@ -102,12 +102,12 @@ Each name in 3.4.16's `__all__`. A kept name is a method of both `Client` and `A
 | `get_stock_quote_by_symbol` | kept |  |  |  |
 | `get_subscription_fees` | kept |  |  |  |
 | `get_symbol_by_url` | kept |  |  |  |
-| `get_top_100` | removed |  | its midlands/tags endpoint answers 404 at the baseline, and nothing replaces it | #61 |
-| `get_top_movers` | removed |  | its midlands/tags endpoint answers 404 at the baseline, and nothing replaces it | #61 |
+| `get_top_100` | removed |  | its midlands/tags endpoint answers 404, and nothing replaces it | #61 |
+| `get_top_movers` | removed |  | its midlands/tags endpoint answers 404, and nothing replaces it | #61 |
 | `get_top_movers_sp500` | kept |  |  |  |
 | `get_total_dividends` | kept |  |  |  |
 | `get_watchlist_by_name` | kept |  |  |  |
-| `get_wire_transfers` | removed |  | its wire/transfers endpoint answers 404 at the baseline, and nothing replaces it | dead-endpoint removal |
+| `get_wire_transfers` | removed |  | its wire/transfers endpoint answers 404, and nothing replaces it | dead-endpoint removal |
 | `load_account_profile` | kept |  |  |  |
 | `load_basic_profile` | kept |  |  |  |
 | `load_crypto_profile` | kept |  |  |  |

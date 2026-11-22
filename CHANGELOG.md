@@ -146,7 +146,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   says the order may have been placed. A stock order's unreadable reply raises
   `UnreadableFieldError`, or `UnexpectedResponseError` when it isn't JSON, without that message.
   After any of these from an order method, read the open orders before placing the order again.
-  Otherwise, `IncompleteResponseError` (a record lacks a field the call needs) and
+  A crypto order method's `None` is not a failure: the order is placed (see crypto orders
+  below). Otherwise, `IncompleteResponseError` (a record lacks a field the call needs) and
   `UnreadableFieldError` (a field holds a value the library can't read, or an answer that should
   be one record isn't a JSON object) mean Robinhood's data changed shape: retrying won't help,
   so report it. Neither is a `RequestFailedError`. Catch `GreenrobinStocksError` for every
@@ -183,8 +184,7 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   A failed check or request ends the login instead of being skipped. `logout()` sends nothing,
   keeps the session file, and raises `LoginRequiredError` when the client isn't logged in.
 - Breaking: the session file is JSON, `robinhood<session_name>.session.json` in
-  `session_path` (`~/.tokens` by default), readable only by you (mode 0600) after every
-  write, in a directory the library creates 0700 (#67). An old `robinhood*.pickle` file is
+  `session_path` (`~/.tokens` by default) (#67). An old `robinhood*.pickle` file is
   ignored, so the first login after upgrading is a full one; you can delete the old file.
   `login()` reuses a stored session without approval when Robinhood accepts its token. When
   that check fails other than by a 401, the login raises instead of asking for your password;
@@ -200,9 +200,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   only. `build_user_profile` and `build_holdings` measure one account (the given or the
   default) against its own portfolio, cash and dividends.
 - Breaking: `build_holdings` returns a dict of `Holding` models keyed by symbol, with
-  unrounded `Decimal` values, in a bounded number of requests instead of about two per
-  position (#89). A delisted stock is kept, with `instrument_state` `"inactive"` and no market
-  values, instead of being dropped.
+  unrounded `Decimal` values (#89). A delisted stock is kept, with `instrument_state`
+  `"inactive"` and no market values, instead of being dropped.
 - Breaking: `load_account_profile` and `load_portfolio_profile` return one `Account` or
   `Portfolio`; list every account with `get_all_accounts()` where you passed `dataType`.
   `get_total_dividends` counts paid and reinvested dividends only.
@@ -219,14 +218,12 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   orders cancelled stay cancelled. A cancel returns `None` for an empty answer, else the order
   Robinhood sends back.
 - Breaking: stock orders. `order_sell_market` defaults to `"gfd"`, and `"gtc"` on a market sell
-  is refused (#48). Stop-loss and stop-limit buys no longer carry the market-buy price collar
-  (#47). `market_hours` is the one argument for the session (#46): pass
+  is refused (#48). `market_hours` is the one argument for the session (#46): pass
   `market_hours="extended_hours"` where you passed `extendedHours=True`; only a limit order
   may run outside regular hours. A fractional quantity is accepted only on a market order in
   regular hours; a quantity takes at most 6 decimal places, and a price at most 4 below $1 and
   2 from $1 up, on the instrument's tick (#80). A by-dollar amount must be at least $1, and
-  its quantity is rounded up to 6 places. Trailing stops are computed from the last
-  regular-hours trade price.
+  its quantity is rounded up to 6 places.
 - Breaking: single-leg option orders take the symbol first: `order_buy_option_limit(symbol,
   quantity, position_effect, credit_or_debit, price, *, expiration_date, strike,
   option_type, account_number=None, time_in_force="gtc")`, and the same order for
@@ -244,13 +241,15 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   placing another order.
 - Breaking: crypto orders. A login with no crypto account raises `NoCryptoAccountError` after
   reading the account, and sends no order (#90). A limit price or quantity off the pair's
-  increment raises `ValueError` instead of being rounded (#70). A market order's price is the
-  ask rounded up (buy) or the bid rounded down (sell) to the pair's price increment, and a
-  by-dollar quantity is rounded up to the pair's quantity step, on sells too, so a by-dollar
-  sell may ask for a little more than you hold. A pair or quote that can't place the order
-  raises `UnusableCryptoDataError` before any order is sent. `load_crypto_profile` returns
-  `None` for a login with no crypto account. Crypto symbols match without regard to case or
-  surrounding spaces, and crypto volumes are `Decimal`.
+  increments raises `ValueError` instead of being rounded (#70). A crypto order method returns
+  `None` when Robinhood accepted the order with an empty reply: the order is placed, so don't
+  place it again. A market order's price is the ask rounded up (buy) or the bid rounded down
+  (sell) to the pair's price increment, and a by-dollar quantity is rounded up to the pair's
+  quantity step, on sells too, so a by-dollar sell may ask for a little more than you hold. A
+  pair or quote that can't place the order raises `UnusableCryptoDataError` before any order
+  is sent. `load_crypto_profile` returns `None` for a login with no crypto account. Crypto
+  symbols match without regard to case or surrounding spaces, and crypto volumes are
+  `Decimal`.
 - Breaking: deposits and withdrawals take an amount greater than zero with at most two decimal
   places as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank
   account's URL (`https://api.robinhood.com/ach/relationships/<id>/`); a bare id raises
@@ -283,8 +282,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - Breaking: `download_document` and `download_all_documents` save `<name>.pdf` inside
   `dirpath`, with or without a trailing separator, and return the saved files' absolute
   `pathlib.Path`s. A failed list read or download raises; files saved before it stay.
-- Breaking: the CSV exports return the absolute path of the file they wrote. A given
-  `file_name` lands under `dir_path`, its last suffix replaced by `.csv` (#22); with none, the
+- Breaking: the CSV exports return the absolute path of the file they wrote. They write a given
+  `file_name` under `dir_path`, its last suffix replaced by `.csv` (#22); with none, the
   file is `<kind>_orders_<Mon-DD-YYYY>.csv` there. A failed read raises with no file written.
   A field Robinhood left out or sent as null writes an empty cell.
 - Breaking: a download's `name` or an export's `file_name` with a root, a drive or a `..` part
@@ -495,6 +494,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 
 ### Fixed
 
+Where a fix below also has a Breaking entry under Changed, the entry here says what went wrong
+in 3.4.0, and the Breaking entry says what to change.
+
 - Log records and exception messages hold no token, password, `Authorization` header, MFA
   secret, device token or request or response body, and an account number in a logged URL
   reads `{id}`. 3.4.0 printed account numbers, session headers and response bodies (#9)
@@ -530,18 +532,19 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   and DELETE had no timeout and `order_crypto` resent its POST after a timeout (#45)
 - An order with `market_hours="extended_hours"` sends a matching extended-hours flag. Before,
   `extendedHours=True` orders were rejected for a `market_hours` mismatch (#46)
-- Stop-loss and stop-limit buys are sent without the market-buy price collar (#47)
-- `order_sell_market` defaults to good for the day. Before, it defaulted to `gtc`, which
-  Robinhood rejects (#48)
+- Stop-loss and stop-limit buys are sent without the market-buy price collar. Before, every buy
+  in regular hours, stop orders included, was sent as a limit order with a 5% collar (#47)
+- `order_sell_market` defaults to `"gfd"`. Before, it defaulted to `"gtc"`, which Robinhood
+  rejects (#48)
 - A page without a `results` list raises `UnexpectedResponseError`. Before, a page without
   `next` or `results` raised `KeyError` (#49)
 - A form-encoded POST is labelled as a form. Before, it could go out labelled
   `application/json` (#52)
-- The session file is 0600 after every write, whatever its mode before, and `~/.tokens` is
-  created 0700. Before, an existing file kept its mode and the directory was created 0755
-  (#67)
-- Crypto limit prices and quantities are checked against the pair's increments. Before,
-  crypto orders ignored those increments and rounded the caller's price (#70)
+- The session file is readable only by you (mode 0600) after every write, whatever its mode
+  before, in a directory the library creates 0700. Before, an existing file kept its mode and
+  the directory was created 0755 (#67)
+- A crypto limit price or quantity off the pair's increments is refused before the order is
+  sent. Before, crypto orders ignored those increments and rounded the caller's price (#70)
 - Stock prices below $1 are checked against the increments Robinhood accepts, at most 4
   decimal places. Before, they weren't sent at the increments Robinhood accepts (#80)
 - `build_holdings` sends a bounded number of requests, none of them per position. Before, it
