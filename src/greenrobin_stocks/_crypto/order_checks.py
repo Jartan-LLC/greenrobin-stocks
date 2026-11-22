@@ -13,7 +13,7 @@ from decimal import Decimal
 from greenrobin_stocks._crypto.arithmetic import is_multiple, shortest
 from greenrobin_stocks._crypto.models import CryptoAccount, CryptoQuote, CurrencyPair
 from greenrobin_stocks._crypto.order_errors import (
-    ABSENT,
+    ABSENT_OR_NOT_POSITIVE,
     NO_ID,
     NoCryptoAccountError,
     UnusableCryptoDataError,
@@ -168,7 +168,7 @@ def pair_terms(pair: CurrencyPair, symbol: str) -> PairTerms:
             symbol=symbol,
             pair_id=pair.id,
             field="CurrencyPair.min_order_price_increment",
-            reason=ABSENT,
+            reason=ABSENT_OR_NOT_POSITIVE,
         )
     quantity_step = pair.min_order_quantity_increment
     if quantity_step is None or quantity_step <= 0:
@@ -176,7 +176,7 @@ def pair_terms(pair: CurrencyPair, symbol: str) -> PairTerms:
             symbol=symbol,
             pair_id=pair.id,
             field="CurrencyPair.min_order_quantity_increment",
-            reason=ABSENT,
+            reason=ABSENT_OR_NOT_POSITIVE,
         )
     return PairTerms(pair.id, price_increment, quantity_step)
 
@@ -213,5 +213,7 @@ def quote_price(quote: CryptoQuote, *, side: str, symbol: str, pair_id: str) -> 
     else:
         price, field = quote.bid_price, "CryptoQuote.bid_price"
     if price is None or price <= 0:
-        raise UnusableCryptoDataError(symbol=symbol, pair_id=pair_id, field=field, reason=ABSENT)
+        raise UnusableCryptoDataError(
+            symbol=symbol, pair_id=pair_id, field=field, reason=ABSENT_OR_NOT_POSITIVE
+        )
     return price

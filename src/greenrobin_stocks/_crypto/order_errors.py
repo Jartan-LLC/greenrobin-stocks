@@ -11,7 +11,7 @@ NO_CRYPTO_ACCOUNT = "this login has no crypto account: open one in Robinhood bef
 
 # The reasons an UnusableCryptoDataError gives for its field.
 NO_ID = "is absent"
-ABSENT = "is absent, zero or negative"
+ABSENT_OR_NOT_POSITIVE = "is absent, zero or negative"
 ROUNDS_TO_ZERO = "rounds down to zero at the pair's price increment"
 
 
