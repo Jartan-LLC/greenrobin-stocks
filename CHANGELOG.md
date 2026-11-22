@@ -125,8 +125,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   confirmed against Robinhood:
   - Contracts: `get_futures_contract(symbol)` and `get_futures_contract_by_id(contract_id)`
     return a `FuturesContract`, and
-    `get_futures_contracts(*, contract_ids=None, product_ids=None)` lists the contracts with
-    those ids or of those products.
+    `get_futures_contracts(*, contract_ids=None, product_ids=None)` lists contracts by
+    contract ids, product ids or both.
   - Quotes, with prices as `Decimal`: `get_futures_quote(symbol)` and
     `get_futures_quote_by_id(contract_id)` return a `FuturesQuote`, and
     `get_event_contract_quote_by_id(contract_id)` an `EventContractQuote`;

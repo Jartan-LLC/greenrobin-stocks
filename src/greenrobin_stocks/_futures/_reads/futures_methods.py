@@ -97,18 +97,20 @@ class SyncMethods(SyncCore):
         contract_ids: str | Iterable[str] | None = None,
         product_ids: str | Iterable[str] | None = None,
     ) -> list[FuturesContract]:
-        """List the futures contracts with any of some ids, or of any of some products.
+        """List the futures contracts by contract ids, product ids or both.
 
         Give either criterion or both; each is one id or several, sent in one request.
-        Every page is read.
+        Whether Robinhood answers with the contracts matching either criterion or only
+        those matching both is unconfirmed. Every page is read.
 
         Args:
             contract_ids: Contract ids, as a contract's ``id`` gives them.
             product_ids: Product ids, as a contract's ``productId`` gives them.
 
         Returns:
-            The contracts matching, in Robinhood's order, from every page; ``[]`` when none
-            matches, or when each criterion given holds no id, in which case nothing is sent.
+            The contracts Robinhood answers with, in its order, from every page; ``[]`` when
+            none matches, or when each criterion given holds no id, in which case nothing is
+            sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -380,18 +382,20 @@ class AsyncMethods(AsyncCore):
         contract_ids: str | Iterable[str] | None = None,
         product_ids: str | Iterable[str] | None = None,
     ) -> list[FuturesContract]:
-        """List the futures contracts with any of some ids, or of any of some products.
+        """List the futures contracts by contract ids, product ids or both.
 
         Give either criterion or both; each is one id or several, sent in one request.
-        Every page is read.
+        Whether Robinhood answers with the contracts matching either criterion or only
+        those matching both is unconfirmed. Every page is read.
 
         Args:
             contract_ids: Contract ids, as a contract's ``id`` gives them.
             product_ids: Product ids, as a contract's ``productId`` gives them.
 
         Returns:
-            The contracts matching, in Robinhood's order, from every page; ``[]`` when none
-            matches, or when each criterion given holds no id, in which case nothing is sent.
+            The contracts Robinhood answers with, in its order, from every page; ``[]`` when
+            none matches, or when each criterion given holds no id, in which case nothing is
+            sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.

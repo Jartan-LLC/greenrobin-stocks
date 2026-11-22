@@ -119,11 +119,12 @@ def read_futures_contract_by_id(
 def read_futures_contracts(
     state: ClientState, *, contract_ids: object = None, product_ids: object = None
 ) -> Routine[list[FuturesContract]]:
-    """Read the contracts with any of ``contract_ids`` or of any of ``product_ids``.
+    """Read the contracts by ``contract_ids``, ``product_ids`` or both, in one request.
 
     Each given criterion goes as Robinhood's comma-separated ``contractIds`` or
-    ``productIds``; every page is read. A criterion given with no id leaves nothing to
-    match, so with no other criterion the answer is ``[]`` and nothing is sent.
+    ``productIds``; how Robinhood combines the two is unconfirmed. Every page is read. A
+    criterion given with no id is not sent, so with no other criterion the answer is ``[]``
+    and nothing is sent.
 
     Raises:
         TypeError: Both criteria are ``None``, or one isn't a ``str`` or an iterable of
