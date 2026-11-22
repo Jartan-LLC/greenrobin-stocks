@@ -3,8 +3,9 @@
 Each `Client` or `AsyncClient` holds its own login: two clients in one process can log in as
 different users, or one can stay logged out. Each account needs its own session file, so give
 the clients of different accounts a different `session_name` or `session_path` (see
-[The session file](#the-session-file)). The last section says how to give a client keys for
-Robinhood's official Crypto Trading API, which needs no login.
+[The session file](#the-session-file)).
+[Keys for the official Crypto Trading API](#keys-for-the-official-crypto-trading-api) says how
+to give a client keys for Robinhood's official Crypto Trading API, which needs no login.
 
 The examples use placeholders: replace `<username>`, `<password>` and the paths with your
 own.
@@ -521,8 +522,7 @@ print("Public key:", base64.b64encode(private_key.verify_key.encode()).decode())
 
 Then, in your [crypto account settings](https://robinhood.com/account/crypto) on Robinhood's
 website, create an API credential with the public key; Robinhood shows the credential's API
-key. These two website steps are not yet checked against Robinhood's page. Give the API key
-and the private key to a client, save them, and make a first read:
+key. Give the API key and the private key to a client, save them, and make a first read:
 
 ```python
 import greenrobin_stocks
@@ -553,5 +553,6 @@ keys raises `CryptoApiKeysMissingError` and sends nothing. When Robinhood refuse
 key it doesn't know, a disabled one or a machine clock that is off, the call raises
 `CryptoApiKeysRefusedError`; [Error handling](project:error-handling.md) describes both.
 
-These calls are not yet proven against Robinhood, so place small orders first;
+These calls, and the two website steps above, are not yet proven against Robinhood, so place
+small orders first;
 [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says what is unchecked.
