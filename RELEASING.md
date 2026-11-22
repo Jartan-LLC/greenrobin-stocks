@@ -47,9 +47,10 @@ Before the first public release, the owner works through
    login from `.env`, as
    [Verify before opening a PR](CONTRIBUTING.md#verify-before-opening-a-pr) says. They place
    no order and change nothing on the account, but `test_refresh` renews the stored session
-   and rewrites its file. The live orders and the $1 deposit are the final-gate tool's, run
-   with the owner present as [the final-gate run sheet](tests/integration/final_gate_run_sheet.md)
-   says: the tool places real orders on the account and moves real money.
+   and rewrites its file. The live orders and the $1 deposit are the final-gate tool's.
+   Whether a release runs the tool is the owner's call, made for each release. It places real
+   orders on the account and moves real money, so it runs only with the owner present, as
+   [the final-gate run sheet](tests/integration/final_gate_run_sheet.md) says.
 7. Tag that commit and push the tag, with git, from an account that has the repository's admin
    role: the `v*` tag ruleset lets only that role create release tags.
 
