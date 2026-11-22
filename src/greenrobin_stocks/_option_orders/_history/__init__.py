@@ -33,7 +33,7 @@ from greenrobin_stocks._option_orders._history.vocabulary import (
     read_option_order as read_option_order,
 )
 
-# The model first, then its nested models, the order the reference page lists them in.
+# Ordered, not sorted, so the model reads before the models it nests.
 __all__: list[str] = ["OptionOrder", "OptionOrderLeg", "OptionOrderExecution"]  # noqa: RUF022
 
 # Added to both clients' docstrings, through the slot.
