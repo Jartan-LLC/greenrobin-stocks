@@ -42,6 +42,8 @@ from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN, Scree
 from tests.integration.final_gate_offline import FinalGateFactory, FinalGateSetup
 from tests.integration.live_login import log_in
 
+pytestmark = pytest.mark.unit
+
 ORDERS_URL = f"{API}/orders/"
 ORDER_ID = "77777777-7777-4777-8777-777777777777"
 OTHER_ORDER_ID = "88888888-8888-4888-8888-888888888888"

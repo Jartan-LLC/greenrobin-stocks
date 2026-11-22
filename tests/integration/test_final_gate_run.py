@@ -50,6 +50,8 @@ from tests.integration.final_gate_offline import (
 )
 from tests.integration.live_login import SETUP_MESSAGE
 
+pytestmark = pytest.mark.unit
+
 API = "https://api.robinhood.com"
 ORDERS_URL = f"{API}/orders/"
 OPTION_ORDERS_URL = f"{API}/options/orders/"

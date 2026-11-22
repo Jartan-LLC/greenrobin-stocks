@@ -47,6 +47,8 @@ from tests.integration.final_gate.safeguards import (
     trail_far_enough,
 )
 
+pytestmark = pytest.mark.unit
+
 D = Decimal
 
 

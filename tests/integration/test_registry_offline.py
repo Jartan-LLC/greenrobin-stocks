@@ -23,6 +23,8 @@ from tests.integration.registry import (
     uncovered,
 )
 
+pytestmark = pytest.mark.unit
+
 _HEADER = "from tests.integration.registry import Kind, NeverCall, ReadCase\n\n"
 
 PackageMaker = Callable[[dict[str, str]], str]

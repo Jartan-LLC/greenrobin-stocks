@@ -18,6 +18,8 @@ import pytest
 from tests.integration.offline import OfflineRun, run_offline
 from tests.integration.scenarios import reads_refused, reads_success
 
+pytestmark = pytest.mark.unit
+
 READS = ["tests/integration/test_live.py::test_read", "-v", "-rA", "-l", "--tb=long"]
 CASES = reads_success.REGISTRY.cases
 NEVER_CALL = {entry.method for entry in reads_success.REGISTRY.never_call}

@@ -42,6 +42,8 @@ from tests.integration.final_gate.output import (
     stop_lines,
 )
 
+pytestmark = pytest.mark.unit
+
 ACCOUNT = "7KX93021"
 TOKEN = "tok-Hq4Zs"  # noqa: S105 -- synthetic
 MESSAGE = "msg-Rb8Ny"

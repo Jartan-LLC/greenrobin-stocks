@@ -63,6 +63,8 @@ from tests.integration.final_gate_offline import (
 )
 from tests.integration.live_login import SETUP_MESSAGE
 
+pytestmark = pytest.mark.unit
+
 GATE = FINAL_GATE_ACCOUNTS[1]
 NAMED = FINAL_GATE_ACCOUNTS[2]
 """A listed account other than the default, for a run that names it."""

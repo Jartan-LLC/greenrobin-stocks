@@ -8,9 +8,13 @@ tests assert their own probes only, never ``Client``'s list.
 
 from pathlib import Path
 
+import pytest
+
 from tests.integration import test_live
 from tests.integration.offline import OfflineRun, run_offline
 from tests.integration.scenarios import uncovered_covered, uncovered_probe
+
+pytestmark = pytest.mark.unit
 
 UNCOVERED = ["tests/integration/test_live.py::test_uncovered", "-v", "-rA"]
 

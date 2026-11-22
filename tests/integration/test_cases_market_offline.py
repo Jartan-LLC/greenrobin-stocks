@@ -18,6 +18,8 @@ from greenrobin_stocks._models.model import build
 from tests.integration.cases import market_data, options
 from tests.integration.registry import CaseContext, ReadCase
 
+pytestmark = pytest.mark.unit
+
 _MODULES = (market_data, options)
 _CASES = [case for module in _MODULES for case in module.CASES]
 

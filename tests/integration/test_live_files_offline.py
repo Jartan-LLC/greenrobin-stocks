@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.unit
+
 INTEGRATION = Path(__file__).resolve().parent
 SETUP = INTEGRATION / "setup_session.py"
 

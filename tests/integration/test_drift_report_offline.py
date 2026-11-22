@@ -37,6 +37,8 @@ from tests.integration.drift_report import (
 from tests.integration.live_run import STOP_RETURNCODE
 from tests.integration.report import result_line
 
+pytestmark = pytest.mark.unit
+
 PLANTED_TITLE = "ttl-Rw5Kd"
 PLANTED_SIZE = "8124.0361"
 PLANTED_TONE = "tone-Hy2Mb"

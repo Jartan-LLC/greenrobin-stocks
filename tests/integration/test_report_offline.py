@@ -19,6 +19,8 @@ from tests.integration.report import (
     skip_line,
 )
 
+pytestmark = pytest.mark.unit
+
 PLANTED_SYMBOL = "sym-Qa7Rt"
 PLANTED_PRICE = "4817.2093"
 PLANTED_NAME = "name-Vu3Kp"

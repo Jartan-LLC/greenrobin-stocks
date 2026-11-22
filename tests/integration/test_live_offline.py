@@ -8,6 +8,8 @@ hold none of its scenario's planted values, only the lines in report terms the r
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import pytest
+
 from greenrobin_stocks._sessions import wire
 from tests.integration.live_login import SETUP_MESSAGE
 from tests.integration.offline import OfflineRun, run_offline
@@ -19,6 +21,8 @@ from tests.integration.scenarios import (
     support_summariser,
 )
 from tests.integration.setup_session import SETUP_COMMAND
+
+pytestmark = pytest.mark.unit
 
 READ = ["tests/integration/test_live.py::test_read"]
 VERBOSE = ["-v", "-rA", "-l", "--tb=long"]

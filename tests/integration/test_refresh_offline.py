@@ -26,6 +26,8 @@ from tests.integration.offline import OfflineRun, run_offline
 from tests.integration.scenarios import refresh_refused, refresh_rotates, refresh_unchanged
 from tests.integration.test_live import pair_rotated
 
+pytestmark = pytest.mark.unit
+
 REFRESH = ["tests/integration/test_live.py::test_refresh", "-v", "-rA", "-l", "--tb=long"]
 
 CHECK = ("GET", wire.CHECK_URL)

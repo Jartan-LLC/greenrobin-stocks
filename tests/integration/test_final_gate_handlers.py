@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.unit
+
 FINAL_GATE = Path(__file__).resolve().parent / "final_gate"
 LOGIN_ERROR = "FullLoginRequiredError"
 BROAD = frozenset({"Exception", "BaseException"})

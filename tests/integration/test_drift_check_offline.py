@@ -11,6 +11,8 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import pytest
+
 from greenrobin_stocks._market_data._markets.urls import MARKETS
 from tests.integration.drift_plugin import PLUGIN, SELECTION
 from tests.integration.live_login import SETUP_MESSAGE
@@ -18,6 +20,8 @@ from tests.integration.live_run import STOP_RETURNCODE
 from tests.integration.offline import OfflineRun, run_offline
 from tests.integration.scenarios import drift, support_login_failure, support_session_stop
 from tests.integration.setup_session import CHECKOUT_ROOT
+
+pytestmark = pytest.mark.unit
 
 TARGET = "drift-check"
 RUN_SHEET = "tests/integration/final_gate_run_sheet.md"

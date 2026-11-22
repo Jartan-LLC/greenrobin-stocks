@@ -19,6 +19,8 @@ from tests.integration.final_gate.steps import (
     Step,
 )
 
+pytestmark = pytest.mark.unit
+
 RUN_SHEET = Path(__file__).with_name("final_gate_run_sheet.md")
 STEPS_HEADING = "## Steps"
 CRYPTO_GATES_HEADING = "## The crypto gates"

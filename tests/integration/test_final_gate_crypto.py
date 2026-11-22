@@ -52,6 +52,8 @@ from tests.integration.final_gate_offline import (
     final_gate_order_key,
 )
 
+pytestmark = pytest.mark.unit
+
 API = "https://api.robinhood.com"
 NUMMUS = "https://nummus.robinhood.com"
 ORDERS_URL = f"{API}/orders/"

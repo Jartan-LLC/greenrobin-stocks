@@ -30,6 +30,8 @@ from tests.integration.setup_session import (
     run_setup,
 )
 
+pytestmark = pytest.mark.unit
+
 PLANTED_USERNAME = "user-Dq6Ys3"
 PLANTED_PASSWORD = "pwd-Nb9Cv4"  # noqa: S105 -- synthetic
 PLANTED_ACCESS_TOKEN = "acc-Jh2Uo8"  # noqa: S105 -- synthetic

@@ -24,6 +24,8 @@ from tests.harness import FakeClock
 from tests.integration.live_login import SETUP_MESSAGE, SessionStop, live_client, log_in
 from tests.integration.setup_session import SETUP_COMMAND
 
+pytestmark = pytest.mark.unit
+
 PLANTED_ACCESS_TOKEN = "acc-Rn4Qe7"  # noqa: S105 -- synthetic
 PLANTED_REFRESH_TOKEN = "ref-Gx8Tb2"  # noqa: S105 -- synthetic
 PLANTED_DEVICE_TOKEN = "dev-Kc5Hw9"  # noqa: S105 -- synthetic

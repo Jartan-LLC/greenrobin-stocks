@@ -28,6 +28,8 @@ from tests.integration.final_gate.run import STOP_EXIT, RunArguments
 from tests.integration.final_gate_offline import FinalGateFactory, FinalGateScenarioFactory
 from tests.integration.live_login import SETUP_MESSAGE
 
+pytestmark = pytest.mark.unit
+
 ENTRY = "tests.integration.final_gate.__main__"
 ENTRY_FILE = Path(command.__file__).with_name("__main__.py")
 START_COMMAND = "python -m tests.integration.final_gate"

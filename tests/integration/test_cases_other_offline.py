@@ -22,6 +22,8 @@ from greenrobin_stocks._models.model import build
 from tests.integration.cases import banking, client, crypto, documents, sessions
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
 
+pytestmark = pytest.mark.unit
+
 MODULES = (banking, crypto, documents, sessions, client)
 
 _BANK_1 = "0e6f6f4a-0000-4000-8000-000000000001"

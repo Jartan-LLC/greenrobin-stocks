@@ -16,6 +16,8 @@ from greenrobin_stocks._models.model import build
 from tests.integration.cases import accounts, option_orders, stock_orders
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase, Registry
 
+pytestmark = pytest.mark.unit
+
 _MODULES = (accounts, stock_orders, option_orders)
 
 _OWN_CASES = [(module, case) for module in _MODULES for case in module.CASES]

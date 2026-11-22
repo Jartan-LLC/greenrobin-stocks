@@ -48,6 +48,8 @@ from tests.integration.final_gate_offline import (
     FinalGateSetup,
 )
 
+pytestmark = pytest.mark.unit
+
 API = "https://api.robinhood.com"
 PRODUCT_URL = f"{API}/test-products"
 ORDERS_URL = f"{PRODUCT_URL}/orders/"

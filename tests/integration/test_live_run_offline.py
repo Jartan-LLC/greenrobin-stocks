@@ -21,6 +21,8 @@ from tests.integration.registry import CaseContext, ReadCase, Registry, collect
 from tests.integration.report import NOTHING_TO_READ, result_line
 from tests.integration.scenarios import support_sample
 
+pytestmark = pytest.mark.unit
+
 CLIENT = cast("Client", object())
 
 
