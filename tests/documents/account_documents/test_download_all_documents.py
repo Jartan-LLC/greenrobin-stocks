@@ -9,6 +9,7 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
+    IncompleteResponseError,
     RequestRefusedError,
     UnexpectedResponseError,
     UnreadableFieldError,
@@ -346,9 +347,12 @@ def test_a_missing_field_is_named_with_the_documents_id(
     documents[1] = document(ID_2, **overrides)
     register_pages(http, documents)
 
-    with pytest.raises(ValueError, match=rf"^document {ID_2} has no {field}$"):
+    with pytest.raises(
+        IncompleteResponseError, match=rf"^Robinhood's answer for '{ID_2}' has no {field}$"
+    ) as raised:
         client.download_all_documents(dirpath=tmp_path / "d")
 
+    assert (raised.value.field, raised.value.subject) == (field, ID_2)
     assert sent(http) == [f"GET {DOCUMENTS_URL}"]
     assert files_under(tmp_path) == []
 
@@ -361,9 +365,12 @@ def test_a_missing_id_is_named_with_the_documents_position(
     documents[2] = document(ID_3, id=absent, download_url=REMOVED)
     register_pages(http, documents)
 
-    with pytest.raises(ValueError, match=r"^documents\[2\] has no id$"):
+    with pytest.raises(
+        IncompleteResponseError, match=r"^Robinhood's answer for 'documents\[2\]' has no id$"
+    ) as raised:
         client.download_all_documents(dirpath=tmp_path / "d")
 
+    assert (raised.value.field, raised.value.subject) == ("id", "documents[2]")
     assert sent(http) == [f"GET {DOCUMENTS_URL}"]
     assert files_under(tmp_path) == []
 
@@ -376,14 +383,14 @@ def test_the_position_is_in_the_accounts_list(client: Client, http: HttpMock, tm
     ]
     register_pages(http, documents)
 
-    with pytest.raises(ValueError, match=r"^documents\[1\] has no id$"):
+    with pytest.raises(IncompleteResponseError, match=r"for 'documents\[1\]' has no id$"):
         client.download_all_documents(dirpath=tmp_path, account_number=ACCOUNT_A)
 
 
 def test_the_fields_are_checked_in_order(client: Client, http: HttpMock, tmp_path: Path):
     register_pages(http, [document(ID_1, type=None, created_at=None, download_url=None)])
 
-    with pytest.raises(ValueError, match=rf"^document {ID_1} has no type$"):
+    with pytest.raises(IncompleteResponseError, match=rf"for '{ID_1}' has no type$"):
         client.download_all_documents(dirpath=tmp_path)
 
 

@@ -126,9 +126,12 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dirpath`` is empty, before any request; or, before any
-                download, a matching document has no ``id``, ``type``, ``created_at`` or
-                ``download_url``, or the file name its ``type`` gives has a ``..`` part,
-                which would place the file outside the directory.
+                download, the file name a matching document's ``type`` gives has a ``..``
+                part, which would place the file outside the directory.
+            IncompleteResponseError: Before any download, a matching document has no
+                ``id``, ``type``, ``created_at`` or ``download_url``. The message names the
+                field and the document: its id, or its position in the list when the id is
+                missing.
             UnexpectedResponseError: Before any download, a matching document's
                 ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain;
                 ``body`` holds the document's record, and ``status`` is ``None``.
@@ -255,9 +258,12 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dirpath`` is empty, before any request; or, before any
-                download, a matching document has no ``id``, ``type``, ``created_at`` or
-                ``download_url``, or the file name its ``type`` gives has a ``..`` part,
-                which would place the file outside the directory.
+                download, the file name a matching document's ``type`` gives has a ``..``
+                part, which would place the file outside the directory.
+            IncompleteResponseError: Before any download, a matching document has no
+                ``id``, ``type``, ``created_at`` or ``download_url``. The message names the
+                field and the document: its id, or its position in the list when the id is
+                missing.
             UnexpectedResponseError: Before any download, a matching document's
                 ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain;
                 ``body`` holds the document's record, and ``status`` is ``None``.

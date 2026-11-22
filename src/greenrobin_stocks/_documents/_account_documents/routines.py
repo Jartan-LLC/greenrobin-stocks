@@ -27,6 +27,7 @@ from greenrobin_stocks._documents._keys import read_keys
 from greenrobin_stocks._documents._paths import check_directory, check_inside
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
+    IncompleteResponseError,
     JSONValue,
     UnexpectedResponseError,
     is_robinhood_url,
@@ -108,9 +109,10 @@ def download_all(
 
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
-        ValueError: An empty ``dirpath``, before any request; or a kept document lacking a
-            field its file needs, or whose ``type`` would place the file outside
-            ``dirpath``, before any download.
+        ValueError: An empty ``dirpath``, before any request; or a kept document whose
+            ``type`` gives a file name with a ``..`` part, before any download.
+        IncompleteResponseError: A kept document lacks a field its file needs, before any
+            download.
         UnexpectedResponseError: A kept document's ``download_url`` isn't ``https`` on a
             Robinhood host, before any download.
     """
@@ -144,8 +146,10 @@ def _saveable(listed: list[JSONValue], doctype: str | None) -> list[_Saveable]:
     Raises:
         UnreadableFieldError: A record's ``type`` can't be read, or a kept record holds a
             value a field can't read.
-        ValueError: As ``_checked`` raises it, for the first kept document that fails.
+        IncompleteResponseError: As ``_checked`` raises it, for the first kept document
+            that fails.
         UnexpectedResponseError: As ``_checked`` raises it.
+        ValueError: As ``_checked`` raises it.
     """
     kept = [
         (position, build(Document, item))
@@ -159,25 +163,21 @@ def _checked(position: int, document: Document) -> _Saveable:
     """Return ``document``'s download URL and file name, checking the fields they need in order.
 
     Raises:
-        ValueError: ``id``, ``type``, ``created_at`` or ``download_url`` is absent, named
-            with the document's id, or with its ``position`` when the id is absent; or the
-            file name built from ``type`` would place the file outside the directory.
+        IncompleteResponseError: ``id``, ``type``, ``created_at`` or ``download_url`` is
+            absent; its subject is the document's id, or ``documents[<position>]`` when the
+            id is absent.
         UnexpectedResponseError: ``download_url`` isn't ``https`` on a Robinhood host; the
             error's ``body`` is the document's record.
+        ValueError: The file name built from ``type`` has a root, a drive or a ``..`` part.
     """
     if document.id is None:
-        msg = f"documents[{position}] has no id"
-        raise ValueError(msg)
-    place = f"document {document.id}"
+        raise IncompleteResponseError("id", subject=f"documents[{position}]")
     if document.type is None:
-        msg = f"{place} has no type"
-        raise ValueError(msg)
+        raise IncompleteResponseError("type", subject=document.id)
     if document.created_at is None:
-        msg = f"{place} has no created_at"
-        raise ValueError(msg)
+        raise IncompleteResponseError("created_at", subject=document.id)
     if document.download_url is None:
-        msg = f"{place} has no download_url"
-        raise ValueError(msg)
+        raise IncompleteResponseError("download_url", subject=document.id)
     if not _is_robinhood(document.download_url):
         raise UnexpectedResponseError(
             method="GET",
@@ -186,7 +186,7 @@ def _checked(position: int, document: Document) -> _Saveable:
             detail="a document's download_url isn't an https URL on robinhood.com or a subdomain",
         )
     name = Path(all_documents_name(document.created_at.date(), document.type, document.id))
-    check_inside(f"{place}'s file name", name)
+    check_inside(f"document {document.id}'s file name", name)
     return _Saveable(document.download_url, name)
 
 
