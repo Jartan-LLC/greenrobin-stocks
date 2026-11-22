@@ -10,6 +10,7 @@ from greenrobin_stocks._core import GreenrobinStocksError
 NO_CRYPTO_ACCOUNT = "this login has no crypto account: open one in Robinhood before trading crypto"
 
 # The reasons an UnusableCryptoDataError gives for its field.
+NO_ID = "is absent"
 ABSENT = "is absent, zero or negative"
 ROUNDS_TO_ZERO = "rounds down to zero at the pair's price increment"
 
@@ -50,8 +51,8 @@ class UnusableCryptoDataError(GreenrobinStocksError):
             pair's own id.
         field: The model and field that can't be used, such as
             ``"CurrencyPair.min_order_price_increment"`` or ``"CryptoQuote.bid_price"``.
-        reason: Why: ``"is absent, zero or negative"``, or ``"rounds down to zero at the
-            pair's price increment"``.
+        reason: Why: ``"is absent"`` for an id, ``"is absent, zero or negative"``, or
+            ``"rounds down to zero at the pair's price increment"``.
     """
 
     def __init__(self, *, symbol: str, pair_id: str | None, field: str, reason: str) -> None:

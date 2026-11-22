@@ -14,6 +14,7 @@ from greenrobin_stocks._crypto.arithmetic import is_multiple, shortest
 from greenrobin_stocks._crypto.models import CryptoAccount, CryptoQuote, CurrencyPair
 from greenrobin_stocks._crypto.order_errors import (
     ABSENT,
+    NO_ID,
     NoCryptoAccountError,
     UnusableCryptoDataError,
 )
@@ -145,7 +146,7 @@ def account_id_of(account: CryptoAccount | None, symbol: str) -> str:
         raise NoCryptoAccountError
     if account.id is None:
         raise UnusableCryptoDataError(
-            symbol=symbol, pair_id=None, field="CryptoAccount.id", reason=ABSENT
+            symbol=symbol, pair_id=None, field="CryptoAccount.id", reason=NO_ID
         )
     return account.id
 
@@ -159,7 +160,7 @@ def pair_terms(pair: CurrencyPair, symbol: str) -> PairTerms:
     """
     if pair.id is None:
         raise UnusableCryptoDataError(
-            symbol=symbol, pair_id=None, field="CurrencyPair.id", reason=ABSENT
+            symbol=symbol, pair_id=None, field="CurrencyPair.id", reason=NO_ID
         )
     price_increment = pair.min_order_price_increment
     if price_increment is None or price_increment <= 0:

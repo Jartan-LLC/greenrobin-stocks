@@ -214,7 +214,7 @@ def test_an_unusable_pair_is_refused_before_any_quote(
 
     error = caught.value
     assert (error.symbol, error.pair_id, error.field) == ("DOGE", pair_id, f"CurrencyPair.{field}")
-    assert error.reason == "is absent, zero or negative"
+    assert error.reason == ("is absent" if field == "id" else "is absent, zero or negative")
     assert not isinstance(error, ValueError)
     assert sent_requests(http) == READS
 
