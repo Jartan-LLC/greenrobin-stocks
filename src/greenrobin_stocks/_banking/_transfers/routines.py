@@ -4,14 +4,16 @@ Every check of an argument runs before the routine's first effect, so a refused 
 sends nothing. A transfer given an account number reads the account listing before its
 POST, and sends nothing when the listing refuses the account. Only the account the number
 names is read into a model, so another listed account the model can't read doesn't stop the
-transfer. Each routine sends its POST once; the request path sends it once more only after
-a 401, with the renewed session. Neither routine logs or remembers anything. Only a
-transfer's timeout is caught, to say the money may have moved. A success reply is read with
-``record_of_reply``, the order replies' rule: one that holds no record with an id raises
+transfer. Each routine sends its POST once, through ``post``; the request path sends it
+once more only after a 401, with the renewed session. Neither routine logs or remembers
+anything. ``post`` adds a note to a failure of the POST that Robinhood may have acted on,
+saying what to read before trying again. A success reply is read with ``record_of_reply``,
+the order replies' rule: one that holds no record with an id raises
 ``UnexpectedResponseError``, since Robinhood may have acted on the POST.
 """
 
 from decimal import Decimal
+from http import HTTPStatus
 from typing import Literal, TypeVar
 from uuid import uuid4
 
@@ -27,8 +29,10 @@ from greenrobin_stocks._banking._bank_records import (
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
-from greenrobin_stocks._request import JSONValue, RequestTimeoutError, UnexpectedResponseError
+from greenrobin_stocks._request import JSONValue, RequestFailedError, UnexpectedResponseError
 from greenrobin_stocks._request.entries import Answer, exchange
+from greenrobin_stocks._request.errors import unsent
+from greenrobin_stocks._request.redaction import redact_url
 
 TRANSFER_OUTCOME = "the transfer may have been made: read the bank transfers before trying again"
 UNLINK_OUTCOME = (
@@ -147,9 +151,9 @@ def transfer(
         The transfer, or ``None`` when Robinhood sends no record.
 
     Raises:
-        RequestTimeoutError: The POST timed out; its detail says the transfer may have been
-            made. It chains nothing. A listing read that times out raises the request
-            path's own, without that detail.
+        RequestFailedError: The POST failed; one Robinhood may have acted on carries the
+            note ``post`` adds. A failed listing read raises the request path's own, with
+            no note.
         UnexpectedResponseError: The success reply isn't a JSON object, holds a value a
             field can't read, or has no id; its detail says the transfer may have been made.
     """
@@ -163,19 +167,45 @@ def transfer(
         "ref_id": str(uuid4()),
     }
     if number is not None:
-        # Outside the try below: a listing read moves no money, so its timeout isn't rewrapped.
         yield from check_transfer_account(state, number)
         form["account_id"] = number
+    answer = yield from post(state, TRANSFERS_URL, form, outcome=TRANSFER_OUTCOME)
+    return record_of_reply(BankTransfer, answer, url=TRANSFERS_URL, outcome=TRANSFER_OUTCOME)
+
+
+def post(
+    state: ClientState, url: str, form: dict[str, str] | None, *, outcome: str
+) -> Routine[Answer]:
+    """Send one hooked POST and return its judged answer.
+
+    A failure of this POST that Robinhood may have acted on gets ``outcome`` as a note and
+    propagates unchanged otherwise: its kind, status and body stay the request path's. That
+    is every failure once the POST reached Robinhood but a refusal with a 4xx status. A
+    failure before the connection was made gets no note, and nor does a failure of a request
+    the session hook sends, such as a session renewal: the POST either wasn't sent yet or was
+    answered 401.
+
+    Args:
+        state: The client's state.
+        url: The URL to POST to.
+        form: The form to send, or ``None`` to send no body.
+        outcome: What Robinhood may have done and what to read before trying again.
+
+    Raises:
+        RequestFailedError: The request path's, unchanged but for the note.
+    """
     try:
-        answer = yield from exchange(
-            state, "POST", TRANSFERS_URL, params=None, json=None, data=form, hooked=True
+        return (
+            yield from exchange(state, "POST", url, params=None, json=None, data=form, hooked=True)
         )
-    except RequestTimeoutError as caught:
-        timed_out = caught
-    else:
-        return record_of_reply(BankTransfer, answer, url=TRANSFERS_URL, outcome=TRANSFER_OUTCOME)
-    # Raised outside the handler, so the request path's exception isn't chained.
-    raise RequestTimeoutError(method=timed_out.method, url=timed_out.url, detail=TRANSFER_OUTCOME)
+    except RequestFailedError as error:
+        refused = (
+            error.status is not None
+            and HTTPStatus.BAD_REQUEST <= error.status < HTTPStatus.INTERNAL_SERVER_ERROR
+        )
+        if error.url == redact_url(url) and not unsent(error) and not refused:
+            error.add_note(f"{outcome[:1].upper()}{outcome[1:]}.")
+        raise
 
 
 def unlink_url(bank_id: str) -> str:
@@ -194,12 +224,14 @@ def unlink(state: ClientState, bank_id: object) -> Routine[BankAccount | None]:
         The bank account, or ``None`` when Robinhood sends no record.
 
     Raises:
+        RequestFailedError: The POST failed; one Robinhood may have acted on carries the
+            note ``post`` adds.
         UnexpectedResponseError: The success reply isn't a JSON object, holds a value a
             field can't read, or has no id; its detail says the account may have been
             unlinked.
     """
     url = unlink_url(check_bank_id(bank_id))
-    answer = yield from exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
+    answer = yield from post(state, url, None, outcome=UNLINK_OUTCOME)
     return record_of_reply(BankAccount, answer, url=url, outcome=UNLINK_OUTCOME)
 
 

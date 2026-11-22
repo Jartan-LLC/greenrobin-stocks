@@ -59,12 +59,16 @@ TRANSFER_PHRASES = [
     "an unreadable reply",
     "a ``None`` result",
     "has no ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``",
+    "every failure of it but a 4xx refusal",
+    "carries a note saying the transfer may have been made",
 ]
 UNLINK_PHRASES = [
     "the record Robinhood sends back",
     "``None`` when Robinhood sends none",
     "has no ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``",
     "may have been unlinked",
+    "every failure of it but a 4xx refusal",
+    "carries a note saying the account may have been unlinked",
 ]
 
 

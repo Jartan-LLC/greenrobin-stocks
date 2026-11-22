@@ -3,8 +3,9 @@
 Unlink sends one body-less POST to the relationship's ``unlink/`` path and returns the
 record Robinhood sends back as a ``BankAccount``, or ``None``. A bank id that could change
 the request's path is refused before anything is sent, and every failure raises after the
-one POST, with no transfer warning. A reply that can't be read as a bank account with an id
-says the account may have been unlinked.
+one POST. A failure once the POST reached Robinhood, other than a 4xx refusal, carries a note
+saying the account may have been unlinked, and a reply that can't be read as a bank account
+with an id says so in its message.
 """
 
 from datetime import UTC, datetime
@@ -16,7 +17,9 @@ import pytest
 from greenrobin_stocks import (
     BankAccount,
     Client,
+    ConnectionFailedError,
     LoginRequiredError,
+    RequestFailedError,
     RequestRefusedError,
     RequestTimeoutError,
     UnexpectedResponseError,
@@ -214,7 +217,7 @@ def test_a_bank_id_that_is_not_a_str_is_refused_with_type_error(
     assert_refused_quietly(raised.value, http, caplog)
 
 
-# Failures raise after the one POST, unchanged
+# Failures raise after the one POST
 
 
 def test_a_refused_unlink_raises_with_status_and_body(
@@ -232,19 +235,52 @@ def test_a_refused_unlink_raises_with_status_and_body(
     assert_no_banking_record(caplog)
 
 
-def test_a_timed_out_unlink_raises_without_the_transfer_warning(
-    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture
+UNLINKED_NOTE = (
+    "The account may have been unlinked: read the linked bank accounts before trying again."
+)
+
+
+@pytest.mark.parametrize(
+    ("reply", "kind"),
+    [
+        ({"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError),
+        ({"body": httpx2.RemoteProtocolError("synthetic")}, ConnectionFailedError),
+        ({"body": httpx2.ReadTimeout("synthetic timeout")}, RequestTimeoutError),
+    ],
+    ids=["500", "dropped", "read-timeout"],
+)
+def test_a_failure_after_the_unlink_post_was_sent_says_it_may_have_been_unlinked(
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    reply: dict[str, object],
+    kind: type[RequestFailedError],
 ):
     watch_logs(caplog)
-    http.post(unlink_url(RELATIONSHIP_ID), body=httpx2.ReadTimeout("synthetic timeout"))
+    http.post(unlink_url(RELATIONSHIP_ID), **reply)
 
-    with pytest.raises(RequestTimeoutError) as raised:
+    with pytest.raises(kind) as raised:
         client.unlink_bank_account(RELATIONSHIP_ID)
 
-    assert str(raised.value).endswith(": ReadTimeout")
-    assert "may have been made" not in str(raised.value)
+    assert type(raised.value) is kind
+    assert raised.value.__notes__ == [UNLINKED_NOTE]
+    assert "may have been" not in str(raised.value)
     assert_one_unlink_post(http)
     assert_no_banking_record(caplog)
+
+
+def test_an_unlink_refused_with_a_4xx_or_never_connected_carries_no_note(
+    client: Client, http: HttpMock
+):
+    http.post(unlink_url(RELATIONSHIP_ID), status=404, json={"detail": "synthetic"})
+    with pytest.raises(RequestRefusedError) as refused:
+        client.unlink_bank_account(RELATIONSHIP_ID)
+    http.post(unlink_url(RELATIONSHIP_ID), body=httpx2.ConnectError("synthetic"))
+    with pytest.raises(ConnectionFailedError) as unconnected:
+        client.unlink_bank_account(RELATIONSHIP_ID)
+
+    assert not hasattr(refused.value, "__notes__")
+    assert not hasattr(unconnected.value, "__notes__")
 
 
 # The login guard

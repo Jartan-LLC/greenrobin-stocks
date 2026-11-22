@@ -2,10 +2,9 @@
 
 With the listed individual account's number, an accepted amount is sent after the listing,
 a refused one sends nothing, not even the listing, and a POST that fails raises the plain
-transfer's exception after exactly one POST, the timeout and an unreadable success reply with
-its warning. A listing that
-fails raises the request path's own exception, without the transfer warning, and nothing is
-POSTed.
+transfer's exception after exactly one POST, with the plain transfer's note or warning. A
+listing that fails raises the request path's own exception, with no note or warning, and
+nothing is POSTed.
 """
 
 import decimal
@@ -122,8 +121,9 @@ def test_the_amount_checks_answer_the_same_under_a_small_caller_context_with_an_
     assert http.calls == []
 
 
-# A failed POST raises after exactly one POST, after the listing; only a success reply that
-# can't be read carries the transfer warning
+# A failed POST raises after exactly one POST, after the listing. A failure once the POST
+# reached Robinhood carries the transfer note, a 4xx refusal none; a success reply that
+# can't be read as a transfer says it in its message
 
 POST_FAILURES = [
     ("400", {"status": 400, "json": {"detail": "synthetic refusal"}}, RequestRefusedError),
@@ -144,11 +144,13 @@ POST_FAILURES = [
     ("list-201", {"status": 201, "json": [1]}, UnexpectedResponseError),
 ]
 WARNED = {"list-201"}
+NOTED = {"500", "503", "dropped", "text-201"}
+TRANSFER_NOTE = "The transfer may have been made: read the bank transfers before trying again."
 
 
 @pytest.mark.parametrize(
-    ("reply", "error", "warned"),
-    [(r, e, i in WARNED) for i, r, e in POST_FAILURES],
+    ("reply", "error", "warned", "noted"),
+    [(r, e, i in WARNED, i in NOTED) for i, r, e in POST_FAILURES],
     ids=[i for i, _, _ in POST_FAILURES],
 )
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
@@ -161,6 +163,7 @@ def test_a_failed_post_raises_after_the_listing_and_one_post(  # noqa: PLR0913, 
     reply: dict[str, object],
     error: type[Exception],
     warned: bool,
+    noted: bool,
 ):
     watch_logs(caplog)
     register_listing(http)
@@ -173,6 +176,7 @@ def test_a_failed_post_raises_after_the_listing_and_one_post(  # noqa: PLR0913, 
         assert raised.value.status == reply["status"]
         assert raised.value.body == reply["json"]
     assert (TRANSFER_OUTCOME in str(raised.value)) is warned
+    assert getattr(raised.value, "__notes__", []) == ([TRANSFER_NOTE] if noted else [])
     assert harness_run.clock.waits == []
     assert requests_sent(http) == [LISTING_GET, POST]
     assert_no_banking_record(caplog)
@@ -180,7 +184,7 @@ def test_a_failed_post_raises_after_the_listing_and_one_post(  # noqa: PLR0913, 
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
-def test_a_timed_out_post_raises_the_warning_after_the_listing_and_one_post(
+def test_a_timed_out_post_raises_with_the_note_after_the_listing_and_one_post(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str
 ):
     watch_logs(caplog)
@@ -197,7 +201,8 @@ def test_a_timed_out_post_raises_the_warning_after_the_listing_and_one_post(
         None,
         None,
     )
-    assert str(error) == f"Timed out: POST {TRANSFERS_URL}: {TRANSFER_OUTCOME}"
+    assert str(error) == f"Timed out: POST {TRANSFERS_URL}: ReadTimeout"
+    assert error.__notes__ == [TRANSFER_NOTE]
     assert error.__cause__ is None
     assert error.__context__ is None
     assert requests_sent(http) == [LISTING_GET, POST]
@@ -220,6 +225,7 @@ def test_a_listing_answered_500_raises_unchanged_and_nothing_is_posted(
 
     assert (raised.value.status, raised.value.method) == (500, "GET")
     assert TRANSFER_OUTCOME not in str(raised.value)
+    assert not hasattr(raised.value, "__notes__")
     assert requests_sent(http) == [LISTING_GET]
 
 
@@ -236,6 +242,7 @@ def test_a_timed_out_listing_raises_without_the_transfer_warning_and_nothing_is_
     assert raised.value.method == "GET"
     assert TRANSFER_OUTCOME not in str(raised.value)
     assert "transfer" not in str(raised.value)
+    assert not hasattr(raised.value, "__notes__")
     assert requests_sent(http) == [LISTING_GET]
 
 
@@ -250,4 +257,5 @@ def test_a_dropped_listing_raises_unchanged_and_nothing_is_posted(
         send(client, name)
 
     assert raised.value.method == "GET"
+    assert not hasattr(raised.value, "__notes__")
     assert requests_sent(http) == [LISTING_GET]

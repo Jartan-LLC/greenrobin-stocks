@@ -69,16 +69,17 @@ class SyncMethods(SyncCore):
                 ASCII letters and digits; nothing is sent. Or ``account_number`` names an
                 IRA, an account whose type Robinhood didn't send or a number the listing
                 doesn't hold; only the listing was read.
-            RequestTimeoutError: Robinhood didn't answer in time; its message says the
-                transfer may have been made.
-            RequestFailedError: The request failed otherwise: its kind, such as
-                ``RequestRefusedError`` for an error status, ``ConnectionFailedError`` or
-                ``UnexpectedResponseError`` for a body that can't be read, says how. A
-                success reply that isn't a JSON object, holds a value a field can't read or
-                has no ``id`` raises ``UnexpectedResponseError`` with the reply as
-                ``body``; its message says the transfer may have been made. A failure of
-                the account listing's read, a timeout included, raises before any money
-                moves.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. Once the transfer's request was sent, every failure
+                of it but a 4xx refusal, a 5xx, a timeout and a dropped connection among
+                them, carries a note saying the transfer may have been made: read the bank
+                transfers before calling again. A success reply that isn't a JSON object,
+                holds a value a field can't read or has no ``id`` raises
+                ``UnexpectedResponseError`` with the reply as ``body``; its message says
+                the transfer may have been made. A failure of the account listing's read,
+                a timeout included, raises with no note before any money moves.
             UnreadableFieldError: The account listing holds a value a field can't read.
                 Only the account ``account_number`` names is read, so another account with
                 such a value doesn't stop the transfer; an entry that isn't an object or
@@ -139,16 +140,17 @@ class SyncMethods(SyncCore):
                 ASCII letters and digits; nothing is sent. Or ``account_number`` names an
                 IRA, an account whose type Robinhood didn't send or a number the listing
                 doesn't hold; only the listing was read.
-            RequestTimeoutError: Robinhood didn't answer in time; its message says the
-                transfer may have been made.
-            RequestFailedError: The request failed otherwise: its kind, such as
-                ``RequestRefusedError`` for an error status, ``ConnectionFailedError`` or
-                ``UnexpectedResponseError`` for a body that can't be read, says how. A
-                success reply that isn't a JSON object, holds a value a field can't read or
-                has no ``id`` raises ``UnexpectedResponseError`` with the reply as
-                ``body``; its message says the transfer may have been made. A failure of
-                the account listing's read, a timeout included, raises before any money
-                moves.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. Once the transfer's request was sent, every failure
+                of it but a 4xx refusal, a 5xx, a timeout and a dropped connection among
+                them, carries a note saying the transfer may have been made: read the bank
+                transfers before calling again. A success reply that isn't a JSON object,
+                holds a value a field can't read or has no ``id`` raises
+                ``UnexpectedResponseError`` with the reply as ``body``; its message says
+                the transfer may have been made. A failure of the account listing's read,
+                a timeout included, raises with no note before any money moves.
             UnreadableFieldError: The account listing holds a value a field can't read.
                 Only the account ``account_number`` names is read, so another account with
                 such a value doesn't stop the transfer; an entry that isn't an object or
@@ -185,10 +187,13 @@ class SyncMethods(SyncCore):
             RequestFailedError: The request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A success reply that isn't a JSON object, holds a
-                value a field can't read or has no ``id`` raises ``UnexpectedResponseError``
-                with the reply as ``body``; its message says the account may have been
-                unlinked.
+                can't be read, says how. Once the request was sent, every failure of it but
+                a 4xx refusal, a 5xx, a timeout and a dropped connection among them, carries
+                a note saying the account may have been unlinked: read the linked bank
+                accounts before calling again. A success reply that isn't a JSON object,
+                holds a value a field can't read or has no ``id`` raises
+                ``UnexpectedResponseError`` with the reply as ``body``; its message says the
+                account may have been unlinked.
         """
         return self._run(unlink(self._state, bank_id))
 
@@ -244,16 +249,17 @@ class AsyncMethods(AsyncCore):
                 ASCII letters and digits; nothing is sent. Or ``account_number`` names an
                 IRA, an account whose type Robinhood didn't send or a number the listing
                 doesn't hold; only the listing was read.
-            RequestTimeoutError: Robinhood didn't answer in time; its message says the
-                transfer may have been made.
-            RequestFailedError: The request failed otherwise: its kind, such as
-                ``RequestRefusedError`` for an error status, ``ConnectionFailedError`` or
-                ``UnexpectedResponseError`` for a body that can't be read, says how. A
-                success reply that isn't a JSON object, holds a value a field can't read or
-                has no ``id`` raises ``UnexpectedResponseError`` with the reply as
-                ``body``; its message says the transfer may have been made. A failure of
-                the account listing's read, a timeout included, raises before any money
-                moves.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. Once the transfer's request was sent, every failure
+                of it but a 4xx refusal, a 5xx, a timeout and a dropped connection among
+                them, carries a note saying the transfer may have been made: read the bank
+                transfers before calling again. A success reply that isn't a JSON object,
+                holds a value a field can't read or has no ``id`` raises
+                ``UnexpectedResponseError`` with the reply as ``body``; its message says
+                the transfer may have been made. A failure of the account listing's read,
+                a timeout included, raises with no note before any money moves.
             UnreadableFieldError: The account listing holds a value a field can't read.
                 Only the account ``account_number`` names is read, so another account with
                 such a value doesn't stop the transfer; an entry that isn't an object or
@@ -314,16 +320,17 @@ class AsyncMethods(AsyncCore):
                 ASCII letters and digits; nothing is sent. Or ``account_number`` names an
                 IRA, an account whose type Robinhood didn't send or a number the listing
                 doesn't hold; only the listing was read.
-            RequestTimeoutError: Robinhood didn't answer in time; its message says the
-                transfer may have been made.
-            RequestFailedError: The request failed otherwise: its kind, such as
-                ``RequestRefusedError`` for an error status, ``ConnectionFailedError`` or
-                ``UnexpectedResponseError`` for a body that can't be read, says how. A
-                success reply that isn't a JSON object, holds a value a field can't read or
-                has no ``id`` raises ``UnexpectedResponseError`` with the reply as
-                ``body``; its message says the transfer may have been made. A failure of
-                the account listing's read, a timeout included, raises before any money
-                moves.
+            RequestFailedError: A request failed: its kind, such as
+                ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
+                ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
+                can't be read, says how. Once the transfer's request was sent, every failure
+                of it but a 4xx refusal, a 5xx, a timeout and a dropped connection among
+                them, carries a note saying the transfer may have been made: read the bank
+                transfers before calling again. A success reply that isn't a JSON object,
+                holds a value a field can't read or has no ``id`` raises
+                ``UnexpectedResponseError`` with the reply as ``body``; its message says
+                the transfer may have been made. A failure of the account listing's read,
+                a timeout included, raises with no note before any money moves.
             UnreadableFieldError: The account listing holds a value a field can't read.
                 Only the account ``account_number`` names is read, so another account with
                 such a value doesn't stop the transfer; an entry that isn't an object or
@@ -360,9 +367,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: The request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. A success reply that isn't a JSON object, holds a
-                value a field can't read or has no ``id`` raises ``UnexpectedResponseError``
-                with the reply as ``body``; its message says the account may have been
-                unlinked.
+                can't be read, says how. Once the request was sent, every failure of it but
+                a 4xx refusal, a 5xx, a timeout and a dropped connection among them, carries
+                a note saying the account may have been unlinked: read the linked bank
+                accounts before calling again. A success reply that isn't a JSON object,
+                holds a value a field can't read or has no ``id`` raises
+                ``UnexpectedResponseError`` with the reply as ``body``; its message says the
+                account may have been unlinked.
         """
         return await self._run(unlink(self._state, bank_id))
