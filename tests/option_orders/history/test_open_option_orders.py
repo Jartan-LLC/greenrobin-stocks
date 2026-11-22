@@ -174,6 +174,23 @@ def test_an_open_order_outside_the_account_given_refuses_the_run_before_any_canc
     assert requests(http) == [("GET", OPTION_ORDERS_URL, query)]
 
 
+@pytest.mark.parametrize("account", ELSEWHERE)
+def test_a_closed_order_outside_the_account_given_leaves_the_run_alone(
+    client: Client, http: HttpMock, account: str | None
+):
+    # Only open orders are cancelled, so only they are checked against the account.
+    query = {"account_numbers": ACCOUNT_1}
+    own = of_account(open_order(0), ACCOUNT_1)
+    closed = of_account(all_orders()[1], account)
+    http.get(OPTION_ORDERS_URL, query=query, json=page(own, closed))
+    http.post(f"{OPTION_ORDERS_URL}{own['id']}/cancel/", json={})
+
+    orders = client.cancel_all_option_orders(account_number=ACCOUNT_1)
+
+    assert [order.raw for order in orders] == [own]
+    assert requests(http) == [("GET", OPTION_ORDERS_URL, query), cancel_request(own["id"])]
+
+
 def test_with_no_account_given_open_orders_of_every_account_are_cancelled(
     client: Client, http: HttpMock
 ):
