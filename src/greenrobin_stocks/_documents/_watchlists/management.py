@@ -3,17 +3,18 @@
 Each routine checks its names before its first effect, reads what the write needs (the
 owner's id, or the list by its name), then sends one POST, PATCH or DELETE through the
 request path, which raises every failure. None catches, logs or remembers anything.
-
-The shared names come from their defining modules, not the sub-package root, which imports
-this module while it initialises.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._documents._watchlists.lists import check_name, resolve_list_id
 from greenrobin_stocks._documents._watchlists.models import Watchlist
-from greenrobin_stocks._market_data import IncompleteResponseError
 from greenrobin_stocks._models.base import Model, build, id_field
-from greenrobin_stocks._request import JSONValue, request, user_profile_url
+from greenrobin_stocks._request import (
+    IncompleteResponseError,
+    JSONValue,
+    request,
+    user_profile_url,
+)
 
 MANAGED_LISTS_URL = "https://api.robinhood.com/midlands/lists/"
 

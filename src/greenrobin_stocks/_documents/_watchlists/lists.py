@@ -11,9 +11,8 @@ from greenrobin_stocks._documents._watchlists.errors import (
     UnknownWatchlistError,
 )
 from greenrobin_stocks._documents._watchlists.models import Watchlist
-from greenrobin_stocks._market_data import IncompleteResponseError
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import paginate
+from greenrobin_stocks._request import IncompleteResponseError, paginate
 
 LISTS_URL = "https://api.robinhood.com/midlands/lists/default/"
 ITEMS_URL = "https://api.robinhood.com/midlands/lists/items/"

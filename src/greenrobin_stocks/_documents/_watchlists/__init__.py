@@ -4,16 +4,10 @@ The sub-package holds the reads, the symbol edits, and the lists' creation, rena
 deletion.
 
 The methods of ``SyncMethods`` and ``AsyncMethods`` are each guarded and one line over a
-routine: ``lists.py`` holds the routines every method shares, ``items.py`` the items read and
-``edits.py`` the symbol edits; ``management`` creates, renames and deletes. Each module imports
-the shared routines from ``lists.py``, not from this root: the root imports those modules while
-it initialises.
-
-This sub-package imports the stdlib, ``greenrobin_stocks._core``,
-``greenrobin_stocks._request``, ``greenrobin_stocks._models.base``,
-``greenrobin_stocks._documents._keys`` and the market data slot's root,
-``greenrobin_stocks._market_data``; never the documents composition or another
-sub-package.
+routine: ``lists.py`` holds the routines every method shares, ``items.py`` the items read,
+``edits.py`` the symbol edits, and ``management.py`` the lists' creation, renaming and
+deletion. Each module imports the shared routines from ``lists.py``, not from this root: the
+root imports those modules while it initialises.
 """
 
 # The exported names are bound with a redundant alias, the form type checkers and ruff's F401
@@ -143,9 +137,8 @@ class SyncMethods(SyncCore):
                 instrument; nothing is posted.
             RequestFailedError: A request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, says how. A failed POST is
-                not sent again, but for the request path's one resend after a 401, and
-                no later symbol is sent; the symbols already added
-                stay added.
+                not sent again, except for the request path's one resend after a 401,
+                and no later symbol is sent; the symbols already added stay added.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is posted. Or a POST's
                 reply isn't a JSON object; that symbol was sent, and no later one is.
@@ -185,9 +178,8 @@ class SyncMethods(SyncCore):
                 instrument; nothing is posted.
             RequestFailedError: A request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, says how. A failed POST is
-                not sent again, but for the request path's one resend after a 401, and
-                no later symbol is sent; the symbols already removed
-                stay removed.
+                not sent again, except for the request path's one resend after a 401,
+                and no later symbol is sent; the symbols already removed stay removed.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is posted. Or a POST's
                 reply isn't a JSON object; that symbol was sent, and no later one is.
@@ -215,7 +207,7 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The profile has no ``id``; nothing is posted.
             RequestFailedError: A request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, says how. A failed POST is
-                not sent again, but for the request path's one resend after a 401.
+                not sent again, except for the request path's one resend after a 401.
             UnreadableFieldError: The profile or the POST's reply can't be read. After
                 the POST, the list may exist even though the call raised.
         """
@@ -245,7 +237,7 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The matched list has no ``id``; nothing is changed.
             RequestFailedError: A request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, says how. A failed PATCH is
-                not sent again, but for the request path's one resend after a 401.
+                not sent again, except for the request path's one resend after a 401.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is changed. Or the PATCH's
                 reply isn't a JSON object; the list may have been renamed.
@@ -275,7 +267,7 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The matched list has no ``id``; nothing is deleted.
             RequestFailedError: A request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, says how. A failed DELETE is
-                not sent again, but for the request path's one resend after a 401.
+                not sent again, except for the request path's one resend after a 401.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is deleted. Or the DELETE's
                 reply isn't a JSON object; the list may have been deleted.
@@ -370,9 +362,8 @@ class AsyncMethods(AsyncCore):
                 instrument; nothing is posted.
             RequestFailedError: A request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, says how. A failed POST is
-                not sent again, but for the request path's one resend after a 401, and
-                no later symbol is sent; the symbols already added
-                stay added.
+                not sent again, except for the request path's one resend after a 401,
+                and no later symbol is sent; the symbols already added stay added.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is posted. Or a POST's
                 reply isn't a JSON object; that symbol was sent, and no later one is.
@@ -414,9 +405,8 @@ class AsyncMethods(AsyncCore):
                 instrument; nothing is posted.
             RequestFailedError: A request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, says how. A failed POST is
-                not sent again, but for the request path's one resend after a 401, and
-                no later symbol is sent; the symbols already removed
-                stay removed.
+                not sent again, except for the request path's one resend after a 401,
+                and no later symbol is sent; the symbols already removed stay removed.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is posted. Or a POST's
                 reply isn't a JSON object; that symbol was sent, and no later one is.
@@ -446,7 +436,7 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The profile has no ``id``; nothing is posted.
             RequestFailedError: A request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, says how. A failed POST is
-                not sent again, but for the request path's one resend after a 401.
+                not sent again, except for the request path's one resend after a 401.
             UnreadableFieldError: The profile or the POST's reply can't be read. After
                 the POST, the list may exist even though the call raised.
         """
@@ -476,7 +466,7 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The matched list has no ``id``; nothing is changed.
             RequestFailedError: A request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, says how. A failed PATCH is
-                not sent again, but for the request path's one resend after a 401.
+                not sent again, except for the request path's one resend after a 401.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is changed. Or the PATCH's
                 reply isn't a JSON object; the list may have been renamed.
@@ -506,7 +496,7 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The matched list has no ``id``; nothing is deleted.
             RequestFailedError: A request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, says how. A failed DELETE is
-                not sent again, but for the request path's one resend after a 401.
+                not sent again, except for the request path's one resend after a 401.
             UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
                 list holds a value a field can't read; nothing is deleted. Or the DELETE's
                 reply isn't a JSON object; the list may have been deleted.

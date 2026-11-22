@@ -86,7 +86,7 @@ def _read_page(answer: Answer, url: str) -> tuple[list[JSONValue], str | None]:
     link = page.get("next")
     if link is None or link == "":
         return results, None
-    if isinstance(link, str) and _is_robinhood(link):
+    if isinstance(link, str) and is_robinhood_link(link):
         return results, link
     raise UnexpectedResponseError(
         method="GET", url=url, status=answer.status, body=page, detail=_refusal(link)
@@ -125,7 +125,15 @@ def is_robinhood_url(url: httpx2.URL) -> bool:
     )
 
 
-def _is_robinhood(link: str) -> bool:
+def is_robinhood_link(link: str) -> bool:
+    """Say whether ``link``, parsed as httpx2 parses it, is a URL ``is_robinhood_url`` accepts.
+
+    Args:
+        link: The URL as a string.
+
+    Returns:
+        Whether httpx2 can parse it and it may be sent the session's headers.
+    """
     parsed = parsed_url(link)
     return parsed is not None and is_robinhood_url(parsed)
 

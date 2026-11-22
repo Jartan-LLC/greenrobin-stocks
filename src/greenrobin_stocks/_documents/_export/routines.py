@@ -43,14 +43,13 @@ from greenrobin_stocks._documents._export.rows import (
 from greenrobin_stocks._documents._keys import read_keys
 from greenrobin_stocks._documents._paths import check_directory
 from greenrobin_stocks._market_data import (
-    IncompleteResponseError,
     StockInstrument,
     instruments_for_ids,
     symbol_by_url,
 )
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._option_orders import OptionOrder, list_option_order_items
-from greenrobin_stocks._request import paginate
+from greenrobin_stocks._request import IncompleteResponseError, paginate
 from greenrobin_stocks._stock_orders import StockOrder, list_order_items
 
 
@@ -80,12 +79,14 @@ def stock_export(
         for item in items
         if (kind := stock_kind(**read_keys(StockOrder, item, *STOCK_KEYS))) is not None
     ]
-    written = [(order, rows) for order, kind in kept if (rows := stock_rows(order, kind))]
+    written = [
+        (order, order_rows) for order, kind in kept if (order_rows := stock_rows(order, kind))
+    ]
     symbols = yield from _stock_symbols(state, [order for order, _ in written])
     rows = [
         [symbol, *row]
-        for (_, order_rows), symbol in zip(written, symbols, strict=True)
-        for row in order_rows
+        for (_, its_rows), symbol in zip(written, symbols, strict=True)
+        for row in its_rows
     ]
     return (yield from blocking(csv_saver(target, STOCK_COLUMNS, rows)))
 

@@ -30,9 +30,8 @@ from greenrobin_stocks._request import (
     IncompleteResponseError,
     JSONValue,
     UnexpectedResponseError,
-    is_robinhood_url,
+    is_robinhood_link,
     paginate,
-    parsed_url,
     read_document,
 )
 
@@ -184,7 +183,7 @@ def _checked(position: int, document: Document) -> _Saveable:
         raise IncompleteResponseError("created_at", subject=document.id)
     if document.download_url is None:
         raise IncompleteResponseError("download_url", subject=document.id)
-    if not _is_robinhood(document.download_url):
+    if not is_robinhood_link(document.download_url):
         raise _bad_record(
             document, "a document's download_url isn't an https URL on robinhood.com or a subdomain"
         )
@@ -220,13 +219,8 @@ def _check_text(parameter: str, value: object) -> None:
         raise ValueError(msg)
 
 
-def _is_robinhood(url: str) -> bool:
-    parsed = parsed_url(url)
-    return parsed is not None and is_robinhood_url(parsed)
-
-
 def _check_robinhood_url(url: str) -> None:
-    if not _is_robinhood(url):
+    if not is_robinhood_link(url):
         msg = "url must be an https URL on robinhood.com or a subdomain"
         raise ValueError(msg)
 
