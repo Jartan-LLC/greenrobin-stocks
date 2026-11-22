@@ -131,6 +131,45 @@ def pairs_page(*extra: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def _btc_pair_with(field: str, value: Any, *, nested: bool = False) -> dict[str, Any]:
+    result = pair("BTC", QUOTE_PAIR_ID)
+    (result["asset_currency"] if nested else result)[field] = value
+    return result
+
+
+# A pairs-list item that can't be the DOGE pair, by symbol or by id, with the error it raises
+# when built: another asset's pair a field can't read, an item that isn't an object, and items
+# whose asset code or id isn't text.
+UNREADABLE_OTHER_PAIRS: list[Any] = [
+    pytest.param(
+        _btc_pair_with("min_order_size", "not a number"),
+        r"^CurrencyPair\.min_order_size: expected a decimal number$",
+        id="number",
+    ),
+    pytest.param(
+        _btc_pair_with("id", "not-a-uuid"),
+        r"^CurrencyPair\.id: expected a hyphenated UUID$",
+        id="id-not-a-uuid",
+    ),
+    pytest.param("not a pair", r"^CurrencyPair: expected a JSON object$", id="not-an-object"),
+    pytest.param(
+        _btc_pair_with("asset_currency", "BTC"),
+        r"^CurrencyPair\.asset_currency: expected a JSON object$",
+        id="asset-currency-not-an-object",
+    ),
+    pytest.param(
+        _btc_pair_with("code", 5, nested=True),
+        r"^CurrencyPair\.asset_currency\.code: expected a string$",
+        id="code-not-text",
+    ),
+    pytest.param(
+        _btc_pair_with("id", 5),
+        r"^CurrencyPair\.id: expected a hyphenated UUID$",
+        id="id-not-text",
+    ),
+]
+
+
 def account(**fields: Any) -> dict[str, Any]:
     """A synthetic crypto account, in the keys 3.4.16's docstring lists, ``fields`` replacing."""
     return {

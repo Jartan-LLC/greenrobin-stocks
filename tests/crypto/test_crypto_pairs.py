@@ -21,6 +21,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     UnexpectedResponseError,
     UnknownCryptoPairError,
+    UnreadableFieldError,
 )
 from tests.conftest import HttpMock
 from tests.crypto.support import (
@@ -28,6 +29,7 @@ from tests.crypto.support import (
     PAGE_FAILURES,
     PAIRS_URL,
     QUOTE_PAIR_ID,
+    UNREADABLE_OTHER_PAIRS,
     Failure,
     assert_not_logged_instead,
     assert_nothing_logged,
@@ -35,8 +37,11 @@ from tests.crypto.support import (
     next_link,
     on_client,
     on_symbol,
+    order_quote,
+    page,
     pair,
     pairs_page,
+    quote_url,
     register_pages,
     sent_requests,
     watch_logs,
@@ -342,6 +347,103 @@ def test_a_pairs_read_answered_404_raises_the_request_paths_error(client: Client
         client.get_crypto_info_by_id(DOGE_PAIR_ID)
 
     assert raised.value.status == 404
+
+
+# A lookup builds only the pair it finds: a pair it can't read stops it only when that pair
+# is the one asked for; the full list still raises on any pair it can't read
+
+LOOKUPS: list[Any] = [
+    pytest.param(on_client(lambda c: c.get_crypto_info("DOGE").id), id="get_crypto_info"),
+    pytest.param(on_client(lambda c: c.get_crypto_id("DOGE")), id="get_crypto_id"),
+    pytest.param(
+        on_client(lambda c: c.get_crypto_info_by_id(DOGE_PAIR_ID).id),
+        id="get_crypto_info_by_id",
+    ),
+    pytest.param(on_client(lambda c: c.get_crypto_quote("DOGE").id), id="get_crypto_quote"),
+]
+OTHER_PAIRS = [pytest.param(param.values[0], id=param.id) for param in UNREADABLE_OTHER_PAIRS]
+
+
+@pytest.mark.parametrize("lookup", LOOKUPS)
+@pytest.mark.parametrize("other", OTHER_PAIRS)
+def test_a_pair_a_field_can_t_read_doesn_t_stop_a_lookup_of_another(
+    client: Client, http: HttpMock, lookup: Callable[[Client], object], other: Any
+):
+    http.get(PAIRS_URL, query={}, json=page(other, pair("DOGE", DOGE_PAIR_ID)))
+    http.get(quote_url(DOGE_PAIR_ID), json=order_quote())
+
+    assert lookup(client) == DOGE_PAIR_ID
+
+
+@pytest.mark.parametrize(("other", "message"), UNREADABLE_OTHER_PAIRS)
+def test_the_full_pairs_list_raises_on_any_pair_a_field_can_t_read(
+    client: Client, http: HttpMock, other: Any, message: str
+):
+    http.get(PAIRS_URL, query={}, json=page(pair("DOGE", DOGE_PAIR_ID), other))
+
+    with pytest.raises(UnreadableFieldError, match=message):
+        client.get_crypto_currency_pairs()
+
+
+# The first match is the one built, so a later readable duplicate doesn't replace it.
+UNREADABLE_MATCHES: list[Any] = [
+    pytest.param(
+        on_client(lambda c: c.get_crypto_info("DOGE")),
+        DOGE_PAIR_ID,
+        {"min_order_size": "not a number"},
+        r"^CurrencyPair\.min_order_size: ",
+        id="by-symbol-number",
+    ),
+    pytest.param(
+        on_client(lambda c: c.get_crypto_quote("DOGE")),
+        "not-a-uuid",
+        {},
+        r"^CurrencyPair\.id: expected a hyphenated UUID$",
+        id="by-symbol-id-not-a-uuid",
+    ),
+    pytest.param(
+        on_client(lambda c: c.get_crypto_info_by_id(DOGE_PAIR_ID)),
+        DOGE_PAIR_ID,
+        {"min_order_size": "not a number"},
+        r"^CurrencyPair\.min_order_size: ",
+        id="by-id-number",
+    ),
+    pytest.param(
+        on_client(lambda c: c.get_crypto_info_by_id("not-a-uuid")),
+        "not-a-uuid",
+        {},
+        r"^CurrencyPair\.id: expected a hyphenated UUID$",
+        id="by-id-id-not-a-uuid",
+    ),
+]
+
+
+@pytest.mark.parametrize(("lookup", "pair_id", "fields", "message"), UNREADABLE_MATCHES)
+def test_a_found_pair_a_field_can_t_read_raises(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    lookup: Callable[[Client], object],
+    pair_id: str,
+    fields: dict[str, Any],
+    message: str,
+):
+    unreadable = {**pair("DOGE", pair_id), **fields}
+    duplicate = pair("DOGE", pair_id if pair_id == DOGE_PAIR_ID else QUOTE_PAIR_ID)
+    http.get(PAIRS_URL, query={}, json=page(unreadable, duplicate))
+
+    with pytest.raises(UnreadableFieldError, match=message):
+        lookup(client)
+
+    assert sent_requests(http) == [("GET", PAIRS_URL)]
+
+
+def test_an_empty_id_matches_no_pair_without_an_id(client: Client, http: HttpMock):
+    without_id = pair("DOGE", DOGE_PAIR_ID)
+    without_id["id"] = ""
+    http.get(PAIRS_URL, query={}, json=page(without_id))
+
+    with pytest.raises(UnknownCryptoPairError):
+        client.get_crypto_info_by_id("")
 
 
 # Nothing is remembered; each call asks again

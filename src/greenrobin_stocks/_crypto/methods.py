@@ -79,7 +79,8 @@ class SyncMethods(SyncCore):
     def get_crypto_info(self, symbol: str) -> CurrencyPair:
         """Read the currency pair of one crypto asset, matched by its asset code.
 
-        Every call reads the pairs again; nothing is remembered.
+        Every call reads the pairs again; nothing is remembered. Only the pair found is
+        built, so another pair with a value a field can't read doesn't stop it.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
@@ -94,7 +95,7 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: The pair found holds a value a field can't read.
             UnknownCryptoPairError: No pair has the symbol as its asset code.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed; nothing is sent.
@@ -106,7 +107,8 @@ class SyncMethods(SyncCore):
         """Read the currency pair with one pair id.
 
         It reads the pairs list and picks the pair with that id; every call reads it again.
-        The id is only compared with the pairs read, never sent.
+        The id is only compared with the pairs read, never sent. Only the pair found is
+        built, so another pair with a value a field can't read doesn't stop it.
 
         Args:
             crypto_id: The pair's id, as ``get_crypto_id`` returns it.
@@ -120,7 +122,7 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: The pair found holds a value a field can't read.
             UnknownCryptoPairError: No pair has the id.
             TypeError: ``crypto_id`` isn't a ``str``; nothing is sent.
         """
@@ -130,7 +132,8 @@ class SyncMethods(SyncCore):
     def get_crypto_id(self, symbol: str) -> str:
         """Read the pair id of one crypto asset, matched by its asset code.
 
-        Every call reads the pairs again; nothing is remembered.
+        Every call reads the pairs again; nothing is remembered. Only the pair found is
+        built, so another pair with a value a field can't read doesn't stop it.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
@@ -145,7 +148,7 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: The pair found holds a value a field can't read.
             UnknownCryptoPairError: No pair has the symbol as its asset code.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed; nothing is sent.
@@ -158,7 +161,8 @@ class SyncMethods(SyncCore):
         """Read the quote of one crypto asset, matched by its asset code.
 
         It reads the pairs to find the pair's id, then its quote; an unknown symbol sends no
-        quote request.
+        quote request. Only the pair found is built, so another pair with a value a field
+        can't read doesn't stop it.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
@@ -173,7 +177,8 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: The pair found, or the quote, holds a value a field can't
+                read.
             UnknownCryptoPairError: No pair has the symbol as its asset code.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed; nothing is sent.
@@ -212,7 +217,8 @@ class SyncMethods(SyncCore):
 
         The arguments are checked before any request, the pairs read included. It reads the
         pairs to find the pair's id, then its historicals; an unknown symbol sends no
-        historicals request.
+        historicals request. Only the pair found is built, so another pair with a value a
+        field can't read doesn't stop it.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
@@ -234,7 +240,8 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: The pair found, or the historicals answer, holds a value a
+                field can't read.
             UnknownCryptoPairError: No pair has the symbol as its asset code.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed; nothing is sent. An ``interval``,
@@ -1168,7 +1175,8 @@ class AsyncMethods(AsyncCore):
     async def get_crypto_info(self, symbol: str) -> CurrencyPair:
         """Read the currency pair of one crypto asset, matched by its asset code.
 
-        Every call reads the pairs again; nothing is remembered.
+        Every call reads the pairs again; nothing is remembered. Only the pair found is
+        built, so another pair with a value a field can't read doesn't stop it.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
@@ -1183,7 +1191,7 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: The pair found holds a value a field can't read.
             UnknownCryptoPairError: No pair has the symbol as its asset code.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed; nothing is sent.
@@ -1195,7 +1203,8 @@ class AsyncMethods(AsyncCore):
         """Read the currency pair with one pair id.
 
         It reads the pairs list and picks the pair with that id; every call reads it again.
-        The id is only compared with the pairs read, never sent.
+        The id is only compared with the pairs read, never sent. Only the pair found is
+        built, so another pair with a value a field can't read doesn't stop it.
 
         Args:
             crypto_id: The pair's id, as ``get_crypto_id`` returns it.
@@ -1209,7 +1218,7 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: The pair found holds a value a field can't read.
             UnknownCryptoPairError: No pair has the id.
             TypeError: ``crypto_id`` isn't a ``str``; nothing is sent.
         """
@@ -1219,7 +1228,8 @@ class AsyncMethods(AsyncCore):
     async def get_crypto_id(self, symbol: str) -> str:
         """Read the pair id of one crypto asset, matched by its asset code.
 
-        Every call reads the pairs again; nothing is remembered.
+        Every call reads the pairs again; nothing is remembered. Only the pair found is
+        built, so another pair with a value a field can't read doesn't stop it.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
@@ -1234,7 +1244,7 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: The pair found holds a value a field can't read.
             UnknownCryptoPairError: No pair has the symbol as its asset code.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed; nothing is sent.
@@ -1247,7 +1257,8 @@ class AsyncMethods(AsyncCore):
         """Read the quote of one crypto asset, matched by its asset code.
 
         It reads the pairs to find the pair's id, then its quote; an unknown symbol sends no
-        quote request.
+        quote request. Only the pair found is built, so another pair with a value a field
+        can't read doesn't stop it.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
@@ -1262,7 +1273,8 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: The pair found, or the quote, holds a value a field can't
+                read.
             UnknownCryptoPairError: No pair has the symbol as its asset code.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed; nothing is sent.
@@ -1301,7 +1313,8 @@ class AsyncMethods(AsyncCore):
 
         The arguments are checked before any request, the pairs read included. It reads the
         pairs to find the pair's id, then its historicals; an unknown symbol sends no
-        historicals request.
+        historicals request. Only the pair found is built, so another pair with a value a
+        field can't read doesn't stop it.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces
@@ -1323,7 +1336,8 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: The pair found, or the historicals answer, holds a value a
+                field can't read.
             UnknownCryptoPairError: No pair has the symbol as its asset code.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
             ValueError: ``symbol`` is empty once trimmed; nothing is sent. An ``interval``,

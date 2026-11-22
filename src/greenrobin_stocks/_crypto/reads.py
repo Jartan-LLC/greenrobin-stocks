@@ -7,11 +7,11 @@ functions. ``checked_crypto_id`` runs in ``get_crypto_quote_from_id``, before
 ``read_quote_by_id``, because order placement passes that routine the id Robinhood sent;
 the other checks run at the top of their routines, before the first request. A pair id
 Robinhood sent is checked when the pair is built: ``CurrencyPair.id`` is an ``id_field``, so
-the pairs read raises ``UnreadableFieldError`` for a pair whose id isn't a hyphenated UUID,
-before that id can reach a URL. ``checked_crypto_id`` guards only the id a caller passes, and
-reading ``CurrencyPair.id`` as plain text would leave the quote and historicals URLs open to
-whatever id Robinhood sent. No routine catches a request's exception, logs, retries or
-remembers an answer.
+building a pair whose id isn't a hyphenated UUID raises ``UnreadableFieldError``. The pairs
+read builds every pair and a lookup builds the pair it finds, so no such id can reach a URL.
+``checked_crypto_id`` guards only the id a caller passes, and reading ``CurrencyPair.id`` as
+plain text would leave the quote and historicals URLs open to whatever id Robinhood sent. No
+routine catches a request's exception, logs, retries or remembers an answer.
 """
 
 import re
@@ -27,7 +27,7 @@ from greenrobin_stocks._crypto.models import (
     CurrencyPair,
 )
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import UnexpectedResponseError, paginate, request
+from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, paginate, request
 
 ACCOUNTS_URL = "https://nummus.robinhood.com/accounts/"
 CURRENCY_PAIRS_URL = "https://nummus.robinhood.com/currency_pairs/"
@@ -132,14 +132,18 @@ def read_pairs(state: ClientState) -> Routine[list[CurrencyPair]]:
 def read_pair_by_symbol(state: ClientState, symbol: object) -> Routine[CurrencyPair]:
     """Read the first pair whose asset code is ``symbol``, trimmed and upper-cased.
 
+    Only that pair is built, so another pair a field can't read doesn't stop the lookup.
+
     Raises:
         UnknownCryptoPairError: No pair has that asset code.
+        UnreadableFieldError: The pair found holds a value a field can't read.
     """
     normalized = checked_symbol(symbol)
-    pairs = yield from read_pairs(state)
-    for pair in pairs:
-        if pair.asset_currency is not None and pair.asset_currency.code == normalized:
-            return pair
+    items = yield from paginate(state, CURRENCY_PAIRS_URL)
+    for item in items:
+        asset = item.get("asset_currency") if isinstance(item, dict) else None
+        if _sent_text(asset, "code") == normalized:
+            return build(CurrencyPair, item)
     # checked_symbol has refused anything but a str.
     raise UnknownCryptoPairError(symbol=str(symbol))
 
@@ -161,18 +165,34 @@ def read_pair_id(state: ClientState, symbol: object) -> Routine[str]:
 def read_pair_by_id(state: ClientState, crypto_id: object) -> Routine[CurrencyPair]:
     """Read the first pair whose id is ``crypto_id``, from the pairs list.
 
+    Only that pair is built, as in :func:`read_pair_by_symbol`.
+
     Raises:
         TypeError: ``crypto_id`` isn't a ``str``; nothing is sent.
         UnknownCryptoPairError: No pair has that id.
+        UnreadableFieldError: The pair found holds a value a field can't read.
     """
     if not isinstance(crypto_id, str):
         msg = f"crypto_id must be a str, not {type(crypto_id).__name__}"
         raise TypeError(msg)
-    pairs = yield from read_pairs(state)
-    for pair in pairs:
-        if pair.id == crypto_id:
-            return pair
+    items = yield from paginate(state, CURRENCY_PAIRS_URL)
+    for item in items:
+        if _sent_text(item, "id") == crypto_id:
+            return build(CurrencyPair, item)
     raise UnknownCryptoPairError(crypto_id=crypto_id)
+
+
+def _sent_text(item: JSONValue, key: str) -> str | None:
+    """Return ``item[key]`` when ``item`` is an object and that value is non-empty text.
+
+    The lookups match on this before building an item, so for an item that builds it equals
+    the field the built pair reads. An item that isn't an object, or whose value isn't text,
+    gets ``None`` and is skipped: building it raises, so it can't be the pair asked for.
+    """
+    if not isinstance(item, dict):
+        return None
+    value = item.get(key)
+    return value if isinstance(value, str) and value else None
 
 
 def read_quote_by_id(state: ClientState, crypto_id: str) -> Routine[CryptoQuote]:
