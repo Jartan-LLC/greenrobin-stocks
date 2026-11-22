@@ -9,6 +9,7 @@ import importlib
 import inspect
 import pkgutil
 from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -30,6 +31,7 @@ from greenrobin_stocks import (
 from greenrobin_stocks._core import REMOVED_NAMES, ClientState
 from greenrobin_stocks._market_data import Symbols
 from greenrobin_stocks._models.base import Model, declared_fields
+from greenrobin_stocks._streaming.protocol import KEEPALIVE_EVERY, KEEPALIVE_TIMEOUT, SILENT_SECONDS
 from tests.convention import assert_follows_convention
 
 pytestmark = pytest.mark.unit
@@ -183,7 +185,7 @@ DOC_STATEMENTS = (
     "The library never reconnects or resubscribes: after a stream ends, subscribe again.",
     "A quiet market isn't an error",
     "``QuoteStreamEndedError`` when",
-    "``QuoteStreamTimeoutError`` when no message of any kind arrives for 150 seconds",
+    f"``QuoteStreamTimeoutError`` when no message of any kind arrives for {SILENT_SECONDS} seconds",
     "``UnreadableFieldError`` for an update whose field can't be read",
 )
 SYNC_STOP_STATEMENTS = (
@@ -216,3 +218,22 @@ def test_the_docstring_says_how_to_stop(cls: type[Client] | type[AsyncClient], s
     doc = inspect.getdoc(cls.stream_quotes) or ""
 
     assert " ".join(statement.split()) in " ".join(doc.split())
+
+
+# The bounds the prose repeats are the protocol's own
+
+ERROR_HANDLING_PAGE = Path(__file__).parents[1] / "examples" / "pages" / "error-handling.md"
+
+
+def test_the_prose_repeats_the_protocols_bounds():
+    def flat(text: str) -> str:
+        return " ".join(text.split())
+
+    stream_quotes = flat(inspect.getdoc(Client.stream_quotes) or "")
+    timeout = flat(inspect.getdoc(QuoteStreamTimeoutError) or "")
+    page = flat(ERROR_HANDLING_PAGE.read_text(encoding="utf-8"))
+
+    assert f"its own every {KEEPALIVE_EVERY} seconds" in stream_quotes
+    assert f"a {KEEPALIVE_TIMEOUT}-second keepalive timeout" in timeout
+    assert f"for `seconds` ({SILENT_SECONDS})" in page
+    assert f"a {KEEPALIVE_TIMEOUT}-second keepalive timeout" in page
