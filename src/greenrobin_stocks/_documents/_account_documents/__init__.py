@@ -60,7 +60,8 @@ class SyncMethods(SyncCore):
         """Download one document and save it as ``<name>.pdf`` in ``dirpath``.
 
         The directory is created if it is missing, and a file already at the path is
-        replaced. Nothing is written when the download fails.
+        replaced. Nothing is written when the download fails. ``url`` must be ``https`` on
+        ``robinhood.com`` or a subdomain, so the session's token goes only to Robinhood.
 
         Args:
             url: The document's download URL, such as a ``Document``'s ``download_url``.
@@ -77,10 +78,10 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
-            ValueError: ``url``, ``name`` or ``dirpath`` is empty, ``name`` is ``None``
-                and ``url`` has no path segment after ``documents/``, or the file's name,
-                given or taken from ``url``, has a root, a drive or a ``..`` part; nothing
-                is sent.
+            ValueError: ``url``, ``name`` or ``dirpath`` is empty, ``url`` isn't ``https``
+                on ``robinhood.com`` or a subdomain, ``name`` is ``None`` and ``url`` has no
+                path segment after ``documents/``, or the file's name, given or taken from
+                ``url``, has a root, a drive or a ``..`` part; nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: The download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
@@ -102,7 +103,9 @@ class SyncMethods(SyncCore):
         ``<date>`` is the day Robinhood created the document (``created_at``), in its own
         offset. The documents are read as ``get_documents`` reads them, then downloaded
         one at a time, in list order. The directory is created if it is missing, and a
-        file already at a path is replaced.
+        file already at a path is replaced. Every matching document's ``download_url`` is
+        checked before the first download, so the session's token goes only to
+        Robinhood.
 
         If a download fails part-way, the call raises: the files saved before it stay on
         disk, nothing is written for the failed one, and the later ones aren't
@@ -125,6 +128,9 @@ class SyncMethods(SyncCore):
             ValueError: ``dirpath`` is empty, before any request; or, before any
                 download, a matching document has no ``id``, ``type``, ``created_at`` or
                 ``download_url``, or its ``type`` holds ``/``, a backslash or ``..``.
+            UnexpectedResponseError: Before any download, a matching document's
+                ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain;
+                ``body`` holds the document's record, and ``status`` is ``None``.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: The list read or a download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
@@ -182,7 +188,8 @@ class AsyncMethods(AsyncCore):
         """Download one document and save it as ``<name>.pdf`` in ``dirpath``.
 
         The directory is created if it is missing, and a file already at the path is
-        replaced. Nothing is written when the download fails.
+        replaced. Nothing is written when the download fails. ``url`` must be ``https`` on
+        ``robinhood.com`` or a subdomain, so the session's token goes only to Robinhood.
 
         Args:
             url: The document's download URL, such as a ``Document``'s ``download_url``.
@@ -199,10 +206,10 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
-            ValueError: ``url``, ``name`` or ``dirpath`` is empty, ``name`` is ``None``
-                and ``url`` has no path segment after ``documents/``, or the file's name,
-                given or taken from ``url``, has a root, a drive or a ``..`` part; nothing
-                is sent.
+            ValueError: ``url``, ``name`` or ``dirpath`` is empty, ``url`` isn't ``https``
+                on ``robinhood.com`` or a subdomain, ``name`` is ``None`` and ``url`` has no
+                path segment after ``documents/``, or the file's name, given or taken from
+                ``url``, has a root, a drive or a ``..`` part; nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: The download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
@@ -224,7 +231,9 @@ class AsyncMethods(AsyncCore):
         ``<date>`` is the day Robinhood created the document (``created_at``), in its own
         offset. The documents are read as ``get_documents`` reads them, then downloaded
         one at a time, in list order. The directory is created if it is missing, and a
-        file already at a path is replaced.
+        file already at a path is replaced. Every matching document's ``download_url`` is
+        checked before the first download, so the session's token goes only to
+        Robinhood.
 
         If a download fails part-way, the call raises: the files saved before it stay on
         disk, nothing is written for the failed one, and the later ones aren't
@@ -247,6 +256,9 @@ class AsyncMethods(AsyncCore):
             ValueError: ``dirpath`` is empty, before any request; or, before any
                 download, a matching document has no ``id``, ``type``, ``created_at`` or
                 ``download_url``, or its ``type`` holds ``/``, a backslash or ``..``.
+            UnexpectedResponseError: Before any download, a matching document's
+                ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain;
+                ``body`` holds the document's record, and ``status`` is ``None``.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: The list read or a download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or

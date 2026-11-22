@@ -7,7 +7,12 @@ from typing import Any
 
 import pytest
 
-from greenrobin_stocks import Client, RequestRefusedError, UnreadableFieldError
+from greenrobin_stocks import (
+    Client,
+    RequestRefusedError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+)
 from tests.conftest import HttpMock
 from tests.documents.account_documents.support import (
     ACCOUNT_A,
@@ -17,6 +22,7 @@ from tests.documents.account_documents.support import (
     ID_1,
     ID_2,
     ID_3,
+    OFF_HOST_URLS,
     REMOVED,
     Failure,
     document,
@@ -389,6 +395,33 @@ def test_a_document_of_another_type_is_not_checked(client: Client, http: HttpMoc
     saved = client.download_all_documents(doctype=STATEMENT, dirpath=tmp_path)
 
     assert [path.name for path in saved] == [f"2026-01-02-{STATEMENT}-{ID_2}.pdf"]
+
+
+# A download_url off Robinhood's hosts raises before any download, so no token reaches it
+
+
+@pytest.mark.parametrize("off_host", OFF_HOST_URLS)
+def test_a_download_url_off_robinhoods_hosts_raises_before_any_download(
+    client: Client, http: HttpMock, tmp_path: Path, off_host: str
+):
+    documents = three_documents()
+    documents[1] = document(ID_2, download_url=off_host.format(id=ID_2))
+    register_pages(http, documents)
+    register_downloads(http, ID_1, ID_3)
+
+    with pytest.raises(
+        UnexpectedResponseError,
+        match=(
+            rf"^Unexpected answer: GET {DOCUMENTS_URL}: a document's download_url isn't "
+            r"an https URL on robinhood\.com or a subdomain$"
+        ),
+    ) as raised:
+        client.download_all_documents(dirpath=tmp_path / "d")
+
+    assert raised.value.status is None
+    assert raised.value.body == documents[1]
+    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+    assert files_under(tmp_path) == []
 
 
 # A type that would place the file elsewhere raises before any download

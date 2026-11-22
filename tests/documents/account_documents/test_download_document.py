@@ -10,6 +10,7 @@ from tests.conftest import API, HttpMock
 from tests.documents.account_documents.support import (
     DOWNLOAD_FAILURES,
     ID_1,
+    OFF_HOST_URLS,
     Failure,
     download_url,
     files_under,
@@ -252,6 +253,21 @@ def test_a_name_leaving_dirpath_raises_before_any_request(
 
     assert http.calls == []
     assert files_under(tmp_path) == ["target", "target/2026"]
+
+
+@pytest.mark.parametrize("off_host", OFF_HOST_URLS)
+def test_a_url_off_robinhoods_hosts_raises_before_any_request(
+    client: Client, http: HttpMock, tmp_path: Path, off_host: str
+):
+    url = off_host.format(id=ID_1)
+
+    with pytest.raises(
+        ValueError, match=r"^url must be an https URL on robinhood\.com or a subdomain$"
+    ):
+        client.download_document(url, name="statement", dirpath=tmp_path / "d")
+
+    assert http.calls == []
+    assert files_under(tmp_path) == []
 
 
 def test_a_name_with_folders_lands_in_them_under_dirpath(

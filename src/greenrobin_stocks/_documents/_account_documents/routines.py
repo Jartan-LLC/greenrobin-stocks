@@ -3,6 +3,10 @@
 Each is a routine over a client's ``ClientState``. It checks its inputs at its top, before
 its first request, then sends through the request path, which raises every failure. No
 routine catches, logs or remembers anything; a save runs only after its file's bytes.
+
+A download URL, the caller's or a document's, is sent nothing unless the request path's
+``is_robinhood_url`` accepts it, so the session's ``Authorization`` header never reaches
+another host.
 """
 
 import datetime
@@ -23,7 +27,14 @@ from greenrobin_stocks._documents._account_documents.models import Document
 from greenrobin_stocks._documents._keys import read_keys
 from greenrobin_stocks._documents._paths import check_directory, check_inside
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import JSONValue, paginate, read_document
+from greenrobin_stocks._request import (
+    JSONValue,
+    UnexpectedResponseError,
+    is_robinhood_url,
+    paginate,
+    parsed_url,
+    read_document,
+)
 
 DOCUMENTS_URL = "https://api.robinhood.com/documents/"
 
@@ -69,10 +80,12 @@ def download_one(
 
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
-        ValueError: An empty input, no ``name`` and nothing in ``url`` to name the file
-            from, or a name with a root, a drive or a ``..`` part; nothing is sent.
+        ValueError: An empty input, a ``url`` that isn't ``https`` on a Robinhood host, no
+            ``name`` and nothing in ``url`` to name the file from, or a name with a root, a
+            drive or a ``..`` part; nothing is sent.
     """
     _check_text("url", url)
+    _check_robinhood_url(url)
     _check_name(name)
     _check_dirpath(dirpath)
     file_name = Path(pdf_name(name if name is not None else name_from_url(url)))
@@ -99,6 +112,8 @@ def download_all(
         ValueError: An empty ``dirpath``, before any request; or a kept document lacking a
             field its file needs, or whose ``type`` would place the file elsewhere, before
             any download.
+        UnexpectedResponseError: A kept document's ``download_url`` isn't ``https`` on a
+            Robinhood host, before any download.
     """
     _check_optional_text("doctype", doctype)
     _check_dirpath(dirpath)
@@ -134,6 +149,7 @@ def _saveable(listed: list[JSONValue], doctype: str | None) -> list[_Saveable]:
         UnreadableFieldError: A record's ``type`` can't be read, or a kept record holds a
             value a field can't read.
         ValueError: As ``_checked`` raises it, for the first kept document that fails.
+        UnexpectedResponseError: As ``_checked`` raises it.
     """
     kept = [
         (position, build(Document, item))
@@ -150,6 +166,8 @@ def _checked(position: int, document: Document) -> _Saveable:
         ValueError: ``id``, ``type``, ``created_at`` or ``download_url`` is absent, named
             with the document's id, or with its ``position`` when the id is absent; or
             ``type`` holds ``/``, a backslash or ``..``.
+        UnexpectedResponseError: ``download_url`` isn't ``https`` on a Robinhood host; the
+            error's ``body`` is the document's record.
     """
     if document.id is None:
         msg = f"documents[{position}] has no id"
@@ -164,6 +182,13 @@ def _checked(position: int, document: Document) -> _Saveable:
     if document.download_url is None:
         msg = f"{place} has no download_url"
         raise ValueError(msg)
+    if not _is_robinhood(document.download_url):
+        raise UnexpectedResponseError(
+            method="GET",
+            url=DOCUMENTS_URL,
+            body=document.raw,
+            detail="a document's download_url isn't an https URL on robinhood.com or a subdomain",
+        )
     if any(part in document.type for part in ("/", "\\", "..")):
         msg = (
             f"{place}: its type field holds '/', '\\' or '..', "
@@ -187,6 +212,17 @@ def _check_text(parameter: str, value: object) -> None:
         raise TypeError(msg)
     if not value:
         msg = f"{parameter} must not be empty"
+        raise ValueError(msg)
+
+
+def _is_robinhood(url: str) -> bool:
+    parsed = parsed_url(url)
+    return parsed is not None and is_robinhood_url(parsed)
+
+
+def _check_robinhood_url(url: str) -> None:
+    if not _is_robinhood(url):
+        msg = "url must be an https URL on robinhood.com or a subdomain"
         raise ValueError(msg)
 
 

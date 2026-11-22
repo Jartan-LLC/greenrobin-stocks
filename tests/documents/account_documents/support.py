@@ -53,6 +53,17 @@ DOWNLOAD_FAILURES: list[Any] = [
 # Each failure: the mock's reply, and the request path's class the call raises.
 Failure = tuple[dict[str, Any], type[RequestFailedError]]
 
+# Download URLs the session's token must never be sent to, each with {id} for a document id.
+OFF_HOST_URLS: list[Any] = [
+    pytest.param("https://example.com/documents/{id}/download/", id="other-host"),
+    pytest.param(
+        "https://api.robinhood.com.example.com/documents/{id}/download/", id="lookalike-host"
+    ),
+    pytest.param("https://api.robinhood.com@example.com/documents/{id}/download/", id="userinfo"),
+    pytest.param("http://api.robinhood.com/documents/{id}/download/", id="http"),
+    pytest.param("https://[::1/documents/{id}/download/", id="unparsable"),
+]
+
 
 def fixture_page() -> dict[str, Any]:
     """The committed document page, as a fresh copy."""
