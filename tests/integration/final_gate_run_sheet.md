@@ -258,7 +258,9 @@ approval screen. A step line reads `<step>: <outcome>`.
   - Expected answer: `no crypto account check: raised before sending` without a crypto account,
     #90's only live proof; `no crypto account check: not applicable, crypto account exists` with
     one. Any other outcome, or a run with no `no crypto account check` line, leaves #90's live
-    proof owed (`## The crypto gates`).
+    proof owed (`## The crypto gates`). When the crypto account read fails, the line reads
+    `no crypto account check: skipped, crypto account not read, <exception type>, status <n>`,
+    and both crypto orders skip with the same reason.
 - crypto limit buy — a crypto limit buy of `--crypto-pair`, far below the market.
   - Purpose: the resting crypto limit order, rejected under 3.4.16 for want of a crypto
     account.
@@ -266,7 +268,8 @@ approval screen. A step line reads `<step>: <outcome>`.
     cancelled at once. Without a crypto account nothing is sent.
   - Session: none.
   - Expected answer: `crypto limit buy: rested, cancel confirmed` with a crypto account;
-    `crypto limit buy: parked` without one.
+    `crypto limit buy: parked` without one; when the crypto account read fails, skipped with the
+    no crypto account check's reason.
 - crypto round trip — a $1 crypto buy of `--crypto-pair` by price, then a sale of the quantity
   it filled.
   - Purpose: the $1 crypto round trip, rejected under 3.4.16 for want of a crypto account.
@@ -274,7 +277,8 @@ approval screen. A step line reads `<step>: <outcome>`.
     wait; the sale sells exactly the filled quantity. Without a crypto account nothing is sent.
   - Session: none.
   - Expected answer: `crypto round trip: filled` with a crypto account;
-    `crypto round trip: parked` without one.
+    `crypto round trip: parked` without one; when the crypto account read fails, skipped with the
+    no crypto account check's reason.
 - product order — conditional: one futures or event-contract order per product the account
   has enabled by the final gate.
   - Purpose: a live order only for a product enabled by then, at the smallest size, a resting

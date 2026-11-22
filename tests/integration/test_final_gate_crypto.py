@@ -369,11 +369,6 @@ def test_a_90_check_robinhood_refuses_stops_with_its_reason_line(
         pytest.param(
             {"crypto_pair": {"min_order_price_increment": "0"}}, "no quote", id="no-increment"
         ),
-        pytest.param(
-            {"crypto_account": FinalGateRefusal(500, "planted")},
-            "crypto account not read",
-            id="account-read-fails",
-        ),
     ],
 )
 def test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_orders(
@@ -388,6 +383,27 @@ def test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_o
     assert ran.outcome(NO_ACCOUNT_CHECK) == f"skipped, {reason}"
     assert ran.outcome(LIMIT) == PARKED
     assert ran.outcome(TRIP) == PARKED
+    assert ran.screens == []
+    assert ran.setup.stdin.read() == APPROVE
+    assert non_gets(http) == []
+    assert ran.code == 0
+
+
+def test_a_failed_crypto_account_read_skips_every_crypto_row_with_its_error_kind(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        APPROVE,
+        crypto_account=FinalGateRefusal(400, "planted"),
+    )
+
+    # Not parked, which says there is no crypto account: the failed read showed neither.
+    unread = "skipped, crypto account not read, RequestRefusedError, status 400"
+    assert [ran.outcome(row) for row in CRYPTO_ROWS] == [unread] * len(CRYPTO_ROWS)
     assert ran.screens == []
     assert ran.setup.stdin.read() == APPROVE
     assert non_gets(http) == []

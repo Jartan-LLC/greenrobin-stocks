@@ -7,7 +7,8 @@ On the owner's approval it calls the method with the gate refusing every order r
 library raising its no-crypto-account error before sending is the proof, and anything else
 stops the run. The crypto orders then read ``parked``. With a crypto account, the crypto limit
 buy rests far from the market and is cancelled at once, and the $1 buy is sold back by the
-quantity it filled. Crypto orders take no account number; their settled-cash check reads the
+quantity it filled. When the account read fails, all three rows skip with its error kind: the
+read proved neither, and ``parked`` would say there is no account. Crypto orders take no account number; their settled-cash check reads the
 gate account.
 """
 
@@ -24,7 +25,14 @@ from greenrobin_stocks import (
     NoCryptoAccountError,
 )
 from tests.integration.final_gate.gate import Gate
-from tests.integration.final_gate.output import DECLINED, PARKED, OrderCall, Screen, call_screen
+from tests.integration.final_gate.output import (
+    DECLINED,
+    PARKED,
+    OrderCall,
+    Screen,
+    call_screen,
+    error_kind,
+)
 from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
     PriceSide,
@@ -153,6 +161,7 @@ class CryptoSection:
         self._gate = gate
         self._pair = pair
         self._has_account = False
+        self._unread: str | None = None
 
     def runners(self) -> dict[Step, Callable[[Step], str]]:
         """Give each crypto row's runner, which returns the row's outcome.
@@ -167,7 +176,13 @@ class CryptoSection:
         }
 
     def _no_crypto_account_check(self, step: Step) -> str:
-        account = self._run.read(self._client.load_crypto_profile, ACCOUNT_NOT_READ)
+        try:
+            account = self._client.load_crypto_profile()
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            self._unread = f"{ACCOUNT_NOT_READ}, {error_kind(exc)}"
+            self._run.skip(self._unread)
         if account is not None:
             self._has_account = True
             return NOT_APPLICABLE
@@ -198,7 +213,7 @@ class CryptoSection:
         return self._run.stop(step, NO_CRYPTO_ACCOUNT_ANSWERED)
 
     def _limit_buy(self, step: Step) -> str:
-        if not self._has_account:
+        if not self._account_exists():
             return PARKED
         terms, quote = self._market()
         price = self._far_price(quote, terms)
@@ -214,7 +229,7 @@ class CryptoSection:
         )
 
     def _round_trip(self, step: Step) -> str:
-        if not self._has_account:
+        if not self._account_exists():
             return PARKED
         terms, quote = self._market()
         if quote.ask is None:
@@ -229,6 +244,11 @@ class CryptoSection:
             lambda quantity: client.order_sell_crypto_by_quantity(self._pair, quantity),
             client.get_crypto_order_info,
         )
+
+    def _account_exists(self) -> bool:
+        if self._unread is not None:
+            self._run.skip(self._unread)
+        return self._has_account
 
     def _market(self) -> tuple[_Terms, Quote]:
         pair = self._run.read(lambda: self._client.get_crypto_info(self._pair), NO_QUOTE)

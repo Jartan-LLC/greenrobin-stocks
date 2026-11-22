@@ -10,6 +10,8 @@ from pathlib import Path
 
 import pytest
 
+from greenrobin_stocks import Client
+from tests.conftest import HttpMock
 from tests.integration import registry
 from tests.integration.registry import (
     CaseContext,
@@ -265,3 +267,11 @@ def test_uncovered_names_nothing_when_every_public_method_is_declared() -> None:
     )
 
     assert uncovered(_Sample, full) == []
+
+
+def test_every_public_client_method_has_a_case_or_a_never_call_entry(http: HttpMock) -> None:
+    # The live suite's test_uncovered checks the same, but only on a live run; here a new
+    # public method without a case fails its own change. Collecting imports the case modules
+    # and calls nothing.
+    assert uncovered(Client, collect()) == []
+    assert http.calls == []

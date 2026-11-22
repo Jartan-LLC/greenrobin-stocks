@@ -51,8 +51,8 @@ from tests.integration.final_gate.output import (
     RESTED,
     Screen,
     closing_lines,
+    error_kind,
     failed,
-    rejected,
     rejection_lines,
     skipped,
     step_line,
@@ -233,10 +233,6 @@ class _SectionEnd(Exception):  # noqa: N818 -- the XSP buy limit's rejection, th
 class _OrderKind:
     cancel: Callable[[str], object]
     reread: Callable[[str], _Order]
-
-
-def _cause(exc: BaseException) -> str:
-    return rejected(exc).removeprefix("rejected, ")
 
 
 def _refused(exc: BaseException) -> bool:
@@ -443,7 +439,7 @@ class _Run:
         except FullLoginRequiredError:
             raise
         except Exception as exc:
-            raise _Stop(XSP_BUY.name, f"{role} read failed, {_cause(exc)}") from None
+            raise _Stop(XSP_BUY.name, f"{role} read failed, {error_kind(exc)}") from None
         if instrument.chain_symbol != XSP_SYMBOL:
             raise _Stop(XSP_BUY.name, f"{role} is not an option on XSP")
         return instrument
@@ -454,7 +450,7 @@ class _Run:
         except FullLoginRequiredError:
             raise
         except Exception as exc:
-            raise _Stop(step, _cause(exc)) from None
+            raise _Stop(step, error_kind(exc)) from None
 
     # The safeguards: each refusal skips the step with its reason.
 
@@ -584,7 +580,7 @@ class _Run:
         self._write_rejection(step, exc)
         if possibly_open:
             self._mark_open(step)
-        return _Stop(step.name, _cause(exc))
+        return _Stop(step.name, error_kind(exc))
 
     def _mark_open(self, step: Step) -> None:
         if step.name not in self._still_open:
@@ -667,7 +663,7 @@ class _Run:
             except FullLoginRequiredError:
                 raise
             except Exception as exc:
-                raise _Stop(step.name, _cause(exc)) from None
+                raise _Stop(step.name, error_kind(exc)) from None
             state = state_of(answer)
             if state is wanted:
                 return answer
