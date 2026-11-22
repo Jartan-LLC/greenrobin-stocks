@@ -558,6 +558,7 @@ except (
 ):
     open_orders = rh.get_all_open_stock_orders()
     order_history = rh.get_all_stock_orders()
+    # Place the order again only if neither list holds it.
 ```
 
 ### Use market_hours for stock orders outside regular hours
