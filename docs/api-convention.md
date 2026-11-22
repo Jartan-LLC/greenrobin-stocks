@@ -68,7 +68,8 @@ doesn't have.
 
 A new method or parameter takes the name an existing one gives the same thing: `symbol` for one
 ticker, `input_symbols` for one or more tickers, `account_number`, `expiration_date`,
-`option_type`, `time_in_force`, `extended_hours`.
+`strike_price` for a strike on a read and `strike` on an option order, `option_type`,
+`time_in_force`, `extended_hours`.
 
 **Applies to:** the method names, parameter names and dictionary-argument keys of `Client` and
 `AsyncClient`.
@@ -166,8 +167,8 @@ takes it:
 
 1. What the call acts on: the ticker (`symbol` or `input_symbols`), or the ID, URL or name the
    method looks up (such as `order_id`, `option_id`, `url` or `market`).
-2. For a method that reads option data, the option contract: `expiration_date`, `strike_price`,
-   `option_type`, in that order.
+2. For a method that reads option data, the required option-contract parameters among
+   `expiration_date`, `strike_price` and `option_type`, in that order.
 3. The amount: `quantity`, `amount_in_dollars`, `quantity_or_price` or `amount`.
 4. The order's choices: `side`, `direction`, `position_effect`, `credit_or_debit`, in that order.
 5. The prices: `limit_price` before `stop_price`, or `price`, or `trail_amount`.
@@ -389,7 +390,7 @@ Every other function the 3.4.16 reference documents outside the exports is priva
 
 | #59 problem | Decision | Rule | Reason |
 |---|---|---|---|
-| Keyword-only options: the crypto order functions take `time_in_force` and `jsonify` by position | Every option of every order method is keyword-only, `time_in_force` included. No method takes `jsonify` | A-2, R-5 | See A-2 and R-4 |
+| Keyword-only options: the crypto order functions take `time_in_force` and `jsonify` by position | Every option of every order method is keyword-only, `time_in_force` included. No method takes `jsonify` | A-2, R-4, R-5 | See A-2 and R-4 |
 | Leading arguments in different orders across `order`, `order_option_spread` and `order_buy_option_limit` | One order: what is traded, the amount, the order's choices, the prices; an option's contract keyword-only. The signatures below apply it | A-1 | Order methods that take the same kinds of argument take them in the same order, and a strike can't be passed where a price goes |
 | `order_buy_trailing_stop` and `order_sell_trailing_stop` take no `account_number`, though `order_trailing_stop` does | Every stock and option order method takes keyword-only `account_number`, these two included. Crypto order methods take none | A-4 | A caller with several accounts places every kind of stock and option order in any of them. Crypto orders go to the login's one crypto account |
 | Spread legs take the camelCase keys `expirationDate` and `optionType` | Spread legs take `expiration_date` and `option_type`. Their other keys stay: `strike`, `effect`, `action`, `ratio_quantity` | N-3 | The two keys break the snake_case every other name uses; renamed, they match the parameters of a single-leg option order. The other keys already follow it, so renaming them would cost callers an edit and fix nothing |
