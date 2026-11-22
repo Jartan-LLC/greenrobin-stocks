@@ -121,8 +121,8 @@ def trading_pairs_for_normalized_symbols(
         CryptoApiKeysRefusedError: Robinhood answered a page 401.
         RequestRefusedError: Robinhood refused a page with another status.
         UnexpectedResponseError: A page isn't an object with a ``results`` list, or its
-            ``next`` link leaves the official host; or a result isn't an object, or names
-            no symbol, one not asked, or one twice.
+            ``next`` link leaves the official host or repeats a page; or a result isn't an
+            object, or names no symbol, one not asked, or one twice.
         RequestTimeoutError: A page got no answer in time.
         ConnectionFailedError: A page couldn't reach Robinhood.
     """
@@ -265,7 +265,7 @@ class SyncMethods(SyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host.
+                ``next`` link leaves the official host or repeats a page.
             UnreadableFieldError: A pair holds a value its model can't read.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.
@@ -294,8 +294,8 @@ class SyncMethods(SyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host; or a result isn't an object, or
-                names no symbol, one not asked, or one twice.
+                ``next`` link leaves the official host or repeats a page; or a result isn't
+                an object, or names no symbol, one not asked, or one twice.
             UnreadableFieldError: A pair holds a value its model can't read.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.
@@ -317,7 +317,7 @@ class SyncMethods(SyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host.
+                ``next`` link leaves the official host or repeats a page.
             UnreadableFieldError: A holding holds a value its model can't read.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.
@@ -427,7 +427,7 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host.
+                ``next`` link leaves the official host or repeats a page.
             UnreadableFieldError: A pair holds a value its model can't read.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.
@@ -453,8 +453,8 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host; or a result isn't an object, or
-                names no symbol, one not asked, or one twice.
+                ``next`` link leaves the official host or repeats a page; or a result isn't
+                an object, or names no symbol, one not asked, or one twice.
             UnreadableFieldError: A pair holds a value its model can't read.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.
@@ -472,7 +472,7 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host.
+                ``next`` link leaves the official host or repeats a page.
             UnreadableFieldError: A holding holds a value its model can't read.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.

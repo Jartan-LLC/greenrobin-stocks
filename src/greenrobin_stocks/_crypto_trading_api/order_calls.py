@@ -842,7 +842,7 @@ class SyncMethods(SyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host.
+                ``next`` link leaves the official host or repeats a page.
             UnreadableFieldError: An order holds a value its model can't read.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.
@@ -875,7 +875,7 @@ class SyncMethods(SyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host.
+                ``next`` link leaves the official host or repeats a page.
             UnreadableFieldError: An order holds a value its model can't read.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.
@@ -970,7 +970,7 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: An open order has no ``id``; no cancel is sent.
             UnexpectedResponseError: An open order's ``id`` can't name an order, and no
                 cancel is sent; or a page isn't an object with a ``results`` list, or its
-                ``next`` link leaves the official host.
+                ``next`` link leaves the official host or repeats a page.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401) on
                 the read; no cancel is sent.
@@ -1279,7 +1279,7 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host.
+                ``next`` link leaves the official host or repeats a page.
             UnreadableFieldError: An order holds a value its model can't read.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.
@@ -1310,7 +1310,7 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
-                ``next`` link leaves the official host.
+                ``next`` link leaves the official host or repeats a page.
             UnreadableFieldError: An order holds a value its model can't read.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.
@@ -1398,7 +1398,7 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: An open order has no ``id``; no cancel is sent.
             UnexpectedResponseError: An open order's ``id`` can't name an order, and no
                 cancel is sent; or a page isn't an object with a ``results`` list, or its
-                ``next`` link leaves the official host.
+                ``next`` link leaves the official host or repeats a page.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401) on
                 the read; no cancel is sent.
