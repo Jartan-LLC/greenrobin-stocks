@@ -1,7 +1,7 @@
 """The final-gate tool's command: its options, and the live login before the run.
 
 ``parse_arguments`` maps the command's options into :class:`RunArguments`; every option is
-optional, so the run itself names a missing role. ``launch`` parses them, logs the client in
+optional, and the run picks the instrument of a role no option names. ``launch`` parses them, logs the client in
 through the live support, and stops with the setup message when the stored session can't be
 renewed, before any read; otherwise it runs the steps with the collected product steps.
 """
@@ -33,18 +33,30 @@ def _parser() -> argparse.ArgumentParser:
         prog=_START_COMMAND,
         description="Run the final gate's orders, each approved by the owner.",
     )
-    parser.add_argument("--stock", help="the stock of the resting buys and the penny round trip")
-    parser.add_argument("--fractional-stock", help="the stock of the fractional round trip")
-    parser.add_argument("--option-id", help="the equity option contract's id")
+    parser.add_argument(
+        "--stock", help="the stock of the resting buys and the penny round trip; SPY without it"
+    )
+    parser.add_argument(
+        "--fractional-stock", help="the stock of the fractional round trip; SPY without it"
+    )
+    parser.add_argument(
+        "--option-id", help="the equity option contract's id; picked on the stock without it"
+    )
     parser.add_argument(
         "--xsp-option-id",
-        help="the XSP option contract's id, for the XSP orders and the read-only option checks",
+        help=(
+            "the XSP option contract's id, for the XSP orders and the read-only option checks;"
+            " picked without it"
+        ),
     )
     parser.add_argument(
         "--xsp-spread-option-id",
-        help="the id of the XSP contract the debit spread sells; it buys --xsp-option-id",
+        help=(
+            "the id of the XSP contract the debit spread sells; it buys --xsp-option-id;"
+            " picked without it"
+        ),
     )
-    parser.add_argument("--crypto-pair", help="the crypto pair's asset code")
+    parser.add_argument("--crypto-pair", help="the crypto pair's asset code; BTC without it")
     parser.add_argument(
         "--account", help="the gate account's number; the listing's default without it"
     )

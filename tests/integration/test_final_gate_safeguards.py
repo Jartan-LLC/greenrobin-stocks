@@ -183,13 +183,14 @@ def test_option_price_refuses_below_the_tick_and_without_a_bid_or_schedule(
     ("ask", "ticks", "expected"),
     [
         pytest.param("0.19", schedule("0.01", "0.05", "3.00"), "0.29", id="below-cutoff"),
-        pytest.param("0.37", schedule("0.05", "0.10", "3.00"), "0.60", id="below-cutoff-nickel"),
+        pytest.param("0.37", schedule("0.05", "0.10", "3.00"), "0.65", id="below-cutoff-nickel"),
+        pytest.param("0.02", schedule("0.01", "0.05", "3.00"), "0.07", id="ticks-above-a-penny"),
         pytest.param(
             "2.006", schedule("0.05", "0.10", "3.03"), "3.10", id="ceiling-reaches-the-next-band"
         ),
     ],
 )
-def test_option_price_above_is_one_and_a_half_times_the_ask_ceiled_to_its_tick(
+def test_option_price_above_is_the_further_of_half_again_and_stop_ticks_above_the_ask(
     ask: str, ticks: OptionTickSchedule, expected: str
 ) -> None:
     quote = Quote(D("0.01"), D(ask))

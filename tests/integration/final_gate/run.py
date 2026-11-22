@@ -2,12 +2,14 @@
 
 ``run`` takes its collaborators (the client, the approval gate, which carries the owner's
 input and the output stream, and a clock) and returns the exit code, so the offline tests
-drive it on the harness client through the real gate. It reads the gate account and its day trades first,
-then runs each step of the table in order; a crypto-section-alone run goes through the account
-reads and the crypto section only. Before each order it takes every safeguard on the
-values it will send; a refusal or a decline skips that step and the run goes on, while
-Robinhood's surprises and the tool's own safety stops end the order section at once. A
-read-only option check places nothing: one that fails prints its failure and the run goes on.
+drive it on the harness client through the real gate. It reads the gate account and its day
+trades first, then picks the instrument of each role the owner didn't name (``picks.py``) and
+shows one confirmation screen (``confirmation.py``): any answer but the approval word stops the
+run with nothing sent. Then it runs each step of the table in order; a crypto-section-alone run
+goes through the account reads and the crypto section only. Before each order it takes every
+safeguard on the values it will send; a refusal or a decline skips that step and the run goes
+on, while Robinhood's surprises and the tool's own safety stops end the order section at once.
+A read-only option check places nothing: one that fails prints its failure and the run goes on.
 
 Every read and order that takes an account number gets the gate account's, apart from the
 account-filter check's one read naming a second account of the login, a GET. Each order this
@@ -16,6 +18,7 @@ this run recorded. The run prints step lines, the approval screens (through the 
 reason line after a rejection Robinhood answered, and the closing lists, by step name only.
 """
 
+import datetime
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -39,6 +42,12 @@ from greenrobin_stocks import (
 from greenrobin_stocks._core.clock import Clock
 from greenrobin_stocks._request.errors import unsent
 from tests.integration.final_gate import option_reads
+from tests.integration.final_gate.confirmation import (
+    CONFIRMATION_DECLINED,
+    Confirmation,
+    confirmation_screen,
+    todays_transfers,
+)
 from tests.integration.final_gate.crypto import CryptoSection
 from tests.integration.final_gate.deposit import run_deposit
 from tests.integration.final_gate.gate import Armed, Declined, Gate
@@ -57,6 +66,18 @@ from tests.integration.final_gate.output import (
     skipped,
     step_line,
     stop_lines,
+)
+from tests.integration.final_gate.picks import (
+    DEFAULT_CRYPTO_PAIR,
+    DEFAULT_STOCK,
+    PAIR_WHY,
+    STOCK_WHY,
+    Pick,
+    default,
+    given,
+    pick_call,
+    pick_leg,
+    unusable,
 )
 from tests.integration.final_gate.products import ProductOrder, ProductStep
 from tests.integration.final_gate.safeguards import (
@@ -88,6 +109,7 @@ from tests.integration.final_gate.safeguards import (
 )
 from tests.integration.final_gate.steps import (
     ACCOUNT_READS,
+    CONFIRMATION,
     EQUITY_OPTION_BUY,
     EXTENDED_HOURS_LIMIT_BUY,
     FRACTIONAL_ROUND_TRIP,
@@ -131,6 +153,16 @@ NO_PRODUCT_STEP: Final = "no product step"
 NOT_ENABLED: Final = "product not enabled"
 NO_CONTRACT: Final = "no contract named"
 XSP_INCOMPLETE: Final = "XSP option's contract incomplete"
+NOT_PICKED: Final = "not picked"
+NO_XSP_OPTION: Final = "no XSP option"
+NOT_READ: Final = "not read"
+
+STOCK_ROLE: Final = "resting and penny stock"
+FRACTIONAL_ROLE: Final = "fractional stock"
+OPTION_ROLE: Final = "equity option"
+XSP_ROLE: Final = "XSP option"
+SPREAD_ROLE: Final = "XSP spread option"
+PAIR_ROLE: Final = "crypto pair"
 
 _ONE: Final = Decimal(1)
 _ROUND_TRIPS: Final = (PENNY_ROUND_TRIP, FRACTIONAL_ROUND_TRIP)
@@ -146,6 +178,8 @@ _Order = StockOrder | OptionOrder | CryptoOrder
 class RunArguments:
     """The instruments and the gate account a run is started with, by role.
 
+    A role left ``None`` is picked by the run, as ``picks.py`` describes.
+
     Attributes:
         stock: The stock of the resting buys and the penny round trip.
         fractional_stock: The stock of the fractional round trip.
@@ -158,7 +192,8 @@ class RunArguments:
         product_contracts: The contract each product's order is placed on, by product.
         crypto_pair: The crypto pair's asset code, for the crypto section.
         crypto_only: Whether the run goes through the account reads and the crypto section
-            only, placing no stock, option or XSP order and sending no deposit.
+            only, placing no stock, option or XSP order and sending no deposit; it picks the
+            crypto pair alone.
     """
 
     stock: str | None = None
@@ -283,6 +318,13 @@ class _Run:
         self._number = ""
         self._numbers: tuple[str, ...] = ()
         self._type = ""
+        self._day_trades = 0
+        self._stock = arguments.stock or DEFAULT_STOCK
+        self._fractional = arguments.fractional_stock or DEFAULT_STOCK
+        self._pair = arguments.crypto_pair or DEFAULT_CRYPTO_PAIR
+        self._option = unusable(OPTION_ROLE, NOT_PICKED)
+        self._xsp_pick = unusable(XSP_ROLE, NOT_PICKED)
+        self._spread = unusable(SPREAD_ROLE, NOT_PICKED)
         self._xsp: OptionInstrument | None = None
         self._trips_allowed = 0
         self._terminal_checked = False
@@ -311,16 +353,13 @@ class _Run:
             XSP_STOP_LIMIT_BUY: self._xsp_stop_limit_buy,
             XSP_DEBIT_SPREAD: self._xsp_debit_spread,
         }
-        # The run stops before any step when the pair isn't named.
-        crypto = CryptoSection(self, client=client, gate=gate, pair=arguments.crypto_pair or "")
+        crypto = CryptoSection(self, client=client, gate=gate, pair=self._pair)
         self._runners.update(crypto.runners())
 
     def run(self) -> int:
         try:
-            self._check_roles()
             self._read_account()
-            if not self._arguments.crypto_only:
-                self._check_xsp_contract()
+            self._confirm(self._pick())
             self._run_steps()
         except _Stop as stop:
             self._write(
@@ -380,24 +419,6 @@ class _Run:
         self._stdout.write("".join(f"{line}\n" for line in lines))
         self._stdout.flush()
 
-    def _check_roles(self) -> None:
-        crypto = ("crypto pair", self._arguments.crypto_pair)
-        roles = (
-            (crypto,)
-            if self._arguments.crypto_only
-            else (
-                ("resting and penny stock", self._arguments.stock),
-                ("fractional stock", self._arguments.fractional_stock),
-                ("equity option", self._arguments.option_id),
-                ("XSP option", self._arguments.xsp_option_id),
-                ("XSP spread option", self._arguments.xsp_spread_option_id),
-                crypto,
-            )
-        )
-        missing = [role for role, named in roles if not named]
-        if missing:
-            raise _Stop(ACCOUNT_READS.name, f"missing {', '.join(missing)}")
-
     def _read_account(self) -> None:
         name = ACCOUNT_READS.name
         accounts = self._stopping(name, self._client.get_all_accounts)
@@ -411,7 +432,7 @@ class _Run:
         count = day_trade_count(history)
         if count is None:
             raise _Stop(name, "day trades not reported")
-        self._number, self._type = number, account.type
+        self._number, self._type, self._day_trades = number, account.type, count
         listed = (other.account_number for other in accounts)
         self._numbers = (number, *(found for found in listed if found and found != number))
         self._trips_allowed = stock_round_trips_allowed(account.type, count)
@@ -429,13 +450,76 @@ class _Run:
             raise _Stop(ACCOUNT_READS.name, cause)
         return found[0]
 
-    def _check_xsp_contract(self) -> None:
-        self._xsp = self._xsp_instrument("XSP option", self._arguments.xsp_option_id)
-        self._xsp_instrument("XSP spread option", self._arguments.xsp_spread_option_id)
+    def _pick(self) -> list[Pick]:
+        arguments = self._arguments
+        pair = self._named_or(
+            PAIR_ROLE, arguments.crypto_pair, "--crypto-pair", self._pair, PAIR_WHY
+        )
+        if arguments.crypto_only:
+            return [pair]
+        # The UTC date is never behind the market's, so the days-out floor holds there too.
+        today = datetime.datetime.fromtimestamp(self._clock.now(), datetime.UTC).date()
+        stock = self._named_or(STOCK_ROLE, arguments.stock, "--stock", self._stock, STOCK_WHY)
+        fractional = self._named_or(
+            FRACTIONAL_ROLE,
+            arguments.fractional_stock,
+            "--fractional-stock",
+            self._fractional,
+            STOCK_WHY,
+        )
+        if arguments.option_id:
+            self._option = given(OPTION_ROLE, arguments.option_id, "--option-id")
+        else:
+            self._option = pick_call(self._client, OPTION_ROLE, self._stock, today)
+        if arguments.xsp_option_id:
+            self._xsp = self._xsp_instrument(XSP_ROLE, arguments.xsp_option_id)
+            self._xsp_pick = given(XSP_ROLE, arguments.xsp_option_id, "--xsp-option-id")
+        else:
+            self._xsp_pick = pick_call(self._client, XSP_ROLE, XSP_SYMBOL, today)
+            self._xsp = self._xsp_pick.option
+        if arguments.xsp_spread_option_id:
+            self._xsp_instrument(SPREAD_ROLE, arguments.xsp_spread_option_id)
+            self._spread = given(
+                SPREAD_ROLE, arguments.xsp_spread_option_id, "--xsp-spread-option-id"
+            )
+        elif self._xsp is None:
+            self._spread = unusable(SPREAD_ROLE, NO_XSP_OPTION)
+        else:
+            self._spread = pick_leg(self._client, SPREAD_ROLE, self._xsp)
+        return [stock, fractional, self._option, self._xsp_pick, self._spread, pair]
 
-    def _xsp_instrument(self, role: str, option_id: str | None) -> OptionInstrument:
+    @staticmethod
+    def _named_or(role: str, named: str | None, flag: str, value: str, why: str) -> Pick:
+        return given(role, named, flag) if named else default(role, value, why)
+
+    def _confirm(self, picks: Sequence[Pick]) -> None:
+        transfers = None if self._arguments.crypto_only else self._todays_transfers()
+        screen = confirmation_screen(
+            Confirmation(
+                self._type,
+                self._number,
+                self._arguments.account_number is not None,
+                self._day_trades,
+                picks,
+                transfers,
+            )
+        )
+        self.check_terminal(CONFIRMATION)
+        if not self._gate.ask(screen):
+            raise _Stop(CONFIRMATION.name, CONFIRMATION_DECLINED)
+
+    def _todays_transfers(self) -> str | None:
+        today = datetime.datetime.fromtimestamp(self._clock.now(), datetime.UTC).date()
         try:
-            instrument = self._client.get_option_instrument_data_by_id(self._required(option_id))
+            return todays_transfers(self._client.get_bank_transfers(), today)
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            return f"{NOT_READ}, {error_kind(exc)}"
+
+    def _xsp_instrument(self, role: str, option_id: str) -> OptionInstrument:
+        try:
+            instrument = self._client.get_option_instrument_data_by_id(option_id)
         except FullLoginRequiredError:
             raise
         except Exception as exc:
@@ -677,7 +761,7 @@ class _Run:
             self._clock.sleep(POLL_SECONDS)
 
     def _limit_buy(self, step: Step) -> str:
-        symbol = self._required(self._arguments.stock)
+        symbol = self._stock
         price = self._far_stock_price(PriceSide.BELOW, symbol)
         most = most_limit(price, _ONE)
         self.check_cash(most)
@@ -711,7 +795,7 @@ class _Run:
         )
 
     def _stop_limit_buy(self, step: Step) -> str:
-        symbol = self._required(self._arguments.stock)
+        symbol = self._stock
         price = self._far_stock_price(PriceSide.ABOVE, symbol)
         most = most_limit(price, _ONE)
         self.check_cash(most)
@@ -738,7 +822,7 @@ class _Run:
         )
 
     def _extended_hours_buy(self, step: Step) -> str:
-        symbol = self._required(self._arguments.stock)
+        symbol = self._stock
         self._check_session(step)
         price = self._far_stock_price(PriceSide.BELOW, symbol)
         most = most_limit(price, _ONE)
@@ -784,7 +868,7 @@ class _Run:
             return []
 
     def _equity_option_buy(self, step: Step) -> str:
-        return self._option_buy(step, self._required(self._arguments.option_id))
+        return self._option_buy(step, self._usable(self._option))
 
     def _xsp_buy(self, step: Step) -> str:
         option_id = self._xsp_ready()
@@ -851,7 +935,7 @@ class _Run:
 
     def _xsp_debit_spread(self, step: Step) -> str:
         bought_id = self._xsp_ready()
-        sold_id = self._required(self._arguments.xsp_spread_option_id)
+        sold_id = self._usable(self._spread)
         self._check_session(step)
         bought, bought_quote = self._option_quote(bought_id)
         _, sold_quote = self._option_quote(sold_id)
@@ -878,13 +962,21 @@ class _Run:
     def _xsp_ready(self) -> str:
         if self._still_open or self._unfinished:
             raise _Skip(XSP_HELD_BACK)
-        return self._required(self._arguments.xsp_option_id)
+        return self._usable(self._xsp_pick)
 
     def _xsp_contract(self) -> Contract:
-        contract = None if self._xsp is None else contract_of(self._xsp)
+        if self._xsp is None:
+            raise _Skip(self._xsp_pick.why)
+        contract = contract_of(self._xsp)
         if contract is None:
             raise _Skip(XSP_INCOMPLETE)
         return contract
+
+    @staticmethod
+    def _usable(pick: Pick) -> str:
+        if pick.value is None:
+            raise _Skip(pick.why)
+        return pick.value
 
     def _option_quote(self, option_id: str) -> tuple[OptionInstrument, Quote]:
         instrument = self.read(
@@ -998,7 +1090,7 @@ class _Run:
     def _penny_round_trip(self, step: Step) -> str:
         if self._held_back(step):
             return HELD
-        symbol = self._required(self._arguments.stock)
+        symbol = self._stock
         self._check_session(step)
         quote, tick = self._stock_quote(symbol)
         if quote.ask is None:
@@ -1018,7 +1110,7 @@ class _Run:
     def _fractional_round_trip(self, step: Step) -> str:
         if self._held_back(step):
             return HELD
-        symbol = self._required(self._arguments.fractional_stock)
+        symbol = self._fractional
         self._check_session(step)
         quote, _ = self._stock_quote(symbol)
         if quote.ask is None:
@@ -1101,6 +1193,6 @@ class _Run:
     @staticmethod
     def _required(value: str | None) -> str:
         if not value:
-            msg = "a role the run checked at its start is missing"
+            msg = "an order id the run checked is missing"
             raise RuntimeError(msg)
         return value

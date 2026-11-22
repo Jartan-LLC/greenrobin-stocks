@@ -236,6 +236,7 @@ def test_a_logged_in_launch_reaches_run_with_the_collected_product_steps(
         return real_run(arguments, **collaborators)
 
     monkeypatch.setattr(command, "run", spy)
+    http.get("https://api.robinhood.com/accounts/", json={"results": [], "next": None})
     logins: list[Client] = []
 
     code = launch(
@@ -250,12 +251,12 @@ def test_a_logged_in_launch_reaches_run_with_the_collected_product_steps(
     assert seen == [(RunArguments(stock="PENYX"), collected)]
     assert seen[0][1] is collected
     lines = setup.stdout.getvalue().splitlines()
-    assert lines[0].startswith("stopped at account reads: missing fractional stock")
+    assert lines == ["stopped at account reads: no single default account"]
     assert code == STOP_EXIT
-    assert http.calls == []
+    assert non_gets(http) == []
 
 
-def test_a_run_reached_under_pytests_capture_stops_at_its_first_order(
+def test_a_run_reached_under_pytests_capture_stops_at_its_confirmation_screen(
     final_gate_scenario: FinalGateScenarioFactory, http: HttpMock
 ) -> None:
     if sys.stdin.isatty():
@@ -273,7 +274,7 @@ def test_a_run_reached_under_pytests_capture_stops_at_its_first_order(
     finally:
         cast("httpx2.Client", client._state.http).close()
 
-    assert "stopped at limit buy: input is not a terminal" in stdout.getvalue().splitlines()
+    assert "stopped at confirmation: input is not a terminal" in stdout.getvalue().splitlines()
     assert non_gets(http) == []
     assert code == STOP_EXIT
 

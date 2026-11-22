@@ -179,7 +179,7 @@ def start(
         quiet_scenario(scenario_factory),
         product_contracts={PRODUCT: CONTRACT} if contracts is None else contracts,
     )
-    setup = setup_factory(typed)
+    setup = setup_factory(typed, confirm=APPROVAL_WORD)
     code = run(
         arguments,
         client=setup.client,

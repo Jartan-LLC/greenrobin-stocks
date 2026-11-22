@@ -26,6 +26,7 @@ from tests.conftest import HttpMock
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.option_reads import Contract, finder_by_strike
 from tests.integration.final_gate.output import SCREEN_CLOSE
+from tests.integration.final_gate.picks import LEG_WHY
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import PriceSide, Quote, Session, far_enough
 from tests.integration.final_gate.steps import (
@@ -93,7 +94,7 @@ def start(
     **overrides: Any,
 ) -> Ran:
     scenario = scenario_factory(**overrides)
-    setup = setup_factory(typed)
+    setup = setup_factory(typed, confirm=APPROVAL_WORD)
     code = run(
         arguments or scenario.arguments,
         client=setup.client,
@@ -461,23 +462,23 @@ def test_an_xsp_spread_option_not_on_xsp_stops_before_any_order(
     assert ran.code == STOP_EXIT
 
 
-def test_a_missing_xsp_spread_option_stops_before_any_request_naming_its_role(
+def test_an_unnamed_spread_option_is_the_nearest_further_strike_that_prices_the_spread(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
+    # GIVEN the strikes past the XSP option's 600: 605 (bid 0.03, ask 0.05), then 610 and up
     scenario = final_gate_scenario()
-    setup = final_gate_setup(APPROVE_ALL)
+    arguments = dataclasses.replace(scenario.arguments, xsp_spread_option_id=None)
 
-    code = run(
-        dataclasses.replace(scenario.arguments, xsp_spread_option_id=None),
-        client=setup.client,
-        gate=setup.gate,
-        clock=setup.clock,
-    )
+    ran = start(final_gate_setup, final_gate_scenario, arguments=arguments)
 
-    assert setup.stdout.getvalue().splitlines() == [
-        "stopped at account reads: missing XSP spread option"
-    ]
-    assert http.calls == []
-    assert code == STOP_EXIT
+    # THEN 605 is picked: 0.12 less its ask of 0.05 leaves the spread a bid of 0.07
+    assert (
+        f"XSP spread option: XSP {FINAL_GATE_XSP_EXPIRATION} call 605, bid 0.03, ask 0.05"
+        f" ({LEG_WHY})"
+    ) in ran.confirmation
+    (body,) = option_orders(http)[SPREAD]
+    assert [leg["option"] for leg in body["legs"]] == [XSP_URL, SPREAD_URL]
+    assert ran.outcome(SPREAD) == "rested, cancel confirmed"
+    assert ran.code == 0

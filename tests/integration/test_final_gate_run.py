@@ -20,6 +20,7 @@ import pytest
 
 from greenrobin_stocks import FullLoginRequiredError
 from tests.conftest import HttpMock
+from tests.integration.final_gate.confirmation import CONFIRMATION_DECLINED
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import (
     NOT_SENT,
@@ -27,6 +28,7 @@ from tests.integration.final_gate.output import (
     SCREEN_CLOSE,
     SCREEN_OPEN,
 )
+from tests.integration.final_gate.picks import DEFAULT_STOCK, STOCK_WHY
 from tests.integration.final_gate.run import (
     CANCEL_WAIT_SECONDS,
     FILL_WAIT_SECONDS,
@@ -116,7 +118,7 @@ def start(
     **overrides: Any,
 ) -> Ran:
     scenario = scenario_factory(**overrides)
-    setup = setup_factory(typed, terminal=terminal)
+    setup = setup_factory(typed, terminal=terminal, confirm=APPROVAL_WORD)
     code = run(
         arguments or scenario.arguments,
         client=setup.client,
@@ -303,24 +305,22 @@ def test_no_single_gate_account_stops_before_any_order(  # noqa: PLR0913, PLR091
 
 
 @pytest.mark.parametrize(
-    ("missing", "role"),
+    ("unnamed", "role"),
     [
         pytest.param("stock", "resting and penny stock", id="stock"),
         pytest.param("fractional_stock", "fractional stock", id="fractional"),
-        pytest.param("option_id", "equity option", id="option"),
-        pytest.param("xsp_option_id", "XSP option", id="xsp"),
     ],
 )
-def test_a_missing_instrument_stops_before_any_request_naming_its_role(
+def test_an_unnamed_stock_role_is_spy_shown_on_the_confirmation_screen(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
-    missing: str,
+    unnamed: str,
     role: str,
 ) -> None:
     scenario = final_gate_scenario()
-    arguments = dataclasses.replace(scenario.arguments, **{missing: None})
-    setup = final_gate_setup(APPROVE_ALL)
+    arguments = dataclasses.replace(scenario.arguments, **{unnamed: None})
+    setup = final_gate_setup(APPROVE_ALL, confirm="no")
 
     code = run(
         arguments,
@@ -329,9 +329,11 @@ def test_a_missing_instrument_stops_before_any_request_naming_its_role(
         clock=setup.clock,
     )
 
+    ran = Ran(setup, code, scenario)
+    assert f"{role}: {DEFAULT_STOCK} ({STOCK_WHY})" in ran.confirmation
+    assert ran.outside[-1] == f"stopped at confirmation: {CONFIRMATION_DECLINED}"
+    assert non_gets(http) == []
     assert code == STOP_EXIT
-    assert setup.stdout.getvalue().splitlines()[0] == f"stopped at account reads: missing {role}"
-    assert http.calls == []
 
 
 def test_an_xsp_option_id_not_on_xsp_stops_before_any_order_naming_its_role(
@@ -686,14 +688,15 @@ def test_input_that_isnt_a_terminal_stops_at_the_first_order_with_nothing_sent(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, terminal=False)
 
-    assert ran.outside[-1] == "stopped at limit buy: input is not a terminal"
+    assert ran.outside[-1] == "stopped at confirmation: input is not a terminal"
+    assert ran.confirmation == []
     assert ran.outcome("limit buy") is None
     assert SCREEN_OPEN not in ran.lines
     assert non_gets(http) == []
     assert ran.code == STOP_EXIT
 
 
-def test_input_that_isnt_a_terminal_stops_at_the_first_order_reached(
+def test_input_that_isnt_a_terminal_stops_at_the_confirmation_before_any_step(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
@@ -705,8 +708,8 @@ def test_input_that_isnt_a_terminal_stops_at_the_first_order_reached(
         accounts=with_gate(cash="0.00", unsettled_funds="0.00"),
     )
 
-    assert ran.outcome("limit buy") == "skipped, settled cash short"
-    assert ran.outside[-1] == "stopped at limit sell: input is not a terminal"
+    assert ran.outcome("limit buy") is None
+    assert ran.outside[-1] == "stopped at confirmation: input is not a terminal"
     assert non_gets(http) == []
 
 
@@ -843,8 +846,12 @@ def test_a_ctrl_c_at_the_approval_prompt_records_the_order_not_sent_and_stops(
 ) -> None:
     scenario = final_gate_scenario()
     setup = final_gate_setup(APPROVE_ALL)
+    answers = iter([f"{APPROVAL_WORD}\n"])
 
     def interrupt(size: int = -1) -> str:
+        # The confirmation screen's answer, then a Ctrl-C at the first order's prompt.
+        for answer in answers:
+            return answer
         raise KeyboardInterrupt
 
     monkeypatch.setattr(setup.stdin, "readline", interrupt)

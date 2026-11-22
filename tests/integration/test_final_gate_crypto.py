@@ -19,6 +19,7 @@ import pytest
 
 from greenrobin_stocks import Client, CryptoOrder, RequestRefusedError
 from tests.conftest import HttpMock
+from tests.integration.final_gate.confirmation import CONFIRMATION_DECLINED
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.output import (
     APPROVAL_PROMPT,
@@ -26,6 +27,7 @@ from tests.integration.final_gate.output import (
     NO_REQUEST_NOTE,
     REASON_PREFIX,
 )
+from tests.integration.final_gate.picks import DEFAULT_CRYPTO_PAIR, PAIR_WHY
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import Session
 from tests.integration.final_gate.steps import STEPS, Section
@@ -120,7 +122,7 @@ def start(
     """Run a scenario, by default for the crypto section alone, the pair priced."""
     overrides.setdefault("crypto_quote", FINAL_GATE_CRYPTO_QUOTE)
     scenario = scenario_factory(**overrides)
-    setup = setup_factory(typed, terminal=terminal)
+    setup = setup_factory(typed, terminal=terminal, confirm=APPROVAL_WORD)
     arguments = dataclasses.replace(scenario.arguments, crypto_only=crypto_only)
     code = run(
         arguments,
@@ -319,7 +321,7 @@ def test_a_90_check_robinhood_refuses_stops_with_its_reason_line(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     scenario = final_gate_scenario(crypto_quote=FINAL_GATE_CRYPTO_QUOTE)
-    setup = final_gate_setup(APPROVE)
+    setup = final_gate_setup(APPROVE, confirm=APPROVAL_WORD)
     body = {"account_id": [f"{FINAL_GATE_REASON} for {GATE.number}"]}
     error = RequestRefusedError(method="POST", url=FINAL_GATE_CRYPTO_ORDERS, status=400, body=body)
     monkeypatch.setattr(setup.client, "order_buy_crypto_limit", raising(error))
@@ -427,9 +429,9 @@ def test_input_that_isnt_a_terminal_stops_before_90s_screen(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, APPROVE, terminal=False)
 
-    assert ran.outside[-1] == "stopped at no crypto account check: input is not a terminal"
+    assert ran.outside[-1] == "stopped at confirmation: input is not a terminal"
     assert ran.screens == []
-    assert urls(http).count(CRYPTO_ACCOUNTS_URL) == 1
+    assert urls(http).count(CRYPTO_ACCOUNTS_URL) == 0
     assert non_gets(http) == []
     assert ran.code == STOP_EXIT
 
@@ -566,7 +568,7 @@ def test_crypto_only_runs_the_reads_and_the_crypto_section_and_needs_only_the_pa
         crypto_quote=FINAL_GATE_CRYPTO_QUOTE,
         bank_links=[FINAL_GATE_BANK_LINK],
     )
-    setup = final_gate_setup(APPROVE * 3)
+    setup = final_gate_setup(APPROVE * 3, confirm=APPROVAL_WORD)
     arguments = RunArguments(crypto_pair=FINAL_GATE_CRYPTO_PAIR, crypto_only=True)
 
     code = run(
@@ -591,43 +593,16 @@ def test_crypto_only_runs_the_reads_and_the_crypto_section_and_needs_only_the_pa
         assert non_gets(http) == []
 
 
-@pytest.mark.parametrize(
-    ("missing", "role"),
-    [
-        pytest.param("stock", "resting and penny stock", id="stock"),
-        pytest.param("fractional_stock", "fractional stock", id="fractional"),
-        pytest.param("option_id", "equity option", id="option"),
-        pytest.param("xsp_option_id", "XSP option", id="xsp"),
-        pytest.param("crypto_pair", "crypto pair", id="crypto-pair"),
-    ],
-)
-def test_each_missing_role_stops_before_any_request_naming_it(
+@pytest.mark.parametrize("crypto_only", [True, False], ids=["crypto-only", "full-run"])
+def test_an_unnamed_crypto_pair_is_btc_shown_on_the_confirmation_screen(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
-    missing: str,
-    role: str,
+    crypto_only: bool,
 ) -> None:
     scenario = final_gate_scenario()
-    setup = final_gate_setup(APPROVE)
-
-    code = run(
-        dataclasses.replace(scenario.arguments, **{missing: None}),
-        client=setup.client,
-        gate=setup.gate,
-        clock=setup.clock,
-    )
-
-    assert setup.stdout.getvalue().splitlines()[0] == f"stopped at account reads: missing {role}"
-    assert http.calls == []
-    assert code == STOP_EXIT
-
-
-def test_crypto_only_without_the_pair_stops_naming_it(
-    final_gate_setup: FinalGateFactory, http: HttpMock
-) -> None:
-    setup = final_gate_setup(APPROVE)
-    arguments = RunArguments(stock="PENYX", crypto_only=True)
+    setup = final_gate_setup(APPROVE, confirm="no")
+    arguments = dataclasses.replace(scenario.arguments, crypto_pair=None, crypto_only=crypto_only)
 
     code = run(
         arguments,
@@ -636,8 +611,11 @@ def test_crypto_only_without_the_pair_stops_naming_it(
         clock=setup.clock,
     )
 
-    assert setup.stdout.getvalue().splitlines() == ["stopped at account reads: missing crypto pair"]
-    assert http.calls == []
+    ran = Ran(setup, code, scenario)
+    assert f"crypto pair: {DEFAULT_CRYPTO_PAIR} ({PAIR_WHY})" in ran.confirmation
+    assert ran.outside[-1] == f"stopped at confirmation: {CONFIRMATION_DECLINED}"
+    assert non_gets(http) == []
+    assert code == STOP_EXIT
     assert code == STOP_EXIT
 
 

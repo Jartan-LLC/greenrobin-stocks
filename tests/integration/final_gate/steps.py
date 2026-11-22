@@ -50,6 +50,9 @@ class Step:
 
 
 ACCOUNT_READS: Final = Step("account reads", Section.READS, Session.NONE)
+CONFIRMATION: Final = Step("confirmation", Section.READS, Session.NONE)
+"""The one screen the owner approves after the account reads, before any order; not a row of
+:data:`STEPS`, which lists the steps with a step line."""
 LIMIT_BUY: Final = Step("limit buy", Section.RESTING, Session.NONE)
 LIMIT_SELL: Final = Step("limit sell", Section.RESTING, Session.NONE)
 STOP_LOSS_SELL: Final = Step("stop-loss sell", Section.RESTING, Session.NONE)

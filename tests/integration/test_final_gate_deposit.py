@@ -133,7 +133,7 @@ def start(  # noqa: PLR0913 -- the run's knobs a test varies
         option_quotes={FINAL_GATE_OPTION_ID: NO_QUOTE, FINAL_GATE_XSP_ID: NO_QUOTE},
         **overrides,
     )
-    setup = setup_factory(typed, terminal=terminal)
+    setup = setup_factory(typed, terminal=terminal, confirm=APPROVAL_WORD)
     calls = count_deposits(setup.client, monkeypatch)
     arguments: RunArguments = dataclasses.replace(scenario.arguments, account_number=account_number)
     code = run(
@@ -519,7 +519,8 @@ def test_input_that_isnt_a_terminal_stops_before_the_deposits_screen(
     ran = start(final_gate_setup, final_gate_scenario, monkeypatch, terminal=False)
 
     assert ran.code == STOP_EXIT
-    assert f"stopped at {STEP_NAME}: input is not a terminal" in ran.outside
+    assert "stopped at confirmation: input is not a terminal" in ran.outside
+    assert ran.outcome(STEP_NAME) is None
     assert screen_blocks(ran.lines) == []
     assert [call for call in http.calls if call.request.method != "GET"] == []
     assert ran.deposit_calls == 0

@@ -20,6 +20,7 @@ import pytest
 from greenrobin_stocks import Client
 from tests.conftest import API, HttpMock
 from tests.harness import FakeClock, build_client
+from tests.integration.final_gate.confirmation import CONFIRMATION_CLOSE, CONFIRMATION_OPEN
 from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN
 from tests.integration.final_gate.run import RunArguments
@@ -45,9 +46,14 @@ class FinalGateSetup:
 
 
 class FinalGateFactory(Protocol):
-    """Builds a ``FinalGateSetup`` whose input holds ``answers``, a terminal unless told not."""
+    """Builds a ``FinalGateSetup`` whose input holds ``answers``, a terminal unless told not.
 
-    def __call__(self, answers: str = "", *, terminal: bool = True) -> FinalGateSetup:
+    ``confirm``, when given, is the confirmation screen's answer, put before ``answers``.
+    """
+
+    def __call__(
+        self, answers: str = "", *, terminal: bool = True, confirm: str | None = None
+    ) -> FinalGateSetup:
         """Build the collaborators."""
         ...
 
@@ -56,14 +62,17 @@ class FinalGateFactory(Protocol):
 def final_gate_setup(http: HttpMock) -> Iterator[FinalGateFactory]:
     """Build the tool's collaborators on the suite mock, every request through the gate.
 
-    The factory takes the scripted answer lines and whether the input reports itself a
-    terminal; the client is the harness client whose handler is ``gate.guard(http.handle)``,
+    The factory takes the scripted answer lines, whether the input reports itself a
+    terminal, and the confirmation screen's answer to put first, if any; the client is the harness client whose handler is ``gate.guard(http.handle)``,
     so ``http`` records only what the gate let out.
     """
     clients: list[Client] = []
 
-    def make(answers: str = "", *, terminal: bool = True) -> FinalGateSetup:
-        stdin = TerminalInput(answers) if terminal else io.StringIO(answers)
+    def make(
+        answers: str = "", *, terminal: bool = True, confirm: str | None = None
+    ) -> FinalGateSetup:
+        typed = answers if confirm is None else f"{confirm}\n{answers}"
+        stdin = TerminalInput(typed) if terminal else io.StringIO(typed)
         stdout = io.StringIO()
         gate = Gate(stdin, stdout)
         clock = FakeClock()
@@ -114,17 +123,26 @@ class FinalGateRun:
 
     @property
     def outside(self) -> list[str]:
-        """Every line outside the approval screens."""
+        """Every line outside the approval screens and the confirmation screen."""
         kept: list[str] = []
         inside = False
         for line in self.lines:
-            if line == SCREEN_OPEN:
+            if line in {SCREEN_OPEN, CONFIRMATION_OPEN}:
                 inside = True
-            elif line == SCREEN_CLOSE:
+            elif line in {SCREEN_CLOSE, CONFIRMATION_CLOSE}:
                 inside = False
             elif not inside:
                 kept.append(line)
         return kept
+
+    @property
+    def confirmation(self) -> list[str]:
+        """The confirmation screen's inner lines; empty when the run showed none."""
+        lines = self.lines
+        if CONFIRMATION_OPEN not in lines:
+            return []
+        start = lines.index(CONFIRMATION_OPEN) + 1
+        return lines[start : lines.index(CONFIRMATION_CLOSE, start)]
 
     @property
     def screens(self) -> list[list[str]]:
@@ -336,6 +354,7 @@ class FinalGateScenarioFactory(Protocol):
         ticks: Mapping[str, str | None] | None = None,
         options: Mapping[str, Mapping[str, object]] | None = None,
         option_quotes: Mapping[str, tuple[str | None, str | None]] | None = None,
+        option_deltas: Mapping[str, str] | None = None,
         regular: tuple[int, int] = _FINAL_GATE_OPEN,
         extended: tuple[int, int] = _FINAL_GATE_EXTENDED,
         market_open: bool = True,
@@ -348,6 +367,7 @@ class FinalGateScenarioFactory(Protocol):
         crypto_account: bool | FinalGateRefusal = False,
         crypto_quote: tuple[str | None, str | None] | FinalGateRefusal = (None, None),
         crypto_pair: Mapping[str, object] | None = None,
+        transfers: Sequence[Mapping[str, object]] | FinalGateRefusal = (),
     ) -> FinalGateScenario:
         """Register the scenario."""
         ...
@@ -574,12 +594,14 @@ class _FinalGateOptions:
     quotes: Mapping[str, tuple[str | None, str | None]]
     xsp: Sequence[Mapping[str, object]]
     planted: list[str]
+    deltas: Mapping[str, str]
 
 
 def _final_gate_options(
     http: HttpMock,
     options: Mapping[str, Mapping[str, object]],
     option_quotes: Mapping[str, tuple[str | None, str | None]],
+    option_deltas: Mapping[str, str],
 ) -> _FinalGateOptions:
     others = FINAL_GATE_XSP_OTHER_IDS
     quotes = {
@@ -640,13 +662,14 @@ def _final_gate_options(
         query={"ids": FINAL_GATE_XSP_CHAIN_ID},
         json={"results": [chain_record], "next": None},
     )
-    return _FinalGateOptions(quotes, xsp, planted)
+    return _FinalGateOptions(quotes, xsp, planted, option_deltas)
 
 
 def _final_gate_market_data(
-    query: Mapping[str, str], quotes: Mapping[str, tuple[str | None, str | None]]
+    query: Mapping[str, str], known: _FinalGateOptions
 ) -> dict[str, object]:
     """Answer a market-data read: an entry for each instrument asked that has a quote."""
+    quotes = known.quotes
     entries: list[dict[str, object]] = []
     for option_url in query.get("instruments", "").split(","):
         option_id = option_url.rstrip("/").rsplit("/", 1)[-1]
@@ -658,6 +681,7 @@ def _final_gate_market_data(
                     "instrument_id": option_id,
                     "bid_price": bid,
                     "ask_price": ask,
+                    "delta": known.deltas.get(option_id),
                 }
             )
     return {"results": entries}
@@ -737,7 +761,12 @@ def _final_gate_deposit(
     *,
     bank_links: Sequence[Mapping[str, object]] | FinalGateRefusal,
     deposit_reply: FinalGateDepositReply | None,
+    transfers: Sequence[Mapping[str, object]] | FinalGateRefusal,
 ) -> list[str]:
+    if isinstance(transfers, FinalGateRefusal):
+        _final_gate_reply(http, "GET", FINAL_GATE_TRANSFERS, transfers)
+    else:
+        http.get(FINAL_GATE_TRANSFERS, json={"results": list(transfers), "next": None})
     if isinstance(bank_links, FinalGateRefusal):
         _final_gate_reply(http, "GET", _FINAL_GATE_RELATIONSHIPS, bank_links)
         links: Sequence[Mapping[str, object]] = ()
@@ -861,7 +890,8 @@ def final_gate_scenario(
     the steps before it did; the request is still recorded in ``http.calls``. The linked-bank
     listing is ``bank_links``, empty by default, so a run skips the deposit unless a test
     lists a link; the deposit's answer is a record whose ``account_id`` is the gate account's
-    number, unless ``deposit_reply`` replaces it. The login has no crypto account and the
+    number, unless ``deposit_reply`` replaces it. The bank transfer listing, which the
+    confirmation screen reads, is ``transfers``, empty by default. The login has no crypto account and the
     crypto pair's quote no bid or ask, so a run's #90 check skips with no screen, unless
     ``crypto_account`` or ``crypto_quote`` says otherwise; ``crypto_pair`` changes the pair's
     fields, and a crypto order's answers, re-reads and cancel are keyed by
@@ -870,7 +900,8 @@ def final_gate_scenario(
     The XSP contracts sit on one XSP chain, which its index record lists, beside
     the ``FINAL_GATE_XSP_OTHER_IDS`` options of the same expiration and type. A market-data
     read is answered with an entry for each option asked that has a quote, and an option
-    search with the XSP records fitting the filters it sends, both as the request arrives.
+    search with the XSP records fitting the filters it sends, both as the request arrives; an
+    entry's delta is ``option_deltas``' for its option, null without one.
     The XSP buy limit by contract sends the body of the buy limit by option id, so the
     second order request with that body is answered as the by-contract order's. The
     account-filter check's reads answer two orders of each listed account.
@@ -885,7 +916,7 @@ def final_gate_scenario(
         url = str(request.url).split("?", 1)[0]
         query = dict(request.url.params)
         if request.method == "GET" and url == _FINAL_GATE_MARKET_DATA:
-            http.get(url, query=query, json=_final_gate_market_data(query, known[-1].quotes))
+            http.get(url, query=query, json=_final_gate_market_data(query, known[-1]))
         elif request.method == "GET" and url == _FINAL_GATE_OPTION_SEARCH:
             http.get(url, query=query, json=_final_gate_search(query, known[-1].xsp))
         if request.method == "POST" and url in _FINAL_GATE_ORDER_URLS:
@@ -907,6 +938,7 @@ def final_gate_scenario(
         ticks: Mapping[str, str | None] | None = None,
         options: Mapping[str, Mapping[str, object]] | None = None,
         option_quotes: Mapping[str, tuple[str | None, str | None]] | None = None,
+        option_deltas: Mapping[str, str] | None = None,
         regular: tuple[int, int] = _FINAL_GATE_OPEN,
         extended: tuple[int, int] = _FINAL_GATE_EXTENDED,
         market_open: bool = True,
@@ -919,10 +951,13 @@ def final_gate_scenario(
         crypto_account: bool | FinalGateRefusal = False,
         crypto_quote: tuple[str | None, str | None] | FinalGateRefusal = (None, None),
         crypto_pair: Mapping[str, object] | None = None,
+        transfers: Sequence[Mapping[str, object]] | FinalGateRefusal = (),
     ) -> FinalGateScenario:
         listed = tuple(accounts)
         posted.clear()
-        known.append(_final_gate_options(http, options or {}, option_quotes or {}))
+        known.append(
+            _final_gate_options(http, options or {}, option_quotes or {}, option_deltas or {})
+        )
         symbol_quotes = {**_FINAL_GATE_QUOTES, **(quotes or {})}
         instrument_ids = {
             symbol: _final_gate_id("1d", index) for index, symbol in enumerate(symbol_quotes, 1)
@@ -955,7 +990,11 @@ def final_gate_scenario(
         )
         gate_number = next((account.number for account in listed if account.is_default is True), "")
         planted += _final_gate_deposit(
-            http, gate_number, bank_links=bank_links, deposit_reply=deposit_reply
+            http,
+            gate_number,
+            bank_links=bank_links,
+            deposit_reply=deposit_reply,
+            transfers=transfers,
         )
         planted += _final_gate_crypto(
             http,

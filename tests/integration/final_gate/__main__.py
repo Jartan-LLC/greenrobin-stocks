@@ -7,23 +7,24 @@ the tool.
 
 From the checkout root, with the owner's stored session in place, run::
 
-    python -m tests.integration.final_gate --stock SYMBOL --fractional-stock SYMBOL \
-        --option-id ID --xsp-option-id ID --xsp-spread-option-id ID --crypto-pair PAIR \
-        [--account NUMBER] [--product-contract PRODUCT=ID ...]
+    python -m tests.integration.final_gate [--account NUMBER] [--stock SYMBOL] \
+        [--fractional-stock SYMBOL] [--option-id ID] [--xsp-option-id ID] \
+        [--xsp-spread-option-id ID] [--crypto-pair PAIR] [--product-contract PRODUCT=ID ...]
 
 and, for the crypto section alone::
 
-    python -m tests.integration.final_gate --crypto-only --crypto-pair PAIR [--account NUMBER]
+    python -m tests.integration.final_gate --crypto-only [--crypto-pair PAIR] [--account NUMBER]
 
 ``--account`` names the gate account by its number; without it the run acts on the account
-the listing marks as default. ``--product-contract`` names the contract of one product's
-order and is repeated per product. A missing instrument stops the run before any
-order, naming its role. When the stored session can't be renewed, the tool stops before any
-read and names the setup command to run.
+the listing marks as default. The tool picks the instrument of each role no flag names, and
+shows every role's instrument on one confirmation screen before any order.
+``--product-contract`` names the contract of one product's order and is repeated per
+product. When the stored session can't be renewed, the tool stops before any read and names
+the setup command to run.
 
 The run sheet, ``tests/integration/final_gate_run_sheet.md``, lists the tool's steps in
-order, each with its purpose, safeguard and expected answer, and says how to choose the
-instruments.
+order, each with its purpose, safeguard and expected answer, and gives the rule the picks
+follow.
 """
 
 import sys

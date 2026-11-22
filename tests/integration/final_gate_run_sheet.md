@@ -23,31 +23,39 @@ ones its step lines print, and an offline test checks them against the tool's st
   terminal: it stops at the first order when its input isn't a terminal.
 
   ```text
-  python -m tests.integration.final_gate --stock SYMBOL --fractional-stock SYMBOL \
-      --option-id ID --xsp-option-id ID --xsp-spread-option-id ID --crypto-pair PAIR \
-      [--account NUMBER] [--product-contract PRODUCT=ID ...]
+  python -m tests.integration.final_gate [--account NUMBER]
   ```
 
   For the crypto section alone, run
-  `python -m tests.integration.final_gate --crypto-only --crypto-pair PAIR [--account NUMBER]`
+  `python -m tests.integration.final_gate --crypto-only [--account NUMBER]`
   (see `## The crypto gates`). `--help` lists the options. When the stored session can't be
   renewed, the tool stops before any read and names the setup command to run.
-- The options:
-  - `--stock`: the stock of the resting stock buys and the penny round trip. Pick a penny
-    stock, under $1, so one share costs little.
-  - `--fractional-stock`: the stock of the $1 fractional round trip. Pick one priced well
-    above $1, so $1 buys a fraction of a share.
-  - `--option-id`: the equity option contract's id. Pick one far from the money with a small
-    premium.
+- No instrument needs choosing: the tool picks each one a flag doesn't name, with GETs only.
+  - The stocks: SPY (`DEFAULT_STOCK`), for both stock roles.
+  - The crypto pair: BTC (`DEFAULT_CRYPTO_PAIR`).
+  - The equity option, on the stock, and the XSP option: at the nearest expiration at least 7
+    days out (`DAYS_OUT`), the out-of-the-money call (delta below 0.5) furthest from the money
+    among those whose bid is at least $0.20 (`MIN_BID`) and whose cost at the ask, multiplier
+    included, is at most $100 (`COST_CAP`).
+  - The debit spread's sold leg: the nearest strike further out on the XSP option's
+    expiration and type whose ask leaves the spread a bid (the XSP option's bid less that
+    ask) of at least two cents, so half of it, the spread's price, is at least one cent.
+  - A buy stop on an option sits at least 5 ticks above the ask (`STOP_TICKS`), and at least
+    one and a half times it.
+
+  These thresholds are provisional until a read-only pick against a real chain has checked
+  them; the constants are in `tests/integration/final_gate/picks.py` and `safeguards.py`. When
+  no contract meets the rule, the steps that need it are skipped with the reason.
+- The options, each optional; the steps below name each role by its flag:
+  - `--stock`: the stock of the resting stock buys and the penny round trip.
+  - `--fractional-stock`: the stock of the $1 fractional round trip.
+  - `--option-id`: the equity option contract's id.
   - `--xsp-option-id`: the XSP contract's id, for the XSP orders and the read-only option
-    checks. Pick one far from the money with a small premium, so the most the buy limits can
-    cost (half the bid times the multiplier) is a few dollars at most, and the stop-limit buy
-    (one and a half times the ask times the multiplier) a few tens of dollars. The tool stops before any
-    order if it isn't an option on XSP.
+    checks. The tool stops before any order if it isn't an option on XSP.
   - `--xsp-spread-option-id`: the XSP contract the debit spread sells, while it buys
-    `--xsp-option-id`'s. Pick one of the same expiration and type, one strike further from
-    the money, whose ask is below the other's bid: the spread is skipped otherwise. The tool
-    stops before any order if it isn't an option on XSP.
+    `--xsp-option-id`'s. Name one of the same expiration and type, further from the money,
+    whose ask is below the other's bid: the spread is skipped otherwise. The tool stops before
+    any order if it isn't an option on XSP.
   - `--crypto-pair`: the crypto pair's asset code.
   - `--account`: the gate account's number. Without it the gate account is the one the account
     listing marks as default. Every read and order that takes an account number names the gate
@@ -56,8 +64,11 @@ ones its step lines print, and an offline test checks them against the tool's st
     option or XSP order and sends no deposit, and only `--crypto-pair` is required.
   - `--product-contract PRODUCT=ID`: the contract one product's order is placed on,
     repeated per product.
-- Every instrument a run needs is required. A missing one stops the run before any order and
-  names its role.
+- After the account reads, one confirmation screen shows the gate account (its type and
+  number masked as `{id}`, and whether `--account` named it), the recent day-trade count, each
+  role's instrument with why it is traded, and any $1 bank transfer made today. Type
+  `approve` to go on; any other answer stops the run with nothing sent. Each order still has
+  its own approval screen after it.
 - The resting sells and the tax-lot sell sell a stock the gate account already holds, so the
   gate buys nothing for them. The tool picks a position with at least one whole share available
   for sells, and for the tax-lot sell an open lot of it. Without one, those steps are skipped.
@@ -121,8 +132,8 @@ approval screen. A step line reads `<step>: <outcome>`.
     option day trades together) decide the round trips.
   - Safeguard: an account or day-trade read that fails, a type that is neither `cash` nor
     `margin`, an `--account` the listing doesn't hold, or no single default account stops the
-    run before any order. So does a missing instrument, and in a full run an `--xsp-option-id`
-    or `--xsp-spread-option-id` contract that isn't on XSP.
+    run before any order. So does, in a full run, an `--xsp-option-id` or
+    `--xsp-spread-option-id` contract that isn't on XSP.
   - Session: none.
   - Expected answer: `account reads: <type>, <count> day trades`, for example
     `account reads: cash, 0 day trades`.
@@ -229,7 +240,9 @@ approval screen. A step line reads `<step>: <outcome>`.
   - Session: regular hours.
   - Expected answer: `equity option limit buy: rested, cancel confirmed`; without a bid,
     `skipped, no quote`, and with half the bid under the smallest tick,
-    `skipped, too near the market`.
+    `skipped, too near the market`. When no contract met the pick rule,
+    `skipped, no usable contract: <reason>`, as each XSP step and read-only option check
+    that needs the XSP option is.
 - penny round trip — a market buy of one share of `--stock`, then a market sell of what filled.
   - Purpose: the first filled round trip, which filled both ways under 3.4.16.
   - Safeguard: settled cash covers the market-buy collar; the buy must fill within its wait;
@@ -346,8 +359,8 @@ approval screen. A step line reads `<step>: <outcome>`.
   `order_buy_option_stop_limit`, its stop and limit equal, far above the market.
   - Purpose: an option stop-limit order, both prices on the option's tick. The buy side needs
     no held option.
-  - Safeguard: the stop is at least one and a half times the ask, ceiled to the contract's
-    tick, so it can't trigger; settled cash covers the limit times the multiplier; cancelled at
+  - Safeguard: the stop is at least one and a half times the ask and at least 5 ticks above
+    it, ceiled to the contract's tick, so it can't trigger; settled cash covers the limit times the multiplier; cancelled at
     once; placed only when no order is open and every round trip is sold back.
   - Session: regular hours.
   - Expected answer: `XSP stop-limit buy: rested, cancel confirmed`. A rejection stops the run.

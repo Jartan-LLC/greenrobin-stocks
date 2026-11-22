@@ -56,6 +56,12 @@ STOCK_QUANTITY_STEP: Final = Decimal(1).scaleb(-QUANTITY_PLACES)
 SPREAD_TICK: Final = Decimal("0.01")
 """A spread's net price increment: the library takes any whole number of cents."""
 
+STOP_TICKS: Final = 5
+"""The fewest ticks an option buy stop sits above the ask, however small the ask.
+
+Provisional: chosen before any real chain was read.
+"""
+
 _HALF: Final = Decimal("0.5")
 _ONE_AND_A_HALF: Final = Decimal("1.5")
 _DEFAULT_MULTIPLIER: Final = Decimal(100)
@@ -159,21 +165,25 @@ def option_price(side: PriceSide, quote: Quote, ticks: OptionTickSchedule | None
         ticks: The option's ``min_ticks``, or ``None``.
 
     Returns:
-        Half the bid floored (``BELOW``), or one and a half times the ask ceiled
-        (``ABOVE``), to the tick the library's ``band_tick`` picks for it. A ceiling that
-        reaches the next band is ceiled again to that band's tick, so the price is on the
-        tick the library checks it against. :data:`NO_QUOTE` without the bid or ask
-        needed, without a schedule, or with a schedule that gives no tick for the price;
-        :data:`TOO_NEAR` when half the bid is below its tick, so the floored price is zero.
+        Half the bid floored (``BELOW``), or ceiled (``ABOVE``) the greater of one and a
+        half times the ask and the ask plus :data:`STOP_TICKS` of the ask's tick, so a stop
+        on a contract of a few cents is still several ticks away. Each is put on the tick
+        the library's ``band_tick`` picks for it. A ceiling that reaches the next band is
+        ceiled again to that band's tick, so the price is on the tick the library checks it
+        against. :data:`NO_QUOTE` without the bid or ask needed, without a schedule, or with
+        a schedule that gives no tick for the price or the ask; :data:`TOO_NEAR` when half
+        the bid is below its tick, so the floored price is zero.
     """
     if side is PriceSide.BELOW:
         if quote.bid is None:
             return NO_QUOTE
         far = _product(quote.bid, _HALF)
     else:
-        if quote.ask is None:
+        at_ask = None if quote.ask is None else band_tick(quote.ask, ticks)
+        if quote.ask is None or at_ask is None:
             return NO_QUOTE
-        far = _product(quote.ask, _ONE_AND_A_HALF)
+        with localcontext(_exact()):
+            far = max(quote.ask * _ONE_AND_A_HALF, quote.ask + STOP_TICKS * at_ask[0])
     up = side is PriceSide.ABOVE
     chosen = band_tick(far, ticks)
     if chosen is None:
