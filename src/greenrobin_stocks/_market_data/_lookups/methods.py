@@ -45,8 +45,8 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming; nothing is sent.
-            UnexpectedResponseError: An answer has no ``results`` list, or more than one
-                instrument for a symbol.
+            UnexpectedResponseError: An answer has no ``results`` list, more than one
+                instrument for a symbol, or a result that isn't an object.
             RequestFailedError: A request failed, for the whole call.
         """
         return self._run(instruments_by_symbols(self._state, input_symbols))
@@ -298,8 +298,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming; nothing is sent.
-            UnexpectedResponseError: An answer has no ``results`` list, or more than one
-                instrument for a symbol.
+            UnexpectedResponseError: An answer has no ``results`` list, more than one
+                instrument for a symbol, or a result that isn't an object.
             RequestFailedError: A request failed, for the whole call.
         """
         return await self._run(instruments_by_symbols(self._state, input_symbols))

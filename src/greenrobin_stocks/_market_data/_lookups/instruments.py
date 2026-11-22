@@ -47,7 +47,14 @@ def _instrument_or_none(state: ClientState, symbol: str) -> Routine[StockInstrum
         raise UnexpectedResponseError(
             method="GET", url=INSTRUMENTS, body=answer, detail="more than one instrument"
         )
-    return build(StockInstrument, results[0]) if results else None
+    if not results:
+        return None
+    record = results[0]
+    if not isinstance(record, dict):
+        raise UnexpectedResponseError(
+            method="GET", url=INSTRUMENTS, body=answer, detail="a result isn't an object"
+        )
+    return build(StockInstrument, record)
 
 
 def _build_instrument(item: Mapping[str, Any]) -> StockInstrument:
@@ -75,8 +82,9 @@ def instrument_for_symbol(state: ClientState, symbol: str) -> Routine[StockInstr
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
         ValueError: ``symbol`` is empty after trimming; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol.
-        UnexpectedResponseError: The answer has no ``results`` list, or more than one
-            instrument; its ``body`` is the answer and its ``status`` ``None``.
+        UnexpectedResponseError: The answer has no ``results`` list, more than one
+            instrument, or a result that isn't an object; its ``body`` is the answer and its
+            ``status`` ``None``.
     """
     sent = normalize_symbol(symbol)
     instrument = yield from _instrument_or_none(state, sent)

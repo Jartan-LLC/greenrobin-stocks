@@ -261,6 +261,17 @@ def test_an_answer_without_a_results_list_is_refused(
     assert (raised.value.status, raised.value.body) == (None, answer)
 
 
+@pytest.mark.parametrize("item", ["AAPL", ["AAPL"], 42], ids=repr)
+def test_a_result_that_isnt_an_object_is_refused(client: Client, http: HttpMock, item: object):
+    answer = {"next": None, "results": [item]}
+    answer_symbol(http, "AAPL", json=answer)
+
+    with pytest.raises(UnexpectedResponseError, match=r": a result isn't an object$") as raised:
+        client.get_instruments_by_symbols("AAPL")
+
+    assert (raised.value.status, raised.value.body) == (None, answer)
+
+
 # The name by symbol
 
 
