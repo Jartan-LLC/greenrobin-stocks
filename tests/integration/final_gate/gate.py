@@ -204,7 +204,7 @@ class Gate:
         """Refuse every order request during ``step``, as when the gate is disarmed.
 
         Args:
-            step: The step's name (``#90``, the no-crypto-account check).
+            step: The step's name (the no crypto account check, #90's).
 
         Yields:
             Nothing; the window closes on exit.

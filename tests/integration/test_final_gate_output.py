@@ -272,7 +272,7 @@ def test_call_screen_shows_the_call_and_says_no_request_is_built() -> None:
         limit_price=Decimal("15000.00"),
     )
     gate_screen = Screen(
-        step="#90",
+        step="no crypto account check",
         account_type="cash",
         account_number=ACCOUNT,
         most_cost=Decimal("0.0015"),
@@ -283,7 +283,7 @@ def test_call_screen_shows_the_call_and_says_no_request_is_built() -> None:
 
     assert lines == [
         OPEN,
-        "step: #90",
+        "step: no crypto account check",
         "account type: cash",
         "call: order_buy_crypto_limit(BTC-USD, quantity 0.0000001, limit price 15000.00)",
         NO_REQUEST_NOTE,

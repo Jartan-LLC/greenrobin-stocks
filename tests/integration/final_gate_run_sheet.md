@@ -85,23 +85,24 @@ ones its step lines print, and an offline test checks them against the tool's st
 The gates run in this order:
 
 1. At a gate with the owner present, before the owner opens a crypto account, a
-   crypto-section-alone run (`--crypto-only`) gives the no-crypto-account check (#90: a crypto
+   crypto-section-alone run (`--crypto-only`) gives the no crypto account check (#90: a crypto
    order with no crypto account raises before anything is sent) its live proof: the step line
-   reads `#90: raised before sending`.
+   reads `no crypto account check: raised before sending`.
 2. Then the owner opens the crypto account.
 3. Then the full final gate runs, once the crypto account exists. Its crypto section finds the
    account and places the crypto orders.
 
 Only if the owner decides that waiting for the account isn't possible does the full final gate
-run without it. Its crypto section then runs #90's check and records the crypto orders as
-`parked`, and a later crypto-section-alone run places them once the account exists.
+run without it. Its crypto section then runs the no crypto account check and records the crypto
+orders as `parked`, and a later crypto-section-alone run places them once the account exists.
 
-Only the step line `#90: raised before sending` gives #90's check its live proof.
-`#90: not applicable, crypto account exists` means a crypto account exists, so the check doesn't
-apply. After any other outcome, a decline, a skip or a stop included, and after a run that prints
-no #90 line, #90's live proof is still owed, and the owner doesn't open the crypto account until a
-later crypto-section-alone run proves it. The tool keeps nothing between runs: it runs #90's
-check whenever there is no crypto account, and that check sends no request.
+Only the step line `no crypto account check: raised before sending` gives #90's fix its live
+proof. `no crypto account check: not applicable, crypto account exists` means a crypto account
+exists, so the check doesn't apply. After any other outcome, a decline, a skip or a stop
+included, and after a run that prints no `no crypto account check` line, #90's live proof is
+still owed, and the owner doesn't open the crypto account until a later crypto-section-alone run
+proves it. The tool keeps nothing between runs: it runs the check whenever there is no crypto
+account, and that check sends no request.
 
 ## Steps
 
@@ -238,7 +239,8 @@ approval screen. A step line reads `<step>: <outcome>`.
     day trades it is held.
   - Session: regular hours. A sell reached outside it stops the run, the round trip unfinished.
   - Expected answer: `fractional round trip: filled`, or `fractional round trip: held`.
-- #90 — the crypto section's first step: #90's check when the login has no crypto account.
+- no crypto account check — the crypto section's first step, run when the login has no crypto
+  account.
   - Purpose: #90's fix. Under 3.4.16 crypto orders without a crypto account were rejected
     ("account_id ... may not be null"); the fixed library raises its no-crypto-account error
     before sending. With a crypto account, the check doesn't apply.
@@ -247,9 +249,10 @@ approval screen. A step line reads `<step>: <outcome>`.
     request. The gate refuses any order request in this step, so an unfixed library's order is
     not sent; anything other than the no-crypto-account error stops the run.
   - Session: none.
-  - Expected answer: `#90: raised before sending` without a crypto account, #90's only live
-    proof; `#90: not applicable, crypto account exists` with one. Any other outcome, or a run
-    with no #90 line, leaves #90's live proof owed (`## The crypto gates`).
+  - Expected answer: `no crypto account check: raised before sending` without a crypto account,
+    #90's only live proof; `no crypto account check: not applicable, crypto account exists` with
+    one. Any other outcome, or a run with no `no crypto account check` line, leaves #90's live
+    proof owed (`## The crypto gates`).
 - crypto limit buy — a crypto limit buy of `--crypto-pair`, far below the market.
   - Purpose: the resting crypto limit order, rejected under 3.4.16 for want of a crypto
     account.
@@ -359,8 +362,8 @@ answer the tool can't read all leave it listed. A Ctrl-C, or an error in the
 tool itself, prints `stopped at <step>: <exception type>` and the same lists before its
 traceback, and an order it cut off while being sent counts as still open. An order whose step
 a Ctrl-C stops before its approval isn't listed, since nothing was sent: its step line reads
-`<step>: not sent, interrupted before its approval`, except for the deposit and #90's check,
-which never list their step and print only the stop line. The exit is non-zero
+`<step>: not sent, interrupted before its approval`, except for the deposit and the no crypto
+account check, which never list their step and print only the stop line. The exit is non-zero
 after a stop or with a round trip unfinished, and 0 otherwise, the XSP buy limit's rejection
 included.
 

@@ -65,17 +65,17 @@ OPTION_ORDERS_URL = f"{API}/options/orders/"
 CRYPTO_ACCOUNTS_URL = f"{NUMMUS}/accounts/"
 GATE = FINAL_GATE_ACCOUNTS[1]
 APPROVE = f"{APPROVAL_WORD}\n"
-NINETY = "#90"
+NO_ACCOUNT_CHECK = "no crypto account check"
 LIMIT = "crypto limit buy"
 TRIP = "crypto round trip"
 XSP = "XSP buy limit"
 DEPOSIT = "$1 deposit"
-CRYPTO_ROWS = (NINETY, LIMIT, TRIP)
+CRYPTO_ROWS = (NO_ACCOUNT_CHECK, LIMIT, TRIP)
 RESTED = "rested, cancel confirmed"
 PARKED = "parked"
 FAR_PRICE = "0.040867"
 """Half the planted bid, 0.081734, on the pair's 0.000001 price increment."""
-NINETY_MOST = "0.50961149"
+CHECK_MOST = "0.50961149"
 """The far price times the pair's smallest order, 12.47."""
 TRIP_MOST = "1.00083196"
 """$1 and one 0.01 quantity step at the planted ask, 0.083196."""
@@ -211,11 +211,11 @@ def http_of(client: Client) -> httpx2.Client:
 
 def test_the_crypto_rows_follow_the_stock_round_trips_and_come_before_the_product_step() -> None:
     names = [step.name for step in STEPS]
-    first = names.index(NINETY)
+    first = names.index(NO_ACCOUNT_CHECK)
 
     assert names[first - 1 : first + 4] == [
         "fractional round trip",
-        NINETY,
+        NO_ACCOUNT_CHECK,
         LIMIT,
         TRIP,
         "product order",
@@ -236,16 +236,16 @@ def test_an_approved_90_check_raises_before_sending_and_parks_the_crypto_orders(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, APPROVE)
 
-    assert ran.screen_of(NINETY) == [
-        f"step: {NINETY}",
+    assert ran.screen_of(NO_ACCOUNT_CHECK) == [
+        f"step: {NO_ACCOUNT_CHECK}",
         f"account type: {GATE.type}",
         f"call: order_buy_crypto_limit({FINAL_GATE_CRYPTO_PAIR}, quantity "
         f"{FINAL_GATE_CRYPTO_SMALLEST}, limit price {FAR_PRICE})",
         NO_REQUEST_NOTE,
-        f"most it can cost: {NINETY_MOST}",
+        f"most it can cost: {CHECK_MOST}",
         APPROVAL_PROMPT,
     ]
-    assert ran.outcome(NINETY) == "raised before sending"
+    assert ran.outcome(NO_ACCOUNT_CHECK) == "raised before sending"
     assert ran.outcome(LIMIT) == PARKED
     assert ran.outcome(TRIP) == PARKED
     assert non_gets(http) == []
@@ -265,7 +265,7 @@ def test_a_declined_90_check_sends_nothing_and_parks_the_crypto_orders(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, typed)
 
-    assert ran.outcome(NINETY) == "declined"
+    assert ran.outcome(NO_ACCOUNT_CHECK) == "declined"
     assert ran.outcome(LIMIT) == PARKED
     assert ran.outcome(TRIP) == PARKED
     assert non_gets(http) == []
@@ -300,20 +300,20 @@ def answering(*_args: Any, **_kwargs: Any) -> CryptoOrder | None:
     [
         pytest.param(
             None,
-            "#90: rejected, Refused, no status",
-            "stopped at #90: Refused, no status",
+            "no crypto account check: rejected, Refused, no status",
+            "stopped at no crypto account check: Refused, no status",
             id="sends-its-post",
         ),
         pytest.param(
             raising(ValueError("planted")),
-            "#90: rejected, ValueError, no status",
-            "stopped at #90: ValueError, no status",
+            "no crypto account check: rejected, ValueError, no status",
+            "stopped at no crypto account check: ValueError, no status",
             id="other-exception",
         ),
         pytest.param(
             answering,
             None,
-            "stopped at #90: order answer from #90's check",
+            "stopped at no crypto account check: order answer without a crypto account",
             id="returns",
         ),
     ],
@@ -378,11 +378,11 @@ def test_a_90_check_robinhood_refuses_stops_with_its_reason_line(
     )
 
     ran = Ran(scenario, setup, code)
-    line = "#90: rejected, RequestRefusedError, status 400"
+    line = "no crypto account check: rejected, RequestRefusedError, status 400"
     at = ran.outside.index(line)
     assert ran.outside[at + 1 : at + 3] == [
         masked_reason(),
-        "stopped at #90: RequestRefusedError, status 400",
+        "stopped at no crypto account check: RequestRefusedError, status 400",
     ]
     assert GATE.number not in ran.setup.stdout.getvalue()
     assert ran.outcome(LIMIT) is None
@@ -431,7 +431,7 @@ def test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_o
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, APPROVE, **overrides)
 
-    assert ran.outcome(NINETY) == f"skipped, {reason}"
+    assert ran.outcome(NO_ACCOUNT_CHECK) == f"skipped, {reason}"
     assert ran.outcome(LIMIT) == PARKED
     assert ran.outcome(TRIP) == PARKED
     assert ran.screens == []
@@ -443,11 +443,11 @@ def test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_o
 def test_settled_cash_exactly_covering_90s_buy_lets_it_through(
     final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
-    accounts = with_gate(cash=NINETY_MOST, unsettled_funds="0.00")
+    accounts = with_gate(cash=CHECK_MOST, unsettled_funds="0.00")
 
     ran = start(final_gate_setup, final_gate_scenario, APPROVE, accounts=accounts)
 
-    assert ran.outcome(NINETY) == "raised before sending"
+    assert ran.outcome(NO_ACCOUNT_CHECK) == "raised before sending"
 
 
 def test_input_that_isnt_a_terminal_stops_before_90s_screen(
@@ -457,7 +457,7 @@ def test_input_that_isnt_a_terminal_stops_before_90s_screen(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, APPROVE, terminal=False)
 
-    assert ran.outside[-1] == "stopped at #90: input is not a terminal"
+    assert ran.outside[-1] == "stopped at no crypto account check: input is not a terminal"
     assert ran.screens == []
     assert urls(http).count(CRYPTO_ACCOUNTS_URL) == 1
     assert non_gets(http) == []
@@ -471,7 +471,7 @@ def test_with_a_crypto_account_the_crypto_orders_rest_and_round_trip(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario, crypto_account=True)
 
-    assert ran.outcome(NINETY) == "not applicable, crypto account exists"
+    assert ran.outcome(NO_ACCOUNT_CHECK) == "not applicable, crypto account exists"
     assert ran.outcome(LIMIT) == RESTED
     assert ran.outcome(TRIP) == "filled"
     # The limit buy: far below the bid, the smallest order, cancelled once, at once
@@ -483,7 +483,7 @@ def test_with_a_crypto_account_the_crypto_orders_rest_and_round_trip(
     assert cancels(http) == [f"{FINAL_GATE_CRYPTO_ORDERS}{limit_id}/cancel/"]
     screen = ran.screen_of(LIMIT)
     assert screen[2] == f"request: POST {FINAL_GATE_CRYPTO_ORDERS}"
-    assert f"most it can cost: {NINETY_MOST}" in screen
+    assert f"most it can cost: {CHECK_MOST}" in screen
     assert CANCEL_NOTE in screen
     # The round trip: $1 bought at market, then exactly its filled quantity sold
     (buy,) = placed(http, "crypto round trip buy")
@@ -672,8 +672,8 @@ def test_crypto_only_without_the_pair_stops_naming_it(
 
 
 FULL_RUN_APPROVALS = 8 + 4 + 1 + 1 + 1 + 3
-"""The full run's screens: the resting orders, the round trips' buys and sells, #90, the
-deposit and the four XSP orders."""
+"""The full run's screens: the resting orders, the round trips' buys and sells, the no crypto
+account check, the deposit and the four XSP orders."""
 _FILLED_BY_TRIP = {"penny round trip": "1.00000000", "fractional round trip": "0.004709"}
 
 
@@ -699,7 +699,7 @@ def expected_full_run() -> list[str]:
         "account reads": f"cash, {sum(GATE.day_trades or ())} day trades",
         "penny round trip": "filled",
         "fractional round trip": "filled",
-        NINETY: "raised before sending",
+        NO_ACCOUNT_CHECK: "raised before sending",
         LIMIT: PARKED,
         TRIP: PARKED,
         "product order": "skipped, no product step",
@@ -791,7 +791,7 @@ def test_no_planted_value_appears_outside_the_screens_and_the_reason_line(
     planted: Sequence[str] = ran.scenario.planted
     for value in planted:
         assert not any(value in line for line in plain), value
-    for value in (*FINAL_GATE_CRYPTO_QUOTE, FAR_PRICE, NINETY_MOST, TRIP_MOST, CRYPTO_FILLED):
+    for value in (*FINAL_GATE_CRYPTO_QUOTE, FAR_PRICE, CHECK_MOST, TRIP_MOST, CRYPTO_FILLED):
         assert not any(value in line for line in plain), value
     assert not any(FINAL_GATE_REASON in line for line in plain)
     assert all(FINAL_GATE_REASON in line for line in reasons)

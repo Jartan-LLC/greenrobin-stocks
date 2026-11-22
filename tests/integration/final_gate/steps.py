@@ -67,9 +67,9 @@ OPTION_ORDER_FILTER: Final = Step(
 EQUITY_OPTION_BUY: Final = Step("equity option limit buy", Section.OPTION, Session.REGULAR)
 PENNY_ROUND_TRIP: Final = Step("penny round trip", Section.ROUND_TRIPS, Session.REGULAR)
 FRACTIONAL_ROUND_TRIP: Final = Step("fractional round trip", Section.ROUND_TRIPS, Session.REGULAR)
-# Named for issue #90, whose fix it proves: without a crypto account, a crypto order raises
-# before anything is sent.
-NO_CRYPTO_ACCOUNT_CHECK: Final = Step("#90", Section.CRYPTO, Session.NONE)
+# The live proof of issue #90's fix: without a crypto account, a crypto order raises before
+# anything is sent.
+NO_CRYPTO_ACCOUNT_CHECK: Final = Step("no crypto account check", Section.CRYPTO, Session.NONE)
 CRYPTO_LIMIT_BUY: Final = Step("crypto limit buy", Section.CRYPTO, Session.NONE)
 CRYPTO_ROUND_TRIP: Final = Step("crypto round trip", Section.CRYPTO, Session.NONE)
 PRODUCT_ORDER: Final = Step("product order", Section.PRODUCT, Session.NONE)

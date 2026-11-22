@@ -435,7 +435,7 @@ def test_a_product_order_rests_at_half_the_bid_through_the_screen_and_is_cancell
     ],
     ids=["too near", "no bid", "no tick", "settled cash short"],
 )
-def test_a_product_order_its_safeguards_refuse_is_skipped_with_nothing_sent(  # noqa: PLR0913, PLR0917
+def test_a_product_order_its_safeguards_refuse_is_skipped_with_nothing_sent(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,

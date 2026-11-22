@@ -44,7 +44,7 @@ from tests.integration.final_gate.steps import (
 RAISED_BEFORE_SENDING: Final = "raised before sending"
 NOT_APPLICABLE: Final = "not applicable, crypto account exists"
 ACCOUNT_NOT_READ: Final = "crypto account not read"
-NO_CRYPTO_ACCOUNT_ANSWERED: Final = "order answer from #90's check"
+NO_CRYPTO_ACCOUNT_ANSWERED: Final = "order answer without a crypto account"
 """The stop's cause when #90's call returns: the library sent an order, or claims it did."""
 
 ORDER_METHOD: Final = "order_buy_crypto_limit"

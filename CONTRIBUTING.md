@@ -45,8 +45,9 @@ A PR doesn't need them run; a maintainer runs them (`make test-integration`) whe
 calls for it. They log in only from the stored session, and stop when it can't be renewed.
 To store one, copy [`.env.example`](.env.example) to `.env`, fill in the account's username
 and password, and run `python -m tests.integration.setup_session` from the checkout root,
-then approve the login in the Robinhood app. `.gitignore` keeps `.env` out of commits. A run
-of `make test-integration` also renews the stored session and rewrites its file.
+then approve the login in the Robinhood app, or enter the verification code it asks for.
+`.gitignore` keeps `.env` out of commits. A run of `make test-integration` also renews the
+stored session and rewrites its file.
 `make drift-check` logs in from the same stored session and runs only the read cases, as a
 read-only check of Robinhood's answers against the library's models; the run sheet's
 [Drift check](tests/integration/final_gate_run_sheet.md#drift-check) section gives its
