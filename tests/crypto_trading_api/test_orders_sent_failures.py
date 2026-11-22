@@ -406,6 +406,21 @@ def test_a_success_answer_with_no_order_id_says_the_order_may_have_been_placed(
     assert posts_sent(http) == 1
 
 
+def test_an_interrupt_after_the_post_propagates_unchanged_with_no_id(
+    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+):
+    fix_client_order_id(monkeypatch)
+    serve_pair(http)
+    http.post(ORDERS_URL, body=KeyboardInterrupt())
+
+    with pytest.raises(KeyboardInterrupt) as raised:
+        place(keyed(client))
+
+    assert type(raised.value) is KeyboardInterrupt
+    assert not hasattr(raised.value, "__notes__")
+    assert posts_sent(http) == 1
+
+
 # A 401, no keys, and failures before the POST
 
 

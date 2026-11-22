@@ -61,7 +61,7 @@ class Call:
     """One request the mock received, as sent, with the reply it gave."""
 
     request: httpx2.Request
-    response: httpx2.Response | Exception
+    response: httpx2.Response | BaseException
 
 
 _NO_JSON: Any = object()
@@ -97,7 +97,7 @@ class _Reply:
     url: str
     query: dict[str, str | list[str]] | None
     json: Any
-    body: str | bytes | Exception | None
+    body: str | bytes | BaseException | None
     status: int
     headers: Mapping[str, str] | None
     used: int = 0
@@ -110,8 +110,8 @@ class _Reply:
             and (self.query is None or _query_of(url) == self.query)
         )
 
-    def answer(self) -> httpx2.Response | Exception:
-        if isinstance(self.body, Exception):
+    def answer(self) -> httpx2.Response | BaseException:
+        if isinstance(self.body, BaseException):
             return self.body
         headers = dict(self.headers or {})
         if self.json is not _NO_JSON:
@@ -147,7 +147,7 @@ class HttpMock:
         *,
         query: Mapping[str, Any] | None = None,
         json: Any = _NO_JSON,
-        body: str | bytes | Exception | None = None,
+        body: str | bytes | BaseException | None = None,
         status: int = 200,
         headers: Mapping[str, str] | None = None,
     ) -> None:
@@ -178,7 +178,7 @@ class HttpMock:
         with self._lock:
             reply = self._choose(request)
             if reply is None:
-                answer: httpx2.Response | Exception = httpx2.ConnectError(
+                answer: httpx2.Response | BaseException = httpx2.ConnectError(
                     f"unmocked request: {request.method} {request.url}", request=request
                 )
                 self._unmatched.append(f"{request.method} {request.url}")
@@ -186,7 +186,7 @@ class HttpMock:
                 reply.used += 1
                 answer = reply.answer()
             self.calls.append(Call(request, answer))
-        if isinstance(answer, Exception):
+        if isinstance(answer, BaseException):
             raise answer
         return answer
 

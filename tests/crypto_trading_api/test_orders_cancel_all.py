@@ -289,6 +289,21 @@ def test_cancel_all_notes_none_cancelled_when_another_error_stops_the_first_canc
     ]
 
 
+def test_an_interrupt_during_a_cancel_stops_cancel_all_and_propagates_unchanged(
+    client: Client, http: HttpMock
+):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id=i) for i in "ABC"]))
+    http.post(cancel_url("A"), body="")
+    http.post(cancel_url("B"), body=KeyboardInterrupt())
+
+    with pytest.raises(KeyboardInterrupt) as raised:
+        keyed(client).cancel_all_crypto_api_orders()
+
+    assert type(raised.value) is KeyboardInterrupt
+    assert not hasattr(raised.value, "__notes__")
+    assert methods_sent(http) == [("GET", ORDERS), cancel_path("A"), cancel_path("B")]
+
+
 # An open order whose id can't be cancelled by, before any cancel
 
 
