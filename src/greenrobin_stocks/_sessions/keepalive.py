@@ -14,8 +14,9 @@ from greenrobin_stocks._sessions.state import SessionRecord
 _RULE = "keep_alive_age must be a positive number of seconds, or None to turn the keep-alive off"
 
 
-# Checked here, beside its rule, rather than in ``SessionSettings``: ``settings.py`` would
-# then import this module, which imports ``state``, which imports ``settings``.
+# Checked here, beside its rule, rather than in ``SessionSettings``. No import forces this;
+# moving it would take the field into ``SessionSettings`` too, and change how ``SessionState``
+# and ``construct`` take it.
 def check_keep_alive_age(value: object) -> float | None:
     """Check the ``keep_alive_age`` a constructor was given, as the request timeout is checked.
 

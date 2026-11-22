@@ -10,7 +10,8 @@ refresh's answer and the session file alike: ``text`` for its strings (the verif
 its answers with it too), ``lifetime`` for its ``expires_in``, and
 ``SessionRecord.authorization`` for the ``Authorization`` header it gives, which
 ``make_current`` sets. ``same_username`` is the one comparison of usernames, and ``may_use``
-the one rule for whose session a client may take, for the login and the renewal alike.
+the one rule for whose session a client may take, for the login and the renewal alike; the
+checks before a full login replaces the file are looser, as its docstring says.
 """
 
 import itertools
@@ -206,6 +207,11 @@ def may_use(username: str | None, recorded: str | None) -> bool:
     prompt) may take any session. One with a username takes only a session recorded for the
     same username: one recorded for none, such as a token login's, says nothing of whose it
     is, so it is refused as another username's is.
+
+    Two checks in ``login`` refuse only a session recorded for another username, on purpose:
+    the check of a username typed at the prompt, and the check a full login's save makes.
+    Neither takes the file's session. Each guards a full login that replaces it with a session
+    recording the username, so a file that records none is replaced, not refused.
 
     Args:
         username: The client's username, or ``None`` or ``""`` for none.
