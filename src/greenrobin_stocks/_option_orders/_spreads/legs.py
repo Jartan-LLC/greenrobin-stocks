@@ -2,14 +2,14 @@
 
 Every function here is pure and raises before any request, so a refusal sends nothing.
 :func:`spread_order` checks one spread call's arguments in ``order_option_spread``'s
-signature order and returns a :class:`SpreadSpec` holding only checked values; every later
-stage reads the spec, never the raw arguments. Building a spec directly runs no check.
+signature order and returns a :class:`SpreadSpec`; every later stage reads the spec, never the
+raw arguments. Building a spec directly runs no check.
 
 A leg names its option either by ``option_id`` or by its contract (``expiration_date``,
 ``strike``, ``option_type``), never both, and always gives ``effect``, ``action`` and
 ``ratio_quantity``. Every refusal of a leg names it by its position, ``spread[i]``. A leg's
-``expiration_date`` and ``option_id`` are left to the option lookup, which checks them
-before any leg's request.
+``expiration_date`` and ``option_id`` are held as given; ``resolve_spread_legs`` checks them,
+for every leg, before any leg's request.
 
 >>> leg = {"option_id": "58ed3651-0ef6-5622-97ba-9152a88f9150", "effect": "open",
 ...        "action": "buy", "ratio_quantity": 1}
@@ -88,9 +88,10 @@ class SpreadLeg:
 
 @dataclass(frozen=True, slots=True)
 class SpreadSpec:
-    """One spread order, every value checked by :func:`spread_order`.
+    """One spread order, checked by :func:`spread_order` but for each leg's date and option id.
 
-    Building one directly runs no check.
+    A leg's ``expiration_date`` and ``option_id`` are held as given; ``resolve_spread_legs``
+    checks them before any leg's request. Building one directly runs no check.
 
     Attributes:
         symbol: The symbol, trimmed and upper-cased.
