@@ -22,7 +22,8 @@ merges theirs in the same order. At import, a member two sub-packages define, or
 defines beside the core base, and a class two of them export, fail naming it.
 
 Other slots import the shared lookup vocabulary and operations from here, where they are
-re-imported from ``_lookups``. ``_company`` and ``_markets`` import them from
+re-imported from ``_lookups``, and ``fundamentals_for_refs``, re-imported from
+``_company``. ``_company`` and ``_markets`` import the shared names from
 ``greenrobin_stocks._market_data._lookups`` instead, since this module imports them.
 """
 
@@ -38,6 +39,9 @@ from greenrobin_stocks._market_data import _company, _lookups, _markets
 # Each sub-package's exports, through these star imports (F403) and the merges below:
 # static forms a type checker reads.
 from greenrobin_stocks._market_data._company import *  # noqa: F403
+from greenrobin_stocks._market_data._company import (
+    fundamentals_for_refs as fundamentals_for_refs,
+)
 from greenrobin_stocks._market_data._lookups import *  # noqa: F403
 from greenrobin_stocks._market_data._lookups import (
     InstrumentRef as InstrumentRef,

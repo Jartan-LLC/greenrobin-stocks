@@ -47,6 +47,8 @@ PRIVATE_NAMES = (
     "select_price",
     "symbol_by_url",
 )
+# The ``_company`` names other areas import from the slot root.
+COMPANY_NAMES = ("Fundamentals", "fundamentals_for_refs")
 EXPORTS = (
     "StockInstrument",
     "StockQuote",
@@ -95,6 +97,11 @@ def test_each_private_name_is_one_object_on_both_import_paths_and_never_exported
     assert getattr(_market_data, name) is getattr(_lookups, name)
     for namespace in (_market_data, _lookups, _company, _markets, greenrobin_stocks):
         assert name not in namespace.__all__
+
+
+@pytest.mark.parametrize("name", COMPANY_NAMES)
+def test_each_company_name_other_areas_use_is_one_object_on_both_import_paths(name: str):
+    assert getattr(_market_data, name) is getattr(_company, name)
 
 
 @pytest.mark.parametrize("name", EXPORTS)
