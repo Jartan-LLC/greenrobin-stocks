@@ -93,8 +93,8 @@ def options_by_profitability(
             ``option_type``, ``type_profit``, ``profit_floor`` and ``profit_ceiling``.
 
     Returns:
-        As ``find_quoted`` returns them, keeping only the date asked when one is given,
-        and only the results whose chance lies in the range.
+        As ``find_quoted`` returns them, keeping only the date, strike and type asked
+        where given, and only the results whose chance lies in the range.
 
     Raises:
         TypeError: A keyword the finder doesn't take, or an argument of a type its rule

@@ -191,6 +191,53 @@ def test_the_strike_finder_keeps_every_date(client: Client, http: HttpMock):
     assert ids_of(results) == [other_date["id"], no_date["id"]]
 
 
+@pytest.mark.parametrize(
+    ("name", "extra"),
+    [
+        ("find_options_by_strike", {}),
+        ("find_options_by_expiration_and_strike", {}),
+        ("find_options_by_specific_profitability", {"strike_price": "122.5555"}),
+    ],
+    ids=["strike", "expiration-and-strike", "profitability"],
+)
+def test_a_result_of_another_strike_or_none_is_left_out_and_not_sent(
+    client: Client, http: HttpMock, name: str, extra: dict[str, Any]
+):
+    kept = option(0)
+    same_value = option(1, strike_price="122.55550000")
+    other_strike = option(2, strike_price="125.0000")
+    no_strike = option(3)
+    del no_strike["strike_price"]
+    answer_instrument(http)
+    answer_search(
+        http, page(other_strike, kept, no_strike, same_value), **FINDERS[name][2] | STRIKE
+    )
+    answer_market_data(http, [kept["id"], same_value["id"]])
+
+    results = find(client, name, "AAPL", **extra)
+
+    assert ids_of(results) == [kept["id"], same_value["id"]]
+    assert market_data_requests(http) == [[kept["url"], same_value["url"]]]
+
+
+@pytest.mark.parametrize("name", FINDERS)
+def test_a_result_of_another_type_or_none_is_left_out_and_not_sent(
+    client: Client, http: HttpMock, name: str
+):
+    kept = option(0)
+    put = option(1, type="put")
+    no_type = option(2)
+    del no_type["type"]
+    answer_instrument(http)
+    answer_search(http, page(put, kept, no_type), **FINDERS[name][2], type="call")
+    answer_market_data(http, [kept["id"]])
+
+    results = find(client, name, "AAPL", option_type="call")
+
+    assert ids_of(results) == [kept["id"]]
+    assert market_data_requests(http) == [[kept["url"]]]
+
+
 @pytest.mark.parametrize("name", TYPED_FINDERS)
 def test_option_type_by_keyword_is_searched(client: Client, http: HttpMock, name: str):
     answer_instrument(http)

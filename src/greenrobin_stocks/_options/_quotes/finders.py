@@ -58,8 +58,8 @@ def find_quoted(
         state: The client's state.
         symbols: The symbols, already normalized.
         filters: The search's filters, already checked; one left ``None`` is not sent.
-            With an expiration date, only options of that date are kept; the others are
-            not sent for market data.
+            Only options whose expiration date, strike and type equal those given are
+            kept; the others are not sent for market data.
         keep: Keep only the results it accepts; every result when ``None``.
 
     Returns:
@@ -102,11 +102,23 @@ def _search(
     # Built outside the handler, so no later exception carries the lookup's as context.
     if options is None:
         return UnknownSymbol(symbol)
-    if filters.expiration_date is not None:
-        options = [o for o in options if o.expiration_date == filters.expiration_date]
+    options = [option for option in options if _fits(option, filters)]
     if any(option.id is None for option in options):
         raise IncompleteResponseError("id", subject=symbol)
     return options
+
+
+def _fits(option: OptionInstrument, filters: OptionFilters) -> bool:
+    """Say whether ``option`` has each field a filter asks, a missing field failing.
+
+    The search sends the filters, but Robinhood's answer isn't trusted to apply them: a
+    result it should have left out would otherwise come back to a caller acting on it.
+    """
+    return (
+        (filters.expiration_date is None or option.expiration_date == filters.expiration_date)
+        and (filters.strike_price is None or option.strike_price == filters.strike_price)
+        and (filters.option_type is None or option.type == filters.option_type)
+    )
 
 
 def options_by_expiration(
@@ -121,7 +133,7 @@ def options_by_expiration(
         option_type: ``"call"`` or ``"put"``, or ``None`` for both.
 
     Returns:
-        As ``find_quoted`` returns them, keeping only the date asked.
+        As ``find_quoted`` returns them, keeping only the date and type asked.
 
     Raises:
         TypeError: An argument of a type its rule refuses; nothing is sent.
@@ -151,7 +163,8 @@ def options_by_strike(
         option_type: ``"call"`` or ``"put"``, or ``None`` for both.
 
     Returns:
-        As ``find_quoted`` returns them, every expiration date kept.
+        As ``find_quoted`` returns them, keeping only the strike and type asked, every
+        expiration date kept.
 
     Raises:
         TypeError: An argument of a type its rule refuses; nothing is sent.
@@ -186,7 +199,7 @@ def options_by_expiration_and_strike(
         option_type: ``"call"`` or ``"put"``, or ``None`` for both.
 
     Returns:
-        As ``find_quoted`` returns them, keeping only the date asked.
+        As ``find_quoted`` returns them, keeping only the date, strike and type asked.
 
     Raises:
         TypeError: An argument of a type its rule refuses; nothing is sent.
