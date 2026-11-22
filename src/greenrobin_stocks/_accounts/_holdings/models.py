@@ -18,7 +18,9 @@ class Holding(Model):
     ``pe_ratio``, and neither has one whose quote names another instrument, as when another
     stock takes a delisted stock's ticker. A holding whose quote has no trade price or no
     instrument id, or whose quote Robinhood reports unknown, lacks the same values but
-    ``pe_ratio``. Sums, differences and products are exact; ``percent_change``,
+    ``pe_ratio``. ``percentage`` is absent from every holding of an account whose ``cash``,
+    ``uncleared_deposits`` or portfolio ``equity`` is absent, or whose equity less cash is
+    ``0``. Sums, differences and products are exact; ``percent_change``,
     ``intraday_percent_change`` and ``percentage`` are rounded to 28 significant digits.
 
     Attributes:

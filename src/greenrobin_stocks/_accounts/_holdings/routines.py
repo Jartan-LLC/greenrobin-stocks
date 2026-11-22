@@ -64,7 +64,14 @@ def holdings_of_account(
         its instrument id.
 
     Raises:
-        UnreadableFieldError: Two positions in one instrument would be keyed alike.
+        DefaultAccountError: Without ``account_number``, none or several accounts are marked.
+        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+        UnexpectedResponseError: An answer doesn't match what was asked one to one.
+        RequestFailedError: A request failed.
+        UnreadableFieldError: A value can't be read, the account's record has no number or
+            one that isn't ASCII letters and digits, a position has no instrument id, or two
+            positions in one instrument would be keyed alike.
     """
     account = yield from choose_account(state, account_number)
     number = account_number_of(account)
@@ -88,6 +95,12 @@ def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routi
     Returns:
         Each account's holdings in position order, accounts in listing order; ``[]`` with
         no open position in any.
+
+    Raises:
+        UnexpectedResponseError: An answer doesn't match what was asked one to one.
+        RequestFailedError: A request failed.
+        UnreadableFieldError: A value can't be read, a listed account has no number or one
+            that isn't ASCII letters and digits, or a position has no instrument id.
     """
     accounts = yield from list_accounts(state)
     opened: list[tuple[str, Account, list[OpenPosition]]] = []
