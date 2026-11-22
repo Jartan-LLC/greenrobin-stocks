@@ -145,11 +145,11 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
 
 
 def _stock_symbols(state: ClientState, orders: list[StockOrder]) -> Routine[list[str]]:
-    """Return each order's symbol, in order: from one batched read, else by its URL.
+    """Return each order's symbol, in order: from the batched id reads, else by its URL.
 
-    The distinct instrument ids go to one ``instruments/?ids=`` read; an order without an
-    id, or whose id no record matches, is read by its ``instrument`` URL, each distinct URL
-    once. Nothing is sent when ``orders`` is empty.
+    The distinct instrument ids go to ``instruments/?ids=`` reads, one request per 75 ids;
+    an order without an id, or whose id no record matches, is read by its ``instrument``
+    URL, each distinct URL once. Nothing is sent when ``orders`` is empty.
 
     Raises:
         IncompleteResponseError: A matched instrument has no ``symbol``, or an order to read

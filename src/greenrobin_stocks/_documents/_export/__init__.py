@@ -46,8 +46,9 @@ class SyncMethods(SyncCore):
         ``cancelled`` order gets one row per fill (the fill's ``timestamp``, ``quantity``
         and ``price``, the order's ``fees``); no other order is written. Each cell is the
         value as Robinhood sent it; a field it left out or sent as ``null`` is an empty
-        cell. Symbols come from one batched instrument read; an instrument it doesn't
-        match, or an order with no instrument id, is read by its instrument URL.
+        cell. Symbols come from batched instrument reads, one request per 75 ids; an
+        instrument they don't match, or an order with no instrument id, is read by its
+        instrument URL.
 
         Every order and symbol is read before the file is opened: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.
@@ -218,8 +219,9 @@ class AsyncMethods(AsyncCore):
         ``cancelled`` order gets one row per fill (the fill's ``timestamp``, ``quantity``
         and ``price``, the order's ``fees``); no other order is written. Each cell is the
         value as Robinhood sent it; a field it left out or sent as ``null`` is an empty
-        cell. Symbols come from one batched instrument read; an instrument it doesn't
-        match, or an order with no instrument id, is read by its instrument URL.
+        cell. Symbols come from batched instrument reads, one request per 75 ids; an
+        instrument they don't match, or an order with no instrument id, is read by its
+        instrument URL.
 
         Every order and symbol is read before the file is opened: when a read fails, the
         call raises, no file is written, and a file already at the path is left untouched.

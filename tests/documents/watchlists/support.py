@@ -130,7 +130,7 @@ def register_quotes(
     results: list[dict[str, Any] | None] | None = None,
     **reply: Any,
 ) -> None:
-    """Register the one quotes request for ``symbols``: ``results``, or another ``reply``.
+    """Register the quotes request for ``symbols``, one batch: ``results``, or another ``reply``.
 
     Args:
         http: The suite mock.

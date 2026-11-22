@@ -44,7 +44,7 @@ def register_history(http: HttpMock, *pages: list[dict[str, Any]]) -> None:
 
 
 def register_symbols(http: HttpMock, symbols: dict[str, str]) -> None:
-    """Answer the batched read of ``symbols``' ids, in that order, with one record each."""
+    """Answer the batched read of ``symbols``' ids (one batch), in order, with one record each."""
     ids = list(symbols)
     register_instruments(http, ids, [instrument_record(i, symbol) for i, symbol in symbols.items()])
 
@@ -53,7 +53,7 @@ def export(client: Client, folder: Path, **options: Any) -> list[list[str]]:
     return read_csv(client.export_completed_stock_orders(folder, file_name="stocks", **options))
 
 
-# The committed two-page history, its symbols from one batched read
+# The committed two-page history, its symbols from one batch of ids
 
 
 def test_the_committed_history_writes_one_row_per_filled_order(
@@ -260,7 +260,7 @@ def test_no_order_to_write_gives_the_header_only(
     assert requested(http) == [f"GET {ORDERS_URL}"]
 
 
-# One batched read over the written orders' distinct instruments
+# One batch of ids, under the batch size, over the written orders' distinct instruments
 
 
 def test_symbols_come_from_one_batched_read_of_the_written_instruments(
