@@ -81,8 +81,9 @@ class SyncMethods(SyncCore):
         match ``"1.00000000"``, and a ``float`` raises ``TypeError``. Any other field's value
         is ``None`` or of the field's type, such as a ``datetime`` for ``created_at``; another
         type raises ``TypeError``. A keyword that is neither a field nor ``symbol``, such as
-        one only in ``.raw``, raises ``ValueError``. Each is checked before anything is sent. A ``symbol`` costs one instrument request,
-        sent before the history's pages; with no keyword, every order matches.
+        one only in ``.raw``, raises ``ValueError``. Each is checked before anything is sent.
+        A ``symbol`` costs one instrument request, sent before the history's pages; with no
+        keyword, every order matches.
 
         Args:
             **filters: The fields, or ``symbol``, with the value each must have.
@@ -174,8 +175,9 @@ class AsyncMethods(AsyncCore):
         match ``"1.00000000"``, and a ``float`` raises ``TypeError``. Any other field's value
         is ``None`` or of the field's type, such as a ``datetime`` for ``created_at``; another
         type raises ``TypeError``. A keyword that is neither a field nor ``symbol``, such as
-        one only in ``.raw``, raises ``ValueError``. Each is checked before anything is sent. A ``symbol`` costs one instrument request,
-        sent before the history's pages; with no keyword, every order matches.
+        one only in ``.raw``, raises ``ValueError``. Each is checked before anything is sent.
+        A ``symbol`` costs one instrument request, sent before the history's pages; with no
+        keyword, every order matches.
 
         Args:
             **filters: The fields, or ``symbol``, with the value each must have.
