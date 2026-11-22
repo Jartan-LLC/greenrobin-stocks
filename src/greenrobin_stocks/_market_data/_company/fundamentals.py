@@ -113,12 +113,8 @@ def fundamentals_for_symbols(
         RequestFailedError: Any other request failure, for the whole call.
     """
     symbols = normalize_symbols(input_symbols)
-    if not symbols:
-        return []
     refs = yield from instrument_refs_for_symbols(state, symbols)
     known = [ref for ref in refs if isinstance(ref, InstrumentRef)]
-    found: dict[str, Fundamentals | UnknownSymbol] = {}
-    if known:
-        records = yield from fundamentals_for_refs(state, known)
-        found = dict(zip((ref.symbol for ref in known), records, strict=True))
+    records = yield from fundamentals_for_refs(state, known)
+    found = dict(zip((ref.symbol for ref in known), records, strict=True))
     return [found[ref.symbol] if isinstance(ref, InstrumentRef) else ref for ref in refs]
