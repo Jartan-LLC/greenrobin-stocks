@@ -45,7 +45,7 @@ def test_an_unknown_argument_is_reported():
     rh = sample_package.Client(http_client=httpx2.Client(transport=httpx2.MockTransport(quote)))
 
     with pytest.raises(TypeError, match="unexpected keyword argument 'exchange'"):
-        rh.get_sample_quote("AAPL", exchange="NYSE")  # pyright: ignore[reportCallIssue]
+        rh.get_sample_quote("AAPL", exchange="NYSE")  # pyright: ignore[reportCallIssue] -- the unknown argument under test
 
 
 def test_the_export_is_importable_as_a_class():

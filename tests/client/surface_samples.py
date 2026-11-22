@@ -24,10 +24,10 @@ def compose(sync_methods: type[SyncCore], async_methods: type[AsyncCore]) -> Pai
     # Pyright orders the bases as if each mixin were SyncCore or AsyncCore itself, which
     # the shipped client already derives from; each mixin is a subclass, so Python's own
     # method order is consistent, and check_members checks the result.
-    class Client(sync_methods, greenrobin_stocks.Client):  # pyright: ignore[reportGeneralTypeIssues]
+    class Client(sync_methods, greenrobin_stocks.Client):  # pyright: ignore[reportGeneralTypeIssues] -- Python's own order is consistent, as above
         """The shipped ``Client`` with the sample's methods."""
 
-    class AsyncClient(async_methods, greenrobin_stocks.AsyncClient):  # pyright: ignore[reportGeneralTypeIssues]
+    class AsyncClient(async_methods, greenrobin_stocks.AsyncClient):  # pyright: ignore[reportGeneralTypeIssues] -- Python's own order is consistent, as above
         """The shipped ``AsyncClient`` with the sample's methods."""
 
     check_members(Client, SyncCore, [*(slot.SyncMethods for slot in SLOTS), sync_methods])
