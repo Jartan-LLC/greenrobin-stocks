@@ -162,6 +162,8 @@ PHRASES: dict[str, tuple[str, ...]] = {
         "never resent",
         "``None``",
         "isn't an order object",
+        "raises ``UnexpectedResponseError``",
+        "Robinhood may have cancelled the order",
     ),
     "cancel_all_crypto_orders": (
         "``[]``",
@@ -187,8 +189,10 @@ def test_each_docstring_states_what_it_returns_and_raises(mixin: type, name: str
 
     for section in ("Returns:", "Raises:"):
         assert section in doc
-    for raised in ("LoginRequiredError:", "RequestFailedError:", "UnreadableFieldError:"):
+    for raised in ("LoginRequiredError:", "RequestFailedError:"):
         assert raised in doc
+    # A cancel's one answer is its POST's reply, which can't raise UnreadableFieldError.
+    assert ("UnreadableFieldError:" in doc) == (name != "cancel_crypto_order")
     for phrase in PHRASES[name]:
         assert phrase in doc, phrase
     assert ">>>" not in doc

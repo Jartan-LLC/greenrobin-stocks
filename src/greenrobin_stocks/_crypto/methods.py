@@ -998,9 +998,9 @@ class SyncMethods(SyncCore):
                 a digit or ``-``; nothing is sent.
             RequestFailedError: The cancel failed: its kind, such as ``RequestRefusedError`` for
                 a refusal with Robinhood's status and body, ``RequestTimeoutError`` or
-                ``ConnectionFailedError``, says how.
-            UnreadableFieldError: Robinhood's answer isn't an order object, or holds a value a
-                field can't read; raised after the one POST.
+                ``ConnectionFailedError``, says how. A reply to the POST that isn't an order
+                object, or holds a value a field can't read, raises ``UnexpectedResponseError``,
+                with the reply as ``body``: Robinhood may have cancelled the order.
         """
         return self._run(cancel_order(self._state, order_id))
 
@@ -1997,9 +1997,9 @@ class AsyncMethods(AsyncCore):
                 a digit or ``-``; nothing is sent.
             RequestFailedError: The cancel failed: its kind, such as ``RequestRefusedError`` for
                 a refusal with Robinhood's status and body, ``RequestTimeoutError`` or
-                ``ConnectionFailedError``, says how.
-            UnreadableFieldError: Robinhood's answer isn't an order object, or holds a value a
-                field can't read; raised after the one POST.
+                ``ConnectionFailedError``, says how. A reply to the POST that isn't an order
+                object, or holds a value a field can't read, raises ``UnexpectedResponseError``,
+                with the reply as ``body``: Robinhood may have cancelled the order.
         """
         return await self._run(cancel_order(self._state, order_id))
 

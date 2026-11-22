@@ -1,7 +1,8 @@
-"""Crypto cancels (#68, #19): one body-less POST per cancel, never resent.
+"""Crypto cancels (#68, #19): one body-less POST per cancel, resent only after a 401.
 
 A cancel returns ``None`` for an empty answer and the order Robinhood sends back otherwise;
-every failure raises after exactly one POST. Cancel-all reads the open orders, checks every
+every failure raises after exactly one POST, a reply that can't be read as an order as a
+request failure. Cancel-all reads the open orders, checks every
 id, then cancels each by its id, in order, once, and after a failed cancel still tries the
 rest, then raises ``CancelAllError``. Nothing is logged in place of raising, and every
 request is answered by the suite mock.
@@ -133,16 +134,43 @@ def test_a_cancel_that_times_out_or_fails_is_sent_once(
     assert_not_logged_instead(caplog)
 
 
-# An answer that isn't an order object raises after the one POST
+# A reply that can't be read as an order is a request failure, after the one POST: the
+# cancel may have been accepted
 
 
-def test_a_cancel_answered_with_a_list_raises_after_one_post(client: Client, http: HttpMock):
-    http.post(order_cancel_url(ORDER_ID_A), json=[])
+@pytest.mark.parametrize(
+    ("reply", "field"),
+    [
+        ([], "CryptoOrder: expected a JSON object"),
+        (
+            history_order(ORDER_ID_A, price="synthetic"),
+            "CryptoOrder.price: expected a decimal number",
+        ),
+    ],
+    ids=["list", "unreadable-field"],
+)
+def test_an_unreadable_cancel_reply_is_a_request_failure(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, reply: Any, field: str
+):
+    watch_logs(caplog)
+    http.post(order_cancel_url(ORDER_ID_A), status=201, json=reply)
 
-    with pytest.raises(UnreadableFieldError, match=r"^CryptoOrder: "):
+    with pytest.raises(UnexpectedResponseError) as caught:
         client.cancel_crypto_order(ORDER_ID_A)
 
-    assert count(http, "POST", order_cancel_url(ORDER_ID_A)) == 1
+    error = caught.value
+    assert (error.method, error.url, error.status, error.body) == (
+        "POST",
+        REDACTED_CANCEL_URL,
+        201,
+        reply,
+    )
+    assert str(error).endswith(
+        f"the cancel may have been accepted, but its reply can't be read: {field}"
+    )
+    assert type(error.__cause__) is UnreadableFieldError
+    assert sent_requests(http) == [("POST", order_cancel_url(ORDER_ID_A))]
+    assert_not_logged_instead(caplog)
 
 
 # Cancel-all reads the history, then cancels each open order by id, in order
