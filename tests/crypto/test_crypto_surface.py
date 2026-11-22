@@ -135,7 +135,7 @@ def test_the_historical_options_are_keyword_only_with_their_defaults(
 # Exports
 
 
-def test_the_slot_exports_the_six_models_and_the_exception():
+def test_the_slot_exports_its_models_and_exceptions():
     assert sorted(_crypto.__all__) == sorted((*EXPORTS, *ORDER_EXPORTS))
     for name in EXPORTS:
         assert name in greenrobin_stocks.__all__
@@ -218,7 +218,7 @@ def test_each_method_needs_a_logged_in_client(
 
 
 @pytest.mark.parametrize("mixin", [_crypto.SyncMethods, _crypto.AsyncMethods])
-def test_each_mixin_holds_the_ten_methods_and_nothing_else(mixin: type):
+def test_each_mixin_holds_the_crypto_methods_and_nothing_else(mixin: type):
     assert core_seam._members(mixin) == {*METHODS, *ORDER_METHODS, *HISTORY_METHODS}
 
 

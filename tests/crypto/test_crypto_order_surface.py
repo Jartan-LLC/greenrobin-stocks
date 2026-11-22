@@ -374,7 +374,7 @@ def test_each_order_method_needs_a_logged_in_client(
 # The slot keeps no state and adds no client doc
 
 
-def test_the_slot_still_adds_no_client_doc_and_sets_up_no_state():
+def test_the_slot_adds_no_client_doc_and_sets_up_no_state():
     state = mock.create_autospec(ClientState, instance=True)
 
     _crypto.construct(state)

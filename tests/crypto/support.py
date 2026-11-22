@@ -1,4 +1,4 @@
-"""Payloads, registrations and checks for the crypto read tests.
+"""Payloads, registrations and checks for the crypto tests.
 
 The payloads are copies of the committed fixtures under ``tests/crypto/fixtures/``, and
 synthetic ones in their shape, with made-up ids and values: no fixture holds a crypto

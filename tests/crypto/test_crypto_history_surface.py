@@ -32,7 +32,7 @@ MIXINS = [
     pytest.param(_crypto.SyncMethods, id="SyncMethods"),
     pytest.param(_crypto.AsyncMethods, id="AsyncMethods"),
 ]
-# The five names, their signatures, no info
+# The names, their signatures, no info
 
 
 @pytest.mark.parametrize("name", METHODS)

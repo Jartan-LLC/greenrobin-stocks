@@ -3,7 +3,8 @@
 Every read is a ``CryptoOrder`` with exact numbers and timestamps, complete or raising: a
 failed page raises, an empty history is ``[]``. An order id that would name another
 resource is refused before anything is sent. No read touches the crypto account, the
-pairs or a quote, except the export case, which reads the pairs once.
+pairs or a quote, except one routine that reads the orders and then the pairs, which
+reads the pairs once.
 """
 
 import re
@@ -403,7 +404,7 @@ def export_reads(state: ClientState) -> Routine[tuple[list[CryptoOrder], list[Cu
     return orders, pairs
 
 
-def test_the_frozen_routines_compose_for_the_export(client: Client, http: HttpMock):
+def test_the_orders_and_pairs_reads_compose_in_one_routine(client: Client, http: HttpMock):
     export_history(http)
 
     orders, pairs = client._run(export_reads(client._state))
