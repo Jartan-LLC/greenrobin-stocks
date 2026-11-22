@@ -111,10 +111,10 @@ def assert_standard_figures(result: Holding) -> None:
         assert isinstance(getattr(result, name), Decimal), name
 
 
-# 3.4.16's formulas on Decimals
+# The formulas on Decimals
 
 
-def test_the_figures_follow_3_4_16s_formulas(client: Client, http: HttpMock):
+def test_the_figures_follow_their_formulas(client: Client, http: HttpMock):
     assert_standard_figures(standard(client, http))
 
 
@@ -128,7 +128,7 @@ def test_an_uneven_percentage_keeps_the_full_precision_of_division(client: Clien
     assert str(result.percentage) == "42.85714285714285714285714286"
 
 
-# A zero cost gives a zero change, as in 3.4.16
+# A zero cost gives a zero change
 
 
 @pytest.mark.parametrize(

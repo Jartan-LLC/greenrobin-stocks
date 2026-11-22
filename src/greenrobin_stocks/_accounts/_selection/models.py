@@ -215,7 +215,7 @@ class Account(Model):
         """Whether the account is an IRA, read from ``brokerage_account_type`` alone.
 
         ``True`` when ``brokerage_account_type`` is ``"ira_traditional"`` or ``"ira_roth"``,
-        the two values the library knows as IRAs, matched exactly. ``False`` for any other
+        the values the library knows as IRAs, matched exactly. ``False`` for any other
         value, whose text stays readable as ``brokerage_account_type``. ``None`` when
         Robinhood sends no type: the field is absent, null or empty. The default account
         never depends on an account's type: it is the account Robinhood marks as the

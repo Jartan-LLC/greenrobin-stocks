@@ -1,4 +1,4 @@
-"""The four profiles as models, one GET each.
+"""The profiles as models, one GET each.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the exact
 requests sent.

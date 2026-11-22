@@ -1,4 +1,4 @@
-"""The login's four profiles as response models, and the one routine that reads any of them."""
+"""The login's profiles as response models, and the one routine that reads any of them."""
 
 import datetime
 from typing import TypeVar

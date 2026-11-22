@@ -16,7 +16,7 @@ pytestmark = pytest.mark.unit
 
 SUMMARY = "Whether the account is an IRA, read from brokerage_account_type alone."
 RULES = (
-    "True when brokerage_account_type is ira_traditional or ira_roth, the two values the "
+    "True when brokerage_account_type is ira_traditional or ira_roth, the values the "
     "library knows as IRAs, matched exactly.",
     "False for any other value, whose text stays readable as brokerage_account_type.",
     "None when Robinhood sends no type: the field is absent, null or empty.",

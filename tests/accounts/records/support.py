@@ -1,6 +1,6 @@
 """The records tests' fixtures, synthetic variants and request helpers.
 
-The fixtures are the captured payloads, copied once: the four profiles as captured, and
+The fixtures are the captured payloads, copied once: the profiles as captured, and
 the positions, dividends, account listing and portfolio with the scrubbed account number
 replaced by ``800000001`` in every string holding it (``800000002`` and ``800000003`` for the
 listing's other two accounts). The positions and dividends name made-up instruments, and

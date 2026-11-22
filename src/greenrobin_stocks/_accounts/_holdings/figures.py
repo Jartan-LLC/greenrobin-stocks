@@ -1,4 +1,4 @@
-"""A holding's computed values: 3.4.16's formulas, exact, unrounded, in contexts of their own.
+"""A holding's computed values: exact, unrounded, in contexts of their own.
 
 A caller's ``decimal`` context (``decimal.getcontext().prec = 2``, say) must not change a
 figure the library computes. Products, sums and differences run in ``EXACT``, whose rule
@@ -56,7 +56,7 @@ def equity_change(
 def percent_change(price: Decimal | None, base: Decimal | None) -> Decimal | None:
     """The price change against ``base``, in percent: ``(price - base) * 100 / base``.
 
-    ``0`` when ``base`` is ``0``, as in 3.4.16.
+    ``0`` when ``base`` is ``0``.
 
     >>> percent_change(Decimal("5.00"), Decimal("4.00"))
     Decimal('25')
@@ -90,7 +90,7 @@ def total_equity(equity: Decimal | None, extended_hours_equity: Decimal | None) 
 
 
 def account_cash(cash: Decimal | None, uncleared_deposits: Decimal | None) -> Decimal | None:
-    """An account's cash, as 3.4.16 counts it: ``cash + uncleared_deposits``.
+    """An account's cash: ``cash + uncleared_deposits``.
 
     >>> account_cash(Decimal("150.00"), Decimal("50.00"))
     Decimal('200.00')
