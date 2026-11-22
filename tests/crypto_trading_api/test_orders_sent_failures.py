@@ -213,7 +213,7 @@ def test_a_failure_after_the_post_carries_the_client_order_id_and_keeps_its_kind
     assert type(error) is subclass
     assert isinstance(error, CryptoApiOrderSentError)
     assert error.client_order_id == CLIENT_ORDER_ID
-    assert str(error).endswith(f"; client order id {CLIENT_ORDER_ID}")
+    assert CLIENT_ORDER_ID not in str(error)
     assert error.args == (str(error),)
     assert getattr(error, "status", None) == status
     if "json" in reply and status is not None:
@@ -225,7 +225,7 @@ def test_a_failure_after_the_post_carries_the_client_order_id_and_keeps_its_kind
 
 def public_attributes(error: BaseException) -> dict[str, object]:
     # dir() and getattr() see slots and properties too, which vars() would miss. The
-    # message, and so args, gains the client order id.
+    # message, and so args, may gain the note that the order may have been placed.
     names = (name for name in dir(error) if not name.startswith("_") and name != "args")
     return {name: value for name in names if not callable(value := getattr(error, name, None))}
 
@@ -312,7 +312,7 @@ def test_a_failure_after_the_post_carries_a_given_client_order_id(client: Client
         )
 
     assert raised.value.client_order_id == given
-    assert str(raised.value).endswith(f"; client order id {given}")
+    assert given not in str(raised.value)
     assert posts_sent(http) == 1
 
 
@@ -329,7 +329,7 @@ def test_a_refusal_keeps_the_kinds_message_and_attributes(
     error = raised.value
     assert str(error) == (
         "Retry later: POST https://trading.robinhood.com/api/{id}/crypto/trading/orders/, "
-        f"status 429: retry after 2 s; client order id {CLIENT_ORDER_ID}"
+        "status 429: retry after 2 s"
     )
     assert (error.method, error.url, error.retry_after) == (
         "POST",
@@ -338,7 +338,7 @@ def test_a_refusal_keeps_the_kinds_message_and_attributes(
     )
 
 
-def test_a_timeout_names_the_id_and_the_httpx2_class(
+def test_a_timeout_names_the_httpx2_class_and_not_the_id(
     client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
 ):
     fix_client_order_id(monkeypatch)
@@ -349,8 +349,7 @@ def test_a_timeout_names_the_id_and_the_httpx2_class(
         place(keyed(client))
 
     assert str(raised.value) == (
-        "Timed out: POST https://trading.robinhood.com/api/{id}/crypto/trading/orders/: "
-        f"ReadTimeout; client order id {CLIENT_ORDER_ID}"
+        "Timed out: POST https://trading.robinhood.com/api/{id}/crypto/trading/orders/: ReadTimeout"
     )
 
 
@@ -365,8 +364,7 @@ def test_an_unreadable_answer_names_the_model_and_field_without_the_value(
         place(keyed(client))
 
     assert str(raised.value) == (
-        "CryptoApiOrder.average_price: expected a decimal number; "
-        f"the order may have been placed; client order id {CLIENT_ORDER_ID}"
+        "CryptoApiOrder.average_price: expected a decimal number; the order may have been placed"
     )
     assert "synthetic" not in str(raised.value)
 
@@ -381,9 +379,8 @@ def test_a_text_answer_says_the_order_may_have_been_placed(
     with pytest.raises(CryptoApiOrderUnexpectedResponseError) as raised:
         place(keyed(client))
 
-    assert str(raised.value).endswith(
-        f"; the order may have been placed; client order id {CLIENT_ORDER_ID}"
-    )
+    assert str(raised.value).endswith("; the order may have been placed")
+    assert CLIENT_ORDER_ID not in str(raised.value)
     assert posts_sent(http) == 1
 
 
@@ -400,8 +397,7 @@ def test_a_success_answer_with_no_order_id_says_the_order_may_have_been_placed(
 
     assert str(raised.value) == (
         "Unexpected answer: POST https://trading.robinhood.com/api/{id}/crypto/trading/orders/, "
-        "status 201: the answer has no order id; the order may have been placed; "
-        f"client order id {CLIENT_ORDER_ID}"
+        "status 201: the answer has no order id; the order may have been placed"
     )
     assert posts_sent(http) == 1
 
@@ -441,6 +437,7 @@ def test_a_401_raises_the_keys_refused_subclass_with_the_id_and_no_resend(
     assert type(error) is CryptoApiOrderKeysRefusedError
     assert isinstance(error, RequestRefusedError)
     assert error.client_order_id == CLIENT_ORDER_ID
+    assert CLIENT_ORDER_ID not in str(error)
     assert error.status == 401
     assert error.body is not None
     assert "check the keys and the machine's clock" in str(error)

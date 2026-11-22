@@ -404,10 +404,11 @@ increment; the order can't be placed on that pair until Robinhood gives a usable
 
 Derives from `GreenrobinStocksError` only. An official Crypto Trading API order's POST went
 out, then the call failed, so Robinhood may have placed the order. `client_order_id` holds the
-client order id the POST carried, and the message ends with it. Every exception raised after
-the POST is one of the kinds below: each is also the kind the library raises for that failure,
-so `except RequestTimeoutError` still catches a timeout, and one `except
-CryptoApiOrderSentError` catches them all. The order is never sent again: look for its
+client order id the POST carried; the message leaves it out, as
+[Never logged](project:logging.md#never-logged) asks of a request exception's message. Every
+exception raised after the POST is one of the kinds below: each is also the kind the library
+raises for that failure, so `except RequestTimeoutError` still catches a timeout, and one
+`except CryptoApiOrderSentError` catches them all. The order is never sent again: look for its
 `client_order_id` among the orders `get_all_crypto_api_orders()` returns before placing the
 order again. An interrupted placement raises none of these and carries no id: a cancelled
 task, a timeout around an `AsyncClient` call or `KeyboardInterrupt` propagates as it is, after

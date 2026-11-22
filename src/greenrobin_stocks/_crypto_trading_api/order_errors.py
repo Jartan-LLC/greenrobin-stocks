@@ -4,7 +4,9 @@ Once an order's POST has gone out, the caller can't always tell whether Robinhoo
 it, so every failure from then on carries the client order id the POST sent. Each kind the
 request path or the model base raises is raised as its subclass here: catchable as that
 kind, as on any request, and as ``CryptoApiOrderSentError``, with the kind's message and
-attributes kept and the id added.
+attributes kept and the id added as ``client_order_id``. The message leaves the id out,
+keeping to what ``docs/logging.md`` says a request exception's message names: the kind of
+failure, the method, the redacted URL and the status.
 """
 
 from collections.abc import Callable
@@ -67,7 +69,7 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
     with the same symbol, side and amount.
 
     Attributes:
-        client_order_id: The client order id the POST carried.
+        client_order_id: The client order id the POST carried; the message leaves it out.
     """
 
     client_order_id: str
@@ -82,7 +84,7 @@ def _keep_sent(
 ) -> None:
     # The request path's kinds keep no reason attribute, so the kind's message and
     # attributes are copied rather than rebuilt from its keywords.
-    Exception.__init__(error, f"{sent}{note}; client order id {client_order_id}")
+    Exception.__init__(error, f"{sent}{note}")
     vars(error).update(vars(sent))
     error.client_order_id = client_order_id
 

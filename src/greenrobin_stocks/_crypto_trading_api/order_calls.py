@@ -490,9 +490,11 @@ def _cancel_all(state: ClientState) -> Routine[list[CryptoApiOrder]]:
     failed request is. Any other exception stops the run at once and propagates with a note
     saying the cancel it stopped may have been accepted and counting the orders cancelled,
     failed and not attempted. It names no order id, since a traceback may be logged and
-    ``docs/logging.md`` keeps order ids out of exception messages. Only an ``Exception`` is
-    noted: a ``KeyboardInterrupt`` or a task cancellation mostly arrives while a request is
-    out, where the driver sees it and closes the routine, so it carries no note.
+    ``docs/logging.md`` says a request exception's message names the kind of failure, the
+    method, the redacted URL (an order id in it shown as ``{id}``) and the status. Only an
+    ``Exception`` is noted: a ``KeyboardInterrupt`` or a task cancellation mostly arrives
+    while a request is out, where the driver sees it and closes the routine, so it carries
+    no note.
 
     Raises:
         CancelAllError: At least one cancel raised a ``RequestFailedError``; it is raised
