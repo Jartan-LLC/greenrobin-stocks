@@ -1,7 +1,7 @@
 """The package root: its exports, and the 3.4.16 names that now raise ``RemovedNameError``.
 
-The removed names are read from ``REMOVED_NAMES`` in ``_core``, the one list of them; no test
-here holds a second copy.
+The removed names are read from ``REMOVED_NAMES`` in ``_core``; no test here holds a second
+copy.
 """
 
 import importlib.metadata
