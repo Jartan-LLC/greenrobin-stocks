@@ -1,5 +1,7 @@
 """Cancel-all: one read of the whole history, then one cancel per open order, each tried whatever the others' outcome."""
 
+import asyncio
+from collections.abc import Callable
 from typing import Any
 
 import httpx2
@@ -20,7 +22,7 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request import install_session_hook
 from greenrobin_stocks._stock_orders._cancels import routines
 from tests.conftest import HttpMock
-from tests.harness import SYNTHETIC_AUTHORIZATION
+from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 from tests.stock_orders.cancels.support import (
     ACCOUNT,
@@ -268,6 +270,40 @@ def test_a_cancel_answered_401_twice_is_named_failed_after_two_posts(
         cancel(first["id"]),
         cancel(second["id"]),
     ]
+
+
+def interrupting(
+    http: HttpMock, interrupt: BaseException
+) -> Callable[[ClientState], Routine[None]]:
+    """A pre-request call that raises ``interrupt`` once the read and the first cancel are sent."""
+
+    def call(state: ClientState) -> Routine[None]:
+        if len(http.calls) == 2:  # the read and the first cancel
+            raise interrupt
+        yield from ()
+
+    return call
+
+
+def test_an_interrupt_during_a_cancel_stops_the_run_with_no_note(
+    client: Client, http: HttpMock, harness_run: HarnessRun
+):
+    # The interrupt is raised inside the routine, before the second cancel is sent, where
+    # cancel-all's handler would see it: one raised while a request is out closes the
+    # routine instead.
+    interrupt = KeyboardInterrupt() if harness_run.kind == "Client" else asyncio.CancelledError()
+    install_session_hook(client._state, RecordingHook(http, before=interrupting(http, interrupt)))
+    first, second = open_orders(2)
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
+    http.post(cancel_url(first["id"]), json=cancel_answer())
+    http.post(cancel_url(second["id"]), json=cancel_answer())
+
+    with pytest.raises(type(interrupt)) as raised:
+        client.cancel_all_stock_orders()
+
+    assert raised.value is interrupt
+    assert not hasattr(raised.value, "__notes__")
+    assert requests(http) == [full_read(), cancel(first["id"])]
 
 
 def test_every_cancel_failed_names_none_cancelled(client: Client, http: HttpMock):
