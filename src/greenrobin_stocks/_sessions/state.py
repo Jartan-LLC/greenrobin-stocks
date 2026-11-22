@@ -249,7 +249,7 @@ class SessionState:
         # its session is still current and its change are one step against a logout.
         self.guard = threading.Lock()
         self._current: Session | None = None
-        # Set by ``renewal.before_request``; one assignment, so a reader sees a whole hold.
+        # Set by a keep-alive's ``renewal.renew``; one assignment, so a reader sees a whole hold.
         self.keep_alive_hold: KeepAliveHold | None = None
 
     @property

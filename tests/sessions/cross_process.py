@@ -300,7 +300,15 @@ def locked_load(path: Path) -> Routine[SessionRecord | None]:
         handle.release()
 
 
-def arrive_on_renew(monkeypatch: pytest.MonkeyPatch, endpoint: TokenEndpoint) -> None:
+class Arriving(Protocol):
+    """What counts the renewals that begin: a ``TokenEndpoint``, or a test's own counter."""
+
+    def arrive(self) -> None:
+        """Count one renewal that began."""
+        ...
+
+
+def arrive_on_renew(monkeypatch: pytest.MonkeyPatch, endpoint: Arriving) -> None:
     """Make every renewal the session hook starts call ``endpoint.arrive`` as it begins."""
     renew = renewal.renew
 

@@ -748,6 +748,63 @@ def test_a_keep_alive_renewal_answered_retry_after_waits_that_long_to_try_again(
     assert_call_renews_the_pair(logged_out_client, http, PLANTED_REFRESH_TOKEN)
 
 
+# A Retry-After shorter than the fixed wait, 0 or a date already past, waits the fixed wait
+
+
+@pytest.mark.parametrize(
+    "retry_after",
+    ["0", "Thu, 01 Jan 1970 00:00:10 GMT", str(KEEP_ALIVE_RETRY_SECONDS // 2)],
+    ids=["zero", "past-date", "shorter"],
+)
+def test_a_keep_alive_renewal_answered_a_short_retry_after_waits_the_fixed_wait(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    retry_after: str,
+) -> None:
+    # GIVEN a session past the age whose refresh is answered 429 asking for little or no wait
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
+    harness_run.clock.sleep(AGE + 1)
+    http.post(TOKEN_URL, status=429, headers={"Retry-After": retry_after}, json=REFUSED)
+    answer_sample(http)
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
+
+    # WHEN calls are made within the fixed wait, THEN none renews
+    assert_held_call_sends_no_refresh(logged_out_client, http)
+    harness_run.clock.sleep(KEEP_ALIVE_RETRY_SECONDS - 1)
+    assert_held_call_sends_no_refresh(logged_out_client, http)
+
+    # AND the first call after it renews
+    harness_run.clock.sleep(1)
+    assert_call_renews_the_pair(logged_out_client, http, PLANTED_REFRESH_TOKEN)
+
+
+# A Retry-After too large for a float holds the keep-alive off until the token nears expiry
+
+
+def test_a_keep_alive_renewal_answered_a_huge_retry_after_waits_until_the_token_nears_expiry(
+    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # GIVEN a session past the age whose refresh is answered 429 asking for a wait that reads
+    # as infinite
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
+    harness_run.clock.sleep(AGE + 1)
+    http.post(TOKEN_URL, status=429, headers={"Retry-After": "9" * 400}, json=REFUSED)
+    answer_sample(http)
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
+
+    # WHEN a call is made just outside renewal's margin of expiry, THEN it sends no refresh
+    harness_run.clock.sleep(EXPIRES_IN - RENEW_MARGIN_SECONDS - (AGE + 1) - 1)
+    assert_held_call_sends_no_refresh(logged_out_client, http)
+
+    # AND the first call within the margin renews
+    harness_run.clock.sleep(1)
+    assert_call_renews_the_pair(logged_out_client, http, PLANTED_REFRESH_TOKEN)
+
+
 # The wait holds off the keep-alive only: a token near expiry renews within it
 
 

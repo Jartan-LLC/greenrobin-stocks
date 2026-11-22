@@ -10,6 +10,8 @@ the endpoint until both sharers have entered their renewal; every wait and join 
 """
 
 import asyncio
+import logging
+import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -44,6 +46,10 @@ pytestmark = pytest.mark.unit
 
 AGE = 3600
 EXPIRES_IN = 86400
+# The calls on one client that wait for the lock behind a keep-alive refresh.
+CONCURRENT_CALLS = 4
+BUSY = {"detail": "synthetic: busy"}
+RENEWAL_LOGGER = "greenrobin_stocks._sessions.renewal"
 
 FIRST = bearer(rotated_pair(1)[0])
 SECOND = bearer(rotated_pair(2)[0])
@@ -313,3 +319,115 @@ def test_other_tasks_run_while_an_async_keep_alive_refresh_waits_on_the_token_en
     counts = endpoint.counts()
     assert counts.refreshes == 1
     assert counts.sample_authorizations == (FIRST,)
+
+
+# Calls already waiting for the lock behind a keep-alive refresh answered 429 send none
+
+
+class Arrivals:
+    """Counts the renewals that began; ``all_in`` is set once ``count`` of them have."""
+
+    def __init__(self, count: int) -> None:
+        self._count = count
+        self._seen = 0
+        self._guard = threading.Lock()
+        self.all_in = threading.Event()
+
+    def arrive(self) -> None:
+        with self._guard:
+            self._seen += 1
+            if self._seen >= self._count:
+                self.all_in.set()
+
+
+def keep_alive_warnings(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    return [
+        record
+        for record in caplog.records
+        if record.name == RENEWAL_LOGGER and record.levelno == logging.WARNING
+    ]
+
+
+def test_threads_waiting_behind_a_keep_alive_refresh_answered_429_send_no_refresh(
+    session_dir: Path,
+    session_file: Path,
+    clock: FakeClock,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # GIVEN one client on the old pair, whose first refresh is answered 429 only once every
+    # call has passed the keep-alive's check and entered its renewal
+    endpoint = TokenEndpoint()
+    arrivals = Arrivals(CONCURRENT_CALLS)
+    posts: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        if request.method == "POST":
+            posts.append(str(request.url))
+            arrivals.all_in.wait(WAIT_SECONDS)
+            return httpx2.Response(429, json=BUSY)
+        return endpoint.handle(request)
+
+    cls = bound_clients(session_path=session_dir, keep_alive_age=AGE)[0]
+    client = build_client(cls, handler=handler, logged_in=False, clock=clock)
+    try:
+        client.login()
+        arrive_on_renew(monkeypatch, arrivals)
+
+        # WHEN several threads make a guarded call on it at once
+        with caplog.at_level(logging.WARNING, logger=RENEWAL_LOGGER):
+            running = [Running(client.fetch_sample) for _ in range(CONCURRENT_CALLS)]
+            results = [call.join() for call in running]
+    finally:
+        close_sync(client)
+
+    # THEN one refresh in all, one WARNING, and every call went out with the old pair
+    assert arrivals.all_in.is_set()
+    assert results == [SAMPLE_ANSWER] * CONCURRENT_CALLS
+    assert len(posts) == 1
+    assert len(keep_alive_warnings(caplog)) == 1
+    assert endpoint.counts().sample_authorizations == (bearer(INITIAL_PAIR[0]),) * CONCURRENT_CALLS
+    assert file_pair(session_file) == INITIAL_PAIR
+
+
+def test_tasks_waiting_behind_a_keep_alive_refresh_answered_429_send_no_refresh(
+    session_dir: Path,
+    session_file: Path,
+    clock: FakeClock,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # GIVEN the same, on one AsyncClient whose handler waits off the event loop
+    endpoint = TokenEndpoint()
+    arrivals = Arrivals(CONCURRENT_CALLS)
+    posts: list[str] = []
+
+    async def handler(request: httpx2.Request) -> httpx2.Response:
+        if request.method == "POST":
+            posts.append(str(request.url))
+            await asyncio.to_thread(arrivals.all_in.wait, WAIT_SECONDS)
+            return httpx2.Response(429, json=BUSY)
+        return endpoint.handle(request)
+
+    async def main() -> list[object]:
+        client = async_guarded_client(handler, session_path=session_dir, keep_alive_age=AGE)
+        set_clock(client._state, clock)
+        try:
+            await client.login()
+            arrive_on_renew(monkeypatch, arrivals)
+            # WHEN several tasks make a guarded call on it at once
+            calls = (client.fetch_sample() for _ in range(CONCURRENT_CALLS))
+            return list(await asyncio.wait_for(asyncio.gather(*calls), WAIT_SECONDS))
+        finally:
+            await close_async(client)
+
+    with caplog.at_level(logging.WARNING, logger=RENEWAL_LOGGER):
+        results = asyncio.run(main())
+
+    # THEN one refresh in all, one WARNING, and every call went out with the old pair
+    assert arrivals.all_in.is_set()
+    assert results == [SAMPLE_ANSWER] * CONCURRENT_CALLS
+    assert len(posts) == 1
+    assert len(keep_alive_warnings(caplog)) == 1
+    assert endpoint.counts().sample_authorizations == (bearer(INITIAL_PAIR[0]),) * CONCURRENT_CALLS
+    assert file_pair(session_file) == INITIAL_PAIR

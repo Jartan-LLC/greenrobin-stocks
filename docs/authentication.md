@@ -435,8 +435,9 @@ When Robinhood answers a keep-alive refresh 429 or 503, or the refresh can't con
 didn't act on it and the session is unchanged. If its access token is not within 60 seconds of
 expiry, the call goes ahead with that token, and the client logs a WARNING naming the status or
 the connection failure. The client then waits before it tries the keep-alive again, as long as
-the answer's Retry-After header asks, or 60 seconds when it gives none. Calls during the wait go
-out with the same token and send no refresh. The wait ends early when the session changes, for
+the answer's Retry-After header asks but at least 60 seconds, or 60 seconds when it gives none.
+Calls during the wait go out with the same token and send no refresh, calls that were already
+waiting for that refresh included. The wait ends early when the session changes, for
 example when the client picks up a pair that another client sharing its session file saved, and
 it never delays a renewal near expiry or on a 401. A token at or past that margin raises
 instead, as [Renewal during use](#renewal-during-use) says, and the call's own request isn't

@@ -292,6 +292,7 @@ def seconds(value: float) -> str:
         f"after {seconds(login.RELOGIN_WAITS[0])}",
         f"after {login.RELOGIN_WAITS[1]:g} and {seconds(login.RELOGIN_WAITS[2])}",
         f"every {seconds(LOCK_RETRY_SECONDS)}",
+        f"but at least {seconds(renewal.KEEP_ALIVE_RETRY_SECONDS)}",
         f"or {seconds(renewal.KEEP_ALIVE_RETRY_SECONDS)} when it gives none",
     ],
 )
