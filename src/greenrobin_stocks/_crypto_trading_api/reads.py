@@ -130,7 +130,7 @@ def trading_pairs_for_symbols(
     return _by_symbol(symbols, items, CryptoApiTradingPair, path=TRADING_PAIRS_PATH, body=items)
 
 
-def read_account(state: ClientState) -> Routine[CryptoApiAccount]:
+def _account(state: ClientState) -> Routine[CryptoApiAccount]:
     """Read the v1 crypto trading account the client's keys belong to.
 
     Args:
@@ -248,7 +248,7 @@ class SyncMethods(SyncCore):
             RequestTimeoutError: No answer came in time.
             ConnectionFailedError: The request couldn't reach Robinhood.
         """
-        return self._run(read_account(self._state))
+        return self._run(_account(self._state))
 
     def get_crypto_api_trading_pairs(self) -> list[CryptoApiTradingPair]:
         """Read every trading pair the official API trades, with its increments and limits.
@@ -411,7 +411,7 @@ class AsyncMethods(AsyncCore):
             RequestTimeoutError: No answer came in time.
             ConnectionFailedError: The request couldn't reach Robinhood.
         """
-        return await self._run(read_account(self._state))
+        return await self._run(_account(self._state))
 
     async def get_crypto_api_trading_pairs(self) -> list[CryptoApiTradingPair]:
         """Read every trading pair the official API trades, as ``Client``'s does.

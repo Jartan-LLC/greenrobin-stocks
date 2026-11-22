@@ -1,7 +1,7 @@
 """The reads the official API's orders build on, run through each client's driver.
 
 ``trading_pairs_for_symbols`` takes symbols already normalized and sends them as given;
-``read_account`` is the account read. Both are v1 and package-private.
+``_account`` is the account read. Both are v1 and package-private.
 """
 
 from decimal import Decimal
@@ -22,7 +22,7 @@ from greenrobin_stocks import (
     _crypto_trading_api,
 )
 from greenrobin_stocks._crypto_trading_api import reads
-from greenrobin_stocks._crypto_trading_api.reads import read_account, trading_pairs_for_symbols
+from greenrobin_stocks._crypto_trading_api.reads import _account, trading_pairs_for_symbols
 from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY
@@ -118,7 +118,7 @@ def test_a_failing_page_raises(client: Client, http: HttpMock):
 def test_read_account_returns_the_account_model(client: Client, http: HttpMock):
     http.get(ACCOUNT, json={"account_number": "synthetic-crypto-0001", "buying_power": "10.00"})
 
-    account = keyed(client)._run(read_account(client._state))
+    account = keyed(client)._run(_account(client._state))
 
     assert isinstance(account, CryptoApiAccount)
     assert account.buying_power is not None
@@ -127,7 +127,7 @@ def test_read_account_returns_the_account_model(client: Client, http: HttpMock):
 
 def test_both_routines_raise_as_the_public_reads_do(client: Client, http: HttpMock):
     with pytest.raises(CryptoApiKeysMissingError):
-        client._run(read_account(client._state))
+        client._run(_account(client._state))
     with pytest.raises(CryptoApiKeysMissingError):
         pairs_for(client, ("BTC-USD",))
     assert http.calls == []
@@ -135,12 +135,12 @@ def test_both_routines_raise_as_the_public_reads_do(client: Client, http: HttpMo
     http.get(ACCOUNT, status=401, body="refused")
     http.get(PAIRS, status=401, body="refused")
     with pytest.raises(CryptoApiKeysRefusedError):
-        keyed(client)._run(read_account(client._state))
+        keyed(client)._run(_account(client._state))
     with pytest.raises(CryptoApiKeysRefusedError):
         pairs_for(client, ("BTC-USD",))
 
 
-@pytest.mark.parametrize("name", ["trading_pairs_for_symbols", "read_account"])
+@pytest.mark.parametrize("name", ["trading_pairs_for_symbols", "_account"])
 def test_the_routines_are_in_no_all(name: str):
     assert callable(getattr(reads, name))
     assert name not in greenrobin_stocks.__all__
