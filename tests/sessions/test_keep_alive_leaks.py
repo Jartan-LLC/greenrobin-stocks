@@ -2,13 +2,14 @@
 
 Each path runs inside the leak check, planted with the stored, renewed and adopted tokens and
 the device token, on both clients: a keep-alive renewal, a sharer adopting the file's pair, the
-second renewal from an adopted old pair, a refused, timed-out or pairless refresh, a 429, a
-session with no device token, and the constructor refusing an age. A raising path pairs
-``pytest.raises`` outside the check, so the check reads the exception and its cause chain as
-it leaves the block.
+second renewal from an adopted old pair, a refused, timed-out or pairless refresh, a 429 or a
+refused connection the call goes ahead after, a 429 near expiry, a session with no device
+token, and the constructor refusing an age. A raising path pairs ``pytest.raises`` outside the
+check, so the check reads the exception and its cause chain as it leaves the block.
 """
 
 import asyncio
+import logging
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -114,10 +115,35 @@ def test_a_failed_keep_alive_renewal_leaks_nothing(
         logged_out_client.fetch_sample()
 
 
-def test_a_keep_alive_renewal_answered_429_leaks_nothing(
-    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"status": 429, "json": {"refresh_token": PLANTED[1]}},
+        {"body": httpx2.ConnectError(f"synthetic {PLANTED[1]}")},
+    ],
+    ids=["429", "refused"],
+)
+def test_a_keep_alive_renewal_that_left_the_pair_leaks_nothing(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    reply: dict[str, Any],
 ) -> None:
     log_in_old(harness_run, logged_out_client, http, session_file)
+    http.post(TOKEN_URL, **reply)
+    http.get(SAMPLE_URL, json={"ok": True})
+
+    with leak_check(*PLANTED) as check:
+        logged_out_client.fetch_sample()
+
+    assert any(record.levelno == logging.WARNING for record in check.records)
+
+
+def test_a_renewal_near_expiry_answered_429_leaks_nothing(
+    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    log_in_old(harness_run, logged_out_client, http, session_file, expires_in=AGE + 30)
     http.post(TOKEN_URL, status=429, json={"refresh_token": PLANTED[1]})
 
     with pytest.raises(RetryLaterError), leak_check(*PLANTED):

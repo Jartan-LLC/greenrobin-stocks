@@ -12,6 +12,7 @@ token is synthetic (``support``, ``renewal_support``).
 import asyncio
 import inspect
 import json
+import logging
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -593,7 +594,7 @@ def test_of_two_clients_only_the_one_with_the_shorter_age_refreshes(
     assert requests_sent(longer_http) == [SAMPLE_GET]
 
 
-# A keep-alive renewal that can't be made raises the full-login exception
+# A keep-alive renewal that can't be made marks the pair dead and raises the full-login exception
 
 
 @pytest.mark.parametrize(
@@ -625,48 +626,91 @@ def test_a_keep_alive_renewal_that_fails_raises_full_login_and_sends_nothing_mor
     # The refresh went out once; the call's request, a resend and any login request didn't.
     assert requests_sent(http) == [TOKEN_POST]
 
+    # The pair is dead: the next call raises again and sends nothing.
+    assert current(harness_run).dead is not None
+    with pytest.raises(FullLoginRequiredError):
+        logged_out_client.fetch_sample()
+    assert requests_sent(http) == [TOKEN_POST]
 
-# 429 and 503 raise retry-later, the session and its file unchanged
+
+# A 429, a 503 or a refresh that never connected leaves the pair: the call goes ahead with it
+
+# Each refresh failure that leaves the pair as it was: the reply, the kind the WARNING names,
+# and the exception raised when the session is near expiry.
+PAIR_KEPT: tuple[tuple[dict[str, Any], str, type[Exception]], ...] = (
+    ({"status": 429, "json": {"detail": "synthetic: busy"}}, "status 429", RetryLaterError),
+    ({"status": 503, "json": {"detail": "synthetic: busy"}}, "status 503", RetryLaterError),
+    *(({"body": error}, "connection failure", raised) for error, raised in NOT_CONNECTED),
+)
+PAIR_KEPT_IDS = ("429", "503", *NOT_CONNECTED_IDS)
+RENEWAL_LOGGER = "greenrobin_stocks._sessions.renewal"
 
 
-@pytest.mark.parametrize("status", [429, 503])
-def test_a_keep_alive_renewal_answered_retry_later_leaves_the_session_and_its_file(
+@pytest.mark.parametrize(("reply", "kind", "raised"), PAIR_KEPT, ids=PAIR_KEPT_IDS)
+def test_a_keep_alive_renewal_that_left_the_pair_sends_the_call_and_the_next_call_renews(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     harness_run: HarnessRun,
     logged_out_client: GuardedClient,
     http: HttpMock,
     session_file: Path,
-    status: int,
+    caplog: pytest.LogCaptureFixture,
+    reply: dict[str, Any],
+    kind: str,
+    raised: type[Exception],
 ) -> None:
+    # GIVEN a session past the age, not near expiry, whose refresh fails leaving the pair
     log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
     before, file_bytes = current(harness_run), session_file.read_bytes()
     harness_run.clock.sleep(AGE + 1)
-    http.post(TOKEN_URL, status=status, json={"detail": "synthetic: busy"})
+    http.post(TOKEN_URL, **reply)
     answer_sample(http)
 
-    with pytest.raises(RetryLaterError):
-        logged_out_client.fetch_sample()
+    # WHEN a guarded call is made
+    with caplog.at_level(logging.WARNING, logger=RENEWAL_LOGGER):
+        result = logged_out_client.fetch_sample()
 
-    assert requests_sent(http) == [TOKEN_POST]
+    # THEN the call went out with the old token, the session and its file unchanged
+    assert result == SAMPLE_ANSWER
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
+    assert authorizations(http) == [OLD_AUTHORIZATION]
     assert current(harness_run) == before
     assert session_file.read_bytes() == file_bytes
 
+    # AND one WARNING names the failure's kind and no token
+    messages = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    assert len(messages) == 1
+    assert f"({kind})" in messages[0]
+    for token in (PLANTED_ACCESS_TOKEN, PLANTED_REFRESH_TOKEN, PLANTED_DEVICE_TOKEN):
+        assert token not in messages[0]
 
-# A keep-alive refresh whose connection is never made raises; the session and file kept
+    # AND the next call renews the same pair, then goes out with the new token
+    http.reset()
+    http.post(TOKEN_URL, json=refresh_answer())
+    answer_sample(http)
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
+    assert sent(http.calls[0])[2]["refresh_token"] == PLANTED_REFRESH_TOKEN
+    assert authorizations(http) == [NEW_AUTHORIZATION]
 
 
-@pytest.mark.parametrize(("error", "raised"), NOT_CONNECTED, ids=NOT_CONNECTED_IDS)
-def test_a_keep_alive_refresh_that_never_connected_raises_and_keeps_the_session(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+# The same failures raise when the token is near expiry, the call not sent
+
+
+@pytest.mark.parametrize(("reply", "kind", "raised"), PAIR_KEPT, ids=PAIR_KEPT_IDS)
+def test_a_renewal_that_left_the_pair_raises_when_the_token_is_near_expiry(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     harness_run: HarnessRun,
     logged_out_client: GuardedClient,
     http: HttpMock,
     session_file: Path,
-    error: Exception,
+    reply: dict[str, Any],
+    kind: str,
     raised: type[Exception],
 ) -> None:
-    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
+    # GIVEN a session past the age whose token is also within renewal's margin of expiry
+    issued_at = harness_run.clock.now()
+    log_in_from_file(logged_out_client, http, session_file, aged(issued_at, expires_in=AGE + 30))
     before, file_bytes = current(harness_run), session_file.read_bytes()
     harness_run.clock.sleep(AGE + 1)
-    http.post(TOKEN_URL, body=error)
+    http.post(TOKEN_URL, **reply)
     answer_sample(http)
 
     with pytest.raises(raised):
@@ -676,11 +720,38 @@ def test_a_keep_alive_refresh_that_never_connected_raises_and_keeps_the_session(
     assert current(harness_run) == before
     assert session_file.read_bytes() == file_bytes
 
-    # The next call renews the same pair as usual.
-    http.post(TOKEN_URL, json=refresh_answer())
-    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
-    assert requests_sent(http) == [TOKEN_POST, TOKEN_POST, SAMPLE_GET]
-    assert sent(http.calls[1])[2]["refresh_token"] == PLANTED_REFRESH_TOKEN
+
+@pytest.mark.parametrize(("reply", "kind", "raised"), PAIR_KEPT, ids=PAIR_KEPT_IDS)
+def test_a_keep_alive_renewal_of_an_adopted_pair_near_expiry_raises(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    reply: dict[str, Any],
+    kind: str,
+    raised: type[Exception],
+) -> None:
+    # GIVEN a session past the age, not near expiry, and a sharer's pair in the file that is
+    # past the age and near expiry
+    issued_at = harness_run.clock.now()
+    log_in_from_file(logged_out_client, http, session_file, aged(issued_at))
+    shared = replace(
+        aged(issued_at, expires_in=AGE + 30),
+        access_token=OTHER_ACCESS_TOKEN,
+        refresh_token=OTHER_REFRESH_TOKEN,
+    )
+    support.write_session_file(session_file, shared)
+    harness_run.clock.sleep(AGE + 1)
+    http.post(TOKEN_URL, **reply)
+    answer_sample(http)
+
+    # WHEN a guarded call adopts that pair and its renewal fails leaving it, THEN the call raises
+    with pytest.raises(raised):
+        logged_out_client.fetch_sample()
+
+    assert requests_sent(http) == [TOKEN_POST]
+    assert sent(http.calls[0])[2]["refresh_token"] == OTHER_REFRESH_TOKEN
+    assert current(harness_run).record == shared
 
 
 # refresh_token() on a session older than the age sends one request

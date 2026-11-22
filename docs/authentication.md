@@ -301,7 +301,8 @@ needs the session raises `FullLoginRequiredError` again without sending anything
 the next call picks up. When Robinhood answers the refresh 429 or 503, the call raises
 `RetryLaterError`: Robinhood didn't act on the refresh, the session and its file are unchanged,
 and the next call renews as usual. A refresh that can't connect raises `ConnectionFailedError`
-or `RequestTimeoutError` the same way.
+or `RequestTimeoutError` the same way. A keep-alive renewal whose token still works lets the
+call go ahead instead, as [Keeping a session alive](#keeping-a-session-alive) says.
 
 On an `AsyncClient`, a renewal never blocks the event loop: other tasks run while it waits for
 Robinhood or for another client to finish its own renewal.
@@ -419,8 +420,12 @@ records no issue time, so it gets no keep-alive until its first renewal, on a 40
 records when its pair was issued; from then on its age counts from that renewal. A session with no refresh token
 or no device token can't be renewed, so the keep-alive leaves it alone.
 
-A keep-alive renewal raises what any renewal before a request raises, as
-[Renewal during use](#renewal-during-use) says, and the call's own request isn't sent:
-`FullLoginRequiredError`, `RetryLaterError`, or `ConnectionFailedError` or `RequestTimeoutError`
-when the refresh can't connect. With the default, the first call of a run on a session older
-than 24 hours is where any of them can be raised.
+When Robinhood answers a keep-alive refresh 429 or 503, or the refresh can't connect, Robinhood
+didn't act on it and the session is unchanged. If its access token is not within 60 seconds of
+expiry, the call goes ahead with that token: the client logs a WARNING naming the status or the
+connection failure, and the next call tries the renewal again. A token at or past that margin
+raises instead, as [Renewal during use](#renewal-during-use) says, and the call's own request
+isn't sent: `RetryLaterError`, or `ConnectionFailedError` or `RequestTimeoutError` when the
+refresh can't connect. Any other failure raises `FullLoginRequiredError`, as any renewal does,
+and the request isn't sent. With the default, the first call of a run on a session older than
+24 hours is where any of this can happen.

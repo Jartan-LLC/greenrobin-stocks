@@ -43,7 +43,8 @@ current pair is answered 401. Each reads the current session once, without a loc
 ``renew`` checks it again under the lock.
 
 Records go to this module's logger: an INFO when a renewal rotates the pair or
-adopts the file's, and a WARNING when the renewed session can't be saved. None quotes a
+adopts the file's, a WARNING when the renewed session can't be saved, and a WARNING when a
+keep-alive renewal fails and the request goes ahead with the current token. None quotes a
 token or the file's content.
 """
 
@@ -88,6 +89,10 @@ SAVE_FAILED: Final = (
     "The renewed session could not be saved to %s (%s); this client goes on with it, and other "
     "sharers of the file will need a full login"
 )
+KEEP_ALIVE_FAILED: Final = (
+    "The keep-alive renewal failed (%s); the request goes ahead with the current access token, "
+    "and a later call tries the renewal again"
+)
 
 
 def before_request(state: ClientState) -> Routine[None]:
@@ -103,14 +108,21 @@ def before_request(state: ClientState) -> Routine[None]:
     one call makes at most two ``renew`` calls, and at most one refresh: the first sent none
     when the second is made.
 
+    A keep-alive renewal whose refresh Robinhood answered 429 or 503, or whose connection was
+    never made, left the pair as it was. When the current session is then not stale, the
+    request goes ahead with its access token: a WARNING names the status or the connection
+    failure, and the next call that finds the session due tries the renewal again. A stale
+    session raises the failure instead.
+
     Args:
         state: The state of the client whose request it is.
 
     Raises:
         FullLoginRequiredError: The session can't be renewed.
-        RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
-        RequestFailedError: The refresh's connection was never made, so nothing was sent;
+        RetryLaterError: Robinhood answered the refresh 429 or 503 and the session is stale;
             nothing changed.
+        RequestFailedError: The refresh's connection was never made, so nothing was sent, and
+            the session is stale; nothing changed.
     """
     sessions = state.get(SessionState)
     current = sessions.current
@@ -123,10 +135,18 @@ def before_request(state: ClientState) -> Routine[None]:
     now = state.clock.now()
     if not keep_alive_due(current.record, age, now):
         return
-    yield from renew(state, current.record, KEEP_ALIVE_TRIGGER)
-    adopted = sessions.current
-    if adopted is not None and keep_alive_due(adopted.record, age, now):
-        yield from renew(state, adopted.record, KEEP_ALIVE_TRIGGER)
+    try:
+        yield from renew(state, current.record, KEEP_ALIVE_TRIGGER)
+        adopted = sessions.current
+        if adopted is not None and keep_alive_due(adopted.record, age, now):
+            yield from renew(state, adopted.record, KEEP_ALIVE_TRIGGER)
+    except RequestFailedError as error:
+        kind = _pair_kept(error)
+        # Judged again now: the failed renewal took time, and may have adopted another pair.
+        latest = sessions.current
+        if kind is None or latest is None or _stale(state, latest):
+            raise
+        logger.warning(KEEP_ALIVE_FAILED, kind)
 
 
 def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[None]:
@@ -149,6 +169,15 @@ def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[N
     current = state.get(SessionState).current
     if current is not None and refused.headers.get(AUTHORIZATION) == current.record.authorization():
         yield from renew(state, current.record, "after_unauthorized")
+
+
+def _pair_kept(error: RequestFailedError) -> str | None:
+    """The kind of a refresh failure that left the pair as it was, for the record; else ``None``."""
+    if isinstance(error, RetryLaterError):
+        return f"status {error.status}"
+    if unsent(error):
+        return "connection failure"
+    return None
 
 
 def _stale(state: ClientState, current: Session) -> bool:

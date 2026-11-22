@@ -22,6 +22,7 @@ from greenrobin_stocks._sessions import store
 from tests.harness import FakeClock, Handler, build_client
 from tests.sessions import support
 from tests.sessions.cross_process import (
+    INITIAL_PAIR,
     SAMPLE_ANSWER,
     WAIT_SECONDS,
     TokenEndpoint,
@@ -233,6 +234,35 @@ def test_a_sharer_adopting_a_pair_itself_older_than_its_age_refreshes_once_from_
     assert (counts.refreshes, counts.refused) == (2, 0)
     assert counts.sample_authorizations == (FIRST, SECOND)
     assert file_pair(session_file) == rotated_pair(2)
+
+
+# A keep-alive refresh answered 503 holds no lock: the sharers still rotate once between them
+
+
+def test_a_keep_alive_refresh_answered_503_leaves_the_sharers_one_rotation(
+    make_client: MakeClient, session_file: Path
+) -> None:
+    # GIVEN two sharers of the old pair, and an endpoint whose first refresh is answered 503
+    endpoint = TokenEndpoint()
+    busy = [True]
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        if request.method == "POST" and busy[0]:
+            busy[0] = False
+            return httpx2.Response(503, json={"detail": "synthetic: busy"})
+        return endpoint.handle(request)
+
+    first, second = make_client(handler), make_client(handler)
+
+    # WHEN A's call meets the 503, then B calls, then A calls again
+    results = [support.call(client, "fetch_sample") for client in (first, second, first)]
+
+    # THEN A's first request went out with the old pair, B renewed it once, and A took B's pair
+    counts = endpoint.counts()
+    assert results == [SAMPLE_ANSWER] * 3
+    assert (counts.refreshes, counts.refused) == (1, 0)
+    assert counts.sample_authorizations == (bearer(INITIAL_PAIR[0]), FIRST, FIRST)
+    assert file_pair(session_file) == rotated_pair(1)
 
 
 # The event loop runs other tasks while a keep-alive refresh waits
