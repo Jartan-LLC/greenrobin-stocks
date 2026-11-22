@@ -39,7 +39,7 @@ from tests.stock_orders.history.fixtures import (
 
 pytestmark = pytest.mark.unit
 
-REFUSED_VALUES = ["", "/", "a/b", "a?b", "a#b", "a\tb", "a\nb", "a\x00b", "a b"]
+REFUSED_VALUES = ["", "/", "a/b", "..\\x", "a?b", "a#b", "a\tb", "a\nb", "a\x00b", "a b"]
 
 
 def test_the_orders_url():
@@ -134,7 +134,7 @@ def test_an_order_id_that_could_change_the_path_raises_without_the_value(order_i
         check_order_id(order_id)
 
     assert str(raised.value) == (
-        "order_id must be a non-empty string without '/', '?', '#', whitespace or a"
+        "order_id must be a non-empty string without '/', '\\', '?', '#', whitespace or a"
         " non-printable character, and not a dot segment"
     )
 

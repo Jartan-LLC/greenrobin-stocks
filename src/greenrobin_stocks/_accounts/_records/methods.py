@@ -375,7 +375,7 @@ class SyncMethods(SyncCore):
     def get_selected_tax_lots(
         self, order_id: str, *, account_number: str | None = None
     ) -> list[SelectedTaxLot]:
-        """Read the tax lots one sell order selected, reading every page.
+        r"""Read the tax lots one sell order selected, reading every page.
 
         With no ``account_number``, the call reads the account Robinhood marks as the
         default, wherever it is listed, and raises ``DefaultAccountError`` when none or
@@ -392,7 +392,7 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, none or several accounts are
                 marked as the default; no tax-lot request is sent.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#``, whitespace or a
+            ValueError: ``order_id`` is empty, holds ``/``, ``\``, ``?``, ``#``, whitespace or a
                 non-printable character, or is ``.`` or ``..``, or ``account_number`` isn't
                 ASCII letters and digits only; nothing is sent.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
@@ -409,7 +409,7 @@ class SyncMethods(SyncCore):
     def get_closed_tax_lots(
         self, order_id: str, *, account_number: str | None = None
     ) -> list[ClosedTaxLot]:
-        """Read the tax lots one sell order closed, reading every page.
+        r"""Read the tax lots one sell order closed, reading every page.
 
         With no ``account_number``, the call reads the account Robinhood marks as the
         default, wherever it is listed, and raises ``DefaultAccountError`` when none or
@@ -428,7 +428,7 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, none or several accounts are
                 marked as the default; no tax-lot request is sent.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#``, whitespace or a
+            ValueError: ``order_id`` is empty, holds ``/``, ``\``, ``?``, ``#``, whitespace or a
                 non-printable character, or is ``.`` or ``..``, or ``account_number`` isn't
                 ASCII letters and digits only; nothing is sent.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
@@ -775,7 +775,7 @@ class AsyncMethods(AsyncCore):
     async def get_selected_tax_lots(
         self, order_id: str, *, account_number: str | None = None
     ) -> list[SelectedTaxLot]:
-        """Read the tax lots one sell order selected, reading every page.
+        r"""Read the tax lots one sell order selected, reading every page.
 
         With no ``account_number``, the call reads the account Robinhood marks as the
         default, wherever it is listed, and raises ``DefaultAccountError`` when none or
@@ -792,7 +792,7 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, none or several accounts are
                 marked as the default; no tax-lot request is sent.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#``, whitespace or a
+            ValueError: ``order_id`` is empty, holds ``/``, ``\``, ``?``, ``#``, whitespace or a
                 non-printable character, or is ``.`` or ``..``, or ``account_number`` isn't
                 ASCII letters and digits only; nothing is sent.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
@@ -811,7 +811,7 @@ class AsyncMethods(AsyncCore):
     async def get_closed_tax_lots(
         self, order_id: str, *, account_number: str | None = None
     ) -> list[ClosedTaxLot]:
-        """Read the tax lots one sell order closed, reading every page.
+        r"""Read the tax lots one sell order closed, reading every page.
 
         With no ``account_number``, the call reads the account Robinhood marks as the
         default, wherever it is listed, and raises ``DefaultAccountError`` when none or
@@ -830,7 +830,7 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, none or several accounts are
                 marked as the default; no tax-lot request is sent.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#``, whitespace or a
+            ValueError: ``order_id`` is empty, holds ``/``, ``\``, ``?``, ``#``, whitespace or a
                 non-printable character, or is ``.`` or ``..``, or ``account_number`` isn't
                 ASCII letters and digits only; nothing is sent.
             UnreadableFieldError: A lot holds a value its model can't read, or, without

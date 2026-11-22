@@ -29,9 +29,10 @@ from greenrobin_stocks._models.base import (
 from greenrobin_stocks._request import paginate
 
 # The characters that would move an order id out of its path segment, and the dot segments
-# httpx2 resolves to a path above it. Whitespace and non-printable characters are refused
-# too: httpx2 raises its own InvalidURL on some, which isn't a ValueError.
-_ORDER_ID_REFUSED = frozenset("/?#")
+# httpx2 resolves to a path above it. httpx2 sends a backslash as written, and a server that
+# reads it as "/" would see "..\x" as a dot segment. Whitespace and non-printable characters
+# are refused too: httpx2 raises its own InvalidURL on some, which isn't a ValueError.
+_ORDER_ID_REFUSED = frozenset("/\\?#")
 _DOT_SEGMENTS = (".", "..")
 
 
@@ -129,10 +130,11 @@ _ORDER_LOT_KINDS: dict[type[SelectedTaxLot] | type[ClosedTaxLot], OrderLotKind] 
 
 
 def check_order_id(value: object) -> str:
-    """Check an order id before it goes into a request's path.
+    r"""Check an order id before it goes into a request's path.
 
     The id must be a non-empty string of printable characters, with no whitespace and none of
-    ``/``, ``?`` and ``#``, and be neither ``.`` nor ``..``. Neither message holds the value.
+    ``/``, ``\``, ``?`` and ``#``, and be neither ``.`` nor ``..``. Neither message holds the
+    value.
 
     Args:
         value: The caller's order id.
@@ -142,7 +144,7 @@ def check_order_id(value: object) -> str:
 
     Raises:
         TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is empty, holds ``/``, ``?``, ``#``, whitespace or a
+        ValueError: ``value`` is empty, holds ``/``, ``\``, ``?``, ``#``, whitespace or a
             non-printable character, or is ``.`` or ``..``.
 
     >>> check_order_id("0f6b4a5e-1c2d-4e3f-8a9b-0c1d2e3f4a5b")
@@ -150,7 +152,7 @@ def check_order_id(value: object) -> str:
     >>> check_order_id("a b")  # doctest: +ELLIPSIS
     Traceback (most recent call last):
     ...
-    ValueError: order_id must be a non-empty string without '/', '?', '#', whitespace or ...
+    ValueError: order_id must be a non-empty string without '/', '\', '?', '#', whitespace ...
     """
     if not isinstance(value, str):
         msg = "order_id must be a string"
@@ -162,7 +164,7 @@ def check_order_id(value: object) -> str:
         or value in _DOT_SEGMENTS
     ):
         msg = (
-            "order_id must be a non-empty string without '/', '?', '#', whitespace or a"
+            "order_id must be a non-empty string without '/', '\\', '?', '#', whitespace or a"
             " non-printable character, and not a dot segment"
         )
         raise ValueError(msg)

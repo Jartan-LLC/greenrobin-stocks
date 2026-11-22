@@ -28,6 +28,7 @@ ORDER_ID: str = resting_order()["id"]
 REFUSED_VALUES = [
     pytest.param("", id="empty"),
     pytest.param("a/b", id="slash"),
+    pytest.param("..\\x", id="backslash"),
     pytest.param("a?b", id="question-mark"),
     pytest.param("a#b", id="hash"),
     pytest.param("a\tb", id="tab"),

@@ -66,7 +66,7 @@ def list_stock_orders(
 
 
 def read_stock_order(state: ClientState, order_id: str) -> Routine[StockOrder]:
-    """Read one stock order, with one request, after checking its id.
+    r"""Read one stock order, with one request, after checking its id.
 
     Args:
         state: The client's state.
@@ -77,7 +77,7 @@ def read_stock_order(state: ClientState, order_id: str) -> Routine[StockOrder]:
 
     Raises:
         TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-        ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#``, whitespace or a
+        ValueError: ``order_id`` is empty, holds ``/``, ``\``, ``?``, ``#``, whitespace or a
             non-printable character, or is ``.`` or ``..``; nothing is sent.
         RequestFailedError: The request failed, a 404 included.
         UnreadableFieldError: The order holds a field the model can't read.

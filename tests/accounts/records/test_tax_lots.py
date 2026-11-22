@@ -72,6 +72,7 @@ REFUSED_NUMBERS = [
 REFUSED_ORDER_IDS = [
     pytest.param("", ValueError, id="empty"),
     pytest.param("a/b", ValueError, id="slash"),
+    pytest.param("..\\x", ValueError, id="backslash"),
     pytest.param("a?b", ValueError, id="question-mark"),
     pytest.param("a#b", ValueError, id="hash"),
     pytest.param("a\tb", ValueError, id="tab"),

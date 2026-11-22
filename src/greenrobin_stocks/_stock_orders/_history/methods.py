@@ -51,7 +51,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def get_stock_order_info(self, order_id: str) -> StockOrder:
-        """Read one stock order, with one request.
+        r"""Read one stock order, with one request.
 
         Args:
             order_id: The order's id, such as a ``StockOrder``'s ``id``.
@@ -62,7 +62,7 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#``, whitespace or a
+            ValueError: ``order_id`` is empty, holds ``/``, ``\``, ``?``, ``#``, whitespace or a
                 non-printable character, or is ``.`` or ``..``; nothing is sent.
             RequestFailedError: The request failed, a 404 for an unknown order included.
                 Its kind, such as ``RequestRefusedError`` for an error status, says how.
@@ -142,7 +142,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def get_stock_order_info(self, order_id: str) -> StockOrder:
-        """Read one stock order, with one request.
+        r"""Read one stock order, with one request.
 
         Args:
             order_id: The order's id, such as a ``StockOrder``'s ``id``.
@@ -153,7 +153,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``?``, ``#``, whitespace or a
+            ValueError: ``order_id`` is empty, holds ``/``, ``\``, ``?``, ``#``, whitespace or a
                 non-printable character, or is ``.`` or ``..``; nothing is sent.
             RequestFailedError: The request failed, a 404 for an unknown order included.
                 Its kind, such as ``RequestRefusedError`` for an error status, says how.
