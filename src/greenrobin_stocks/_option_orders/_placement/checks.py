@@ -269,9 +269,9 @@ def single_leg_order(
     The checks run in this order, raising at the first failure: the prices given against
     ``kind``, ``quantity``, ``position_effect``, ``credit_or_debit`` and its side rule, each
     price, ``strike`` and ``option_type`` (by contract), ``account_number`` when given,
-    ``time_in_force``.
-    ``symbol``, ``expiration_date`` and ``option_id`` are left to the lookup, which checks
-    them before its first request.
+    ``time_in_force``, and that a market order's ``time_in_force`` isn't ``"gtc"``. ``symbol``,
+    ``expiration_date`` and ``option_id`` are left to the lookup, which checks them before its
+    first request.
 
     Args:
         side: The leg's side, from the method.
@@ -285,7 +285,8 @@ def single_leg_order(
     Raises:
         TypeError: A number of a type the numeric-input rule refuses, a choice that isn't a
             ``str``, or an ``account_number`` that isn't one.
-        ValueError: A value its rule refuses, or prices not matching ``kind``.
+        ValueError: A value its rule refuses, prices not matching ``kind``, or ``"gtc"`` on a
+            market order.
     """
     given = (args.limit_price is not None, args.stop_price is not None)
     if given != (kind != "market", kind == "stop_limit"):
@@ -302,6 +303,12 @@ def single_leg_order(
     if args.account_number is not None:
         account_number = check_account_number(args.account_number)
     time_in_force = check_choice(args.time_in_force, "time_in_force", TIMES_IN_FORCE)
+    if kind == "market" and time_in_force == "gtc":
+        msg = (
+            "time_in_force 'gtc' is refused for a market order, which takes 'gfd': "
+            'pass time_in_force="gfd"'
+        )
+        raise ValueError(msg)
     return SingleLegSpec(
         side=side,
         kind=kind,

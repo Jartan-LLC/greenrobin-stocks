@@ -508,7 +508,7 @@ class SyncMethods(SyncCore):
 
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
-        (``time_in_force="gfd"``).
+        (``time_in_force="gfd"``), and ``"gtc"`` is refused for it.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -613,7 +613,7 @@ class SyncMethods(SyncCore):
 
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
-        (``time_in_force="gfd"``).
+        (``time_in_force="gfd"``), and ``"gtc"`` is refused for it.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1115,7 +1115,7 @@ class SyncMethods(SyncCore):
 
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
-        (``time_in_force="gfd"``).
+        (``time_in_force="gfd"``), and ``"gtc"`` is refused for it.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1206,7 +1206,7 @@ class SyncMethods(SyncCore):
 
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
-        (``time_in_force="gfd"``).
+        (``time_in_force="gfd"``), and ``"gtc"`` is refused for it.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1764,7 +1764,7 @@ class AsyncMethods(AsyncCore):
 
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
-        (``time_in_force="gfd"``).
+        (``time_in_force="gfd"``), and ``"gtc"`` is refused for it.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1869,7 +1869,7 @@ class AsyncMethods(AsyncCore):
 
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
-        (``time_in_force="gfd"``).
+        (``time_in_force="gfd"``), and ``"gtc"`` is refused for it.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -2371,7 +2371,7 @@ class AsyncMethods(AsyncCore):
 
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
-        (``time_in_force="gfd"``).
+        (``time_in_force="gfd"``), and ``"gtc"`` is refused for it.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -2462,7 +2462,7 @@ class AsyncMethods(AsyncCore):
 
         The order is sent as a market order with no price of the library's own: no limit, collar or
         price is added, and it fills at the market price. It defaults to good-for-day
-        (``time_in_force="gfd"``).
+        (``time_in_force="gfd"``), and ``"gtc"`` is refused for it.
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.

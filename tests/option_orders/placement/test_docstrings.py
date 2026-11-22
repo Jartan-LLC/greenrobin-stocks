@@ -65,7 +65,7 @@ STOP_LIMIT_RULES = [
 MARKET_RULES = [
     "The order is sent as a market order with no price of the library's own",
     "it fills at the market price",
-    'It defaults to good-for-day (``time_in_force="gfd"``).',
+    'It defaults to good-for-day (``time_in_force="gfd"``), and ``"gtc"`` is refused for it.',
 ]
 CONTRACT_RULES = [
     "The option is the one the option lookup finds for ``symbol``, ``expiration_date``, "

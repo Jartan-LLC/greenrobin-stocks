@@ -16,6 +16,7 @@ from tests.conftest import HttpMock
 from tests.option_orders.placement.support import (
     COMMITTED_TICKS,
     CONTRACT_METHODS,
+    MARKET_METHODS,
     METHODS,
     PRICE_METHODS,
     PRICE_NAMES,
@@ -183,6 +184,21 @@ def test_a_choice_outside_its_values_is_refused_listing_them_and_sends_nothing( 
 
     with pytest.raises(ValueError, match=exactly(text)):
         refused(client, http, name, **{argument: value})
+
+    assert http.calls == []
+
+
+@pytest.mark.parametrize("name", MARKET_METHODS)
+def test_a_market_order_given_gtc_is_refused_and_sends_nothing(
+    client: Client, http: HttpMock, name: str
+):
+    text = (
+        "time_in_force 'gtc' is refused for a market order, which takes 'gfd': "
+        'pass time_in_force="gfd"'
+    )
+
+    with pytest.raises(ValueError, match=exactly(text)):
+        refused(client, http, name, time_in_force="gtc")
 
     assert http.calls == []
 

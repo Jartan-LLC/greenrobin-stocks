@@ -69,7 +69,7 @@ CONTRACT = ContractTarget(SYMBOL, EXPIRATION, Decimal(STRIKE), "call")
 BODY: dict[str, Any] = {
     "account": ACCOUNT_URLS[0],
     "direction": "debit",
-    "time_in_force": "gtc",
+    "time_in_force": "gfd",
     "legs": [{"position_effect": "open", "side": "buy", "ratio_quantity": 1, "option": OPTION_URL}],
     "type": "limit",
     "trigger": "immediate",
@@ -101,7 +101,7 @@ def spec(
         "quantity": 2,
         "position_effect": "open",
         "credit_or_debit": "debit",
-        "time_in_force": "gtc",
+        "time_in_force": "gfd",
         "account_number": None,
         **arguments,
     }
