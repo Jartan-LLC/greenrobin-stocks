@@ -646,7 +646,7 @@ def get_page(page: "UndefinedType" = 1) -> int:  # noqa: F821  # pyright: ignore
 
 
 def test_unresolved_parameter_keeps_its_rule_lines():
-    # No Checked rule reads a parameter's annotation, so its other rules still judge it.
+    # The parameter's unresolved annotation doesn't withhold A-2's line, which reads its kind.
     lines = _failure(get_page).splitlines()  # pyright: ignore[reportUnknownArgumentType]
 
     assert lines[1].startswith("parameter 'page': cannot resolve annotation")

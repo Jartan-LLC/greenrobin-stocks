@@ -415,7 +415,6 @@ def _violation_lines(judged: _Judged) -> Iterator[str]:
     for rule in _RULES:
         if not rule.applies(judged):
             continue
-        # No Checked rule reads a parameter's annotation.
         reads_annotation = _RETURN_ANNOTATION in rule.parts
         for part, detail in rule.check(judged):
             # A line judging an annotation that didn't resolve would judge its text.
