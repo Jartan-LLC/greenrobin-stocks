@@ -128,10 +128,12 @@ def order_body(  # noqa: PLR0913 -- the body's keys, each passed by name
     price: str,
     quantity: str,
     side: str,
-    time_in_force: str,
     order_type: str,
 ) -> dict[str, JSONValue]:
-    """Return the order's JSON body, with a fresh ``ref_id``."""
+    """Return the order's JSON body, with a fresh ``ref_id``.
+
+    Its time in force is ``"gtc"``, the only one ``check_order`` accepts.
+    """
     return {
         "account_id": account_id,
         "currency_pair_id": pair_id,
@@ -139,7 +141,7 @@ def order_body(  # noqa: PLR0913 -- the body's keys, each passed by name
         "quantity": quantity,
         "ref_id": str(uuid.uuid4()),
         "side": side,
-        "time_in_force": time_in_force,
+        "time_in_force": "gtc",
         "type": order_type,
     }
 
@@ -259,7 +261,6 @@ def place_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
         price=_written_price(price, checked),
         quantity=_written_quantity(quantity, checked),
         side=checked.side,
-        time_in_force=checked.time_in_force,
         order_type="market" if checked.limit_price is None else "limit",
     )
     return (yield from post_order(state, body))

@@ -42,7 +42,6 @@ class CheckedOrder:
         amount_name: The amount's argument name, as the caller wrote it.
         limit_price: The limit price, an exact ``Decimal`` greater than zero, or ``None``
             for a market order.
-        time_in_force: ``"gtc"``, the only time in force crypto orders accept.
     """
 
     symbol: str
@@ -51,7 +50,6 @@ class CheckedOrder:
     amount: Decimal
     amount_name: str
     limit_price: Decimal | None
-    time_in_force: Literal["gtc"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,7 +95,7 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
             ignored.
 
     Returns:
-        The checked order, its ``time_in_force`` ``"gtc"``.
+        The checked order.
 
     Raises:
         TypeError: A number ``check_number`` refuses by type, ``None`` for a required limit
@@ -137,7 +135,6 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
         amount=checked_amount,
         amount_name=amount_name,
         limit_price=checked_limit,
-        time_in_force="gtc",
     )
 
 
