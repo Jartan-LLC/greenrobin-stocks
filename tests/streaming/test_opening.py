@@ -450,6 +450,10 @@ def test_a_401_opening_refreshes_once_and_opens_once_more(subscriber: Subscriber
     renewed = RENEWED_AUTHORIZATION.removeprefix("Bearer ")
     assert stream.subprotocols == [("bearer", ACCESS_TOKEN), ("bearer", renewed)]
     assert len(subscriptions(subscriber)) == 1
+    quotes = subscriber.quotes
+    assert quotes is not None
+    # The token masked in what Robinhood sends is the one the connection opened with.
+    assert quotes._feed.subscription.access_token == renewed
 
 
 def test_a_second_401_raises_with_no_third_opening(subscriber: Subscriber):

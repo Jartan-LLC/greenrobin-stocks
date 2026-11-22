@@ -93,8 +93,7 @@ class Subscription:
 
 def _access_token(built: httpx2.Request) -> str:
     """The access token the built request carries in ``Authorization``, its scheme dropped."""
-    scheme, _, token = built.headers.get("Authorization", "").partition(" ")
-    return token if scheme.lower() == protocol.BEARER and token else scheme
+    return built.headers.get("Authorization", "").partition(" ")[2]
 
 
 def _token_path(depth: int) -> str:
@@ -148,18 +147,20 @@ def upgrade(state: ClientState) -> Routine[tuple[Connection, str]]:
         ConnectionFailedError: Any other transport failure.
     """
     url = protocol.STREAM_URL
-    offered: list[str] = []
 
     def build() -> httpx2.Request:
         return build_request(state, "GET", url, params=None, json=None, data=None)
 
-    def open_built(built: httpx2.Request) -> Routine[Connection | httpx2.Response]:
-        offered.append(_access_token(built))
-        return open_connection(built, (protocol.BEARER, offered[-1]))
+    def open_built(built: httpx2.Request) -> Routine[tuple[Connection, str] | httpx2.Response]:
+        token = _access_token(built)
+        answer = yield from open_connection(built, (protocol.BEARER, token))
+        if isinstance(answer, httpx2.Response):
+            return answer
+        return answer, token
 
     answer = yield from attempt_with(state, "GET", url, hooked=True, build=build, send=open_built)
     if not isinstance(answer, httpx2.Response):
-        return answer, offered[-1]
+        return answer
     status = answer.status_code
     if not answer.is_success:
         raise RequestRefusedError(method="GET", url=url, status=status, body=response_body(answer))
