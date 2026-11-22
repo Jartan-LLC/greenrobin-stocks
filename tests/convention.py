@@ -339,7 +339,12 @@ def _judge(obj: object) -> _Judged:
 
 
 def _takes_receiver(func: types.FunctionType) -> bool:
-    """Whether ``func``'s first parameter is a receiver: it is a method, and not a staticmethod."""
+    """Whether ``func``'s first parameter is a receiver: it is a method, and not a staticmethod.
+
+    Raises:
+        AssertionError: When that can't be told: its class is defined inside a function, isn't
+            reachable from its module, or has no attribute of its name.
+    """
     qualname = func.__qualname__
     segments = qualname.split(".")
     if len(segments) == 1 or segments[-2] == "<locals>":
