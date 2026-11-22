@@ -333,7 +333,7 @@ class AsyncMethods(AsyncCore):
         strike_price: Decimal | str | int,
         option_type: str,
     ) -> list[OptionQuote | UnknownSymbol]:
-        """Read one contract's market data on each ticker, as ``Client.get_option_market_data`` does.
+        """Read one contract's market data per ticker, as ``Client.get_option_market_data`` does.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers, each looked up
         on every chain its index record lists; a contract two of those chains list raises

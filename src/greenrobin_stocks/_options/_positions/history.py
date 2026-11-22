@@ -1,6 +1,6 @@
 """An option's price history: its keywords, the path to its one request, and its bars.
 
-The method takes its three options as keywords through ``OptionHistoricalsKeywords``, so
+The method takes its options as keywords through ``OptionHistoricalsKeywords``, so
 its signature meets the size rules with no ``noqa``. Every keyword is checked here, before
 the option is looked up: an unknown one raises ``TypeError`` as Python would, and a value
 outside its list raises ``ValueError``.
@@ -41,7 +41,8 @@ class OptionHistoricalsKeywords(TypedDict, total=False):
     bounds: str
 
 
-# 3.4.16's lists, in its order. Tuples, so an unhashable value is refused like any other.
+# 3.4.16's accepted values, in its order, which the ValueError lists them in. Tuples, so an
+# unhashable value is refused like any other.
 INTERVALS = ("5minute", "10minute", "hour", "day", "week")
 SPANS = ("day", "week", "year", "5year")
 BOUNDS = ("extended", "regular", "trading")
@@ -59,7 +60,8 @@ def check_history_options(options: Mapping[str, object]) -> tuple[str, str, str]
         ``interval``, ``span`` and ``bounds``, each as given or its default.
 
     Raises:
-        TypeError: A keyword other than the three, the first in the call's order.
+        TypeError: A keyword other than ``interval``, ``span`` or ``bounds``, the first in
+            the call's order.
         ValueError: A value outside its list, ``interval`` checked first, then ``span``,
             then ``bounds``; the message names the argument, the value and the values
             accepted.

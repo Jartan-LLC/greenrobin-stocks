@@ -17,14 +17,12 @@ from greenrobin_stocks._options._lookups import check_filters
 from greenrobin_stocks._options._quotes.finders import find_quoted
 from greenrobin_stocks._options._quotes.models import OptionQuote, QuotedOption
 
-# Each profit keyword and its default.
 _PROFIT_DEFAULTS: dict[str, object] = {
     "type_profit": "chance_of_profit_short",
     "profit_floor": 0,
     "profit_ceiling": 1,
 }
 _KEYWORDS = ("expiration_date", "strike_price", "option_type", *_PROFIT_DEFAULTS)
-# Each ``type_profit`` value and the quote field it reads.
 _CHANCES: dict[str, Callable[[OptionQuote], Decimal | None]] = {
     "chance_of_profit_short": lambda quote: quote.chance_of_profit_short,
     "chance_of_profit_long": lambda quote: quote.chance_of_profit_long,

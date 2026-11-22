@@ -1,6 +1,6 @@
-"""The one routine the four option position reads share, and its account-number rule.
+"""The one routine the option position reads share, and its account-number rule.
 
-The four reads differ only in endpoint, open flag and model, so their account rule, paging
+The reads differ only in endpoint, open flag and model, so their account rule, paging
 and failures can't drift apart. The account number goes only in the ``account_numbers``
 query value, never in the URL, so a caller's text can't add or change another parameter.
 """
@@ -65,7 +65,7 @@ def position_list(
         RequestFailedError: A page failed; no partial list is returned.
     """
     account = check_account_number(account_number)
-    # 3.4.16 sends the string "True"; a Python True would be written as "true".
+    # Sent as the string "True", the value 3.4.16 sent; a Python True would go out as "true".
     params = {"nonzero": "True"} if open_only else {}
     if account is not None:
         params["account_numbers"] = account

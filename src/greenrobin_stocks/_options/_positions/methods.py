@@ -1,7 +1,7 @@
 """The option position and price-history methods of ``Client`` and ``AsyncClient``.
 
-Each is a thin pair over one routine, so the two clients can't differ. The four position
-reads need a logged-in client and the price history doesn't, as their 3.4.16 functions
+Each is a thin pair over one routine, so the two clients can't differ. The position reads
+need a logged-in client and the price history doesn't, as their 3.4.16 functions
 did.
 """
 
@@ -197,8 +197,9 @@ class SyncMethods(SyncCore):
             One bar per data point, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: A keyword other than the three, or an argument of the wrong type, a
-                ``float`` or ``bool`` strike included; nothing is sent.
+            TypeError: A keyword other than ``interval``, ``span`` or ``bounds``, or an
+                argument of the wrong type, a ``float`` or ``bool`` strike included;
+                nothing is sent.
             ValueError: An ``interval``, ``span`` or ``bounds`` outside its list, a blank
                 symbol, a malformed date, a strike that isn't a finite number, or a type
                 other than call or put; nothing is sent.
@@ -389,8 +390,9 @@ class AsyncMethods(AsyncCore):
             One bar per data point, in Robinhood's order; ``[]`` when there is none.
 
         Raises:
-            TypeError: A keyword other than the three, or an argument of the wrong type, a
-                ``float`` or ``bool`` strike included; nothing is sent.
+            TypeError: A keyword other than ``interval``, ``span`` or ``bounds``, or an
+                argument of the wrong type, a ``float`` or ``bool`` strike included;
+                nothing is sent.
             ValueError: An ``interval``, ``span`` or ``bounds`` outside its list, a blank
                 symbol, a malformed date, a strike that isn't a finite number, or a type
                 other than call or put; nothing is sent.

@@ -1,8 +1,8 @@
 """How an index symbol reaches its option chains: its ``indexes/`` record, then each chain.
 
 SPX, NDX, VIX, RUT and XSP are not stock instruments: each has an index record listing the
-ids of its tradable chains, and each listed chain is read by id. Exactly those five take
-this path; any other symbol, ``SPXW`` included, never causes an ``indexes/`` request.
+ids of its tradable chains, and each listed chain is read by id. Exactly those symbols
+take this path; any other symbol, ``SPXW`` included, never causes an ``indexes/`` request.
 
 This module imports its sibling modules directly, not the ``_lookups`` package: the
 package imports the resolver's module, which imports this one.
@@ -28,7 +28,7 @@ INDEX_SYMBOLS: Final = ("SPX", "NDX", "VIX", "RUT", "XSP")
 
 
 def is_index_symbol(symbol: str) -> bool:
-    """Say whether ``symbol``, already trimmed and upper-cased, is one of the five indexes.
+    """Say whether ``symbol``, already trimmed and upper-cased, is an index symbol.
 
     Args:
         symbol: The symbol as it is sent.
@@ -86,7 +86,7 @@ def index_chain_ids(state: ClientState, symbol: str) -> Routine[list[str]]:
 
     Raises:
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-        ValueError: ``symbol`` is blank or isn't one of the five; nothing is sent.
+        ValueError: ``symbol`` is blank or isn't an index symbol; nothing is sent.
         UnknownSymbolError: Robinhood has no record for the index.
         UnexpectedResponseError: The answer isn't a page of results; or it holds more than
             one record, an item that isn't an object, or the record of another index, its

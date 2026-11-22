@@ -122,7 +122,7 @@ def check_filters(
 def check_contract(
     expiration_date: object, strike_price: object, option_type: object
 ) -> CheckedContract:
-    """Check the three contract fields a one-option lookup needs, in signature order.
+    """Check the contract fields a one-option lookup needs, in signature order.
 
     Args:
         expiration_date: A ``YYYY-MM-DD`` string.

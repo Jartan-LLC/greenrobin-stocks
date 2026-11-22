@@ -1,8 +1,8 @@
-"""The options package: option chains, instruments and market data.
+"""The options package: option chains, instruments, market data, positions and history.
 
 The slot adds to ``Client``, ``AsyncClient`` and the package exports from this package
-only. It fills the five names every slot has, which the composition (``_clients.py``) and
-the package root read the same way in each slot:
+only. It fills the names every slot has, which the composition (``_clients.py``) and the
+package root read the same way in each slot:
 
 - ``SyncMethods``: ``Client``'s methods from this slot.
 - ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the
@@ -14,19 +14,20 @@ the package root read the same way in each slot:
 
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 
-The slot is composed from three sub-packages, each with its own mixins and ``__all__``:
-``_lookups`` (option chain and option lookups and the shared vocabulary),
-``_quotes`` (option market data and finders) and ``_positions`` (option positions and price
-history). This module is their only composition: the mixins derive from
-the three sub-packages' in that order, and ``__all__`` merges theirs in the same order. At
-import, a member two sub-packages define, or one defines beside the core base, and a class
-two of them export, fail naming it.
+The slot is composed from sub-packages, each with its own mixins and ``__all__``:
+``_lookups`` (option chain and option lookups and the shared vocabulary), ``_quotes``
+(option market data and finders) and ``_positions`` (option positions and price history).
+This module is their only composition: the mixins derive from the sub-packages' in that
+order, and ``__all__`` merges theirs in the same order. At import, a member two
+sub-packages define, or one defines beside the core base, and a class two of them export,
+fail naming it.
 
 Nothing is remembered: the construction hook is empty and the slot has no state.
 
 Other slots import the option operations, and the contract check and search core the
-option orders build on, from this package, which re-imports them from ``_lookups``. ``_quotes`` and ``_positions`` import them from ``_lookups`` directly, since
-this module imports those two and importing it from them would be a cycle.
+option orders build on, from this package, which re-imports them from ``_lookups``.
+``_quotes`` and ``_positions`` import them from ``_lookups`` directly, since this module
+imports those two and importing it from them would be a cycle.
 """
 
 # The operations are re-imported with a redundant alias, the form type checkers and ruff's

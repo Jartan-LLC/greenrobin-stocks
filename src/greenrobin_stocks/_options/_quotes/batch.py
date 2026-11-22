@@ -16,8 +16,8 @@ from greenrobin_stocks._options._quotes.models import OptionQuote
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, request
 
 OPTION_MARKET_DATA = "https://api.robinhood.com/marketdata/options/"
-# The most instrument URLs one request carries: the limit reported upstream, not yet
-# checked against Robinhood.
+# The most instrument URLs one request carries: the pyhood project reports Robinhood
+# refusing a longer list. Not yet checked against Robinhood.
 MARKET_DATA_BATCH = 17
 
 
@@ -55,7 +55,7 @@ def quotes_for_options(state: ClientState, option_ids: Sequence[str]) -> Routine
 
 
 def _matched(chunk: Sequence[str], answer: JSONValue | None) -> dict[str, OptionQuote]:
-    """Each option of ``chunk`` with the entry naming it; an entry for no option asked is ignored."""
+    """Each option of ``chunk`` with the entry naming it; an entry for another option is ignored."""
     results = answer.get("results") if isinstance(answer, dict) else None
     if not isinstance(results, list):
         raise _unexpected(answer, "no results list")
