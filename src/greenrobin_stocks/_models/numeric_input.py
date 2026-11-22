@@ -14,11 +14,12 @@ included), and any integral type other than ``bool``. It hands back the built-in
 rounded, whatever the caller's decimal context.
 
 - ``bool``, ``float`` and every other type raise the built-in ``TypeError``, whose
-  message names the argument and says how to pass the value instead.
+  message names the argument and the types accepted; for a ``float`` it also says to pass
+  the number as a ``str`` or as a ``Decimal`` built from one.
 - A string that doesn't read as a finite number, or a non-finite ``Decimal``, raises the
   built-in ``ValueError`` naming the argument.
-- A number with more than 100 digits before or after the decimal point, when written
-  without an exponent, raises the built-in ``ValueError`` naming the argument:
+- A number that, written out in full, has more than 100 digits before or after the
+  decimal point raises the built-in ``ValueError`` naming the argument:
   :func:`plain_decimal` writes every digit, so ``"1E+999999999"`` would take a billion
   characters. :func:`plain_decimal` refuses such a number itself too, so one that didn't
   come through the rule can't stall it either.

@@ -80,7 +80,8 @@ def model_field(model: type[_M]) -> _M | None:
     ``None``.
 
     Define ``model`` before the class that declares this field, and annotate the field
-    ``<model> | None`` through a name no field of that class shadows.
+    ``<model> | None``. A field with the same name as ``model``'s class is annotated through
+    a module-qualified name, since the field's own name would shadow the class.
 
     Args:
         model: The nested model's class, a subclass of ``Model``.

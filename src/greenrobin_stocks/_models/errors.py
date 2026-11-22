@@ -11,6 +11,6 @@ class UnreadableFieldError(GreenrobinStocksError):
     field readable. Its message names the model, the path to the field and the kind of value
     expected, such as ``StockOrder.executions[1].price: expected a decimal number``; a
     response that isn't a JSON object gives ``StockOrder: expected a JSON object``. It leaves
-    out the value, which may be account data, and chains no other exception, so a logged
-    traceback carries none either. The response itself stays out of it.
+    out the value and the rest of the response, which may be account data, and chains no
+    other exception, so a logged traceback carries none either.
     """
