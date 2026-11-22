@@ -199,6 +199,42 @@ def test_an_unreadable_cancel_reply_is_a_request_failure(
     assert_not_logged_instead(caplog)
 
 
+# A non-empty JSON object with no order id isn't an order: a request failure too, since the
+# cancel may have been accepted; an empty object is still None
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"detail": "gateway"},
+        history_order(ORDER_ID_A, state="canceled", id=REMOVED),
+        history_order(ORDER_ID_A, state="canceled", id=""),
+    ],
+    ids=["detail", "order-without-id", "empty-id"],
+)
+def test_a_cancel_reply_with_no_order_id_is_a_request_failure(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, reply: dict[str, Any]
+):
+    watch_logs(caplog)
+    http.post(order_cancel_url(ORDER_ID_A), status=200, json=reply)
+
+    with pytest.raises(UnexpectedResponseError) as caught:
+        client.cancel_crypto_order(ORDER_ID_A)
+
+    error = caught.value
+    assert (error.method, error.url, error.status, error.body) == (
+        "POST",
+        REDACTED_CANCEL_URL,
+        200,
+        reply,
+    )
+    assert str(error).endswith(
+        "the cancel may have been accepted, but its reply can't be read: it has no order id"
+    )
+    assert sent_requests(http) == [("POST", order_cancel_url(ORDER_ID_A))]
+    assert_not_logged_instead(caplog)
+
+
 # Cancel-all reads the history, then cancels each open order by id, in order
 
 

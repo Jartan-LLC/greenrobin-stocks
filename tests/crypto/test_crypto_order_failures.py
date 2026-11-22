@@ -33,6 +33,7 @@ from tests.crypto.support import (
     ORDERS_URL,
     PAGE_FAILURES,
     PAIRS_URL,
+    REMOVED,
     Branch,
     Failure,
     account,
@@ -185,6 +186,40 @@ def test_an_unreadable_reply_to_the_post_is_a_request_failure(  # noqa: PLR0913,
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
     assert str(error).endswith(
         f"the order may have been placed, but its reply can't be read: {field}"
+    )
+    assert count(http, "POST", ORDERS_URL) == 1
+    assert sent_requests(http)[-1] == ("POST", ORDERS_URL)
+    assert_not_logged_instead(caplog)
+
+
+# A JSON object with no order id in reply to the POST isn't an order: it is a request
+# failure too, since the order may have been placed
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [{}, {"detail": "gateway"}, order_reply(id=REMOVED), order_reply(id="")],
+    ids=["empty-object", "detail", "order-without-id", "empty-id"],
+)
+@pytest.mark.parametrize("branch", BRANCHES)
+def test_a_reply_to_the_post_with_no_order_id_is_a_request_failure(
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    branch: Branch,
+    reply: dict[str, object],
+):
+    watch_logs(caplog)
+    register(http, branch)
+    http.post(ORDERS_URL, status=201, json=reply)
+
+    with pytest.raises(UnexpectedResponseError) as caught:
+        branch.call(client)
+
+    error = caught.value
+    assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, reply)
+    assert str(error).endswith(
+        "the order may have been placed, but its reply can't be read: it has no order id"
     )
     assert count(http, "POST", ORDERS_URL) == 1
     assert sent_requests(http)[-1] == ("POST", ORDERS_URL)

@@ -5,8 +5,9 @@ crypto account read, the currency pairs read, the quote read for the pair (marke
 only) and one POST of the order. Every part is its own function: the checks in
 ``order_checks``, the price and quantity computation, the body and the POST. None logs,
 retries or remembers. The request path resends the POST only after a 401, once the session
-is renewed, with the same body and so the same ``ref_id``. Only :func:`post_order` catches:
-a reply it can't read raises a request failure, because the order may have been placed.
+is renewed, with the same body and so the same ``ref_id``. Only :func:`order_of_reply`
+catches: a reply it can't read, or one with no order id, raises a request failure, because
+Robinhood may have acted on the POST.
 """
 
 import uuid
@@ -34,7 +35,7 @@ from greenrobin_stocks._crypto.reads import read_account, read_pair_by_symbol, r
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
-from greenrobin_stocks._request.entries import exchange
+from greenrobin_stocks._request.entries import Answer, exchange
 
 ORDERS_URL = "https://nummus.robinhood.com/orders/"
 
@@ -152,26 +153,53 @@ def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[Crypto
         orders, or from the order history once it has filled, so it must not be placed again.
 
     Raises:
-        UnexpectedResponseError: The reply can't be read as an order. Robinhood may have
-            placed it, so this is a ``RequestFailedError``, after which the order methods tell
-            a caller to read the open orders and the recent order history before placing it
-            again, and ``body`` holds the reply.
+        UnexpectedResponseError: The reply can't be read as an order, or has no order id.
+            Robinhood may have placed it, so this is a ``RequestFailedError``, after which the
+            order methods tell a caller to read the open orders and the recent order history
+            before placing it again, and ``body`` holds the reply.
     """
     answer = yield from exchange(
         state, "POST", ORDERS_URL, params=None, json=body, data=None, hooked=True
     )
     if answer.value is None:
         return None
+    return order_of_reply(answer, url=ORDERS_URL, outcome="the order may have been placed")
+
+
+def order_of_reply(answer: Answer, *, url: str, outcome: str) -> CryptoOrder:
+    """Read the reply to an order's or a cancel's POST as an order with an id.
+
+    A JSON object with no id, such as ``{}`` or an error message sent with a success status,
+    reads as an order whose fields are all ``None``; it isn't one, so it is refused too.
+
+    Args:
+        answer: The POST's answer, which has a body.
+        url: The URL the POST was sent to.
+        outcome: What Robinhood may have done, the error's detail up to its reason.
+
+    Raises:
+        UnexpectedResponseError: The reply isn't a JSON object, holds a value a field can't
+            read, or has no order id; ``body`` holds the reply.
+    """
     try:
-        return build(CryptoOrder, answer.value)
+        order = build(CryptoOrder, answer.value)
     except UnreadableFieldError as error:
-        raise UnexpectedResponseError(
-            method="POST",
-            url=ORDERS_URL,
-            status=answer.status,
-            body=answer.value,
-            detail=f"the order may have been placed, but its reply can't be read: {error}",
-        ) from error
+        raise _unreadable_reply(answer, url, outcome, str(error)) from error
+    if order.id is None:
+        raise _unreadable_reply(answer, url, outcome, "it has no order id")
+    return order
+
+
+def _unreadable_reply(
+    answer: Answer, url: str, outcome: str, reason: str
+) -> UnexpectedResponseError:
+    return UnexpectedResponseError(
+        method="POST",
+        url=url,
+        status=answer.status,
+        body=answer.value,
+        detail=f"{outcome}, but its reply can't be read: {reason}",
+    )
 
 
 def place_order(  # noqa: PLR0913 -- the order's arguments and its method's fixed choices

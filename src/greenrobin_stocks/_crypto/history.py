@@ -8,16 +8,16 @@ whether ``fees`` was absent or ``null`` is ``"fees" in order.raw``.
 
 An order is open when its ``cancel_url`` is set, whatever its ``state``; the URL is only
 read, never requested. No routine reads the crypto account, logs, retries or remembers an
-answer. Two catch an exception: cancel-all a failed cancel's, so it can try the rest, and the
-one-order cancel a reply it can't read, which becomes a request failure since Robinhood may
-have cancelled the order.
+answer. Cancel-all catches a failed cancel's exception, so it can try the rest. The one-order
+cancel reads its reply with ``order_of_reply``: one it can't read, or a non-empty object
+with no order id, is a request failure, since Robinhood may have cancelled the order.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.models import CryptoOrder
-from greenrobin_stocks._crypto.placement import ORDERS_URL
+from greenrobin_stocks._crypto.placement import ORDERS_URL, order_of_reply
 from greenrobin_stocks._crypto.reads import is_path_segment
-from greenrobin_stocks._models.base import UnreadableFieldError, build
+from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
     CancelAllError,
     RequestFailedError,
@@ -91,24 +91,16 @@ def cancel_order(state: ClientState, order_id: object) -> Routine[CryptoOrder | 
     """Cancel one order by its id with one body-less POST; ``None`` for an empty answer.
 
     Raises:
-        UnexpectedResponseError: The reply can't be read as an order. Robinhood may have
-            cancelled it, so this is a ``RequestFailedError`` and ``body`` holds the reply.
+        UnexpectedResponseError: The reply can't be read as an order, or is a non-empty
+            object with no order id. Robinhood may have cancelled it, so this is a
+            ``RequestFailedError`` and ``body`` holds the reply.
     """
     checked = checked_order_id(order_id)
     url = order_cancel_url(checked)
     answer = yield from exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
     if answer.value is None or answer.value == {}:
         return None
-    try:
-        return build(CryptoOrder, answer.value)
-    except UnreadableFieldError as error:
-        raise UnexpectedResponseError(
-            method="POST",
-            url=url,
-            status=answer.status,
-            body=answer.value,
-            detail=f"the cancel may have been accepted, but its reply can't be read: {error}",
-        ) from error
+    return order_of_reply(answer, url=url, outcome="the cancel may have been accepted")
 
 
 def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
