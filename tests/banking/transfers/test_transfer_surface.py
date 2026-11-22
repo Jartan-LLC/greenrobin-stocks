@@ -53,22 +53,22 @@ TRANSFER_PHRASES = [
     "never sent twice",
     "may have been made",
     "read the bank transfers before calling again",
-    "a timeout",
+    "a read or write timeout",
     "a dropped connection",
     "a 5xx",
     "an unreadable reply",
     "a ``None`` result",
     "has no ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``",
-    "every failure of it but a 4xx refusal",
-    "carries a note saying the transfer may have been made",
+    "every failure of it except a 4xx refusal carries a note saying the transfer may have been made",
+    "a 5xx, a read or write timeout and a dropped connection among them",
 ]
 UNLINK_PHRASES = [
     "the record Robinhood sends back",
     "``None`` when Robinhood sends none",
     "has no ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``",
     "may have been unlinked",
-    "every failure of it but a 4xx refusal",
-    "carries a note saying the account may have been unlinked",
+    "every failure of it except a 4xx refusal carries a note saying the account may have been unlinked",
+    "a 5xx, a read or write timeout and a dropped connection among them",
 ]
 
 

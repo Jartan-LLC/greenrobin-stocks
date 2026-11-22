@@ -73,10 +73,10 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how. Once the transfer's request was sent, every failure
-                of it but a 4xx refusal, a 5xx, a timeout and a dropped connection among
-                them, carries a note saying the transfer may have been made: read the bank
-                transfers before calling again. A success reply that isn't a JSON object,
-                holds a value a field can't read or has no ``id`` raises
+                of it except a 4xx refusal carries a note saying the transfer may have been
+                made, a 5xx, a read or write timeout and a dropped connection among them:
+                read the bank transfers before calling again. A success reply that isn't a
+                JSON object, holds a value a field can't read or has no ``id`` raises
                 ``UnexpectedResponseError`` with the reply as ``body``; its message says
                 the transfer may have been made. A failure of the account listing's read,
                 a timeout included, raises with no note before any money moves.
@@ -144,10 +144,10 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how. Once the transfer's request was sent, every failure
-                of it but a 4xx refusal, a 5xx, a timeout and a dropped connection among
-                them, carries a note saying the transfer may have been made: read the bank
-                transfers before calling again. A success reply that isn't a JSON object,
-                holds a value a field can't read or has no ``id`` raises
+                of it except a 4xx refusal carries a note saying the transfer may have been
+                made, a 5xx, a read or write timeout and a dropped connection among them:
+                read the bank transfers before calling again. A success reply that isn't a
+                JSON object, holds a value a field can't read or has no ``id`` raises
                 ``UnexpectedResponseError`` with the reply as ``body``; its message says
                 the transfer may have been made. A failure of the account listing's read,
                 a timeout included, raises with no note before any money moves.
@@ -187,13 +187,13 @@ class SyncMethods(SyncCore):
             RequestFailedError: The request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. Once the request was sent, every failure of it but
-                a 4xx refusal, a 5xx, a timeout and a dropped connection among them, carries
-                a note saying the account may have been unlinked: read the linked bank
-                accounts before calling again. A success reply that isn't a JSON object,
-                holds a value a field can't read or has no ``id`` raises
-                ``UnexpectedResponseError`` with the reply as ``body``; its message says the
-                account may have been unlinked.
+                can't be read, says how. Once the request was sent, every failure of it
+                except a 4xx refusal carries a note saying the account may have been
+                unlinked, a 5xx, a read or write timeout and a dropped connection among
+                them: read the linked bank accounts before calling again. A success reply
+                that isn't a JSON object, holds a value a field can't read or has no
+                ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``; its
+                message says the account may have been unlinked.
         """
         return self._run(unlink(self._state, bank_id))
 
@@ -253,10 +253,10 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how. Once the transfer's request was sent, every failure
-                of it but a 4xx refusal, a 5xx, a timeout and a dropped connection among
-                them, carries a note saying the transfer may have been made: read the bank
-                transfers before calling again. A success reply that isn't a JSON object,
-                holds a value a field can't read or has no ``id`` raises
+                of it except a 4xx refusal carries a note saying the transfer may have been
+                made, a 5xx, a read or write timeout and a dropped connection among them:
+                read the bank transfers before calling again. A success reply that isn't a
+                JSON object, holds a value a field can't read or has no ``id`` raises
                 ``UnexpectedResponseError`` with the reply as ``body``; its message says
                 the transfer may have been made. A failure of the account listing's read,
                 a timeout included, raises with no note before any money moves.
@@ -324,10 +324,10 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how. Once the transfer's request was sent, every failure
-                of it but a 4xx refusal, a 5xx, a timeout and a dropped connection among
-                them, carries a note saying the transfer may have been made: read the bank
-                transfers before calling again. A success reply that isn't a JSON object,
-                holds a value a field can't read or has no ``id`` raises
+                of it except a 4xx refusal carries a note saying the transfer may have been
+                made, a 5xx, a read or write timeout and a dropped connection among them:
+                read the bank transfers before calling again. A success reply that isn't a
+                JSON object, holds a value a field can't read or has no ``id`` raises
                 ``UnexpectedResponseError`` with the reply as ``body``; its message says
                 the transfer may have been made. A failure of the account listing's read,
                 a timeout included, raises with no note before any money moves.
@@ -367,12 +367,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: The request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how. Once the request was sent, every failure of it but
-                a 4xx refusal, a 5xx, a timeout and a dropped connection among them, carries
-                a note saying the account may have been unlinked: read the linked bank
-                accounts before calling again. A success reply that isn't a JSON object,
-                holds a value a field can't read or has no ``id`` raises
-                ``UnexpectedResponseError`` with the reply as ``body``; its message says the
-                account may have been unlinked.
+                can't be read, says how. Once the request was sent, every failure of it
+                except a 4xx refusal carries a note saying the account may have been
+                unlinked, a 5xx, a read or write timeout and a dropped connection among
+                them: read the linked bank accounts before calling again. A success reply
+                that isn't a JSON object, holds a value a field can't read or has no
+                ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``; its
+                message says the account may have been unlinked.
         """
         return await self._run(unlink(self._state, bank_id))

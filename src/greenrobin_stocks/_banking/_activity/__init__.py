@@ -78,7 +78,7 @@ class SyncMethods(SyncCore):
         """List the payments for shares lent out through stock lending, from every page.
 
         Each record's fields are reachable through ``raw``: ``StockLoanPayment`` declares
-        none, and its reference says why.
+        none; its docstring says why.
 
         Returns:
             Every ``StockLoanPayment``, in Robinhood's order; ``[]`` when there is none.
@@ -117,7 +117,7 @@ class SyncMethods(SyncCore):
         """List the interest charges on money borrowed on margin, from every page.
 
         Each record's fields are reachable through ``raw``: ``MarginInterestCharge`` declares
-        none, and its reference says why.
+        none; its docstring says why.
 
         Returns:
             Every ``MarginInterestCharge``, in Robinhood's order; ``[]`` when there is none.
@@ -216,7 +216,7 @@ class AsyncMethods(AsyncCore):
         """List the payments for shares lent out through stock lending, from every page.
 
         Each record's fields are reachable through ``raw``: ``StockLoanPayment`` declares
-        none, and its reference says why.
+        none; its docstring says why.
 
         Returns:
             Every ``StockLoanPayment``, in Robinhood's order; ``[]`` when there is none.
@@ -255,7 +255,7 @@ class AsyncMethods(AsyncCore):
         """List the interest charges on money borrowed on margin, from every page.
 
         Each record's fields are reachable through ``raw``: ``MarginInterestCharge`` declares
-        none, and its reference says why.
+        none; its docstring says why.
 
         Returns:
             Every ``MarginInterestCharge``, in Robinhood's order; ``[]`` when there is none.

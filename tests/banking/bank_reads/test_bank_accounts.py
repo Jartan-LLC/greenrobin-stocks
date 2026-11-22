@@ -2,8 +2,7 @@
 
 One GET with no query, every declared field read as the captured copy holds it, every page,
 unlinked relationships listed, the brokerage account matched to the account listing, and
-nothing remembered between calls. Values are
-compared by key and never printed.
+nothing remembered between calls. Values are compared by key and never printed.
 """
 
 from datetime import UTC, datetime, timedelta
