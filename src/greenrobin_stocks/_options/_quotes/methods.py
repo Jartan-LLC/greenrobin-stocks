@@ -62,8 +62,7 @@ class SyncMethods(SyncCore):
         Each ticker's option is looked up as ``get_option_instrument_data`` does, then the
         market data of every option found is read in batches, several options per request.
         Each ticker is trimmed, upper-cased and asked once. Nothing is remembered: every
-        call asks Robinhood. Each result is a model: read a field of each, such as
-        ``[q.ask_price for q in result]``.
+        call asks Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers, each looked up
         on every chain its index record lists; a contract two of those chains list raises
