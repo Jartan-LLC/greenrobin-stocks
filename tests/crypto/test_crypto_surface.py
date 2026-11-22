@@ -48,7 +48,6 @@ EXPORTS = (
     "CryptoPosition",
     "UnknownCryptoPairError",
 )
-# The order methods and exports that crypto order placement adds to the same slot.
 ORDER_METHODS = (
     "order_buy_crypto_by_quantity",
     "order_sell_crypto_by_quantity",
@@ -61,7 +60,6 @@ ORDER_METHODS = (
     "order_crypto",
 )
 ORDER_EXPORTS = ("CryptoOrder", "NoCryptoAccountError", "UnusableCryptoDataError")
-# The order history and cancel methods in the same slot.
 HISTORY_METHODS = (
     "get_all_crypto_orders",
     "get_all_open_crypto_orders",

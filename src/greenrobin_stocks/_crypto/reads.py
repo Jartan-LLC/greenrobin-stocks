@@ -3,8 +3,10 @@
 Each read is a routine over a client's ``ClientState``, so the crypto methods, and the
 crypto order and history routines, compose them with ``yield from``: a call's requests go
 out in the order of its ``yield from`` lines, on either driver. The checks are plain
-functions, each called at the top of its routine, before the routine's first request. No
-routine catches a request's exception, logs, retries or remembers an answer.
+functions. ``checked_crypto_id`` runs in ``get_crypto_quote_from_id``, before
+``read_quote_by_id``, because order placement passes that routine the id Robinhood sent;
+the other checks run at the top of their routines, before the first request. No routine
+catches a request's exception, logs, retries or remembers an answer.
 """
 
 import re

@@ -124,7 +124,7 @@ def pair(code: str, pair_id: str) -> dict[str, Any]:
 
 
 def pairs_page(*extra: dict[str, Any]) -> dict[str, Any]:
-    """The fixture's pairs page, with ``extra`` pairs after its nine."""
+    """The fixture's pairs page, with ``extra`` pairs appended."""
     result = fixture("get_crypto_currency_pairs")
     result["results"].extend(extra)
     return result
@@ -351,7 +351,7 @@ def _branch(call: Callable[[Client], object], side: str, kind: str) -> Branch:
     return Branch(call, side, market, by_dollar, price, quantity)
 
 
-# The eight wrappers, then order_crypto's four branches on each side.
+# The wrappers, then order_crypto's branches on each side.
 BRANCHES: list[Any] = [
     pytest.param(
         _branch(on_client(lambda c: c.order_buy_crypto_by_quantity("DOGE", "10")), "buy", "market"),

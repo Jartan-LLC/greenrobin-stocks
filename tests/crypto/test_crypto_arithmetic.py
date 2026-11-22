@@ -129,7 +129,6 @@ def test_by_dollar_quantity_matches_oracle() -> None:
 
 
 def test_small_operands_round_exactly() -> None:
-    # The first precision formula raised InvalidOperation on the first of these.
     for amount, reference, step in _small_triples():
         assert Fraction(round_up(amount, step)) == math.ceil(
             Fraction(amount) / Fraction(step)

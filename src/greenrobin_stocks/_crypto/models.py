@@ -195,7 +195,8 @@ class CryptoOrder(Model):
 
     Attributes:
         id: The order's id, as text.
-        ref_id: The id the library sent with the order, as text.
+        ref_id: The client reference id Robinhood holds for the order, as text; for an
+            order this library placed, the id it sent.
         account_id: The id of the crypto account the order is in, as text.
         currency_pair_id: The id of the order's currency pair, as text: a
             ``CurrencyPair``'s ``id``.

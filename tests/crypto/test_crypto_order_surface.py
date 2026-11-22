@@ -102,7 +102,7 @@ def doc_of(cls: type, name: str) -> str:
     return " ".join((inspect.getdoc(getattr(cls, name)) or "").split())
 
 
-# The nine names on both clients, coroutines on the async one
+# The order methods on both clients, coroutines on the async one
 
 
 @pytest.mark.parametrize("name", METHODS)

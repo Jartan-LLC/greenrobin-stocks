@@ -118,9 +118,10 @@ class UnexpectedResponseError(RequestFailedError):
 
     Raised for a body that isn't JSON where JSON is expected, an empty body to a GET, a page
     without a ``results`` list, a page whose ``next`` link leads off Robinhood's HTTPS hosts
-    or back to a page already read, and a reply to an order that can't be read as an order,
-    which Robinhood may have placed; ``status`` and ``body`` hold that answer. Raised also,
-    with no status or body, for an answer whose content encoding can't be decoded.
+    or back to a page already read, and a reply to an order's or a cancel's POST that can't
+    be read as an order, which Robinhood may have acted on; ``status`` and ``body`` hold that
+    answer. Raised also, with no status or body, for an answer whose content encoding can't
+    be decoded.
     """
 
     _phrase: ClassVar[str] = "Unexpected answer"
@@ -213,10 +214,10 @@ class CancelAllError(RequestFailedError):
     Each cancel was sent, whether or not an earlier one failed, and resent only after a 401.
     The first failed cancel is the ``__cause__``, and ``method``, ``url``, ``status`` and
     ``body`` are its own. A cancel that timed out or got an answer the call can't read may
-    still have gone through: read the open orders to see what is left. The message names
-    the first failed cancel and how many failed, never an order id. A pickled or copied
-    ``CancelAllError`` keeps its message and attributes but, like any exception, not its
-    ``__cause__``.
+    still have gone through: read the open orders to see what is left. The message gives
+    how many cancels failed and the kind of the first failure, never an order id. A pickled
+    or copied ``CancelAllError`` keeps its message and attributes but, like any exception,
+    not its ``__cause__``.
 
     Attributes:
         cancelled_ids: The ids of the orders whose cancel Robinhood accepted, in the order
