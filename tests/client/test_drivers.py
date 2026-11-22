@@ -8,6 +8,7 @@ import asyncio
 import contextvars
 import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Literal, TypeVar, cast
 
 import httpx2
@@ -276,17 +277,19 @@ def test_two_sync_states_asking_one_name_exclude_each_other():
         second_acquired.set()
         handle.release()
 
-    one = threading.Thread(target=run_sync, args=(state_for("sync", ok), first()))
-    two = threading.Thread(target=run_sync, args=(state_for("sync", ok), second()))
-    one.start()
-    assert first_holds.wait(5)
-    two.start()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        one = pool.submit(run_sync, state_for("sync", ok), first())
+        assert first_holds.wait(5)
+        two = pool.submit(run_sync, state_for("sync", ok), second())
 
-    # The second waits for the first's release; without the shared lock it acquires at once.
-    assert not second_acquired.wait(0.2)
-    release_first.set()
-    one.join(5)
-    two.join(5)
+        # The second waits for the first's release; without the shared lock it acquires at
+        # once. A thread lock shows no waiter, so this wait is timed: a slow runner can let
+        # a broken lock through here, and the order below then catches it.
+        assert not second_acquired.wait(0.2)
+        release_first.set()
+        # Each result re-raises the thread's exception, or fails if the thread hasn't ended.
+        one.result(5)
+        two.result(5)
 
     assert order == ["first acquired", "first releases", "second acquired"]
 
