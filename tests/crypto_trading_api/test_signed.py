@@ -323,7 +323,7 @@ def test_a_post_answered_500_is_sent_once(client: Client, http: HttpMock, status
 
 # The non_json_ok flag is forwarded to the request path
 
-# The v1 cancel answer: 200, text/plain, a sentence.
+# A cancel path and a text answer of the form v1 gives (``_cancel_request`` in ``order_calls.py``).
 CANCEL_PATH = "/api/v1/crypto/trading/orders/synthetic-order-1/cancel/"
 SUBMITTED = "Cancel request has been submitted for order synthetic-order-1"
 
