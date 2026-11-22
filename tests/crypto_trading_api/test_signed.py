@@ -22,8 +22,8 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._crypto_trading_api.signed import (
     OFFICIAL_HOST,
+    signed_exchange,
     signed_pages,
-    signed_request,
 )
 from greenrobin_stocks._request import JSONValue, install_session_hook
 from greenrobin_stocks._request.redaction import redacted_url
@@ -61,7 +61,7 @@ def keyed(client: Client) -> Client:
 
 
 def send(client: Client, method: Method, path: str, **parts: object) -> JSONValue | None:
-    return client._run(signed_request(client._state, method, path, **parts))  # pyright: ignore[reportArgumentType]
+    return client._run(signed_exchange(client._state, method, path, **parts)).value  # pyright: ignore[reportArgumentType]
 
 
 def pages(client: Client, path: str, **parts: object) -> list[JSONValue]:

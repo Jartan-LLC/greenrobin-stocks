@@ -8,7 +8,7 @@ import pytest
 
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._crypto_trading_api.keys import build_keys
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, signed_request
+from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, signed_exchange
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import (
     FAKE_API_KEY,
@@ -75,7 +75,9 @@ def signed_send(http: HttpMock) -> httpx2.Request:
     http.post(OFFICIAL_HOST + PATH, status=201, json={"id": "synthetic"})
     client = build_keyed_client(Client, handler=http.handle)
     try:
-        client._run(signed_request(client._state, "POST", PATH, params={"a": "b c"}, json={"n": 1}))
+        client._run(
+            signed_exchange(client._state, "POST", PATH, params={"a": "b c"}, json={"n": 1})
+        )
     finally:
         cast("httpx2.Client", client._state.http).close()
     (call,) = http.calls

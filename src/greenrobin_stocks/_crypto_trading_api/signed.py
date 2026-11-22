@@ -151,16 +151,10 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
     return (yield from _keys_checked(sent))
 
 
-def signed_request(  # noqa: PLR0913 -- the request's parts, each a keyword a caller may pass
-    state: ClientState,
-    method: Method,
-    path: str,
-    *,
-    params: QueryParams | None = None,
-    json: JSONValue | None = None,
-    plain_text_ok: bool = False,
+def signed_request(
+    state: ClientState, method: Method, path: str, *, params: QueryParams | None = None
 ) -> Routine[JSONValue | None]:
-    """Send one signed request as ``signed_exchange`` does and return only its answer.
+    """Send one signed request with no body as ``signed_exchange`` does; return its answer.
 
     Raises:
         ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
@@ -171,9 +165,7 @@ def signed_request(  # noqa: PLR0913 -- the request's parts, each a keyword a ca
         RequestTimeoutError: As ``signed_exchange`` raises it.
         ConnectionFailedError: As ``signed_exchange`` raises it.
     """
-    answer = yield from signed_exchange(
-        state, method, path, params=params, json=json, plain_text_ok=plain_text_ok
-    )
+    answer = yield from signed_exchange(state, method, path, params=params)
     return answer.value
 
 
