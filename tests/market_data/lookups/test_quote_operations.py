@@ -25,9 +25,9 @@ from greenrobin_stocks._market_data import (
     latest_price_for_symbol,
     quote_for_symbol,
     quotes_for_symbols,
-    read_by_symbols,
     select_price,
 )
+from greenrobin_stocks._market_data._lookups import read_by_symbols
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from tests.conftest import HttpMock
 from tests.market_data.lookups.fixtures import (

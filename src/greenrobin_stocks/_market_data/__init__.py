@@ -24,10 +24,9 @@ class that two of them export.
 
 The shared lookup vocabulary and operations are re-imported here from ``_lookups``, and
 ``fundamentals_for_refs`` from ``_company``. Other slots import them from here rather than
-from a sub-package, and the market-data tests import them from here too; some, such as
-``read_by_symbols`` and ``assemble``, only the tests import. A sub-package imports the
-shared names from ``greenrobin_stocks._market_data._lookups`` instead, never from this
-module, since this module imports them.
+from a sub-package, and the market-data tests import them from here too. A sub-package
+imports the shared names from ``greenrobin_stocks._market_data._lookups`` instead, never
+from this module, since this module imports them.
 
 ``IncompleteResponseError`` is re-imported here and in ``_lookups``, for the code that
 imports it from this slot; ``greenrobin_stocks._request`` defines and exports it, and new
@@ -57,22 +56,13 @@ from greenrobin_stocks._market_data._lookups import (
     InstrumentRef as InstrumentRef,
 )
 from greenrobin_stocks._market_data._lookups import (
-    MismatchError as MismatchError,
-)
-from greenrobin_stocks._market_data._lookups import (
     NotFound as NotFound,
 )
 from greenrobin_stocks._market_data._lookups import (
     Symbols as Symbols,
 )
 from greenrobin_stocks._market_data._lookups import (
-    assemble as assemble,
-)
-from greenrobin_stocks._market_data._lookups import (
     check_instrument_id as check_instrument_id,
-)
-from greenrobin_stocks._market_data._lookups import (
-    check_instrument_url as check_instrument_url,
 )
 from greenrobin_stocks._market_data._lookups import (
     instrument_for_symbol as instrument_for_symbol,
@@ -100,9 +90,6 @@ from greenrobin_stocks._market_data._lookups import (
 )
 from greenrobin_stocks._market_data._lookups import (
     quotes_for_symbols as quotes_for_symbols,
-)
-from greenrobin_stocks._market_data._lookups import (
-    read_by_symbols as read_by_symbols,
 )
 from greenrobin_stocks._market_data._lookups import (
     select_price as select_price,

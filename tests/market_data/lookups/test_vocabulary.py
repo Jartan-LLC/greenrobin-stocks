@@ -13,17 +13,19 @@ from greenrobin_stocks import GreenrobinStocksError, _request
 from greenrobin_stocks._market_data import (
     IncompleteResponseError,
     InstrumentRef,
-    MismatchError,
     NotFound,
     UnknownSymbol,
     UnknownSymbolError,
-    assemble,
     check_instrument_id,
-    check_instrument_url,
     normalize_symbol,
     normalize_symbols,
 )
-from greenrobin_stocks._market_data._lookups import checks
+from greenrobin_stocks._market_data._lookups import (
+    MismatchError,
+    assemble,
+    check_instrument_url,
+    checks,
+)
 from greenrobin_stocks._request import is_robinhood_url, pagination
 from tests.market_data.lookups.fixtures import AAPL_ID, AAPL_URL, API, INSTRUMENTS
 
