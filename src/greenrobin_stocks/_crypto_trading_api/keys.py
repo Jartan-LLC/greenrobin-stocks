@@ -128,7 +128,7 @@ def build_keys(api_key: str, private_key: str) -> CryptoApiKeys:
     """
     for name, value in (("api_key", api_key), ("private_key", private_key)):
         if not isinstance(value, str):  # pyright: ignore[reportUnnecessaryIsInstance] -- callers' values are unchecked
-            label = _LABELS[name][1]
+            _, label = _LABELS[name]
             msg = f"{name} must be a str: pass the {label} as a string, not {type(value).__name__}"
             raise TypeError(msg)
     result = check_keys(api_key, private_key)
