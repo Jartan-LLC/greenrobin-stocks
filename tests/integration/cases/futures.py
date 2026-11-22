@@ -11,8 +11,8 @@ prediction-markets page when it is read), so ``EVENT_CONTRACT_IDS`` is empty: th
 case then reads ``[]`` with nothing sent, and the single case reports
 ``skipped: nothing to read`` through it.
 
-The account reads take no input. On a login without the product they report ``None`` or a
-count of 0, the answer the read-only capture showed.
+The account reads take no input, so they also run on a login without the product. There
+they check that the read answers rather than raising, and report ``None`` or a count of 0.
 """
 
 import datetime
