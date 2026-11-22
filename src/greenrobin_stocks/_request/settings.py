@@ -15,12 +15,13 @@ from greenrobin_stocks._request.hooks import NO_SESSION_HOOK, SessionHook
 
 # Seconds each wait of one request may take (connect, write, read, pool) by default.
 DEFAULT_TIMEOUT: Final = 30.0
-# The wait before each retry when the answer gives no readable ``Retry-After``.
-BACKOFF: Final = (1.0, 2.0, 4.0)
-# A GET answered 429 or 503 is sent again at most this many times, one per backoff step...
-MAX_RETRIES: Final = len(BACKOFF)
+# By default, a GET answered 429 or 503 is sent again at most this many times...
+MAX_RETRIES: Final = 3
 # ...waiting at most this many seconds in all.
 MAX_RETRY_WAIT: Final = 30.0
+# The wait before each retry when the answer gives no readable ``Retry-After``; the last
+# step is also the wait before each later retry.
+BACKOFF: Final = (1.0, 2.0, 4.0)
 
 # The backoff steps as the docs state them, such as "1, 2 and 4".
 BACKOFF_TEXT: Final = (
@@ -36,6 +37,13 @@ TIMEOUT_DOC: Final = (
     f" the default."
 )
 
+# Completes the ``max_retries`` entry of both constructors' docstrings.
+MAX_RETRIES_DOC: Final = (
+    f" A GET answered 429 or 503 is sent again at most this many times, {MAX_RETRIES} by"
+    f" default; ``0`` sends it once. It must be a whole number, 0 or more. The waits stay"
+    f" within {MAX_RETRY_WAIT:g} seconds in all, whatever the number."
+)
+
 # Added to both clients' docstrings: the rules every request follows.
 CLIENT_DOC: Final = (
     f"Every request's waits are bounded by ``timeout``, {DEFAULT_TIMEOUT:g} seconds each by\n"
@@ -45,9 +53,10 @@ CLIENT_DOC: Final = (
     f"or any other answer but a 307 or 308 redirect, which sends it on with its body to the\n"
     f"URL the redirect names; httpx2 drops ``Authorization`` when that URL is on another\n"
     f"host. A GET answered 429 or 503 waits as its ``Retry-After`` asks and is sent again,\n"
-    f"at most {MAX_RETRIES} times and {MAX_RETRY_WAIT:g} seconds of waiting in all; without a\n"
-    f"readable ``Retry-After`` it waits {BACKOFF_TEXT} seconds in turn. Any other 429 or 503\n"
-    f"raises ``RetryLaterError``. Every request carries the ``User-Agent``\n"
+    f"at most ``max_retries`` times ({MAX_RETRIES} by default; ``0`` turns retrying off) and\n"
+    f"{MAX_RETRY_WAIT:g} seconds of waiting in all; without a readable ``Retry-After`` it waits\n"
+    f"{BACKOFF_TEXT} seconds in turn, then {BACKOFF[-1]:g} seconds before each later retry. Any\n"
+    f"other 429 or 503 raises ``RetryLaterError``. Every request carries the ``User-Agent``\n"
     f"``greenrobin-stocks/<version>``."
 )
 
@@ -58,10 +67,12 @@ class RequestSettings:
 
     Attributes:
         timeout: The validated ``timeout`` in seconds, or ``OMITTED`` if left out.
+        max_retries: The most times a GET answered 429 or 503 is sent again.
         session_hook: The session hook the client's hooked requests call.
     """
 
     timeout: float
+    max_retries: int = MAX_RETRIES
     session_hook: SessionHook = NO_SESSION_HOOK
 
 
@@ -82,18 +93,38 @@ def _validated(timeout: object) -> float:
     return seconds
 
 
-def construct(state: ClientState, timeout: float) -> None:
-    """Check ``timeout`` and register a new client's request settings; called once per client.
+def _validated_retries(max_retries: object) -> int:
+    if isinstance(max_retries, bool) or not isinstance(max_retries, int):
+        msg = (
+            "max_retries must be a whole number of retries, 0 or more,"
+            f" not {type(max_retries).__name__}"
+        )
+        raise TypeError(msg)
+    if max_retries < 0:
+        msg = f"max_retries must be a whole number of retries, 0 or more, not {max_retries!r}"
+        raise ValueError(msg)
+    return max_retries
+
+
+def construct(state: ClientState, timeout: float, max_retries: int) -> None:
+    """Check the settings and register a new client's request settings; called once per client.
+
+    ``timeout`` is checked first, and nothing is registered unless both pass.
 
     Args:
         state: The new client's state.
         timeout: The constructor's ``timeout``, as given, ``OMITTED`` included.
+        max_retries: The constructor's ``max_retries``, as given.
 
     Raises:
-        TypeError: ``timeout`` is not an ``int`` or ``float`` (a ``bool`` included).
-        ValueError: ``timeout`` is zero, negative, NaN, infinite or too large for a float.
+        TypeError: ``timeout`` is not an ``int`` or ``float``, or ``max_retries`` not an
+            ``int`` (a ``bool`` included in both).
+        ValueError: ``timeout`` is zero, negative, NaN, infinite or too large for a float,
+            or ``max_retries`` is negative.
     """
-    state.register(RequestSettings(_validated(timeout)))
+    seconds = _validated(timeout)
+    retries = _validated_retries(max_retries)
+    state.register(RequestSettings(seconds, retries))
 
 
 def install_session_hook(state: ClientState, hook: SessionHook) -> None:

@@ -365,7 +365,10 @@ def test_each_slot_hook_runs_once_in_slot_order(
 
     assert [name for name, _, _ in calls] == SLOT_ORDER
     assert all(state is client._state for _, state, _ in calls)
-    assert [args for _, _, args in calls] == [(5,), *([()] * (len(SLOT_ORDER) - 1))]
+    assert [args for _, _, args in calls] == [
+        (5, _request.MAX_RETRIES),
+        *([()] * (len(SLOT_ORDER) - 1)),
+    ]
 
 
 def test_a_later_slot_hook_failing_closes_the_clients_own_httpx2_client(

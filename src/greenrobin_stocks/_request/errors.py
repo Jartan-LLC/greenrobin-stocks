@@ -5,7 +5,12 @@ from typing import ClassVar
 
 from greenrobin_stocks._core import GreenrobinStocksError
 from greenrobin_stocks._request.redaction import redacted_url
-from greenrobin_stocks._request.settings import BACKOFF_TEXT, MAX_RETRIES, MAX_RETRY_WAIT
+from greenrobin_stocks._request.settings import (
+    BACKOFF,
+    BACKOFF_TEXT,
+    MAX_RETRIES,
+    MAX_RETRY_WAIT,
+)
 
 
 class RequestFailedError(GreenrobinStocksError):
@@ -192,10 +197,11 @@ class RetryLaterError(RequestRefusedError):
     """Robinhood answered 429 or 503 (too many requests, or unavailable) and asks to wait.
 
     A GET answered so waits as its ``Retry-After`` asks and is sent again, at most
-    {max_retries} times and {max_wait} seconds of waiting in all; without a readable
-    ``Retry-After`` it waits {backoff} seconds in turn. This is raised when that isn't
-    enough: the retries or the total wait are used up, or ``Retry-After`` asks for longer
-    than the wait left. A POST, PATCH or DELETE answered 429 or 503 raises it at once,
+    ``max_retries`` times ({max_retries} by default; ``0`` turns retrying off) and
+    {max_wait} seconds of waiting in all; without a readable ``Retry-After`` it waits
+    {backoff} seconds in turn, then {last_step} seconds before each later retry. This is
+    raised when that isn't enough: the client's retries or the total wait are used up, or
+    ``Retry-After`` asks for longer than the wait left. A POST, PATCH or DELETE answered 429 or 503 raises it at once,
     unsent again. ``status`` and ``body`` hold the last answer; the message ends with the wait.
 
     A session renewal held off after such an answer, as the authentication guide describes,
@@ -245,6 +251,7 @@ RetryLaterError.__doc__ = (RetryLaterError.__doc__ or "").format(
     max_retries=MAX_RETRIES,
     max_wait=f"{MAX_RETRY_WAIT:g}",
     backoff=BACKOFF_TEXT,
+    last_step=f"{BACKOFF[-1]:g}",
 )
 
 

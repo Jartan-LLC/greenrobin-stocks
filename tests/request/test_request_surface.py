@@ -140,14 +140,14 @@ def test_no_client_or_mixin_carries_a_hook_name(cls: type[object]):
 
 
 @pytest.mark.parametrize("cls", [Client, AsyncClient])
-def test_the_constructors_add_no_request_parameter(cls: type[object]):
+def test_the_constructors_add_max_retries_as_their_only_retry_parameter(cls: type[object]):
     request_parameters = [
         name
         for name in inspect.signature(cls).parameters
         if "hook" in name or "retr" in name or "agent" in name
     ]
 
-    assert request_parameters == []
+    assert request_parameters == ["max_retries"]
     assert "timeout" in inspect.signature(cls).parameters
 
 
