@@ -209,8 +209,9 @@ class CryptoOrder(Model):
         cumulative_quantity: The quantity filled so far, an exact ``Decimal``.
         created_at: When the order was placed, a timezone-aware timestamp.
         updated_at: When the order last changed, a timezone-aware timestamp.
-        cancel_url: The URL Robinhood gives for cancelling the order, as text, set while
-            the order can still be cancelled; never used to build a request.
+        cancel_url: The URL Robinhood gives for cancelling the order, as text. The library
+            takes an order with a ``cancel_url`` as open, whatever its ``state``; the URL is
+            never used to build a request.
         average_price: The average price the order filled at, an exact ``Decimal``.
         fees: The fees the order cost, an exact ``Decimal``.
         last_transaction_at: When the order last filled, a timezone-aware timestamp.
