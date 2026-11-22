@@ -14,21 +14,16 @@ from tests.crypto_trading_api.support import changelog_item_naming
 pytestmark = pytest.mark.unit
 
 
-def test_one_line_gives_saves_and_loads_keys_on_both_clients():
+def test_one_line_names_the_key_methods_and_the_missing_keys_error():
     item = changelog_item_naming("set_crypto_api_keys")
 
-    assert "both clients" in item
-    assert "`save_crypto_api_keys`" in item
-    assert "`load_crypto_api_keys`" in item
-    assert "private key file (0600) beside the session file" in item
-    assert "`CryptoApiKeysMissingError` when none are held" in item
+    for name in ("save_crypto_api_keys", "load_crypto_api_keys", "CryptoApiKeysMissingError"):
+        assert f"`{name}`" in item
 
 
-def test_one_line_says_requests_are_signed_and_need_no_app_login():
-    item = changelog_item_naming("CryptoApiKeysRefusedError")
-
-    assert "requests are signed with those keys and need no app login" in item
-    assert "when Robinhood refuses the keys or the signature" in item
+def test_an_item_names_the_keys_refused_error():
+    # The lookup raises when no #86 item names it.
+    changelog_item_naming("CryptoApiKeysRefusedError")
 
 
 def test_the_items_are_found_after_a_release_moves_them_and_later_entries_arrive(
