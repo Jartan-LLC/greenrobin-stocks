@@ -122,6 +122,7 @@ class SyncMethods(SyncCore):
                 can't be read, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnknownCryptoPairError: No pair has the id.
+            TypeError: ``crypto_id`` isn't a ``str``; nothing is sent.
         """
         return self._run(read_pair_by_id(self._state, crypto_id))
 
@@ -1182,6 +1183,7 @@ class AsyncMethods(AsyncCore):
                 can't be read, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             UnknownCryptoPairError: No pair has the id.
+            TypeError: ``crypto_id`` isn't a ``str``; nothing is sent.
         """
         return await self._run(read_pair_by_id(self._state, crypto_id))
 

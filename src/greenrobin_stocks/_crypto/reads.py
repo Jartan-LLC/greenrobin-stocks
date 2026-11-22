@@ -155,12 +155,16 @@ def read_pair_id(state: ClientState, symbol: object) -> Routine[str]:
     return pair.id
 
 
-def read_pair_by_id(state: ClientState, crypto_id: str) -> Routine[CurrencyPair]:
+def read_pair_by_id(state: ClientState, crypto_id: object) -> Routine[CurrencyPair]:
     """Read the first pair whose id is ``crypto_id``, from the pairs list.
 
     Raises:
+        TypeError: ``crypto_id`` isn't a ``str``; nothing is sent.
         UnknownCryptoPairError: No pair has that id.
     """
+    if not isinstance(crypto_id, str):
+        msg = f"crypto_id must be a str, not {type(crypto_id).__name__}"
+        raise TypeError(msg)
     pairs = yield from read_pairs(state)
     for pair in pairs:
         if pair.id == crypto_id:

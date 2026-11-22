@@ -307,6 +307,19 @@ def test_an_id_finds_its_pair(client: Client, http: HttpMock):
     assert sent_requests(http) == [("GET", PAIRS_URL)]
 
 
+@pytest.mark.parametrize(("crypto_id", "kind"), [(None, "NoneType"), (7, "int"), (b"a", "bytes")])
+def test_a_non_str_pair_id_is_refused_before_any_request(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, crypto_id: Any, kind: str
+):
+    watch_logs(caplog)
+
+    with pytest.raises(TypeError, match=rf"^crypto_id must be a str, not {kind}$"):
+        client.get_crypto_info_by_id(crypto_id)
+
+    assert http.calls == []
+    assert_nothing_logged(caplog)
+
+
 # An unknown id raises naming it; a 404 is the request path's
 
 
