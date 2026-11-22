@@ -6,7 +6,7 @@ Pure functions: no effect, no state.
 import email.utils
 from datetime import UTC
 
-from greenrobin_stocks._request.settings import BACKOFF, MAX_RETRIES, MAX_RETRY_WAIT
+from greenrobin_stocks._request.settings import BACKOFF, MAX_RETRY_WAIT
 
 
 def retry_after_seconds(value: str | None, *, now: float) -> float | None:
@@ -47,7 +47,7 @@ def retry_wait(
     retries: int,
     waited: float,
     asked: float | None,
-    max_retries: int = MAX_RETRIES,
+    max_retries: int,
 ) -> float | None:
     """Return how long to wait before sending a request answered 429 or 503 again.
 

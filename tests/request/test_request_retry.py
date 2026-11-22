@@ -280,20 +280,30 @@ def test_anything_else_is_unreadable(value: str):
 def test_the_budget_edge_retries_a_wait_equal_to_the_time_left_and_refuses_a_longer_one():
     left = MAX_RETRY_WAIT - 26.0
 
-    assert retry_wait(method="GET", retries=1, waited=26.0, asked=left) == left
-    assert retry_wait(method="GET", retries=1, waited=26.0, asked=left + 0.5) is None
+    def wait(asked: float) -> float | None:
+        return retry_wait(
+            method="GET", retries=1, waited=26.0, asked=asked, max_retries=MAX_RETRIES
+        )
+
+    assert wait(left) == left
+    assert wait(left + 0.5) is None
 
 
 def test_the_policy_uses_the_backoff_step_of_each_retry_and_stops_after_the_last():
-    assert [
-        retry_wait(method="GET", retries=n, waited=0.0, asked=None) for n in range(MAX_RETRIES)
-    ] == list(BACKOFF)
-    assert retry_wait(method="GET", retries=MAX_RETRIES, waited=0.0, asked=0.0) is None
+    def wait(retries: int, asked: float | None) -> float | None:
+        return retry_wait(
+            method="GET", retries=retries, waited=0.0, asked=asked, max_retries=MAX_RETRIES
+        )
+
+    assert [wait(n, None) for n in range(MAX_RETRIES)] == list(BACKOFF)
+    assert wait(MAX_RETRIES, 0.0) is None
 
 
 @pytest.mark.parametrize("method", ["POST", "PATCH", "DELETE"])
 def test_the_policy_never_retries_another_method(method: str):
-    assert retry_wait(method=method, retries=0, waited=0.0, asked=0.0) is None
+    assert (
+        retry_wait(method=method, retries=0, waited=0.0, asked=0.0, max_retries=MAX_RETRIES) is None
+    )
 
 
 # An AsyncClient's retry wait lets other tasks run

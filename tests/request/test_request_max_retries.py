@@ -290,16 +290,6 @@ def test_retry_wait_repeats_the_last_step_up_to_max_retries():
     assert step(6) is None
 
 
-def test_retry_wait_left_out_max_retries_is_max_retries():
-    for retries in range(MAX_RETRIES + 2):
-        omitted = retry_wait(method="GET", retries=retries, waited=0.0, asked=None)
-        given = retry_wait(
-            method="GET", retries=retries, waited=0.0, asked=None, max_retries=MAX_RETRIES
-        )
-        assert omitted == given
-    assert retry_wait(method="GET", retries=MAX_RETRIES, waited=0.0, asked=None) is None
-
-
 # The docs state the setting from the constants
 
 
