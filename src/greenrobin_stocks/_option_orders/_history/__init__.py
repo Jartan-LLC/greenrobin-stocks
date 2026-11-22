@@ -7,9 +7,9 @@ option-order sub-package shares: ``OPTION_ORDERS_URL``, ``check_order_id``,
 ``read_option_order``. ``check_order_id`` is the accounts slot's order-id check, re-imported,
 so the stock and option orders refuse an order id by one rule.
 
-``_placement`` and ``_spreads`` import the vocabulary from here; every other slot imports
-it from ``greenrobin_stocks._option_orders``, which re-imports it. Only the classes in
-``__all__`` are exported from the package.
+``_placement`` and ``_spreads`` import the vocabulary from here; another slot that needs
+it imports it from ``greenrobin_stocks._option_orders``, which re-imports it. Only the
+classes in ``__all__`` are exported from the package.
 """
 
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401

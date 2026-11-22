@@ -24,8 +24,8 @@ beside the core base, and a class two of them export, fail naming it.
 
 Nothing is remembered: the construction hook is empty and the slot has no state.
 
-Other slots import the option-order vocabulary from here, where it is re-imported from
-``_history``. The sub-packages import it from ``greenrobin_stocks._option_orders._history``
+The option-order vocabulary is re-imported here from ``_history``, for other slots to
+import. The sub-packages import it from ``greenrobin_stocks._option_orders._history``
 instead, since this module imports them.
 """
 

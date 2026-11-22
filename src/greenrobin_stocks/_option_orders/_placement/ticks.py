@@ -5,7 +5,7 @@ tick the option takes. An option's ``min_ticks`` gives ``below_tick`` for a pric
 ``cutoff_price`` and ``above_tick`` for one at or above it. Without a cutoff, a tick applies
 only when the two are equal, since the band is then unknown; a tick absent, zero or
 negative counts as absent. Where no tick applies, the price needs only whole cents, which
-stage 1 checks before any request.
+``checks.check_price`` checks before any request.
 
 Every comparison and remainder runs in a decimal context of its own, sized from its
 operands so the remainder is exact and trapping ``Inexact``: the caller's precision,
