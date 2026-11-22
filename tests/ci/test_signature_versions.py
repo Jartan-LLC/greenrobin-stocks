@@ -1,9 +1,9 @@
 """The signature check's copy of the version reader reads every version as `ci/versions.py` does.
 
-`release.yml` marks a release "Latest" through `ci/versions.py`, and the signature check takes
-the highest final release as its baseline through its own copy, which lives under `tests/`
-because the sdist leaves `ci/` out. This file is left out of the sdist too, so it can import
-both.
+`release.yml` publishes a tag as a pre-release or a release as `ci/versions.py` reads it
+(through `release_notes.py --prerelease`), and the signature check takes the highest final
+release as its baseline through its own copy, which lives under `tests/` because the sdist
+leaves `ci/` out. This file is left out of the sdist too, so it can import both.
 """
 
 import pytest
