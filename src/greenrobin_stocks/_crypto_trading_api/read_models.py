@@ -1,9 +1,10 @@
 """The official Crypto Trading API's read models: the v1 answers, field for field.
 
-Each model keeps the field names Robinhood's v1 answer uses. Numbers read as exact
-``Decimal``; a status or a side reads as the text Robinhood sent, since the API may add
-values. Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends
-``""``, and ``.raw`` holds the answer as received.
+Each model keeps the field names Robinhood's v1 answer uses. Numbers read as ``Decimal``:
+exactly when Robinhood sends a string, and through a float when it sends a JSON number, so
+rounded past about 15 significant digits. A status or a side reads as the text Robinhood
+sent, since the API may add values. Every field is ``None`` when Robinhood leaves it out,
+sends ``null`` or sends ``""``, and ``.raw`` holds the answer as received.
 """
 
 from datetime import datetime
@@ -21,11 +22,14 @@ from greenrobin_stocks._models.base import (
 class CryptoApiAccount(Model):
     """The crypto trading account the API keys belong to, as the official API reads it.
 
+    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
+    read through a float, so a value with more than about 15 significant digits is rounded.
+
     Attributes:
         account_number: The crypto account's number, as text.
         status: The account's status, as text, such as ``"active"``, ``"deactivated"`` or
             ``"sell_only"``.
-        buying_power: The buying power, an exact ``Decimal`` in ``buying_power_currency``.
+        buying_power: The buying power, a ``Decimal`` in ``buying_power_currency``.
         buying_power_currency: The currency of the buying power, as text, such as
             ``"USD"``.
         is_subject_to_tax_withholding: Whether sales are subject to tax withholding, a
@@ -44,16 +48,17 @@ class CryptoApiAccount(Model):
 class CryptoApiTradingPair(Model):
     """One trading pair the official API trades, such as ``"BTC-USD"``, with its increments.
 
+    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
+    read through a float, so a value with more than about 15 significant digits is rounded.
+
     Attributes:
         symbol: The pair's symbol, as text, such as ``"BTC-USD"``.
         asset_code: The code of the asset traded, as text, such as ``"BTC"``.
         quote_code: The code of the currency it is priced in, as text, such as ``"USD"``.
-        quote_increment: The step an order's price must be a multiple of, an exact
-            ``Decimal``.
-        asset_increment: The step an order's quantity must be a multiple of, an exact
-            ``Decimal``.
-        min_order_size: The smallest quantity per order, an exact ``Decimal``.
-        max_order_size: The largest quantity per order, an exact ``Decimal``.
+        quote_increment: The step an order's price must be a multiple of, a ``Decimal``.
+        asset_increment: The step an order's quantity must be a multiple of, a ``Decimal``.
+        min_order_size: The smallest quantity per order, a ``Decimal``.
+        max_order_size: The largest quantity per order, a ``Decimal``.
         status: Whether the pair can be traded, as text, such as ``"tradable"``,
             ``"untradable"`` or ``"sellonly"``.
     """
@@ -71,12 +76,14 @@ class CryptoApiTradingPair(Model):
 class CryptoApiHolding(Model):
     """One crypto asset the account holds, as the official API reads it.
 
+    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
+    read through a float, so a value with more than about 15 significant digits is rounded.
+
     Attributes:
         account_number: The crypto account's number, as text.
         asset_code: The code of the asset held, as text, such as ``"BTC"``.
-        total_quantity: The quantity held, an exact ``Decimal``.
-        quantity_available_for_trading: The quantity that can be sold now, an exact
-            ``Decimal``.
+        total_quantity: The quantity held, a ``Decimal``.
+        quantity_available_for_trading: The quantity that can be sold now, a ``Decimal``.
     """
 
     account_number: str | None = text_field()
@@ -88,15 +95,17 @@ class CryptoApiHolding(Model):
 class CryptoApiBidAsk(Model):
     """The best bid and ask of one pair, with Robinhood's spreads, as the official API reads it.
 
+    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
+    read through a float, so a value with more than about 15 significant digits is rounded.
+
     Attributes:
         symbol: The pair's symbol, as text, such as ``"BTC-USD"``.
-        price: The mid price, an exact ``Decimal``.
-        bid_inclusive_of_sell_spread: The bid price, the sell spread included, an exact
+        price: The mid price, a ``Decimal``.
+        bid_inclusive_of_sell_spread: The bid price, the sell spread included, a
             ``Decimal``.
-        sell_spread: The sell spread, an exact ``Decimal``.
-        ask_inclusive_of_buy_spread: The ask price, the buy spread included, an exact
-            ``Decimal``.
-        buy_spread: The buy spread, an exact ``Decimal``.
+        sell_spread: The sell spread, a ``Decimal``.
+        ask_inclusive_of_buy_spread: The ask price, the buy spread included, a ``Decimal``.
+        buy_spread: The buy spread, a ``Decimal``.
         timestamp: When the prices were taken, a timezone-aware timestamp.
     """
 
@@ -112,17 +121,19 @@ class CryptoApiBidAsk(Model):
 class CryptoApiEstimatedPrice(Model):
     """The estimated price of a quantity of one pair on one side, as the official API reads it.
 
+    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
+    read through a float, so a value with more than about 15 significant digits is rounded.
+
     Attributes:
         symbol: The pair's symbol, as text, such as ``"BTC-USD"``.
         side: The side of the book, as text: ``"bid"`` or ``"ask"``.
-        price: The estimated price, an exact ``Decimal``.
-        quantity: The quantity the price is for, an exact ``Decimal``.
-        bid_inclusive_of_sell_spread: The bid price, the sell spread included, an exact
+        price: The estimated price, a ``Decimal``.
+        quantity: The quantity the price is for, a ``Decimal``.
+        bid_inclusive_of_sell_spread: The bid price, the sell spread included, a
             ``Decimal``.
-        sell_spread: The sell spread, an exact ``Decimal``.
-        ask_inclusive_of_buy_spread: The ask price, the buy spread included, an exact
-            ``Decimal``.
-        buy_spread: The buy spread, an exact ``Decimal``.
+        sell_spread: The sell spread, a ``Decimal``.
+        ask_inclusive_of_buy_spread: The ask price, the buy spread included, a ``Decimal``.
+        buy_spread: The buy spread, a ``Decimal``.
         timestamp: When the price was estimated, a timezone-aware timestamp.
     """
 

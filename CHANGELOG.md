@@ -172,8 +172,11 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - Official Crypto Trading API reads of the crypto account, trading pairs and holdings on
   both clients (#86): `get_crypto_api_account`, `get_crypto_api_trading_pairs`,
   `get_crypto_api_trading_pairs_by_symbols` and `get_crypto_api_holdings`, returning
-  `CryptoApiAccount`, `CryptoApiTradingPair` and `CryptoApiHolding`, with exact `Decimal`
-  increments, sizes and quantities; every page is read, or the call raises.
+  `CryptoApiAccount`, `CryptoApiTradingPair` and `CryptoApiHolding`, with `Decimal`
+  increments, sizes and quantities; every page is read, or the call raises. In these and the
+  other official-API models, a number Robinhood sends as a string reads exactly, and one it
+  sends as a JSON number is read through a float, so a value with more than about 15
+  significant digits is rounded.
 - Official Crypto Trading API best bid and ask and estimated prices on both clients (#86):
   `get_crypto_api_best_bid_ask` and `get_crypto_api_estimated_price`, returning
   `CryptoApiBidAsk` and `CryptoApiEstimatedPrice`; the quantity is sent exactly as given,
@@ -181,11 +184,11 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - Official Crypto Trading API crypto orders on both clients (#86): `order_crypto_api_market`,
   `order_crypto_api_limit`, `order_crypto_api_stop_loss` and `order_crypto_api_stop_limit`,
   returning `CryptoApiOrder`, by quantity or dollar amount; every quantity, amount and price
-  is sent as given or refused before anything is sent (`CryptoApiPairUnusableError` when the
-  pair's increments can't be used), the order is sent once, and a failure after sending
-  raises a `CryptoApiOrderSentError` naming the client order id. The keyword-only
-  `client_order_id` sends an id of your own, so you know it whatever interrupts the call;
-  without it a fresh UUID4 is sent.
+  is sent as given or refused before the order is sent (the pair is read first, for its
+  increments; `CryptoApiPairUnusableError` when they can't be used), the order is sent once,
+  and a failure after sending raises a `CryptoApiOrderSentError` naming the client order id.
+  The keyword-only `client_order_id` sends an id of your own, so you know it whatever
+  interrupts the call; without it a fresh UUID4 is sent.
 - Official Crypto Trading API order list with filters, open orders, one order and cancels (one
   or all) on both clients (#86): `get_all_crypto_api_orders`, `get_all_open_crypto_api_orders`,
   `get_crypto_api_order_info`, `cancel_crypto_api_order` and `cancel_all_crypto_api_orders`.

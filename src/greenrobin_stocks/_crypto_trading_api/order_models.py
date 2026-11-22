@@ -1,9 +1,11 @@
 """The official Crypto Trading API's order models: the v1 order, field for field.
 
-Each model keeps the field names Robinhood's v1 order uses. Numbers read as exact
-``Decimal``; a side, a type or a state reads as the text Robinhood sent, since an order in
-a state this library doesn't know still counts as open. Every field is ``None`` when Robinhood
-leaves it out, sends ``null`` or sends ``""``, and ``.raw`` holds the answer as received.
+Each model keeps the field names Robinhood's v1 order uses. Numbers read as ``Decimal``:
+exactly when Robinhood sends a string, and through a float when it sends a JSON number, so
+rounded past about 15 significant digits. A side, a type or a state reads as the text
+Robinhood sent, since an order in a state this library doesn't know still counts as open.
+Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``, and
+``.raw`` holds the answer as received.
 """
 
 from datetime import datetime
@@ -22,9 +24,12 @@ from greenrobin_stocks._models.base import (
 class CryptoApiOrderExecution(Model):
     """One fill of an official-API crypto order.
 
+    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
+    read through a float, so a value with more than about 15 significant digits is rounded.
+
     Attributes:
-        effective_price: The price the fill traded at, an exact ``Decimal``.
-        quantity: The quantity filled, an exact ``Decimal``.
+        effective_price: The price the fill traded at, a ``Decimal``.
+        quantity: The quantity filled, a ``Decimal``.
         timestamp: When it filled, a timezone-aware timestamp.
     """
 
@@ -39,12 +44,14 @@ class CryptoApiOrderConfig(Model):
     The order holds one configuration, under its kind's name; each kind gives only the
     fields it takes.
 
+    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
+    read through a float, so a value with more than about 15 significant digits is rounded.
+
     Attributes:
-        asset_quantity: The quantity of the asset, an exact ``Decimal``.
-        quote_amount: The amount in the quote currency, such as dollars, an exact
-            ``Decimal``.
-        limit_price: The limit price, an exact ``Decimal``.
-        stop_price: The stop price, an exact ``Decimal``.
+        asset_quantity: The quantity of the asset, a ``Decimal``.
+        quote_amount: The amount in the quote currency, such as dollars, a ``Decimal``.
+        limit_price: The limit price, a ``Decimal``.
+        stop_price: The stop price, a ``Decimal``.
         time_in_force: How long the order stays open, as text, such as ``"gtc"``.
     """
 
@@ -58,6 +65,9 @@ class CryptoApiOrderConfig(Model):
 class CryptoApiOrder(Model):
     """One crypto order placed through the official Crypto Trading API.
 
+    A number Robinhood sends as a string reads exactly; one it sends as a JSON number is
+    read through a float, so a value with more than about 15 significant digits is rounded.
+
     Attributes:
         id: The order's id, as text.
         account_number: The crypto account's number, as text.
@@ -66,11 +76,11 @@ class CryptoApiOrder(Model):
         side: ``"buy"`` or ``"sell"``, as text.
         type: The order's kind, as text, such as ``"limit"``.
         state: The order's state, as text, such as ``"open"`` or ``"filled"``.
-        average_price: The average fill price, an exact ``Decimal``.
-        filled_asset_quantity: The quantity filled so far, an exact ``Decimal``.
-        tax_withheld_amount: The tax withheld from a sale, an exact ``Decimal``.
+        average_price: The average fill price, a ``Decimal``.
+        filled_asset_quantity: The quantity filled so far, a ``Decimal``.
+        tax_withheld_amount: The tax withheld from a sale, a ``Decimal``.
         estimated_tax_withholding_amount_remaining: The tax still to withhold from a sale,
-            an exact ``Decimal``.
+            a ``Decimal``.
         created_at: When the order was placed, a timezone-aware timestamp.
         updated_at: When the order last changed, a timezone-aware timestamp.
         executions: The order's fills, each a ``CryptoApiOrderExecution``.

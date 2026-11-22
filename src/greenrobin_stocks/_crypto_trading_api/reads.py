@@ -234,7 +234,9 @@ class SyncMethods(SyncCore):
         user without a crypto account gets Robinhood's refusal, raised.
 
         Returns:
-            The account, with its buying power as an exact ``Decimal``.
+            The account, with its buying power as a ``Decimal``: exact when Robinhood sends
+            it as a string, rounded past about 15 significant digits when it sends a JSON
+            number, which is read through a float.
 
         Raises:
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
@@ -303,7 +305,9 @@ class SyncMethods(SyncCore):
         Every page is read; the call returns every holding, or raises.
 
         Returns:
-            The holdings, quantities as exact ``Decimal``; ``[]`` when there are none.
+            The holdings, quantities as ``Decimal``; ``[]`` when there are none. A quantity
+            Robinhood sends as a string is exact; one it sends as a JSON number is read
+            through a float, so one with more than about 15 significant digits is rounded.
 
         Raises:
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
