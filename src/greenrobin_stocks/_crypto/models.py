@@ -23,7 +23,8 @@ class CryptoAccount(Model):
     Attributes:
         id: The crypto account's id, as text.
         user_id: The id of the user the account belongs to, as text.
-        status: The account's status, as text, such as ``"active"``.
+        status: The account's status, as text, such as ``"active"``; no recorded Robinhood
+            reply confirms that value.
         status_reason_code: Why the account has its status, as text.
         apex_account_number: The account's number at the clearing firm, as text.
         rhs_account_number: The account's Robinhood Securities number, as text.

@@ -77,7 +77,7 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
 ) -> CheckedOrder:
     """Check an order's arguments, before any request, in the order the refusals name.
 
-    The numeric rule on the amount, then on the limit price when one is given or required;
+    ``check_number`` on the amount, then on the limit price when one is given or required;
     each number greater than zero; ``side``; ``amount_in``; ``symbol``; ``time_in_force``.
 
     Args:
@@ -94,7 +94,7 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
         The checked order.
 
     Raises:
-        TypeError: A number the numeric rule refuses by type, ``None`` for a required limit
+        TypeError: A number ``check_number`` refuses by type, ``None`` for a required limit
             price included; a ``symbol`` or ``time_in_force`` that isn't a ``str``.
         ValueError: A malformed or non-finite number, a number zero or below, a ``side``
             or ``amount_in`` outside its values, or an empty ``symbol``.

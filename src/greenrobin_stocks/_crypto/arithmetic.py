@@ -174,6 +174,9 @@ def _check_positive(name: str, operand: Decimal) -> None:
 def _precision(*operands: Decimal) -> int:
     # Every operand is a multiple of 10**-places below 10**top, so every quotient,
     # remainder and product these functions form has at most 2 * digits + 1 digits.
+    # This returns 2 * digits + 4, a margin over that bound: a slip in that count still
+    # gives the exact result rather than raising Inexact, and extra digits change no exact
+    # result.
     # Ceiling: the precision grows with the spread of the operands' exponents, so an
     # absurd exponent costs memory in proportion; a digit cap waits for a report of it.
     top = max(0, *(operand.adjusted() for operand in operands)) + 1

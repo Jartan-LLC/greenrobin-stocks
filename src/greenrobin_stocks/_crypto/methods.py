@@ -322,9 +322,9 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
-                nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
+                position, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A quantity off the pair's increment raises it after the
                 account and pairs reads; no quote or order is sent.
@@ -393,9 +393,9 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
-                nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
+                position, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is empty;
                 nothing is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
@@ -467,9 +467,10 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
+                ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
+                or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A price or quantity off the pair's increment raises it
                 after the account and pairs reads; no quote or order is sent.
@@ -545,9 +546,10 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
+                ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
+                or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A limit price off the pair's increment raises it
                 after the account and pairs reads; no quote or order is sent.
@@ -615,9 +617,9 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
-                nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
+                position, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A quantity off the pair's increment raises it after the
                 account and pairs reads; no quote or order is sent.
@@ -688,9 +690,9 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
-                nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
+                position, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is empty;
                 nothing is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
@@ -762,9 +764,10 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
+                ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
+                or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A price or quantity off the pair's increment raises it
                 after the account and pairs reads; no quote or order is sent.
@@ -842,9 +845,10 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
+                ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
+                or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A limit price off the pair's increment raises it
                 after the account and pairs reads; no quote or order is sent.
@@ -935,9 +939,9 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
-                nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
+                position, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
                 or ``side`` or ``amount_in`` is outside its values; nothing is sent. A price or
                 quantity off the pair's increment raises it after the account and pairs reads; no
@@ -989,7 +993,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def get_all_open_crypto_orders(self) -> list[CryptoOrder]:
-        """Read the crypto orders that can still be cancelled.
+        """Read the open crypto orders.
 
         An order is open when its ``cancel_url`` is set, whatever its ``state``. It reads the
         whole order history, from every page, and keeps the open orders.
@@ -1387,9 +1391,9 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
-                nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
+                position, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A quantity off the pair's increment raises it after the
                 account and pairs reads; no quote or order is sent.
@@ -1458,9 +1462,9 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
-                nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
+                position, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is empty;
                 nothing is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
@@ -1532,9 +1536,10 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
+                ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
+                or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A price or quantity off the pair's increment raises it
                 after the account and pairs reads; no quote or order is sent.
@@ -1610,9 +1615,10 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
+                ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
+                or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A limit price off the pair's increment raises it
                 after the account and pairs reads; no quote or order is sent.
@@ -1680,9 +1686,9 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
-                nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
+                position, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A quantity off the pair's increment raises it after the
                 account and pairs reads; no quote or order is sent.
@@ -1753,9 +1759,9 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
-                nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
+                position, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is empty;
                 nothing is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
@@ -1827,9 +1833,10 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
+                ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
+                or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A price or quantity off the pair's increment raises it
                 after the account and pairs reads; no quote or order is sent.
@@ -1907,9 +1914,10 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
-                or an option is passed by position; nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, a required limit price is
+                ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
+                or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
+                nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A limit price off the pair's increment raises it
                 after the account and pairs reads; no quote or order is sent.
@@ -2000,9 +2008,9 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
-                ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
-                nothing is sent.
+            TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
+                position, or a number is a ``bool``, a ``float`` or any type other than
+                ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
                 or ``side`` or ``amount_in`` is outside its values; nothing is sent. A price or
                 quantity off the pair's increment raises it after the account and pairs reads; no
@@ -2054,7 +2062,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def get_all_open_crypto_orders(self) -> list[CryptoOrder]:
-        """Read the crypto orders that can still be cancelled.
+        """Read the open crypto orders.
 
         An order is open when its ``cancel_url`` is set, whatever its ``state``. It reads the
         whole order history, from every page, and keeps the open orders.
