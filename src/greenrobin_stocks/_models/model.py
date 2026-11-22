@@ -52,7 +52,9 @@ class _NestedKind:
     many: bool
 
 
-# Each model class's declared fields and their kinds, in declaration order.
+# Each model class's declared fields and their kinds, in declaration order. A plain dict
+# keeps a class created at run time alive; area models are defined at module level, and a
+# WeakKeyDictionary would slow the lookup in every build.
 _KINDS: dict[type["Model"], tuple[tuple[str, FieldKind | _NestedKind], ...]] = {}
 
 
