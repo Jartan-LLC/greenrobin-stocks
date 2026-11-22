@@ -86,21 +86,22 @@ class SyncMethods(SyncCore):
         so such an order can still be open.
 
         With no ``account_number``, the open orders of every account are cancelled; with one, only
-        that account's. Every open order's id is checked before the first cancel, and an order the
-        history lists more than once is cancelled and returned once. Each order is cancelled by its
-        id, with the POST ``cancel_stock_order`` sends, in the order read, resent only after a
-        401, never after a timeout, and its reply is read as ``cancel_stock_order`` reads it. A
-        failed cancel doesn't stop the rest: every open order read is tried, then ``CancelAllError``
-        names the ids cancelled and the ids that failed, such as an order that filled between the
-        read and its cancel. A cancel answered 429 or 503 fails as ``RetryLaterError`` too, and the
-        run goes on to the next. So does a cancel whose success reply can't be read as an order, or
-        is a non-empty object with no order id, as ``UnexpectedResponseError``: Robinhood may have
-        accepted it. Only a ``RequestFailedError`` counts as a failed cancel: any other exception,
-        such as a failed session renewal before a cancel, stops the run at once and sends none of
-        the rest. A note on it says the cancel it stopped may have been accepted and counts the
-        orders cancelled, failed and not attempted, naming no id; a ``KeyboardInterrupt`` or a
-        task cancellation carries no such note. The orders cancelled stay cancelled; re-read the
-        open orders to see what is left.
+        that account's. Every open order's id is checked before the first cancel, and so, given an
+        ``account_number``, is the account each open order names: an order in another account, or
+        naming none, cancels nothing. An order the history lists more than once is cancelled and
+        returned once. Each order is cancelled by its id, with the POST ``cancel_stock_order``
+        sends, in the order read, resent only after a 401, never after a timeout, and its reply is
+        read as ``cancel_stock_order`` reads it. A failed cancel doesn't stop the rest: every open
+        order read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
+        failed, such as an order that filled between the read and its cancel. A cancel answered 429
+        or 503 fails as ``RetryLaterError`` too, and the run goes on to the next. So does a cancel
+        whose success reply can't be read as an order, or is a non-empty object with no order id, as
+        ``UnexpectedResponseError``: Robinhood may have accepted it. Only a ``RequestFailedError``
+        counts as a failed cancel: any other exception, such as a failed session renewal before a
+        cancel, stops the run at once and sends none of the rest. A note on it says the cancel it
+        stopped may have been accepted and counts the orders cancelled, failed and not attempted,
+        naming no id; a ``KeyboardInterrupt`` or a task cancellation carries no such note. The
+        orders cancelled stay cancelled; re-read the open orders to see what is left.
 
         Args:
             account_number: Only this account's open orders.
@@ -114,6 +115,9 @@ class SyncMethods(SyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             IncompleteResponseError: An open order has no ``id``; no cancel is sent.
+            UnexpectedResponseError: Given an ``account_number``, an open order's ``account``
+                URL isn't that account's: Robinhood didn't keep to the account asked for. No
+                cancel is sent; ``body`` holds the order, and the message names no account.
             CancelAllError: At least one cancel failed, after every cancel was sent; the
                 first failure is its ``__cause__``.
             RequestFailedError: A page's request failed; no cancel is sent. Its kind, such
@@ -201,21 +205,22 @@ class AsyncMethods(AsyncCore):
         so such an order can still be open.
 
         With no ``account_number``, the open orders of every account are cancelled; with one, only
-        that account's. Every open order's id is checked before the first cancel, and an order the
-        history lists more than once is cancelled and returned once. Each order is cancelled by its
-        id, with the POST ``cancel_stock_order`` sends, in the order read, resent only after a
-        401, never after a timeout, and its reply is read as ``cancel_stock_order`` reads it. A
-        failed cancel doesn't stop the rest: every open order read is tried, then ``CancelAllError``
-        names the ids cancelled and the ids that failed, such as an order that filled between the
-        read and its cancel. A cancel answered 429 or 503 fails as ``RetryLaterError`` too, and the
-        run goes on to the next. So does a cancel whose success reply can't be read as an order, or
-        is a non-empty object with no order id, as ``UnexpectedResponseError``: Robinhood may have
-        accepted it. Only a ``RequestFailedError`` counts as a failed cancel: any other exception,
-        such as a failed session renewal before a cancel, stops the run at once and sends none of
-        the rest. A note on it says the cancel it stopped may have been accepted and counts the
-        orders cancelled, failed and not attempted, naming no id; a ``KeyboardInterrupt`` or a
-        task cancellation carries no such note. The orders cancelled stay cancelled; re-read the
-        open orders to see what is left.
+        that account's. Every open order's id is checked before the first cancel, and so, given an
+        ``account_number``, is the account each open order names: an order in another account, or
+        naming none, cancels nothing. An order the history lists more than once is cancelled and
+        returned once. Each order is cancelled by its id, with the POST ``cancel_stock_order``
+        sends, in the order read, resent only after a 401, never after a timeout, and its reply is
+        read as ``cancel_stock_order`` reads it. A failed cancel doesn't stop the rest: every open
+        order read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
+        failed, such as an order that filled between the read and its cancel. A cancel answered 429
+        or 503 fails as ``RetryLaterError`` too, and the run goes on to the next. So does a cancel
+        whose success reply can't be read as an order, or is a non-empty object with no order id, as
+        ``UnexpectedResponseError``: Robinhood may have accepted it. Only a ``RequestFailedError``
+        counts as a failed cancel: any other exception, such as a failed session renewal before a
+        cancel, stops the run at once and sends none of the rest. A note on it says the cancel it
+        stopped may have been accepted and counts the orders cancelled, failed and not attempted,
+        naming no id; a ``KeyboardInterrupt`` or a task cancellation carries no such note. The
+        orders cancelled stay cancelled; re-read the open orders to see what is left.
 
         Args:
             account_number: Only this account's open orders.
@@ -229,6 +234,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             IncompleteResponseError: An open order has no ``id``; no cancel is sent.
+            UnexpectedResponseError: Given an ``account_number``, an open order's ``account``
+                URL isn't that account's: Robinhood didn't keep to the account asked for. No
+                cancel is sent; ``body`` holds the order, and the message names no account.
             CancelAllError: At least one cancel failed, after every cancel was sent; the
                 first failure is its ``__cause__``.
             RequestFailedError: A page's request failed; no cancel is sent. Its kind, such

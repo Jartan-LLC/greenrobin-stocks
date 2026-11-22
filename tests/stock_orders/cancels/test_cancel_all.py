@@ -377,3 +377,79 @@ def test_an_open_order_id_the_order_id_check_refuses_stops_the_run_before_any_ca
         client.cancel_all_stock_orders()
 
     assert requests(http) == [full_read()]
+
+
+# With an account_number, every open order read must name that account before any cancel
+
+OTHER_ACCOUNT = "900000002"
+ACCOUNT_URL = f"https://api.robinhood.com/accounts/{ACCOUNT}/"
+
+
+def in_account(order: dict[str, Any], account: str | None) -> dict[str, Any]:
+    """``order`` with its ``account`` URL set to ``account``."""
+    order["account"] = account
+    return order
+
+
+def test_open_orders_in_the_account_given_are_cancelled(client: Client, http: HttpMock):
+    first, second = (in_account(order, ACCOUNT_URL) for order in open_orders(2))
+    query = {"account_numbers": ACCOUNT}
+    http.get(ORDERS_URL, query=query, json=page(first, second))
+    http.post(cancel_url(first["id"]), json=cancel_answer())
+    http.post(cancel_url(second["id"]), json=cancel_answer())
+
+    cancelled = client.cancel_all_stock_orders(account_number=ACCOUNT)
+
+    assert [order.raw for order in cancelled] == [first, second]
+    assert requests(http) == [full_read(query), cancel(first["id"]), cancel(second["id"])]
+
+
+ELSEWHERE: list[Any] = [
+    pytest.param(f"https://api.robinhood.com/accounts/{OTHER_ACCOUNT}/", id="another-account"),
+    pytest.param(f"https://api.robinhood.com/accounts/{ACCOUNT}1/", id="a-longer-number"),
+    pytest.param(f"{ACCOUNT_URL}positions/", id="not-an-account-url"),
+    pytest.param(None, id="no-account"),
+]
+
+
+@pytest.mark.parametrize("account", ELSEWHERE)
+def test_an_open_order_outside_the_account_given_refuses_the_run_before_any_cancel(
+    client: Client, http: HttpMock, account: str | None
+):
+    # Robinhood is asked for one account's orders; were it to ignore the filter, the run
+    # would cancel another account's orders. The order in the account given comes first,
+    # so a check made only as each order is cancelled would already have cancelled it.
+    first, second = open_orders(2)
+    in_account(first, ACCOUNT_URL)
+    in_account(second, account)
+    query = {"account_numbers": ACCOUNT}
+    http.get(ORDERS_URL, query=query, json=page(first, second))
+    http.post(cancel_url(first["id"]), json=cancel_answer())
+    http.post(cancel_url(second["id"]), json=cancel_answer())
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.cancel_all_stock_orders(account_number=ACCOUNT)
+
+    error = raised.value
+    assert (error.method, error.url, error.status, error.body) == ("GET", ORDERS_URL, None, second)
+    assert str(error) == (
+        f"Unexpected answer: GET {ORDERS_URL}: an open order isn't in the account asked for;"
+        " no order was cancelled"
+    )
+    assert requests(http) == [full_read(query)]
+
+
+def test_with_no_account_given_open_orders_of_every_account_are_cancelled(
+    client: Client, http: HttpMock
+):
+    first, second = open_orders(2)
+    in_account(first, ACCOUNT_URL)
+    in_account(second, f"https://api.robinhood.com/accounts/{OTHER_ACCOUNT}/")
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
+    http.post(cancel_url(first["id"]), json=cancel_answer())
+    http.post(cancel_url(second["id"]), json=cancel_answer())
+
+    cancelled = client.cancel_all_stock_orders()
+
+    assert [order.raw for order in cancelled] == [first, second]
+    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]

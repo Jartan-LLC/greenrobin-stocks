@@ -10,9 +10,17 @@ stand before raising it again. Every other request or page failure propagates as
 path raised it.
 """
 
+from collections.abc import Iterable
+
+import httpx2
+
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import IncompleteResponseError
-from greenrobin_stocks._request import CancelAllError, RequestFailedError
+from greenrobin_stocks._request import (
+    CancelAllError,
+    RequestFailedError,
+    UnexpectedResponseError,
+)
 from greenrobin_stocks._request.entries import exchange
 from greenrobin_stocks._stock_orders._cancels.window import window_start
 from greenrobin_stocks._stock_orders._history import (
@@ -105,16 +113,17 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[StockOrder | None]
 def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[StockOrder]]:
     """Cancel every open order by its id, in the order read, each once, whatever the others do.
 
-    The open orders are read from the whole history, with no open-order window, so an open
-    order last updated before the window starts is cancelled too. Every open order's id is
-    checked with ``check_order_id`` before the first cancel. An order the history lists more
-    than once is cancelled and returned once. Each cancel is sent with :func:`send_cancel`, so
-    a failed request and a success reply that holds no order with an id both count as a failed
-    cancel. Any other exception stops the run at once and propagates with a note saying the
-    cancel it stopped may have been accepted and counting the orders cancelled, failed and not
-    attempted. Only an ``Exception`` is noted: a ``KeyboardInterrupt`` or a task
-    cancellation mostly arrives while a request is out, where the driver sees it and closes
-    the routine, so it carries no note.
+    The open orders are read from the whole history, with no open-order window, so an open order
+    last updated before the window starts is cancelled too. Every open order's id is checked
+    with ``check_order_id`` before the first cancel. Given an ``account_number``, every open
+    order's ``account`` URL must then name that account, or nothing is cancelled. An order the
+    history lists more than once is cancelled and returned once. Each cancel is sent with
+    :func:`send_cancel`, so a failed request and a success reply that holds no order with an id
+    both count as a failed cancel. Any other exception stops the run at once and propagates with
+    a note saying the cancel it stopped may have been accepted and counting the orders
+    cancelled, failed and not attempted. Only an ``Exception`` is noted: a ``KeyboardInterrupt``
+    or a task cancellation mostly arrives while a request is out, where the driver sees it and
+    closes the routine, so it carries no note.
 
     Args:
         state: The client's state.
@@ -128,6 +137,8 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
         ValueError: ``account_number`` isn't ASCII letters and digits, and nothing is sent;
             or an open order's id fails ``check_order_id``, and nothing is cancelled.
         IncompleteResponseError: An open order has no ``id``; nothing is cancelled.
+        UnexpectedResponseError: Given an ``account_number``, an open order's ``account``
+            isn't that account's URL; ``body`` holds the order, and nothing is cancelled.
         CancelAllError: At least one cancel raised a ``RequestFailedError``, an
             ``UnexpectedResponseError`` for a reply that holds no order with an id included;
             it is raised after the last cancel, chained to the first failure.
@@ -141,6 +152,8 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
     for order in history:
         if is_open(order):
             open_by_id.setdefault(_open_order_id(order), order)
+    if account_number is not None:
+        _refuse_other_accounts(open_by_id.values(), account_number)
     cancelled: list[str] = []
     failed: list[str] = []
     first_failure: RequestFailedError | None = None
@@ -177,6 +190,40 @@ def _stopped_note(cancelled: int, failed: int, untried: int) -> str:
         f" Cancelled: {cancelled}. Failed: {failed}. Not attempted: {untried}."
         " Read the open orders (get_all_open_stock_orders) to see which still stand."
     )
+
+
+def _refuse_other_accounts(orders: Iterable[StockOrder], account_number: str) -> None:
+    """Refuse the run when an open order isn't in the account its orders were read for.
+
+    The read asks Robinhood for that account's orders only; were it to ignore the filter, the
+    run would cancel another account's orders. An order whose ``account`` isn't an
+    ``/accounts/<number>/`` URL can't be shown to be in the account, so it is refused too. The
+    message names no account number.
+
+    Raises:
+        UnexpectedResponseError: An order isn't in the account; ``body`` holds the order.
+    """
+    for order in orders:
+        if _account_number(order) != account_number:
+            raise UnexpectedResponseError(
+                method="GET",
+                url=ORDERS_URL,
+                body=order.raw,
+                detail="an open order isn't in the account asked for; no order was cancelled",
+            )
+
+
+def _account_number(order: StockOrder) -> str | None:
+    """The number in an order's ``account`` URL when its path is ``/accounts/<number>/``."""
+    try:
+        path = "" if order.account is None else httpx2.URL(order.account).path
+    except httpx2.InvalidURL:
+        return None
+    match [segment for segment in path.split("/") if segment]:
+        case ["accounts", number]:
+            return number
+        case _:
+            return None
 
 
 def _open_order_id(order: StockOrder) -> str:
