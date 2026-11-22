@@ -82,8 +82,8 @@ says which requests are retried
 
 Derives from `RequestFailedError`. Robinhood answered with a success status and a body the call
 can't use: not JSON where JSON is expected, a page without a `results` list, a `next` link off
-Robinhood's HTTPS hosts or back to a page already read, a `next` cursor that is empty, not a
-string, or asks again for a page already read, or entries that don't match what was asked one to
+Robinhood's HTTPS hosts, a `next` link or cursor that would ask again for a page already read, a
+`next` cursor that is empty or not a string, or entries that don't match what was asked one to
 one, such as a batched answer whose results don't match the values sent. `status` and `body` hold
 that answer; when the call finds the wrong shape after the request returned, `status` is `None`
 and `body` holds the answer or the records read from it. An answer whose content encoding can't be
