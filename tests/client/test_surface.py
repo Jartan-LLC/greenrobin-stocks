@@ -97,7 +97,7 @@ def test_a_method_breaking_a2_is_named_on_each_client():
     )
 
 
-# SURFACE-INIT, SURFACE-CONVENTION: an exported class's own __init__ and classmethod
+# An exported class's own __init__ and classmethod
 
 
 def test_an_exported_class_whose_init_breaks_a2_is_named():
