@@ -41,6 +41,8 @@ class TaxLot(Model):
     every other key is in ``.raw``. Every field may be ``None`` when Robinhood leaves it out,
     sends it null or sends an empty string. Quantities and amounts are exact ``Decimal``
     values, as Robinhood wrote them; the lot id, the term and the date are text, as sent.
+    The field names are those GitHub issue 73 reports; no answer from this endpoint has been
+    seen, so a field Robinhood names otherwise reads as ``None``.
 
     Attributes:
         open_lot_id: The lot's id, which a sell of specific lots names.
@@ -82,7 +84,8 @@ class SelectedTaxLot(Model):
     them; every other key is in ``.raw``. Every field may be ``None`` when Robinhood leaves
     it out, sends it null or sends an empty string. Quantities and amounts are exact
     ``Decimal`` values, as Robinhood wrote them; the selection and lot ids, the term and
-    the date are text, as sent.
+    the date are text, as sent. The field names are those GitHub issue 73 reports; no answer
+    from this endpoint has been seen, so a field Robinhood names otherwise reads as ``None``.
 
     Attributes:
         id: The selection's id.
@@ -112,7 +115,8 @@ class SelectedTaxLot(Model):
 class ClosedTaxLot(Model):
     """One tax lot a sell order closed.
 
-    It declares no field; read its data from ``.raw``.
+    It declares no field; read its data from ``.raw``. No answer from this endpoint has been
+    seen, and GitHub issue 73 names none of its keys.
     """
 
 

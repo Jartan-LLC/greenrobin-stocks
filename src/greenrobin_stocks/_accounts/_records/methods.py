@@ -268,8 +268,9 @@ class SyncMethods(SyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: A value can't be read, the account's number isn't ASCII
-                letters and digits (nothing more is sent), or a dividend names no account.
+            UnreadableFieldError: A value can't be read, the account's record has no number
+                or one that isn't ASCII letters and digits, even with ``account_number``
+                given (nothing more is sent), or a dividend names no account.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -664,8 +665,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: A value can't be read, the account's number isn't ASCII
-                letters and digits (nothing more is sent), or a dividend names no account.
+            UnreadableFieldError: A value can't be read, the account's record has no number
+                or one that isn't ASCII letters and digits, even with ``account_number``
+                given (nothing more is sent), or a dividend names no account.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """

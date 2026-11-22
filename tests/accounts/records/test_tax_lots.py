@@ -1,4 +1,4 @@
-"""A stock's open tax lots, and the lots a sell order selected or closed (#73).
+"""A stock's open tax lots, and the lots a sell order selected or closed (GitHub issue 73).
 
 Every public case runs on ``Client`` and ``AsyncClient`` through the harness and asserts the
 exact requests sent, in order; ``lot_price`` and ``check_order_id`` are called directly.
