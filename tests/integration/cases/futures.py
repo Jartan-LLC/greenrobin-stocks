@@ -2,9 +2,11 @@
 
 Contract inputs never come from the account, so these cases run on a login without a
 futures or event-contract account. The futures symbol is the front quarterly E-mini S&P 500
-contract on the day the case runs (``ESZ26`` until a week before 2026-12-18, then
-``ESH27``), so no case reads an expired contract: the lookup reads it, the listing reads its
-product's contracts, and the id reads take theirs from the listing. No public event-contract id is known in advance (ids come from Robinhood's public
+contract on the day the case runs, as ``futures_symbol`` works it out, so the symbol reads
+never name an expired contract: the lookup reads it, the listing reads its product's
+contracts, and the id reads take theirs from the listing.
+
+No public event-contract id is known in advance (ids come from Robinhood's public
 prediction-markets page when it is read), so ``EVENT_CONTRACT_IDS`` is empty: the batched
 case then reads ``[]`` with nothing sent, and the single case reports
 ``skipped: nothing to read`` through it.

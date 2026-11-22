@@ -5,9 +5,8 @@ set per product Robinhood serves reads for (``futures_*`` then ``event_contract_
 what both products share: the exception and batch report in ``errors``, the argument checks
 in ``checks``, the quote matching in ``quotes`` and the accounts list in ``accounts``. Its
 mixins derive from the products' in that order, and ``__all__`` merges ``errors``' then each
-product's models'. At import, a member
-two products define, or one defines beside the core base, and a class two of them export,
-fail naming it.
+product's models'. At import, a member two products define, or one defines beside the core
+base, and a class two of them export, fail naming it.
 
 The futures orders (``_orders``) import the routines from the product modules; no
 routine is exported.
