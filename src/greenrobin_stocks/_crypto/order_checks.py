@@ -175,25 +175,26 @@ def pair_terms(pair: CurrencyPair, symbol: str) -> PairTerms:
         raise UnusableCryptoDataError(
             symbol=symbol, pair_id=None, field="CurrencyPair.id", reason=NO_ID
         )
-    price_increment = _usable_increment(
-        pair.min_order_price_increment, "min_order_price_increment", symbol, pair.id
+    price_increment = _usable_value(
+        pair.min_order_price_increment, "CurrencyPair.min_order_price_increment", symbol, pair.id
     )
-    quantity_step = _usable_increment(
-        pair.min_order_quantity_increment, "min_order_quantity_increment", symbol, pair.id
+    quantity_step = _usable_value(
+        pair.min_order_quantity_increment,
+        "CurrencyPair.min_order_quantity_increment",
+        symbol,
+        pair.id,
     )
     return PairTerms(pair.id, price_increment, quantity_step)
 
 
-def _usable_increment(value: Decimal | None, field: str, symbol: str, pair_id: str) -> Decimal:
+def _usable_value(value: Decimal | None, field: str, symbol: str, pair_id: str) -> Decimal:
     if value is None or value <= 0:
         reason = ABSENT_OR_NOT_POSITIVE
     elif not _writable(value):
         reason = TOO_LONG_TO_WRITE
     else:
         return value
-    raise UnusableCryptoDataError(
-        symbol=symbol, pair_id=pair_id, field=f"CurrencyPair.{field}", reason=reason
-    )
+    raise UnusableCryptoDataError(symbol=symbol, pair_id=pair_id, field=field, reason=reason)
 
 
 def _writable(value: Decimal) -> bool:
@@ -236,10 +237,4 @@ def quote_price(quote: CryptoQuote, *, side: Side, symbol: str, pair_id: str) ->
         price, field = quote.ask_price, "CryptoQuote.ask_price"
     else:
         price, field = quote.bid_price, "CryptoQuote.bid_price"
-    if price is None or price <= 0:
-        reason = ABSENT_OR_NOT_POSITIVE
-    elif not _writable(price):
-        reason = TOO_LONG_TO_WRITE
-    else:
-        return price
-    raise UnusableCryptoDataError(symbol=symbol, pair_id=pair_id, field=field, reason=reason)
+    return _usable_value(price, field, symbol, pair_id)
