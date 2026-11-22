@@ -26,6 +26,7 @@ from greenrobin_stocks import (
     UnknownSymbolError,
 )
 from greenrobin_stocks._market_data import _lookups
+from greenrobin_stocks._market_data._lookups.vocabulary import PriceField
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
 from tests.market_data.lookups.fixtures import (
@@ -586,7 +587,7 @@ NO_TRADE_PRICE: dict[str, Any] = {
     "last_trade_price": None,
 }
 # A missing price, the options that read it, the field named, and MSFT's price by them.
-MissingPrice: TypeAlias = tuple[dict[str, Any], dict[str, Any], str, str]
+MissingPrice: TypeAlias = tuple[dict[str, Any], dict[str, Any], PriceField, str]
 MISSING_PRICES: list[MissingPrice] = [
     (NO_TRADE_PRICE, {}, "last_trade_price", "123.450000"),
     ({"last_trade_price": ""}, {"include_extended_hours": False}, "last_trade_price", "121.000000"),

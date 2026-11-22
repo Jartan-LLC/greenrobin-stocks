@@ -18,6 +18,7 @@ from greenrobin_stocks._market_data._lookups.urls import QUOTES, market_quote_ur
 from greenrobin_stocks._market_data._lookups.vocabulary import (
     InstrumentRef,
     NoPrice,
+    PriceField,
     UnknownSymbol,
     UnknownSymbolError,
     normalize_symbol,
@@ -74,16 +75,18 @@ def _non_regular_trade_is_later(quote: StockQuote) -> bool:
 
 def _picked_price(
     quote: StockQuote, asked: PriceType | None, include_extended_hours: bool
-) -> tuple[str, Decimal | None]:
-    # The field the rule reads, and its value. The two non-regular branches are taken only
-    # when their price is present, so a missing price is always the asked or the last trade.
+) -> Decimal | PriceField:
+    # The price the rule picks, or the field it read when that field has no value. The two
+    # non-regular branches are taken only when their price is present (hence the cast), so a
+    # missing price is always the asked field or the last trade.
     if asked is not None:
-        return asked, quote.ask_price if asked == "ask_price" else quote.bid_price
+        price = quote.ask_price if asked == "ask_price" else quote.bid_price
+        return asked if price is None else price
     if include_extended_hours and _non_regular_trade_is_later(quote):
-        return "last_non_reg_trade_price", quote.last_non_reg_trade_price
+        return cast("Decimal", quote.last_non_reg_trade_price)
     if include_extended_hours and quote.last_extended_hours_trade_price is not None:
-        return "last_extended_hours_trade_price", quote.last_extended_hours_trade_price
-    return "last_trade_price", quote.last_trade_price
+        return quote.last_extended_hours_trade_price
+    return "last_trade_price" if quote.last_trade_price is None else quote.last_trade_price
 
 
 def select_price(
@@ -140,10 +143,10 @@ def select_price(
         IncompleteResponseError: The quote has no such price, naming the asked field, or
             ``last_trade_price`` when no trade price is present.
     """
-    field, price = _picked_price(quote, _check_price_type(price_type), include_extended_hours)
-    if price is None:
-        raise IncompleteResponseError(field, subject=quote.symbol)
-    return price
+    picked = _picked_price(quote, _check_price_type(price_type), include_extended_hours)
+    if isinstance(picked, str):
+        raise IncompleteResponseError(picked, subject=quote.symbol)
+    return picked
 
 
 def instrument_refs_for_symbols(
@@ -259,11 +262,11 @@ def latest_price_for_symbol(
 def _latest_price(
     quote: StockQuote, asked: PriceType | None, include_extended_hours: bool
 ) -> Decimal | NoPrice:
-    field, price = _picked_price(quote, asked, include_extended_hours)
-    if price is None:
+    picked = _picked_price(quote, asked, include_extended_hours)
+    if isinstance(picked, str):
         # The batched read matched the quote to a symbol sent, so its symbol is that str.
-        return NoPrice(symbol=cast("str", quote.symbol), field=field)
-    return price
+        return NoPrice(symbol=cast("str", quote.symbol), field=picked)
+    return picked
 
 
 def latest_prices(

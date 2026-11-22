@@ -6,12 +6,15 @@ serve this slot's sub-packages and other areas.
 
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import TypeAlias, cast
+from typing import Literal, TypeAlias, cast
 
 from greenrobin_stocks._core import GreenrobinStocksError
 
 # One ticker, or several, as a lookup's ``input_symbols`` takes them.
 Symbols: TypeAlias = str | Iterable[str]
+
+# The quote fields a ``NoPrice`` can name.
+PriceField: TypeAlias = Literal["ask_price", "bid_price", "last_trade_price"]
 
 
 @dataclass(frozen=True)
@@ -59,7 +62,7 @@ class NoPrice:
     """
 
     symbol: str
-    field: str
+    field: PriceField
 
 
 @dataclass(frozen=True)
