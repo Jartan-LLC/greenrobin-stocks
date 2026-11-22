@@ -17,7 +17,7 @@ from greenrobin_stocks._options._lookups.errors import AmbiguousOptionError, NoT
 from greenrobin_stocks._options._lookups.indexes import index_chains, is_index_symbol
 from greenrobin_stocks._options._lookups.models import ChainRef, OptionChain
 from greenrobin_stocks._options._lookups.urls import OPTION_CHAINS
-from greenrobin_stocks._request import request
+from greenrobin_stocks._request import UnexpectedResponseError, request
 
 
 def resolve_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
@@ -90,7 +90,8 @@ def chain_for_symbol(state: ClientState, symbol: str) -> Routine[OptionChain]:
         ValueError: ``symbol`` is empty after trimming; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol.
         NoTradableChainError: The symbol has no tradable chain, after one request.
-        UnexpectedResponseError: As ``resolve_chains`` raises it.
+        UnexpectedResponseError: The chain answer is the record of another chain; also as
+            ``resolve_chains`` raises it.
         IncompleteResponseError: The chain has no ``id``; also as ``resolve_chains``
             raises it.
         UnreadableFieldError: The chain answer isn't an object, or a field can't be read.
@@ -100,10 +101,15 @@ def chain_for_symbol(state: ClientState, symbol: str) -> Routine[OptionChain]:
     ref = pick_chain(sent, refs)
     if ref.record is not None:
         return ref.record
-    answer = yield from request(state, "GET", OPTION_CHAINS + ref.id + "/")
+    url = OPTION_CHAINS + ref.id + "/"
+    answer = yield from request(state, "GET", url)
     chain = build(OptionChain, answer)
     if chain.id is None:
         raise IncompleteResponseError("id", subject=sent)
+    if chain.id.lower() != ref.id.lower():
+        raise UnexpectedResponseError(
+            method="GET", url=url, body=answer, detail="the record of another chain"
+        )
     return chain
 
 

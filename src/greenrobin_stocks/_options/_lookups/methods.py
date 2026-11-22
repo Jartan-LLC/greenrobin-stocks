@@ -49,8 +49,8 @@ class SyncMethods(SyncCore):
             NoTradableChainError: The symbol has no tradable chain; no chain request is sent.
             AmbiguousOptionError: An index lists several chains and not exactly one carries
                 its own symbol.
-            UnexpectedResponseError: An index's record or chain page isn't the one asked
-                for.
+            UnexpectedResponseError: The chain answer, or an index's record or chain page,
+                isn't the one asked for.
             IncompleteResponseError: The chain has no ``id``, or an index's chain has no
                 ``symbol``.
             UnreadableFieldError: The chain answer isn't an object, or a field can't be read.
@@ -221,8 +221,8 @@ class AsyncMethods(AsyncCore):
             NoTradableChainError: The symbol has no tradable chain; no chain request is sent.
             AmbiguousOptionError: An index lists several chains and not exactly one carries
                 its own symbol.
-            UnexpectedResponseError: An index's record or chain page isn't the one asked
-                for.
+            UnexpectedResponseError: The chain answer, or an index's record or chain page,
+                isn't the one asked for.
             IncompleteResponseError: The chain has no ``id``, or an index's chain has no
                 ``symbol``.
             UnreadableFieldError: The chain answer isn't an object, or a field can't be read.

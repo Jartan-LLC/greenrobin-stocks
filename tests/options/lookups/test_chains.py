@@ -127,6 +127,18 @@ def test_a_chain_answer_without_an_id_raises(client: Client, http: HttpMock, ans
     assert (raised.value.field, raised.value.subject) == ("id", "AAPL")
 
 
+def test_the_record_of_another_chain_is_refused(client: Client, http: HttpMock):
+    other = chain()
+    other["id"] = "00000000-0000-4000-8000-000000000000"
+    answer_instrument(http)
+    http.get(CHAIN_URL, json=other)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.get_chains("AAPL")
+
+    assert (raised.value.status, raised.value.body) == (None, other)
+
+
 def test_a_chain_answer_that_isnt_an_object_is_unreadable(client: Client, http: HttpMock):
     answer_instrument(http)
     http.get(CHAIN_URL, json=[chain()])
