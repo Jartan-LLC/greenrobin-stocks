@@ -2,9 +2,16 @@
 
 Every Python file under ``tests/integration/`` but this one is held to each property, so a
 file added later is too. A string is never a finding: a test may write a synthetic
-``.env`` and a docstring may name the variables. Only the setup module may import
-``dotenv``, call ``read_env`` or call ``login`` with arguments, and so read ``.env`` or send a
-password; no file uses a TOTP code, and none asks for a password on the terminal.
+``.env`` and a docstring may name the variables. The properties, numbered as the failures
+name them:
+
+1. No file uses a TOTP code: no ``pyotp`` import and no ``mfa_code`` name.
+2. Only the setup module imports ``dotenv``.
+3. Only the setup module calls ``read_env``, so only it reads ``.env``.
+4. No file asks for a password on the terminal: nothing calls ``getpass.getpass``.
+5. Only the setup module calls ``login`` with arguments, so only it sends a password.
+6. The setup module's top level holds only its docstring, imports, definitions, assignments
+   and the ``__main__`` guard.
 """
 
 import ast
