@@ -296,20 +296,22 @@ doesn't take raises `ValueError` (R-6).
     API the Robinhood app uses, and take only `"gtc"`.
   - The `order_crypto_api_` methods go through Robinhood's official Crypto Trading API. Its stop
     orders, `order_crypto_api_stop_loss` and `order_crypto_api_stop_limit`, take the four values
-    that API's published schema lists: `"gtc"`, `"gfd"`, `"gfw"` and `"gfm"`. Its market and
-    limit orders, `order_crypto_api_market` and `order_crypto_api_limit`, take no
-    `time_in_force`.
+    that API's
+    [published schema](https://docs.robinhood.com/crypto/trading/#tag/Trading/operation/api_v1_post_crypto_trading_order)
+    lists: `"gtc"`, `"gfd"`, `"gfw"` and `"gfm"`. Its market and limit orders,
+    `order_crypto_api_market` and `order_crypto_api_limit`, take no `time_in_force`.
 
   A crypto order's value is matched without regard to letter case, with spaces around it
   trimmed, and sent lower-cased.
 
 **Applies to:** every public method that places an order.
 
-**Reason:** the stock and option default is the one Robinhood Legend's order ticket uses. A stock
-or option market order refuses `"gtc"` because, left to rest, it fills at whatever price a later
-session opens at. Crypto trades around the clock, so a crypto order has no close to expire at and
-no later session to open into; 3.4.16's crypto orders default to `"gtc"` too. 3.4.16 defaulted
-its stock and option orders to `"gtc"`, and sent a crypto order's value as given.
+**Reason:** the stock and option default is the one
+[Robinhood Legend's order ticket](https://robinhood.com/us/en/support/articles/legend-behaviors-and-settings)
+uses. A stock or option market order refuses `"gtc"` because, left to rest, it fills at whatever
+price a later session opens at. Crypto trades around the clock, so a crypto order has no close to
+expire at and no later session to open into; 3.4.16's crypto orders default to `"gtc"` too.
+3.4.16 defaulted its stock and option orders to `"gtc"`, and sent a crypto order's value as given.
 
 **Mark:** Review
 
@@ -406,14 +408,16 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   returns what Robinhood answered.
 - A call that resolves each thing the caller names to its record (a symbol to its instrument, an
   order ID to its order, an option's symbol, expiration date, strike and type to the option)
-  raises when one of them matches nothing. A method that takes `input_symbols` (instruments,
-  quotes, fundamentals and the like) is the exception: it returns one entry per symbol, in the
-  order asked, even when passed one ticker, and for a symbol Robinhood doesn't know that entry
-  is an `UnknownSymbol` naming the symbol instead of a result, so none goes missing silently.
-  `get_latest_price` likewise puts a `NoPrice` entry, which names the symbol and the field, in
-  place of a symbol Robinhood knows whose quote has no value for the price it reads. A request failure (an HTTP error or a malformed response) still raises for the
-  whole call. A method that takes a single `symbol` raises for one Robinhood doesn't know, naming
-  it.
+  raises when one of them matches nothing. For a symbol:
+  - A method that takes a single `symbol` raises for one Robinhood doesn't know, naming it.
+  - A method that takes `input_symbols` (instruments, quotes, fundamentals and the like) is the
+    exception: it returns one entry per symbol, in the order asked, even when passed one ticker,
+    and for a symbol Robinhood doesn't know that entry is an `UnknownSymbol` naming the symbol
+    instead of a result, so none goes missing silently.
+  - `get_latest_price` likewise puts a `NoPrice` entry, which names the symbol and the field, in
+    place of a symbol Robinhood knows whose quote has no value for the price it reads.
+  - Either entry stands for one symbol only: a request failure (an HTTP error or a malformed
+    response) still raises for the whole call.
 - A call that filters a collection by criteria, such as `find_options_by_expiration_and_strike`,
   which lists the options matching an expiration date and a strike, returns `[]` when nothing
   matches.
