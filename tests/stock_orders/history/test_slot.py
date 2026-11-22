@@ -33,6 +33,7 @@ VOCABULARY = (
     "ORDERS_URL",
     "check_order_id",
     "build_stock_order",
+    "order_of_reply",
     "list_stock_orders",
     "read_stock_order",
 )

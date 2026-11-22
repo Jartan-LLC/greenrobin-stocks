@@ -1,4 +1,4 @@
-"""A tax-lot sell against a refusal, a server error, a retry-later and a timeout on its POST.
+"""A tax-lot sell against a refusal, a server error, a retry-later, a timeout and an unreadable reply.
 
 On both clients and for each branch kind, each case answers the reads and fails the one POST;
 the method raises the request path's exception, sends that POST once and waits for no retry.
@@ -11,7 +11,13 @@ from typing import Any
 import httpx2
 import pytest
 
-from greenrobin_stocks import Client, RequestRefusedError, RequestTimeoutError, RetryLaterError
+from greenrobin_stocks import (
+    Client,
+    RequestRefusedError,
+    RequestTimeoutError,
+    RetryLaterError,
+    UnexpectedResponseError,
+)
 from greenrobin_stocks._stock_orders._history import ORDERS_URL
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
@@ -23,6 +29,7 @@ from tests.stock_orders.tax_lots.support import (
     SYMBOL,
     WHOLE_LOTS,
     answer_sale,
+    order_answer,
     rejection,
     requests,
 )
@@ -39,6 +46,32 @@ REFUSALS = [
 ]
 # Each asks for a short wait, which a GET would take and retry; an order POST never does.
 RETRY_LATER = [pytest.param(429, id="429"), pytest.param(503, id="503")]
+
+
+def order_without_id() -> dict[str, Any]:
+    """The recorded accepted order with its ``id`` removed."""
+    order = order_answer()
+    del order["id"]
+    return order
+
+
+def order_with_unreadable_quantity() -> dict[str, Any]:
+    """The recorded accepted order with a ``quantity`` no decimal field reads."""
+    order = order_answer()
+    order["quantity"] = ["synthetic"]
+    return order
+
+
+# Each is a success reply that holds no order with an id: the body the reply carries, or
+# None for no body.
+UNREADABLE_REPLIES = [
+    pytest.param(order_with_unreadable_quantity(), id="unreadable-field"),
+    pytest.param([], id="list"),
+    pytest.param("synthetic", id="string"),
+    pytest.param(None, id="no-body"),
+    pytest.param({"detail": "synthetic"}, id="object-without-id"),
+    pytest.param(order_without_id(), id="order-without-id"),
+]
 
 
 @pytest.mark.parametrize("refusal", REFUSALS)
@@ -96,5 +129,30 @@ def test_a_retry_later_on_the_post_raises_at_once_after_one_post(
 
     error = raised.value
     assert (error.method, error.url, error.status) == ("POST", ORDERS_URL, status)
+    assert requests(http) == SALE_REQUESTS
+    assert harness_run.clock.waits == []
+
+
+@pytest.mark.parametrize("reply", UNREADABLE_REPLIES)
+@pytest.mark.parametrize("arguments", KINDS)
+def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after_one_post(
+    client: Client,
+    http: HttpMock,
+    harness_run: HarnessRun,
+    arguments: dict[str, Any],
+    reply: object,
+):
+    answer_sale(http, post={"status": 201, **({"body": ""} if reply is None else {"json": reply})})
+
+    with pytest.raises(UnexpectedResponseError) as raised, leak_check(*PLANTED):
+        client.order_sell_tax_lot(SYMBOL, **arguments)
+
+    error = raised.value
+    body = "" if reply is None else reply
+    assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, body)
+    assert str(error).endswith(
+        "; the order may have been placed, so read the open orders and the recent order history "
+        "before placing it again"
+    )
     assert requests(http) == SALE_REQUESTS
     assert harness_run.clock.waits == []
