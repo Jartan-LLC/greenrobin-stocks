@@ -915,7 +915,7 @@ class SampleError(Exception):
 
 
 SampleT = TypeVar("SampleT")
-# Its module, less the private segment, has no such class.
+# SampleGhost's module, less its private segment (`pathlib`), has no such class.
 SampleGhost = type("SampleGhost", (), {"__module__": "pathlib._local"})
 
 SAMPLE_EXPORTED: dict[type, str] = {
