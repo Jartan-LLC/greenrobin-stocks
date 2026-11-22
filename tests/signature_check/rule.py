@@ -1,7 +1,8 @@
 """Tell a breaking signature change from an allowed one, and give the check's verdict.
 
 Surfaces compare by name: exports by export name, client methods by client and method name,
-constructors by export name. A change breaks when an existing caller could fail on it.
+constructors by export name. Model fields, other class attributes and the other methods of
+exported classes aren't read. A change breaks when an existing caller could fail on it.
 Allowed: a new export, model class or client method; a new parameter with a default that is
 keyword-only, or positional placed after every positional parameter the release has that is
 still positional; a default added to a required parameter; a keyword-only parameter made
@@ -10,7 +11,8 @@ parameters are never compared, nor the coroutine flag: a method turned ``async``
 change, left to the clients' tests. Every other difference breaks, a positional-only
 parameter made positional-or-keyword included. That one breaks a caller only when the
 callable also takes ``**kwargs`` and the caller passes that name as a keyword; the rule reports
-it either way.
+it either way. An added ``*args`` or ``**kwargs`` breaks no caller either, and is reported on
+purpose: the rule stays strict, so a variadic added to the public API takes a new major.
 """
 
 from collections.abc import Iterator

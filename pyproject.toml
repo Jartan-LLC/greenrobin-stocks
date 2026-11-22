@@ -5,7 +5,7 @@
 # bump, pipe the `requires` entries, one per line, to `uv pip compile --quiet --no-header
 # --no-annotate --python-version <v> -` for each supported Python, and check that it prints
 # them back with nothing added.
-# Don't pin hatchling below 1.22, the first release with PEP 639 license-files.
+# A hatchling bump must stay at 1.22 or later, the first release with PEP 639 license-files.
 requires = [
     "hatchling==1.33.0",
     "packaging==26.3",
