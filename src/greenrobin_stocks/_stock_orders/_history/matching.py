@@ -1,5 +1,6 @@
 """Matching orders: the keywords checked, the symbol resolved, then a pure filter over the list."""
 
+import datetime
 import typing
 from collections.abc import Mapping
 from decimal import Decimal
@@ -46,8 +47,8 @@ def find_orders(state: ClientState, filters: Mapping[str, object]) -> Routine[li
     Raises:
         ValueError: A name is neither a ``StockOrder`` field nor ``symbol``; nothing is sent.
         TypeError: A number field's value is a ``float``, a ``bool`` or another type the
-            numeric-input rule refuses, or another field's value is neither ``None`` nor of
-            the field's declared type; nothing is sent.
+            numeric-input rule refuses, another field's value is neither ``None`` nor of the
+            field's declared type, or a time field's ``datetime`` is naive; nothing is sent.
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The symbol's instrument has no id.
     """
@@ -66,6 +67,11 @@ def find_orders(state: ClientState, filters: Mapping[str, object]) -> Routine[li
         elif not isinstance(value, _VALUE_TYPES[name]):
             expected = _VALUE_TYPES[name].__name__
             msg = f"{name} must be a {expected} or None, not {type(value).__name__}"
+            raise TypeError(msg)
+        elif isinstance(value, datetime.datetime) and value.utcoffset() is None:
+            # The model reads every timestamp with a time zone, and a naive datetime never
+            # equals an aware one, so the match would read as "none".
+            msg = f"{name} must be a datetime with a time zone, not a naive datetime"
             raise TypeError(msg)
     instrument_id = None
     if "symbol" in wanted:

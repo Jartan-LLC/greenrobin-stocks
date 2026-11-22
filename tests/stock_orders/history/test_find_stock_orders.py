@@ -3,6 +3,7 @@
 ``symbol`` costs one instrument request, sent before the pages; every refusal sends nothing.
 """
 
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -117,6 +118,29 @@ def test_a_value_of_another_type_than_its_field_is_refused_before_sending(
         client.find_stock_orders(**{keyword: value})
 
     assert str(raised.value) == message
+    assert http.calls == []
+
+
+def test_a_time_field_matches_an_aware_datetime_by_its_instant(client: Client, http: HttpMock):
+    register_list(http)
+    # The committed orders were all created at 2026-01-02T03:04:05Z.
+    same_instant = datetime(2026, 1, 1, 22, 4, 5, tzinfo=timezone(timedelta(hours=-5)))
+
+    found = client.find_stock_orders(created_at=same_instant)
+
+    assert [o.id for o in found] == ids(all_orders())
+
+
+@pytest.mark.parametrize("keyword", ["created_at", "updated_at", "last_transaction_at"])
+def test_a_time_field_refuses_a_naive_datetime_before_sending(
+    client: Client, http: HttpMock, keyword: str
+):
+    with pytest.raises(TypeError) as raised:
+        client.find_stock_orders(**{keyword: datetime(2026, 1, 2, 3, 4, 5)})  # noqa: DTZ001
+
+    assert str(raised.value) == (
+        f"{keyword} must be a datetime with a time zone, not a naive datetime"
+    )
     assert http.calls == []
 
 
