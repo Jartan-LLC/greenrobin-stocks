@@ -28,6 +28,7 @@ from tests.accounts.records.support import (
     DIVIDENDS_REQUEST,
     FIRST,
     SECOND,
+    THIRD,
     account_url,
     answer_pages,
     dividends,
@@ -193,6 +194,20 @@ def test_no_number_keeps_and_sums_every_accounts_dividends(client: Client, http:
         account_url(SECOND),
     ]
     assert str(total) == "0.17"
+
+
+def test_a_number_no_dividend_names_gives_no_dividend_and_a_zero_total(
+    client: Client, http: HttpMock
+):
+    answer_pages(http, DIVIDENDS, two_account_dividends())
+    answer_pages(http, DIVIDENDS, two_account_dividends())
+
+    kept = client.get_dividends(account_number=THIRD)
+    total = client.get_total_dividends(account_number=THIRD)
+
+    assert kept == []
+    assert (type(total), total) == (Decimal, 0)
+    assert sent(http) == [DIVIDENDS_REQUEST, DIVIDENDS_REQUEST]
 
 
 # One dividend's value its model can't read

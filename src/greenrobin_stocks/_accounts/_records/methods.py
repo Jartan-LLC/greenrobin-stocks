@@ -171,7 +171,9 @@ class SyncMethods(SyncCore):
             account_number: The account to keep, or ``None`` for every account.
 
         Returns:
-            The dividends, in Robinhood's order; ``[]`` when there is none.
+            The dividends, in Robinhood's order; ``[]`` when there is none. A well-formed
+            ``account_number`` that no dividend names, a mistyped one included, also gives
+            ``[]``: the number isn't checked against the account listing.
 
         Raises:
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
@@ -200,7 +202,9 @@ class SyncMethods(SyncCore):
             account_number: The account to total, or ``None`` for every account.
 
         Returns:
-            The exact total; ``Decimal(0)`` when no dividend counts.
+            The exact total; ``Decimal(0)`` when no dividend counts. A well-formed
+            ``account_number`` that no dividend names, a mistyped one included, also gives
+            ``Decimal(0)``: the number isn't checked against the account listing.
 
         Raises:
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
@@ -563,7 +567,9 @@ class AsyncMethods(AsyncCore):
             account_number: The account to keep, or ``None`` for every account.
 
         Returns:
-            The dividends, in Robinhood's order; ``[]`` when there is none.
+            The dividends, in Robinhood's order; ``[]`` when there is none. A well-formed
+            ``account_number`` that no dividend names, a mistyped one included, also gives
+            ``[]``: the number isn't checked against the account listing.
 
         Raises:
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
@@ -592,7 +598,9 @@ class AsyncMethods(AsyncCore):
             account_number: The account to total, or ``None`` for every account.
 
         Returns:
-            The exact total; ``Decimal(0)`` when no dividend counts.
+            The exact total; ``Decimal(0)`` when no dividend counts. A well-formed
+            ``account_number`` that no dividend names, a mistyped one included, also gives
+            ``Decimal(0)``: the number isn't checked against the account listing.
 
         Raises:
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
