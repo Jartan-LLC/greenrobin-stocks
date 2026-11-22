@@ -6,7 +6,7 @@ with the kind's status and body kept and nothing chained. The POST is sent exact
 """
 
 import base64
-from typing import Any
+from typing import Any, get_args
 
 import httpx2
 import pytest
@@ -36,6 +36,7 @@ from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
 from greenrobin_stocks._crypto_trading_api.order_errors import (
     _SUBCLASSES,
     SENT_KINDS,
+    SentKind,
     sent_error,
 )
 from greenrobin_stocks._request import install_session_hook
@@ -458,6 +459,12 @@ def test_every_sent_kind_maps_to_a_subclass_of_itself():
     # A kind caught but missing from the mapping would make sent_error return None, and
     # the placement would raise None instead of an error carrying the id.
     assert set(SENT_KINDS) <= {kind for kind, _ in _SUBCLASSES}
+
+
+def test_the_sent_kind_alias_names_the_kinds_caught():
+    # The alias types sent_error's overload; a kind added to SENT_KINDS alone would leave
+    # the placement's mapped error typed as possibly None.
+    assert set(get_args(SentKind)) == set(SENT_KINDS)
 
 
 @pytest.mark.parametrize("error", [ValueError("synthetic"), GreenrobinStocksError("synthetic")])
