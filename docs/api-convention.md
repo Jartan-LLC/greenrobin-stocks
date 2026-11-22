@@ -30,8 +30,8 @@ Other documents cover what this page leaves out:
   compares 4.0.0 with: the API changes page;
 - how to move code written for robin_stocks 3.4.0, the public release, to 4.0.0: the migration
   guide;
-- how models convert fields, the number types in responses, and the number, date and time types
-  inputs accept: the documentation of the models and of numeric, date and time inputs;
+- how models convert fields, the number types in responses, and the number types inputs accept:
+  the documentation of the models and of numeric inputs;
 - the exception classes and which one a failure raises: the error-handling documentation;
 - which account a call acts on when `account_number` is left out, and the session and login
   settings: the reference entries of those methods and the authentication guide.
