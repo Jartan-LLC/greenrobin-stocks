@@ -1,4 +1,4 @@
-"""The package root: its exports, and the 3.4.16 names that now point callers to ``Client``.
+"""The package root: its exports, and the 3.4.16 names that now raise ``RemovedNameError``.
 
 The removed names are read from ``REMOVED_NAMES`` in ``_core``, the one list of them; no test
 here holds a second copy. No test imports an interim module.

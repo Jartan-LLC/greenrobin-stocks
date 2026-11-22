@@ -164,7 +164,10 @@ REMOVED_NAMES: Final[frozenset[str]] = frozenset(
 
 
 class RemovedNameError(GreenrobinStocksError, ImportError):
-    """A package-level name 3.4.16 exported was used; 4.0.0 has it on ``Client`` instead.
+    """A package-level name 3.4.16 exported was used; 4.0.0 removed it.
+
+    Most of these names are ``Client`` methods in 4.0.0; the migration guide the message
+    links says what to use instead of each one.
 
     It derives from ``ImportError`` so that ``from greenrobin_stocks import <name>`` keeps
     its message: Python replaces an ``AttributeError`` raised there with a bare one.
@@ -177,8 +180,9 @@ class RemovedNameError(GreenrobinStocksError, ImportError):
             name: The removed name the caller used.
         """
         super().__init__(
-            f"greenrobin_stocks.{name} was removed in 4.0.0: use greenrobin_stocks.Client"
-            " (rh = greenrobin_stocks.Client()) and see the migration guide,"
-            " https://jartan-llc.github.io/greenrobin-stocks/migrating.html",
+            f"greenrobin_stocks.{name} was removed in 4.0.0: the migration guide,"
+            " https://jartan-llc.github.io/greenrobin-stocks/migrating.html, says what"
+            " to use instead, most often a method of greenrobin_stocks.Client"
+            " (rh = greenrobin_stocks.Client())",
             name="greenrobin_stocks",
         )
