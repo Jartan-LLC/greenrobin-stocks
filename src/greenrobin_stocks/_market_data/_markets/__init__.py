@@ -1,8 +1,8 @@
 """Markets: markets, their hours and the movers.
 
-The modules: ``methods`` holds both mixins, each method a thin pair over one routine of
-``reads``; ``arguments`` the argument rules checked before any request; ``urls`` the
-endpoints; ``models`` the response models; ``errors`` ``UnknownMarketError``.
+This sub-package holds the markets methods of ``SyncMethods`` and ``AsyncMethods``, their
+models and ``UnknownMarketError``. Only the classes in ``__all__`` are exported from the
+package.
 """
 
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
