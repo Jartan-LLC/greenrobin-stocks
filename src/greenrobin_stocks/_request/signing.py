@@ -38,8 +38,7 @@ class SigningInput:
         body: The body bytes this send carries, ``b""`` when there is none. A JSON body is
             serialized once, when the request is built, and these are the bytes that go out.
         now: The client's clock (``ClientState.clock.now()``), in seconds since the epoch,
-            read as this send is built: the time the signer stamps. The test harness's
-            ``FakeClock`` fixes it.
+            read as this send is built: the time the signer stamps.
     """
 
     method: str
