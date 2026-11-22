@@ -37,6 +37,7 @@ token or the file's content.
 """
 
 import logging
+from dataclasses import replace
 from typing import Final, cast
 
 import httpx2
@@ -214,21 +215,11 @@ def _adopt(
     state: ClientState, current: Session, record: SessionRecord, *, retired: SessionRecord | None
 ) -> None:
     """Make ``record`` the session, as one new value with ``dead`` cleared."""
-    make_current(
-        state, Session(record, current.kind, current.session_file, dead=None, retired=retired)
-    )
+    make_current(state, replace(current, record=record, dead=None, retired=retired))
 
 
 def _mark_dead(sessions: SessionState, current: Session, stale: SessionRecord) -> None:
-    sessions.set_current(
-        Session(
-            current.record,
-            current.kind,
-            current.session_file,
-            dead=stale,
-            retired=current.retired,
-        )
-    )
+    sessions.set_current(replace(current, dead=stale))
 
 
 def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Routine[SessionRecord]:

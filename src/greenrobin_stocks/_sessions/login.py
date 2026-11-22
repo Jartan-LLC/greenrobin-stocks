@@ -47,7 +47,6 @@ from greenrobin_stocks._request import (
 from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._sessions import renewal, wire
 from greenrobin_stocks._sessions.errors import FullLoginRequiredError, VerificationTimeoutError
-from greenrobin_stocks._sessions.renewal import renew
 from greenrobin_stocks._sessions.state import (
     LoginKind,
     LoginState,
@@ -170,13 +169,13 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
     """
     end_login(state)
     settings = state.get(SessionState).settings
-    if not settings.store_session:
+    record: SessionRecord | None = None
+    if settings.store_session:
+        record = yield from _load_stored(settings.session_file)
+    else:
         yield from _delete_stored(settings.session_file)
-        yield from full_login(state, options, device_token=new_device_token())
-        return
-    record = yield from _load_stored(settings.session_file)
     if record is None:
-        yield from full_login(state, options, device_token=new_device_token())
+        yield from _full_login(state, options, device_token=new_device_token())
         return
     if record.access_token is None:
         yield from _refused(state, options, record)
@@ -218,7 +217,7 @@ def _stored_login(
     if not accepted:
         yield from _refused(state, options, record)
         return
-    yield from commit(state, record, LoginKind.STORED_SESSION)
+    yield from _commit(state, record, LoginKind.STORED_SESSION)
 
 
 def _check(state: ClientState) -> Routine[bool]:
@@ -246,7 +245,7 @@ def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -
     make_current(state, Session(stored, LoginKind.STORED_SESSION, settings.session_file))
     renewable = True
     try:
-        yield from renew(state, stored, "login")
+        yield from renewal.renew(state, stored, "login")
     except FullLoginRequiredError:
         renewable = False
     except BaseException:
@@ -256,7 +255,7 @@ def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -
         _log_in(state)
         return
     end_login(state)
-    yield from full_login(state, options, device_token=record.device_token or new_device_token())
+    yield from _full_login(state, options, device_token=record.device_token or new_device_token())
 
 
 def token_login(
@@ -307,7 +306,7 @@ def token_login(
         expires_in=None,
         scope=None,
     )
-    yield from commit(state, record, LoginKind.TOKEN)
+    yield from _commit(state, record, LoginKind.TOKEN)
 
 
 def _caller_token(name: str, value: object) -> str | None:
@@ -320,7 +319,7 @@ def _caller_token(name: str, value: object) -> str | None:
     return value or None
 
 
-def full_login(state: ClientState, options: LoginOptions, *, device_token: str) -> Routine[None]:
+def _full_login(state: ClientState, options: LoginOptions, *, device_token: str) -> Routine[None]:
     """Log in with the username and password, through the verification Robinhood asks for.
 
     Args:
@@ -329,16 +328,16 @@ def full_login(state: ClientState, options: LoginOptions, *, device_token: str) 
         device_token: The device token the tokens are issued to.
     """
     login_request = yield from _login_request(state, options, device_token)
-    first = yield from send_login(state, login_request.body())
+    first = yield from _send_login(state, login_request.body())
     if isinstance(first, Refusal):
         if first.workflow_id is None:
             raise first.error
         yield from run_verification(state, device_token=device_token, workflow_id=first.workflow_id)
-        answer = yield from relogin(state, login_request.body())
+        answer = yield from _relogin(state, login_request.body())
     else:
         answer = first
-    record = token_record(answer, device_token=device_token, issued_at=state.clock.now())
-    yield from commit(state, record, LoginKind.FULL)
+    record = _token_record(answer, device_token=device_token, issued_at=state.clock.now())
+    yield from _commit(state, record, LoginKind.FULL)
 
 
 def _login_request(
@@ -364,7 +363,7 @@ def _login_request(
     )
 
 
-def send_login(state: ClientState, body: JSONValue) -> Routine[Answer | Refusal]:
+def _send_login(state: ClientState, body: JSONValue) -> Routine[Answer | Refusal]:
     """Post the login; return its answer, or its 403 with the workflow that names.
 
     Raises:
@@ -392,7 +391,7 @@ def _refusal(error: RequestRefusedError) -> Refusal:
     )
 
 
-def relogin(state: ClientState, body: JSONValue) -> Routine[Answer]:
+def _relogin(state: ClientState, body: JSONValue) -> Routine[Answer]:
     """Post the login again after a completed verification, under the re-login waits.
 
     Raises:
@@ -401,7 +400,7 @@ def relogin(state: ClientState, body: JSONValue) -> Routine[Answer]:
     """
     for seconds in RELOGIN_WAITS:
         yield from wait(seconds)
-        answer = yield from send_login(state, body)
+        answer = yield from _send_login(state, body)
         if not isinstance(answer, Refusal):
             return answer
         if answer.workflow_status != STILL_PROCESSING:
@@ -409,7 +408,7 @@ def relogin(state: ClientState, body: JSONValue) -> Routine[Answer]:
     raise VerificationTimeoutError(RELOGIN_STEP)
 
 
-def token_record(answer: Answer, *, device_token: str, issued_at: float) -> SessionRecord:
+def _token_record(answer: Answer, *, device_token: str, issued_at: float) -> SessionRecord:
     """Build the session record from Robinhood's token answer.
 
     ``expires_in`` and ``scope`` are taken when the answer holds them well typed, else absent.
@@ -436,7 +435,7 @@ def token_record(answer: Answer, *, device_token: str, issued_at: float) -> Sess
     )
 
 
-def commit(state: ClientState, record: SessionRecord, kind: LoginKind) -> Routine[None]:
+def _commit(state: ClientState, record: SessionRecord, kind: LoginKind) -> Routine[None]:
     """End a login that succeeded: save, make the session current, set the flag, install the hook.
 
     With storing on, the record is saved unless it was read from the file
