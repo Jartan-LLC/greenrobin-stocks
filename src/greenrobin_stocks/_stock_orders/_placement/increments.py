@@ -98,8 +98,7 @@ def band_places(value: Decimal) -> int:
     Returns:
         4 below $1, 2 from $1 up.
     """
-    with localcontext(_context(value)):
-        return BELOW_ONE_PLACES if value < 1 else FROM_ONE_PLACES
+    return BELOW_ONE_PLACES if value < 1 else FROM_ONE_PLACES
 
 
 def on_band(value: Decimal) -> bool:
