@@ -123,9 +123,9 @@ def test_without_a_cutoff_equal_ticks_apply_and_the_text_names_no_cutoff():
     check_tick(Decimal("0.35"), "price", EQUAL_NO_CUTOFF)
 
 
-def test_band_tick_returns_the_tick_with_the_cutoff_that_chose_it():
-    assert band_tick(Decimal("0.37"), SPLIT) == (Decimal("0.01"), Decimal("3.00"))
-    assert band_tick(Decimal("3.00"), SPLIT) == (Decimal("0.05"), Decimal("3.00"))
+def test_band_tick_returns_the_tick_with_the_band_that_chose_it():
+    assert band_tick(Decimal("0.37"), SPLIT) == (Decimal("0.01"), "below 3.00")
+    assert band_tick(Decimal("3.00"), SPLIT) == (Decimal("0.05"), "at or above 3.00")
     assert band_tick(Decimal("0.37"), EQUAL_NO_CUTOFF) == (Decimal("0.05"), None)
 
 

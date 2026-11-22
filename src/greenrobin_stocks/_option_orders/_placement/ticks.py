@@ -74,24 +74,27 @@ def is_multiple(value: Decimal, step: Decimal) -> bool:
 
 def band_tick(
     price: Decimal, ticks: OptionTickSchedule | None
-) -> tuple[Decimal, Decimal | None] | None:
-    """Choose the tick a price must be a multiple of, with the cutoff that chose it.
+) -> tuple[Decimal, str | None] | None:
+    """Choose the tick a price must be a multiple of, with the band that chose it.
 
     Args:
         price: A finite price.
         ticks: The option's ``min_ticks``, or ``None``.
 
     Returns:
-        ``(tick, cutoff)`` for the price's band; ``(tick, None)`` when the cutoff is absent
-        and both ticks are equal; ``None`` when no tick applies.
+        ``(tick, band)`` for the price's band, ``band`` worded as ``"below 3.00"`` or
+        ``"at or above 3.00"``; ``(tick, None)`` when the cutoff is absent and both ticks
+        are equal; ``None`` when no tick applies.
     """
     if ticks is None:
         return None
     below, above, cutoff = _tick(ticks.below_tick), _tick(ticks.above_tick), ticks.cutoff_price
     if cutoff is not None:
         with localcontext(_context(price, cutoff)):
-            tick = below if price < cutoff else above
-        return None if tick is None else (tick, cutoff)
+            is_below = price < cutoff
+        tick = below if is_below else above
+        band = f"{'below' if is_below else 'at or above'} {plain_decimal(cutoff)}"
+        return None if tick is None else (tick, band)
     if below is not None and above is not None and below == above:
         return below, None
     return None
@@ -118,19 +121,17 @@ def check_tick(price: Decimal, name: str, ticks: OptionTickSchedule | None) -> N
 
     Raises:
         ValueError: The price is off the tick; the message names the argument, its value,
-            the tick and the cutoff when there is one.
+            the tick and the band when there is a cutoff.
     """
     chosen = band_tick(price, ticks)
     if chosen is None:
         return
-    tick, cutoff = chosen
+    tick, band = chosen
     if is_multiple(price, tick):
         return
     msg = f"{name} is {plain_decimal(price)}, not a multiple of the option's tick {plain_decimal(tick)}"
-    if cutoff is not None:
-        with localcontext(_context(price, cutoff)):
-            band = "below" if price < cutoff else "at or above"
-        msg += f" for prices {band} {plain_decimal(cutoff)}"
+    if band is not None:
+        msg += f" for prices {band}"
     raise ValueError(msg)
 
 
