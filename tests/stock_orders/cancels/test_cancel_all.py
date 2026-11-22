@@ -179,6 +179,37 @@ def test_an_error_that_isnt_a_request_failure_stops_the_run_at_once(client: Clie
     assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
 
 
+def test_an_error_that_stops_the_run_notes_which_orders_still_stand(client: Client, http: HttpMock):
+    cancelled, failed, stopped, untried, last = open_orders(5)
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(cancelled, failed, stopped, untried, last))
+    http.post(cancel_url(cancelled["id"]), json=cancel_answer())
+    http.post(cancel_url(failed["id"]), status=400, json=REFUSAL_BODY)
+    http.post(cancel_url(stopped["id"]), body=UnmappedError("synthetic"))
+
+    with pytest.raises(UnmappedError) as raised:
+        client.cancel_all_stock_orders()
+
+    assert raised.value.__notes__ == [
+        f"Cancel-all stopped during the cancel of {stopped['id']}, which may have been"
+        f" accepted. Cancelled: {cancelled['id']}. Failed: {failed['id']}."
+        f" Not attempted: {untried['id']}, {last['id']}."
+    ]
+
+
+def test_an_error_on_the_first_cancel_notes_none_cancelled(client: Client, http: HttpMock):
+    first, second = open_orders(2)
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
+    http.post(cancel_url(first["id"]), body=UnmappedError("synthetic"))
+
+    with pytest.raises(UnmappedError) as raised:
+        client.cancel_all_stock_orders()
+
+    assert raised.value.__notes__ == [
+        f"Cancel-all stopped during the cancel of {first['id']}, which may have been"
+        f" accepted. Cancelled: none. Failed: none. Not attempted: {second['id']}."
+    ]
+
+
 def test_every_cancel_failed_names_none_cancelled(client: Client, http: HttpMock):
     first, second = open_orders(2)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
