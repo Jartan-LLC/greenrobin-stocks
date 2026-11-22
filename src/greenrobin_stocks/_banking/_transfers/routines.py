@@ -1,15 +1,10 @@
 """The transfer and unlink routines, each one checked POST through the request path.
 
 Every check of an argument runs before the routine's first effect, so a refused argument
-sends nothing. A transfer given an account number reads the account listing before its
-POST, and sends nothing when the listing refuses the account. Only the account the number
-names is read into a model, so another listed account the model can't read doesn't stop the
-transfer. Each routine sends its POST once, through ``post``; the request path sends it
-once more only after a 401, with the renewed session. Neither routine logs or remembers
-anything. ``post`` adds a note to a failure of the POST that Robinhood may have acted on,
-saying what to read before trying again. A success reply is read with ``record_of_reply``,
-the order replies' rule: one that holds no record with an id raises
-``UnexpectedResponseError``, since Robinhood may have acted on the POST.
+sends nothing. Neither routine logs or remembers anything. Each sends its POST through
+``post``, whose docstring says which failures get a note, and reads the success reply with
+``record_of_reply``, whose docstring gives the reply rule. ``check_transfer_account`` reads
+the account listing before a transfer that names an account.
 """
 
 from decimal import Decimal
