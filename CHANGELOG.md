@@ -547,7 +547,9 @@ in 3.4.0, and the Breaking entry says what to change.
 - A crypto limit price or quantity off the pair's increments is refused before the order is
   sent. Before, crypto orders ignored those increments and rounded the caller's price (#70)
 - Stock prices below $1 are checked against the increments Robinhood accepts, at most 4
-  decimal places. Before, they weren't sent at the increments Robinhood accepts (#80)
+  decimal places. Before, a limit or stop price below $1 was rounded to the nearest 4 decimal
+  places without notice, so a buy could go out above the price you gave, and one at or below
+  $0.01 was sent with up to 6 decimal places (#80)
 - `build_holdings` sends a bounded number of requests, none of them per position. Before, it
   sent about 140 requests, and some answered 400 (#89)
 - A crypto order from a login without a crypto account raises `NoCryptoAccountError`. Before,
