@@ -548,5 +548,5 @@ keys raises `CryptoApiKeysMissingError` and sends nothing. When Robinhood refuse
 key it doesn't know, a disabled one or a machine clock that is off, the call raises
 `CryptoApiKeysRefusedError`; [Error handling](project:error-handling.md) describes both.
 
-These calls are not yet proven against Robinhood;
+These calls are not yet proven against Robinhood, so place small orders first;
 [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says what is unchecked.
