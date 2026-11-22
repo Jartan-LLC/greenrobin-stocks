@@ -2,21 +2,31 @@
 
 It imports the stock-order vocabulary from ``greenrobin_stocks._stock_orders._history``, never
 from ``greenrobin_stocks._stock_orders``, which imports this package. The tax-lot sell imports
-the placement stages from here: the stage-1 vocabulary, checks and builders of ``checks``, and
-``prepare_order``, ``send_order`` and ``place_order`` of ``pipeline``. ``bodies.new_ref_id`` is
-the one point a test replaces to fix an order's ``ref_id``.
+the placement stages from here: the stage-1 vocabulary, checks and builders of ``checks``,
+``prepare_order``, ``send_order`` and ``place_order`` of ``pipeline``, and the order form
+version its body replaces placement's with. ``bodies.new_ref_id`` is the one point a test
+replaces to fix an order's ``ref_id``.
 
 The order methods are in ``methods``; nothing here is exported from the package.
 """
 
+from greenrobin_stocks._stock_orders._placement.bodies import (
+    TAX_LOT_ORDER_FORM_VERSION as TAX_LOT_ORDER_FORM_VERSION,
+)
 from greenrobin_stocks._stock_orders._placement.checks import (
-    MarketHours as MarketHours,
+    SESSIONS as SESSIONS,
+)
+from greenrobin_stocks._stock_orders._placement.checks import (
+    TIMES_IN_FORCE as TIMES_IN_FORCE,
 )
 from greenrobin_stocks._stock_orders._placement.checks import (
     OrderKind as OrderKind,
 )
 from greenrobin_stocks._stock_orders._placement.checks import (
     OrderSpec as OrderSpec,
+)
+from greenrobin_stocks._stock_orders._placement.checks import (
+    Session as Session,
 )
 from greenrobin_stocks._stock_orders._placement.checks import (
     Side as Side,

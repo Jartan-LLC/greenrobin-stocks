@@ -2,11 +2,12 @@
 
 Nothing here sends a request. ``build_body`` is not pure: it draws a random ``ref_id`` and
 writes ``bid_ask_timestamp`` in the host's local zone. A caller number is sent as the
-numeric-input rule writes the checked value, never rounded. A number the library computes is put on its increment by
-``increments``: the market-buy collar is the ask rounded up; a trailing sell's stop is
-rounded up and a trailing buy's down, toward the market, and a trailing buy's limit is its
-stop times 1.05 rounded up; the informational ``ask_price`` and ``bid_price`` are rounded to
-the nearest, half up, on their band alone; a by-dollar quantity is rounded up to 6 places.
+numeric-input rule writes the checked value, never rounded. A number the library computes is
+put on its increment by ``increments``: the market-buy collar is the ask rounded up; a
+trailing sell's stop is rounded up and a trailing buy's down, toward the market, and a
+trailing buy's limit is its stop times 1.05 rounded up; the informational ``ask_price`` and
+``bid_price`` are rounded to the nearest, half up, on their band alone; a by-dollar quantity
+is rounded up to 6 places.
 
 Fields, per kind (``—`` absent; every kind also sends the account, instrument, symbol,
 quantity, ``ref_id``, ``time_in_force``, ``side``, ``market_hours`` and ``extended_hours``):
@@ -26,7 +27,9 @@ trailing buy              market     stop         computed        computed
 
 A market buy also sends ``preset_percent_limit`` ``"0.05"``. Every kind but the trailing
 stops sends ``ask_price``, ``bid_price``, ``bid_ask_timestamp`` and ``order_form_version``
-``4``; the trailing stops send ``trailing_peg`` instead.
+``4``; the trailing stops send ``trailing_peg`` instead. A tax-lot sell replaces
+``order_form_version`` with :data:`TAX_LOT_ORDER_FORM_VERSION` and adds its lot and fee
+fields to the market or limit sell body built here.
 """
 
 import datetime
@@ -47,6 +50,7 @@ from greenrobin_stocks._stock_orders._placement.increments import (
 )
 
 ORDER_FORM_VERSION: Final = 4
+TAX_LOT_ORDER_FORM_VERSION: Final = 7
 MARKET_BUY_COLLAR: Final = "0.05"
 TIMESTAMP_FORMAT: Final = "%Y-%m-%d %H:%M:%S.%f"
 

@@ -10,8 +10,8 @@ from greenrobin_stocks._stock_orders._placement.checks import (
     SIDES,
     TIMES_IN_FORCE,
     TRAIL_TYPES,
-    MarketHours,
     OrderKind,
+    Session,
     Side,
     caller_prices,
     check_choice,
@@ -35,7 +35,7 @@ NON_MARKET_KINDS: list[tuple[OrderKind, str]] = [
     ("trailing_stop", "trailing-stop"),
 ]
 ALL_KINDS: list[OrderKind] = ["market", "limit", "stop_loss", "stop_limit", "trailing_stop"]
-OUTSIDE_REGULAR: list[MarketHours] = ["extended_hours", "all_day_hours"]
+OUTSIDE_REGULAR: list[Session] = ["extended_hours", "all_day_hours"]
 SESSION_WORDS = "orders outside regular hours take whole shares"
 
 
@@ -177,7 +177,7 @@ def test_a_str_subclass_cant_pass_a_choice_by_its_own_equality() -> None:
 @pytest.mark.parametrize("text", ["2.5", "0.1"])
 @pytest.mark.parametrize(("kind", "words"), NON_MARKET_KINDS)
 def test_a_fractional_quantity_on_a_non_market_kind_is_refused(
-    kind: OrderKind, words: str, text: str, market_hours: MarketHours
+    kind: OrderKind, words: str, text: str, market_hours: Session
 ) -> None:
     reason = f"a {words} order takes whole shares"
     if market_hours != "regular_hours":
@@ -191,7 +191,7 @@ def test_a_fractional_quantity_on_a_non_market_kind_is_refused(
 
 @pytest.mark.parametrize("market_hours", OUTSIDE_REGULAR)
 def test_a_fractional_market_quantity_outside_regular_hours_is_refused(
-    market_hours: MarketHours,
+    market_hours: Session,
 ) -> None:
     with _raises_exactly(
         ValueError, f"quantity must be a whole number of shares, not 0.5: {SESSION_WORDS}"
@@ -203,7 +203,7 @@ def test_a_fractional_market_quantity_outside_regular_hours_is_refused(
 @pytest.mark.parametrize("kind", ALL_KINDS)
 @pytest.mark.parametrize("text", ["10.000", "2.0", "1", "1E+3"])
 def test_a_whole_valued_quantity_is_accepted_on_every_kind_and_session(
-    text: str, kind: OrderKind, market_hours: MarketHours
+    text: str, kind: OrderKind, market_hours: Session
 ) -> None:
     value = Decimal(text)
     assert check_quantity(value, "quantity", kind=kind, market_hours=market_hours) is value
@@ -378,7 +378,7 @@ def test_every_other_time_in_force_kind_and_side_passes(kind: OrderKind, side: S
 @pytest.mark.parametrize("market_hours", OUTSIDE_REGULAR)
 @pytest.mark.parametrize("kind", ["market", "stop_loss", "stop_limit", "trailing_stop"])
 def test_a_non_limit_kind_outside_regular_hours_is_refused(
-    kind: OrderKind, market_hours: MarketHours
+    kind: OrderKind, market_hours: Session
 ) -> None:
     with _raises_exactly(
         ValueError,
@@ -389,7 +389,7 @@ def test_a_non_limit_kind_outside_regular_hours_is_refused(
 
 
 @pytest.mark.parametrize("market_hours", SESSIONS)
-def test_a_limit_order_trades_in_every_session(market_hours: MarketHours) -> None:
+def test_a_limit_order_trades_in_every_session(market_hours: Session) -> None:
     check_session(market_hours, kind="limit")
 
 

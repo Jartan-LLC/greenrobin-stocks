@@ -51,7 +51,7 @@ CONTRACT: dict[str, object] = {
         (
             "Side",
             "TimeInForce",
-            "MarketHours",
+            "Session",
             "TrailType",
             "OrderKind",
             "OrderSpec",
@@ -62,6 +62,8 @@ CONTRACT: dict[str, object] = {
             "check_prices",
             "check_market_sell_time_in_force",
             "check_session",
+            "SESSIONS",
+            "TIMES_IN_FORCE",
             "quantity_order",
             "dollar_order",
             "trailing_order",
@@ -69,6 +71,7 @@ CONTRACT: dict[str, object] = {
         checks,
     ),
     **dict.fromkeys(("prepare_order", "send_order", "place_order"), pipeline),
+    "TAX_LOT_ORDER_FORM_VERSION": bodies,
     **dict.fromkeys(("SyncMethods", "AsyncMethods"), methods),
 }
 
@@ -116,10 +119,7 @@ def test_each_contract_name_is_one_object_from_the_sub_package_and_its_module(na
 def test_no_contract_name_is_exported(name: str):
     for namespace in (_placement, _stock_orders):
         assert name not in namespace.__all__
-    # Another slot may export its own class under the same name (market data's MarketHours).
-    assert name not in greenrobin_stocks.__all__ or (
-        getattr(greenrobin_stocks, name) is not getattr(CONTRACT[name], name)
-    )
+    assert name not in greenrobin_stocks.__all__
 
 
 def test_prepare_order_reads_the_account_instrument_and_quote_in_order_and_posts_nothing(

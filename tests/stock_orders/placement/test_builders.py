@@ -14,9 +14,9 @@ from greenrobin_stocks._stock_orders._placement.checks import (
     SIDES,
     TIMES_IN_FORCE,
     TRAIL_TYPES,
-    MarketHours,
     OrderKind,
     OrderSpec,
+    Session,
     Side,
     TimeInForce,
     TrailType,
@@ -30,7 +30,7 @@ pytestmark = pytest.mark.unit
 STAGE_1_NAMES = [
     "Side",
     "TimeInForce",
-    "MarketHours",
+    "Session",
     "TrailType",
     "OrderKind",
     "OrderSpec",
@@ -67,7 +67,7 @@ def test_the_sub_package_still_exports_nothing() -> None:
     [
         (Side, ("buy", "sell"), SIDES),
         (TimeInForce, ("gtc", "gfd"), TIMES_IN_FORCE),
-        (MarketHours, ("regular_hours", "extended_hours", "all_day_hours"), SESSIONS),
+        (Session, ("regular_hours", "extended_hours", "all_day_hours"), SESSIONS),
         (TrailType, ("amount", "percentage"), TRAIL_TYPES),
     ],
 )
@@ -400,7 +400,7 @@ def test_the_market_sell_rule_comes_before_the_session_rule() -> None:
 
 @pytest.mark.parametrize("market_hours", ["extended_hours", "all_day_hours"])
 def test_the_session_rule_refuses_every_non_limit_kind_outside_regular_hours(
-    market_hours: MarketHours,
+    market_hours: Session,
 ) -> None:
     refused = f"market_hours is {market_hours!r}, but only limit orders trade outside"
     hours: dict[str, object] = {"time_in_force": "gfd", "market_hours": market_hours}

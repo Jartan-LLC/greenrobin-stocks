@@ -39,9 +39,12 @@ from typing import Final, cast
 from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._request.values import JSONValue
 from greenrobin_stocks._stock_orders._placement import (
-    MarketHours,
+    SESSIONS,
+    TAX_LOT_ORDER_FORM_VERSION,
+    TIMES_IN_FORCE,
     OrderKind,
     OrderSpec,
+    Session,
     TimeInForce,
     check_choice,
     check_market_sell_time_in_force,
@@ -51,7 +54,6 @@ from greenrobin_stocks._stock_orders._placement import (
     check_session,
     check_symbol,
 )
-from greenrobin_stocks._stock_orders._placement.checks import SESSIONS, TIMES_IN_FORCE
 
 LOT_KEYS: Final = ("open_lot_id", "quantity")
 _KEYS_WORDS: Final = "the keys 'open_lot_id' and 'quantity'"
@@ -220,7 +222,7 @@ def tax_lot_sale(
     checked_lots = check_lots(lots)
     checked_limit = None if limit_price is None else check_positive(limit_price, "limit_price")
     checked_time: TimeInForce = check_choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
-    checked_hours: MarketHours = check_choice(market_hours, "market_hours", SESSIONS)
+    checked_hours: Session = check_choice(market_hours, "market_hours", SESSIONS)
     kind: OrderKind = "market" if checked_limit is None else "limit"
     for i, (_, quantity) in enumerate(checked_lots):
         check_quantity(quantity, quantity_label(i), kind=kind, market_hours=checked_hours)
@@ -258,7 +260,7 @@ def lot_fields(sale: TaxLotSale) -> dict[str, JSONValue]:
             for lot_id, quantity in sale.lots
         ],
         "position_effect": "close",
-        "order_form_version": 7,
+        "order_form_version": TAX_LOT_ORDER_FORM_VERSION,
         "estimated_fees": [],
         "estimated_total_fee": "0.00",
     }

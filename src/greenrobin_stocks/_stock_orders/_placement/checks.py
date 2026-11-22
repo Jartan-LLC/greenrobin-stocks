@@ -16,8 +16,8 @@ order, so a call with several mistakes is refused for the first:
 6. the market-sell time-in-force rule;
 7. the session rule: only limit orders trade outside regular hours.
 
-Steps 1 to 4 come first; the tick rule needs
-the instrument record, so it runs after that read (:func:`check_ticks`).
+The tick rule needs the instrument record, so it runs after that read
+(:func:`check_ticks`).
 """
 
 from collections.abc import Mapping
@@ -38,13 +38,13 @@ from greenrobin_stocks._stock_orders._placement.increments import (
 
 Side = Literal["buy", "sell"]
 TimeInForce = Literal["gtc", "gfd"]
-MarketHours = Literal["regular_hours", "extended_hours", "all_day_hours"]
+Session = Literal["regular_hours", "extended_hours", "all_day_hours"]
 TrailType = Literal["amount", "percentage"]
 OrderKind = Literal["market", "limit", "stop_loss", "stop_limit", "trailing_stop"]
 
 SIDES: Final[tuple[Side, ...]] = ("buy", "sell")
 TIMES_IN_FORCE: Final[tuple[TimeInForce, ...]] = ("gtc", "gfd")
-SESSIONS: Final[tuple[MarketHours, ...]] = ("regular_hours", "extended_hours", "all_day_hours")
+SESSIONS: Final[tuple[Session, ...]] = ("regular_hours", "extended_hours", "all_day_hours")
 TRAIL_TYPES: Final[tuple[TrailType, ...]] = ("amount", "percentage")
 
 C = TypeVar("C", bound=str)
@@ -90,7 +90,7 @@ class OrderSpec:
     trail_amount: Decimal | None = None
     trail_type: TrailType | None = None
     time_in_force: TimeInForce
-    market_hours: MarketHours
+    market_hours: Session
 
 
 def check_symbol(value: object) -> str:
@@ -156,9 +156,7 @@ def check_choice(value: object, name: str, accepted: tuple[C, ...]) -> C:
     raise ValueError(msg)
 
 
-def check_quantity(
-    value: Decimal, name: str, *, kind: OrderKind, market_hours: MarketHours
-) -> Decimal:
+def check_quantity(value: Decimal, name: str, *, kind: OrderKind, market_hours: Session) -> Decimal:
     """Check a share quantity against the whole-share rule and the 6-place step.
 
     Only a market order in regular hours takes a fractional quantity; a whole value written
@@ -271,7 +269,7 @@ def check_market_sell_time_in_force(
         raise ValueError(msg)
 
 
-def check_session(market_hours: MarketHours, *, kind: OrderKind) -> None:
+def check_session(market_hours: Session, *, kind: OrderKind) -> None:
     """Refuse a session other than regular hours on any kind but a limit order.
 
     Args:
@@ -341,7 +339,7 @@ def quantity_order(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, 
     checked_stop = None if stop_price is None else check_positive(stop_price, "stop_price")
     checked_side: Side = check_choice(side, "side", SIDES)
     checked_time: TimeInForce = check_choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
-    checked_hours: MarketHours = check_choice(market_hours, "market_hours", SESSIONS)
+    checked_hours: Session = check_choice(market_hours, "market_hours", SESSIONS)
     kind = _kind_by_prices(checked_limit, checked_stop)
     check_quantity(checked_quantity, "quantity", kind=kind, market_hours=checked_hours)
     spec = OrderSpec(
@@ -388,7 +386,7 @@ def dollar_order(
     amount = check_positive(amount_in_dollars, "amount_in_dollars")
     checked_side: Side = check_choice(side, "side", SIDES)
     checked_time: TimeInForce = check_choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
-    checked_hours: MarketHours = check_choice(market_hours, "market_hours", SESSIONS)
+    checked_hours: Session = check_choice(market_hours, "market_hours", SESSIONS)
     check_dollar_minimum(amount)
     check_market_sell_time_in_force(checked_time, kind="market", side=checked_side)
     check_session(checked_hours, kind="market")
@@ -438,7 +436,7 @@ def trailing_order(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, 
     checked_side: Side = check_choice(side, "side", SIDES)
     checked_type: TrailType = check_choice(trail_type, "trail_type", TRAIL_TYPES)
     checked_time: TimeInForce = check_choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
-    checked_hours: MarketHours = check_choice(market_hours, "market_hours", SESSIONS)
+    checked_hours: Session = check_choice(market_hours, "market_hours", SESSIONS)
     check_quantity(checked_quantity, "quantity", kind="trailing_stop", market_hours=checked_hours)
     check_session(checked_hours, kind="trailing_stop")
     return OrderSpec(
