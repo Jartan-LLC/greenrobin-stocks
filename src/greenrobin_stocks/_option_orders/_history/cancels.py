@@ -2,7 +2,7 @@
 
 An order is open when its ``cancel_url`` is present; the URL is only read, never
 requested: every cancel is a POST to ``OPTION_ORDERS_URL`` plus the order's checked id.
-Only cancel-all catches a request failure: a failed cancel's, so it can try the rest.
+Only cancel-all catches a failed cancel, so that it can try the rest.
 Cancel-all reads the whole history, while the open-order read keeps to the window.
 """
 
