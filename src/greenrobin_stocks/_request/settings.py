@@ -77,7 +77,7 @@ class RequestSettings:
     session_hook: SessionHook = NO_SESSION_HOOK
 
 
-def _validated(timeout: object) -> float:
+def _validated_timeout(timeout: object) -> float:
     if timeout is OMITTED:
         return OMITTED
     if isinstance(timeout, bool) or not isinstance(timeout, int | float):
@@ -94,7 +94,7 @@ def _validated(timeout: object) -> float:
     return seconds
 
 
-def _validated_retries(max_retries: object) -> int:
+def _validated_max_retries(max_retries: object) -> int:
     if isinstance(max_retries, bool) or not isinstance(max_retries, int):
         msg = (
             "max_retries must be a whole number of retries, 0 or more,"
@@ -123,8 +123,8 @@ def construct(state: ClientState, timeout: float, max_retries: int) -> None:
         ValueError: ``timeout`` is zero, negative, NaN, infinite or too large for a float,
             or ``max_retries`` is negative.
     """
-    seconds = _validated(timeout)
-    retries = _validated_retries(max_retries)
+    seconds = _validated_timeout(timeout)
+    retries = _validated_max_retries(max_retries)
     state.register(RequestSettings(seconds, retries))
 
 
