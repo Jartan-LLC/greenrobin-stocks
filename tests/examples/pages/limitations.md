@@ -34,6 +34,15 @@ meanwhile.
   have been accepted: either way, read the order back with
   [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
   cancelling again.
+- **Quote streams.** A read-only capture of Robinhood's quote stream confirmed its address, its
+  handshake, the shape of its quote events and its keepalives, but
+  [`stream_quotes`](project:#greenrobin_stocks.Client.stream_quotes) itself has been tested only
+  against a scripted WebSocket. Three things are unknown: how many symbols one subscription may
+  take, as the library sets no limit; whether Robinhood sends a quote field as `Infinity`, which
+  raises `UnreadableFieldError` and ends the stream; and whether Robinhood ends a stream while
+  your code spends a minute or more on one update, since the library sends its keepalive only
+  while the loop waits for the next one. A stream that ends raises, and the library never
+  reconnects: subscribe again.
 - **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.
   [Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
   and how to change it or turn the keep-alive off.
