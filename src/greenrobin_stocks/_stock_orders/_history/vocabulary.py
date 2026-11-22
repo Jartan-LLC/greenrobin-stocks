@@ -85,21 +85,23 @@ def list_stock_orders(
 ) -> Routine[list[StockOrder]]:
     """Read every page of the stock orders list, each order as a model.
 
-    ``account_number`` is checked before the first request, so an empty value, from an unset
-    variable say, can't go out as an empty filter: cancel-all reads its orders here, and
-    whether Robinhood takes an empty filter as no filter is unknown.
+    ``account_number`` and ``start_date`` are checked before the first request, so an empty
+    value, from an unset variable say, can't go out as an empty filter: cancel-all reads its
+    orders here, and whether Robinhood takes an empty filter as no filter is unknown.
 
     Args:
         state: The client's state.
         account_number: Only this account's orders; every account's when ``None``.
-        start_date: Only orders updated at or after it, sent as given.
+        start_date: Only orders updated at or after it, sent as given once it is a
+            non-empty ``str``.
 
     Returns:
         Every order, in Robinhood's order; ``[]`` for none.
 
     Raises:
-        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+        TypeError: ``account_number`` or ``start_date`` isn't a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is
+            empty; nothing is sent.
         RequestFailedError: A page's request failed; no partial list is returned.
         UnreadableFieldError: An order holds a field the model can't read.
     """
@@ -107,9 +109,25 @@ def list_stock_orders(
     if account_number is not None:
         params["account_numbers"] = check_account_number(account_number)
     if start_date is not None:
-        params["updated_at[gte]"] = start_date
+        params["updated_at[gte]"] = _check_start_date(start_date)
     items = yield from paginate(state, ORDERS_URL, params=params or None)
     return [build_stock_order(item) for item in items]
+
+
+def _check_start_date(value: object) -> str:
+    """Return ``value`` when it is a non-empty ``str``; its form is left to Robinhood.
+
+    Raises:
+        TypeError: ``value`` isn't a ``str``.
+        ValueError: ``value`` is empty.
+    """
+    if not isinstance(value, str):
+        msg = 'start_date must be a string, such as "2026-01-02"'
+        raise TypeError(msg)
+    if not value:
+        msg = 'start_date must be a non-empty string, such as "2026-01-02"'
+        raise ValueError(msg)
+    return value
 
 
 def read_stock_order(state: ClientState, order_id: str) -> Routine[StockOrder]:

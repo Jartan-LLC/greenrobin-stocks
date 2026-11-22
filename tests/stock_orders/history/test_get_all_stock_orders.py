@@ -240,6 +240,23 @@ def test_a_bad_account_number_is_refused_before_any_request(
     assert requests(http) == []
 
 
+@pytest.mark.parametrize(
+    ("start_date", "error"),
+    [
+        pytest.param("", ValueError, id="empty"),
+        pytest.param(20260102, TypeError, id="non-str"),
+        pytest.param(datetime.date(2026, 1, 2), TypeError, id="date"),
+    ],
+)
+def test_an_empty_or_non_str_start_date_is_refused_before_any_request(
+    client: Client, http: HttpMock, start_date: object, error: type[Exception]
+):
+    with pytest.raises(error, match=r"^start_date must be"):
+        client.get_all_stock_orders(start_date=start_date)  # pyright: ignore[reportArgumentType]
+
+    assert requests(http) == []
+
+
 def test_completed_orders_give_what_the_export_needs_with_no_further_request(
     client: Client, http: HttpMock
 ):
