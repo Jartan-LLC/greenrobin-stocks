@@ -264,7 +264,8 @@ The method, not its arguments, fixes what a call returns:
 - A call whose result is one value, such as an ID, a name or a total, returns that value bare, and
   its name says which value (`get_crypto_id`, `get_name_by_symbol`, `get_total_dividends`).
 - A call that places, changes or cancels something returns the model of the record Robinhood sends
-  back for it, or `None` when Robinhood's response has no body.
+  back for it, or `None` when Robinhood's response has no body or, for a cancel, is an empty
+  JSON object, `{}` (R-6).
 - Otherwise, `None` means only that there is no such record (R-6).
 
 Models carry `.raw`, the original payload. The fields of a model and the number type of a value
@@ -349,6 +350,16 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   which lists the options matching an expiration date and a strike, returns `[]` when nothing
   matches.
 - A response value the library can't convert raises an exception that names the field.
+- The reply to a POST that places or cancels an order is the exception, since Robinhood may
+  have acted on the POST:
+  - A reply that can't be read as an order, or has no order ID, raises
+    `UnexpectedResponseError`, a `RequestFailedError`, never `UnreadableFieldError`. Its `body`
+    is the reply, and its message says the order may have been placed, or the cancel accepted.
+  - A reply with no body returns `None`, and so does an empty JSON object, `{}`, in reply to a
+    cancel.
+  - The POST is sent once, and sent again only after a 401 that renews the session.
+  - After a timeout or one of these failures, a caller reads the open orders and the recent
+    order history before placing the order again.
 - A collection read that finds no record, such as the positions of an empty account, returns `[]`.
 - A call for one record the caller doesn't name, such as the latest notification, returns `None`
   when there is none, and its return annotation includes `None`.
