@@ -62,8 +62,8 @@ ones its step lines print, and an offline test checks them against the tool's st
   `--account`. Only then does the deposit prove that `account_id` routes the money; into the
   link's own account, it proves only that Robinhood accepts the form.
 - On a re-run after a deposit was sent, decline the deposit's screen.
-- Before the tool, run the live read of `get_historical_portfolio`. Robinhood's
-  historical-portfolio endpoint hasn't been seen answering, so the gate reads it live:
+- Before the tool, run the live read of `get_historical_portfolio`, which checks that
+  Robinhood's historical-portfolio endpoint answers:
 
   ```text
   make test-integration ARGS='tests/integration/test_live.py -k get_historical_portfolio'
@@ -91,8 +91,8 @@ Only the step line `#90: raised before sending` gives #90's check its live proof
 `#90: not applicable, crypto account exists` means a crypto account exists, so the check doesn't
 apply. After any other outcome, a decline, a skip or a stop included, and after a run that prints
 no #90 line, #90's live proof is still owed, and the owner doesn't open the crypto account until a
-later crypto-section-alone run proves it. The tool keeps nothing between runs: it runs #90's check whenever there is no crypto account,
-and that check sends no request.
+later crypto-section-alone run proves it. The tool keeps nothing between runs: it runs #90's
+check whenever there is no crypto account, and that check sends no request.
 
 ## Steps
 
@@ -110,7 +110,7 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
   - Expected answer: `account reads: <type>, <count> day trades`, for example
     `account reads: cash, 0 day trades`.
 - limit buy — one share of `--stock`, a buy limit far below the market.
-  - Purpose: a resting limit buy, which the baseline saw accepted, rested and cancelled.
+  - Purpose: a resting limit buy, which 3.4.16 placed, rested and cancelled.
   - Safeguard: the limit is at most half the bid, on the stock's tick; settled cash covers it;
     cancelled at once.
   - Session: none (good till cancelled).
@@ -130,14 +130,14 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
   - Expected answer: `stop-loss sell: rested, cancel confirmed`, or
     `stop-loss sell: skipped, no held position fits`.
 - stop-limit buy — one share of `--stock`, its stop and limit equal, far above the market.
-  - Purpose: #47's fix. The baseline's stop-limit buy was rejected ("Invalid limit order.")
+  - Purpose: #47's fix. Under 3.4.16 the stop-limit buy was rejected ("Invalid limit order.")
     because the library added the market-buy collar.
   - Safeguard: the stop is at least one and a half times the ask; settled cash covers the
     limit; cancelled at once.
   - Session: none.
   - Expected answer: `stop-limit buy: rested, cancel confirmed`.
 - trailing-stop sell — one whole share of a held position, a 50% trailing stop.
-  - Purpose: a resting trailing stop, which the baseline saw accepted, rested and cancelled.
+  - Purpose: a resting trailing stop, which 3.4.16 placed, rested and cancelled.
   - Safeguard: the trail is 50%; only a position with a whole share available for sells fits;
     cancelled at once.
   - Session: none.
@@ -145,7 +145,7 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
     `trailing-stop sell: skipped, no held position fits`.
 - extended-hours limit buy — one share of `--stock`, a buy limit far below the market, for
   extended hours.
-  - Purpose: #46's fix. The baseline's extended-hours limit buy was rejected ("Extended hours
+  - Purpose: #46's fix. Under 3.4.16 the extended-hours limit buy was rejected ("Extended hours
     and market hours mismatch.").
   - Safeguard: the limit is at most half the bid; settled cash covers it; cancelled at once.
   - Session: extended hours.
@@ -167,7 +167,7 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
     `skipped, no quote`, and with half the bid under the smallest tick,
     `skipped, too near the market`.
 - penny round trip — a market buy of one share of `--stock`, then a market sell of what filled.
-  - Purpose: the first filled round trip, which the baseline saw fill both ways.
+  - Purpose: the first filled round trip, which filled both ways under 3.4.16.
   - Safeguard: settled cash covers the market-buy collar; the buy must fill within its wait;
     the sell sells exactly the filled quantity; on a margin account with 3 or more recent day
     trades it is held.
@@ -175,7 +175,7 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
   - Expected answer: `penny round trip: filled`, or `penny round trip: held`.
 - fractional round trip — a $1 buy of `--fractional-stock` by dollar amount, then a sell of
   the quantity it filled.
-  - Purpose: #44's fix. The baseline's $1 fractional buy was rejected ("Fractional orders must
+  - Purpose: #44's fix. Under 3.4.16 the $1 fractional buy was rejected ("Fractional orders must
     be at least $1.") because the quantity was rounded down; a by-dollar buy is now never under
     the amount asked.
   - Safeguard: settled cash covers $1 plus one quantity step; the buy must fill within its
@@ -184,7 +184,7 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
   - Session: regular hours. A sell reached outside it stops the run, the round trip unfinished.
   - Expected answer: `fractional round trip: filled`, or `fractional round trip: held`.
 - #90 — the crypto section's first step: #90's check when the login has no crypto account.
-  - Purpose: #90's fix. The baseline's crypto orders without a crypto account were rejected
+  - Purpose: #90's fix. Under 3.4.16 crypto orders without a crypto account were rejected
     ("account_id ... may not be null"); the fixed library raises its no-crypto-account error
     before sending. With a crypto account, the check doesn't apply.
   - Safeguard: one crypto limit buy of `--crypto-pair` through every safeguard (at most half
@@ -196,8 +196,8 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
     proof; `#90: not applicable, crypto account exists` with one. Any other outcome, or a run
     with no #90 line, leaves #90's live proof owed (`## The crypto gates`).
 - crypto limit buy — a crypto limit buy of `--crypto-pair`, far below the market.
-  - Purpose: the resting crypto limit order, rejected at the baseline for want of a
-    crypto account.
+  - Purpose: the resting crypto limit order, rejected under 3.4.16 for want of a crypto
+    account.
   - Safeguard: the limit is at most half the bid; settled cash of the gate account covers it;
     cancelled at once. Without a crypto account nothing is sent.
   - Session: none.
@@ -205,8 +205,7 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
     `crypto limit buy: parked` without one.
 - crypto round trip — a $1 crypto buy of `--crypto-pair` by price, then a sale of the quantity
   it filled.
-  - Purpose: the $1 crypto round trip, rejected at the baseline for want of a crypto
-    account.
+  - Purpose: the $1 crypto round trip, rejected under 3.4.16 for want of a crypto account.
   - Safeguard: settled cash covers $1 plus one quantity step; the buy must fill within its
     wait; the sale sells exactly the filled quantity. Without a crypto account nothing is sent.
   - Session: none.
@@ -227,9 +226,9 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
     `skipped, product not enabled` or `skipped, no contract named`.
 - $1 deposit — one $1 deposit into the gate account, through
   `deposit_funds_to_robinhood_account` with `account_number`.
-  - Purpose: one $1 deposit, made with `account_number` into an account other than the one the
-    bank link is linked to, confirms that Robinhood routes the money to the account number sent
-    as `account_id`.
+  - Purpose: one $1 deposit, made with `account_number`, confirms that Robinhood routes the
+    money to the account number sent as `account_id`. It proves that only with the gate account
+    `## Before you start` requires.
   - Safeguard:
     - The screen shows the POST as it will be sent, with the account number as `{id}`.
     - It is sent only on the typed approval, and once. The tool never resends it, after a 401

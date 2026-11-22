@@ -9,8 +9,8 @@ export VIRTUAL_ENV := $(CURDIR)/.venv
 export PATH := $(VIRTUAL_ENV)/bin:$(PATH)
 unexport UV_SYSTEM_PYTHON
 
-# The unit suite's coverage floor (#68): the total `make test` measured when the floor was
-# set, rounded down to a whole percent. It never rises on its own; raise it by hand.
+# The unit suite's coverage floor (#68), a whole percent. It never rises on its own; raise
+# it by hand.
 COVERAGE_FLOOR := 99
 # Precision 2 compares the total to the hundredth: at the default 0, 90.6 rounds up and passes 91.
 COVERAGE_ARGS = --cov --cov-report=term:skip-covered --cov-precision=2 --cov-fail-under=$(COVERAGE_FLOOR)
@@ -59,10 +59,10 @@ test-versions:  ## Run the unit suite, coverage floor included, under Python 3.1
 	if [ -n "$$failed" ]; then echo "Failed under Python:$$failed"; exit 1; fi; \
 	echo "Passed under Python: $(PYTHON_VERSIONS)"
 
-test-integration:  ## Run the live tests against a real Robinhood account, by hand only: make test-integration ARGS='-k TestStocks'
+test-integration:  ## Run the live tests against a real Robinhood account, by hand only: make test-integration ARGS='-k get_historical_portfolio'
 	pytest -m integration $(ARGS)
 
-drift-check:  ## Read-only live check of Robinhood's API against the models, on the owner's machine with the stored session, never in CI; scheduling: tests/integration/final_gate_run_sheet.md
+drift-check:  ## Read-only live check of the API against the models, on the owner's machine, never in CI: tests/integration/final_gate_run_sheet.md
 	PYTHONDONTWRITEBYTECODE=1 python -m pytest -m integration -p no:cacheprovider -p tests.integration.drift_plugin tests/integration/test_live.py::test_read
 
 docs:  ## Build the docs site, warnings-as-errors
