@@ -75,10 +75,10 @@ def stop_loss(side: str, form: str) -> tuple[Place, str, dict[str, Any]]:
         )
     return (
         lambda c: c.order_crypto_api_stop_loss(
-            " doge-usd ", "12.340000", side, "0.120000", amount_in="price", time_in_force="GTC"
+            " doge-usd ", "12.340000", side, "0.120000", amount_in="price", time_in_force="GFD"
         ),
         "stop_loss",
-        {"quote_amount": "12.340000", "stop_price": "0.120000", "time_in_force": "gtc"},
+        {"quote_amount": "12.340000", "stop_price": "0.120000", "time_in_force": "gfd"},
     )
 
 
@@ -86,14 +86,14 @@ def stop_limit(side: str, form: str) -> tuple[Place, str, dict[str, Any]]:
     if form == "quantity":
         return (
             lambda c: c.order_crypto_api_stop_limit(
-                " doge-usd ", "100", side, "0.123400", "0.120000", time_in_force=" gtc "
+                " doge-usd ", "100", side, "0.123400", "0.120000", time_in_force=" gfw "
             ),
             "stop_limit",
             {
                 "asset_quantity": "100",
                 "limit_price": "0.123400",
                 "stop_price": "0.120000",
-                "time_in_force": "gtc",
+                "time_in_force": "gfw",
             },
         )
     return (
@@ -104,14 +104,14 @@ def stop_limit(side: str, form: str) -> tuple[Place, str, dict[str, Any]]:
             "0.123400",
             "0.120000",
             amount_in="price",
-            time_in_force="Gtc\t",
+            time_in_force="Gfm\t",
         ),
         "stop_limit",
         {
             "quote_amount": "12.340000",
             "limit_price": "0.123400",
             "stop_price": "0.120000",
-            "time_in_force": "gtc",
+            "time_in_force": "gfm",
         },
     )
 
@@ -218,6 +218,49 @@ def test_a_stop_order_given_no_time_in_force_is_sent_good_till_cancelled(
     body = json.loads(http.calls[-1].request.content)
     (config,) = [value for key, value in body.items() if key.endswith("_order_config")]
     assert config["time_in_force"] == "gtc"
+
+
+# Each of the four times in force is sent lower-cased, given in any case and with spaces
+
+STOP_ORDERS: list[Callable[[Client, str], CryptoApiOrder]] = [
+    lambda c, tif: c.order_crypto_api_stop_loss(
+        SYMBOL, "100", "buy", "0.120000", time_in_force=tif
+    ),
+    lambda c, tif: c.order_crypto_api_stop_limit(
+        SYMBOL, "100", "buy", "0.123400", "0.120000", time_in_force=tif
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    ("given", "sent"),
+    [
+        ("gtc", "gtc"),
+        ("GTC", "gtc"),
+        ("gfd", "gfd"),
+        ("GFD", "gfd"),
+        ("gfw", "gfw"),
+        (" gfw ", "gfw"),
+        ("gfm", "gfm"),
+        ("Gfm\t", "gfm"),
+    ],
+)
+@pytest.mark.parametrize("place", STOP_ORDERS, ids=["stop_loss", "stop_limit"])
+def test_a_stop_order_sends_each_time_in_force_lower_cased(
+    client: Client,
+    http: HttpMock,
+    place: Callable[[Client, str], CryptoApiOrder],
+    given: str,
+    sent: str,
+):
+    serve_pair(http)
+    http.post(ORDERS_URL, status=201, json=order())
+
+    place(keyed(client), given)
+
+    body = json.loads(http.calls[-1].request.content)
+    (config,) = [value for key, value in body.items() if key.endswith("_order_config")]
+    assert config["time_in_force"] == sent
 
 
 # A client order id the caller gives is sent as given, and none is made

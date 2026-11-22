@@ -21,7 +21,7 @@ from decimal import Decimal
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto.arithmetic import is_multiple
-from greenrobin_stocks._crypto_trading_api.checks import choice, positive
+from greenrobin_stocks._crypto_trading_api.checks import choice, joined, positive
 from greenrobin_stocks._crypto_trading_api.order_errors import (
     SENT_KINDS,
     CryptoApiPairUnusableError,
@@ -52,6 +52,8 @@ from greenrobin_stocks._request.errors import uncancelled_text
 ORDERS_PATH = "/api/v1/crypto/trading/orders/"
 SIDES = ("buy", "sell")
 AMOUNT_FORMS = ("quantity", "price")
+# The stop orders' times in force, as Robinhood's published v1 schema lists them.
+TIMES_IN_FORCE = ("gtc", "gfd", "gfw", "gfm")
 ORDER_TYPES = ("limit", "market", "stop_limit", "stop_loss")
 ORDER_STATES = ("open", "canceled", "partially_filled", "filled", "failed")
 ENDED_STATES = ("canceled", "filled", "failed")
@@ -84,22 +86,23 @@ def new_client_order_id() -> str:
 
 
 def _checked_time_in_force(value: object) -> str:
-    """Return ``"gtc"`` for ``value`` given as ``"gtc"`` in any case, with or without spaces.
-
-    Crypto trades around the clock, so a crypto order has no close to expire at: the library
-    takes only good till cancelled, though Robinhood's v1 schema lists more for a stop order.
+    """Return ``value`` trimmed and lower-cased, when that is one of ``TIMES_IN_FORCE``.
 
     Raises:
         TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is anything but ``"gtc"``.
+        ValueError: ``value``, trimmed and lower-cased, isn't one of ``TIMES_IN_FORCE``.
     """
     if not isinstance(value, str):
-        msg = f"time_in_force must be the str 'gtc', not {type(value).__name__}"
+        msg = (
+            f"time_in_force must be a str, one of {joined(TIMES_IN_FORCE)}, "
+            f"not {type(value).__name__}"
+        )
         raise TypeError(msg)
-    if value.strip().casefold() != "gtc":
-        msg = f"time_in_force must be 'gtc', not {value!r}"
+    checked = value.strip().casefold()
+    if checked not in TIMES_IN_FORCE:
+        msg = f"time_in_force must be one of {joined(TIMES_IN_FORCE)}, not {value!r}"
         raise ValueError(msg)
-    return "gtc"
+    return checked
 
 
 def _checked_client_order_id(value: object) -> str:
@@ -735,9 +738,9 @@ class SyncMethods(SyncCore):
             stop_price: The stop price, greater than zero, as a ``Decimal``, a ``str`` or an
                 ``int``.
             amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
-            time_in_force: ``"gtc"`` (good till cancelled), the default and the only value
-                taken, in any case and with or without spaces around it; it is sent as
-                ``"gtc"``.
+            time_in_force: ``"gtc"`` (good till cancelled), the default, ``"gfd"`` (good for
+                the day), ``"gfw"`` (good for the week) or ``"gfm"`` (good for the month), in
+                any case and with or without spaces around it; it is sent lower-cased.
             client_order_id: The order's client order id, a non-empty ``str``, sent as given;
                 ``None``, the default, sends a fresh UUID4.
 
@@ -811,9 +814,9 @@ class SyncMethods(SyncCore):
             stop_price: The stop price, greater than zero, as a ``Decimal``, a ``str`` or an
                 ``int``.
             amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
-            time_in_force: ``"gtc"`` (good till cancelled), the default and the only value
-                taken, in any case and with or without spaces around it; it is sent as
-                ``"gtc"``.
+            time_in_force: ``"gtc"`` (good till cancelled), the default, ``"gfd"`` (good for
+                the day), ``"gfw"`` (good for the week) or ``"gfm"`` (good for the month), in
+                any case and with or without spaces around it; it is sent lower-cased.
             client_order_id: The order's client order id, a non-empty ``str``, sent as given;
                 ``None``, the default, sends a fresh UUID4.
 
@@ -1210,9 +1213,9 @@ class AsyncMethods(AsyncCore):
             side: ``"buy"`` or ``"sell"``.
             stop_price: The stop price, greater than zero.
             amount_in: ``"quantity"`` or ``"price"``.
-            time_in_force: ``"gtc"`` (good till cancelled), the default and the only value
-                taken, in any case and with or without spaces around it; it is sent as
-                ``"gtc"``.
+            time_in_force: ``"gtc"`` (good till cancelled), the default, ``"gfd"`` (good for
+                the day), ``"gfw"`` (good for the week) or ``"gfm"`` (good for the month), in
+                any case and with or without spaces around it; it is sent lower-cased.
             client_order_id: The order's client order id, a non-empty ``str``; ``None`` sends
                 a fresh UUID4.
 
@@ -1282,9 +1285,9 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price, greater than zero.
             stop_price: The stop price, greater than zero.
             amount_in: ``"quantity"`` or ``"price"``.
-            time_in_force: ``"gtc"`` (good till cancelled), the default and the only value
-                taken, in any case and with or without spaces around it; it is sent as
-                ``"gtc"``.
+            time_in_force: ``"gtc"`` (good till cancelled), the default, ``"gfd"`` (good for
+                the day), ``"gfw"`` (good for the week) or ``"gfm"`` (good for the month), in
+                any case and with or without spaces around it; it is sent lower-cased.
             client_order_id: The order's client order id, a non-empty ``str``; ``None`` sends
                 a fresh UUID4.
 
