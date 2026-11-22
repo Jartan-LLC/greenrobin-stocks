@@ -11,14 +11,16 @@ read, never requested. No routine reads the crypto account, logs, retries or rem
 answer. Every cancel reads its reply with ``order_of_reply``: one it can't read, or a
 non-empty object with no order id, is a request failure, since Robinhood may have cancelled
 the order. Cancel-all catches a failed cancel's exception, so it can try the rest, and any
-other a cancel raises, to note how far the run got before raising it again.
+other a cancel raises, to note how far the run got before raising it again. It counts, rather
+than cancels, an open order whose id or record it can't read, so one such order, which
+Robinhood may keep listing, never stops the others' cancels.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.models import CryptoOrder
 from greenrobin_stocks._crypto.placement import ORDERS_URL, order_of_reply
 from greenrobin_stocks._crypto.reads import is_path_segment
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._request import (
     CancelAllError,
     JSONValue,
@@ -28,6 +30,7 @@ from greenrobin_stocks._request import (
     request,
 )
 from greenrobin_stocks._request.entries import exchange
+from greenrobin_stocks._request.errors import uncancelled_text
 
 
 def order_url(order_id: str) -> str:
@@ -55,19 +58,6 @@ def checked_order_id(order_id: object) -> str:
         msg = f"order_id must be a Robinhood order id, not {order_id!r}"
         raise ValueError(msg)
     return order_id
-
-
-def open_order_id(order: CryptoOrder) -> str:
-    """Return the id an open order is cancelled by.
-
-    Raises:
-        UnexpectedResponseError: The order has no id, or one that can't name an order.
-    """
-    if order.id is None or not is_path_segment(order.id):
-        raise UnexpectedResponseError(
-            method="GET", url=ORDERS_URL, body=order.raw, detail="open order has no usable id"
-        )
-    return order.id
 
 
 def read_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
@@ -128,29 +118,40 @@ def cancel_order(state: ClientState, order_id: object) -> Routine[CryptoOrder | 
 
 
 def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
-    """Cancel every open order by its id, in order, each once, whatever the others' outcome.
+    """Cancel every open order it can name, by its id, in order, each once, whatever the others'.
 
-    Every open order's id is checked before the first POST, and an id read twice is
-    cancelled once. Each cancel is ``send_cancel``'s, so a reply it refuses is a failed
-    cancel, as is a 2xx answer that isn't JSON. Any other exception stops the run at once and
-    propagates with a note saying the cancel it stopped may have been accepted, counting the
-    orders cancelled, failed and not attempted, and pointing to
-    ``get_all_open_crypto_orders``; it names no order id. Only an ``Exception`` is noted:
-    a ``KeyboardInterrupt`` or a task cancellation mostly arrives while a request is out, where
-    the driver sees it and closes the routine, so it carries no note.
+    An open order whose record can't be built, or whose id can't name an order, is counted
+    and not cancelled; an id read twice is cancelled once. Each cancel is ``send_cancel``'s,
+    so a reply it refuses is a failed cancel, as is a 2xx answer that isn't JSON. Any other
+    exception stops the run at once and propagates with a note saying the cancel it stopped
+    may have been accepted, counting the orders cancelled, failed and not attempted, pointing
+    to ``get_all_open_crypto_orders``, and giving the orders counted; it names no order id.
+    Only an ``Exception`` is noted: a ``KeyboardInterrupt`` or a task cancellation mostly
+    arrives while a request is out, where the driver sees it and closes the routine, so it
+    carries no note.
 
     Returns:
-        The open orders read before cancelling, each once, as first read, when every
-        cancel succeeded.
+        The open orders read before cancelling, each once, as first read, when every open
+        order was cancelled.
 
     Raises:
-        CancelAllError: At least one cancel raised a ``RequestFailedError``; it is raised
-            after the last cancel, chained to the first failure.
+        CancelAllError: At least one cancel raised a ``RequestFailedError``, or at least one
+            open order was counted; it is raised after the last cancel, chained to the first
+            failure, or when none failed to an ``UnexpectedResponseError`` for the read.
     """
-    orders = yield from read_open_orders(state)
+    items = yield from paginate(state, ORDERS_URL)
     unique: dict[str, CryptoOrder] = {}
-    for order in orders:
-        unique.setdefault(open_order_id(order), order)
+    uncancelled = 0
+    for item in filter(_may_be_open, items):
+        try:
+            order = build(CryptoOrder, item)
+        except UnreadableFieldError:
+            uncancelled += 1
+            continue
+        if order.id is None or not is_path_segment(order.id):
+            uncancelled += 1
+            continue
+        unique.setdefault(order.id, order)
     cancelled: list[str] = []
     failed: list[str] = []
     first_failure: RequestFailedError | None = None
@@ -164,26 +165,38 @@ def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
                 first_failure = error
         except Exception as error:
             error.add_note(
-                _stopped_note(len(cancelled), len(failed), len(order_ids) - position - 1)
+                _stopped_note(
+                    len(cancelled), len(failed), len(order_ids) - position - 1, uncancelled
+                )
             )
             raise
         else:
             cancelled.append(order_id)
+    if first_failure is None and uncancelled:
+        first_failure = UnexpectedResponseError(
+            method="GET", url=ORDERS_URL, detail="open orders that can't be cancelled"
+        )
     if first_failure is not None:
         raise CancelAllError(
-            cancelled_ids=cancelled, failed_ids=failed, first_failure=first_failure
+            cancelled_ids=cancelled,
+            failed_ids=failed,
+            first_failure=first_failure,
+            uncancelled=uncancelled,
         )
     return list(unique.values())
 
 
-def _stopped_note(cancelled: int, failed: int, untried: int) -> str:
+def _stopped_note(cancelled: int, failed: int, untried: int, uncancelled: int) -> str:
     """Return the note for an error that stopped cancel-all: how many orders had each outcome.
 
     It names no order id, because exception text keeps order ids out (``docs/logging.md``),
     as ``CancelAllError``'s message does, so it points to the open orders instead.
     """
-    return (
+    note = (
         "Cancel-all stopped during a cancel, which may have been accepted."
         f" Cancelled: {cancelled}. Failed: {failed}. Not attempted: {untried}."
         " Call get_all_open_crypto_orders to see which orders still stand."
     )
+    if uncancelled:
+        note += f" {uncancelled_text(uncancelled)}."
+    return note

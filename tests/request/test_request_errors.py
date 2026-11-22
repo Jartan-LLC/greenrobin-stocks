@@ -145,6 +145,12 @@ COPIES: dict[str, Callable[[RequestFailedError], object]] = {
             failed_ids=["b"],
             first_failure=RequestRefusedError(method="POST", url=URL, status=400, body=REFUSAL),
         ),
+        CancelAllError(
+            cancelled_ids=["a"],
+            failed_ids=[],
+            first_failure=UnexpectedResponseError(method="GET", url=URL),
+            uncancelled=2,
+        ),
     ],
     ids=lambda exc: type(exc).__name__,
 )
@@ -231,7 +237,8 @@ def test_cancel_all_is_a_request_failure_of_no_single_kind():
 def test_cancel_all_takes_keywords_only():
     parameters = inspect.signature(CancelAllError).parameters
 
-    assert list(parameters) == ["cancelled_ids", "failed_ids", "first_failure"]
+    assert list(parameters) == ["cancelled_ids", "failed_ids", "first_failure", "uncancelled"]
+    assert parameters["uncancelled"].default == 0
     assert {p.kind for p in parameters.values()} == {inspect.Parameter.KEYWORD_ONLY}
 
 
@@ -261,3 +268,43 @@ def test_cancel_all_message_counts_the_failures_and_names_no_id_or_body():
     )
     assert exc.args == (str(exc),)
     assert_no_secret(exc, "id-cancelled", "id-failed", "buying power", QUERY_VALUE)
+
+
+def test_cancel_all_counts_the_open_orders_it_could_not_cancel_naming_no_id():
+    exc = CancelAllError(
+        cancelled_ids=["id-cancelled"],
+        failed_ids=["id-failed"],
+        first_failure=first_failure(),
+        uncancelled=3,
+    )
+
+    assert exc.uncancelled == 3
+    assert str(exc) == (
+        f"Cancel-all failed: POST {REDACTED_ACCOUNT_URL}, status 400: "
+        "1 of 2 cancels failed, the first with RequestRefusedError; "
+        "3 open orders with an id or record that can't be read weren't cancelled: "
+        "cancel them in the Robinhood app"
+    )
+    assert_no_secret(exc, "id-cancelled", "id-failed")
+
+
+def test_cancel_all_with_only_uncancelled_orders_gives_their_count_alone():
+    exc = CancelAllError(
+        cancelled_ids=["id-cancelled"],
+        failed_ids=[],
+        first_failure=UnexpectedResponseError(method="GET", url=URL),
+        uncancelled=1,
+    )
+
+    assert str(exc).endswith(
+        ": 1 open order with an id or record that can't be read wasn't cancelled: "
+        "cancel it in the Robinhood app"
+    )
+    assert "cancels failed" not in str(exc)
+
+
+def test_cancel_all_counts_none_uncancelled_by_default():
+    exc = CancelAllError(cancelled_ids=[], failed_ids=["b"], first_failure=first_failure())
+
+    assert exc.uncancelled == 0
+    assert "Robinhood app" not in str(exc)

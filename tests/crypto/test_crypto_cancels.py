@@ -2,9 +2,10 @@
 
 A cancel returns ``None`` for an empty answer and the order Robinhood sends back otherwise;
 every failure raises after exactly one POST, a reply that can't be read as an order as a
-request failure. Cancel-all reads the open orders, checks every
-id, then cancels each by its id, in order, once, and after a failed cancel still tries the
-rest, then raises ``CancelAllError``. Nothing is logged in place of raising, and every
+request failure. Cancel-all reads the open orders, then cancels each by its id, in order,
+once, and after a failed cancel still tries the rest; an open order whose id or record can't be
+read is counted, not cancelled. Then it raises ``CancelAllError`` for a failed cancel or a
+counted order. Nothing is logged in place of raising, and every
 request is answered by the suite mock.
 """
 
@@ -657,36 +658,144 @@ def test_cancel_all_with_a_failing_history_page_sends_no_post(
     assert_not_logged_instead(caplog)
 
 
-# An open order without a usable id raises before any POST
+# An open order cancel-all can't name or read isn't cancelled: the others are, then
+# CancelAllError counts it and points to the Robinhood app, naming no order id
 
-
-@pytest.mark.parametrize(
-    "unusable",
-    [REMOVED, None, "..", ".", "a/b", "%2e%2e", "a\\b", "a\nb"],
-    ids=["absent", "null", "dot-dot", "dot", "slash", "percent", "backslash", "newline"],
+UNUSABLE_IDS: list[Any] = [
+    pytest.param(unusable, id=name)
+    for name, unusable in (
+        ("absent", REMOVED),
+        ("null", None),
+        ("dot-dot", ".."),
+        ("dot", "."),
+        ("slash", "a/b"),
+        ("percent", "%2e%2e"),
+        ("backslash", "a\\b"),
+        ("newline", "a\nb"),
+    )
+]
+# An open history item that can't be read: a field value, an item that isn't an object, and a
+# cancel_url that is set but isn't text.
+UNREADABLE_OPEN_ITEMS: list[Any] = [
+    *(
+        pytest.param(open_order(ORDER_ID_B, **{case.values[0]: case.values[1]}), id=case.id)
+        for case in UNREADABLE_ORDER_FIELDS
+    ),
+    *(pytest.param(case.values[0], id=case.id) for case in NOT_KNOWN_CLOSED),
+]
+ONE_UNCANCELLED = (
+    f"Cancel-all failed: GET {ORDERS_URL}: 1 open order with an id or record that can't be"
+    " read wasn't cancelled: cancel it in the Robinhood app"
 )
-def test_cancel_all_refuses_an_unusable_open_order_id_before_any_post(
+
+
+def assert_the_others_cancelled_and_one_counted(http: HttpMock, error: CancelAllError) -> None:
+    assert (error.cancelled_ids, error.failed_ids, error.uncancelled) == (
+        (ORDER_ID_A, ORDER_ID_C),
+        (),
+        1,
+    )
+    assert str(error) == ONE_UNCANCELLED
+    assert (error.method, error.url, error.status, error.body) == ("GET", ORDERS_URL, None, None)
+    assert type(error.__cause__) is UnexpectedResponseError
+    for order_id in (ORDER_ID_A, ORDER_ID_B, ORDER_ID_C):
+        assert order_id not in str(error)
+    assert posts(http) == [order_cancel_url(ORDER_ID_A), order_cancel_url(ORDER_ID_C)]
+
+
+@pytest.mark.parametrize("unusable", UNUSABLE_IDS)
+def test_cancel_all_cancels_the_others_and_counts_an_open_order_with_an_unusable_id(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, unusable: Any
 ):
     watch_logs(caplog)
     bad = open_order(ORDER_ID_B, id=unusable, cancel_url=order_cancel_url(ORDER_ID_B))
-    register_pages(http, ORDERS_URL, [open_order(ORDER_ID_A), bad], per_page=2, query={})
+    read = [open_order(ORDER_ID_A), bad, open_order(ORDER_ID_C)]
+    register_pages(http, ORDERS_URL, read, per_page=2, query={})
     http.post(order_cancel_url(ORDER_ID_A), json={})
+    http.post(order_cancel_url(ORDER_ID_C), json={})
 
-    with pytest.raises(
-        UnexpectedResponseError,
-        match=r"^Unexpected answer: GET https://nummus\.robinhood\.com/orders/: "
-        r"open order has no usable id$",
-    ) as caught:
+    with pytest.raises(CancelAllError) as caught:
         client.cancel_all_crypto_orders()
 
-    assert (caught.value.method, caught.value.url, caught.value.body) == ("GET", ORDERS_URL, bad)
-    assert posts(http) == []
+    assert_the_others_cancelled_and_one_counted(http, caught.value)
     assert_not_logged_instead(caplog)
 
 
-# Cancel-all builds only the open orders: a closed one it can't read is skipped, an open one
-# it can't read raises once every page is read, before any POST
+@pytest.mark.parametrize("unreadable", UNREADABLE_OPEN_ITEMS)
+def test_cancel_all_cancels_the_others_and_counts_an_open_order_it_can_t_read(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, unreadable: Any
+):
+    watch_logs(caplog)
+    read = [open_order(ORDER_ID_A), unreadable, open_order(ORDER_ID_C)]
+    register_pages(http, ORDERS_URL, read, per_page=1, query={})
+    http.post(order_cancel_url(ORDER_ID_A), json={})
+    http.post(order_cancel_url(ORDER_ID_C), json={})
+
+    with pytest.raises(CancelAllError) as caught:
+        client.cancel_all_crypto_orders()
+
+    assert_the_others_cancelled_and_one_counted(http, caught.value)
+    assert_not_logged_instead(caplog)
+
+
+def test_cancel_all_counts_the_uncancelled_beside_a_failed_cancel(client: Client, http: HttpMock):
+    bad_id = open_order(ORDER_ID_D, id=None)
+    unreadable = open_order(ORDER_ID_E, created_at="not a time")
+    read = [open_order(ORDER_ID_A), bad_id, open_order(ORDER_ID_B), unreadable]
+    http.get(ORDERS_URL, query={}, json=page(*read))
+    http.post(order_cancel_url(ORDER_ID_A), json={})
+    http.post(order_cancel_url(ORDER_ID_B), status=400, json=REFUSAL)
+
+    with pytest.raises(CancelAllError) as caught:
+        client.cancel_all_crypto_orders()
+
+    error = caught.value
+    assert (error.cancelled_ids, error.failed_ids, error.uncancelled) == (
+        (ORDER_ID_A,),
+        (ORDER_ID_B,),
+        2,
+    )
+    assert type(error.__cause__) is RequestRefusedError
+    assert str(error) == (
+        f"Cancel-all failed: POST {REDACTED_CANCEL_URL}, status 400: "
+        "1 of 2 cancels failed, the first with RequestRefusedError; "
+        "2 open orders with an id or record that can't be read weren't cancelled: "
+        "cancel them in the Robinhood app"
+    )
+    assert posts(http) == [order_cancel_url(ORDER_ID_A), order_cancel_url(ORDER_ID_B)]
+
+
+def test_cancel_all_with_no_open_order_it_can_name_sends_no_post(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, query={}, json=page(open_order(ORDER_ID_A, id=None)))
+
+    with pytest.raises(CancelAllError) as caught:
+        client.cancel_all_crypto_orders()
+
+    assert (caught.value.cancelled_ids, caught.value.failed_ids) == ((), ())
+    assert caught.value.uncancelled == 1
+    assert posts(http) == []
+
+
+def test_an_exception_that_stops_cancel_all_notes_the_uncancelled_too(
+    client: Client, http: HttpMock
+):
+    read = [open_order(ORDER_ID_A, id=None), open_order(ORDER_ID_B), open_order(ORDER_ID_C)]
+    http.get(ORDERS_URL, query={}, json=page(*read))
+    http.post(order_cancel_url(ORDER_ID_B), body=SyntheticStopError("synthetic"))
+
+    with pytest.raises(SyntheticStopError) as caught:
+        client.cancel_all_crypto_orders()
+
+    assert caught.value.__notes__ == [
+        "Cancel-all stopped during a cancel, which may have been accepted."
+        " Cancelled: 0. Failed: 0. Not attempted: 1."
+        " Call get_all_open_crypto_orders to see which orders still stand."
+        " 1 open order with an id or record that can't be read wasn't cancelled:"
+        " cancel it in the Robinhood app."
+    ]
+
+
+# Cancel-all builds only the open orders: a closed one it can't read is skipped
 
 
 @pytest.mark.parametrize(("field", "value"), UNREADABLE_ORDER_FIELDS)
@@ -709,34 +818,3 @@ def test_cancel_all_skips_a_closed_order_a_field_can_t_read(
 
     assert [order.id for order in cancelled] == [ORDER_ID_A, ORDER_ID_C]
     assert posts(http) == [order_cancel_url(ORDER_ID_A), order_cancel_url(ORDER_ID_C)]
-
-
-@pytest.mark.parametrize(("field", "value"), UNREADABLE_ORDER_FIELDS)
-def test_cancel_all_refuses_an_open_order_a_field_can_t_read_before_any_post(
-    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, field: str, value: str
-):
-    watch_logs(caplog)
-    unreadable = open_order(ORDER_ID_B, **{field: value})
-    register_pages(http, ORDERS_URL, [open_order(ORDER_ID_A), unreadable], per_page=1, query={})
-    http.post(order_cancel_url(ORDER_ID_A), json={})
-
-    with pytest.raises(UnreadableFieldError, match=rf"^CryptoOrder\.{field}: "):
-        client.cancel_all_crypto_orders()
-
-    assert sent_requests(http) == [("GET", ORDERS_URL), ("GET", ORDERS_URL)]
-    assert_not_logged_instead(caplog)
-
-
-@pytest.mark.parametrize(("item", "message"), NOT_KNOWN_CLOSED)
-def test_cancel_all_refuses_an_item_not_known_closed_before_any_post(
-    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, item: Any, message: str
-):
-    watch_logs(caplog)
-    register_pages(http, ORDERS_URL, [open_order(ORDER_ID_A), item], per_page=1, query={})
-    http.post(order_cancel_url(ORDER_ID_A), json={})
-
-    with pytest.raises(UnreadableFieldError, match=message):
-        client.cancel_all_crypto_orders()
-
-    assert sent_requests(http) == [("GET", ORDERS_URL), ("GET", ORDERS_URL)]
-    assert_not_logged_instead(caplog)

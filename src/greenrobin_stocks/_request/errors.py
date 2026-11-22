@@ -209,21 +209,26 @@ RetryLaterError.__doc__ = (RetryLaterError.__doc__ or "").format(
 
 
 class CancelAllError(RequestFailedError):
-    """A cancel-all tried every open order it read, and at least one cancel failed.
+    """A cancel-all cancelled what it could, and a cancel failed or an open order was left.
 
     Each cancel was sent, whether or not an earlier one failed, and resent only after a 401.
-    The first failed cancel is the ``__cause__``, and ``method``, ``url``, ``status`` and
-    ``body`` are its own. A cancel that timed out or got an answer the call can't read may
-    still have gone through: read the open orders to see what is left. The message gives
-    how many cancels failed and the kind of the first failure, never an order id. A pickled
-    or copied ``CancelAllError`` keeps its message and attributes but, like any exception,
-    not its ``__cause__``.
+    An open order whose id or record can't be read isn't cancelled but counted in
+    ``uncancelled``, and the others are still cancelled: cancel it in the Robinhood app.
+    When a cancel failed, the first failed cancel is the ``__cause__``, and ``method``,
+    ``url``, ``status`` and ``body`` are its own; when none did, they are the open-order
+    read's, with no status or body. A cancel that timed out or got an answer the call can't
+    read may still have gone through: read the open orders to see what is left. The message
+    gives how many cancels failed and the kind of the first failure, and how many open orders
+    weren't cancelled, never an order id. A pickled or copied ``CancelAllError`` keeps its
+    message and attributes but, like any exception, not its ``__cause__``.
 
     Attributes:
         cancelled_ids: The ids of the orders whose cancel Robinhood accepted, in the order
             sent.
         failed_ids: The ids of the orders whose cancel raised a ``RequestFailedError``, in
             the order sent.
+        uncancelled: How many open orders weren't cancelled because their id or record
+            can't be read; ``0`` when every open order was tried.
     """
 
     _phrase: ClassVar[str] = "Cancel-all failed"
@@ -234,26 +239,57 @@ class CancelAllError(RequestFailedError):
         cancelled_ids: Sequence[str],
         failed_ids: Sequence[str],
         first_failure: RequestFailedError,
+        uncancelled: int = 0,
     ) -> None:
         """Build the exception from the cancels' outcomes, chained to the first failure.
 
         Args:
             cancelled_ids: The ids whose cancel succeeded, in the order sent.
             failed_ids: The ids whose cancel failed, in the order sent.
-            first_failure: The exception the first failed cancel raised; it becomes
-                ``__cause__``, and its method, URL, status and body become this one's.
+            first_failure: The exception the first failed cancel raised or, when none
+                failed, one for the open-order read; it becomes ``__cause__``, and its
+                method, URL, status and body become this one's.
+            uncancelled: How many open orders weren't cancelled because their id or record
+                can't be read.
         """
         self.cancelled_ids = tuple(cancelled_ids)
         self.failed_ids = tuple(failed_ids)
-        total = len(self.cancelled_ids) + len(self.failed_ids)
+        self.uncancelled = uncancelled
+        parts: list[str] = []
+        if self.failed_ids:
+            total = len(self.cancelled_ids) + len(self.failed_ids)
+            parts.append(
+                f"{len(self.failed_ids)} of {total} cancels failed, "
+                f"the first with {type(first_failure).__name__}"
+            )
+        if uncancelled:
+            parts.append(uncancelled_text(uncancelled))
         super().__init__(
             method=first_failure.method,
             url=first_failure.url,
             status=first_failure.status,
             body=first_failure.body,
-            detail=(
-                f"{len(self.failed_ids)} of {total} cancels failed, "
-                f"the first with {type(first_failure).__name__}"
-            ),
+            detail="; ".join(parts),
         )
         self.__cause__ = first_failure
+
+
+def uncancelled_text(uncancelled: int) -> str:
+    """Return how many open orders a cancel-all couldn't cancel, and where to cancel them.
+
+    Args:
+        uncancelled: How many open orders weren't cancelled because their id or record
+            can't be read; at least 1.
+
+    Returns:
+        The count and the pointer to the Robinhood app, naming no order id.
+    """
+    if uncancelled == 1:
+        return (
+            "1 open order with an id or record that can't be read wasn't cancelled: "
+            "cancel it in the Robinhood app"
+        )
+    return (
+        f"{uncancelled} open orders with an id or record that can't be read weren't "
+        "cancelled: cancel them in the Robinhood app"
+    )

@@ -1123,41 +1123,41 @@ class SyncMethods(SyncCore):
 
         It reads the whole order history and builds only the open orders, so a closed order with a
         value a field can't read doesn't stop it; an order is open when its ``cancel_url`` is set,
-        whatever its ``state``. Every open order's id is checked before the first cancel, and an
-        order the history lists twice is cancelled once. Each cancel is sent as
-        ``cancel_crypto_order`` sends it: one POST to the URL built from the order's id, never to
-        the received ``cancel_url``, resent only after a 401.
+        whatever its ``state``. An order the history lists twice is cancelled once. Each cancel is
+        sent as ``cancel_crypto_order`` sends it: one POST to the URL built from the order's id,
+        never to the received ``cancel_url``, resent only after a 401.
+
+        An open order it can't name or read isn't cancelled but counted, and the others are still
+        cancelled: one with no id or an id that can't name an order, one holding a value a field
+        can't read, its ``cancel_url`` included, and a history item that isn't a JSON object.
+        Cancel such an order in the Robinhood app.
 
         A cancel can fail, for example for an order that filled after the history was read.
         Its answer is read as ``cancel_crypto_order`` reads it, so a 2xx answer that isn't
         JSON, can't be read as an order or is a non-empty object with no order id also counts
         as a failed cancel, though Robinhood may have cancelled the order. A failed cancel
-        doesn't stop the rest: every open order read is tried, then ``CancelAllError`` names
-        the ids cancelled and the ids that failed. Only a ``RequestFailedError`` counts as a
-        failed cancel: any other exception, such as a session that can't be renewed, stops
+        doesn't stop the rest: every open order it can name is tried, then ``CancelAllError``
+        names the ids cancelled and the ids that failed. Only a ``RequestFailedError`` counts as
+        a failed cancel: any other exception, such as a session that can't be renewed, stops
         the run at once. A note on it says the cancel it stopped may have been accepted and
-        counts the orders cancelled, failed and not attempted, naming no order id; a
-        ``KeyboardInterrupt`` or a task cancellation carries no such note.
+        counts the orders cancelled, failed, not attempted and not cancellable, naming no order
+        id; a ``KeyboardInterrupt`` or a task cancellation carries no such note.
 
         The orders cancelled stay cancelled. Call ``get_all_open_crypto_orders`` to see what is
         left.
 
         Returns:
-            The open orders read before cancelling, each once, as first read, when every
-            cancel succeeded; ``[]`` when none is open, and then no cancel is sent.
+            The open orders read before cancelling, each once, as first read, when every open
+            order was cancelled; ``[]`` when none is open, and then no cancel is sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            UnexpectedResponseError: An open order has no id, or one that can't name an order;
-                no cancel is sent.
-            CancelAllError: At least one cancel failed, after every cancel was sent; the first
-                failure is its ``__cause__``.
+            CancelAllError: At least one cancel failed, or at least one open order couldn't be
+                named or read, after every other cancel was sent. The first failed cancel is
+                its ``__cause__``, and ``uncancelled`` counts the open orders not cancelled.
             RequestFailedError: The history read failed: its kind, such as
                 ``RequestRefusedError`` for an error status, with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how; no cancel is
-                sent.
-            UnreadableFieldError: An open order holds a value a field can't read, its
-                ``cancel_url`` included, or a history item isn't a JSON object; no cancel is
                 sent.
         """
         return self._run(cancel_open_orders(self._state))
@@ -2248,41 +2248,41 @@ class AsyncMethods(AsyncCore):
 
         It reads the whole order history and builds only the open orders, so a closed order with a
         value a field can't read doesn't stop it; an order is open when its ``cancel_url`` is set,
-        whatever its ``state``. Every open order's id is checked before the first cancel, and an
-        order the history lists twice is cancelled once. Each cancel is sent as
-        ``cancel_crypto_order`` sends it: one POST to the URL built from the order's id, never to
-        the received ``cancel_url``, resent only after a 401.
+        whatever its ``state``. An order the history lists twice is cancelled once. Each cancel is
+        sent as ``cancel_crypto_order`` sends it: one POST to the URL built from the order's id,
+        never to the received ``cancel_url``, resent only after a 401.
+
+        An open order it can't name or read isn't cancelled but counted, and the others are still
+        cancelled: one with no id or an id that can't name an order, one holding a value a field
+        can't read, its ``cancel_url`` included, and a history item that isn't a JSON object.
+        Cancel such an order in the Robinhood app.
 
         A cancel can fail, for example for an order that filled after the history was read.
         Its answer is read as ``cancel_crypto_order`` reads it, so a 2xx answer that isn't
         JSON, can't be read as an order or is a non-empty object with no order id also counts
         as a failed cancel, though Robinhood may have cancelled the order. A failed cancel
-        doesn't stop the rest: every open order read is tried, then ``CancelAllError`` names
-        the ids cancelled and the ids that failed. Only a ``RequestFailedError`` counts as a
-        failed cancel: any other exception, such as a session that can't be renewed, stops
+        doesn't stop the rest: every open order it can name is tried, then ``CancelAllError``
+        names the ids cancelled and the ids that failed. Only a ``RequestFailedError`` counts as
+        a failed cancel: any other exception, such as a session that can't be renewed, stops
         the run at once. A note on it says the cancel it stopped may have been accepted and
-        counts the orders cancelled, failed and not attempted, naming no order id; a
-        ``KeyboardInterrupt`` or a task cancellation carries no such note.
+        counts the orders cancelled, failed, not attempted and not cancellable, naming no order
+        id; a ``KeyboardInterrupt`` or a task cancellation carries no such note.
 
         The orders cancelled stay cancelled. Call ``get_all_open_crypto_orders`` to see what is
         left.
 
         Returns:
-            The open orders read before cancelling, each once, as first read, when every
-            cancel succeeded; ``[]`` when none is open, and then no cancel is sent.
+            The open orders read before cancelling, each once, as first read, when every open
+            order was cancelled; ``[]`` when none is open, and then no cancel is sent.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            UnexpectedResponseError: An open order has no id, or one that can't name an order;
-                no cancel is sent.
-            CancelAllError: At least one cancel failed, after every cancel was sent; the first
-                failure is its ``__cause__``.
+            CancelAllError: At least one cancel failed, or at least one open order couldn't be
+                named or read, after every other cancel was sent. The first failed cancel is
+                its ``__cause__``, and ``uncancelled`` counts the open orders not cancelled.
             RequestFailedError: The history read failed: its kind, such as
                 ``RequestRefusedError`` for an error status, with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how; no cancel is
-                sent.
-            UnreadableFieldError: An open order holds a value a field can't read, its
-                ``cancel_url`` included, or a history item isn't a JSON object; no cancel is
                 sent.
         """
         return await self._run(cancel_open_orders(self._state))
