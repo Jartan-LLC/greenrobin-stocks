@@ -442,7 +442,7 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   - Either entry stands for one symbol only: a request failure (an HTTP error or a malformed
     response) still raises for the whole call.
   - A call whose result arrives over time is not the `input_symbols` exception: an unknown
-    symbol raises before anything is sent (R-7).
+    symbol raises before the stream is opened (R-7).
 - A response value the library can't convert raises an exception that names the field.
 - A record missing a field the call needs, in a response otherwise of the shape the call
   expects (an instrument or a crypto pair with no id), raises `IncompleteResponseError`, which
@@ -522,7 +522,7 @@ closes when they are done.
   end raises from the loop: a refused message, a stream that Robinhood ends or whose connection is
   lost, a stream silent for longer than the method's documented bound. R-6's exception for a
   lookup of several symbols doesn't cover such a call: an unknown symbol raises, naming it, before
-  anything is sent.
+  the stream is opened.
 - **Waiting.** On `Client`, the calling thread waits for each update. On `AsyncClient`, every wait
   (the lookup, the opening, each update and the close) is awaited, so other tasks run meanwhile
   and nothing blocks the event loop.
@@ -543,8 +543,8 @@ socket and the session, so the caller needs a way to stop it that works from the
 another thread or task while the loop waits, and on an error; `with` and `close()`, and
 `async with` and `aclose()`, are the forms the standard library uses (`contextlib.closing`,
 `contextlib.aclosing`). An `AsyncClient` method that is a coroutine keeps N-4: every
-`AsyncClient` method is awaited. Raising for an unknown symbol before sending keeps a typo from
-becoming a stream that never updates, which a caller couldn't tell from a quiet market.
+`AsyncClient` method is awaited. Raising for an unknown symbol before opening the stream keeps a
+typo from becoming a stream that never updates, which a caller couldn't tell from a quiet market.
 
 **Mark:** Checked — constrains return annotation
 
