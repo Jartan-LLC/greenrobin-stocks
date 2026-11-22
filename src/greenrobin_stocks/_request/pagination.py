@@ -31,6 +31,7 @@ def paginate(
     Raises:
         UnexpectedResponseError: A page isn't an object with a ``results`` list, or its
             ``next`` link is refused or repeats a page; also as ``request`` raises it.
+        RetryLaterError: As ``request`` raises it, for any page.
         RequestRefusedError: As ``request`` raises it, for any page.
         RequestTimeoutError: As ``request`` raises it, for any page.
         ConnectionFailedError: As ``request`` raises it, for any page.

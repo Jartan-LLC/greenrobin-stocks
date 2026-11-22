@@ -45,7 +45,7 @@ CLIENT_DOC: Final = (
     f"``Retry-After`` asks and is sent again, at most {MAX_RETRIES} times and\n"
     f"{MAX_RETRY_WAIT:g} seconds of waiting in all; without a readable ``Retry-After`` it\n"
     f"waits {BACKOFF_TEXT} seconds in turn. Any other 429 or 503 raises ``RetryLaterError``.\n"
-    f"A request answered 401 is sent once more.\n"
+    f"A request that runs the session hook and is answered 401 is sent once more.\n"
     f"Every request carries the ``User-Agent`` ``greenrobin-stocks/<version>``."
 )
 

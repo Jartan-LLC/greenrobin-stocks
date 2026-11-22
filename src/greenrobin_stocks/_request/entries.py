@@ -59,6 +59,7 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
         The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body.
 
     Raises:
+        RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
         RequestRefusedError: The final status is outside 200 to 299.
         UnexpectedResponseError: A body that isn't JSON, an empty body to a GET included, or
             a content encoding httpx2 can't decode.
@@ -87,6 +88,7 @@ def request_document(
         The answer's body, as sent.
 
     Raises:
+        RetryLaterError: A 429 or 503 the retry policy doesn't absorb.
         RequestRefusedError: The final status is outside 200 to 299.
         UnexpectedResponseError: httpx2 couldn't decode the answer's content encoding.
         RequestTimeoutError: httpx2 timed out.
