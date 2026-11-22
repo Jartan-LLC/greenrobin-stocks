@@ -73,7 +73,7 @@ doesn't have.
 A new method or parameter takes the name an existing one gives the same thing: `symbol` for one
 ticker, `input_symbols` for one or more tickers, `account_number`, `expiration_date`,
 `strike_price` for a strike on a read and `strike` on an option order, `option_type`,
-`time_in_force`, `extended_hours`.
+`time_in_force`, `market_hours`.
 
 **Applies to:** the method names, parameter names and dictionary-argument keys of `Client` and
 `AsyncClient`.
