@@ -50,8 +50,8 @@ Run N is the next number after the last run section below.
    then names the client, the model, who ran it and the settings turned off.
 
 3. Build `runs/run-<N>.zip` as "Extraction rule" says, add a "Run N" section with the fields
-   run 1 gives (the guide blob is `git hash-object docs/migrating.md`), update the total and the
-   caller-decision notes, and run the test:
+   run 1 gives (the guide blob is `git hash-object docs/migrating.md`), update the caller-decision
+   notes, and run the test:
 
    ```sh
    uv run pytest tests/migration
@@ -177,7 +177,3 @@ stored login had expired, so that one process was given an API key through `ANTH
 (the `init` event's `apiKeySource`); the key appears nowhere in the transcript. An earlier
 attempt that failed to authenticate, before the agent received the prompt, is not a run and has
 no archive.
-
-## Total
-
-Total runs: 1
