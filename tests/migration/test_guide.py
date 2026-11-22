@@ -2,9 +2,11 @@
 
 ``docs/migrating.md`` lists every renamed and removed function and argument in the forms its
 authoring comment defines. These tests read those lists and check each name against both
-``Client`` and ``AsyncClient``, parse every ``python`` block, and check that every rule
-``trial.md``'s rule map names is a guide rule heading or an entry kind. The sdist ships no
-``docs/``, so the module is skipped there.
+``Client`` and ``AsyncClient``, parse every ``python`` block, check every keyword a
+``Client(...)`` or ``AsyncClient(...)`` call passes in a block or a code span and every name a
+block imports from the package, and check that every rule ``trial.md``'s rule map names is a
+guide rule heading or an entry kind. The sdist ships no ``docs/``, so the module is skipped
+there.
 """
 
 import ast
@@ -14,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client
 from tests.migration.record import RECORD, rule_map
 
@@ -36,9 +39,9 @@ ARGUMENT = re.compile(
     r"|removed; .+"
     r"|(?P<required>now required); .+)"
 )
-# A 4.0.0 call in an entry or a Write block, and a Client constructor keyword anywhere.
+# A 4.0.0 call in an entry or a Write block, and a client built in a code span.
 CALL = re.compile(r"\brh\.(\w+)\(")
-CONSTRUCTOR_KEYWORD = re.compile(r"greenrobin_stocks\.Client\((\w+)=")
+CONSTRUCTOR_SPAN = re.compile(r"`(greenrobin_stocks\.(?:Async)?Client\([^`]*\))`")
 DOC_KEYWORD = re.compile(r"^\s*- ``(\w+)``:", re.MULTILINE)
 PYTHON_BLOCK = re.compile(r"^```python\n(.*?)^```$", re.MULTILINE | re.DOTALL)
 
@@ -91,6 +94,33 @@ def parameters(cls: type, name: str) -> dict[str, inspect.Parameter]:
 def write_blocks(text: str) -> list[str]:
     """The ``python`` blocks that follow a ``Write:`` line: 4.0.0 code."""
     return re.findall(r"^Write:\n\n```python\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
+
+
+def package_problems(source: str) -> list[str]:
+    """The client keywords and imported names in ``source`` that the package lacks."""
+    problems: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.ImportFrom) and node.module == "greenrobin_stocks":
+            problems += [
+                f"imports {alias.name}, which the package doesn't export"
+                for alias in node.names
+                if alias.name not in greenrobin_stocks.__all__
+            ]
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        built = func.attr if isinstance(func, ast.Attribute) else ""
+        built = func.id if isinstance(func, ast.Name) else built
+        cls = {"Client": Client, "AsyncClient": AsyncClient}.get(built)
+        if cls is None:
+            continue
+        init = parameters(cls, "__init__")
+        problems += [
+            f"{built}({keyword.arg}=...): {built} has no such parameter"
+            for keyword in node.keywords
+            if keyword.arg is not None and keyword.arg not in init
+        ]
+    return problems
 
 
 def test_both_lists_are_in_3_4_0_name_order():
@@ -150,11 +180,9 @@ def test_every_4_0_0_name_the_guide_writes_exists(cls: type):
     called = set(CALL.findall(lists)) | {
         name for block in write_blocks(text) for name in CALL.findall(block)
     }
-    init = parameters(cls, "__init__")
 
     assert called, "no rh.<name>( call found"
     assert sorted(name for name in called if not hasattr(cls, name)) == []
-    assert sorted(set(CONSTRUCTOR_KEYWORD.findall(text)) - init.keys()) == []
 
 
 def test_every_python_block_parses():
@@ -163,6 +191,28 @@ def test_every_python_block_parses():
     assert blocks, "no python block found"
     for block in blocks:
         ast.parse(block)
+
+
+def test_every_client_keyword_and_import_the_guide_writes_exists():
+    text = guide()
+    sources = PYTHON_BLOCK.findall(text) + CONSTRUCTOR_SPAN.findall(text)
+
+    assert CONSTRUCTOR_SPAN.findall(text), "no greenrobin_stocks.Client(...) code span found"
+    assert [problem for source in sources for problem in package_problems(source)] == []
+
+
+def test_the_package_check_sees_every_keyword_and_imported_name():
+    source = (
+        "from greenrobin_stocks import Client, get_quotes\n"
+        "rh = greenrobin_stocks.AsyncClient(\n    timeout=5,\n    pickle_path='x',\n)\n"
+        "Client(scope='internal', mfa=1)\n"
+    )
+
+    assert package_problems(source) == [
+        "imports get_quotes, which the package doesn't export",
+        "AsyncClient(pickle_path=...): AsyncClient has no such parameter",
+        "Client(mfa=...): Client has no such parameter",
+    ]
 
 
 def test_every_rule_the_trial_maps_is_a_guide_rule_or_an_entry_kind():
