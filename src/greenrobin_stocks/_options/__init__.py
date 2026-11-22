@@ -24,8 +24,8 @@ two of them export, fail naming it.
 
 Nothing is remembered: the construction hook is empty and the slot has no state.
 
-Other slots import the option operations from this package, which re-imports them from
-``_lookups``. ``_quotes`` and ``_positions`` import them from ``_lookups`` directly, since
+Other slots import the option operations, and the contract check and search core the
+option orders build on, from this package, which re-imports them from ``_lookups``. ``_quotes`` and ``_positions`` import them from ``_lookups`` directly, since
 this module imports those two and importing it from them would be a cycle.
 """
 
@@ -45,10 +45,19 @@ from greenrobin_stocks._options import _lookups, _positions, _quotes
 # static forms a type checker reads.
 from greenrobin_stocks._options._lookups import *  # noqa: F403
 from greenrobin_stocks._options._lookups import (
+    OptionFilters as OptionFilters,
+)
+from greenrobin_stocks._options._lookups import (
     chain_for_symbol as chain_for_symbol,
 )
 from greenrobin_stocks._options._lookups import (
     chain_id_for_symbol as chain_id_for_symbol,
+)
+from greenrobin_stocks._options._lookups import (
+    check_contract as check_contract,
+)
+from greenrobin_stocks._options._lookups import (
+    find_contract as find_contract,
 )
 from greenrobin_stocks._options._lookups import (
     index_chain_ids as index_chain_ids,

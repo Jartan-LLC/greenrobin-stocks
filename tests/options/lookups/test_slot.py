@@ -34,7 +34,8 @@ EXPORTS = (
     "OptionNotFoundError",
     "AmbiguousOptionError",
 )
-# The option operations, re-imported by the slot for other slots.
+# The names the slot re-imports for other slots: the option operations, and the contract
+# check and search core the option orders build on.
 OPERATIONS = (
     "chain_for_symbol",
     "chain_id_for_symbol",
@@ -42,12 +43,13 @@ OPERATIONS = (
     "option_for_contract",
     "option_id_for_contract",
     "option_for_id",
+    "OptionFilters",
+    "check_contract",
+    "find_contract",
 )
 # The vocabulary, importable from _lookups only.
 VOCABULARY = (
-    "OptionFilters",
     "check_filters",
-    "check_contract",
     "read_date",
     "ChainRef",
     "resolve_chains",
