@@ -386,11 +386,10 @@ gh run watch <run ID> --exit-status
 ```
 
 Check that <https://jartan-llc.github.io/greenrobin-stocks/> opens. Then, through a pull
-request, remove from `.lycheeignore` the two patterns it skips while the repository is
-private, `^https://github\.com/Jartan-LLC/greenrobin-stocks` and
-`^https://jartan-llc\.github\.io/greenrobin-stocks`, with their comments. Left in, they keep
-the link check from finding dead links to the repository and the docs site. Once the pull
-request is merged, run the link check and check that it finds no broken links:
+request, remove the two patterns that `.lycheeignore` marks for removal at step 15, with their
+comments. Left in, they keep the link check from finding dead links to the repository and the
+docs site. Once the pull request is merged, run the link check and check that it finds no
+broken links:
 
 ```bash
 gh workflow run external-link-check.yml --ref main
@@ -409,8 +408,8 @@ Through a pull request, remove the paragraph in `docs/scaffold.md`'s CI section 
 applies once the repository is public.
 
 Merge this pull request and step 15's before step 17. The README is the project's description
-on PyPI, and 4.0.0's page can't change once it is uploaded, so its links must pass step 15's
-check before the release pull request.
+on PyPI, and 4.0.0's page can't change once it is uploaded, so the README's links must pass
+step 15's check before the release pull request.
 
 ### First release
 
