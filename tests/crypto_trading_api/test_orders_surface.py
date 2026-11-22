@@ -27,14 +27,12 @@ from greenrobin_stocks import (
     CryptoApiOrderSentError,
     CryptoApiOrderTimeoutError,
     CryptoApiOrderUnexpectedResponseError,
-    CryptoApiOrderUnreadableFieldError,
     CryptoApiPairUnusableError,
     GreenrobinStocksError,
     RequestRefusedError,
     RequestTimeoutError,
     RetryLaterError,
     UnexpectedResponseError,
-    UnreadableFieldError,
     _crypto_trading_api,
 )
 from greenrobin_stocks._core import REMOVED_NAMES
@@ -148,7 +146,6 @@ SENT_SUBCLASSES: dict[type[CryptoApiOrderSentError], type[Exception]] = {
     CryptoApiOrderTimeoutError: RequestTimeoutError,
     CryptoApiOrderConnectionFailedError: ConnectionFailedError,
     CryptoApiOrderUnexpectedResponseError: UnexpectedResponseError,
-    CryptoApiOrderUnreadableFieldError: UnreadableFieldError,
 }
 EXCEPTIONS = (CryptoApiPairUnusableError, CryptoApiOrderSentError, *SENT_SUBCLASSES)
 CLIENTS = [pytest.param(Client, id="Client"), pytest.param(AsyncClient, id="AsyncClient")]

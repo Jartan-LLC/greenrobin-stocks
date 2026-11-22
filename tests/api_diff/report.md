@@ -325,7 +325,6 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `CryptoApiOrderTimeoutError`: exception
 - `CryptoApiOrderConnectionFailedError`: exception
 - `CryptoApiOrderUnexpectedResponseError`: exception
-- `CryptoApiOrderUnreadableFieldError`: exception
 
 ## Client
 

@@ -141,21 +141,27 @@ def _placed_order(answer: Answer) -> CryptoApiOrder:
     maps it to the subclass that says the order may have been placed.
 
     Raises:
-        UnreadableFieldError: The answer isn't a JSON object, or holds a value the model
-            can't read.
-        UnexpectedResponseError: The answer reads as an order with no ``id``, as ``{}`` or a
+        UnexpectedResponseError: The answer can't be read as an order (chained from the
+            ``UnreadableFieldError``), or reads as one with no ``id``, as ``{}`` or a
             gateway's ``{"detail": ...}`` does; ``status`` and ``body`` hold it.
     """
-    order = build(CryptoApiOrder, answer.value)
+    try:
+        order = build(CryptoApiOrder, answer.value)
+    except UnreadableFieldError as error:
+        raise _not_an_order(answer, f"the answer can't be read as an order: {error}") from error
     if not order.id:
-        raise UnexpectedResponseError(
-            method="POST",
-            url=OFFICIAL_HOST + ORDERS_PATH,
-            status=answer.status,
-            body=answer.value,
-            detail="the answer has no order id",
-        )
+        raise _not_an_order(answer, "the answer has no order id")
     return order
+
+
+def _not_an_order(answer: Answer, detail: str) -> UnexpectedResponseError:
+    return UnexpectedResponseError(
+        method="POST",
+        url=OFFICIAL_HOST + ORDERS_PATH,
+        status=answer.status,
+        body=answer.value,
+        detail=detail,
+    )
 
 
 def _send(state: ClientState, body: JSONValue, client_order_id: str) -> Routine[CryptoApiOrder]:
@@ -170,8 +176,10 @@ def _send(state: ClientState, body: JSONValue, client_order_id: str) -> Routine[
         return _placed_order(answer)
     except SENT_KINDS as error:
         sent = sent_error(error, client_order_id)
-    # Raised once the handler has exited, so the mapped error chains nothing.
-    raise sent
+        read_error = error.__cause__ if isinstance(error.__cause__, UnreadableFieldError) else None
+    # Raised once the handler has exited, so the mapped error doesn't chain the kind it
+    # copies, only the read error of an answer that can't be read as an order.
+    raise sent from read_error
 
 
 def _place(  # noqa: PLR0913 -- one argument per part of the order, in the methods' order
@@ -582,7 +590,9 @@ class SyncMethods(SyncCore):
             CryptoApiOrderSentError: The order's POST went out, then failed: Robinhood
                 refused it, answered something that isn't an order, timed out or couldn't
                 be reached. It is also that failure's kind, such as
-                ``RequestTimeoutError``, and carries the ``client_order_id`` sent.
+                ``RequestTimeoutError``, and carries the ``client_order_id`` sent. A
+                success answer that isn't a readable order raises
+                ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return self._run(
             _market(self._state, symbol, quantity, side, client_order_id=client_order_id)
@@ -640,7 +650,9 @@ class SyncMethods(SyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed; it is also
-                that failure's kind, and carries the ``client_order_id`` sent.
+                that failure's kind, and carries the ``client_order_id`` sent. A success
+                answer that isn't a readable order raises
+                ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return self._run(
             _limit(
@@ -708,7 +720,9 @@ class SyncMethods(SyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed; it is also
-                that failure's kind, and carries the ``client_order_id`` sent.
+                that failure's kind, and carries the ``client_order_id`` sent. A success
+                answer that isn't a readable order raises
+                ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return self._run(
             _stop_loss(
@@ -780,7 +794,9 @@ class SyncMethods(SyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed; it is also
-                that failure's kind, and carries the ``client_order_id`` sent.
+                that failure's kind, and carries the ``client_order_id`` sent. A success
+                answer that isn't a readable order raises
+                ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return self._run(
             _stop_limit(
@@ -1037,7 +1053,9 @@ class AsyncMethods(AsyncCore):
             CryptoApiOrderSentError: The order's POST went out, then failed: Robinhood
                 refused it, answered something that isn't an order, timed out or couldn't
                 be reached. It is also that failure's kind, such as
-                ``RequestTimeoutError``, and carries the ``client_order_id`` sent.
+                ``RequestTimeoutError``, and carries the ``client_order_id`` sent. A
+                success answer that isn't a readable order raises
+                ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return await self._run(
             _market(self._state, symbol, quantity, side, client_order_id=client_order_id)
@@ -1091,7 +1109,9 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed; it is also
-                that failure's kind, and carries the ``client_order_id`` sent.
+                that failure's kind, and carries the ``client_order_id`` sent. A success
+                answer that isn't a readable order raises
+                ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return await self._run(
             _limit(
@@ -1156,7 +1176,9 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed; it is also
-                that failure's kind, and carries the ``client_order_id`` sent.
+                that failure's kind, and carries the ``client_order_id`` sent. A success
+                answer that isn't a readable order raises
+                ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return await self._run(
             _stop_loss(
@@ -1224,7 +1246,9 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
             RequestFailedError: The pair read failed; no order is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed; it is also
-                that failure's kind, and carries the ``client_order_id`` sent.
+                that failure's kind, and carries the ``client_order_id`` sent. A success
+                answer that isn't a readable order raises
+                ``CryptoApiOrderUnexpectedResponseError``, with ``status`` and ``body``.
         """
         return await self._run(
             _stop_limit(

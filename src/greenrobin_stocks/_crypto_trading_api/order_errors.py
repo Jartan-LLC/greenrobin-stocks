@@ -2,18 +2,18 @@
 
 Once an order's POST has gone out, the caller can't always tell whether Robinhood placed
 it, so every failure from then on carries the client order id the POST sent. Each kind the
-request path or the model base raises is raised as its subclass here: catchable as that
-kind, as on any request, and as ``CryptoApiOrderSentError``, with the kind's message and
-attributes kept and the id added as ``client_order_id``. The message leaves the id out,
-keeping to what ``docs/logging.md`` says a request exception's message names: the kind of
-failure, the method, the redacted URL and the status.
+request path raises, and the ``UnexpectedResponseError`` a 2xx answer that isn't a readable
+order raises, is raised as its subclass here: catchable as that kind, as on any request, and
+as ``CryptoApiOrderSentError``, with the kind's message and attributes kept and the id added
+as ``client_order_id``. The message leaves the id out, keeping to what ``docs/logging.md``
+says a request exception's message names: the kind of failure, the method, the redacted URL
+and the status.
 """
 
 from collections.abc import Callable
 
 from greenrobin_stocks._core import GreenrobinStocksError
 from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysRefusedError
-from greenrobin_stocks._models.base import UnreadableFieldError
 from greenrobin_stocks._request import (
     ConnectionFailedError,
     RequestRefusedError,
@@ -183,11 +183,13 @@ class CryptoApiOrderConnectionFailedError(ConnectionFailedError, CryptoApiOrderS
 
 
 class CryptoApiOrderUnexpectedResponseError(UnexpectedResponseError, CryptoApiOrderSentError):
-    """Robinhood answered an official-API crypto order with a body that isn't JSON or has no id.
+    """Robinhood answered an official-API crypto order with a body that isn't a readable order.
 
-    An ``UnexpectedResponseError`` carrying the client order id: the answer isn't JSON, or
-    reads as an order with no ``id``, such as ``{}``. ``status`` and ``body`` hold the answer.
-    The answer's status was a success, so the message says the order may have been placed.
+    An ``UnexpectedResponseError`` carrying the client order id: the answer isn't JSON, can't
+    be read as an order (no JSON object, or a field the model can't read; chained from the
+    ``UnreadableFieldError``), or reads as an order with no ``id``, such as ``{}``.
+    ``status`` and ``body`` hold the answer. The answer's status was a success, so the
+    message says the order may have been placed.
     """
 
     def __init__(self, sent: UnexpectedResponseError, *, client_order_id: str) -> None:
@@ -200,39 +202,6 @@ class CryptoApiOrderUnexpectedResponseError(UnexpectedResponseError, CryptoApiOr
         _keep_sent(self, sent, client_order_id, note=_MAY_BE_PLACED)
 
 
-class CryptoApiOrderUnreadableFieldError(UnreadableFieldError, CryptoApiOrderSentError):
-    """Robinhood's answer to an official-API crypto order can't be read as an order.
-
-    An ``UnreadableFieldError`` carrying the client order id: the answer isn't a JSON
-    object, or a field holds a value the model can't read. The answer's status was a
-    success, so the message says the order may have been placed.
-    """
-
-    def __init__(self, sent: UnreadableFieldError, *, client_order_id: str) -> None:
-        """Build the exception from the error raised and the order's client order id.
-
-        Args:
-            sent: The ``UnreadableFieldError`` reading the answer raised.
-            client_order_id: The client order id the POST carried.
-        """
-        _keep_sent(self, sent, client_order_id, note=_MAY_BE_PLACED)
-
-    def __reduce__(self) -> tuple[object, ...]:
-        """Rebuild from the message and attributes, so the exception pickles and copies.
-
-        The default rebuilds with ``cls(*args)``, which the keyword-only constructor refuses.
-        """
-        return (_rebuilt, (type(self), self.args), self.__dict__)
-
-
-def _rebuilt(
-    cls: type[CryptoApiOrderUnreadableFieldError], args: tuple[object, ...]
-) -> CryptoApiOrderUnreadableFieldError:
-    # Skips ``__init__``: the message in ``args`` is already built, and the attributes come
-    # back from the state ``__reduce__`` passes beside it.
-    return cls.__new__(cls, *args)
-
-
 # Each kind a POST or reading its answer raises, with its subclass above, the most specific
 # kind first.
 _SUBCLASSES: tuple[tuple[type[Exception], Callable[..., CryptoApiOrderSentError]], ...] = (
@@ -242,7 +211,6 @@ _SUBCLASSES: tuple[tuple[type[Exception], Callable[..., CryptoApiOrderSentError]
     (RequestTimeoutError, CryptoApiOrderTimeoutError),
     (ConnectionFailedError, CryptoApiOrderConnectionFailedError),
     (UnexpectedResponseError, CryptoApiOrderUnexpectedResponseError),
-    (UnreadableFieldError, CryptoApiOrderUnreadableFieldError),
 )
 
 # What a placement catches after its POST: taken from the mapping, so no kind it catches lacks

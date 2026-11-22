@@ -1,8 +1,9 @@
 """Failures once the order's POST has gone out on both clients.
 
-Each failure raises its exported subclass: catchable as the request path's or the model
-base's kind, and as ``CryptoApiOrderSentError``, carrying the client order id the POST sent,
-with the kind's status and body kept and nothing chained. The POST is sent exactly once.
+Each failure raises its exported subclass: catchable as the request path's kind, and as
+``CryptoApiOrderSentError``, carrying the client order id the POST sent, with the kind's status
+and body kept and nothing chained but the read error of a 2xx answer that can't be read as an
+order. The POST is sent exactly once.
 """
 
 import base64
@@ -27,7 +28,6 @@ from greenrobin_stocks import (
     CryptoApiOrderSentError,
     CryptoApiOrderTimeoutError,
     CryptoApiOrderUnexpectedResponseError,
-    CryptoApiOrderUnreadableFieldError,
     GreenrobinStocksError,
     RequestRefusedError,
     RequestTimeoutError,
@@ -175,25 +175,35 @@ FAILURES = [
         ),
         id="no-order-id",
     ),
+]
+
+# A 2xx answer that can't be read as an order, in the same shape: its error chains from the
+# read error, so these have their own test.
+UNREADABLE = [
     pytest.param(
-        ({"status": 201}, CryptoApiOrderUnreadableFieldError, UnreadableFieldError, None),
+        (
+            {"status": 201},
+            CryptoApiOrderUnexpectedResponseError,
+            UnexpectedResponseError,
+            201,
+        ),
         id="no-body",
     ),
     pytest.param(
         (
             {"status": 201, "json": ["synthetic"]},
-            CryptoApiOrderUnreadableFieldError,
-            UnreadableFieldError,
-            None,
+            CryptoApiOrderUnexpectedResponseError,
+            UnexpectedResponseError,
+            201,
         ),
         id="json-list",
     ),
     pytest.param(
         (
             {"status": 201, "json": order(average_price="synthetic")},
-            CryptoApiOrderUnreadableFieldError,
-            UnreadableFieldError,
-            None,
+            CryptoApiOrderUnexpectedResponseError,
+            UnexpectedResponseError,
+            201,
         ),
         id="unreadable-field",
     ),
@@ -229,6 +239,38 @@ def test_a_failure_after_the_post_carries_the_client_order_id_and_keeps_its_kind
     assert posts_sent(http) == 1
 
 
+@pytest.mark.parametrize("failure", UNREADABLE)
+def test_a_success_answer_that_cant_be_read_as_an_order_keeps_its_status_and_body(
+    client: Client,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: tuple[dict[str, Any], type[CryptoApiOrderSentError], type[Exception], int | None],
+):
+    reply, _, _, _ = failure
+    fix_client_order_id(monkeypatch)
+    serve_pair(http)
+    http.post(ORDERS_URL, **reply)
+
+    with pytest.raises(CryptoApiOrderUnexpectedResponseError) as raised:
+        place(keyed(client))
+
+    error = raised.value
+    assert type(error) is CryptoApiOrderUnexpectedResponseError
+    assert (error.method, error.url, error.status, error.body) == (
+        "POST",
+        "https://trading.robinhood.com/api/{id}/crypto/trading/orders/",
+        201,
+        reply.get("json"),
+    )
+    assert error.client_order_id == CLIENT_ORDER_ID
+    assert CLIENT_ORDER_ID not in str(error)
+    assert str(error).endswith("; the order may have been placed")
+    assert "synthetic" not in str(error)
+    assert isinstance(error.__cause__, UnreadableFieldError)
+    assert error.__context__ is None
+    assert posts_sent(http) == 1
+
+
 def public_attributes(error: BaseException) -> dict[str, object]:
     # dir() and getattr() see slots and properties too, which vars() would miss. The
     # message, and so args, may gain the note that the order may have been placed.
@@ -236,9 +278,10 @@ def public_attributes(error: BaseException) -> dict[str, object]:
     return {name: value for name in names if not callable(value := getattr(error, name, None))}
 
 
-# FAILURES, and a 401, whose subclass is the keys-refused kind's
+# FAILURES, UNREADABLE, and a 401, whose subclass is the keys-refused kind's
 EVERY_FAILURE = [
     *FAILURES,
+    *UNREADABLE,
     pytest.param(
         (
             {"status": 401, "body": REFUSED_TEXT},
@@ -366,11 +409,13 @@ def test_an_unreadable_answer_names_the_model_and_field_without_the_value(
     serve_pair(http)
     http.post(ORDERS_URL, status=201, json=order(average_price="synthetic"))
 
-    with pytest.raises(CryptoApiOrderUnreadableFieldError) as raised:
+    with pytest.raises(CryptoApiOrderUnexpectedResponseError) as raised:
         place(keyed(client))
 
     assert str(raised.value) == (
-        "CryptoApiOrder.average_price: expected a decimal number; the order may have been placed"
+        "Unexpected answer: POST https://trading.robinhood.com/api/{id}/crypto/trading/orders/, "
+        "status 201: the answer can't be read as an order: CryptoApiOrder.average_price: "
+        "expected a decimal number; the order may have been placed"
     )
     assert "synthetic" not in str(raised.value)
 
@@ -593,7 +638,6 @@ def test_a_placement_catches_every_kind_a_sent_failure_has():
         "RequestTimeoutError",
         "ConnectionFailedError",
         "UnexpectedResponseError",
-        "UnreadableFieldError",
     }
 
 
