@@ -41,8 +41,15 @@ Before the first public release, the owner works through
    `gh run list` prints nothing until GitHub has created the run; run it again until the run
    appears. If the run fails, fix `main` through another pull request and repeat this step
    with that one.
-6. Run the live tests on that commit by hand, with a Robinhood login in `.env`:
-   `make test-integration`. They only read from the account. CI never runs them.
+6. Run the live tests on that commit by hand: `make test-integration`. CI never runs them.
+   They log in only from the stored session and stop before any test when it can't be
+   renewed; store a new one with `python -m tests.integration.setup_session`, which reads the
+   login from `.env`, as
+   [Verify before opening a PR](CONTRIBUTING.md#verify-before-opening-a-pr) says. They place
+   no order and change nothing on the account, but `test_refresh` renews the stored session
+   and rewrites its file. The live orders and the $1 deposit are the final-gate tool's, run
+   with the owner present as [the final-gate run sheet](tests/integration/final_gate_run_sheet.md)
+   says: the tool places real orders on the account and moves real money.
 7. Tag that commit and push the tag, with git, from an account that has the repository's admin
    role: the `v*` tag ruleset lets only that role create release tags.
 
