@@ -10,10 +10,8 @@ An order is open when its ``cancel_url`` is set, whatever its ``state``; the URL
 read, never requested. No routine reads the crypto account, logs, retries or remembers an
 answer. Every cancel reads its reply with ``order_of_reply``: one it can't read, or a
 non-empty object with no order id, is a request failure, since Robinhood may have cancelled
-the order. Cancel-all catches a failed cancel's exception, so it can try the rest, and any
-other a cancel raises, to note how far the run got before raising it again. It counts, rather
-than cancels, an open order whose id or record it can't read, so one such order, which
-Robinhood may keep listing, never stops the others' cancels.
+the order. :func:`cancel_open_orders` says how cancel-all handles a failed cancel and an open
+order it can't read.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
