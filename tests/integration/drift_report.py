@@ -19,7 +19,7 @@ from collections.abc import Collection, Mapping, Sequence
 from typing import Final, cast
 
 from greenrobin_stocks._models.base import Model, declared_fields
-from tests.integration.report import result_line
+from tests.integration.report import counted, result_line
 
 NO_READ_EXIT: Final = 5
 PASSED: Final = "passed"
@@ -126,19 +126,20 @@ def drift_line(method: str, value: object) -> DriftLine:
     Returns:
         ``<method>: <n> items|entries; not declared <k>[: <paths>]; not received <m>[:
         <paths>]``, counting a mapping's entries, a list's or tuple's items, or one item for
-        a model or a composite; ``result_line``'s text when the answer holds no model.
+        a model or a composite, the noun singular when ``<n>`` is 1; ``result_line``'s text
+        when the answer holds no model.
     """
     comparison = compare(value)
     if comparison is None:
         return DriftLine(result_line(method, value), lists_field=False)
     if isinstance(value, Mapping):
-        count, noun = len(cast("Mapping[object, object]", value)), "entries"
+        size = counted(len(cast("Mapping[object, object]", value)), "entry", "entries")
     elif isinstance(value, list | tuple):
-        count, noun = len(cast("Sequence[object]", value)), "items"
+        size = counted(len(cast("Sequence[object]", value)), "item", "items")
     else:
-        count, noun = 1, "items"
+        size = counted(1, "item", "items")
     text = (
-        f"{method}: {count} {noun}; not declared {_paths(comparison.not_declared)}; "
+        f"{method}: {size}; not declared {_paths(comparison.not_declared)}; "
         f"not received {_paths(comparison.not_received)}"
     )
     return DriftLine(text, lists_field=bool(comparison.not_declared or comparison.not_received))

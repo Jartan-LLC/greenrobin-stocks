@@ -218,7 +218,7 @@ def test_a_models_line_gives_one_item_and_both_lists() -> None:
     line = drift_line("get_panel", value)
 
     assert line.text == (
-        "get_panel: 1 items; not declared 1: gloss; not received 3: shade.hue, shades, size"
+        "get_panel: 1 item; not declared 1: gloss; not received 3: shade.hue, shades, size"
     )
     assert line.lists_field
 
@@ -250,7 +250,7 @@ def test_a_composites_line_gives_one_item() -> None:
 
     line = drift_line("get_board", value)
 
-    assert line.text == "get_board: 1 items; not declared 0; not received 1: shade.tone"
+    assert line.text == "get_board: 1 item; not declared 0; not received 1: shade.tone"
 
 
 @pytest.mark.parametrize("value", [[], 3, {"k": 1}, "text"])
@@ -284,7 +284,7 @@ def test_the_summariser_returns_the_line_and_records_methods_listing_a_field() -
     other = summariser("get_other", [])
 
     assert listing == drift_line("get_listing", panel(title=PLANTED_TITLE)).text
-    assert clean == "get_clean: 1 items; not declared 0; not received 0"
+    assert clean == "get_clean: 1 item; not declared 0; not received 0"
     assert other == "get_other: 0 items"
     assert summariser.listed == {"get_listing"}
 

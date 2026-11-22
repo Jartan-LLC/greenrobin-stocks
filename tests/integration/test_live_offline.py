@@ -54,7 +54,7 @@ def test_passing_failing_and_skipped_lines_hold_report_terms_only(tmp_path: Path
         "get_sample_list: 2 items; fields symbol, price",
         "get_sample_mapping: 2 entries; fields price",
         "get_sample_sourced: fields symbol",
-        "get_sample_noisy: 1 items; fields symbol",
+        "get_sample_noisy: 1 item; fields symbol",
         "get_sample_empty: 0 items",
         "get_markets: RequestRefusedError 400",
         "get_sample_assertion: AssertionError no status",
@@ -94,7 +94,7 @@ def test_a_full_login_required_mid_run_ends_it_after_one_login(tmp_path: Path) -
     )
 
     assert run.exit_code == 2, run.output
-    assert f"{support_renewal_stop.FIRST_METHOD}: 1 items" in lines(run)
+    assert f"{support_renewal_stop.FIRST_METHOD}: 1 item" in lines(run)
     assert SETUP_MESSAGE in run.output
     assert f"{support_renewal_stop.REFUSED_METHOD}:" not in run.output
     assert f"{support_renewal_stop.AFTER_METHOD}:" not in run.output
@@ -130,7 +130,7 @@ def test_a_plugins_summariser_leaves_skip_and_failure_lines_the_runs(tmp_path: P
         f"{support_summariser.FAILING_METHOD}: RequestRefusedError 404",
     ]
     assert [line for line in expected if line not in lines(run)] == []
-    assert f"{support_summariser.PASSING_METHOD}: 1 items" not in run.output
+    assert f"{support_summariser.PASSING_METHOD}: 1 item" not in run.output
     assert planted_in(run, support_summariser.PLANTED) == []
 
 

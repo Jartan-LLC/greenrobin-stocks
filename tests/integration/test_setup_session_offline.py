@@ -42,6 +42,7 @@ PLANTED_BODY = "body-Wt3Ek9"
 OLD_ACCESS_TOKEN = "acc-Lo4Pf2"  # noqa: S105 -- synthetic
 OLD_REFRESH_TOKEN = "ref-Ci6Vn3"  # noqa: S105 -- synthetic
 RAW_PASSWORD = "pw-${ROBINHOOD_USERNAME}"  # noqa: S105 -- synthetic, never interpolated
+ENV_TEMPLATE = CHECKOUT_ROOT / ".env.example"
 
 
 @pytest.fixture
@@ -232,6 +233,21 @@ def test_a_missing_variable_sends_nothing_and_writes_nothing(
     assert clients.http.calls == []
     assert clients.paths == []
     assert not session_file.parent.exists()
+
+
+@pytest.mark.skipif(not ENV_TEMPLATE.is_file(), reason="the sdist ships no .env.example")
+def test_the_env_template_holds_no_values_so_an_unedited_copy_sends_nothing(
+    clients: MockClients, session_file: Path
+) -> None:
+    lines = ENV_TEMPLATE.read_text(encoding="utf-8").splitlines()
+    assignments = [line for line in lines if line.strip() and not line.lstrip().startswith("#")]
+    assert [line for line in assignments if line.partition("=")[2].strip().strip("'\"")] == []
+    out = io.StringIO()
+
+    code = run_setup(ENV_TEMPLATE, session_file, clients, out)
+
+    assert (code, out.getvalue()) == (1, f"missing in .env: {', '.join(ENV_VARIABLES)}\n")
+    assert clients.http.calls == []
 
 
 def test_only_the_given_env_file_is_read(

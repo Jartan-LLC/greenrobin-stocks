@@ -44,6 +44,11 @@ def skip_line(method: str, reason: str) -> str:
     return f"{method}: skipped: {reason}"
 
 
+def counted(count: int, one: str, many: str) -> str:
+    """Give ``count`` with its noun: ``one`` when it is 1, ``many`` otherwise."""
+    return f"{count} {one if count == 1 else many}"
+
+
 def result_line(method: str, value: object) -> str:
     """Report what a passing case returned, by its shape.
 
@@ -63,10 +68,11 @@ def result_line(method: str, value: object) -> str:
         return f"{method}: fields {', '.join(_held(value)) or 'none'}"
     if isinstance(value, list | tuple):
         items = cast("Sequence[object]", value)
-        return f"{method}: {len(items)} items{_fields_of(_models(items))}"
+        return f"{method}: {counted(len(items), 'item', 'items')}{_fields_of(_models(items))}"
     if isinstance(value, Mapping):
         entries = cast("Mapping[object, object]", value)
-        return f"{method}: {len(entries)} entries{_fields_of(_mapping_models(entries.values()))}"
+        fields = _fields_of(_mapping_models(entries.values()))
+        return f"{method}: {counted(len(entries), 'entry', 'entries')}{fields}"
     size = f" of {len(value)}" if isinstance(value, Sized) else ""
     return f"{method}: {type(value).__name__}{size}"
 

@@ -43,15 +43,16 @@ Before the first public release, the owner works through
    with that one.
 6. Run the live tests on that commit by hand: `make test-integration`. CI never runs them.
    They log in only from the stored session and stop before any test when it can't be
-   renewed; store a new one with `python -m tests.integration.setup_session`, which reads the
-   login from `.env`, as
-   the final-gate run sheet's
-   [Before you start](tests/integration/final_gate_run_sheet.md#before-you-start) says. They place
-   no order and change nothing on the account, but `test_refresh` renews the stored session
-   and rewrites its file. The live orders and the $1 deposit are the final-gate tool's.
-   Whether a release runs the tool is the owner's call, made for each release. It places real
-   orders on the account and moves real money, so it runs only with the owner present, as
-   [the final-gate run sheet](tests/integration/final_gate_run_sheet.md) says.
+   renewed. To store a new one, run `python -m tests.integration.setup_session`, which reads
+   the login from `.env`, as the final-gate run sheet's
+   [Before you start](tests/integration/final_gate_run_sheet.md#before-you-start) says. The
+   live tests place no order and change nothing on the account, but `test_refresh` renews the
+   stored session and rewrites its file.
+
+   The live orders and the $1 deposit are the final-gate tool's, and whether a release runs
+   the tool is the owner's call, made for each release. The tool places real orders on the
+   account and moves real money: run it only with the owner present, following
+   [the final-gate run sheet](tests/integration/final_gate_run_sheet.md).
 7. Tag that commit and push the tag, with git, from an account that has the repository's admin
    role: the `v*` tag ruleset lets only that role create release tags.
 

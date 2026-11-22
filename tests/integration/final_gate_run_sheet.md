@@ -320,8 +320,10 @@ approval screen. A step line reads `<step>: <outcome>`.
     status, such as index options not being enabled on the account, is the result:
     `XSP buy limit: rejected, <exception type>, status <n>` and its reason line end the
     order section, so no later XSP order is placed, nothing is retried, and the run exits 0.
-    Any other failure, a 5xx answer included, stops the run with the order still open.
-    With an order open or a round trip unfinished,
+    A rejection leaves the XSP orders unproved on this run. Read the `reason:` line to tell an
+    account restriction, such as index options not being enabled, from a malformed order,
+    which is a library bug to report. Any other failure, a 5xx answer included, stops the run
+    with the order still open. With an order open or a round trip unfinished,
     `XSP buy limit: skipped, round trip unfinished or order open`.
 - XSP buy limit by contract — one contract of the `--xsp-option-id` contract, named by its
   symbol, expiration, strike and type through `order_buy_option_limit`, far below the market.
@@ -395,12 +397,12 @@ never in CI: no workflow runs it, and `make check` doesn't either.
 It prints one line per read, then a closing line:
 
 - A read that passed: `<method>: <n> items; not declared <k>: <paths>; not received <m>:
-  <paths>`, each list of paths only when its count isn't 0. Not declared are the fields
-  Robinhood sent that the model doesn't declare; not received are the declared fields no item
-  of the answer carried. A field sent as `null` or `""` counts as received. A nested model's
-  fields are named by their path, as `instrument.tradability`. A mapping's line counts its
-  `entries` and never names a key. An answer holding no model, such as an empty list or a count
-  of saved files, gets the live suite's line, with no field lists.
+  <paths>`, `item` for one, each list of paths only when its count isn't 0. Not declared are
+  the fields Robinhood sent that the model doesn't declare; not received are the declared
+  fields no item of the answer carried. A field sent as `null` or `""` counts as received. A
+  nested model's fields are named by their path, as `instrument.tradability`. A mapping's line
+  counts its `entries` and never names a key. An answer holding no model, such as an empty
+  list or a count of saved files, gets the live suite's line, with no field lists.
 - A read the live suite skips: `<method>: skipped: <reason>`. A skip isn't a failure.
 - A read that failed: `<method>: <exception type> <status>`, and nothing else. The other reads
   still run.

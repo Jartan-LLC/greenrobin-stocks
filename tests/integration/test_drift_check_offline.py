@@ -33,10 +33,10 @@ NEEDS_MAKEFILE = pytest.mark.skipif(not MAKEFILE.is_file(), reason="the sdist sh
 NEEDS_WORKFLOWS = pytest.mark.skipif(not WORKFLOWS.is_dir(), reason="the sdist ships no .github/")
 
 PASSING_LINES = [
-    f"{drift.ROW_METHOD}: 1 items; not declared 2: leaf.badge, promo; not received 1: leaves",
+    f"{drift.ROW_METHOD}: 1 item; not declared 2: leaf.badge, promo; not received 1: leaves",
     f"{drift.ROWS_METHOD}: 2 items; not declared 2: leaves.grade, tags; not received 1: leaf",
     f"{drift.BY_KEY_METHOD}: 2 entries; not declared 1: flavour; not received 0",
-    f"{drift.PAIR_METHOD}: 1 items; not declared 1: row.memo; not received 1: leaf.kind",
+    f"{drift.PAIR_METHOD}: 1 item; not declared 1: row.memo; not received 1: leaf.kind",
     f"{drift.EMPTY_METHOD}: 0 items",
     f"{drift.COUNT_METHOD}: int",
     f"{drift.SKIPPED_METHOD}: skipped: DriftSkipError",

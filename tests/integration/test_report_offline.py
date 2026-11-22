@@ -93,7 +93,7 @@ def assert_no_planted(line: str) -> None:
             {PLANTED_KEY: PRICE_ONLY, PLANTED_OTHER_KEY: [SYMBOL_ONLY, PLANTED_NAME]},
             "get_x: 2 entries; fields price, symbol",
         ),
-        ({PLANTED_KEY: PLANTED_NAME}, "get_x: 1 entries"),
+        ({PLANTED_KEY: PLANTED_NAME}, "get_x: 1 entry"),
         ({}, "get_x: 0 entries"),
         (4817, "get_x: int"),
         (True, "get_x: bool"),

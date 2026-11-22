@@ -14,8 +14,9 @@ extend them.
 
 import re
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import TypeVar
 
 import pytest
 import workflow_text
@@ -48,6 +49,15 @@ _CLASSIFIER = re.compile(r"^Programming Language :: Python :: (3\.\d+)$")
 _NEEDS = re.compile(r"^ {4}needs: \[(?P<jobs>.*)\]$")
 # A step's condition, as its first key (`      - if:`) or a later one (`        if:`).
 _STEP_CONDITION = re.compile(r"^(?: {6}- | {8})if:")
+
+_T = TypeVar("_T")
+
+
+def only(found: Iterable[_T], what: str) -> _T:
+    """Return the one item of ``found``, failing with ``what`` when there are none or several."""
+    items = list(found)
+    assert len(items) == 1, f"expected one {what}, found {len(items)}"
+    return items[0]
 
 
 def logical_lines(makefile: str) -> list[str]:
@@ -158,7 +168,10 @@ def ci_problems() -> list[str]:
 
 def check_needs() -> set[str]:
     """Return the jobs ci.yml's ``check`` job needs, from its one-line ``needs:`` list."""
-    (needs,) = (match for line in job_block("ci.yml", "check") if (match := _NEEDS.match(line)))
+    needs = only(
+        (match for line in job_block("ci.yml", "check") if (match := _NEEDS.match(line))),
+        "one-line `needs: [...]` list in ci.yml's check job",
+    )
     return {job.strip() for job in needs["jobs"].split(",")}
 
 
@@ -231,7 +244,10 @@ def test_make_test_versions_runs_each_supported_python(makefile: str) -> None:
         for classifier in project["classifiers"]
         if (match := _CLASSIFIER.match(classifier))
     ]
-    (versions,) = (match["value"] for match in assignments(makefile) if match["name"] == VERSIONS)
+    versions = only(
+        (match["value"] for match in assignments(makefile) if match["name"] == VERSIONS),
+        f"{VERSIONS} assignment in the Makefile",
+    )
 
     assert supported
     assert versions.split() == supported
@@ -244,7 +260,10 @@ def replaced(text: str, old: str, new: str) -> str:
 
 
 def floor_line(makefile: str) -> str:
-    (match,) = (match for match in assignments(makefile) if match["name"] == FLOOR)
+    match = only(
+        (match for match in assignments(makefile) if match["name"] == FLOOR),
+        f"{FLOOR} assignment in the Makefile",
+    )
     return match[0]
 
 
@@ -269,7 +288,10 @@ def test_flags_the_carrying_variable_losing_the_argument(makefile: str) -> None:
 
 
 def test_flags_make_test_no_longer_reaching_the_argument(makefile: str) -> None:
-    (command,) = (line for line in recipe(makefile, "test") if "pytest" in line)
+    command = only(
+        (line for line in recipe(makefile, "test") if "pytest" in line),
+        "pytest command in make test's recipe",
+    )
     planted = replaced(makefile, command, re.sub(r"\$\(\w+\)", "--cov", command))
     assert makefile_problems(planted) == [NOT_APPLIED]
 
@@ -283,7 +305,10 @@ def test_flags_a_second_pytest_command_without_the_argument(makefile: str) -> No
 
 
 def test_accepts_the_argument_written_directly(makefile: str) -> None:
-    (command,) = (line for line in recipe(makefile, "test") if "pytest" in line)
+    command = only(
+        (line for line in recipe(makefile, "test") if "pytest" in line),
+        "pytest command in make test's recipe",
+    )
     planted = replaced(makefile, command, f'\tpytest -m "not integration" {FLOOR_ARG}')
     assert makefile_problems(planted) == []
 
@@ -378,7 +403,10 @@ def test_flags_the_docs_group_given_to_another_item(plant_ci: Callable[..., None
 
 
 def test_flags_a_sync_that_ignores_the_docs_group(plant_ci: Callable[..., None]) -> None:
-    (sync,) = (line for line in job_block("ci.yml", "test") if "uv sync" in line)
+    sync = only(
+        (line for line in job_block("ci.yml", "test") if "uv sync" in line),
+        "uv sync line in ci.yml's test job",
+    )
     plant_ci(sync.strip(), sync.replace(f" {DOCS_SYNC}", ""))
     assert docs_group_problems() == [
         "the test job's sync doesn't take the docs group the matrix gives"
