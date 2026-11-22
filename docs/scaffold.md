@@ -23,14 +23,15 @@ The `test` job runs the unit suite, docstring examples included, on the lowest a
 supported Python, through `make test`, so it fails below the coverage floor,
 `COVERAGE_FLOOR` in the `Makefile`. Only the highest leg installs the docs group, which
 needs Python 3.12 or later; the tests that build pages with Sphinx skip on the lowest leg.
-The versions between run only locally, through `make test-versions`. No CI job runs the integration tests: they log in to
-a real Robinhood account.
+The versions between run only locally, through `make test-versions`. No CI job runs the
+integration tests: they log in to a real Robinhood account.
 
 A manual run of CI with its `wider_legs` input on also runs the `wider` job: the unit suite
 on macOS and on Windows (the highest supported Python), and with the runtime dependencies at
-their lowest allowed versions (the lowest supported Python), without the coverage floor. It costs more minutes than the
-other jobs, macOS above all, so no push, PR or weekly run starts it. It stays out of
-`check`'s `needs`, so asking for the wider legs never changes a run's `check` result.
+their lowest allowed versions (the lowest supported Python), without the coverage floor. It
+costs more minutes than the other jobs, macOS above all, so no push, PR or weekly run starts
+it. It stays out of `check`'s `needs`, so asking for the wider legs never changes a run's
+`check` result.
 
 The `docs` job builds the docs site with Sphinx, warnings as errors, as `make docs` does.
 It runs on every change: the `changes` job below never skips it.
