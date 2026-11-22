@@ -1,6 +1,8 @@
 """The option-order request body: one builder for single-leg orders and spreads.
 
-The body holds the fields 3.4.16 sends and no other. Every number the caller gave is
+The body holds the account URL, the direction, the time in force, the legs, the order type
+and trigger, the prices given, the quantity, both override flags set to ``false`` and a fresh
+``ref_id``. Every number the caller gave is
 written by ``plain_decimal`` from its checked value, as the caller wrote it, and never
 rounded; ``ratio_quantity`` is a JSON integer. The builder checks nothing: the caller of it
 has already checked every value, and chosen ``order_type``, ``trigger`` and the prices to

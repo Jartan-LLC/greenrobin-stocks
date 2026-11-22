@@ -1,6 +1,6 @@
 """The option-order vocabulary: the orders URL, the model build, the reply reader and the two reads.
 
-Single-leg placement, spreads and the CSV export call these. The routines
+The history and cancel routines, single-leg placement and spreads call these. The routines
 check their inputs before their first request, keep nothing, and let every request and page
 failure propagate as the request path raised it. ``order_of_reply`` reads the reply to an
 order's or a cancel's POST, so placement, spreads and both cancels judge a reply by one rule.

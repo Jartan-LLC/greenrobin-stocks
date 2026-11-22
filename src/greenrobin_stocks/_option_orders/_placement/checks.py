@@ -266,9 +266,10 @@ def single_leg_order(
 ) -> SingleLegSpec:
     """Check one single-leg call's arguments in signature order and describe the order.
 
-    The checks run in this order, raising at the first failure: ``quantity``,
-    ``position_effect``, ``credit_or_debit`` and its side rule, each price, ``strike`` and
-    ``option_type`` (by contract), ``account_number`` when given, ``time_in_force``.
+    The checks run in this order, raising at the first failure: the prices given against
+    ``kind``, ``quantity``, ``position_effect``, ``credit_or_debit`` and its side rule, each
+    price, ``strike`` and ``option_type`` (by contract), ``account_number`` when given,
+    ``time_in_force``.
     ``symbol``, ``expiration_date`` and ``option_id`` are left to the lookup, which checks
     them before its first request.
 
