@@ -10,7 +10,7 @@ rules for every agent, and imports it for Claude Code; Liza agents also enforce 
 - Never put secrets or credentials in tracked files.
 - Never commit a stored login session (a `*.session.json` file, kept in `~/.tokens/` by
   default) or `.env`: a session file holds the account's access and refresh tokens, and
-  `.env` holds its login and MFA secret.
+  `.env` holds its username and password.
 
 ## Tier 1 (Hard Constraints)
 <!-- Suspended only with explicit waiver. -->
