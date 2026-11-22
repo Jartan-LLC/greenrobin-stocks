@@ -20,6 +20,7 @@ from greenrobin_stocks._accounts._records import (
 )
 from greenrobin_stocks._accounts._selection import Account, Portfolio
 from greenrobin_stocks._market_data import (
+    Fundamentals,
     IncompleteResponseError,
     InstrumentRef,
     NotFound,
@@ -29,7 +30,6 @@ from greenrobin_stocks._market_data import (
     normalize_symbol,
     select_price,
 )
-from greenrobin_stocks._market_data._company import Fundamentals
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 
 INACTIVE = "inactive"
