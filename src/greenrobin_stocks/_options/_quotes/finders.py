@@ -69,7 +69,7 @@ def find_quoted(
         NoTradableChainError: A symbol has no tradable chain; no market data is read.
         UnexpectedResponseError: An answer isn't the shape the call reads, such as a
             market-data answer without a ``results`` list.
-        IncompleteResponseError: A kept option has no ``id``.
+        IncompleteResponseError: An option that fits the filters has no ``id``.
         OptionNotFoundError: A market-data answer has no entry for an option asked.
         UnreadableFieldError: A record can't be read.
         RequestFailedError: A request failed.

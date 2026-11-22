@@ -1,7 +1,7 @@
 """The option market-data and finder methods of ``Client`` and ``AsyncClient``.
 
 Each is a thin pair over one routine, so the two clients can't differ, and each needs a
-logged-in client, as its 3.4.16 function did.
+logged-in client.
 """
 
 from decimal import Decimal

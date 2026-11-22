@@ -43,6 +43,8 @@ def test_the_batched_routine_and_its_limit_are_package_private(name: str):
 
 
 def test_the_limit_and_the_endpoint():
+    # Pinned on purpose: 17 is what pyhood reports Robinhood accepting, unconfirmed against
+    # Robinhood, so a change to it should be a deliberate one.
     assert _quotes.MARKET_DATA_BATCH == 17
     assert batch.OPTION_MARKET_DATA == "https://api.robinhood.com/marketdata/options/"
 

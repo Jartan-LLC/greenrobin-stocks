@@ -25,7 +25,7 @@ def check_account_number(value: object) -> str | None:
 
     Raises:
         TypeError: The value is neither ``None`` nor a ``str``.
-        ValueError: The value is ``""``, which 3.4.16 read as every account.
+        ValueError: The value is ``""``, which names no account.
     """
     if value is None:
         return None
@@ -65,7 +65,8 @@ def position_list(
         RequestFailedError: A page failed; no partial list is returned.
     """
     account = check_account_number(account_number)
-    # Sent as the string "True", the value 3.4.16 sent; a Python True would go out as "true".
+    # The string "True", the form this endpoint is known to read; a Python True would go out
+    # as "true".
     params = {"nonzero": "True"} if open_only else {}
     if account is not None:
         params["account_numbers"] = account
