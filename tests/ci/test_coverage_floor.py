@@ -6,8 +6,10 @@ Python 3.11 and 3.14 legs. A second definition, a literal value beside it or a l
 skips ``make test`` would let the suite pass below the floor. The 3.14 leg also syncs the
 docs group, without which the tests that build pages with Sphinx skip. ``make test-versions``
 runs the Pythons ``PYTHON_VERSIONS`` lists, which must be the classifiers' in
-``pyproject.toml``, so a version added there isn't skipped without a word. The planted cases
-edit a copy of the real files, so they keep holding as later changes extend them.
+``pyproject.toml``, so a version added there isn't skipped without a word. CI's ``check`` job
+must not need the ``wider`` job, so asking a manual run for the wider legs can't change its
+result. The planted cases edit a copy of the real files, so they keep holding as later changes
+extend them.
 """
 
 import re
@@ -43,6 +45,7 @@ _REFERENCE = re.compile(r"\$[({]([A-Za-z_][\w.-]*)[)}]")
 _STRAY_FLOOR = re.compile(rf"--cov-fail-under(?!={re.escape(FLOOR_REF)})")
 _MATRIX = re.compile(r"^ +python-version: \[(?P<legs>.*)\]$")
 _CLASSIFIER = re.compile(r"^Programming Language :: Python :: (3\.\d+)$")
+_NEEDS = re.compile(r"^ {4}needs: \[(?P<jobs>.*)\]$")
 # A step's condition, as its first key (`      - if:`) or a later one (`        if:`).
 _STEP_CONDITION = re.compile(r"^(?: {6}- | {8})if:")
 
@@ -153,6 +156,12 @@ def ci_problems() -> list[str]:
     return problems
 
 
+def check_needs() -> set[str]:
+    """Return the jobs ci.yml's ``check`` job needs, from its one-line ``needs:`` list."""
+    (needs,) = (match for line in job_block("ci.yml", "check") if (match := _NEEDS.match(line)))
+    return {job.strip() for job in needs["jobs"].split(",")}
+
+
 def item_keys(block: list[str], at: int) -> list[str]:
     """Return the stripped lines of the YAML list item opened at ``block[at]``, after its first."""
     indent = len(block[at]) - len(block[at].lstrip())
@@ -194,6 +203,25 @@ def test_ci_runs_make_test_on_both_legs() -> None:
 
 def test_ci_syncs_the_docs_group_on_the_314_leg() -> None:
     assert docs_group_problems() == []
+
+
+def test_check_does_not_need_the_wider_job() -> None:
+    needs = check_needs()
+
+    assert "test" in needs
+    assert "wider" not in needs
+
+
+def test_check_needs_reads_a_planted_wider_job(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = (workflow_text.WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    (tmp_path / "ci.yml").write_text(
+        replaced(text, "needs: [lint,", "needs: [wider, lint,"), "utf-8"
+    )
+    monkeypatch.setattr(workflow_text, "WORKFLOWS", tmp_path)
+
+    assert "wider" in check_needs()
 
 
 def test_make_test_versions_runs_each_supported_python(makefile: str) -> None:
