@@ -206,4 +206,5 @@ def _instant_text(value: datetime.datetime, name: str) -> str:
     except OverflowError:
         msg = f"{name} must fall within the years 1 to 9999 in UTC"
         raise ValueError(msg) from None
-    return f"{datetime.datetime.isoformat(datetime.datetime.replace(utc, tzinfo=None))}Z"
+    naive_utc = datetime.datetime.replace(utc, tzinfo=None)
+    return f"{datetime.datetime.isoformat(naive_utc)}Z"
