@@ -17,18 +17,21 @@ import pytest
 from greenrobin_stocks import (
     AsyncClient,
     Client,
+    ConnectionFailedError,
     FullLoginRequiredError,
     LoginKind,
     RequestFailedError,
     RequestRefusedError,
     RetryLaterError,
 )
+from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._request.redaction import redacted_url
 from greenrobin_stocks._sessions.errors import _FULL_LOGIN_MESSAGE
 from greenrobin_stocks._sessions.renewal import KEEP_ALIVE_RETRY_SECONDS
 from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import HttpMock, sent
 from tests.harness import HarnessRun
+from tests.request.support import fail_in_a_request_hook
 from tests.sessions import renewal_support, support
 from tests.sessions.renewal_support import (
     NEW_ACCESS_TOKEN,
@@ -177,6 +180,33 @@ def test_a_refresh_refused_or_lost_raises_full_login_required_and_sends_nothing_
     if "status" in reply:
         assert isinstance(cause, RequestRefusedError)
         assert (cause.status, cause.body) == (reply["status"], reply["json"])
+
+
+# A refresh failure that carries no request is taken as sent: the pair may have rotated
+
+
+def test_a_refresh_failure_raised_from_an_event_hook_raises_full_login_required(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+) -> None:
+    # GIVEN a call that needs a renewal, and a refresh failed by an event hook, which may run
+    # after the send, so httpx2 sets no request on the failure
+    need_a_renewal(harness_run, logged_out_client, http, session_file, "before-request")
+    fail_in_a_request_hook(
+        logged_out_client._state.http, httpx2.ConnectError("synthetic"), TOKEN_URL
+    )
+
+    # WHEN the call is made
+    with pytest.raises(FullLoginRequiredError) as excinfo:
+        logged_out_client.fetch_sample()
+
+    # THEN the full-login exception, caused by the mapped failure, which isn't marked unsent
+    assert_full_login_message(excinfo.value)
+    cause = excinfo.value.__cause__
+    assert isinstance(cause, ConnectionFailedError)
+    assert not unsent(cause)
 
 
 # No refresh token, or no device token: nothing sent, the full-login exception

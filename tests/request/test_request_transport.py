@@ -24,6 +24,7 @@ from tests.request.support import (
     URL,
     assert_no_secret,
     assert_unchained,
+    fail_in_a_request_hook,
 )
 
 pytestmark = pytest.mark.unit
@@ -109,6 +110,21 @@ def test_only_a_failure_before_the_connection_is_marked_unsent(
         client._run(request(client._state, "POST", URL))
 
     assert unsent(raised.value) is before
+
+
+# A failure raised outside httpx2's transport call carries no request: mapped, not marked unsent
+
+
+def test_a_connect_error_from_an_event_hook_is_mapped_but_not_marked_unsent(client: Client):
+    # GIVEN a request hook that raises, which may run after a send, so nothing proves unsent
+    fail_in_a_request_hook(client._state.http, httpx2.ConnectError("synthetic"), URL)
+
+    with pytest.raises(ConnectionFailedError) as raised:
+        client._run(request(client._state, "POST", URL))
+
+    assert str(raised.value) == f"Connection failed: POST {URL}: ConnectError"
+    assert not unsent(raised.value)
+    assert_unchained(raised.value)
 
 
 # An answer httpx2 can't decode raises "unexpected answer" with no status or body

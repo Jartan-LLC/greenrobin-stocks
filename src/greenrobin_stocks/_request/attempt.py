@@ -185,10 +185,11 @@ def send_attempt(
 
 
 def _failed_request(exc: httpx2.RequestError) -> httpx2.Request | None:
-    """Return the request httpx2 set on ``exc``, or ``None`` when the step set none.
+    """Return the request httpx2 set on ``exc``, or ``None`` when it set none.
 
-    A send step other than ``send_following``, such as a WebSocket opening, may raise one
-    without its request; such a failure isn't known to precede the connection.
+    httpx2 sets the request only on a failure inside its transport call. One raised from an
+    event hook or an auth flow, which may run after the send, has none, and ``send_attempt``
+    doesn't mark it unsent.
     """
     try:
         return exc.request
