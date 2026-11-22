@@ -176,6 +176,53 @@ def test_a_dollar_amount_is_not_held_to_any_increment(client: Client, http: Http
     assert body["quantity"] == "20.1"
 
 
+# A dollar amount whose quantity is too long to write is refused by name, with no order sent
+
+# 99 digits, which the amount check takes; at a sub-$1 price the quantity has more than 100.
+HUGE = "9" * 99
+
+
+@pytest.mark.parametrize(
+    ("call", "name", "market"),
+    [
+        pytest.param(
+            on_client(lambda c: c.order_buy_crypto_limit_by_price("DOGE", HUGE, "0.05")),
+            "amount_in_dollars",
+            False,
+            id="limit",
+        ),
+        pytest.param(
+            on_client(lambda c: c.order_sell_crypto_by_price("DOGE", HUGE)),
+            "amount_in_dollars",
+            True,
+            id="market",
+        ),
+        pytest.param(
+            on_client(lambda c: c.order_crypto("DOGE", HUGE, "buy", amount_in="price")),
+            "quantity_or_price",
+            True,
+            id="order_crypto",
+        ),
+    ],
+)
+def test_a_dollar_amount_too_large_to_size_is_refused_by_name(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    call: Callable[[Client], object],
+    name: str,
+    market: bool,
+):
+    watch_logs(caplog)
+    register_order_reads(http, quote=order_quote() if market else None)
+
+    with pytest.raises(ValueError, match=rf"^{name} is too large for this price: "):
+        call(client)
+
+    assert sent_requests(http) == (QUOTED if market else READS)
+    assert_not_logged_instead(caplog)
+
+
 # A pair whose id or increments can't be used is refused before any quote
 
 

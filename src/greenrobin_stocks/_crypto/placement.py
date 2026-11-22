@@ -257,12 +257,27 @@ def place_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
         account_id=account_id,
         pair_id=terms.pair_id,
         price=_written(price, computed=checked.limit_price is None),
-        quantity=_written(quantity, computed=checked.amount_in == "price"),
+        quantity=_written_quantity(quantity, checked),
         side=checked.side,
         time_in_force=checked.time_in_force,
         order_type="market" if checked.limit_price is None else "limit",
     )
     return (yield from post_order(state, body))
+
+
+def _written_quantity(quantity: Decimal, checked: CheckedOrder) -> str:
+    if checked.amount_in != "price":
+        return _written(quantity, computed=False)
+    try:
+        return _written(quantity, computed=True)
+    except ValueError as error:
+        # A by-dollar quantity is finite, so it is refused only for its length: the amount
+        # passed its own check, but at this price it buys more digits than can be sent.
+        msg = (
+            f"{checked.amount_name} is too large for this price: the quantity it buys is too "
+            "long to send"
+        )
+        raise ValueError(msg) from error
 
 
 def _written(value: Decimal, *, computed: bool) -> str:
