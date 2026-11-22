@@ -14,7 +14,6 @@ order model's rules (``read_keys``), so an order left out is never built, and on
 
 from pathlib import Path
 
-from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._core import ClientState, Routine, blocking
 from greenrobin_stocks._crypto import CryptoOrder, CurrencyPair, UnknownCryptoPairError
 from greenrobin_stocks._crypto.placement import ORDERS_URL as CRYPTO_ORDERS_URL
@@ -43,11 +42,9 @@ from greenrobin_stocks._market_data import (
     symbol_by_url,
 )
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._option_orders import OPTION_ORDERS_URL, OptionOrder
-from greenrobin_stocks._option_orders._history.vocabulary import filter_params
+from greenrobin_stocks._option_orders import OptionOrder, list_option_order_items
 from greenrobin_stocks._request import paginate
-from greenrobin_stocks._stock_orders import StockOrder
-from greenrobin_stocks._stock_orders._history.vocabulary import ORDERS_URL
+from greenrobin_stocks._stock_orders import StockOrder, list_order_items
 
 
 def stock_export(
@@ -68,8 +65,7 @@ def stock_export(
     directory = check_directory("dir_path", dir_path)
     name = csv_name("stock", check_file_name(file_name), state.clock.now())
     account = _check_account_number(account_number)
-    params = None if account is None else {"account_numbers": check_account_number(account)}
-    items = yield from paginate(state, ORDERS_URL, params=params)
+    items = yield from list_order_items(state, account_number=account)
     orders = [
         build(StockOrder, item)
         for item in items
@@ -101,8 +97,8 @@ def option_export(
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("option", check_file_name(file_name), state.clock.now())
-    params = filter_params(_check_account_number(account_number), None)
-    items = yield from paginate(state, OPTION_ORDERS_URL, params=params or None)
+    account = _check_account_number(account_number)
+    items = yield from list_option_order_items(state, account_number=account)
     orders = [
         build(OptionOrder, item)
         for item in items

@@ -37,6 +37,12 @@ from greenrobin_stocks._stock_orders import _cancels, _history, _placement, _tax
 # type checker can follow.
 from greenrobin_stocks._stock_orders._cancels import *  # noqa: F403
 from greenrobin_stocks._stock_orders._history import *  # noqa: F403
+
+# The package-private name is re-imported with a redundant alias, the form type checkers
+# and ruff's F401 read as an explicit re-export.
+from greenrobin_stocks._stock_orders._history import (
+    list_order_items as list_order_items,
+)
 from greenrobin_stocks._stock_orders._placement import *  # noqa: F403
 from greenrobin_stocks._stock_orders._tax_lots import *  # noqa: F403
 

@@ -35,6 +35,7 @@ VOCABULARY = (
     "build_stock_order",
     "order_of_reply",
     "list_stock_orders",
+    "list_order_items",
     "read_stock_order",
 )
 EXPORTS = ["StockOrder", "StockOrderExecution", "StockOrderNotional"]
@@ -80,6 +81,11 @@ def test_each_vocabulary_name_is_in_history_and_never_exported(name: str):
     assert hasattr(_history, name)
     for namespace in (_stock_orders, *SUBPACKAGES, greenrobin_stocks):
         assert name not in namespace.__all__
+
+
+def test_the_slot_re_imports_only_list_order_items_from_history():
+    assert _stock_orders.list_order_items is _history.list_order_items
+    assert [name for name in VOCABULARY if hasattr(_stock_orders, name)] == ["list_order_items"]
 
 
 # Clashes between this slot's sub-packages, refused by name and owners

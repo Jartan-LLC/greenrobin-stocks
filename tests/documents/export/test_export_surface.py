@@ -46,18 +46,17 @@ MIXINS = [
 ]
 
 PACKAGE = Path(_export.__file__).parent
+# The slot roots, and two crypto modules for their URLs: the crypto slot has no read that
+# returns its order or currency-pair pages unbuilt, so the export reads those pages itself
+# through paginate and builds only what it writes.
 PROVIDERS = {
-    "greenrobin_stocks._accounts",
     "greenrobin_stocks._stock_orders",
-    "greenrobin_stocks._stock_orders._history.vocabulary",
     "greenrobin_stocks._option_orders",
-    "greenrobin_stocks._option_orders._history.vocabulary",
     "greenrobin_stocks._crypto",
     "greenrobin_stocks._crypto.placement",
     "greenrobin_stocks._crypto.reads",
     "greenrobin_stocks._market_data",
 }
-# The export reads the order and pair pages itself and builds only what it writes.
 SHARED = {
     "greenrobin_stocks._core",
     "greenrobin_stocks._request",
@@ -172,6 +171,8 @@ def test_the_export_imports_only_what_it_may():
         "greenrobin_stocks._request.entries",
         "greenrobin_stocks._documents._account_documents",
         "greenrobin_stocks._stock_orders._history",
+        "greenrobin_stocks._stock_orders._history.vocabulary",
+        "greenrobin_stocks._option_orders._history.vocabulary",
         "greenrobin_stocks._crypto.history",
         "greenrobin_stocks",
     ],

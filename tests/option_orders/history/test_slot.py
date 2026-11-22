@@ -36,6 +36,7 @@ VOCABULARY = (
     "build_option_order",
     "order_of_reply",
     "list_option_orders",
+    "list_option_order_items",
     "read_option_order",
 )
 EXPORTS = ["OptionOrder", "OptionOrderLeg", "OptionOrderExecution"]
