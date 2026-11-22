@@ -250,8 +250,9 @@ uv build
 `dist/` then holds `greenrobin_stocks-0.0.0-py2.py3-none-any.whl` and
 `greenrobin_stocks-0.0.0.tar.gz`, with metadata only. On PyPI, under Account settings > API
 tokens, add a token with the scope Entire account: a token scoped to one project needs the
-project to exist. Upload with it, pasting the token at the prompt so it stays out of the shell
-history:
+project to exist. Upload with it from bash, pasting the token at the prompt so it stays out of
+the shell history. In zsh, macOS's default shell, run `bash` first: zsh's `read -p` means
+something else, so the token is never set.
 
 ```bash
 read -rsp 'PyPI token: ' UV_PUBLISH_TOKEN && export UV_PUBLISH_TOKEN
