@@ -128,8 +128,6 @@ def send_attempt(request: httpx2.Request, *, method: str, url: str) -> Routine[h
         ConnectionFailedError: Any other transport error, or too many redirects.
         UnexpectedResponseError: httpx2 couldn't decode the answer's content encoding.
     """
-    failure: type[RequestFailedError] = RequestFailedError
-    detail = ""
     try:
         response = yield from send_following(request)
     except _MAPPED as exc:
