@@ -34,8 +34,8 @@ from greenrobin_stocks._core import (
 )
 from greenrobin_stocks._stock_orders import _cancels, _history, _placement, _tax_lots
 
-# Each sub-package's exports, through these star imports (F403) and the merges below:
-# static forms a type checker reads.
+# The star imports (F403) and the merges below export each sub-package's names in forms a
+# type checker can follow.
 from greenrobin_stocks._stock_orders._cancels import *  # noqa: F403
 from greenrobin_stocks._stock_orders._history import *  # noqa: F403
 
