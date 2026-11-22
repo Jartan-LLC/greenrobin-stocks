@@ -191,11 +191,14 @@ DOC_STATEMENTS = (
 SYNC_STOP_STATEMENTS = (
     "Stop the stream with ``close()``, from any thread, or by leaving the ``with`` block",
     "A bare ``for`` loop left early, with ``break`` or an exception, doesn't close the stream",
+    "Closing the client doesn't close its streams",
+    "close each stream before the client",
 )
 ASYNC_STOP_STATEMENTS = (
     "Stop the stream with ``aclose()``, from any task, or by leaving the ``async with`` block",
     "cancelling the task awaiting the next update closes the connection",
     "An ``async for`` loop left early doesn't close the stream",
+    "close each stream before the client",
 )
 
 

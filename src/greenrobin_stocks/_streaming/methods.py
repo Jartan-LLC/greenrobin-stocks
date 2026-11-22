@@ -40,13 +40,17 @@ class SyncMethods(SyncCore):
         refuses a message or sends one the library can't read, when the connection is
         lost, or when the session ends it; ``QuoteStreamTimeoutError`` when no message of
         any kind arrives for 150 seconds; ``UnreadableFieldError`` for an update whose
-        field can't be read. The connection is closed before any of them is raised.
+        field can't be read. The connection is closed before any of them is raised. The 150
+        seconds run on the client's clock, wall time by default, so a forward clock step of
+        that much, after the computer sleeps or a time correction, raises the timeout too.
 
         Stop the stream with ``close()``, from any thread, or by leaving the ``with`` block
         that holds it, also when the block raises: the loop then ends with no exception and
         no further update. A bare ``for`` loop left early, with ``break`` or an exception,
         doesn't close the stream: call ``close()``, or use ``with``. An open stream keeps
-        the process from exiting. The library never reconnects or resubscribes: after a
+        the process from exiting. Closing the client doesn't close its streams, and a stream
+        closed only after its client may still keep the process from exiting: close each
+        stream before the client. The library never reconnects or resubscribes: after a
         stream ends, subscribe again.
 
         Example:
@@ -109,12 +113,15 @@ class AsyncMethods(AsyncCore):
         only while the loop waits for the next update. Every end but a stop raises as on
         ``Client``: ``QuoteStreamEndedError`` when the stream ends,
         ``QuoteStreamTimeoutError`` when no message of any kind arrives for 150 seconds,
+        which a forward step of the client's clock can raise too, as on ``Client``;
         ``UnreadableFieldError`` for an update whose field can't be read. Stop the stream
         with ``aclose()``, from any task, or by leaving the ``async with`` block that holds
         it; cancelling the task awaiting the next update closes the connection, and the
         cancellation propagates. An ``async for`` loop left early doesn't close the stream:
-        await ``aclose()``, or use ``async with``. The library never reconnects or
-        resubscribes: after a stream ends, subscribe again.
+        await ``aclose()``, or use ``async with``. Closing the client cuts the connection
+        of a stream still open, which then raises ``QuoteStreamEndedError``: close each
+        stream before the client. The library never reconnects or resubscribes: after a
+        stream ends, subscribe again.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
