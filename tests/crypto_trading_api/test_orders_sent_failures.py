@@ -32,6 +32,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
+from greenrobin_stocks._crypto_trading_api import order_calls
 from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
 from greenrobin_stocks._crypto_trading_api.order_errors import (
     _SUBCLASSES,
@@ -200,6 +201,55 @@ def test_a_failure_after_the_post_carries_the_client_order_id_and_keeps_its_kind
     assert error.__cause__ is None
     assert error.__context__ is None
     assert posts_sent(http) == 1
+
+
+def public_attributes(error: BaseException) -> dict[str, object]:
+    # dir() and getattr() see slots and properties too, which vars() would miss. The
+    # message, and so args, gains the client order id.
+    names = (name for name in dir(error) if not name.startswith("_") and name != "args")
+    return {name: value for name in names if not callable(value := getattr(error, name, None))}
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        *FAILURES,
+        pytest.param(
+            (
+                {"status": 401, "body": REFUSED_TEXT},
+                CryptoApiOrderKeysRefusedError,
+                CryptoApiKeysRefusedError,
+                401,
+            ),
+            id="401",
+        ),
+    ],
+)
+def test_a_failure_after_the_post_keeps_every_attribute_of_the_kind_raised(
+    client: Client,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: tuple[dict[str, Any], type[CryptoApiOrderSentError], type[Exception], int | None],
+):
+    reply, subclass, _, _ = failure
+    fix_client_order_id(monkeypatch)
+    serve_pair(http)
+    http.post(ORDERS_URL, **reply)
+    mapped: list[Exception] = []
+
+    def recording(error: Exception, client_order_id: str) -> CryptoApiOrderSentError | None:
+        mapped.append(error)
+        return sent_error(error, client_order_id)
+
+    monkeypatch.setattr(order_calls, "sent_error", recording)
+
+    with pytest.raises(subclass) as raised:
+        place(keyed(client))
+
+    (kind_raised,) = mapped
+    kept = public_attributes(raised.value)
+    assert kept.pop("client_order_id") == CLIENT_ORDER_ID
+    assert kept == public_attributes(kind_raised)
 
 
 def test_a_failure_after_the_post_carries_a_given_client_order_id(client: Client, http: HttpMock):
