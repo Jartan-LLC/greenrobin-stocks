@@ -65,6 +65,10 @@ EVERY_SESSION = [
     "trades in every session."
 ]
 MARKET_SELL = ["A market sell defaults to time_in_force=gfd, and gtc is refused for it."]
+MARKET_BUY = [
+    "A market buy defaults to time_in_force=gfd, so one that hasn't filled expires at the close "
+    "instead of resting at its limit price and filling on a later day."
+]
 COLLAR = ["A market buy is sent as a limit order at the ask rounded up to its increment"]
 TRAILING = [
     "The stop price is computed from the last regular-hours trade price: less the trail for a "
@@ -89,11 +93,17 @@ NONE_PRICE = [
 ]
 
 RULES: dict[str, list[str]] = {
-    "order_buy_market": [*REGULAR_ONLY, *COLLAR],
+    "order_buy_market": [*REGULAR_ONLY, *COLLAR, *MARKET_BUY],
     "order_sell_market": [*REGULAR_ONLY, *MARKET_SELL],
-    "order_buy_fractional_by_quantity": [*REGULAR_ONLY, *COLLAR],
+    "order_buy_fractional_by_quantity": [*REGULAR_ONLY, *COLLAR, *MARKET_BUY],
     "order_sell_fractional_by_quantity": [*REGULAR_ONLY, *MARKET_SELL],
-    "order_buy_fractional_by_price": [*REGULAR_ONLY, *COLLAR, *DOLLAR, "divided by the ask"],
+    "order_buy_fractional_by_price": [
+        *REGULAR_ONLY,
+        *COLLAR,
+        *MARKET_BUY,
+        *DOLLAR,
+        "divided by the ask",
+    ],
     "order_sell_fractional_by_price": [
         *REGULAR_ONLY,
         *MARKET_SELL,
@@ -123,7 +133,8 @@ RULES: dict[str, list[str]] = {
         "a limit order accepts regular_hours, extended_hours or all_day_hours, and every other "
         "kind of order is refused outside regular hours.",
         "A market sell through this method needs time_in_force=gfd: the gtc default is refused "
-        "for it.",
+        "for it. A market buy through this method is sent with the gtc default, unlike "
+        "order_buy_market, unless time_in_force=gfd is passed.",
         "The kind follows from the prices given",
     ],
 }

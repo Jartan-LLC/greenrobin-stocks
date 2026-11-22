@@ -189,6 +189,16 @@ def test_a_market_sell_left_to_its_default_is_sent_gfd(client: Client, http: Htt
     assert placed(client, http, "order_sell_market")["time_in_force"] == "gfd"
 
 
+NAMED_MARKET_BUYS = MARKET_BUYS[:3]
+
+
+@pytest.mark.parametrize(("name", "extra"), NAMED_MARKET_BUYS, ids=ids(NAMED_MARKET_BUYS))
+def test_a_named_market_buy_left_to_its_default_is_sent_gfd(
+    client: Client, http: HttpMock, name: str, extra: dict[str, object]
+):
+    assert placed(client, http, name, **extra)["time_in_force"] == "gfd"
+
+
 GTC_KINDS = [
     *MARKET_BUYS[:2],
     MARKET_BUYS[3],

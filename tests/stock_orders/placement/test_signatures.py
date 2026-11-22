@@ -37,9 +37,9 @@ def leading(*names: str) -> list[tuple[str, object, object]]:
 
 TRAIL_TYPE = ("trail_type", KEYWORD, "percentage")
 
-# The signatures, with order_sell_market's "gfd" default.
+# The signatures, with the named market orders' "gfd" default.
 SIGNATURES: dict[str, list[tuple[str, object, object]]] = {
-    "order_buy_market": [*leading("symbol", "quantity"), *tail("gtc")],
+    "order_buy_market": [*leading("symbol", "quantity"), *tail("gfd")],
     "order_sell_market": [*leading("symbol", "quantity"), *tail("gfd")],
     "order_buy_fractional_by_quantity": [*leading("symbol", "quantity"), *tail("gfd")],
     "order_sell_fractional_by_quantity": [*leading("symbol", "quantity"), *tail("gfd")],

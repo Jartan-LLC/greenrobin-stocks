@@ -28,7 +28,7 @@ class SyncMethods(SyncCore):
         quantity: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Buy shares at the market price.
@@ -39,6 +39,9 @@ class SyncMethods(SyncCore):
 
         A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
         collar (``preset_percent_limit`` ``"0.05"``).
+
+        A market buy defaults to ``time_in_force="gfd"``, so one that hasn't filled expires at the
+        close instead of resting at its limit price and filling on a later day.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -112,6 +115,9 @@ class SyncMethods(SyncCore):
 
         A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
         collar (``preset_percent_limit`` ``"0.05"``).
+
+        A market buy defaults to ``time_in_force="gfd"``, so one that hasn't filled expires at the
+        close instead of resting at its limit price and filling on a later day.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -187,6 +193,9 @@ class SyncMethods(SyncCore):
 
         A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
         collar (``preset_percent_limit`` ``"0.05"``).
+
+        A market buy defaults to ``time_in_force="gfd"``, so one that hasn't filled expires at the
+        close instead of resting at its limit price and filling on a later day.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -1285,7 +1294,8 @@ class SyncMethods(SyncCore):
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day). A
         market sell through this method needs ``time_in_force="gfd"``: the ``"gtc"`` default is
-        refused for it.
+        refused for it. A market buy through this method is sent with the ``"gtc"`` default,
+        unlike ``order_buy_market``, unless ``time_in_force="gfd"`` is passed.
 
         ``market_hours`` picks the session the order trades in: a limit order accepts
         ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``, and every other kind of
@@ -1361,7 +1371,7 @@ class AsyncMethods(AsyncCore):
         quantity: Decimal | str | int,
         *,
         account_number: str | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         market_hours: str = "regular_hours",
     ) -> StockOrder:
         """Buy shares at the market price.
@@ -1372,6 +1382,9 @@ class AsyncMethods(AsyncCore):
 
         A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
         collar (``preset_percent_limit`` ``"0.05"``).
+
+        A market buy defaults to ``time_in_force="gfd"``, so one that hasn't filled expires at the
+        close instead of resting at its limit price and filling on a later day.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -1445,6 +1458,9 @@ class AsyncMethods(AsyncCore):
 
         A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
         collar (``preset_percent_limit`` ``"0.05"``).
+
+        A market buy defaults to ``time_in_force="gfd"``, so one that hasn't filled expires at the
+        close instead of resting at its limit price and filling on a later day.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -1520,6 +1536,9 @@ class AsyncMethods(AsyncCore):
 
         A market buy is sent as a limit order at the ask rounded up to its increment, with a 5%
         collar (``preset_percent_limit`` ``"0.05"``).
+
+        A market buy defaults to ``time_in_force="gfd"``, so one that hasn't filled expires at the
+        close instead of resting at its limit price and filling on a later day.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -2618,7 +2637,8 @@ class AsyncMethods(AsyncCore):
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day). A
         market sell through this method needs ``time_in_force="gfd"``: the ``"gtc"`` default is
-        refused for it.
+        refused for it. A market buy through this method is sent with the ``"gtc"`` default,
+        unlike ``order_buy_market``, unless ``time_in_force="gfd"`` is passed.
 
         ``market_hours`` picks the session the order trades in: a limit order accepts
         ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``, and every other kind of

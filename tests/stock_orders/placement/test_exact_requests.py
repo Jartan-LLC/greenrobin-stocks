@@ -60,7 +60,7 @@ BRANCHES: list[Branch] = [
             "price": "0.3813",
             "preset_percent_limit": "0.05",
             "ref_id": REF_ID,
-            "time_in_force": "gtc",
+            "time_in_force": "gfd",
             "side": "buy",
             "market_hours": "regular_hours",
             "extended_hours": False,
