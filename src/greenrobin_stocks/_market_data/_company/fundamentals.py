@@ -7,11 +7,8 @@ matched to the symbols sent by the instrument id in that URL, never by position.
 remembers anything.
 """
 
-import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, cast
-
-import httpx2
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data._company.models import Fundamentals, fundamentals_with_symbol
@@ -19,12 +16,11 @@ from greenrobin_stocks._market_data._company.urls import FUNDAMENTALS
 from greenrobin_stocks._market_data._lookups import (
     InstrumentRef,
     UnknownSymbol,
+    instrument_id_of_url,
     instrument_refs_for_symbols,
     normalize_symbols,
     read_by_symbols,
 )
-
-_INSTRUMENT_PATH = re.compile(r"/instruments/([^/]+)/?")
 
 
 def _checked_refs(refs: object) -> list[InstrumentRef]:
@@ -40,25 +36,13 @@ def _checked_refs(refs: object) -> list[InstrumentRef]:
     return list(distinct.values())
 
 
-def _instrument_id(record: Mapping[str, Any]) -> str | None:
-    value = record.get("instrument")
-    if not isinstance(value, str):
-        return None
-    try:
-        path = httpx2.URL(value).path
-    except httpx2.InvalidURL:
-        return None
-    match = _INSTRUMENT_PATH.fullmatch(path)
-    return match.group(1).lower() if match else None
-
-
 def _symbol_by_instrument(
     refs: list[InstrumentRef],
 ) -> Callable[[Mapping[str, Any]], str | None]:
     symbols = {ref.id.lower(): ref.symbol for ref in refs}
 
     def key(record: Mapping[str, Any]) -> str | None:
-        instrument_id = _instrument_id(record)
+        instrument_id = instrument_id_of_url(record.get("instrument"))
         return None if instrument_id is None else symbols.get(instrument_id)
 
     return key

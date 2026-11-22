@@ -23,6 +23,9 @@ from greenrobin_stocks._market_data._lookups.checks import (
 from greenrobin_stocks._market_data._lookups.checks import (
     check_instrument_url as check_instrument_url,
 )
+from greenrobin_stocks._market_data._lookups.checks import (
+    instrument_id_of_url as instrument_id_of_url,
+)
 from greenrobin_stocks._market_data._lookups.checks import is_robinhood_url as is_robinhood_url
 from greenrobin_stocks._market_data._lookups.instruments import (
     instrument_for_symbol as instrument_for_symbol,
