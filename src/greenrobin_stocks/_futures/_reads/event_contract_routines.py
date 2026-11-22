@@ -32,8 +32,7 @@ def _read_quotes(
 ) -> Routine[list[EventContractQuote | UnknownContract]]:
     """Read the quotes of ``ids`` in one request, matched to them by id."""
     answer = yield from request(state, "GET", QUOTES_URL, params={"ids": ",".join(ids)})
-    # An item is the quote under its own ``data`` key, or the quote itself.
-    payloads = quote_payloads(answer, url=QUOTES_URL, bare=True)
+    payloads = quote_payloads(answer, url=QUOTES_URL, item_without_data_is_quote=True)
     quotes = [build(EventContractQuote, payload) for payload in payloads]
     return matched_by_id(
         ids,

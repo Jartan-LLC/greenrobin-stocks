@@ -58,7 +58,9 @@ def matched_by_id(
     return [found.get(i, UnknownContract(product, contract_id=i)) for i in asked]
 
 
-def quote_payloads(answer: JSONValue, *, url: str, bare: bool = False) -> list[JSONValue]:
+def quote_payloads(
+    answer: JSONValue, *, url: str, item_without_data_is_quote: bool = False
+) -> list[JSONValue]:
     """Return the quotes of a quotes answer's ``data`` list, each its item's ``data``.
 
     A ``null`` item, or an item whose ``data`` is ``null``, is Robinhood's report of a
@@ -67,7 +69,7 @@ def quote_payloads(answer: JSONValue, *, url: str, bare: bool = False) -> list[J
     Args:
         answer: The decoded answer.
         url: The URL it was read from, for the error.
-        bare: Whether an item without a ``data`` key is the quote itself.
+        item_without_data_is_quote: Whether an item without a ``data`` key is the quote itself.
 
     Raises:
         UnexpectedResponseError: The answer has no ``data`` list, or an item holds no quote.
@@ -81,7 +83,8 @@ def quote_payloads(answer: JSONValue, *, url: str, bare: bool = False) -> list[J
             continue
         inner: object = _MISSING
         if isinstance(item, dict):
-            inner = item if bare and "data" not in item else item.get("data", _MISSING)
+            bare = item_without_data_is_quote and "data" not in item
+            inner = item if bare else item.get("data", _MISSING)
         if inner is None:
             continue
         if not isinstance(inner, dict):
