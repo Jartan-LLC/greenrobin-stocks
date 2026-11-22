@@ -493,6 +493,8 @@ class SyncMethods(SyncCore):
                 ``quantity`` isn't a whole multiple of the pair's ``asset_increment``, and
                 only the pair was read.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnreadableFieldError: The pair read holds a value its model can't read; no order
+                is sent.
             CryptoApiPairUnusableError: The pair's ``asset_increment`` is absent, zero or
                 negative; no order is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
@@ -551,6 +553,8 @@ class SyncMethods(SyncCore):
                 ``amount_in`` isn't one of its values, and nothing is sent; or a number isn't
                 a whole multiple of the pair's increment for it, and only the pair was read.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnreadableFieldError: The pair read holds a value its model can't read; no order
+                is sent.
             CryptoApiPairUnusableError: An increment the order needs is absent, zero or
                 negative; no order is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
@@ -617,6 +621,8 @@ class SyncMethods(SyncCore):
                 sent; or a number isn't a whole multiple of the pair's increment for it, and
                 only the pair was read.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnreadableFieldError: The pair read holds a value its model can't read; no order
+                is sent.
             CryptoApiPairUnusableError: An increment the order needs is absent, zero or
                 negative; no order is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
@@ -688,6 +694,8 @@ class SyncMethods(SyncCore):
                 sent; or a number isn't a whole multiple of the pair's increment for it, and
                 only the pair was read.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnreadableFieldError: The pair read holds a value its model can't read; no order
+                is sent.
             CryptoApiPairUnusableError: An increment the order needs is absent, zero or
                 negative; no order is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
@@ -922,6 +930,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument has a value it can't take, or a number is off the pair's
                 increment; no order is sent.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnreadableFieldError: The pair read holds a value its model can't read; no order
+                is sent.
             CryptoApiPairUnusableError: The increment the order needs can't be used.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed.
@@ -968,6 +978,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument has a value it can't take, or a number is off the pair's
                 increment; no order is sent.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnreadableFieldError: The pair read holds a value its model can't read; no order
+                is sent.
             CryptoApiPairUnusableError: An increment the order needs can't be used.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed.
@@ -1024,6 +1036,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument has a value it can't take, or a number is off the pair's
                 increment; no order is sent.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnreadableFieldError: The pair read holds a value its model can't read; no order
+                is sent.
             CryptoApiPairUnusableError: An increment the order needs can't be used.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed.
@@ -1083,6 +1097,8 @@ class AsyncMethods(AsyncCore):
             ValueError: An argument has a value it can't take, or a number is off the pair's
                 increment; no order is sent.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnreadableFieldError: The pair read holds a value its model can't read; no order
+                is sent.
             CryptoApiPairUnusableError: An increment the order needs can't be used.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiOrderSentError: The order's POST went out, then failed.
