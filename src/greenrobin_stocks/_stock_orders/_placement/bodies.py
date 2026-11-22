@@ -109,8 +109,8 @@ def build_body(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:
     Raises:
         IncompleteResponseError: The quote lacks a price the order needs.
         ValueError: The quote price a by-dollar order is sized at, or a market buy's collar
-            is set from, is zero or negative, or a trailing sell's stop price would be at or
-            below zero.
+            is set from, is zero or negative; a trailing sell's stop price would be at or
+            below zero; or ``spec`` lacks a price its kind sends.
     """
     body: dict[str, JSONValue] = {
         "account": reads.account_url,
@@ -169,8 +169,6 @@ def _usable(spec: OrderSpec, price: Decimal, field: str) -> Decimal:
 
 
 def _kind_fields(spec: OrderSpec, ask: Decimal, tick: Decimal | None) -> dict[str, JSONValue]:
-    limit = None if spec.limit_price is None else plain_decimal(spec.limit_price)
-    stop = None if spec.stop_price is None else plain_decimal(spec.stop_price)
     if spec.kind == "market":
         if spec.side == "sell":
             return {"type": "market", "trigger": "immediate"}
@@ -182,16 +180,28 @@ def _kind_fields(spec: OrderSpec, ask: Decimal, tick: Decimal | None) -> dict[st
             "preset_percent_limit": MARKET_BUY_COLLAR,
         }
     if spec.kind == "limit":
+        limit = _caller_price(spec, spec.limit_price, "limit_price")
         return {"type": "limit", "trigger": "immediate", "price": limit, "stop_price": None}
     if spec.kind == "stop_loss":
+        stop = _caller_price(spec, spec.stop_price, "stop_price")
         fields: dict[str, JSONValue] = {"type": "market", "trigger": "stop", "stop_price": stop}
         if spec.side == "buy":
             fields["price"] = stop
         return fields
     if spec.kind == "stop_limit":
+        limit = _caller_price(spec, spec.limit_price, "limit_price")
+        stop = _caller_price(spec, spec.stop_price, "stop_price")
         return {"type": "limit", "trigger": "stop", "price": limit, "stop_price": stop}
     msg = f"no quoted order body is built for a {spec.kind!r} order"
     raise ValueError(msg)
+
+
+def _caller_price(spec: OrderSpec, price: Decimal | None, name: str) -> str:
+    # A spec built by hand can skip the builders; a null price would go out on a real order.
+    if price is None:
+        msg = f"a {spec.kind!r} order spec lacks its {name}"
+        raise ValueError(msg)
+    return plain_decimal(price)
 
 
 def _trailing_fields(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:

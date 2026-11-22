@@ -186,6 +186,32 @@ def test_a_kind_with_no_quoted_body_is_refused_before_any_post(client: Client, h
     assert posts(http) == []
 
 
+@pytest.mark.parametrize(
+    ("kind", "missing"),
+    [
+        ("limit", "limit_price"),
+        ("stop_loss", "stop_price"),
+        ("stop_limit", "limit_price"),
+        ("stop_limit", "stop_price"),
+    ],
+)
+def test_a_spec_lacking_a_price_its_kind_sends_is_refused_before_any_post(
+    client: Client, http: HttpMock, kind: str, missing: str
+):
+    prices: dict[str, Decimal | None] = {
+        "limit_price": Decimal("0.38"),
+        "stop_price": Decimal("0.4"),
+    }
+    prices[missing] = None
+    spec = dataclasses.replace(limit_buy(), kind=kind, **prices)  # pyright: ignore[reportArgumentType]
+    answer_placement(http)
+
+    with pytest.raises(ValueError, match=rf"^a '{kind}' order spec lacks its {missing}$"):
+        client._run(place_order(client._state, spec, None))
+
+    assert posts(http) == []
+
+
 def test_a_spec_built_directly_for_a_total_prepares_the_matching_market_sells_body(
     client: Client, http: HttpMock
 ):
