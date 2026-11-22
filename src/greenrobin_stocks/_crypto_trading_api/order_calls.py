@@ -8,16 +8,9 @@ rounding. The POST carries the caller's client order id, or a fresh one, and goe
 every failure after it carries that id (``order_errors``).
 
 The order list reads every page, with the filters given, or raises; the open orders are the
-unfiltered list's orders in every state not in ``ENDED_STATES``. A cancel is one POST, whose
-v1 answer, as Robinhood's docs describe it, is a ``text/plain`` sentence, not JSON, so only the
-cancel takes a 2xx ``text/plain`` answer that isn't JSON as success. A 2xx answer of another
-type that isn't JSON, one that can't be read as an order, or an object with no order id or
-another order's id raises, since Robinhood may have accepted the cancel. Cancel-all checks
-every open order's id before sending any cancel, reads each cancel's answer as the
-one-order cancel does, and tries every open order whatever the others' outcome. Any
-exception a cancel raises other than a ``RequestFailedError`` stops it: cancel-all notes on
-that exception how many orders were cancelled, failed and not attempted, naming no order
-id, and raises it again.
+unfiltered list's orders in every state not in ``ENDED_STATES``. For the cancels,
+``_send_cancel`` says what a cancel's answer means, ``_cancel_all`` how cancel-all runs and
+when it stops, and the client methods' docstrings what a caller sees.
 """
 
 import re
