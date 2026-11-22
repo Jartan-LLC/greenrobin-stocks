@@ -1,9 +1,9 @@
-"""The live suite: read-only calls of ``Client``'s read methods on the operator's account.
+"""The live suite: read-only calls of ``Client``'s read methods on the owner's account.
 
-The operator runs it by hand at gates, never CI and never an agent. It logs in from the
-stored session only, calls each read method once, and prints for each its counts and field
-names, or for a failure the method, the exception type and the HTTP status. It places,
-changes or cancels no order, moves no money and edits nothing on the account.
+It runs only by hand, never in CI. It logs in from the stored session only, calls each read
+method once, and prints for each its counts and field names, or for a failure the method, the
+exception type and the HTTP status. It places, changes or cancels no order, moves no money and
+edits nothing on the account.
 
 Run it from the checkout root::
 
@@ -13,7 +13,7 @@ Run the read cases alone::
 
     make test-integration ARGS='tests/integration/test_live.py::test_read'
 
-``test_refresh`` renews the operator's stored session: the pair rotates, and the file keeps
+``test_refresh`` renews the stored session: the pair rotates, and the file keeps
 the new pair. Run it alone::
 
     make test-integration ARGS='tests/integration/test_live.py::test_refresh'
@@ -82,7 +82,7 @@ def test_refresh(run_client: Client, pytestconfig: pytest.Config) -> None:
     """Renew the stored session before one read, and report whether the pair rotated.
 
     The current record is made expired in memory only, so the pre-request check renews it
-    and the renewal saves the rotated pair to the operator's session file.
+    and the renewal saves the rotated pair to the session file.
     """
     sessions = run_client._state.get(SessionState)
     current = sessions.current

@@ -146,7 +146,7 @@ class CryptoSection:
             run: The run's safeguards and order machinery.
             client: The run's client, every non-GET request through ``gate``.
             gate: The approval gate.
-            pair: The crypto pair's asset code, as the operator named it.
+            pair: The crypto pair's asset code, as the person running the tool named it.
         """
         self._run = run
         self._client = client

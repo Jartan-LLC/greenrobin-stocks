@@ -1,4 +1,4 @@
-"""The operator setup, driven offline: a full login from a given ``.env`` replaces the session file.
+"""The session setup, driven offline: a full login from a given ``.env`` replaces the session file.
 
 ``run_setup`` runs here only with collaborators the tests build: a ``.env`` under
 ``tmp_path``, a default session file under the root isolation's temporary home, and clients on

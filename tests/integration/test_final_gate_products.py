@@ -373,7 +373,7 @@ def test_a_product_with_no_contract_named_is_skipped(
 ) -> None:
     product_replies(http)
 
-    # WHEN the operator names a contract for another product only
+    # WHEN a contract is named for another product only
     ran = start(final_gate_setup, final_gate_scenario, contracts={"OTHERX": CONTRACT})
 
     assert ran.outcome(LINE_NAME) == "skipped, no contract named"

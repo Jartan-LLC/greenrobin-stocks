@@ -231,12 +231,11 @@ def test_scrub_report_clears_a_marked_passing_reports_sections_only() -> None:
     assert (report.longrepr, report.sections, terminal.lines) == (None, [], [])
 
 
-def test_the_entry_docstring_says_read_only_gates_how_to_run_and_the_setup() -> None:
+def test_the_entry_docstring_says_read_only_by_hand_how_to_run_and_the_setup() -> None:
     doc = test_live.__doc__ or ""
 
     assert "read-only" in doc
-    assert "at gates" in doc
-    assert "never CI and never an agent" in doc
+    assert "only by hand, never in CI" in doc
     assert "make test-integration\n" in doc
     assert "make test-integration ARGS='tests/integration/test_live.py::test_read'" in doc
     assert setup_session.SETUP_COMMAND in doc

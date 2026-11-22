@@ -3,9 +3,9 @@
 Run it only with the owner present, at the final gate. Each order shows its exact request
 on an approval screen first, and is sent only when the owner types ``approve``; any other
 answer declines it. ``make check``, ``make test`` and ``make test-integration`` never run
-the tool, and no agent does.
+the tool.
 
-From the checkout root, with the operator's stored session in place, type on one line::
+From the checkout root, with the owner's stored session in place, type on one line::
 
     python -m tests.integration.final_gate --stock SYMBOL --fractional-stock SYMBOL
         --option-id ID --xsp-option-id ID --crypto-pair PAIR [--account NUMBER]

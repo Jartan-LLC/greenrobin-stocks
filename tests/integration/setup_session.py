@@ -1,4 +1,4 @@
-"""The operator setup: one full login from the checkout's ``.env``, stored for the live suite.
+"""The session setup: one full login from the checkout's ``.env``, stored for the live suite.
 
 Run it from the checkout root, with the owner present to approve the login in the Robinhood
 app, while nothing else uses the stored session::

@@ -1,18 +1,17 @@
 # Final-gate run-sheet
 
 The final gate's live orders and its one deposit, in the order the final-gate tool runs them.
-The tool places real orders on the owner's Robinhood account and moves real money. The
-operator runs it only with the owner present. Each order and the deposit show their exact
-request on an approval screen first. They are sent only when the owner types `approve`, and
-any other answer declines that step. No agent runs the tool, and `make check`, `make test` and
-`make test-integration` never run it.
+The tool places real orders on the owner's Robinhood account and moves real money. It runs
+only with the owner present. Each order and the deposit show their exact request on an
+approval screen first. They are sent only when the owner types `approve`, and any other answer
+declines that step. `make check`, `make test` and `make test-integration` never run it.
 
 The tool reads nothing from this file. The names in `## Steps` are the tool's step names, the
 ones its step lines print, and an offline test checks them against the tool's step table.
 
 ## Before you start
 
-- Start the tool from the checkout root, with the operator's stored session in place, in a
+- Start the tool from the checkout root, with the owner's stored session in place, in a
   terminal: it stops at the first order when its input isn't a terminal.
 
   ```text
@@ -285,7 +284,7 @@ check for read methods without a case, and it places no order and changes nothin
 account.
 
 It runs only on the owner's machine, from the checkout, with the owner's stored session, and
-never in CI: no workflow runs it, and `make check` doesn't either. No agent runs it.
+never in CI: no workflow runs it, and `make check` doesn't either.
 
 It prints one line per read, then a closing line:
 

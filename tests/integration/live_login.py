@@ -1,4 +1,4 @@
-"""The live login: log a client in from the operator's stored session, or stop.
+"""The live login: log a client in from the stored session, or stop.
 
 ``log_in`` runs the public ``login()`` with no username or password while the terminal
 prompts raise ``SessionStop``. A full login's first step is the username prompt, before any
