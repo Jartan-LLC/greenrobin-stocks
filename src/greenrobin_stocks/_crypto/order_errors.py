@@ -40,8 +40,9 @@ class UnusableCryptoDataError(GreenrobinStocksError):
     ask for a buy, the bid for a sell) is absent, zero or negative, or is a bid that rounds
     down to zero at the pair's price increment.
 
-    The message names the symbol, the field, the reason and, once known, the pair; it never
-    holds a value Robinhood sent. It derives from ``GreenrobinStocksError`` only, so one
+    The message names the symbol, the field, the reason and, once known, the pair's id; that
+    id is the only value Robinhood sent it holds, never a price, quantity or reply body. It
+    derives from ``GreenrobinStocksError`` only, so one
     ``except GreenrobinStocksError`` catches it; it is neither a ``ValueError`` nor a
     ``RequestFailedError``.
 
