@@ -35,6 +35,7 @@ VOCABULARY = (
     "OPTION_ORDERS_URL",
     "check_option_order_id",
     "build_option_order",
+    "order_of_reply",
     "list_option_orders",
     "read_option_order",
 )

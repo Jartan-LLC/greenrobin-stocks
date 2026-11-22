@@ -151,7 +151,7 @@ def test_the_send_step_posts_once_and_returns_the_order(
 @pytest.mark.parametrize(
     ("reply", "status", "body"),
     [
-        pytest.param({"status": 204, "body": b""}, 204, None, id="empty-2xx"),
+        pytest.param({"status": 204, "body": b""}, 204, "", id="empty-2xx"),
         pytest.param({"json": []}, 200, [], id="non-object"),
         pytest.param({"json": "placed"}, 200, "placed", id="string"),
     ],
@@ -167,7 +167,9 @@ def test_an_answer_that_isnt_an_order_object_raises_unexpected_after_one_post(
     error = raised.value
     assert (error.method, error.status, error.body) == ("POST", status, body)
     assert str(error).endswith(
-        "the order may have been placed, but its reply can't be read: OptionOrder: expected a JSON object"
+        "the reply can't be read as an order (OptionOrder: expected a JSON object); the order may "
+        "have been placed, so read the open orders and the recent order history before placing "
+        "it again"
     )
     assert type(error.__cause__) is UnreadableFieldError
     assert requests(http) == [order_post(BODY)]

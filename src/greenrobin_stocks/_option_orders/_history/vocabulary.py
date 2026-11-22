@@ -1,16 +1,18 @@
-"""The option-order vocabulary: the orders URL, the order-id check, the model build and the two reads.
+"""The option-order vocabulary: the orders URL, the order-id check, the model build, the reply reader and the two reads.
 
 Single-leg placement, spreads and the CSV export call these. The routines
 check their inputs before their first request, keep nothing, and let every request and page
-failure propagate as the request path raised it.
+failure propagate as the request path raised it. ``order_of_reply`` reads the reply to an
+order's or a cancel's POST, so placement, spreads and both cancels judge a reply by one rule.
 """
 
 from typing import Final
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._option_orders._history.models import OptionOrder
-from greenrobin_stocks._request import paginate, request
+from greenrobin_stocks._request import UnexpectedResponseError, paginate, request
+from greenrobin_stocks._request.entries import Answer
 
 OPTION_ORDERS_URL: Final = "https://api.robinhood.com/options/orders/"
 
@@ -101,6 +103,50 @@ def build_option_order(payload: object) -> OptionOrder:
             read.
     """
     return build(OptionOrder, payload)
+
+
+def order_of_reply(answer: Answer, *, url: str, outcome: str) -> OptionOrder:
+    """Read the success reply to an order's or a cancel's POST as an order with an id.
+
+    Robinhood may have acted on the POST, so a reply that isn't one is a request failure,
+    which a caller handling ``RequestFailedError`` already checks before trying again, and
+    not an ``UnreadableFieldError``. A JSON object with no id, such as an error message sent
+    with a success status, reads as an order whose fields are all ``None``; it isn't one, so
+    it is refused too.
+
+    Args:
+        answer: The POST's judged answer.
+        url: The URL the POST was sent to.
+        outcome: What Robinhood may have done and what to do about it, ending the error's
+            message.
+
+    Returns:
+        The order the reply holds.
+
+    Raises:
+        UnexpectedResponseError: The reply has no body, isn't a JSON object, holds a value a
+            field can't read, or has no order id; ``status`` and ``body`` are the reply's,
+            ``body`` ``""`` for no body.
+    """
+    try:
+        order = build_option_order(answer.value)
+    except UnreadableFieldError as error:
+        raise _unreadable_reply(answer, url, outcome, str(error)) from error
+    if order.id is None:
+        raise _unreadable_reply(answer, url, outcome, "it has no order id")
+    return order
+
+
+def _unreadable_reply(
+    answer: Answer, url: str, outcome: str, reason: str
+) -> UnexpectedResponseError:
+    return UnexpectedResponseError(
+        method="POST",
+        url=url,
+        status=answer.status,
+        body="" if answer.value is None else answer.value,
+        detail=f"the reply can't be read as an order ({reason}); {outcome}",
+    )
 
 
 def list_option_orders(

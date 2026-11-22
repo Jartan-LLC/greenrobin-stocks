@@ -125,8 +125,11 @@ class SyncMethods(SyncCore):
                 sent.
             RequestFailedError: The cancel failed and isn't resent. Its kind, such as
                 ``RequestRefusedError`` when Robinhood refused it, with its status and
-                body, or ``RequestTimeoutError``, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+                body, or ``RequestTimeoutError``, says how. A success reply that can't be read
+                as an order, or is a non-empty object with no order id, raises
+                ``UnexpectedResponseError`` with the status and the reply as ``body``: the
+                cancel may have been accepted, so re-read the order rather than cancel it
+                again.
         """
         return self._run(cancel_one_option_order(self._state, order_id))
 
@@ -138,10 +141,13 @@ class SyncMethods(SyncCore):
         reads, so it also cancels an open order last updated more than 365 days ago. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
         account's. Every open order needs an id before the first cancel. Each cancel is
-        one POST, sent once and never resent, even after a timeout, and its answer is not
-        read. A failed cancel doesn't stop the rest: every open order read is tried, then
-        ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
-        that filled between the read and its cancel. The orders cancelled stay cancelled.
+        one POST, sent once and never resent, even after a timeout, and its reply is read as
+        ``cancel_option_order`` reads it. A failed cancel doesn't stop the rest: every open
+        order read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
+        failed, such as an order that filled between the read and its cancel. A cancel whose
+        success reply can't be read as an order, or is a non-empty object with no order id,
+        fails too, as ``UnexpectedResponseError``: Robinhood may have accepted it. The orders
+        cancelled stay cancelled.
 
         Args:
             account_number: Only this account's open orders; ``""`` is refused.
@@ -277,8 +283,11 @@ class AsyncMethods(AsyncCore):
                 sent.
             RequestFailedError: The cancel failed and isn't resent. Its kind, such as
                 ``RequestRefusedError`` when Robinhood refused it, with its status and
-                body, or ``RequestTimeoutError``, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+                body, or ``RequestTimeoutError``, says how. A success reply that can't be read
+                as an order, or is a non-empty object with no order id, raises
+                ``UnexpectedResponseError`` with the status and the reply as ``body``: the
+                cancel may have been accepted, so re-read the order rather than cancel it
+                again.
         """
         return await self._run(cancel_one_option_order(self._state, order_id))
 
@@ -292,10 +301,13 @@ class AsyncMethods(AsyncCore):
         reads, so it also cancels an open order last updated more than 365 days ago. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
         account's. Every open order needs an id before the first cancel. Each cancel is
-        one POST, sent once and never resent, even after a timeout, and its answer is not
-        read. A failed cancel doesn't stop the rest: every open order read is tried, then
-        ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
-        that filled between the read and its cancel. The orders cancelled stay cancelled.
+        one POST, sent once and never resent, even after a timeout, and its reply is read as
+        ``cancel_option_order`` reads it. A failed cancel doesn't stop the rest: every open
+        order read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
+        failed, such as an order that filled between the read and its cancel. A cancel whose
+        success reply can't be read as an order, or is a non-empty object with no order id,
+        fails too, as ``UnexpectedResponseError``: Robinhood may have accepted it. The orders
+        cancelled stay cancelled.
 
         Args:
             account_number: Only this account's open orders; ``""`` is refused.

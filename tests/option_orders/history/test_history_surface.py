@@ -242,6 +242,8 @@ def test_the_cancel_docstrings_state_what_they_return_and_where_they_stop():
     every = text_of(Client.cancel_all_option_orders.__doc__)
 
     assert "``None`` when Robinhood's answer is empty" in one
+    assert "the cancel may have been accepted" in one
+    assert "fails too, as ``UnexpectedResponseError``" in every
     assert "by each order's id" in every
     assert "A failed cancel doesn't stop the rest" in every
     assert "an order that filled between the read and its cancel" in every

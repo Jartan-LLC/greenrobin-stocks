@@ -3,7 +3,8 @@
 This sub-package holds the history and cancel methods of ``SyncMethods`` and
 ``AsyncMethods``, the ``OptionOrder`` model and its nested models, and the vocabulary every
 option-order sub-package shares: ``OPTION_ORDERS_URL``, ``check_option_order_id``,
-``build_option_order``, ``list_option_orders`` and ``read_option_order``.
+``build_option_order``, ``order_of_reply``, ``list_option_orders`` and
+``read_option_order``.
 
 ``_placement`` and ``_spreads`` import the vocabulary from here; every other slot imports
 it from ``greenrobin_stocks._option_orders``, which re-imports it. Only the classes in
@@ -31,6 +32,9 @@ from greenrobin_stocks._option_orders._history.vocabulary import (
 )
 from greenrobin_stocks._option_orders._history.vocabulary import (
     list_option_orders as list_option_orders,
+)
+from greenrobin_stocks._option_orders._history.vocabulary import (
+    order_of_reply as order_of_reply,
 )
 from greenrobin_stocks._option_orders._history.vocabulary import (
     read_option_order as read_option_order,

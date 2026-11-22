@@ -43,8 +43,8 @@ def place_spread(state: ClientState, spec: SpreadSpec) -> Routine[OptionOrder]:
         IncompleteResponseError: A found option or the account has no ``id`` or ``url``.
         DefaultAccountError: Without an account number, no single default is marked.
         UnreadableFieldError: A read before the POST can't be read; no order is sent.
-        RequestFailedError: A request failed, or the reply to the POST is empty or can't be
-            read as an order (``UnexpectedResponseError``).
+        RequestFailedError: A request failed, or the reply to the POST holds no order with an
+            id (``UnexpectedResponseError``).
     """
     options = yield from resolve_spread_legs(state, spec.legs)
     check_distinct_options(spec.legs, options)

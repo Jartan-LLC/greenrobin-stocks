@@ -3,19 +3,18 @@
 A single-leg placement sends, in this order, the lookup's reads, the account read and one
 POST, and nothing else. A price off the found option's tick stops it after the lookup, with
 no account read and no POST. Any exception raised after the POST may follow an order
-Robinhood accepted, so a caller reads the open orders before trying again. The send step is
-the only one that catches: it raises a reply it can't read as an order again as
-``UnexpectedResponseError``, a ``RequestFailedError``, so that rule covers it.
+Robinhood accepted, so a caller reads the open orders before trying again. The send step
+reads the reply with history's ``order_of_reply``, which raises a reply that holds no order
+with an id as ``UnexpectedResponseError``, a ``RequestFailedError``, so that rule covers it.
 """
 
 from greenrobin_stocks._accounts import resolve_account
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import IncompleteResponseError
-from greenrobin_stocks._models.errors import UnreadableFieldError
 from greenrobin_stocks._option_orders._history import (
     OPTION_ORDERS_URL,
     OptionOrder,
-    build_option_order,
+    order_of_reply,
 )
 from greenrobin_stocks._option_orders._placement.bodies import OrderLeg, build_order_body
 from greenrobin_stocks._option_orders._placement.checks import (
@@ -29,8 +28,15 @@ from greenrobin_stocks._options import (
     option_for_contract,
     option_for_id,
 )
-from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
+from greenrobin_stocks._request import JSONValue
 from greenrobin_stocks._request.entries import exchange
+
+# Ends the error an unreadable reply to the POST raises: each order call draws a new
+# ref_id, so placing it again without checking could place a second order.
+_PLACED_OUTCOME = (
+    "the order may have been placed, so read the open orders and the recent order history "
+    "before placing it again"
+)
 
 
 def find_option(state: ClientState, target: ContractTarget | IdTarget) -> Routine[OptionInstrument]:
@@ -70,25 +76,18 @@ def send_option_order(
         The order Robinhood sends back, with ``.raw``.
 
     Raises:
-        UnexpectedResponseError: The reply is empty or can't be read as an order. Robinhood
-            may have placed it, so this is a ``RequestFailedError``, the failure the order
-            methods tell a caller to read the open orders after, and ``body`` holds the reply.
-        RequestFailedError: The POST failed; it is not sent again.
+        UnexpectedResponseError: The success reply has no body, isn't a JSON object, holds a
+            value a field can't read, or has no order id. Robinhood may have placed the
+            order, so this is a ``RequestFailedError``, the failure the order methods tell a
+            caller to read the open orders and the order history after, and ``body`` holds
+            the reply.
+        RequestFailedError: The POST failed; only a 401 resends it.
     """
     params = None if account_number is None else {"account_numbers": account_number}
     answer = yield from exchange(
         state, "POST", OPTION_ORDERS_URL, params=params, json=body, data=None, hooked=True
     )
-    try:
-        return build_option_order(answer.value)
-    except UnreadableFieldError as error:
-        raise UnexpectedResponseError(
-            method="POST",
-            url=OPTION_ORDERS_URL,
-            status=answer.status,
-            body=answer.value,
-            detail=f"the order may have been placed, but its reply can't be read: {error}",
-        ) from error
+    return order_of_reply(answer, url=OPTION_ORDERS_URL, outcome=_PLACED_OUTCOME)
 
 
 def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionOrder]:
@@ -106,8 +105,8 @@ def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionO
         IncompleteResponseError: The option or the account has no ``url``.
         DefaultAccountError: Without an account number, no single default is marked.
         UnreadableFieldError: A read before the POST can't be read; no order is sent.
-        RequestFailedError: A request failed, or the reply to the POST is empty or can't be
-            read as an order (``UnexpectedResponseError``).
+        RequestFailedError: A request failed, or the reply to the POST holds no order with an
+            id (``UnexpectedResponseError``).
     """
     option = yield from find_option(state, spec.target)
     if option.url is None:

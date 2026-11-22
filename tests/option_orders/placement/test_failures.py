@@ -134,30 +134,44 @@ def test_a_post_that_times_out_or_cant_connect_raises_after_one_post(  # noqa: P
     assert harness_run.clock.waits == []
 
 
-# A reply that can't be read as an order is a request failure: the order may have been
-# placed, and a caller reads the open orders after a RequestFailedError
+# A success reply that holds no order with an id is a request failure: the order may have
+# been placed, and a caller reads the open orders after a RequestFailedError
 
-UNREADABLE_FIELD = {**order_answer(), "price": "synthetic"}
+
+def order_without_id() -> dict[str, Any]:
+    """The captured order record with its ``id`` removed."""
+    order = order_answer()
+    del order["id"]
+    return order
+
+
 NOT_AN_OBJECT = "OptionOrder: expected a JSON object"
+NO_ID = "it has no order id"
+# Each: the reply as served, the body the error carries ("" for no body), and the reason
+# its message gives.
+UNREADABLE_REPLIES = [
+    pytest.param({"body": b""}, "", NOT_AN_OBJECT, id="no-body"),
+    pytest.param({"json": []}, [], NOT_AN_OBJECT, id="list"),
+    pytest.param({"json": "an order"}, "an order", NOT_AN_OBJECT, id="string"),
+    pytest.param(
+        {"json": {**order_answer(), "price": "synthetic"}},
+        {**order_answer(), "price": "synthetic"},
+        "OptionOrder.price: expected a decimal number",
+        id="unreadable-field",
+    ),
+    pytest.param({"json": {"detail": "synthetic"}}, {"detail": "synthetic"}, NO_ID, id="no-id"),
+    pytest.param({"json": order_without_id()}, order_without_id(), NO_ID, id="order-without-id"),
+]
+PLACED_OUTCOME = (
+    "the order may have been placed, so read the open orders and the recent order history "
+    "before placing it again"
+)
 
 
 @pytest.mark.parametrize("name", METHODS)
-@pytest.mark.parametrize(
-    ("reply", "body", "field"),
-    [
-        pytest.param({"body": b""}, None, NOT_AN_OBJECT, id="empty"),
-        pytest.param({"json": []}, [], NOT_AN_OBJECT, id="list"),
-        pytest.param({"json": "an order"}, "an order", NOT_AN_OBJECT, id="string"),
-        pytest.param(
-            {"json": UNREADABLE_FIELD},
-            UNREADABLE_FIELD,
-            "OptionOrder.price: expected a decimal number",
-            id="unreadable-field",
-        ),
-    ],
-)
-def test_a_reply_that_cant_be_read_as_an_order_raises_unexpected_after_one_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
-    client: Client, http: HttpMock, name: str, reply: dict[str, Any], body: object, field: str
+@pytest.mark.parametrize(("reply", "body", "reason"), UNREADABLE_REPLIES)
+def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_after_one_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client, http: HttpMock, name: str, reply: dict[str, Any], body: object, reason: str
 ):
     answer_reads(http, name)
     answer_post(http, status=201, **reply)
@@ -167,10 +181,9 @@ def test_a_reply_that_cant_be_read_as_an_order_raises_unexpected_after_one_post(
 
     error = raised.value
     assert (error.method, error.url, error.status, error.body) == ("POST", ORDERS_URL, 201, body)
-    assert str(error).endswith(
-        f"the order may have been placed, but its reply can't be read: {field}"
-    )
-    assert type(error.__cause__) is UnreadableFieldError
+    assert str(error).endswith(f"the reply can't be read as an order ({reason}); {PLACED_OUTCOME}")
+    if reason != NO_ID:
+        assert type(error.__cause__) is UnreadableFieldError
     one_post(http, name)
 
 
