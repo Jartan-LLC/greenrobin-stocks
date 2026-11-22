@@ -429,8 +429,8 @@ def test_a_market_order_given_gtc_is_refused(
         caplog,
         lambda: call(client, given),
         ValueError,
-        rf"^time_in_force {re.escape(repr(given))} is refused for a market order, which isn't kept "
-        r'open: pass time_in_force="gfd"$',
+        rf"^time_in_force {re.escape(repr(given))} is refused for a market order, which isn't "
+        r'meant to rest: pass time_in_force="gfd"$',
     )
 
 

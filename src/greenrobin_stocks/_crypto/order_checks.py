@@ -121,8 +121,8 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
         raise TypeError(msg)
     if checked_limit is None and time_in_force.strip().casefold() == "gtc":
         msg = (
-            f"time_in_force {time_in_force!r} is refused for a market order, which isn't kept "
-            'open: pass time_in_force="gfd"'
+            f"time_in_force {time_in_force!r} is refused for a market order, which isn't meant "
+            'to rest: pass time_in_force="gfd"'
         )
         raise ValueError(msg)
     return CheckedOrder(
