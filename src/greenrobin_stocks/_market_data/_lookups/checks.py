@@ -8,9 +8,7 @@ host. Each refusal names the argument and the rule broken, never the value.
 
 import re
 
-import httpx2
-
-from greenrobin_stocks._request import is_robinhood_url
+from greenrobin_stocks._request import is_robinhood_url, parsed_url
 
 _HEX = "[0-9a-fA-F]"
 _ID = f"{_HEX}{{8}}-{_HEX}{{4}}-{_HEX}{{4}}-{_HEX}{{4}}-{_HEX}{{12}}"
@@ -36,7 +34,7 @@ def check_instrument_url(value: object, *, argument: str = "url") -> str:
     if not isinstance(value, str):
         msg = f"{argument} must be a str, not {type(value).__name__}"
         raise TypeError(msg)
-    url = _parsed(value)
+    url = parsed_url(value)
     if url is None:
         # Raised outside the except block, so httpx2's error isn't its context.
         msg = f"{argument} is not a valid URL"
@@ -65,16 +63,9 @@ def instrument_id_of_url(value: object) -> str | None:
     """
     if not isinstance(value, str):
         return None
-    url = _parsed(value)
+    url = parsed_url(value)
     match = None if url is None else _INSTRUMENT_PATH.fullmatch(url.path)
     return None if match is None else match.group(1).lower()
-
-
-def _parsed(value: str) -> httpx2.URL | None:
-    try:
-        return httpx2.URL(value)
-    except httpx2.InvalidURL:
-        return None
 
 
 def check_instrument_id(value: object, *, argument: str) -> str:

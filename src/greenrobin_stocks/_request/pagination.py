@@ -93,9 +93,17 @@ def _read_page(answer: Answer, url: str) -> tuple[list[JSONValue], str | None]:
     )
 
 
-def _parsed(link: str) -> httpx2.URL | None:
+def parsed_url(value: str) -> httpx2.URL | None:
+    """Parse ``value`` as httpx2 does, for ``is_robinhood_url`` to check.
+
+    Args:
+        value: The URL as a string.
+
+    Returns:
+        The parsed URL, or ``None`` when httpx2 can't parse it.
+    """
     try:
-        return httpx2.URL(link)
+        return httpx2.URL(value)
     except httpx2.InvalidURL:
         return None
 
@@ -118,11 +126,11 @@ def is_robinhood_url(url: httpx2.URL) -> bool:
 
 
 def _is_robinhood(link: str) -> bool:
-    parsed = _parsed(link)
+    parsed = parsed_url(link)
     return parsed is not None and is_robinhood_url(parsed)
 
 
 def _refusal(link: JSONValue) -> str:
-    parsed = _parsed(link) if isinstance(link, str) else None
+    parsed = parsed_url(link) if isinstance(link, str) else None
     origin = None if parsed is None else link_origin(parsed)
     return "next link refused" if origin is None else f"next link to {origin} refused"
