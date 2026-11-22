@@ -327,13 +327,15 @@ def test_a_market_buy_against_a_zero_or_negative_ask_is_refused_with_no_post(
     assert posts(http) == []
 
 
-@pytest.mark.parametrize(
-    ("name", "field"),
-    [
-        ("order_buy_fractional_by_price", "ask_price"),
-        ("order_sell_fractional_by_price", "bid_price"),
-    ],
-)
+# A trailing stop is computed from the last trade price and sends no bid or ask; every other
+# kind sends both.
+TRAILING = [name for name, _, _ in CALLS if "trailing" in name]
+QUOTED = [name for name, _, _ in CALLS if name not in TRAILING]
+QUOTE_SIDES = ["ask_price", "bid_price"]
+
+
+@pytest.mark.parametrize("field", QUOTE_SIDES)
+@pytest.mark.parametrize("name", QUOTED)
 def test_an_absent_quote_price_raises_the_lookups_error_with_no_post(
     client: Client, http: HttpMock, name: str, field: str
 ):
@@ -346,6 +348,19 @@ def test_an_absent_quote_price_raises_the_lookups_error_with_no_post(
 
     assert raised.value.field == field
     assert posts(http) == []
+
+
+@pytest.mark.parametrize("field", QUOTE_SIDES)
+@pytest.mark.parametrize("name", TRAILING)
+def test_a_trailing_stop_is_placed_against_a_one_sided_quote(
+    client: Client, http: HttpMock, name: str, field: str
+):
+    answer_placement(http, **{field.removesuffix("_price"): None})
+
+    place(client, name)
+
+    assert requests(http) == PLACEMENT_REQUESTS
+    assert field not in posted(http)
 
 
 def test_a_by_dollar_sell_robinhood_refuses_raises_its_status_and_body_after_one_post(

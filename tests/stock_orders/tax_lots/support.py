@@ -137,11 +137,13 @@ def answer_sale(
     account: str | None = None,
     tick: str | None = None,
     post: dict[str, Any] | None = None,
+    **prices: str | None,
 ) -> None:
     """Answer every read and the POST of one sale of ``SYMBOL``.
 
     The account read is the listing, the default listed last, or ``account``'s record; the
-    POST answers with ``post`` (``HttpMock`` reply words) or the recorded accepted order.
+    quote has ``ask`` or ``bid`` set when given; the POST answers with ``post`` (``HttpMock``
+    reply words) or the recorded accepted order.
     """
     if account is None:
         answer_listing(http)
@@ -149,7 +151,7 @@ def answer_sale(
         record = next(entry for entry in entries() if entry["account_number"] == account)
         http.get(f"{ACCOUNTS_URL}{account}/", json=record)
     http.get(INSTRUMENTS, query={"symbol": SYMBOL}, json=page(instrument(tick=tick)))
-    http.get(QUOTES, query={"symbols": SYMBOL}, json={"results": [quote()]})
+    http.get(QUOTES, query={"symbols": SYMBOL}, json={"results": [quote(**prices)]})
     http.post(ORDERS_URL, **(post or {"json": order_answer()}))
 
 

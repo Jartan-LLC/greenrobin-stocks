@@ -13,6 +13,7 @@ import pytest
 from greenrobin_stocks import (
     Client,
     DefaultAccountError,
+    IncompleteResponseError,
     LoginRequiredError,
     RequestRefusedError,
     StockOrder,
@@ -433,6 +434,27 @@ def test_an_unknown_symbol_raises_after_the_account_and_instrument_reads_with_no
 
     assert raised.value.symbol == SYMBOL
     assert requests(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST]
+    assert posts(http) == []
+
+
+@pytest.mark.parametrize("field", ["ask_price", "bid_price"])
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param({"lots": LOTS}, id="market"),
+        pytest.param({"lots": WHOLE_LOTS, "limit_price": "0.3900"}, id="limit"),
+    ],
+)
+def test_an_absent_quote_price_raises_the_lookups_error_with_no_post(
+    client: Client, http: HttpMock, arguments: dict[str, Any], field: str
+):
+    answer_sale(http, **{field.removesuffix("_price"): None})
+
+    with pytest.raises(IncompleteResponseError) as raised:
+        client.order_sell_tax_lot(SYMBOL, **arguments)
+
+    assert raised.value.field == field
+    assert requests(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST, QUOTE_REQUEST]
     assert posts(http) == []
 
 
