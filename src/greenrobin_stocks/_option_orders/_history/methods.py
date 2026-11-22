@@ -82,12 +82,12 @@ class SyncMethods(SyncCore):
         Only the orders updated since 365 days and 12 hours before the call are read, so
         the read stays short as the history grows. Robinhood's "Placing an options trade"
         support article
-        (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says a
-        good-til-canceled option order stays open for 90 days. The window is longer because
-        the errors are unequal: a window too short can leave a resting order unlisted, while
-        one too long only costs pages of history. An open order last updated before the
-        window is not returned; ``cancel_all_option_orders`` reads the whole history, so it
-        cancels such an order too. With no ``account_number``, every account's open orders
+        (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says, as of
+        November 2026, that a good-til-canceled option order stays open for 90 days. The window
+        is longer because the errors are unequal: a window too short can leave a resting order
+        unlisted, while one too long only costs pages of history. An open order last updated
+        before the window is not returned; ``cancel_all_option_orders`` reads the whole history,
+        so it cancels such an order too. With no ``account_number``, every account's open orders
         are read; with one, only that account's.
 
         Args:
@@ -252,12 +252,12 @@ class AsyncMethods(AsyncCore):
         Only the orders updated since 365 days and 12 hours before the call are read, so
         the read stays short as the history grows. Robinhood's "Placing an options trade"
         support article
-        (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says a
-        good-til-canceled option order stays open for 90 days. The window is longer because
-        the errors are unequal: a window too short can leave a resting order unlisted, while
-        one too long only costs pages of history. An open order last updated before the
-        window is not returned; ``cancel_all_option_orders`` reads the whole history, so it
-        cancels such an order too. With no ``account_number``, every account's open orders
+        (https://robinhood.com/us/en/support/articles/placing-an-options-trade/) says, as of
+        November 2026, that a good-til-canceled option order stays open for 90 days. The window
+        is longer because the errors are unequal: a window too short can leave a resting order
+        unlisted, while one too long only costs pages of history. An open order last updated
+        before the window is not returned; ``cancel_all_option_orders`` reads the whole history,
+        so it cancels such an order too. With no ``account_number``, every account's open orders
         are read; with one, only that account's.
 
         Args:
