@@ -928,6 +928,12 @@ class SyncMethods(SyncCore):
         cancelled stay cancelled. Read the open orders again with
         ``get_all_open_crypto_api_orders`` to see what is left.
 
+        Every order in the account's history is read with the full model, so one order
+        holding a value the model can't read raises ``UnreadableFieldError`` before any
+        cancel. Then list the open orders with
+        ``get_all_crypto_api_orders(state="open")``, whose filter isn't yet confirmed
+        against Robinhood, and cancel each with ``cancel_crypto_api_order``.
+
         Returns:
             The open orders as read before cancelling, when every cancel succeeded; ``[]``,
             with no cancel sent, when none is open.
@@ -1345,6 +1351,12 @@ class AsyncMethods(AsyncCore):
         ``CancelAllError`` names the ids cancelled and the ids that failed. The orders
         cancelled stay cancelled. Read the open orders again with
         ``get_all_open_crypto_api_orders`` to see what is left.
+
+        Every order in the account's history is read with the full model, so one order
+        holding a value the model can't read raises ``UnreadableFieldError`` before any
+        cancel. Then list the open orders with
+        ``get_all_crypto_api_orders(state="open")``, whose filter isn't yet confirmed
+        against Robinhood, and cancel each with ``cancel_crypto_api_order``.
 
         Returns:
             The open orders as read before cancelling, when every cancel succeeded.
