@@ -1,4 +1,4 @@
-"""The account-selection operations other areas call, and their URLs.
+"""The account-selection operations, the ones other areas call included, and their URLs.
 
 Each operation checks its input before its first request and remembers nothing: a call
 without an account number reads the listing again. Requests go through the request path,
@@ -134,6 +134,26 @@ def read_portfolio(state: ClientState, account_number: str) -> Routine[Portfolio
     number = check_account_number(account_number)
     value = yield from request(state, "GET", f"{PORTFOLIOS_URL}{number}/")
     return build(Portfolio, value)
+
+
+def portfolio_profile(state: ClientState, account_number: str | None) -> Routine[Portfolio]:
+    """Read the portfolio of the given account, or of the marked default.
+
+    Args:
+        state: The client's state.
+        account_number: The account's number, or ``None`` for the default's.
+
+    Returns:
+        The portfolio.
+
+    Raises:
+        TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+        DefaultAccountError: Without a number, none or several accounts are marked.
+        UnreadableFieldError: A value can't be read, or the default has no number.
+    """
+    number = yield from resolve_account_number(state, account_number)
+    return (yield from read_portfolio(state, number))
 
 
 def account_number_of(account: Account) -> str:

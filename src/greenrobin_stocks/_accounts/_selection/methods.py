@@ -4,15 +4,9 @@ from greenrobin_stocks._accounts._selection.models import Account, Portfolio
 from greenrobin_stocks._accounts._selection.operations import (
     choose_account,
     list_accounts,
-    read_portfolio,
-    resolve_account_number,
+    portfolio_profile,
 )
-from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore, requires_login
-
-
-def _portfolio_profile(state: ClientState, account_number: str | None) -> Routine[Portfolio]:
-    number = yield from resolve_account_number(state, account_number)
-    return (yield from read_portfolio(state, number))
+from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 
 
 class SyncMethods(SyncCore):
@@ -91,7 +85,7 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
-        return self._run(_portfolio_profile(self._state, account_number))
+        return self._run(portfolio_profile(self._state, account_number))
 
 
 class AsyncMethods(AsyncCore):
@@ -170,4 +164,4 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
-        return await self._run(_portfolio_profile(self._state, account_number))
+        return await self._run(portfolio_profile(self._state, account_number))
