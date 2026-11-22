@@ -48,8 +48,8 @@ _PHRASES: dict[How, str] = {
     "robinhood": "Robinhood ended it",
     "lost": "the connection was lost",
     "session": (
-        "the session ended the stream;"
-        " a new subscription renews the session if Robinhood refuses it"
+        "the session no longer authorizes the stream;"
+        " subscribing again renews the session if Robinhood refuses its access token"
     ),
     "refused": "Robinhood refused a message",
     "unreadable": "Robinhood sent a message the library can't read",
