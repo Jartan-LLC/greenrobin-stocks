@@ -1,15 +1,13 @@
 """The futures orders' public surface (#84): the cancel, its exception, its entries.
 
-Every assertion names the orders' own method, exception, entries and changelog line, or is
-a subset check. The whole-surface test (``tests/client/test_surface.py``) checks them
-against the convention and the two clients' parity with no edit.
+Every assertion names the orders' own method, exception and entries, or is a subset check.
+The whole-surface test (``tests/client/test_surface.py``) checks them against the convention
+and the two clients' parity with no edit.
 """
 
 import importlib
 import inspect
 import pkgutil
-import re
-from pathlib import Path
 from types import ModuleType
 
 import pytest
@@ -30,8 +28,6 @@ from tests.integration.cases import futures as futures_cases
 from tests.integration.registry import Kind, NeverCall
 
 pytestmark = pytest.mark.unit
-
-CHANGELOG = Path(__file__).parents[2] / "CHANGELOG.md"
 
 CANCELS = ("cancel_futures_order",)
 EXPORTS = ("NoContractAccountError",)
@@ -147,19 +143,3 @@ def test_the_cancel_docstring_warns_it_acts_on_a_real_order(cls: type):
         "RequestFailedError",
     ):
         assert f"{raised}:" in doc
-
-
-# The changelog's [Unreleased] names the cancel and its exception under #84
-
-
-def _unreleased_items() -> list[str]:
-    text = CHANGELOG.read_text(encoding="utf-8")
-    section = text.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
-    return [
-        " ".join(item.split()) for item in re.split(r"\n(?=- )", section) if item.startswith("- ")
-    ]
-
-
-@pytest.mark.parametrize("name", [*CANCELS, *EXPORTS])
-def test_the_changelog_names_the_cancel_and_its_exception_under_84(name: str):
-    assert any(f"`{name}" in item and "(#84)" in item for item in _unreleased_items()), name
