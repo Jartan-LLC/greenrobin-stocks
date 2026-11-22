@@ -4,7 +4,11 @@
 :func:`assert_follows_convention` takes a function or method, plain or ``async``, and fails
 naming every Checked rule its signature breaks, with the part that breaks it. It judges what a
 caller sees: the signature behind any ``functools.wraps`` decorator, without ``self`` or
-``cls``. What it can't judge fails rather than passes:
+``cls``.
+
+A string annotation is evaluated in the defining module's globals, and on Python 3.14 every
+annotation is, so there a name defined only in a class body doesn't resolve. What the checker
+can't resolve or judge fails rather than passes:
 
 >>> assert_follows_convention(42)
 Traceback (most recent call last):
@@ -149,7 +153,8 @@ def _type_arguments(annotation: object) -> tuple[object, ...]:
     """The types among ``annotation``'s arguments.
 
     A ``Literal``'s values are not types, and an ``Annotated`` type's only type is its first
-    argument.
+    argument. An alias made with the ``type`` statement is not unwrapped, so an ``Any`` inside
+    one passes R-2.
     """
     # A Callable's parameter list arrives as a list among its arguments.
     if isinstance(annotation, list):
@@ -192,6 +197,8 @@ def _check_no_return_type_switch(judged: _Judged) -> Iterator[_Violation]:
 
 
 # Transcribed from docs/api-convention.md: every rule it marks Checked, in page order.
+# test_rule_table_matches_page ties each rule's ID, title and parts to the page; nothing ties
+# `applies` to the rule's Applies to line, so a change of scope on the page is made here by hand.
 _RULES: tuple[_Rule, ...] = (
     _Rule(
         id="N-1",
