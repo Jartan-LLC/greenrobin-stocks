@@ -183,8 +183,12 @@ The order is real: there is no sandbox, and Robinhood decides whether to accept 
 ([Limitations](project:limitations.md)). When Robinhood refuses an order, for example for lack
 of buying power, the call raises
 [`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError): its `status` is the
-HTTP status Robinhood answered with and its `body` Robinhood's answer, which gives the reason. A
-refused order was not placed.
+HTTP status Robinhood answered with and its `body` Robinhood's answer, which gives the reason.
+An order refused with a 4xx status and Robinhood's reason was not placed. After a 5xx answer,
+such as 500, 502 or 504, the order may still have been placed, and the library never sends it
+again: look it up among the
+[open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) before placing it
+again.
 
 ```python
 from greenrobin_stocks import Client, RequestRefusedError

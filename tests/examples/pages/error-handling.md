@@ -47,8 +47,12 @@ body, a header value or a query value, so it is safe to log.
 
 Derives from `RequestFailedError`. Robinhood answered with a status outside 200 to 299, such as
 a rejected order or a wrong password at login; an unfollowed redirect raises it too. `status`
-and `body` hold Robinhood's answer: for a rejection, its reason. A refused order was not
-placed. Read `body` for the reason, fix the request, and send it again if you still want it
+and `body` hold Robinhood's answer: for a rejection, its reason. An order refused with a 4xx
+status and Robinhood's reason in `body` was not placed: read the reason, fix the request, and
+send it again if you still want it. After a 5xx answer, such as 500, 502 or 504, an order or
+other request that changes something may still have reached Robinhood: the library never sends
+a POST, PATCH or DELETE again. Look it up before sending it again; for an order, among the
+[open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders)
 ([`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError)).
 
 ### RetryLaterError
