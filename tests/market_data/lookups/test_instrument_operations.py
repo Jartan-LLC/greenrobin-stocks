@@ -192,6 +192,14 @@ def test_instruments_for_ids_across_two_pages_matched_by_id(client: Client, http
     ]
 
 
+def test_a_record_whose_id_is_upper_case_matches_its_id(client: Client, http: HttpMock):
+    http.get(INSTRUMENTS, query={"ids": AAPL_ID}, json=page({**aapl(), "id": AAPL_ID.upper()}))
+
+    found = client._run(instruments_for_ids(client._state, [AAPL_ID]))
+
+    assert symbols(found) == ["AAPL"]
+
+
 def test_instruments_for_no_ids_send_nothing(client: Client, http: HttpMock):
     assert client._run(instruments_for_ids(client._state, [])) == []
     assert http.calls == []

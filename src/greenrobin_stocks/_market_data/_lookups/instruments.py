@@ -194,8 +194,9 @@ def instruments_for_ids(
 
 
 def _record_id(item: Mapping[str, Any]) -> str | None:
+    # Lower-cased as the ids sent are, since the model reads an id in either case.
     value = item.get("id")
-    return value if isinstance(value, str) else None
+    return value.lower() if isinstance(value, str) else None
 
 
 def instruments_by_symbols(
