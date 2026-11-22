@@ -59,7 +59,9 @@ TAX_LOT_SELL: Final = Step("tax-lot limit sell", Section.TAX_LOT, Session.NONE)
 EQUITY_OPTION_BUY: Final = Step("equity option limit buy", Section.OPTION, Session.REGULAR)
 PENNY_ROUND_TRIP: Final = Step("penny round trip", Section.ROUND_TRIPS, Session.REGULAR)
 FRACTIONAL_ROUND_TRIP: Final = Step("fractional round trip", Section.ROUND_TRIPS, Session.REGULAR)
-NINETY_CHECK: Final = Step("#90", Section.CRYPTO, Session.NONE)
+# Named for issue #90, whose fix it proves: without a crypto account, a crypto order raises
+# before anything is sent.
+NO_CRYPTO_ACCOUNT_CHECK: Final = Step("#90", Section.CRYPTO, Session.NONE)
 CRYPTO_LIMIT_BUY: Final = Step("crypto limit buy", Section.CRYPTO, Session.NONE)
 CRYPTO_ROUND_TRIP: Final = Step("crypto round trip", Section.CRYPTO, Session.NONE)
 PRODUCT_ORDER: Final = Step("product order", Section.PRODUCT, Session.NONE)
@@ -78,7 +80,7 @@ STEPS: Final[tuple[Step, ...]] = (
     EQUITY_OPTION_BUY,
     PENNY_ROUND_TRIP,
     FRACTIONAL_ROUND_TRIP,
-    NINETY_CHECK,
+    NO_CRYPTO_ACCOUNT_CHECK,
     CRYPTO_LIMIT_BUY,
     CRYPTO_ROUND_TRIP,
     PRODUCT_ORDER,

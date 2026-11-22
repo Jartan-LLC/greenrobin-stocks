@@ -37,14 +37,14 @@ from tests.integration.final_gate.safeguards import (
 from tests.integration.final_gate.steps import (
     CRYPTO_LIMIT_BUY,
     CRYPTO_ROUND_TRIP,
-    NINETY_CHECK,
+    NO_CRYPTO_ACCOUNT_CHECK,
     Step,
 )
 
 RAISED_BEFORE_SENDING: Final = "raised before sending"
 NOT_APPLICABLE: Final = "not applicable, crypto account exists"
 ACCOUNT_NOT_READ: Final = "crypto account not read"
-NINETY_ANSWERED: Final = "order answer from #90's check"
+NO_CRYPTO_ACCOUNT_ANSWERED: Final = "order answer from #90's check"
 """The stop's cause when #90's call returns: the library sent an order, or claims it did."""
 
 ORDER_METHOD: Final = "order_buy_crypto_limit"
@@ -161,12 +161,12 @@ class CryptoSection:
             #90's check, the crypto limit buy and the crypto round trip, by row.
         """
         return {
-            NINETY_CHECK: self._ninety,
+            NO_CRYPTO_ACCOUNT_CHECK: self._no_crypto_account_check,
             CRYPTO_LIMIT_BUY: self._limit_buy,
             CRYPTO_ROUND_TRIP: self._round_trip,
         }
 
-    def _ninety(self, step: Step) -> str:
+    def _no_crypto_account_check(self, step: Step) -> str:
         account = self._run.read(self._client.load_crypto_profile, ACCOUNT_NOT_READ)
         if account is not None:
             self._has_account = True
@@ -195,7 +195,7 @@ class CryptoSection:
             raise
         except Exception as exc:
             self._run.stop_on(step, exc)
-        return self._run.stop(step, NINETY_ANSWERED)
+        return self._run.stop(step, NO_CRYPTO_ACCOUNT_ANSWERED)
 
     def _limit_buy(self, step: Step) -> str:
         if not self._has_account:

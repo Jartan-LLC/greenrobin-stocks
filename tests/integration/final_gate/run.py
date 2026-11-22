@@ -532,40 +532,40 @@ class _Run:
             if rejection_is_result:
                 self._write_rejection(step, exc)
                 raise _SectionEnd from None
-            raise self._failed(step, exc, possibly_open=False) from None
+            raise self._record_failure(step, exc, possibly_open=False) from None
         except Exception as exc:
-            raise self._failed(step, exc, possibly_open=_no_answer(exc)) from None
+            raise self._record_failure(step, exc, possibly_open=_no_answer(exc)) from None
         except BaseException:
             # Interrupted mid-send, the order may have gone out.
-            self._open(step)
+            self._mark_open(step)
             raise
-        self._open(step)
+        self._mark_open(step)
         return answer
 
     def _write_rejection(self, step: Step, exc: BaseException) -> None:
         reason = reason_line(exc, self._number)
         self._write([step_line(step.name, rejected(exc)), *([reason] if reason else [])])
 
-    def _failed(self, step: Step, exc: BaseException, *, possibly_open: bool) -> _Stop:
+    def _record_failure(self, step: Step, exc: BaseException, *, possibly_open: bool) -> _Stop:
         self._write_rejection(step, exc)
         if possibly_open:
-            self._open(step)
+            self._mark_open(step)
         return _Stop(step.name, _cause(exc))
 
-    def _open(self, step: Step) -> None:
+    def _mark_open(self, step: Step) -> None:
         if step.name not in self._still_open:
             self._still_open.append(step.name)
 
-    def _closed(self, step: Step) -> None:
+    def _mark_closed(self, step: Step) -> None:
         if step.name in self._still_open:
             self._still_open.remove(step.name)
 
-    def _surprise(self, step: Step, state: OrderState, *, waited: bool = False) -> _Stop:
+    def _record_surprise(self, step: Step, state: OrderState, *, waited: bool = False) -> _Stop:
         filled = state in {OrderState.FILLED, OrderState.PARTLY_FILLED}
         if filled and step.name not in self._unfinished:
             self._unfinished.append(step.name)
         if state in {OrderState.FILLED, OrderState.CANCELLED, OrderState.ENDED}:
-            self._closed(step)
+            self._mark_closed(step)
         cause = f"{state.value} when its wait ended" if waited else state.value
         return _Stop(step.name, cause)
 
@@ -582,7 +582,7 @@ class _Run:
         order = self._place(step, screen, place, rejection_is_result=rejection_is_result)
         state = _state(order)
         if state is not OrderState.OPEN:
-            raise self._surprise(step, state)
+            raise self._record_surprise(step, state)
         order_id = self._required(order.id)
         return self._cancel(
             step,
@@ -600,9 +600,9 @@ class _Run:
         except FullLoginRequiredError:
             raise
         except Exception as exc:
-            raise self._failed(step, exc, possibly_open=True) from None
+            raise self._record_failure(step, exc, possibly_open=True) from None
         confirm()
-        self._closed(step)
+        self._mark_closed(step)
         return RESTED
 
     def _wait_for(
@@ -633,9 +633,9 @@ class _Run:
                 wanted is OrderState.FILLED and state is OrderState.PARTLY_FILLED
             )
             if not waiting:
-                raise self._surprise(step, state)
+                raise self._record_surprise(step, state)
             if self._clock.now() >= deadline:
-                raise self._surprise(step, state, waited=True)
+                raise self._record_surprise(step, state, waited=True)
             self._clock.sleep(POLL_SECONDS)
 
     # The resting stock orders and the tax-lot sell.
@@ -824,7 +824,7 @@ class _Run:
 
         state = self._stopping(step.name, reread)
         if state is not OrderState.OPEN:
-            raise self._surprise(step, state)
+            raise self._record_surprise(step, state)
         return self._cancel(
             step,
             order_id,
@@ -921,7 +921,7 @@ class _Run:
         order = self._await(
             step, lambda: reread(order_id), _state, OrderState.FILLED, FILL_WAIT_SECONDS
         )
-        self._closed(step)
+        self._mark_closed(step)
         return order
 
     # The run's tools for the crypto section (crypto.OrderRun).
@@ -942,7 +942,7 @@ class _Run:
 
     def stop_on(self, step: Step, exc: Exception) -> NoReturn:
         # The gate refuses every order request in #90's step, so nothing can be left open.
-        raise self._failed(step, exc, possibly_open=False)
+        raise self._record_failure(step, exc, possibly_open=False)
 
     def read(self, read: Callable[[], _T], reason: str) -> _T:
         return self._read(read, reason)

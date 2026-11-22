@@ -138,6 +138,10 @@ class Gate:
     def cancelling(self, order_id: str) -> Generator[None, None, None]:
         """Let out, with no prompt, the requests whose URL path names ``order_id``.
 
+        The method and host aren't compared: the window holds only the run's own cancel call
+        for an order it recorded, and a product's cancel endpoint has no shape fixed until
+        its module exists.
+
         Args:
             order_id: The id of an order this run placed, as a whole path segment.
 
