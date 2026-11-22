@@ -412,7 +412,9 @@ class SyncMethods(SyncCore):
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
                 or ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing
-                is sent.
+                is sent. An ``amount_in_dollars`` too large for the price, whose quantity is too
+                long to send, raises it after the account, pairs and quote reads; no order is
+                sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -569,7 +571,9 @@ class SyncMethods(SyncCore):
                 nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A limit price off the pair's increment raises it
-                after the account and pairs reads; no quote or order is sent.
+                after the account and pairs reads; no quote or order is sent. An
+                ``amount_in_dollars`` too large for the limit price, whose quantity is too long to
+                send, raises it after those reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -715,7 +719,9 @@ class SyncMethods(SyncCore):
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
                 or ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing
-                is sent.
+                is sent. An ``amount_in_dollars`` too large for the price, whose quantity is too
+                long to send, raises it after the account, pairs and quote reads; no order is
+                sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -874,7 +880,9 @@ class SyncMethods(SyncCore):
                 nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A limit price off the pair's increment raises it
-                after the account and pairs reads; no quote or order is sent.
+                after the account and pairs reads; no quote or order is sent. An
+                ``amount_in_dollars`` too large for the limit price, whose quantity is too long to
+                send, raises it after those reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -972,7 +980,9 @@ class SyncMethods(SyncCore):
                 ``side`` or ``amount_in`` is outside its values, or a market order's
                 ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing is
                 sent. A price or quantity off the pair's increment raises it after the account and
-                pairs reads; no quote or order is sent.
+                pairs reads; no quote or order is sent. A dollar ``quantity_or_price`` too large for
+                the price, whose quantity is too long to send, raises it after the account and
+                pairs reads, and the quote read for a market order; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1512,7 +1522,9 @@ class AsyncMethods(AsyncCore):
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
                 or ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing
-                is sent.
+                is sent. An ``amount_in_dollars`` too large for the price, whose quantity is too
+                long to send, raises it after the account, pairs and quote reads; no order is
+                sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1669,7 +1681,9 @@ class AsyncMethods(AsyncCore):
                 nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A limit price off the pair's increment raises it
-                after the account and pairs reads; no quote or order is sent.
+                after the account and pairs reads; no quote or order is sent. An
+                ``amount_in_dollars`` too large for the limit price, whose quantity is too long to
+                send, raises it after those reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1815,7 +1829,9 @@ class AsyncMethods(AsyncCore):
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
                 or ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing
-                is sent.
+                is sent. An ``amount_in_dollars`` too large for the price, whose quantity is too
+                long to send, raises it after the account, pairs and quote reads; no order is
+                sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1974,7 +1990,9 @@ class AsyncMethods(AsyncCore):
                 nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
                 empty; nothing is sent. A limit price off the pair's increment raises it
-                after the account and pairs reads; no quote or order is sent.
+                after the account and pairs reads; no quote or order is sent. An
+                ``amount_in_dollars`` too large for the limit price, whose quantity is too long to
+                send, raises it after those reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -2072,7 +2090,9 @@ class AsyncMethods(AsyncCore):
                 ``side`` or ``amount_in`` is outside its values, or a market order's
                 ``time_in_force`` is ``"gtc"`` in any case, surrounding spaces ignored; nothing is
                 sent. A price or quantity off the pair's increment raises it after the account and
-                pairs reads; no quote or order is sent.
+                pairs reads; no quote or order is sent. A dollar ``quantity_or_price`` too large for
+                the price, whose quantity is too long to send, raises it after the account and
+                pairs reads, and the quote read for a market order; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.

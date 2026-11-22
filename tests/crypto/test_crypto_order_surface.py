@@ -185,6 +185,22 @@ def test_a_docstring_states_the_increment_rule_only_where_the_caller_gives_a_val
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
+def test_only_a_by_dollar_docstring_refuses_an_amount_too_large_after_the_reads(
+    cls: type, name: str
+):
+    value_error = (
+        doc_of(cls, name)
+        .split(" ValueError: ", maxsplit=1)[1]
+        .split(" NoCryptoAccountError: ", maxsplit=1)[0]
+    )
+    by_dollar = name in BY_DOLLAR or name == "order_crypto"
+
+    assert ("too large for the" in value_error) == by_dollar
+    assert ("whose quantity is too long to send, raises it after" in value_error) == by_dollar
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+@pytest.mark.parametrize("name", METHODS)
 def test_only_a_limit_docstring_refuses_a_none_limit_price(cls: type, name: str):
     raises = doc_of(cls, name).split(" Raises: ", maxsplit=1)[1]
 
