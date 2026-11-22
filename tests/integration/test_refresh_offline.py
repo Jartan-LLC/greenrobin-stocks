@@ -1,4 +1,4 @@
-"""The refresh case offline: ``pair_rotated`` in-process, then child runs F1 to F3.
+"""The refresh case offline: ``pair_rotated`` in-process, then child runs of ``test_refresh``.
 
 Each child run is a separate ``python -m pytest -m integration`` from the checkout root,
 through ``run_offline``, selecting ``test_refresh`` alone with verbose reporting, on the
@@ -79,7 +79,7 @@ def _refuse_prompt(*_args: object, **_kwargs: object) -> NoReturn:
     raise AssertionError("a stored-session login prompted")
 
 
-def test_f1_the_refresh_rotates_the_pair_and_the_file_keeps_it(
+def test_the_refresh_rotates_the_pair_and_the_file_keeps_it(
     tmp_path: Path, http: HttpMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     run = run_offline(
@@ -121,7 +121,7 @@ def test_f1_the_refresh_rotates_the_pair_and_the_file_keeps_it(
     assert authorization == f"Bearer {refresh_rotates.ACCESS_TOKEN_B}"
 
 
-def test_f2_a_refresh_that_keeps_a_token_fails_reporting_not_rotated(tmp_path: Path) -> None:
+def test_a_refresh_that_keeps_a_token_fails_reporting_not_rotated(tmp_path: Path) -> None:
     run = run_offline(
         scenario=refresh_unchanged.__name__,
         selection=REFRESH,
@@ -138,7 +138,7 @@ def test_f2_a_refresh_that_keeps_a_token_fails_reporting_not_rotated(tmp_path: P
     assert planted_in(run, refresh_unchanged.PLANTED) == []
 
 
-def test_f3_a_refused_refresh_stops_the_run_with_the_setup_message(tmp_path: Path) -> None:
+def test_a_refused_refresh_stops_the_run_with_the_setup_message(tmp_path: Path) -> None:
     run = run_offline(
         scenario=refresh_refused.__name__,
         selection=REFRESH,

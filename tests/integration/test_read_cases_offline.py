@@ -1,10 +1,11 @@
-"""Every read case of every 4.0.0 case module run offline: C1 on 200 answers, C2 on 400s.
+"""Every read case of ``reads_success``'s case modules run offline, on 200 answers and on 400s.
 
 Each run is a child ``python -m pytest -m integration`` of ``test_read`` alone, through
-``run_offline``, with verbose reporting, on a scenario that is also loaded as a plugin: C1 on
-``reads_success``'s generic page, C2 on ``reads_refused``'s 400 with a planted body. Whatever
-each case's outcome, every request is a GET, no never-call method of those modules is
-called at any depth, every case reports a line, and the whole output holds no planted value.
+``run_offline``, with verbose reporting, on a scenario that is also loaded as a plugin: the
+success run on ``reads_success``'s generic page, the refused run on ``reads_refused``'s 400
+with a planted body. Whatever each case's outcome, every request is a GET, no never-call
+method of those modules is called at any depth, every case reports a line, and the whole
+output holds no planted value.
 The assertions name those modules' cases and entries only.
 """
 
@@ -48,16 +49,16 @@ def run_reads(scenario: ModuleType, tmp_path_factory: pytest.TempPathFactory) ->
 
 
 @pytest.fixture(scope="module")
-def c1(tmp_path_factory: pytest.TempPathFactory) -> ReadsRun:
+def success_run(tmp_path_factory: pytest.TempPathFactory) -> ReadsRun:
     return run_reads(reads_success, tmp_path_factory)
 
 
 @pytest.fixture(scope="module")
-def c2(tmp_path_factory: pytest.TempPathFactory) -> ReadsRun:
+def refused_run(tmp_path_factory: pytest.TempPathFactory) -> ReadsRun:
     return run_reads(reads_refused, tmp_path_factory)
 
 
-@pytest.fixture(params=["c1", "c2"])
+@pytest.fixture(params=["success_run", "refused_run"])
 def reads(request: pytest.FixtureRequest) -> ReadsRun:
     return request.getfixturevalue(request.param)
 
@@ -110,7 +111,7 @@ def test_the_run_stays_offline(reads: ReadsRun) -> None:
     assert not reads.tokens_exist
 
 
-def test_refused_reads_report_their_type_and_status(c2: ReadsRun) -> None:
-    lines = c2.run.output.splitlines()
+def test_refused_reads_report_their_type_and_status(refused_run: ReadsRun) -> None:
+    lines = refused_run.run.output.splitlines()
 
-    assert any(line.endswith("RequestRefusedError 400") for line in lines), c2.run.output
+    assert any(line.endswith("RequestRefusedError 400") for line in lines), refused_run.run.output

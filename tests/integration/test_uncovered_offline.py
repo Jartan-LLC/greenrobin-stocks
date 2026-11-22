@@ -1,4 +1,4 @@
-"""The uncovered check offline: child runs N1 and N2 of ``test_uncovered`` on probe methods.
+"""The uncovered check offline: child runs of ``test_uncovered`` on probe methods.
 
 Each child run is a separate ``python -m pytest -m integration`` from the checkout root,
 through ``run_offline``, selecting ``test_uncovered`` alone. The scenario sets probe methods
@@ -29,8 +29,7 @@ def test_the_entry_docstring_names_the_uncovered_check_and_its_selection() -> No
     assert "make test-integration ARGS='tests/integration/test_live.py::test_uncovered'" in doc
 
 
-def test_n1_a_method_on_neither_list_is_named_and_fails_the_check(tmp_path: Path) -> None:
-    # WHEN
+def test_a_method_on_neither_list_is_named_and_fails_the_check(tmp_path: Path) -> None:
     run = run_offline(
         scenario=uncovered_probe.__name__,
         selection=UNCOVERED,
@@ -47,8 +46,7 @@ def test_n1_a_method_on_neither_list_is_named_and_fails_the_check(tmp_path: Path
     assert run.requests == []
 
 
-def test_n2_with_every_probe_covered_the_check_passes(tmp_path: Path) -> None:
-    # WHEN
+def test_with_every_probe_covered_the_check_passes(tmp_path: Path) -> None:
     run = run_offline(
         scenario=uncovered_covered.__name__,
         selection=UNCOVERED,
