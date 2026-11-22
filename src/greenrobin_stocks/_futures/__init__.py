@@ -20,8 +20,6 @@ cancel). This module is their only composition: the mixins derive from ``_reads`
 ``_orders``', and ``__all__`` and ``CLIENT_DOC`` merge theirs in the same order. At import,
 a member both sub-packages define, or one defines beside the core base, and a class both
 export, fail naming it.
-
-Nothing is remembered: the construction hook is empty and the slot has no state.
 """
 
 from greenrobin_stocks._core import (
