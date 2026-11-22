@@ -189,9 +189,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `session_path` (`~/.tokens` by default) (#67). An old `robinhood*.pickle` file is
   ignored, so the first login after upgrading is a full one; you can delete the old file.
   `login()` reuses a stored session without approval when Robinhood accepts its token. When
-  that check fails other than by a 401, the login raises instead of asking for your password;
-  with `store_session=False` it deletes an existing session file and writes none. A session
-  file, lock file or directory that can't be read, created, locked or deleted makes `login()`,
+  that check fails other than by a 401, the login raises instead of asking for your password.
+  A client with `store_session=False` keeps its session in memory and leaves any session file
+  as it is, where 3.4.0's `login(store_session=False)` deleted it. With storing on, a session
+  file, lock file or directory that can't be read, created or locked makes `login()`,
   `refresh_token()` and a call due for renewal raise `OSError` before Robinhood issues or
   rotates any token; a session that can't be written after Robinhood issued it only logs a
   WARNING naming the file, and the client stays logged in.

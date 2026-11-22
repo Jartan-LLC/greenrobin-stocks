@@ -103,9 +103,13 @@ the client now: pass `expires_in`, `scope`, `store_session`, `session_path` and 
 The session file is JSON now: `robinhood<session_name>.session.json` in `session_path`
 (`~/.tokens` by default), readable only by you. An old `robinhood*.pickle` file is ignored, so the
 first login after upgrading is a full one, with the app approval or SMS code; delete the old file
-afterwards. With `store_session=False`, a login deletes an existing session file and writes none.
+afterwards.
 
-A session file, lock file or directory that can't be read, created, locked or deleted makes
+3.4.0's `login(store_session=False)` deleted an existing session file. In 4.0.0, a client with
+`store_session=False` keeps its session in memory and leaves any session file as it is: it neither
+reads, writes nor deletes it, so every login is a full one.
+
+With storing on, a session file, lock file or directory that can't be read, created or locked makes
 `login()`, `refresh_token()` and a call due for renewal raise `OSError` before Robinhood issues or
 rotates any token. A session that can't be written after Robinhood issued it only logs a WARNING
 naming the file, and the client stays logged in.
