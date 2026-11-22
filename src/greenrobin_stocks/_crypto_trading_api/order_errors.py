@@ -52,16 +52,15 @@ class CryptoApiPairUnusableError(GreenrobinStocksError):
 class CryptoApiOrderSentError(GreenrobinStocksError):
     """An official-API crypto order's POST went out, then the call failed.
 
-    Robinhood may have placed the order. A 401 (``CryptoApiOrderKeysRefusedError``) or a
-    4xx refusal (``CryptoApiOrderRefusedError``) is taken as Robinhood refusing the order,
-    which then wasn't placed, but no live run has checked this, and an intermediary's 4xx
-    after the order reached Robinhood isn't ruled out. So after any of them, before placing
-    the order again, look for ``client_order_id`` among the orders
-    ``get_all_crypto_api_orders()`` returns. Each
-    exception raised after the POST is also the kind the library raises for that failure, so
-    ``except RequestTimeoutError`` catches a timeout as on any request. Only those
-    kinds are raised, and they set ``client_order_id``: this class is for ``except``, and one
-    built directly has no ``client_order_id``.
+    Robinhood may have placed the order. A 401 (``CryptoApiOrderKeysRefusedError``) or a 4xx refusal
+    (``CryptoApiOrderRefusedError``) is taken as Robinhood refusing the order, which then wasn't
+    placed, but no live run has checked this, and an intermediary's 4xx after the order reached
+    Robinhood isn't ruled out. So after any of them, before placing the order again, look for
+    ``client_order_id`` among the orders ``get_all_crypto_api_orders()`` returns. Each exception
+    raised after the POST is also the kind the library raises for that failure, so
+    ``except RequestTimeoutError`` catches a timeout as on any request. Only those kinds are raised,
+    and they set ``client_order_id``: this class is for ``except``, and one built directly has no
+    ``client_order_id``.
 
     An interrupted placement raises none of these, and so carries no id: a cancelled task, a
     timeout around an ``AsyncClient`` call (``asyncio.timeout``, ``asyncio.wait_for``) or
