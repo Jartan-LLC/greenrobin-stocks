@@ -450,6 +450,19 @@ def test_a_difference_fails_naming_it_and_writes_nothing_to_dist(
     assert_failed(checkout, capsys, status, f"{SDIST}: demo/core.py is only in the first build")
 
 
+def test_an_os_error_listing_a_build_names_the_compare_step(
+    checkout: Checkout, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def refuse(first: Path, second: Path) -> list[str]:
+        raise PermissionError(13, "Permission denied", "first-output")
+
+    monkeypatch.setattr(check, "compare_builds", refuse)
+
+    status = checkout.run()
+
+    assert_failed(checkout, capsys, status, "compare: [Errno 13] Permission denied: 'first-output'")
+
+
 def test_a_dist_write_failure_exits_non_zero_naming_it(
     checkout: Checkout, capsys: pytest.CaptureFixture[str]
 ) -> None:

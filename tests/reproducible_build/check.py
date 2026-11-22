@@ -163,10 +163,11 @@ def _check(
             sleep(remaining)
         with _step("second build"):
             build(copies[1], outputs[1])
-        differences = compare_builds(*outputs)
+        with _step("compare"):
+            differences = compare_builds(*outputs)
+            names = artifact_names(outputs[0])
         if differences:
             raise _CheckFailedError(differences)
-        names = artifact_names(outputs[0])
         with _step("dist"):
             dist = root / "dist"
             dist.mkdir(exist_ok=True)
