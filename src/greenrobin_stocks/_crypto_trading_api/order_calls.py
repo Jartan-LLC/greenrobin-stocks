@@ -21,7 +21,7 @@ from decimal import Decimal
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto.arithmetic import is_multiple
-from greenrobin_stocks._crypto_trading_api.checks import choice, joined, positive
+from greenrobin_stocks._crypto_trading_api.checks import choice, positive
 from greenrobin_stocks._crypto_trading_api.order_errors import (
     SENT_KINDS,
     CryptoApiPairUnusableError,
@@ -355,10 +355,7 @@ def _query(filters: Sequence[tuple[str, object]]) -> dict[str, str]:
             query[name] = normalize_symbol(value)
         elif name in _CHOSEN_FILTERS:
             values, key = _CHOSEN_FILTERS[name]
-            if value not in values:
-                msg = f"{name} must be one of {joined(values)}, not {value!r}"
-                raise ValueError(msg)
-            query[key] = value
+            query[key] = choice(value, name, values)
         elif value.strip():
             query[name] = value
         else:
