@@ -1,8 +1,8 @@
 """The stock orders package: stock order placement, queries and cancels.
 
-Stock orders add to ``Client``, ``AsyncClient`` and the package exports from this package
-only. It fills the names every slot has, which the composition (``_clients.py``) and the
-package root read the same way in each slot:
+This package adds stock orders to ``Client``, ``AsyncClient`` and the package exports, and
+is the only place that does. It fills the names every slot has, which the composition
+(``_clients.py``) and the package root read the same way in each slot:
 
 - ``SyncMethods``: ``Client``'s methods from this slot.
 - ``AsyncMethods``: ``AsyncClient``'s methods, each a coroutine with the name and the
@@ -25,9 +25,6 @@ from ``_history``. The sub-packages import it from ``greenrobin_stocks._stock_or
 instead, since this module imports them.
 """
 
-# The package-private name is re-imported with a redundant alias, the form type checkers
-# and ruff's F401 read as an explicit re-export.
-
 from greenrobin_stocks._core import (
     AsyncCore,
     ClientState,
@@ -41,6 +38,9 @@ from greenrobin_stocks._stock_orders import _cancels, _history, _placement, _tax
 # static forms a type checker reads.
 from greenrobin_stocks._stock_orders._cancels import *  # noqa: F403
 from greenrobin_stocks._stock_orders._history import *  # noqa: F403
+
+# The package-private name is re-imported with a redundant alias, the form type checkers
+# and ruff's F401 read as an explicit re-export.
 from greenrobin_stocks._stock_orders._history import (
     list_stock_orders as list_stock_orders,
 )
