@@ -10,6 +10,7 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks._option_orders._placement.checks import (
+    CallerPrice,
     ContractTarget,
     IdTarget,
     OrderKind,
@@ -67,11 +68,13 @@ def make(call: Call, **changes: Any) -> SingleLegSpec:
             arguments.pop("option_type"),
         )
     )
+    limit_name = PRICE_NAMES[kind][0] if kind != "market" else None
     args = SingleLegArgs(
         quantity=arguments.pop("quantity"),
         position_effect=arguments.pop("position_effect"),
         credit_or_debit=arguments.pop("credit_or_debit"),
-        prices=tuple((price, arguments.pop(price)) for price in PRICE_NAMES[kind]),
+        limit_price=None if limit_name is None else (limit_name, arguments.pop(limit_name)),
+        stop_price=(("stop_price", arguments.pop("stop_price")) if kind == "stop_limit" else None),
         account_number=arguments.pop("account_number"),
         time_in_force=arguments.pop("time_in_force"),
     )
@@ -97,10 +100,11 @@ def test_each_methods_valid_call_gives_its_checked_spec(call: Call):
     assert (built.side, built.kind) == (side, kind)
     assert str(built.quantity) == str(positional[1])
     assert (built.position_effect, built.direction) == positional[2:4]
-    assert [(price, str(value)) for price, value in built.prices] == list(
+    prices = [price for price in (built.limit_price, built.stop_price) if price is not None]
+    assert [(price.name, str(price.value)) for price in prices] == list(
         zip(PRICE_NAMES[kind], positional[4:], strict=True)
     )
-    assert all(type(value) is Decimal for _, value in built.prices)
+    assert all(type(price.value) is Decimal for price in prices)
     assert built.time_in_force == ("gfd" if kind == "market" else "gtc")
     assert built.account_number is None
     if by_id:
@@ -113,8 +117,10 @@ def test_the_prices_and_quantity_keep_the_callers_digits():
     built = make(STOP_LIMIT, quantity="2.0", limit_price="0.400", stop_price=Decimal("0.35"))
 
     assert str(built.quantity) == "2.0"
-    assert built.prices == (("limit_price", Decimal("0.400")), ("stop_price", Decimal("0.35")))
-    assert str(built.prices[0][1]) == "0.400"
+    assert built.limit_price == CallerPrice("limit_price", Decimal("0.400"))
+    assert built.stop_price == CallerPrice("stop_price", Decimal("0.35"))
+    assert built.limit_price is not None
+    assert str(built.limit_price.value) == "0.400"
 
 
 def test_a_given_account_number_and_time_in_force_are_kept():
@@ -243,24 +249,31 @@ def test_a_by_id_call_refuses_the_same_values():
 
 
 @pytest.mark.parametrize(
-    ("kind", "prices"),
+    ("kind", "limit_price", "stop_price", "takes"),
     [
-        ("market", (("price", "0.35"),)),
-        ("limit", ()),
-        ("stop_limit", (("limit_price", "0.40"),)),
+        ("market", ("price", "0.35"), None, "no price"),
+        ("market", None, ("stop_price", "0.35"), "no price"),
+        ("limit", None, None, "a limit price and no stop price"),
+        ("limit", ("price", "0.35"), ("stop_price", "0.30"), "a limit price and no stop price"),
+        ("stop_limit", ("limit_price", "0.40"), None, "a limit price and a stop price"),
+        ("stop_limit", None, ("stop_price", "0.35"), "a limit price and a stop price"),
     ],
 )
 def test_prices_that_dont_match_the_kind_are_refused(
-    kind: OrderKind, prices: tuple[tuple[str, object], ...]
+    kind: OrderKind,
+    limit_price: tuple[str, object] | None,
+    stop_price: tuple[str, object] | None,
+    takes: str,
 ):
     args = SingleLegArgs(
         quantity=1,
         position_effect="open",
         credit_or_debit="debit",
-        prices=prices,
+        limit_price=limit_price,
+        stop_price=stop_price,
         account_number=None,
         time_in_force="gtc",
     )
 
-    with pytest.raises(ValueError, match=rf"^a {kind} order takes "):
+    with pytest.raises(ValueError, match=rf"^a {kind} order takes {takes}$"):
         single_leg_order("buy", kind, IdTarget(OPTION_ID), args)

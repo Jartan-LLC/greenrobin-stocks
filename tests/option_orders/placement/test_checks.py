@@ -12,6 +12,7 @@ from greenrobin_stocks._option_orders._placement.checks import (
     POSITION_EFFECTS,
     SIDES,
     TIMES_IN_FORCE,
+    CallerPrice,
     ContractTarget,
     IdTarget,
     OrderKind,
@@ -51,7 +52,8 @@ def spec(**changes: Any) -> SingleLegSpec:
         "quantity": Decimal(2),
         "position_effect": "open",
         "direction": "debit",
-        "prices": (("price", Decimal("0.35")),),
+        "limit_price": CallerPrice("price", Decimal("0.35")),
+        "stop_price": None,
         "time_in_force": "gtc",
         "account_number": None,
     }
@@ -79,7 +81,7 @@ def test_building_a_spec_or_target_directly_runs_no_check():
         direction="credit",
         quantity=Decimal(-1),
         position_effect="both",
-        prices=(("price", Decimal("0.355")),),
+        limit_price=CallerPrice("price", Decimal("0.355")),
         time_in_force="day",
         target=ContractTarget("", "not-a-date", Decimal(-5), "both"),
     )
@@ -93,7 +95,8 @@ def test_building_a_spec_or_target_directly_runs_no_check():
         "quantity",
         "position_effect",
         "direction",
-        "prices",
+        "limit_price",
+        "stop_price",
         "time_in_force",
         "account_number",
     ]

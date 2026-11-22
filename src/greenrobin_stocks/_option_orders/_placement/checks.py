@@ -45,7 +45,11 @@ TIMES_IN_FORCE: Final[tuple[str, ...]] = ("gtc", "gfd", "ioc", "opg")
 """The accepted ``time_in_force`` values."""
 
 _CENT_PLACES: Final = 2
-_PRICES_PER_KIND: Final[dict[OrderKind, int]] = {"limit": 1, "stop_limit": 2, "market": 0}
+_PRICES_PER_KIND: Final[dict[OrderKind, str]] = {
+    "limit": "a limit price and no stop price",
+    "stop_limit": "a limit price and a stop price",
+    "market": "no price",
+}
 
 _C = TypeVar("_C", bound=str)
 
@@ -172,6 +176,19 @@ class IdTarget:
 
 
 @dataclass(frozen=True, slots=True)
+class CallerPrice:
+    """A checked caller price with the argument name the caller used, which a tick refusal shows.
+
+    Attributes:
+        name: The argument name: ``"price"``, ``"limit_price"`` or ``"stop_price"``.
+        value: The checked price.
+    """
+
+    name: str
+    value: Decimal
+
+
+@dataclass(frozen=True, slots=True)
 class SingleLegSpec:
     """One single-leg option order, every value checked by :func:`single_leg_order`.
 
@@ -184,8 +201,8 @@ class SingleLegSpec:
         quantity: The number of contracts.
         position_effect: ``"open"`` or ``"close"``.
         direction: ``"credit"`` or ``"debit"``.
-        prices: Each caller price with the argument name the caller used, in signature
-            order; empty for a market order.
+        limit_price: The limit price, sent as ``price``; ``None`` for a market order.
+        stop_price: The stop price; ``None`` unless the order is a stop-limit order.
         time_in_force: The time in force.
         account_number: The account asked for, or ``None`` for the default.
     """
@@ -196,7 +213,8 @@ class SingleLegSpec:
     quantity: Decimal
     position_effect: str
     direction: str
-    prices: tuple[tuple[str, Decimal], ...]
+    limit_price: CallerPrice | None
+    stop_price: CallerPrice | None
     time_in_force: str
     account_number: str | None
 
@@ -226,8 +244,10 @@ class SingleLegArgs:
         quantity: The caller's ``quantity``.
         position_effect: The caller's ``position_effect``.
         credit_or_debit: The caller's ``credit_or_debit``.
-        prices: Each caller price with its argument name, in signature order; ``()`` for a
-            market order.
+        limit_price: The caller's limit price with its argument name, ``price`` or
+            ``limit_price``; ``None`` for a market order.
+        stop_price: The caller's ``stop_price`` with its name; ``None`` unless the order is a
+            stop-limit order.
         account_number: The caller's ``account_number``.
         time_in_force: The caller's ``time_in_force``.
     """
@@ -235,7 +255,8 @@ class SingleLegArgs:
     quantity: object
     position_effect: object
     credit_or_debit: object
-    prices: tuple[tuple[str, object], ...]
+    limit_price: tuple[str, object] | None = None
+    stop_price: tuple[str, object] | None = None
     account_number: object
     time_in_force: object
 
@@ -263,16 +284,18 @@ def single_leg_order(
     Raises:
         TypeError: A number of a type the numeric-input rule refuses, a choice that isn't a
             ``str``, or an ``account_number`` that isn't one.
-        ValueError: A value its rule refuses, or ``prices`` not matching ``kind``.
+        ValueError: A value its rule refuses, or prices not matching ``kind``.
     """
-    if len(args.prices) != _PRICES_PER_KIND[kind]:
-        msg = f"a {kind} order takes {_PRICES_PER_KIND[kind]} price(s), not {len(args.prices)}"
+    given = (args.limit_price is not None, args.stop_price is not None)
+    if given != (kind != "market", kind == "stop_limit"):
+        msg = f"a {kind} order takes {_PRICES_PER_KIND[kind]}"
         raise ValueError(msg)
     quantity = check_whole_quantity(args.quantity, "quantity")
     position_effect = check_choice(args.position_effect, "position_effect", POSITION_EFFECTS)
     direction = check_choice(args.credit_or_debit, "credit_or_debit", DIRECTIONS)
     check_direction_for_side(direction, side, "credit_or_debit")
-    prices = tuple((name, check_price(value, name)) for name, value in args.prices)
+    limit_price = _checked_price(args.limit_price)
+    stop_price = _checked_price(args.stop_price)
     checked = target if isinstance(target, IdTarget) else _checked_contract(target)
     account_number = None
     if args.account_number is not None:
@@ -285,10 +308,18 @@ def single_leg_order(
         quantity=quantity,
         position_effect=position_effect,
         direction=direction,
-        prices=prices,
+        limit_price=limit_price,
+        stop_price=stop_price,
         time_in_force=time_in_force,
         account_number=account_number,
     )
+
+
+def _checked_price(price: tuple[str, object] | None) -> CallerPrice | None:
+    if price is None:
+        return None
+    name, value = price
+    return CallerPrice(name, check_price(value, name))
 
 
 def _checked_contract(contract: RawContract) -> ContractTarget:

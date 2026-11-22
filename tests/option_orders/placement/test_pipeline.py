@@ -90,8 +90,8 @@ def spec(
     kind: OrderKind = "limit",
     *,
     by_id: bool = False,
-    prices: tuple[tuple[str, object], ...] = (("price", "0.35"),),
-    account_number: str | None = None,
+    limit_price: tuple[str, object] | None = ("price", "0.35"),
+    stop_price: tuple[str, object] | None = None,
     **arguments: object,
 ) -> SingleLegSpec:
     """A spec built by the maker, as a method builds one."""
@@ -101,9 +101,10 @@ def spec(
         "position_effect": "open",
         "credit_or_debit": "debit",
         "time_in_force": "gtc",
+        "account_number": None,
         **arguments,
     }
-    args = SingleLegArgs(prices=prices, account_number=account_number, **values)
+    args = SingleLegArgs(limit_price=limit_price, stop_price=stop_price, **values)
     return single_leg_order(side, kind, target, args)
 
 
@@ -194,7 +195,11 @@ def test_a_placement_sends_the_lookup_the_listing_and_one_post(client: Client, h
             id="sell-limit",
         ),
         pytest.param(
-            {"kind": "stop_limit", "prices": (("limit_price", "0.40"), ("stop_price", "0.35"))},
+            {
+                "kind": "stop_limit",
+                "limit_price": ("limit_price", "0.40"),
+                "stop_price": ("stop_price", "0.35"),
+            },
             {"trigger": "stop", "price": "0.40", "stop_price": "0.35"},
             id="buy-stop-limit",
         ),
@@ -202,7 +207,7 @@ def test_a_placement_sends_the_lookup_the_listing_and_one_post(client: Client, h
             {
                 "side": "sell",
                 "kind": "market",
-                "prices": (),
+                "limit_price": None,
                 "quantity": 1,
                 "position_effect": "close",
                 "credit_or_debit": "credit",
@@ -217,7 +222,7 @@ def test_a_placement_sends_the_lookup_the_listing_and_one_post(client: Client, h
             id="sell-market",
         ),
         pytest.param(
-            {"prices": (("price", "0.350"),), "quantity": "2.0", "time_in_force": "opg"},
+            {"limit_price": ("price", "0.350"), "quantity": "2.0", "time_in_force": "opg"},
             {"price": "0.350", "quantity": "2.0", "time_in_force": "opg"},
             id="digits-kept",
         ),
@@ -279,29 +284,31 @@ def test_the_default_account_is_the_marked_one_listed_last(client: Client, http:
 
 
 @pytest.mark.parametrize(
-    ("kind", "prices", "refused"),
+    ("order", "refused"),
     [
-        pytest.param("limit", (("price", "0.37"),), "price is 0.37", id="limit"),
+        pytest.param({"limit_price": ("price", "0.37")}, "price is 0.37", id="limit"),
         pytest.param(
-            "stop_limit",
-            (("limit_price", "0.40"), ("stop_price", "1.62")),
+            {
+                "kind": "stop_limit",
+                "limit_price": ("limit_price", "0.40"),
+                "stop_price": ("stop_price", "1.62"),
+            },
             "stop_price is 1.62",
             id="stop-price",
         ),
         pytest.param(
-            "stop_limit",
-            (("limit_price", "0.37"), ("stop_price", "1.62")),
+            {
+                "kind": "stop_limit",
+                "limit_price": ("limit_price", "0.37"),
+                "stop_price": ("stop_price", "1.62"),
+            },
             "limit_price is 0.37",
             id="limit-price-first",
         ),
     ],
 )
 def test_an_off_tick_price_is_refused_after_the_lookup_and_before_the_account_read(
-    client: Client,
-    http: HttpMock,
-    kind: OrderKind,
-    prices: tuple[tuple[str, object], ...],
-    refused: str,
+    client: Client, http: HttpMock, order: dict[str, Any], refused: str
 ):
     answer_contract_lookup(http)
     # Answered, so only the stage order keeps them unsent.
@@ -309,7 +316,7 @@ def test_an_off_tick_price_is_refused_after_the_lookup_and_before_the_account_re
     answer_post(http)
 
     with pytest.raises(ValueError, match=rf"^{refused}, not a multiple of the option's tick 0\.05"):
-        client._run(place_single_leg(client._state, spec(kind=kind, prices=prices)))
+        client._run(place_single_leg(client._state, spec(**order)))
 
     assert requests(http) == CONTRACT_LOOKUP
 
@@ -326,7 +333,8 @@ def test_each_stop_limit_price_is_checked_against_its_own_band(client: Client, h
                 spec(
                     kind="stop_limit",
                     by_id=True,
-                    prices=(("limit_price", "0.37"), ("stop_price", "3.01")),
+                    limit_price=("limit_price", "0.37"),
+                    stop_price=("stop_price", "3.01"),
                 ),
             )
         )
@@ -340,7 +348,7 @@ def test_an_option_without_ticks_takes_any_whole_cent_price(client: Client, http
     answer_listing(http)
     answer_post(http)
 
-    client._run(place_single_leg(client._state, spec(prices=(("price", "0.37"),))))
+    client._run(place_single_leg(client._state, spec(limit_price=("price", "0.37"))))
 
     assert requests(http) == [*CONTRACT_LOOKUP, LISTING, order_post({**BODY, "price": "0.37"})]
 

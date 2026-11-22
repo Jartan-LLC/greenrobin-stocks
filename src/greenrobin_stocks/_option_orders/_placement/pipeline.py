@@ -94,14 +94,12 @@ def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionO
     option = yield from find_option(state, spec.target)
     if option.url is None:
         raise IncompleteResponseError("url")
-    for name, price in spec.prices:
-        check_tick(price, name, option.min_ticks)
+    for price in (spec.limit_price, spec.stop_price):
+        if price is not None:
+            check_tick(price.value, price.name, option.min_ticks)
     account = yield from resolve_account(state, spec.account_number)
     if account.url is None:
         raise IncompleteResponseError("url")
-    # Stage 1 matched the prices to the kind: the limit price first, then the stop price.
-    price = spec.prices[0][1] if spec.prices else None
-    stop_price = spec.prices[1][1] if spec.kind == "stop_limit" else None
     body = build_order_body(
         account_url=account.url,
         direction=spec.direction,
@@ -110,7 +108,7 @@ def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionO
         order_type="market" if spec.kind == "market" else "limit",
         trigger="stop" if spec.kind == "stop_limit" else "immediate",
         quantity=spec.quantity,
-        price=price,
-        stop_price=stop_price,
+        price=None if spec.limit_price is None else spec.limit_price.value,
+        stop_price=None if spec.stop_price is None else spec.stop_price.value,
     )
     return (yield from send_option_order(state, body, account_number=spec.account_number))
