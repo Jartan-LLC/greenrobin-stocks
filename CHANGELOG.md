@@ -234,10 +234,15 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   and CI builds the project twice, from copies with different file times, and fails when the
   two wheels or sdists differ by a byte.
 - If you pin a major version: from 4.0.0 on, a minor or patch release doesn't break a public
-  signature. CI blocks a change outside a new major that removes or renames a public name or
-  parameter, adds a parameter without a default, moves or changes a positional parameter, or
-  removes or changes a default. Behaviour changes that leave every signature as it was aren't
-  checked, a method turning `async` included.
+  signature. CI compares each change with the last release on three things: the names
+  `greenrobin_stocks` exports, and whether each is a client, a model, an exception or another
+  kind; the methods of `Client` and `AsyncClient`; and the constructors of the exported
+  exceptions and other exported classes that aren't models. Outside a new major it blocks a
+  change that removes or renames one of those names, methods or parameters, changes a name's
+  kind, adds a parameter without a default, moves or changes a positional parameter, or
+  removes or changes a default. It doesn't check model fields or other class attributes, the
+  other methods of exported classes, parameter and return types, or behaviour changes that
+  leave every signature as it was, a method turning `async` included.
 
 ### Changed
 
