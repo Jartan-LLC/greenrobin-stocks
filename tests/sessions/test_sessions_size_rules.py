@@ -13,12 +13,10 @@ from pathlib import Path
 
 import pytest
 
-from greenrobin_stocks import _sessions
-
 pytestmark = pytest.mark.unit
 
-SESSIONS_DIR = Path(_sessions.__file__).parent
-ROOT = SESSIONS_DIR.parents[2]
+ROOT = Path(__file__).resolve().parents[2]
+SESSIONS_DIR = ROOT / "src" / "greenrobin_stocks" / "_sessions"
 SIZE_RULES = ("PLR0911", "PLR0912", "PLR0913", "PLR0915")
 SIZE_RULE_NOQA = re.compile(rf"noqa:.*\b({'|'.join(SIZE_RULES)})\b", re.IGNORECASE)
 
