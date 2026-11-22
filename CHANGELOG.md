@@ -122,29 +122,32 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   VIX, RUT and XSP (#83).
 - Crypto historicals take `interval="minute"` (#74).
 - Futures and event contracts on both clients (#84), built from public evidence and not yet
-  confirmed against Robinhood. `get_futures_contract(symbol)` and
-  `get_futures_contract_by_id(contract_id)` return a `FuturesContract`, and
-  `get_futures_contracts(*, contract_ids=None, product_ids=None)` lists the contracts with
-  those ids or of those products. `get_futures_quote(symbol)` and
-  `get_futures_quote_by_id(contract_id)` return a `FuturesQuote`, and
-  `get_event_contract_quote_by_id(contract_id)` an `EventContractQuote`, with exact prices;
-  `get_futures_quotes_by_id(contract_ids)` and `get_event_contract_quotes_by_id(contract_ids)`
-  read several quotes in one request, a contract with no quote reported as an
-  `UnknownContract`. A futures or event contract that doesn't exist raises
-  `UnknownContractError`. `load_futures_profile()` returns the login's `FuturesAccount`,
-  `get_open_futures_positions()` a `FuturesPosition` per position, `get_all_futures_orders()`
-  every `FuturesOrder`, with its `FuturesOrderLeg` legs, `FuturesAmount` fees and
-  `FuturesRealizedPnl`, and `get_futures_pnl()` a `FuturesPnl`; read positions and P&L
-  through `.raw`, since none of their fields is public. `load_event_contract_profile()`,
-  `get_open_event_contract_positions()` and `get_all_event_contract_orders()` return the
-  login's `EventContractAccount`, an `EventContractPosition` per position, and every
-  `EventContractOrder` with its `EventContractOrderLeg` legs. With no account for the
-  product, the profile and P&L reads return `None` and the positions and orders `[]`.
-  `cancel_futures_order(order_id)` cancels one order of the login's futures account and
-  returns the `FuturesOrder` Robinhood sends back, or `None`; its POST is sent once more after
-  a 401 and never again otherwise. With no futures account it raises
-  `NoContractAccountError` and sends no cancel. There is no futures order placement or
-  cancel-all, and no event-contract cancel.
+  confirmed against Robinhood:
+  - Contracts: `get_futures_contract(symbol)` and `get_futures_contract_by_id(contract_id)`
+    return a `FuturesContract`, and
+    `get_futures_contracts(*, contract_ids=None, product_ids=None)` lists the contracts with
+    those ids or of those products.
+  - Quotes, with prices as `Decimal`: `get_futures_quote(symbol)` and
+    `get_futures_quote_by_id(contract_id)` return a `FuturesQuote`, and
+    `get_event_contract_quote_by_id(contract_id)` an `EventContractQuote`;
+    `get_futures_quotes_by_id(contract_ids)` and `get_event_contract_quotes_by_id(contract_ids)`
+    read several quotes in one request, a contract with no quote reported as an
+    `UnknownContract`. A futures or event contract that doesn't exist raises
+    `UnknownContractError`.
+  - Account reads: `load_futures_profile()` returns the login's `FuturesAccount`,
+    `get_open_futures_positions()` a `FuturesPosition` per position, `get_all_futures_orders()`
+    every `FuturesOrder`, with its `FuturesOrderLeg` legs, `FuturesAmount` fees and
+    `FuturesRealizedPnl`, and `get_futures_pnl()` a `FuturesPnl`; read positions and P&L
+    through `.raw`, since none of their fields is public. `load_event_contract_profile()`,
+    `get_open_event_contract_positions()` and `get_all_event_contract_orders()` return the
+    login's `EventContractAccount`, an `EventContractPosition` per position, and every
+    `EventContractOrder` with its `EventContractOrderLeg` legs. With no account for the
+    product, the profile and P&L reads return `None` and the positions and orders `[]`.
+  - The cancel: `cancel_futures_order(order_id)` cancels one order of the login's futures
+    account and returns the `FuturesOrder` Robinhood sends back, or `None` for an empty
+    answer; its POST is sent once more after a 401 and never again otherwise. With no futures
+    account it raises `NoContractAccountError` and sends no cancel.
+  - Not included: futures order placement, a futures cancel-all and an event-contract cancel.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,
