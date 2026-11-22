@@ -2,10 +2,8 @@
 
 This sub-package holds the history methods of ``SyncMethods`` and ``AsyncMethods``, the
 ``StockOrder`` model and its nested models, and the vocabulary every stock-order sub-package
-shares: ``ORDERS_URL``, ``check_order_id``, ``build_stock_order``, ``order_of_reply``,
-``list_stock_orders``, ``list_order_items`` and ``read_stock_order``. ``check_order_id`` is
-the accounts slot's tax-lot order-id check, re-imported, so both slots refuse an order id by
-one rule.
+shares, re-imported below. Of that vocabulary, ``check_order_id`` is the accounts slot's
+tax-lot order-id check, re-imported, so both slots refuse an order id by one rule.
 
 ``_cancels``, ``_placement`` and ``_tax_lots`` import the vocabulary from here;
 ``greenrobin_stocks._stock_orders`` re-imports ``list_stock_orders``: a slot that needs it
