@@ -190,15 +190,17 @@ def index_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
 
 
 def _chain_symbol(record: Mapping[str, object], subject: str) -> str:
-    """Read a listed chain's ``symbol`` as ``OptionChain`` reads it, and no other field.
+    """Read a listed chain's ``symbol``, refusing one that isn't a string as ``OptionChain`` does.
 
     Raises:
         IncompleteResponseError: ``symbol`` is absent, ``null`` or ``""``.
-        UnreadableFieldError: ``symbol`` isn't a string.
+        UnreadableFieldError: ``symbol`` isn't a string. The whole chain is built to raise
+            the model's error, so it names the first field the model can't read, which may
+            be one read before ``symbol``.
     """
     symbol = record.get("symbol")
     if symbol is not None and not isinstance(symbol, str):
-        # Building the chain refuses this value with the model's own error and message.
+        # Building the chain borrows the model's own error and message.
         symbol = build(OptionChain, record).symbol
     if not symbol:
         raise IncompleteResponseError("symbol", subject=subject)
