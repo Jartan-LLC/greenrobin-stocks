@@ -24,9 +24,9 @@ two of them export, fail naming it.
 
 Nothing is remembered: the construction hook is empty and the slot has no state.
 
-Other slots import the option operations from here, where they are re-imported
-from ``_lookups``. ``_quotes`` and ``_positions`` import the vocabulary and operations from
-``greenrobin_stocks._options._lookups`` instead, since this module imports them.
+Other slots import the option operations from this package, which re-imports them from
+``_lookups``. ``_quotes`` and ``_positions`` import them from ``_lookups`` directly, since
+this module imports those two and importing it from them would be a cycle.
 """
 
 # The operations are re-imported with a redundant alias, the form type checkers and ruff's

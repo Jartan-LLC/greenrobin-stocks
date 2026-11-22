@@ -16,7 +16,8 @@ from greenrobin_stocks._options._quotes.models import OptionQuote
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, request
 
 OPTION_MARKET_DATA = "https://api.robinhood.com/marketdata/options/"
-# The most instrument URLs upstream reports Robinhood accepting in one request.
+# The most instrument URLs one request carries: the limit reported upstream, not yet
+# checked against Robinhood.
 MARKET_DATA_BATCH = 17
 
 

@@ -1,8 +1,6 @@
 """The option lookups' input rules: expiration date, strike and option type.
 
-Each rule raises a built-in exception naming the argument before anything is sent. The
-symbol rule is the market-data slot's ``normalize_symbol`` and the option-id rule its
-``check_instrument_id``.
+Each rule raises a built-in exception naming the argument before anything is sent.
 """
 
 import datetime

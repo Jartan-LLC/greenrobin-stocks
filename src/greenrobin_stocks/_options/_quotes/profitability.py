@@ -101,6 +101,7 @@ def options_by_profitability(
             refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
         NoTradableChainError: As ``find_quoted`` raises it.
+        UnexpectedResponseError: As ``find_quoted`` raises it.
         IncompleteResponseError: As ``find_quoted`` raises it.
         OptionNotFoundError: As ``find_quoted`` raises it.
         UnreadableFieldError: As ``find_quoted`` raises it.

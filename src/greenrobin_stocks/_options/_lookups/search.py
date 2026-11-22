@@ -253,6 +253,7 @@ def option_id_for_contract(
         NoTradableChainError: As ``option_for_contract`` raises it.
         OptionNotFoundError: As ``option_for_contract`` raises it.
         AmbiguousOptionError: As ``option_for_contract`` raises it.
+        UnexpectedResponseError: As ``option_for_contract`` raises it.
         IncompleteResponseError: As ``option_for_contract`` raises it.
         RequestFailedError: As ``option_for_contract`` raises it.
     """

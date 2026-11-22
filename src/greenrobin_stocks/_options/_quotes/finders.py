@@ -139,6 +139,7 @@ def options_by_expiration(
         TypeError: An argument of a type its rule refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
         NoTradableChainError: As ``find_quoted`` raises it.
+        UnexpectedResponseError: As ``find_quoted`` raises it.
         IncompleteResponseError: As ``find_quoted`` raises it.
         OptionNotFoundError: As ``find_quoted`` raises it.
         UnreadableFieldError: As ``find_quoted`` raises it.
@@ -170,6 +171,7 @@ def options_by_strike(
         TypeError: An argument of a type its rule refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
         NoTradableChainError: As ``find_quoted`` raises it.
+        UnexpectedResponseError: As ``find_quoted`` raises it.
         IncompleteResponseError: As ``find_quoted`` raises it.
         OptionNotFoundError: As ``find_quoted`` raises it.
         UnreadableFieldError: As ``find_quoted`` raises it.
@@ -205,6 +207,7 @@ def options_by_expiration_and_strike(
         TypeError: An argument of a type its rule refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
         NoTradableChainError: As ``find_quoted`` raises it.
+        UnexpectedResponseError: As ``find_quoted`` raises it.
         IncompleteResponseError: As ``find_quoted`` raises it.
         OptionNotFoundError: As ``find_quoted`` raises it.
         UnreadableFieldError: As ``find_quoted`` raises it.
