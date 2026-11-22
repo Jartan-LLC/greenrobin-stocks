@@ -14,7 +14,7 @@ from greenrobin_stocks._accounts._holdings.assembly import (
     AccountRecords,
     HeldPosition,
     holding,
-    key_of,
+    keyed,
     refs_for,
     symbols_sent,
 )
@@ -71,21 +71,9 @@ def holdings_of_account(
     positions = yield from _open_positions(state, number)
     if not positions:
         return {}
-    portfolio = yield from read_portfolio(state, number)
-    groups = [(AccountRecords(number=number, account=account, portfolio=portfolio), positions)]
-    assembled = yield from _assembled(state, groups, with_dividends)
-    holdings: dict[str, Holding] = {}
-    for held, one in assembled:
-        key = key_of(held)
-        # A delisted stock's ticker can be reused, so two positions can share a symbol;
-        # keying the later one by its instrument id keeps both.
-        if key in holdings:
-            key = held.instrument_id
-        if key in holdings:
-            msg = "StockPosition.instrument_id: expected a key no other holding has"
-            raise UnreadableFieldError(msg)
-        holdings[key] = one
-    return holdings
+    group = yield from _group(state, number, account, positions)
+    assembled = yield from _assembled(state, [group], with_dividends)
+    return keyed(assembled)
 
 
 def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routine[list[Holding]]:
@@ -111,13 +99,19 @@ def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routi
     groups: list[_Group] = []
     for number, account, positions in held:
         if positions:
-            portfolio = yield from read_portfolio(state, number)
-            records = AccountRecords(number=number, account=account, portfolio=portfolio)
-            groups.append((records, positions))
+            groups.append((yield from _group(state, number, account, positions)))
     if not groups:
         return []
     assembled = yield from _assembled(state, groups, with_dividends)
     return [one for _, one in assembled]
+
+
+def _group(
+    state: ClientState, number: str, account: Account, positions: list[_Position]
+) -> Routine[_Group]:
+    """One account's records, its portfolio read, with its open positions."""
+    portfolio = yield from read_portfolio(state, number)
+    return (AccountRecords(number=number, account=account, portfolio=portfolio), positions)
 
 
 def _open_positions(state: ClientState, number: str) -> Routine[list[_Position]]:

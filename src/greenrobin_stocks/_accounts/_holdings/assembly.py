@@ -30,7 +30,7 @@ from greenrobin_stocks._market_data import (
     select_price,
 )
 from greenrobin_stocks._market_data._company import Fundamentals
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.base import UnreadableFieldError, build
 
 INACTIVE = "inactive"
 
@@ -80,6 +80,26 @@ def key_of(held: HeldPosition) -> str:
     return held.instrument_id if symbol is None else symbol
 
 
+def keyed(assembled: Iterable[tuple[HeldPosition, Holding]]) -> dict[str, Holding]:
+    """Key each holding as ``build_holdings`` returns it, in order; a repeated key takes the id.
+
+    Raises:
+        UnreadableFieldError: Two positions in one instrument would be keyed alike.
+    """
+    holdings: dict[str, Holding] = {}
+    for held, one in assembled:
+        key = key_of(held)
+        # A delisted stock's ticker can be reused, so two positions can share a symbol;
+        # keying the later one by its instrument id keeps both.
+        if key in holdings:
+            key = held.instrument_id
+        if key in holdings:
+            msg = "StockPosition.instrument_id: expected a key no other holding has"
+            raise UnreadableFieldError(msg)
+        holdings[key] = one
+    return holdings
+
+
 def _asked_symbol(held: HeldPosition) -> str | None:
     """The normalized symbol the holding is asked for its quote with, or ``None``."""
     symbol = symbol_of(held)
@@ -108,13 +128,15 @@ def refs_for(helds: Iterable[HeldPosition], symbols: Sequence[str]) -> list[Inst
     return [_ref(symbol, first[symbol]) for symbol in symbols]
 
 
-def _ref(symbol: str, held: HeldPosition) -> InstrumentRef:
+def _instrument_url(held: HeldPosition) -> str | None:
+    """The position's instrument URL, else its instrument record's."""
     record = _record(held)
-    url = None if record is None else record.url
+    return held.position.instrument or (None if record is None else record.url)
+
+
+def _ref(symbol: str, held: HeldPosition) -> InstrumentRef:
     # Fundamentals are matched by id, never by URL, so an absent URL changes no match.
-    return InstrumentRef(
-        symbol=symbol, id=held.instrument_id, url=url or held.position.instrument or ""
-    )
+    return InstrumentRef(symbol=symbol, id=held.instrument_id, url=_instrument_url(held) or "")
 
 
 def _price(quote: StockQuote | UnknownSymbol | None) -> Decimal | None:
@@ -186,8 +208,7 @@ def holding(
 def _dividend_figures(
     held: HeldPosition, dividends: Sequence[Dividend] | None
 ) -> dict[str, Decimal | None]:
-    record = _record(held)
-    instrument = held.position.instrument or (None if record is None else record.url)
+    instrument = _instrument_url(held)
     if dividends is None or instrument is None:
         return {}
     summary = summarize_dividends(instrument, dividends)
