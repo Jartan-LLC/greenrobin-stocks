@@ -124,14 +124,17 @@ def test_a_get_refused_every_time_gives_up_within_the_limits(
 # A Retry-After longer than the wait left raises at once
 
 
+@pytest.mark.parametrize(
+    ("header", "seconds"), [("600", 600.0), ("9" * 400, float("inf"))], ids=["600", "too-long"]
+)
 def test_a_retry_after_longer_than_the_total_wait_raises_at_once(
-    harness_run: HarnessRun, client: Client, http: HttpMock
+    harness_run: HarnessRun, client: Client, http: HttpMock, header: str, seconds: float
 ):
-    http.get(URL, status=429, headers={"Retry-After": "600"}, json=REFUSAL)
+    http.get(URL, status=429, headers={"Retry-After": header}, json=REFUSAL)
 
     exc = retry_later(client)
 
-    assert (exc.status, exc.body, exc.retry_after) == (429, REFUSAL, 600.0)
+    assert (exc.status, exc.body, exc.retry_after) == (429, REFUSAL, seconds)
     assert len(http.calls) == 1
     assert harness_run.clock.waits == []
 
