@@ -177,6 +177,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 - `FullLoginRequiredError`: exception
 - `LoginKind`: type
 - `LoginState`: type
+- `SessionUsernameMismatchError`: exception
 - `VerificationTimeoutError`: exception
 - `StockInstrument`: model
 - `StockQuote`: model
@@ -310,7 +311,7 @@ Each public method of `Client`, its constructor included.
 - `Client.find_options_by_expiration_and_strike(input_symbols: str | collections.abc.Iterable[str], expiration_date: str, strike_price: decimal.Decimal | str | int, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
 - `Client.find_options_by_specific_profitability(input_symbols: str | collections.abc.Iterable[str], **options: object) -> list[QuotedOption | UnknownSymbol]`
 - `Client.find_options_by_strike(input_symbols: str | collections.abc.Iterable[str], strike_price: decimal.Decimal | str | int, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
-- `Client.find_stock_orders(**filters: object) -> list[StockOrder]`
+- `Client.find_stock_orders(*, account_number: str | None = None, **filters: object) -> list[StockOrder]`
 - `Client.find_tradable_options(symbol: str, *, expiration_date: str | None = None, strike_price: decimal.Decimal | str | int | None = None, option_type: str | None = None) -> list[OptionInstrument]`
 - `Client.get_aggregate_open_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
 - `Client.get_aggregate_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
@@ -477,7 +478,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.find_options_by_expiration_and_strike(input_symbols: str | collections.abc.Iterable[str], expiration_date: str, strike_price: decimal.Decimal | str | int, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
 - `async AsyncClient.find_options_by_specific_profitability(input_symbols: str | collections.abc.Iterable[str], **options: object) -> list[QuotedOption | UnknownSymbol]`
 - `async AsyncClient.find_options_by_strike(input_symbols: str | collections.abc.Iterable[str], strike_price: decimal.Decimal | str | int, *, option_type: str | None = None) -> list[QuotedOption | UnknownSymbol]`
-- `async AsyncClient.find_stock_orders(**filters: object) -> list[StockOrder]`
+- `async AsyncClient.find_stock_orders(*, account_number: str | None = None, **filters: object) -> list[StockOrder]`
 - `async AsyncClient.find_tradable_options(symbol: str, *, expiration_date: str | None = None, strike_price: decimal.Decimal | str | int | None = None, option_type: str | None = None) -> list[OptionInstrument]`
 - `async AsyncClient.get_aggregate_open_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
 - `async AsyncClient.get_aggregate_positions(*, account_number: str | None = None) -> list[OptionAggregatePosition]`
