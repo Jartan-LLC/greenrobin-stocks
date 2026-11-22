@@ -608,6 +608,14 @@ What the owner does then:
 - Nothing is retried. Re-run only once everything is unwound, and on a re-run after a transfer
   was sent, decline its screen or leave the transfers out with `--only`.
 
+## Quote stream read
+
+`make test-integration` runs the `stream_quotes` read with the other reads: it subscribes to
+SPY's quotes and reads for 160 seconds. Run it in regular hours, when SPY's quote changes many
+times a minute. It passes with `stream_quotes: <n> items` and the updates' fields. When no
+update arrived in the 160 seconds it fails with `stream_quotes: NoQuoteUpdateError no status`:
+the stream stayed open, but the library read no quote from it.
+
 ## Quiet-stream probe
 
 `make test-integration` also runs `test_quiet_stream`, a read-only probe of how long Robinhood

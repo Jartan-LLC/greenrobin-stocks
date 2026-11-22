@@ -108,6 +108,19 @@ def test_the_case_subscribes_to_spy_and_closes_on_the_timer_after_the_wait(
     assert fake.closes >= 1
 
 
+def test_the_case_fails_when_no_update_arrives_in_the_wait(
+    immediate_timer: list[ImmediateTimer], tmp_path: Path
+):
+    stand_in = create_autospec(Client, instance=True)
+    fake = FakeStream([])
+    stand_in.stream_quotes.return_value = fake
+
+    with pytest.raises(streaming.NoQuoteUpdateError):
+        own_case().call(CaseContext(stand_in, None, tmp_path))
+
+    assert fake.closes >= 1
+
+
 def test_the_wait_outlasts_the_silent_stream_bound():
     assert streaming.LIVE_SYMBOL == "SPY"
     assert streaming.LIVE_WAIT_SECONDS > protocol.SILENT_SECONDS
@@ -134,9 +147,10 @@ def test_on_a_harness_client_the_case_sends_only_gets(
     client = sync_subscriber.client
     assert isinstance(client, Client)
 
-    value = own_case().call(CaseContext(client, None, tmp_path))
+    # The timer closes the stream before any update is read, so the case raises.
+    with pytest.raises(streaming.NoQuoteUpdateError):
+        own_case().call(CaseContext(client, None, tmp_path))
 
-    assert value == []
     methods = [c.request.method for c in sync_subscriber.http.calls]
     methods += [opening.method for opening in sync_subscriber.stream.openings]
     assert methods == ["GET", "GET", "GET"]

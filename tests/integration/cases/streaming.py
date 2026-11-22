@@ -4,8 +4,9 @@ The one case subscribes to ``LIVE_SYMBOL``, a public stock symbol, in a ``with``
 collects every update for ``LIVE_WAIT_SECONDS`` (longer than the stream's silent-stream
 bound, so a dead stream fails the case) and returns them: the summariser reports
 their count and field names. A timer closes the stream from another thread when the wait
-is over, which ends the iteration with no exception. Zero updates pass, since the market
-may be closed; an exception fails the case with its type only.
+is over, which ends the iteration with no exception. No update in the wait raises
+``NoQuoteUpdateError``, so a stream that keeps itself alive but gives no update fails; an
+exception fails the case with its type only.
 
 The quiet-stream probe, ``probe_quiet_stream``, which ``test_live.py::test_quiet_stream``
 runs and the drift check doesn't, measures how long Robinhood keeps a stream open while
@@ -39,6 +40,10 @@ class _Timer(Protocol):
     def cancel(self) -> None: ...
 
 
+class NoQuoteUpdateError(Exception):
+    """The stream gave no update in ``LIVE_WAIT_SECONDS``."""
+
+
 # Builds the timer that closes the stream; the in-process test replaces it.
 timer_factory: Callable[[float, Callable[[], None]], _Timer] = threading.Timer
 
@@ -62,6 +67,8 @@ def _stream_quotes(ctx: CaseContext) -> object:
             updates.extend(stream)
         finally:
             timer.cancel()
+    if not updates:
+        raise NoQuoteUpdateError
     return updates
 
 
