@@ -255,6 +255,16 @@ def test_a_url_with_a_query_or_fragment_is_refused_without_naming_it(url: str):
     assert "secret" not in str(raised.value)
 
 
+@pytest.mark.parametrize(
+    "userinfo", ["user:secret@", "user@", ":secret@"], ids=["both", "user", "password"]
+)
+def test_a_url_with_a_user_name_or_password_is_refused_without_naming_them(userinfo: str):
+    url = AAPL_URL.replace("https://", f"https://{userinfo}")
+    with pytest.raises(ValueError, match=r"^url must have no user name or password$") as raised:
+        check_instrument_url(url)
+    assert "secret" not in str(raised.value)
+
+
 def test_an_unparsable_url_is_refused_unchained():
     with pytest.raises(ValueError, match=r"^url is not a valid URL$") as raised:
         check_instrument_url("https://api.robinhood.com:abc/instruments/")

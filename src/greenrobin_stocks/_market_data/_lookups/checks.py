@@ -29,7 +29,7 @@ def check_instrument_url(value: object, *, argument: str = "url") -> str:
     Raises:
         TypeError: ``value`` isn't a ``str``.
         ValueError: ``value`` doesn't parse, isn't ``https`` on a Robinhood host, has no
-            ``/instruments/<id>/`` path, or has a query or fragment.
+            ``/instruments/<id>/`` path, or has a query, fragment, user name or password.
     """
     if not isinstance(value, str):
         msg = f"{argument} must be a str, not {type(value).__name__}"
@@ -47,6 +47,9 @@ def check_instrument_url(value: object, *, argument: str = "url") -> str:
         raise ValueError(msg)
     if url.query or url.fragment:
         msg = f"{argument} must have no query or fragment"
+        raise ValueError(msg)
+    if url.userinfo:
+        msg = f"{argument} must have no user name or password"
         raise ValueError(msg)
     return value
 
