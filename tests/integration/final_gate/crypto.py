@@ -101,7 +101,7 @@ class OrderRun(Protocol):
         ...
 
     def check_terminal(self, step: Step) -> None:
-        """Stop the run at its first order when the owner's input isn't a terminal."""
+        """Stop the run at its first prompt when the owner's input isn't a terminal."""
         ...
 
     def rest(

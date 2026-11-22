@@ -241,7 +241,7 @@ def run(
         client: A logged-in client whose HTTP client passes each request to ``gate``.
         gate: The approval gate, reading the owner's answers and showing its screens. The
             step lines and the closing lists go to its ``stdout``, and the run stops at its
-            first order unless its ``stdin`` is a terminal.
+            confirmation screen unless its ``stdin`` is a terminal.
         clock: The clock every wait reads and advances.
         product_steps: The product steps to run; the run never collects them itself.
 

@@ -20,7 +20,8 @@ ones its step lines print, and an offline test checks them against the tool's st
   in the Robinhood app, or enter the verification code it asks for. `.gitignore` keeps `.env`
   out of commits.
 - Start the tool from the checkout root, with the owner's stored session in place, in a
-  terminal: it stops at the first order when its input isn't a terminal.
+  terminal: it stops at its confirmation screen, before any order, when its input isn't a
+  terminal.
 
   ```text
   python -m tests.integration.final_gate [--account NUMBER]
