@@ -11,8 +11,10 @@ remembered between calls.
 from collections.abc import Sequence
 
 from greenrobin_stocks._accounts._holdings.assembly import (
+    AccountPosition,
     AccountRecords,
     HeldPosition,
+    OpenPosition,
     holding,
     keyed,
     refs_for,
@@ -21,7 +23,6 @@ from greenrobin_stocks._accounts._holdings.assembly import (
 from greenrobin_stocks._accounts._holdings.models import Holding
 from greenrobin_stocks._accounts._records import (
     Dividend,
-    StockPosition,
     dividends_of_account,
     read_dividends,
     read_open_positions,
@@ -43,11 +44,6 @@ from greenrobin_stocks._market_data import (
 from greenrobin_stocks._market_data._company import Fundamentals, fundamentals_for_refs
 from greenrobin_stocks._models.base import UnreadableFieldError
 
-# A position with its lower-cased instrument id, before its instrument is read.
-_Position = tuple[StockPosition, str]
-# One account's records and its open positions.
-_Group = tuple[AccountRecords, list[_Position]]
-
 
 def holdings_of_account(
     state: ClientState, account_number: str | None, with_dividends: bool
@@ -67,12 +63,11 @@ def holdings_of_account(
         UnreadableFieldError: Two positions in one instrument would be keyed alike.
     """
     account = yield from choose_account(state, account_number)
-    number = account_number_of(account)
-    positions = yield from _open_positions(state, number)
+    positions = yield from _open_positions(state, account_number_of(account))
     if not positions:
         return {}
-    group = yield from _group(state, number, account, positions)
-    assembled = yield from _assembled(state, [group], with_dividends)
+    placed = yield from _in_account(state, account, positions)
+    assembled = yield from _assembled(state, placed, with_dividends)
     return keyed(assembled)
 
 
@@ -90,53 +85,63 @@ def holdings_of_every_account(state: ClientState, with_dividends: bool) -> Routi
         no open position in any.
     """
     accounts = yield from list_accounts(state)
-    held: list[tuple[str, Account, list[_Position]]] = []
+    opened: list[list[OpenPosition]] = []
     for account in accounts:
         # Passing None on would read every account's positions as this one's.
-        number = account_number_of(account)
-        positions = yield from _open_positions(state, number)
-        held.append((number, account, positions))
-    groups: list[_Group] = []
-    for number, account, positions in held:
+        positions = yield from _open_positions(state, account_number_of(account))
+        opened.append(positions)
+    placed: list[AccountPosition] = []
+    for account, positions in zip(accounts, opened, strict=True):
         if positions:
-            groups.append((yield from _group(state, number, account, positions)))
-    if not groups:
+            placed += yield from _in_account(state, account, positions)
+    if not placed:
         return []
-    assembled = yield from _assembled(state, groups, with_dividends)
+    assembled = yield from _assembled(state, placed, with_dividends)
     return [one for _, one in assembled]
 
 
-def _group(
-    state: ClientState, number: str, account: Account, positions: list[_Position]
-) -> Routine[_Group]:
-    """One account's records, its portfolio read, with its open positions."""
-    portfolio = yield from read_portfolio(state, number)
-    return (AccountRecords(number=number, account=account, portfolio=portfolio), positions)
-
-
-def _open_positions(state: ClientState, number: str) -> Routine[list[_Position]]:
+def _open_positions(state: ClientState, number: str) -> Routine[list[OpenPosition]]:
     """One account's open positions, each with its instrument id; refuses one without an id."""
     positions = yield from read_open_positions(state, number)
-    checked: list[_Position] = []
+    checked: list[OpenPosition] = []
     for position in positions:
         # A position without an instrument id can't be batched; dropping it would thin the
         # holdings silently.
         if position.instrument_id is None:
             msg = "StockPosition.instrument_id: expected a hyphenated UUID"
             raise UnreadableFieldError(msg)
-        checked.append((position, position.instrument_id.lower()))
+        checked.append(
+            OpenPosition(position=position, instrument_id=position.instrument_id.lower())
+        )
     return checked
 
 
+def _in_account(
+    state: ClientState, account: Account, positions: list[OpenPosition]
+) -> Routine[list[AccountPosition]]:
+    """One account's open positions, each with that account's records, its portfolio read."""
+    number = account_number_of(account)
+    portfolio = yield from read_portfolio(state, number)
+    records = AccountRecords(number=number, account=account, portfolio=portfolio)
+    return [
+        AccountPosition(position=one.position, instrument_id=one.instrument_id, records=records)
+        for one in positions
+    ]
+
+
 def _assembled(
-    state: ClientState, groups: Sequence[_Group], with_dividends: bool
+    state: ClientState, placed: Sequence[AccountPosition], with_dividends: bool
 ) -> Routine[list[tuple[HeldPosition, Holding]]]:
-    """Read every group's instruments, quotes, fundamentals and dividends; then each holding."""
-    flat = [(records, *position) for records, positions in groups for position in positions]
-    entries = yield from instruments_for_ids(state, [instrument_id for *_, instrument_id in flat])
+    """Read the positions' instruments, quotes, fundamentals and dividends; then each holding."""
+    entries = yield from instruments_for_ids(state, [one.instrument_id for one in placed])
     helds = [
-        HeldPosition(position=position, instrument_id=instrument_id, records=records, entry=entry)
-        for (records, position, instrument_id), entry in zip(flat, entries, strict=True)
+        HeldPosition(
+            position=one.position,
+            instrument_id=one.instrument_id,
+            records=one.records,
+            entry=entry,
+        )
+        for one, entry in zip(placed, entries, strict=True)
     ]
     symbols = symbols_sent(helds)
     quotes: dict[str, StockQuote | UnknownSymbol] = {}
@@ -149,9 +154,8 @@ def _assembled(
     dividends: dict[str, list[Dividend]] | None = None
     if with_dividends:
         every = yield from read_dividends(state)
-        dividends = {
-            records.number: dividends_of_account(every, records.number) for records, _ in groups
-        }
+        numbers = dict.fromkeys(one.records.number for one in placed)
+        dividends = {number: dividends_of_account(every, number) for number in numbers}
     return [
         (held, holding(held, quotes=quotes, fundamentals=fundamentals, dividends=dividends))
         for held in helds

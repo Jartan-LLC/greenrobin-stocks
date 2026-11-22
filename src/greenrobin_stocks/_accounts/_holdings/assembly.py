@@ -45,15 +45,27 @@ class AccountRecords:
 
 
 @dataclass(frozen=True)
-class HeldPosition:
-    """One position, with its account's records and its instrument's entry.
+class OpenPosition:
+    """One open position, before its account's portfolio and its instrument are read.
 
     ``instrument_id`` is the position's, lower-cased: the form the instruments read sends.
     """
 
     position: StockPosition
     instrument_id: str
+
+
+@dataclass(frozen=True)
+class AccountPosition(OpenPosition):
+    """One open position, with its account's records."""
+
     records: AccountRecords
+
+
+@dataclass(frozen=True)
+class HeldPosition(AccountPosition):
+    """One open position, with its account's records and its instrument's entry."""
+
     entry: StockInstrument | NotFound
 
 
