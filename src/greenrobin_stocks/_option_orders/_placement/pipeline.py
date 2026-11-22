@@ -103,7 +103,7 @@ def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionO
 
     Raises:
         ValueError: A price is off the found option's tick; nothing more is sent.
-        IncompleteResponseError: The option or the account has no ``url``.
+        IncompleteResponseError: The option has no ``url``.
         DefaultAccountError: Without an account number, no single default is marked.
         UnreadableFieldError: A read before the POST can't be read; no order is sent.
         RequestFailedError: A request failed, or the reply to the POST holds no order with an
@@ -116,8 +116,6 @@ def place_single_leg(state: ClientState, spec: SingleLegSpec) -> Routine[OptionO
         if price is not None:
             check_tick(price.value, price.name, option.min_ticks)
     account = yield from resolve_account(state, spec.account_number)
-    if account.url is None:
-        raise IncompleteResponseError("url")
     body = build_order_body(
         account_url=account.url,
         direction=spec.direction,

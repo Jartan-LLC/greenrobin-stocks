@@ -9,7 +9,6 @@ accepted, so a caller reads the open orders and the recent order history before 
 
 from greenrobin_stocks._accounts import resolve_account
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import IncompleteResponseError
 from greenrobin_stocks._option_orders._history import OptionOrder
 from greenrobin_stocks._option_orders._placement import (
     IdTarget,
@@ -40,7 +39,7 @@ def place_spread(state: ClientState, spec: SpreadSpec) -> Routine[OptionOrder]:
         ValueError: Two legs found the same option, or a leg by id is of another symbol (on
             an index spread, not on a chain the index lists); no account read and no POST
             follow.
-        IncompleteResponseError: A found option or the account has no ``id`` or ``url``.
+        IncompleteResponseError: A found option has no ``id`` or ``url``.
         DefaultAccountError: Without an account number, no single default is marked.
         UnreadableFieldError: A read before the POST can't be read; no order is sent.
         RequestFailedError: A request failed, or the reply to the POST holds no order with an
@@ -56,8 +55,6 @@ def place_spread(state: ClientState, spec: SpreadSpec) -> Routine[OptionOrder]:
     ]
     yield from check_leg_underlyings(state, spec.symbol, id_legs)
     account = yield from resolve_account(state, spec.account_number)
-    if account.url is None:
-        raise IncompleteResponseError("url")
     body = build_order_body(
         account_url=account.url,
         direction=spec.direction,

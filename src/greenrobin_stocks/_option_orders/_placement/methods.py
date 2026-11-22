@@ -115,8 +115,7 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -237,8 +236,7 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -363,8 +361,7 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -490,8 +487,7 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -603,8 +599,7 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -714,8 +709,7 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -815,8 +809,7 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -917,8 +910,7 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -1023,8 +1015,7 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -1130,8 +1121,7 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -1222,8 +1212,7 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -1312,8 +1301,7 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -1437,8 +1425,7 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -1559,8 +1546,7 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -1685,8 +1671,7 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -1812,8 +1797,7 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -1925,8 +1909,7 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -2036,8 +2019,7 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -2137,8 +2119,7 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -2239,8 +2220,7 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -2345,8 +2325,7 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -2452,8 +2431,7 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -2544,8 +2522,7 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the
@@ -2634,8 +2611,7 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
-            IncompleteResponseError: The option's or the account's record has no URL; no order is
-                sent.
+            IncompleteResponseError: The option's record has no URL; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST:
                 ``RequestRefusedError`` carries Robinhood's status and body, ``RequestTimeoutError``
                 a timeout, ``ConnectionFailedError`` a failed connection. A success reply to the

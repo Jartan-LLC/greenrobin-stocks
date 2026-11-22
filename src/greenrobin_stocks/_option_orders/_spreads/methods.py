@@ -101,8 +101,7 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
                 the default; no order is sent.
-            IncompleteResponseError: A found option or the account has no ``id`` or ``url``; no
-                order is sent.
+            IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
@@ -211,8 +210,7 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
                 the default; no order is sent.
-            IncompleteResponseError: A found option or the account has no ``id`` or ``url``; no
-                order is sent.
+            IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
@@ -321,8 +319,7 @@ class SyncMethods(SyncCore):
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
                 the default; no order is sent.
-            IncompleteResponseError: A found option or the account has no ``id`` or ``url``; no
-                order is sent.
+            IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
@@ -435,8 +432,7 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
                 the default; no order is sent.
-            IncompleteResponseError: A found option or the account has no ``id`` or ``url``; no
-                order is sent.
+            IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
@@ -545,8 +541,7 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
                 the default; no order is sent.
-            IncompleteResponseError: A found option or the account has no ``id`` or ``url``; no
-                order is sent.
+            IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
@@ -655,8 +650,7 @@ class AsyncMethods(AsyncCore):
             UnknownSymbolError: Robinhood doesn't know ``symbol``; no order is sent.
             DefaultAccountError: Without ``account_number``, Robinhood marks no single account as
                 the default; no order is sent.
-            IncompleteResponseError: A found option or the account has no ``id`` or ``url``; no
-                order is sent.
+            IncompleteResponseError: A found option has no ``id`` or ``url``; no order is sent.
             RequestFailedError: A request failed. Its kind, such as ``RequestRefusedError`` for an
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
