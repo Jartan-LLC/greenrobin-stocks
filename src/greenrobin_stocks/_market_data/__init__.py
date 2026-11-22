@@ -22,9 +22,13 @@ merges theirs in the same order. At import, ``check_members`` fails on a member 
 sub-packages define, or that one defines beside the core base, and ``check_exports`` on a
 class that two of them export.
 
-Other slots import the shared lookup vocabulary and operations from here, where they are
-re-imported from ``_lookups``, and ``fundamentals_for_refs``, re-imported from
-``_company``. ``_company`` and ``_markets`` import the shared names from
+The shared lookup vocabulary and operations are re-imported here from ``_lookups``, and
+``fundamentals_for_refs`` from ``_company``. Other slots import them from here rather than
+from a sub-package, and the market-data tests import them from here too; some, such as
+``read_by_symbols`` and ``assemble``, only the tests import. ``IncompleteResponseError``
+is re-imported here too, for the code that imports it from this slot;
+``greenrobin_stocks._request`` defines and exports it, and new code imports it from there.
+``_company`` and ``_markets`` import the shared names from
 ``greenrobin_stocks._market_data._lookups`` instead, since this module imports them.
 """
 
@@ -44,6 +48,9 @@ from greenrobin_stocks._market_data._company import (
     fundamentals_for_refs as fundamentals_for_refs,
 )
 from greenrobin_stocks._market_data._lookups import *  # noqa: F403
+from greenrobin_stocks._market_data._lookups import (
+    IncompleteResponseError as IncompleteResponseError,
+)
 from greenrobin_stocks._market_data._lookups import (
     InstrumentRef as InstrumentRef,
 )

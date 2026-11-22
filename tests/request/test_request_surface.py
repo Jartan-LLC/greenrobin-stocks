@@ -19,6 +19,7 @@ EXCEPTIONS = (
     "RequestFailedError",
     "RequestRefusedError",
     "UnexpectedResponseError",
+    "IncompleteResponseError",
     "RequestTimeoutError",
     "ConnectionFailedError",
     "RetryLaterError",

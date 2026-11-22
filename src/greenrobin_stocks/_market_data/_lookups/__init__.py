@@ -2,9 +2,10 @@
 
 This sub-package holds the lookup methods of ``SyncMethods`` and ``AsyncMethods``, their
 models, and the names every lookup shares: the markers ``UnknownSymbol``, ``NotFound`` and
-``InstrumentRef``, the exceptions ``UnknownSymbolError`` and ``IncompleteResponseError``,
-the symbol input rules, the URL and id checks, the batched assembly, and the operations
-other areas call.
+``InstrumentRef``, the exception ``UnknownSymbolError``, the symbol input rules, the URL
+and id checks, the batched assembly, and the operations other areas call.
+``IncompleteResponseError``, which the lookups raise, is defined and exported by
+``greenrobin_stocks._request``; it is re-imported here and in the slot root.
 
 ``_company`` and ``_markets`` import these names from here; every other slot imports them
 from ``greenrobin_stocks._market_data``, which re-imports them. Only the classes in
@@ -56,9 +57,6 @@ from greenrobin_stocks._market_data._lookups.quotes import (
     quotes_for_symbols as quotes_for_symbols,
 )
 from greenrobin_stocks._market_data._lookups.quotes import select_price as select_price
-from greenrobin_stocks._market_data._lookups.vocabulary import (
-    IncompleteResponseError as IncompleteResponseError,
-)
 from greenrobin_stocks._market_data._lookups.vocabulary import InstrumentRef as InstrumentRef
 from greenrobin_stocks._market_data._lookups.vocabulary import NotFound as NotFound
 from greenrobin_stocks._market_data._lookups.vocabulary import Symbols as Symbols
@@ -73,7 +71,10 @@ from greenrobin_stocks._market_data._lookups.vocabulary import (
     normalize_symbols as normalize_symbols,
 )
 
-# Ordered, not sorted: the models, then the marker, then the exceptions.
+# Defined and exported by the request path; re-imported for the areas that import it here.
+from greenrobin_stocks._request import IncompleteResponseError as IncompleteResponseError
+
+# Ordered, not sorted: the models, then the marker, then the exception.
 __all__: list[str] = [  # noqa: RUF022
     "StockInstrument",
     "StockQuote",
@@ -82,5 +83,4 @@ __all__: list[str] = [  # noqa: RUF022
     "PricebookPrice",
     "UnknownSymbol",
     "UnknownSymbolError",
-    "IncompleteResponseError",
 ]

@@ -7,7 +7,7 @@ import httpx2
 import pytest
 
 import greenrobin_stocks
-from greenrobin_stocks import AsyncClient, Client, _market_data
+from greenrobin_stocks import AsyncClient, Client, _market_data, _request
 from greenrobin_stocks._core import (
     AsyncCore,
     SyncCore,
@@ -16,6 +16,7 @@ from greenrobin_stocks._core import (
     new_sync_state,
 )
 from greenrobin_stocks._market_data import _company, _lookups, _markets
+from greenrobin_stocks._request import errors
 from tests.client.test_core_imports import imported
 from tests.client.test_seam import is_slot_import_forbidden
 
@@ -57,7 +58,6 @@ EXPORTS = (
     "PricebookPrice",
     "UnknownSymbol",
     "UnknownSymbolError",
-    "IncompleteResponseError",
 )
 
 
@@ -108,6 +108,18 @@ def test_each_company_name_other_areas_use_is_one_object_on_both_import_paths(na
 def test_each_export_resolves_from_the_package(name: str):
     assert name in greenrobin_stocks.__all__
     assert getattr(greenrobin_stocks, name) is getattr(_lookups, name)
+
+
+def test_incomplete_response_error_is_one_object_on_every_import_path():
+    # The request path defines and exports it; the slot re-imports it for its importers.
+    defined = errors.IncompleteResponseError
+    assert greenrobin_stocks.IncompleteResponseError is defined
+    assert _request.IncompleteResponseError is defined
+    assert _market_data.IncompleteResponseError is defined
+    assert _lookups.IncompleteResponseError is defined
+    assert "IncompleteResponseError" in _request.__all__
+    for namespace in (_market_data, _lookups, _company, _markets):
+        assert "IncompleteResponseError" not in namespace.__all__
 
 
 # Clashes between sub-packages, refused by name and owners

@@ -1,7 +1,7 @@
-"""The lookup vocabulary: markers, the two lookup exceptions and the symbol input rules.
+"""The lookup vocabulary: markers, the unknown-symbol exception and the symbol input rules.
 
-The exported names are ``UnknownSymbol``, ``UnknownSymbolError`` and
-``IncompleteResponseError``; the rest serve this slot's sub-packages and other areas.
+The exported names are ``UnknownSymbol`` and ``UnknownSymbolError``; the rest serve this
+slot's sub-packages and other areas.
 """
 
 from collections.abc import Iterable
@@ -85,41 +85,6 @@ class UnknownSymbolError(GreenrobinStocksError):
         """
         self.symbol = symbol
         super().__init__(f"Robinhood doesn't know the symbol {symbol!r}")
-
-
-class IncompleteResponseError(GreenrobinStocksError):
-    """A record in Robinhood's answer lacks a field the call needs.
-
-    Raised for a missing name, symbol, id or price in an answer that otherwise has the
-    shape the call reads; an answer of another shape, such as one without its ``results``
-    list or a list that doesn't match the values sent, raises ``UnexpectedResponseError``.
-    It isn't a ``RequestFailedError``: the request succeeded, and the exception has no
-    method, URL, status or body. The message names the field and what was asked about,
-    never a value from the answer.
-
-    Example:
-        >>> from greenrobin_stocks import IncompleteResponseError
-        >>> str(IncompleteResponseError("name", subject="AAPL"))
-        "Robinhood's answer for 'AAPL' has no name"
-        >>> str(IncompleteResponseError("id"))
-        "Robinhood's answer has no id"
-
-    Attributes:
-        field: The missing field, such as ``"name"`` or ``"id"``.
-        subject: The symbol, URL or market asked about, or ``None`` when there is none.
-    """
-
-    def __init__(self, field: str, *, subject: str | None = None) -> None:
-        """Build the exception for the missing ``field``.
-
-        Args:
-            field: The missing field or link name.
-            subject: The symbol, URL or market asked about, if one.
-        """
-        self.field = field
-        self.subject = subject
-        about = "" if subject is None else f" for {subject!r}"
-        super().__init__(f"Robinhood's answer{about} has no {field}")
 
 
 def _trimmed(symbol: str, argument: str) -> str:

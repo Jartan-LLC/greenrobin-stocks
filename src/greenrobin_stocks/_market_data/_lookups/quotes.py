@@ -20,7 +20,6 @@ from greenrobin_stocks._market_data._lookups.instruments import (
 from greenrobin_stocks._market_data._lookups.models import Pricebook, StockQuote
 from greenrobin_stocks._market_data._lookups.urls import QUOTES, market_quote_url, pricebook_url
 from greenrobin_stocks._market_data._lookups.vocabulary import (
-    IncompleteResponseError,
     InstrumentRef,
     NotFound,
     UnknownSymbol,
@@ -29,7 +28,7 @@ from greenrobin_stocks._market_data._lookups.vocabulary import (
     normalize_symbols,
 )
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import request
+from greenrobin_stocks._request import IncompleteResponseError, request
 
 # The quote prices a caller may ask for instead of the latest trade. A module-level name, so
 # a method annotation that names it resolves at run time.

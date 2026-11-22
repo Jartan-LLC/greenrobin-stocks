@@ -34,6 +34,7 @@ from greenrobin_stocks._request.entries import request_document as request_docum
 from greenrobin_stocks._request.errors import (
     CancelAllError,
     ConnectionFailedError,
+    IncompleteResponseError,
     RequestFailedError,
     RequestRefusedError,
     RequestTimeoutError,
@@ -60,6 +61,7 @@ from greenrobin_stocks._request.values import JSONValue as JSONValue
 __all__: list[str] = [
     "CancelAllError",
     "ConnectionFailedError",
+    "IncompleteResponseError",
     "RequestFailedError",
     "RequestRefusedError",
     "RequestTimeoutError",

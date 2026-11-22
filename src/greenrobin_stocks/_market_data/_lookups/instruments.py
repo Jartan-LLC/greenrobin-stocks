@@ -17,7 +17,6 @@ from greenrobin_stocks._market_data._lookups.checks import (
 from greenrobin_stocks._market_data._lookups.models import StockInstrument
 from greenrobin_stocks._market_data._lookups.urls import INSTRUMENTS
 from greenrobin_stocks._market_data._lookups.vocabulary import (
-    IncompleteResponseError,
     NotFound,
     UnknownSymbol,
     UnknownSymbolError,
@@ -26,6 +25,7 @@ from greenrobin_stocks._market_data._lookups.vocabulary import (
 )
 from greenrobin_stocks._models.base import Model, build
 from greenrobin_stocks._request import (
+    IncompleteResponseError,
     RequestRefusedError,
     UnexpectedResponseError,
     paginate,

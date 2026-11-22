@@ -64,7 +64,6 @@ EXPORTS = (
     "PricebookPrice",
     "UnknownSymbol",
     "UnknownSymbolError",
-    "IncompleteResponseError",
 )
 
 
