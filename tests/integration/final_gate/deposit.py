@@ -2,17 +2,19 @@
 
 The final gate allows one $1 deposit. It is made with ``account_number``, so its record shows
 whether Robinhood took the account number sent as ``account_id``. That proves the routing only
-when the gate account is other than the one the bank link is linked to, which the run sheet
-requires and nothing here checks. The deposit goes through the linked bank account when
-exactly one is usable, behind the same approval screen and typed approval as every order. The
-gate is armed with its resend refused, so a request that got a 401, timed out or got no
-readable answer is never sent again: the transfer may have been made. Every outcome is fixed
-text, so no value of the record reaches a step line, and none of them stops the run.
+when the gate account is other than the one the bank link is linked to, so the step is skipped
+when the link names the gate account or names no account. The deposit goes through the linked
+bank account when exactly one is usable, behind the same approval screen and typed approval as
+every order. The gate is armed with its resend refused, so a request that got a 401, timed out
+or got no readable answer is never sent again: the transfer may have been made. Every outcome
+is fixed text, so no value of the record reaches a step line, and none of them stops the run.
 """
 
 from collections.abc import Callable, Sequence
 from decimal import Decimal
 from typing import Final
+
+import httpx2
 
 from greenrobin_stocks import BankAccount, BankTransfer, Client, FullLoginRequiredError
 from tests.integration.final_gate.gate import Declined, Gate
@@ -34,6 +36,8 @@ ACCOUNT_NOT_SHOWN: Final = "sent, account not shown"
 NO_RECORD: Final = "sent, no record"
 LINKS_NOT_READ: Final = "linked bank accounts not read"
 NO_SINGLE_LINK: Final = "no single linked bank account"
+LINKED_TO_GATE_ACCOUNT: Final = "bank link is linked to the gate account"
+LINKED_ACCOUNT_NOT_SHOWN: Final = "bank link's account not shown"
 
 
 def usable_link(links: Sequence[BankAccount]) -> BankAccount | None:
@@ -51,6 +55,45 @@ def usable_link(links: Sequence[BankAccount]) -> BankAccount | None:
         link for link in links if link.url and link.unlinked_at is None and link.verified is True
     ]
     return usable[0] if len(usable) == 1 else None
+
+
+def linked_account_number(link: BankAccount) -> str | None:
+    """Read the number of the brokerage account a bank link is linked to.
+
+    Args:
+        link: The bank link.
+
+    Returns:
+        The number in the link's ``account`` URL when its path is ``/accounts/<number>/``;
+        ``None`` for no URL or any other shape.
+    """
+    try:
+        path = "" if link.account is None else httpx2.URL(link.account).path
+    except httpx2.InvalidURL:
+        return None
+    match [segment for segment in path.split("/") if segment]:
+        case ["accounts", number]:
+            return number
+        case _:
+            return None
+
+
+def routing_unproven(link: BankAccount, account_number: str) -> str | None:
+    """Say why a deposit through ``link`` would not show that ``account_id`` routes the money.
+
+    Args:
+        link: The bank link the deposit would go through.
+        account_number: The gate account's number.
+
+    Returns:
+        :data:`LINKED_TO_GATE_ACCOUNT` when the link is linked to the gate account,
+        :data:`LINKED_ACCOUNT_NOT_SHOWN` when its ``account`` names no account, and ``None``
+        when it is linked to another account.
+    """
+    linked = linked_account_number(link)
+    if linked is None:
+        return LINKED_ACCOUNT_NOT_SHOWN
+    return LINKED_TO_GATE_ACCOUNT if linked == account_number else None
 
 
 def deposit_outcome(record: BankTransfer | None, account_number: str) -> str:
@@ -95,7 +138,8 @@ def run_deposit(  # noqa: PLR0913 -- the run's collaborators the step needs
             the run's stop when it isn't.
 
     Returns:
-        The step line, followed by the reason line after a refusal Robinhood answered.
+        The step line, followed by the reason line after a refusal Robinhood answered. The
+        step is skipped, with nothing sent, when the link's account isn't another account.
         The deposit method is called at most once, whatever happens to it.
 
     Raises:
@@ -110,6 +154,9 @@ def run_deposit(  # noqa: PLR0913 -- the run's collaborators the step needs
     link = usable_link(links)
     if link is None or link.url is None:
         return [step_line(step.name, skipped(NO_SINGLE_LINK))]
+    unproven = routing_unproven(link, account_number)
+    if unproven is not None:
+        return [step_line(step.name, skipped(unproven))]
     check_terminal()
     screen = Screen(step.name, account_type, account_number, None, cancel_at_once=False)
     try:

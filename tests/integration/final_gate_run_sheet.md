@@ -68,7 +68,7 @@ ones its step lines print, and an offline test checks them against the tool's st
 - The deposit needs exactly one linked, verified bank account, and the gate account must be an
   account other than the one that bank link is linked to: pass that other account with
   `--account`. Only then does the deposit prove that `account_id` routes the money; into the
-  link's own account, it proves only that Robinhood accepts the form.
+  link's own account, it proves only that Robinhood accepts the form, so the tool skips it.
 - On a re-run after a deposit was sent, decline the deposit's screen.
 - Before the tool, run the live read of `get_historical_portfolio`, which checks that
   Robinhood's historical-portfolio endpoint answers:
@@ -289,12 +289,16 @@ approval screen. A step line reads `<step>: <outcome>`.
     - It is sent only on the typed approval, and once. The tool never resends it, after a 401
       either.
     - The money goes into the gate account. The library refuses an IRA.
-    - It needs exactly one linked, verified bank account; otherwise it is skipped.
+    - It needs exactly one linked, verified bank account, linked to an account other than the
+      gate account; otherwise it is skipped.
   - Session: any.
   - Expected answer: `$1 deposit: sent, account matches`. `sent, account differs` and
     `sent, account not shown` mean that form isn't confirmed. `sent, no record` and any `rejected`
     line mean the transfer may have been made (`## After a stop`). Without a usable link,
     `skipped, no single linked bank account` or `skipped, linked bank accounts not read`.
+    `skipped, bank link is linked to the gate account` means the run's account is the link's
+    own, which `## Before you start` rules out. `skipped, bank link's account not shown` means
+    Robinhood didn't say which account the link is linked to.
 - XSP buy limit — one contract of `--xsp-option-id`, a buy limit by option id through
   `order_buy_option_limit_by_id`, far below the market, the first XSP order.
   - Purpose: the live proof of #83, orders on index options such as XSP, here by option id.
@@ -353,7 +357,10 @@ counts as still open, since Robinhood may have taken it, unless Robinhood answer
 status or the connection was never made: a 5xx answer, a timeout, a broken connection or an
 answer the tool can't read all leave it listed. A Ctrl-C, or an error in the
 tool itself, prints `stopped at <step>: <exception type>` and the same lists before its
-traceback, and an order it cut off while being sent counts as still open. The exit is non-zero
+traceback, and an order it cut off while being sent counts as still open. An order whose step
+a Ctrl-C stops before its approval isn't listed, since nothing was sent: its step line reads
+`<step>: not sent, interrupted before its approval`, except for the deposit and #90's check,
+which never list their step and print only the stop line. The exit is non-zero
 after a stop or with a round trip unfinished, and 0 otherwise, the XSP buy limit's rejection
 included.
 

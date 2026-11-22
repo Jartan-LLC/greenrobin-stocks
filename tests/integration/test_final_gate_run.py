@@ -21,7 +21,12 @@ import pytest
 from greenrobin_stocks import FullLoginRequiredError
 from tests.conftest import HttpMock
 from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.output import REASON_PREFIX, SCREEN_CLOSE, SCREEN_OPEN
+from tests.integration.final_gate.output import (
+    NOT_SENT,
+    REASON_PREFIX,
+    SCREEN_CLOSE,
+    SCREEN_OPEN,
+)
 from tests.integration.final_gate.run import (
     CANCEL_WAIT_SECONDS,
     FILL_WAIT_SECONDS,
@@ -859,6 +864,28 @@ def test_a_ctrl_c_while_an_order_is_sent_lists_it_still_open_before_raising(
         "stopped at limit buy: KeyboardInterrupt",
         "still open: limit buy",
     ]
+
+
+def test_a_ctrl_c_at_the_approval_prompt_records_the_order_not_sent_and_stops(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    scenario = final_gate_scenario()
+    setup = final_gate_setup(APPROVE_ALL)
+
+    def interrupt(size: int = -1) -> str:
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(setup.stdin, "readline", interrupt)
+
+    assert run_interrupted(setup, scenario)[-3:] == [
+        SCREEN_CLOSE,
+        f"limit buy: {NOT_SENT}",
+        "stopped at limit buy: KeyboardInterrupt",
+    ]
+    assert non_gets(http) == []
 
 
 def test_a_rejection_prints_its_step_line_then_its_reason_line_and_sends_nothing_more(

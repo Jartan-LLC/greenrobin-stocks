@@ -330,22 +330,28 @@ def test_any_other_method_is_refused_disarmed(method: str) -> None:
         gate.check(httpx2.Request(method, cancel_url(ORDER_ID)))
 
 
-@pytest.mark.parametrize(
-    "request_",
-    [
-        pytest.param(
-            httpx2.Request("POST", TOKEN_URL, json={"grant_type": "password"}), id="password"
+NOT_REFRESH = [
+    pytest.param(httpx2.Request("POST", TOKEN_URL, json={"grant_type": "password"}), id="password"),
+    pytest.param(httpx2.Request("POST", TOKEN_URL, json={}), id="no-grant"),
+    pytest.param(
+        httpx2.Request("POST", TOKEN_URL, data={"grant_type": "refresh_token"}), id="form"
+    ),
+    pytest.param(httpx2.Request("POST", TOKEN_URL), id="empty"),
+    pytest.param(httpx2.Request("PUT", TOKEN_URL, json={"grant_type": "refresh_token"}), id="put"),
+    pytest.param(
+        httpx2.Request(
+            "POST",
+            TOKEN_URL,
+            params={"grant_type": "refresh_token"},
+            json={"grant_type": "password"},
         ),
-        pytest.param(httpx2.Request("POST", TOKEN_URL, json={}), id="no-grant"),
-        pytest.param(
-            httpx2.Request("POST", TOKEN_URL, data={"grant_type": "refresh_token"}), id="form"
-        ),
-        pytest.param(httpx2.Request("POST", TOKEN_URL), id="empty"),
-        pytest.param(
-            httpx2.Request("PUT", TOKEN_URL, json={"grant_type": "refresh_token"}), id="put"
-        ),
-    ],
-)
+        id="with-a-query",
+    ),
+]
+"""Token requests that aren't the session's refresh."""
+
+
+@pytest.mark.parametrize("request_", NOT_REFRESH)
 def test_a_token_request_that_is_not_a_refresh_is_refused_disarmed(
     request_: httpx2.Request,
 ) -> None:
@@ -353,6 +359,28 @@ def test_a_token_request_that_is_not_a_refresh_is_refused_disarmed(
 
     with pytest.raises(Refused):
         gate.check(request_)
+
+
+@pytest.mark.parametrize("request_", NOT_REFRESH)
+@pytest.mark.parametrize("window", ["armed", "cancelling", "refusing"])
+def test_a_token_request_that_is_not_a_refresh_is_refused_unshown_in_every_window(
+    request_: httpx2.Request, window: str
+) -> None:
+    stdin = io.StringIO(f"{APPROVAL_WORD}\n")
+    stdout = io.StringIO()
+    gate = Gate(stdin, stdout)
+    windows = {
+        "armed": lambda: gate.armed(screen()),
+        # The token URL's path holds "token" as a whole segment.
+        "cancelling": lambda: gate.cancelling("token"),
+        "refusing": lambda: gate.refusing("#90"),
+    }
+
+    with windows[window](), pytest.raises(Refused):
+        gate.check(request_)
+
+    assert stdout.getvalue() == ""
+    assert stdin.read() == f"{APPROVAL_WORD}\n"
 
 
 def test_cancelling_passes_that_orders_cancel_with_no_prompt(

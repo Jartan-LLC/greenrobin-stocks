@@ -41,12 +41,13 @@ from greenrobin_stocks._request.errors import unsent
 from tests.integration.final_gate import option_reads
 from tests.integration.final_gate.crypto import CryptoSection
 from tests.integration.final_gate.deposit import run_deposit
-from tests.integration.final_gate.gate import Declined, Gate
+from tests.integration.final_gate.gate import Armed, Declined, Gate
 from tests.integration.final_gate.option_reads import Contract, contract_of
 from tests.integration.final_gate.output import (
     DECLINED,
     FILLED,
     HELD,
+    NOT_SENT,
     RESTED,
     Screen,
     closing_lines,
@@ -553,8 +554,9 @@ class _Run:
         rejection_is_result: bool = False,
     ) -> _T:
         self.check_terminal(step)
+        window: Armed | None = None
         try:
-            with self._gate.armed(screen):
+            with self._gate.armed(screen) as window:
                 answer = place()
         except Declined:
             raise _StepDeclined from None
@@ -566,8 +568,11 @@ class _Run:
                 raise _SectionEnd from None
             raise self._record_failure(step, exc, possibly_open=not _placed_nothing(exc)) from None
         except BaseException:
-            # Interrupted mid-send, the order may have gone out.
-            self._mark_open(step)
+            if window is None or window.approved is None:
+                self._write([step_line(step.name, NOT_SENT)])
+            else:
+                # Interrupted after its approval, the order may have gone out.
+                self._mark_open(step)
             raise
         self._mark_open(step)
         return answer

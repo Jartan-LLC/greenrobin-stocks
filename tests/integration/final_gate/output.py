@@ -27,6 +27,7 @@ FILLED: Final = "filled"
 HELD: Final = "held"
 PARKED: Final = "parked"
 DECLINED: Final = "declined"
+NOT_SENT: Final = "not sent, interrupted before its approval"
 
 APPROVAL_PROMPT: Final = "type approve to send it; anything else declines it"
 CANCEL_NOTE: Final = "it is cancelled at once after it rests"

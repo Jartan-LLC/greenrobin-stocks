@@ -20,16 +20,19 @@ import pytest
 
 from greenrobin_stocks import BankAccount, BankTransfer, Client, FullLoginRequiredError
 from greenrobin_stocks._models.base import build
-from tests.conftest import HttpMock
+from tests.conftest import API, HttpMock
 from tests.integration.final_gate.deposit import (
     ACCOUNT_DIFFERS,
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
     DEPOSIT_AMOUNT,
+    LINKED_ACCOUNT_NOT_SHOWN,
+    LINKED_TO_GATE_ACCOUNT,
     LINKS_NOT_READ,
     NO_RECORD,
     NO_SINGLE_LINK,
     deposit_outcome,
+    linked_account_number,
     usable_link,
 )
 from tests.integration.final_gate.gate import APPROVAL_WORD, Gate, Refused
@@ -65,6 +68,8 @@ from tests.integration.live_login import SETUP_MESSAGE
 
 pytestmark = pytest.mark.unit
 
+LINKED = FINAL_GATE_ACCOUNTS[0]
+"""The account the scenario's bank link is linked to."""
 GATE = FINAL_GATE_ACCOUNTS[1]
 NAMED = FINAL_GATE_ACCOUNTS[2]
 """A listed account other than the default, for a run that names it."""
@@ -437,6 +442,17 @@ def test_a_full_login_needed_at_the_deposit_stops_with_the_setup_message(
         pytest.param([link(verified=None)], NO_SINGLE_LINK, id="verified-unknown"),
         pytest.param([link(url=None)], NO_SINGLE_LINK, id="no-url"),
         pytest.param(FinalGateRefusal(500, "planted"), LINKS_NOT_READ, id="listing-fails"),
+        pytest.param(
+            [link(account=f"{API}/accounts/{GATE.number}/")],
+            LINKED_TO_GATE_ACCOUNT,
+            id="linked-to-the-gate-account",
+        ),
+        pytest.param([link(account=None)], LINKED_ACCOUNT_NOT_SHOWN, id="no-linked-account"),
+        pytest.param(
+            [link(account=f"{API}/positions/{LINKED.number}/")],
+            LINKED_ACCOUNT_NOT_SHOWN,
+            id="linked-account-unreadable",
+        ),
     ],
 )
 def test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
@@ -455,6 +471,33 @@ def test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent( 
     assert deposits(http) == []
     assert ran.deposit_calls == 0
     assert ran.code == 0
+
+
+def test_a_gate_account_that_the_bank_link_is_linked_to_skips_the_deposit_with_nothing_sent(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, monkeypatch, account_number=LINKED.number)
+
+    assert ran.outcome(STEP_NAME) == f"skipped, {LINKED_TO_GATE_ACCOUNT}"
+    assert screen_blocks(ran.lines) == []
+    assert deposits(http) == []
+    assert ran.deposit_calls == 0
+    assert ran.code == 0
+
+
+def test_linked_account_number_reads_the_number_in_an_account_url() -> None:
+    def bank(account: object) -> BankAccount:
+        return build(BankAccount, link(account=account))
+
+    assert linked_account_number(bank(f"{API}/accounts/{LINKED.number}/")) == LINKED.number
+    assert linked_account_number(bank(f"{API}/accounts/{LINKED.number}")) == LINKED.number
+    assert linked_account_number(bank(None)) is None
+    assert linked_account_number(bank(f"{API}/accounts/")) is None
+    assert linked_account_number(bank(f"{API}/accounts/{LINKED.number}/positions/")) is None
+    assert linked_account_number(bank("http://[")) is None
 
 
 def test_one_usable_link_among_unusable_ones_is_the_one_used(

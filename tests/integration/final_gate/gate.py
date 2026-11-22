@@ -2,15 +2,15 @@
 
 Every request the tool's client sends goes through ``Gate.check`` before the network. A GET
 and the session's refresh-token request pass; a token request with any other grant, a
-password login's included, does not. Any other request passes only inside a window the tool
-opens for it: ``armed`` shows the step's one order request on the approval screen and sends
-it only on the typed approval word (with its identical resend after a 401, unless the step
-refuses that resend, as the deposit does), ``cancelling`` passes the cancel of one order this run
-placed, and ``refusing`` refuses every order request, for the no-crypto-account check (#90),
-where a crypto order with no crypto account must raise before anything is sent. Outside a
-window every other request is refused. A decline or a refusal raises the gate's own exception,
-which is neither a library nor an httpx2 error, so it leaves the order method unchanged with
-nothing sent.
+password login's included, is refused in every window, before an approval screen could show
+it. Any other request passes only inside a window the tool opens for it: ``armed`` shows the
+step's one order request on the approval screen and sends it only on the typed approval word
+(with its identical resend after a 401, unless the step refuses that resend, as the deposit
+does), ``cancelling`` passes the cancel of one order this run placed, and ``refusing``
+refuses every order request, for the no-crypto-account check (#90), where a crypto order with
+no crypto account must raise before anything is sent. Outside a window every other request is
+refused. A decline or a refusal raises the gate's own exception, which is neither a library nor
+an httpx2 error, so it leaves the order method unchanged with nothing sent.
 """
 
 import json
@@ -49,7 +49,13 @@ _Sent = tuple[str, str, bytes]
 
 
 @dataclass
-class _Armed:
+class Armed:
+    """An approval window: its screen, whether the resend passes, and the request approved.
+
+    ``approved`` stays ``None`` until the owner types the approval word, so a step
+    interrupted while it is ``None`` sent no order request.
+    """
+
     screen: Screen
     resend: bool
     approved: _Sent | None = None
@@ -63,6 +69,13 @@ class _Cancelling:
 @dataclass(frozen=True)
 class _Refusing:
     step: str
+
+
+_TOKEN: Final = httpx2.URL(TOKEN_URL)
+
+
+def _is_token_request(request: httpx2.Request) -> bool:
+    return (request.url.host, request.url.path) == (_TOKEN.host, _TOKEN.path)
 
 
 def _is_refresh(request: httpx2.Request) -> bool:
@@ -88,7 +101,7 @@ class Gate:
         """Read the owner's answers from ``stdin`` and show approval screens on ``stdout``."""
         self._stdin = stdin
         self._stdout = stdout
-        self._window: _Armed | _Cancelling | _Refusing | None = None
+        self._window: Armed | _Cancelling | _Refusing | None = None
 
     @property
     def stdin(self) -> TextIO:
@@ -108,20 +121,23 @@ class Gate:
 
         Raises:
             Declined: The approval screen was answered with anything but the approval word.
-            Refused: The request isn't one the current window lets out.
+            Refused: The request isn't one the current window lets out, or is a token request
+                other than the session's refresh, whatever the window.
         """
         request.read()
         if request.method == "GET" or _is_refresh(request):
             return
+        if _is_token_request(request):
+            raise Refused
         window = self._window
-        if isinstance(window, _Armed):
+        if isinstance(window, Armed):
             self._check_armed(window, request)
             return
         if isinstance(window, _Cancelling) and window.order_id in request.url.path.split("/"):
             return
         raise Refused
 
-    def _check_armed(self, window: _Armed, request: httpx2.Request) -> None:
+    def _check_armed(self, window: Armed, request: httpx2.Request) -> None:
         if window.approved is not None:
             if not window.resend or _sent(request) != window.approved:
                 raise Refused
@@ -144,7 +160,7 @@ class Gate:
         return self._stdin.readline().strip() == APPROVAL_WORD
 
     @contextmanager
-    def armed(self, screen: Screen, *, resend: bool = True) -> Generator[None, None, None]:
+    def armed(self, screen: Screen, *, resend: bool = True) -> Generator[Armed, None, None]:
         """Let out one order request on the owner's approval, and its identical resend.
 
         Args:
@@ -154,10 +170,11 @@ class Gate:
                 approved one.
 
         Yields:
-            Nothing; the window closes on exit.
+            The window, which shows whether its request was approved; it closes on exit.
         """
-        with self._open(_Armed(screen, resend)):
-            yield
+        window = Armed(screen, resend)
+        with self._open(window):
+            yield window
 
     @contextmanager
     def cancelling(self, order_id: str) -> Generator[None, None, None]:
@@ -196,7 +213,7 @@ class Gate:
             yield
 
     @contextmanager
-    def _open(self, window: _Armed | _Cancelling | _Refusing) -> Generator[None, None, None]:
+    def _open(self, window: Armed | _Cancelling | _Refusing) -> Generator[None, None, None]:
         if self._window is not None:
             msg = "a gate window is already open"
             raise RuntimeError(msg)
