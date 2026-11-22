@@ -403,23 +403,12 @@ def test_a_version_in_the_same_or_a_lower_major_is_judged(declared: str) -> None
     assert not verdict.passed
 
 
-@pytest.mark.parametrize("has_release", [True, False])
-def test_an_invalid_declared_version_fails_naming_it_whatever_the_surfaces(
-    has_release: bool,
-) -> None:
+def test_an_invalid_declared_version_fails_naming_it_whatever_the_surfaces() -> None:
     current = surface(version="next", methods=several_breaks())
-    released = release(surface(methods=several_breaks())) if has_release else None
 
-    verdict = judge(released, current)
+    verdict = judge(release(surface(methods=several_breaks())), current)
 
     assert not verdict.passed
     assert verdict.lines == (
         "signature check failed: __version__ 'next' is neither a PEP 440 nor a SemVer version",
     )
-
-
-def test_no_release_passes_saying_there_is_nothing_to_compare_against() -> None:
-    verdict = judge(None, surface(version="4.1.0", methods=several_breaks()))
-
-    assert verdict.passed
-    assert verdict.lines == ("signature check: no release to compare against (no final v* tag)",)

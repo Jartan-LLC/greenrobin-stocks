@@ -46,26 +46,21 @@ def invalid_version(declared: str) -> str:
     return f"{FAILED}__version__ {declared!r} is neither a PEP 440 nor a SemVer version"
 
 
-def judge(release: Release | None, current: Surface) -> Verdict:
-    """The verdict on the current surface against the last release, or with none.
+def judge(release: Release, current: Surface) -> Verdict:
+    """The verdict on the current surface against the last release.
 
     Args:
-        release: The last release, or None when there is none to compare against.
+        release: The last release.
         current: The surface being checked; its ``version`` is the declared ``__version__``.
 
     Returns:
-        A failure for an invalid declared version; a pass with no release; a pass for a new
-        major; a pass when nothing breaks; else a failure naming every breaking change, each
-        with the tag, the declared version and both fixes.
+        A failure for an invalid declared version; a pass for a new major; a pass when
+        nothing breaks; else a failure naming every breaking change, each with the tag, the
+        declared version and both fixes.
     """
     declared = read_version(current.version)
     if declared is None:
         return Verdict(passed=False, lines=(invalid_version(current.version),))
-    if release is None:
-        return Verdict(
-            passed=True,
-            lines=("signature check: no release to compare against (no final v* tag)",),
-        )
     if declared.major > release.version.major:
         return Verdict(
             passed=True,

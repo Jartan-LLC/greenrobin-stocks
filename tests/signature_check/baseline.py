@@ -48,7 +48,7 @@ class BaselineError(Exception):
 
 @dataclass(frozen=True)
 class NoBaseline:
-    """Outside CI, the release baseline couldn't be looked for, and why."""
+    """No release to compare against, and why: no final tag, or tags that can't be listed."""
 
     reason: str
 
@@ -115,7 +115,7 @@ def read_current(launch: Launcher = launch_child) -> Surface:
 
 def find_and_read_release(
     git: GitRunner, launch: Launcher = launch_child, *, ci: bool
-) -> Release | NoBaseline | None:
+) -> Release | NoBaseline:
     """The last final release reachable from ``HEAD``, read from its tagged source.
 
     Args:
@@ -124,9 +124,9 @@ def find_and_read_release(
         ci: Whether a baseline that can't be looked for fails rather than passes.
 
     Returns:
-        The release; None when the full history holds no final ``v*`` tag; outside CI,
-        why the tags couldn't be listed (no git, no checkout, a shallow clone, a failed
-        listing).
+        The release; why there is none to compare against: the full history holds no final
+        ``v*`` tag, or, outside CI, the tags couldn't be listed (no git, no checkout, a
+        shallow clone, a failed listing).
 
     Raises:
         BaselineError: In CI, the tags couldn't be listed.
@@ -141,7 +141,7 @@ def find_and_read_release(
         return NoBaseline(f"{reason}; {FULL_CLONE}")
     found = last_release(tags)
     if found is None:
-        return None
+        return NoBaseline("no final v* tag is reachable from HEAD")
     tag, version = found
     try:
         surface = _read_tag(git, launch, tag)
