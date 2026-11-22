@@ -1,4 +1,4 @@
-"""Stage 1 of a tax-lot sell, and the lot fields its body adds.
+"""Stage 1 of a tax-lot sell, as placement numbers its stages, and the lot fields its body adds.
 
 Every function here is pure. :func:`tax_lot_sale` checks the caller's arguments in
 placement's order, with the lot list in the number step, and raises the built-in

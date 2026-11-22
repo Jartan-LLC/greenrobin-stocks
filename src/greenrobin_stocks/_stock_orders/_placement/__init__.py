@@ -1,5 +1,10 @@
 """Stock order placement.
 
+A placement runs in six stages, which the module docstrings name by number: 1, the caller's
+arguments checked into an ``OrderSpec`` (``checks``); 2 to 4, the account, instrument and quote
+reads, with the tick check after the instrument read; 5, the request body (``bodies``); 6, the one
+POST. ``pipeline`` runs stages 2 to 6.
+
 It imports the stock-order vocabulary from ``greenrobin_stocks._stock_orders._history``, never
 from ``greenrobin_stocks._stock_orders``, which imports this package. The tax-lot sell imports
 the placement stages from here: the stage-1 vocabulary, checks and builders of ``checks``,
