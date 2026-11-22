@@ -95,14 +95,12 @@ def _validated_timeout(timeout: object) -> float:
 
 
 def _validated_max_retries(max_retries: object) -> int:
+    rule = "max_retries must be a whole number of retries, 0 or more"
     if isinstance(max_retries, bool) or not isinstance(max_retries, int):
-        msg = (
-            "max_retries must be a whole number of retries, 0 or more,"
-            f" not {type(max_retries).__name__}"
-        )
+        msg = f"{rule}, not {type(max_retries).__name__}"
         raise TypeError(msg)
     if max_retries < 0:
-        msg = f"max_retries must be a whole number of retries, 0 or more, not {max_retries!r}"
+        msg = f"{rule}, not {max_retries!r}"
         raise ValueError(msg)
     return max_retries
 
