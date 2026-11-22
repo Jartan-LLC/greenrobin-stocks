@@ -52,8 +52,8 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
 
     Robinhood may have placed the order. Before placing it again, look for
     ``client_order_id`` among the orders ``get_all_crypto_api_orders()`` returns. Each
-    exception raised so is also the kind the request path or the model base gives the
-    failure, so ``except RequestTimeoutError`` catches a timeout as on any request. Only those
+    exception raised so is also the kind the library raises for that failure, so
+    ``except RequestTimeoutError`` catches a timeout as on any request. Only those
     kinds are raised, and they set ``client_order_id``: this class is for ``except``, and one
     built directly has no ``client_order_id``.
 

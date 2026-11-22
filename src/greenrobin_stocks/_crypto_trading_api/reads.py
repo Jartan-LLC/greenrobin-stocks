@@ -6,9 +6,13 @@ endpoints or the session's request path. A paginated read follows every ``next``
 returns every page's results, or raises; a ``next`` link that repeats a page isn't caught
 (``signed_pages``). Several symbols go in the path's query, the
 ``symbol`` key repeated once per symbol, and come back matched by their ``symbol`` field,
-in the order asked, an unknown one marked ``UnknownSymbol`` in its place. An answer of
-another shape than the read asked for raises ``UnexpectedResponseError`` with no status; a
-field missing from an answer of the right shape raises ``IncompleteResponseError``.
+in the order asked, an unknown one marked ``UnknownSymbol`` in its place. A list read raises
+``UnexpectedResponseError`` for a page or answer with no ``results`` list, a ``next`` link off
+the official host, or results it can't match to what it asked for. Every other answer or
+result is built into its model, which raises ``UnreadableFieldError`` for one that isn't an
+object or holds a value it can't read, and reads a missing field as ``None``. Only the
+estimated price checks its fields, raising ``IncompleteResponseError`` for an estimate with no
+``symbol``, ``side`` or ``quantity``.
 
 ``trading_pairs_for_symbols``, the read the orders build on, is in no ``__all__``.
 """
@@ -231,8 +235,7 @@ class SyncMethods(SyncCore):
     def get_crypto_api_account(self) -> CryptoApiAccount:
         """Read the crypto trading account your API keys belong to, through the official API.
 
-        The request is signed with the keys the client holds; no app login is needed. A
-        user without a crypto account gets Robinhood's refusal, raised.
+        The request is signed with the keys the client holds; no app login is needed.
 
         Returns:
             The account, with its buying power as a ``Decimal``: exact when Robinhood sends
@@ -243,7 +246,8 @@ class SyncMethods(SyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request with another status.
-            UnreadableFieldError: The answer holds a value the model can't read.
+            UnreadableFieldError: The answer isn't an object, or holds a value the model
+                can't read.
             UnexpectedResponseError: The answer isn't JSON.
             RequestTimeoutError: No answer came in time.
             ConnectionFailedError: The request couldn't reach Robinhood.
@@ -406,7 +410,8 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request with another status.
-            UnreadableFieldError: The answer holds a value the model can't read.
+            UnreadableFieldError: The answer isn't an object, or holds a value the model
+                can't read.
             UnexpectedResponseError: The answer isn't JSON.
             RequestTimeoutError: No answer came in time.
             ConnectionFailedError: The request couldn't reach Robinhood.

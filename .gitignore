@@ -74,6 +74,7 @@ pi.env
 *.session.json
 # Saved Crypto Trading API keys: the API key and its Ed25519 private key
 *.crypto-api-keys.json
-# The temporary file each is written to before it replaces the file, which a crash can leave
+# The temporary file a session or key file is written to before it replaces the real one; a
+# crash can leave it behind
 .*.session.json.*.tmp
 .*.crypto-api-keys.json.*.tmp

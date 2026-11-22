@@ -543,9 +543,10 @@ rh.load_crypto_api_keys()
 beside the session file, so by default `robinhood.crypto-api-keys.json` in `~/.tokens`; pass
 `path=` to save or load another file. The file holds the private key, which lets anyone who reads it
 trade crypto on your account. Never share it, never copy it into a repository, and never commit
-it: add `*.crypto-api-keys.json` to your `.gitignore`. It is written as the session file is:
-on POSIX, mode `0600` after every write; on Windows, the file modes don't apply (see
-[The session file](#the-session-file)). Loading doesn't check its mode, so make a copied or
+it: add `*.crypto-api-keys.json` to your `.gitignore`, and `.*.crypto-api-keys.json.*.tmp`,
+the temporary file a save writes first, which a crash can leave holding the key. It is written
+as the session file is: on POSIX, mode `0600` after every write; on Windows, the file modes
+don't apply (see [The session file](#the-session-file)). Loading doesn't check its mode, so make a copied or
 restored file private yourself.
 
 A client holds its keys alone; no other client sees them. A `crypto_api` call on a client with no

@@ -10,10 +10,10 @@ every failure after it carries that id (``order_errors``).
 The order list reads every page, with the filters given, or raises (a ``next`` link that
 repeats a page isn't caught, as ``signed_pages`` says); the open orders are the
 unfiltered list's orders in every state not in ``ENDED_STATES``. A cancel is one POST, whose
-v1 answer is a ``text/plain`` sentence, not JSON, so only the cancel takes a 2xx
-``text/plain`` answer that isn't JSON as success. A 2xx answer of another type that isn't
-JSON, one that can't be read as an order, or an object with no order id raises, since
-Robinhood may have accepted the cancel. Cancel-all checks every open order's
+v1 answer, as Robinhood's docs describe it, is a ``text/plain`` sentence, not JSON, so only the
+cancel takes a 2xx ``text/plain`` answer that isn't JSON as success. A 2xx answer of another
+type that isn't JSON, one that can't be read as an order, or an object with no order id
+raises, since Robinhood may have accepted the cancel. Cancel-all checks every open order's
 id before sending any cancel, reads each cancel's answer as the one-order cancel does, and
 tries every open order whatever the others' outcome.
 """
@@ -427,9 +427,10 @@ def _send_cancel(state: ClientState, order_id: str) -> Routine[CryptoApiOrder | 
             order ``id``, though the cancel may have been accepted; ``status`` and ``body``
             hold the answer, or ``None`` when it can't be decoded.
     """
-    # v1 answers a cancel with a text/plain sentence, so only here a 2xx text/plain answer
-    # that isn't JSON is success, as an empty answer is. Any other body, such as a
-    # gateway's HTML page, may have come after the cancel was accepted.
+    # Robinhood's docs show v1 answering a cancel with a text/plain sentence (no live answer
+    # confirms it yet), so only here a 2xx text/plain answer that isn't JSON is success, as
+    # an empty answer is. Any other body, such as a gateway's HTML page, may have come after
+    # the cancel was accepted.
     try:
         answer = yield from signed_exchange(
             state, "POST", _cancel_path(order_id), plain_text_ok=True
@@ -931,7 +932,7 @@ class SyncMethods(SyncCore):
 
         Every order in the account's history is read with the full model, so one order
         holding a value the model can't read raises ``UnreadableFieldError`` before any
-        cancel. Then list the open orders with
+        cancel. To cancel the open orders then, list them with
         ``get_all_crypto_api_orders(state="open")``, whose filter isn't yet confirmed
         against Robinhood, and cancel each with ``cancel_crypto_api_order``.
 
@@ -1355,7 +1356,7 @@ class AsyncMethods(AsyncCore):
 
         Every order in the account's history is read with the full model, so one order
         holding a value the model can't read raises ``UnreadableFieldError`` before any
-        cancel. Then list the open orders with
+        cancel. To cancel the open orders then, list them with
         ``get_all_crypto_api_orders(state="open")``, whose filter isn't yet confirmed
         against Robinhood, and cancel each with ``cancel_crypto_api_order``.
 

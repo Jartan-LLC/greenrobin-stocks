@@ -166,7 +166,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   again after either.
 - Official Crypto Trading API keys on both clients (#86): `set_crypto_api_keys`, and
   `save_crypto_api_keys`/`load_crypto_api_keys` with a private key file (0600) beside the
-  session file; `CryptoApiKeysMissingError` when none are held.
+  session file; `CryptoApiKeysMissingError` when none are held. This and the official-API items
+  below are built from Robinhood's published request and answer shapes and not yet confirmed
+  against Robinhood.
 - Official Crypto Trading API requests are signed with those keys and need no app login
   (#86); `CryptoApiKeysRefusedError` when Robinhood refuses the keys or the signature.
 - Official Crypto Trading API reads of the crypto account, trading pairs and holdings on
