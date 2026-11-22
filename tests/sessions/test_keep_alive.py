@@ -37,6 +37,8 @@ from tests.sessions import renewal_support, support
 from tests.sessions.renewal_support import (
     NEW_ACCESS_TOKEN,
     NEW_REFRESH_TOKEN,
+    NOT_CONNECTED,
+    NOT_CONNECTED_IDS,
     OTHER_ACCESS_TOKEN,
     OTHER_REFRESH_TOKEN,
     SAMPLE_URL,
@@ -600,10 +602,10 @@ def test_of_two_clients_only_the_one_with_the_shorter_age_refreshes(
         {"status": 400, "json": {"error": "invalid_grant"}},
         {"status": 401, "json": {"detail": "synthetic: refused"}},
         {"body": httpx2.ReadTimeout("synthetic")},
-        {"body": httpx2.ConnectError("synthetic")},
+        {"body": httpx2.RemoteProtocolError("synthetic: disconnected without an answer")},
         {"json": {"refresh_token": NEW_REFRESH_TOKEN, "token_type": "Bearer"}},
     ],
-    ids=["400", "401", "timeout", "transport", "pairless"],
+    ids=["400", "401", "timeout", "broken-connection", "pairless"],
 )
 def test_a_keep_alive_renewal_that_fails_raises_full_login_and_sends_nothing_more(
     harness_run: HarnessRun,
@@ -647,6 +649,38 @@ def test_a_keep_alive_renewal_answered_retry_later_leaves_the_session_and_its_fi
     assert requests_sent(http) == [TOKEN_POST]
     assert current(harness_run) == before
     assert session_file.read_bytes() == file_bytes
+
+
+# A keep-alive refresh whose connection is never made raises; the session and file kept
+
+
+@pytest.mark.parametrize(("error", "raised"), NOT_CONNECTED, ids=NOT_CONNECTED_IDS)
+def test_a_keep_alive_refresh_that_never_connected_raises_and_keeps_the_session(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    error: Exception,
+    raised: type[Exception],
+) -> None:
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
+    before, file_bytes = current(harness_run), session_file.read_bytes()
+    harness_run.clock.sleep(AGE + 1)
+    http.post(TOKEN_URL, body=error)
+    answer_sample(http)
+
+    with pytest.raises(raised):
+        logged_out_client.fetch_sample()
+
+    assert requests_sent(http) == [TOKEN_POST]
+    assert current(harness_run) == before
+    assert session_file.read_bytes() == file_bytes
+
+    # The next call renews the same pair as usual.
+    http.post(TOKEN_URL, json=refresh_answer())
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+    assert requests_sent(http) == [TOKEN_POST, TOKEN_POST, SAMPLE_GET]
+    assert sent(http.calls[1])[2]["refresh_token"] == PLANTED_REFRESH_TOKEN
 
 
 # refresh_token() on a session older than the age sends one request

@@ -141,9 +141,9 @@ ANSWERED_FAILURES = [
     [
         *ANSWERED_FAILURES,
         {"body": httpx2.ReadTimeout("synthetic")},
-        {"body": httpx2.ConnectError("synthetic")},
+        {"body": httpx2.RemoteProtocolError("synthetic: disconnected without an answer")},
     ],
-    ids=["400", "401", "timeout", "transport"],
+    ids=["400", "401", "timeout", "broken-connection"],
 )
 def test_a_refresh_refused_or_lost_raises_full_login_required_and_sends_nothing_more(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     harness_run: HarnessRun,

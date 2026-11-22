@@ -1,4 +1,4 @@
-"""The guarded client, the bound client pair and refresh answers for the renewal tests.
+"""The guarded client, the bound client pair, refresh answers and failures for the renewal tests.
 
 Renewal acts only on a client a ``_sessions`` login installed the session hook on, and no
 area method is ported yet, so ``GuardedClient`` and ``AsyncGuardedClient`` add one guarded,
@@ -17,7 +17,13 @@ from typing import Any
 
 import httpx2
 
-from greenrobin_stocks import AsyncClient, Client
+from greenrobin_stocks import (
+    AsyncClient,
+    Client,
+    ConnectionFailedError,
+    RequestFailedError,
+    RequestTimeoutError,
+)
 from greenrobin_stocks._core import requires_login, set_clock
 from greenrobin_stocks._request import JSONValue, request
 from greenrobin_stocks._sessions import wire
@@ -45,6 +51,15 @@ PLANTED = (
     NEW_ACCESS_TOKEN,
     NEW_REFRESH_TOKEN,
 )
+
+# Refresh failures before its connection is made, so nothing reaches Robinhood, each with the
+# request path's exception it raises; ``NOT_CONNECTED_IDS`` names them for parametrize.
+NOT_CONNECTED: tuple[tuple[httpx2.TransportError, type[RequestFailedError]], ...] = (
+    (httpx2.ConnectError("synthetic: connection refused"), ConnectionFailedError),
+    (httpx2.ConnectTimeout("synthetic"), RequestTimeoutError),
+    (httpx2.PoolTimeout("synthetic"), RequestTimeoutError),
+)
+NOT_CONNECTED_IDS = ("refused", "connect-timeout", "pool-timeout")
 
 # The lifetime and scope Robinhood's refresh answers carry here.
 ANSWER_EXPIRES_IN = 734000

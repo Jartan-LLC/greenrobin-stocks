@@ -45,6 +45,8 @@ NAMES = (
     "login_with_tokens",
     "FullLoginRequiredError",
     "RetryLaterError",
+    "ConnectionFailedError",
+    "RequestTimeoutError",
 )
 # Code spans that are values, not names.
 VALUES = {"None", "86400"}

@@ -15,6 +15,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
 )
 from greenrobin_stocks._request import request
+from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock
 from tests.request.support import (
@@ -74,6 +75,40 @@ def test_a_transport_error_raises_connection_failed_naming_the_request_and_the_e
     exc = failing(client, ConnectionFailedError)
 
     assert str(exc) == f"Connection failed: GET {URL}: {type(error).__name__}"
+
+
+# Only a failure before the connection is made is marked unsent: nothing reached Robinhood
+
+
+BEFORE_CONNECTION = (
+    httpx2.ConnectError("[Errno 111] Connection refused"),
+    httpx2.ConnectError("[Errno -2] Name or service not known"),
+    httpx2.ConnectTimeout("synthetic timeout"),
+    httpx2.PoolTimeout("synthetic timeout"),
+)
+AFTER_CONNECTION = (
+    httpx2.WriteError("synthetic write error"),
+    httpx2.WriteTimeout("synthetic timeout"),
+    httpx2.ReadError("synthetic read error"),
+    httpx2.ReadTimeout("synthetic timeout"),
+    httpx2.RemoteProtocolError("Server disconnected without sending a response."),
+)
+
+
+@pytest.mark.parametrize(
+    ("error", "before"),
+    [(error, True) for error in BEFORE_CONNECTION] + [(error, False) for error in AFTER_CONNECTION],
+    ids=lambda value: f"{type(value).__name__}-{value}" if isinstance(value, Exception) else "",
+)
+def test_only_a_failure_before_the_connection_is_marked_unsent(
+    client: Client, http: HttpMock, error: httpx2.TransportError, before: bool
+):
+    http.post(URL, body=error)
+
+    with pytest.raises(RequestFailedError) as raised:
+        client._run(request(client._state, "POST", URL))
+
+    assert unsent(raised.value) is before
 
 
 # An answer httpx2 can't decode raises "unexpected answer" with no status or body

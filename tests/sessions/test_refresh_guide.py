@@ -37,6 +37,8 @@ NAMES = (
     "AsyncClient",
     "FullLoginRequiredError",
     "RetryLaterError",
+    "ConnectionFailedError",
+    "RequestTimeoutError",
 )
 # Code spans that are values or Python keywords, not names.
 VALUES = {"None", "async with"}

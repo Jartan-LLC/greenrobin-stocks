@@ -36,6 +36,8 @@ from tests.sessions.renewal_support import (
     ANSWER_SCOPE,
     NEW_ACCESS_TOKEN,
     NEW_REFRESH_TOKEN,
+    NOT_CONNECTED,
+    NOT_CONNECTED_IDS,
     OTHER_ACCESS_TOKEN,
     OTHER_REFRESH_TOKEN,
     SAMPLE_URL,
@@ -291,12 +293,12 @@ REFRESH_FAILURES = pytest.mark.parametrize(
         {"status": 400, "json": {"error": "invalid_grant"}},
         {"status": 401, "json": {"detail": "synthetic: refused"}},
         {"body": httpx2.ReadTimeout("synthetic")},
-        {"body": httpx2.ConnectError("synthetic")},
+        {"body": httpx2.RemoteProtocolError("synthetic: disconnected without an answer")},
         {"json": {"refresh_token": NEW_REFRESH_TOKEN, "token_type": "Bearer"}},
         {"json": {"access_token": NEW_ACCESS_TOKEN, "token_type": "Bearer"}},
         {"json": [NEW_ACCESS_TOKEN, NEW_REFRESH_TOKEN]},
     ],
-    ids=["400", "401", "timeout", "transport", "no-access", "no-refresh", "not-an-object"],
+    ids=["400", "401", "timeout", "broken-connection", "no-access", "no-refresh", "not-an-object"],
 )
 
 
@@ -388,6 +390,40 @@ def test_a_refresh_answered_retry_later_raises_it_with_the_file_unchanged(
     state = harness_run.client._state
     assert "Authorization" not in state.headers()
     assert state.get(SessionState).current is None
+
+
+# A refresh whose connection is never made raises; no full login, the file unchanged
+
+
+@pytest.mark.parametrize(("error", "raised"), NOT_CONNECTED, ids=NOT_CONNECTED_IDS)
+def test_a_refresh_that_never_connected_raises_with_no_full_login_and_the_file_unchanged(
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    error: Exception,
+    raised: type[Exception],
+) -> None:
+    # GIVEN a refused check, then a refresh whose connection is never made
+    write_full_login_file(session_file)
+    content = session_file.read_bytes()
+    support.refuse_check(http)
+    http.post(TOKEN_URL, body=error)
+
+    # WHEN a job logs in with no credentials, THEN it raises with no prompt (``_no_prompt``)
+    with pytest.raises(raised):
+        logged_out_client.login()
+
+    assert requests_sent(http) == [CHECK, TOKEN_POST]
+    assert session_file.read_bytes() == content
+    assert logged_out_client.get_login_state() == LOGGED_OUT
+
+    # AND a later login refreshes the same stored pair
+    support.refuse_check(http)
+    http.post(TOKEN_URL, json=refresh_answer())
+    logged_out_client.login()
+    assert sent(http.calls[-1])[2] == expected_refresh_body()
+    assert logged_out_client.get_login_state().kind is LoginKind.STORED_SESSION
+    assert saved(session_file).access_token == NEW_ACCESS_TOKEN
 
 
 # The file already holds another pair, so login adopts it with no refresh

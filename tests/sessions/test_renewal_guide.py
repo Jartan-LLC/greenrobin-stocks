@@ -40,6 +40,8 @@ NAMES = (
     "store_session",
     "FullLoginRequiredError",
     "RetryLaterError",
+    "ConnectionFailedError",
+    "RequestTimeoutError",
     "RequestRefusedError",
     "LoginKind.STORED_SESSION",
     "AsyncClient",

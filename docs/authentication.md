@@ -120,8 +120,9 @@ session (`LoginKind.STORED_SESSION`), with no approval and nothing asked on the 
 an unattended job logs in without anyone approving it, once a person has logged in once.
 
 When Robinhood answers that request 401, or the file holds no access token, the login first
-refreshes the stored session, and goes on to a full login only when the refresh fails, as
-[Refreshing a stored session at login](#refreshing-a-stored-session-at-login) describes. A file
+refreshes the stored session, and goes on to a full login only when the refresh fails once
+sent, as [Refreshing a stored session at login](#refreshing-a-stored-session-at-login)
+describes. A file
 that isn't a usable session (not JSON, no token type, or neither token) is logged at INFO
 without its content, and the login goes on to a full login. When the request fails in another
 way, such as a timeout, the login raises that exception and keeps the file, so a passing
@@ -237,8 +238,8 @@ session first: it sends Robinhood the file's refresh token and device token, wit
 is logged in from the stored session (`LoginKind.STORED_SESSION`), with no password, no approval
 and nothing asked on the terminal, and the new pair is written to the session file. A stored
 session that holds only a refresh token, as a `login_with_tokens` call may store, is refreshed
-the same way. Only when the refresh fails does the login go on to a full login with your
-username and password, reusing the file's device token. A session with no device token is
+the same way. Only when the refresh fails once sent does the login go on to a full login with
+your username and password, reusing the file's device token. A session with no device token is
 never refreshed, since the refresh needs the device token its pair was issued to.
 
 A refresh rotates the pair: Robinhood gives a new access token and a new refresh token, and
@@ -249,14 +250,21 @@ one pair at most once.
 renewed and only a full login will do: call `login()`, which may need your approval in the
 Robinhood app. It is raised when Robinhood refuses the refresh, when its answer holds no new
 pair, when the session has no refresh token or no device token, and when the refresh's answer
-is lost (the request times out or the connection fails). A lost refresh isn't sent again:
-Robinhood may already have rotated the pair, so the old refresh token may no longer work, and
-the new pair never arrived. The client can't know the pair Robinhood now holds, and only a
+is lost once it was sent (the answer times out or the connection breaks). A lost refresh isn't
+sent again: Robinhood may already have rotated the pair, so the old refresh token may no longer
+work, and the new pair never arrived. The client can't know the pair Robinhood now holds, and only a
 full login can start a new session. An unattended job that gets
 `FullLoginRequiredError` should alert a person, who runs `login()` and approves it in the app.
 
-Within `login`, this exception never reaches you: the login catches it and goes on to the full
-login. When Robinhood answers the refresh 429 or 503, `login` raises `RetryLaterError` instead,
+**When the refresh can't connect.** A refresh whose connection to Robinhood is never made (the
+connection is refused, the host name doesn't resolve, or connecting times out) sent nothing, so
+Robinhood can't have rotated the pair. The call raises `ConnectionFailedError`, or
+`RequestTimeoutError` when connecting timed out, and the session and its file stay as they
+were, so a later call can send the refresh.
+
+Within `login`, `FullLoginRequiredError` never reaches you: the login catches it and goes on to
+the full login. When Robinhood answers the refresh 429 or 503, or the refresh can't connect,
+`login` raises `RetryLaterError`, `ConnectionFailedError` or `RequestTimeoutError` instead,
 goes on to no full login, and leaves the session file as it was, so a later `login` can
 refresh it.
 
@@ -284,7 +292,8 @@ needs the session raises `FullLoginRequiredError` again without sending anything
 `login()` succeeds or another client sharing the session file saves a new pair there, which
 the next call picks up. When Robinhood answers the refresh 429 or 503, the call raises
 `RetryLaterError`: Robinhood didn't act on the refresh, the session and its file are unchanged,
-and the next call renews as usual.
+and the next call renews as usual. A refresh that can't connect raises `ConnectionFailedError`
+or `RequestTimeoutError` the same way.
 
 On an `AsyncClient`, a renewal never blocks the event loop: other tasks run while it waits for
 Robinhood or for another client to finish its own renewal.
@@ -350,6 +359,8 @@ What it raises, and what to do:
   [Refreshing a stored session at login](#refreshing-a-stored-session-at-login). The job should
   alert a person, who runs `login()`.
 - `RetryLaterError`: Robinhood didn't act on the refresh, so run the job again later.
+- `ConnectionFailedError` or `RequestTimeoutError`: when the refresh couldn't connect, nothing
+  was sent, so run the job again later. `login()` raises them too, for its own requests.
 
 Scheduling the job is yours: a cron entry, a systemd timer or the Windows Task Scheduler. Run
 it more often than the session lasts.
@@ -399,5 +410,6 @@ or no device token can't be renewed, so the keep-alive leaves it alone.
 
 A keep-alive renewal raises what any renewal before a request raises, as
 [Renewal during use](#renewal-during-use) says, and the call's own request isn't sent:
-`FullLoginRequiredError` or `RetryLaterError`. With the default, the first call of a run on a
-session older than 24 hours is where either can be raised.
+`FullLoginRequiredError`, `RetryLaterError`, or `ConnectionFailedError` or `RequestTimeoutError`
+when the refresh can't connect. With the default, the first call of a run on a session older
+than 24 hours is where any of them can be raised.

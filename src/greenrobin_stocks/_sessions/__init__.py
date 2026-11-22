@@ -104,9 +104,9 @@ class SyncMethods(SyncCore):
         the token, the client is logged in from the stored session, with no approval and
         no prompt. When it answers 401, or the file holds no access token, the stored
         session is refreshed first, and a full login with the file's device token follows
-        only when the refresh fails. A full login posts the credentials. When Robinhood
-        asks to verify the login, approve it in the Robinhood app; when no approval comes
-        within 120 seconds, or with ``force_sms``, the login asks on the terminal for the
+        only when the refresh fails once sent. A full login posts the credentials. When
+        Robinhood asks to verify the login, approve it in the Robinhood app; when no approval
+        comes within 120 seconds, or with ``force_sms``, the login asks on the terminal for the
         code Robinhood sends by SMS. Once the login succeeds, the client is logged in, and
         with ``store_session`` on its session is written to the session file, readable by
         its owner only. When the login raises, the client stays logged out and no session
@@ -125,7 +125,8 @@ class SyncMethods(SyncCore):
             VerificationTimeoutError: The verification was not completed in time; its
                 ``step`` names the step that ran out.
             RequestFailedError: Another request of the login failed, the stored session's
-                check included; the session file is then kept.
+                check included, or the stored session's refresh failed before its connection
+                was made, which goes on to no full login; the session file is then kept.
             OSError: The session file, its lock file or their directory can't be read,
                 created, locked or deleted. It is raised before Robinhood issues or rotates
                 any token, so the session file is as it was.
@@ -210,10 +211,17 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client is not logged in.
             FullLoginRequiredError: The session can't be renewed: Robinhood refused the
-                refresh, its answer was lost or held no new pair, the session has no refresh
-                or device token, or its pair was already marked dead. Call ``login()``.
+                refresh, its answer was lost once sent or held no new pair, the session has
+                no refresh or device token, or its pair was already marked dead. Call
+                ``login()``.
             RetryLaterError: Robinhood answered the refresh 429 or 503; the session is
                 unchanged, so call again later.
+            ConnectionFailedError: The refresh's connection was never made (refused, or a
+                host name that doesn't resolve), so nothing was sent; the session is
+                unchanged, so call again later.
+            RequestTimeoutError: Connecting for the refresh timed out, so nothing was sent;
+                the session is unchanged, so call again later. A timeout after the refresh
+                was sent raises ``FullLoginRequiredError``.
             OSError: With ``store_session`` on, the session file, its lock file or their
                 directory can't be read, created or locked. It is raised before the refresh
                 is sent, so the session is unchanged. A new pair that can't be saved doesn't
@@ -240,9 +248,9 @@ class AsyncMethods(AsyncCore):
         the token, the client is logged in from the stored session, with no approval and
         no prompt. When it answers 401, or the file holds no access token, the stored
         session is refreshed first, and a full login with the file's device token follows
-        only when the refresh fails. A full login posts the credentials. When Robinhood
-        asks to verify the login, approve it in the Robinhood app; when no approval comes
-        within 120 seconds, or with ``force_sms``, the login asks on the terminal for the
+        only when the refresh fails once sent. A full login posts the credentials. When
+        Robinhood asks to verify the login, approve it in the Robinhood app; when no approval
+        comes within 120 seconds, or with ``force_sms``, the login asks on the terminal for the
         code Robinhood sends by SMS. Once the login succeeds, the client is logged in, and
         with ``store_session`` on its session is written to the session file, readable by
         its owner only. When the login raises, the client stays logged out and no session
@@ -261,7 +269,8 @@ class AsyncMethods(AsyncCore):
             VerificationTimeoutError: The verification was not completed in time; its
                 ``step`` names the step that ran out.
             RequestFailedError: Another request of the login failed, the stored session's
-                check included; the session file is then kept.
+                check included, or the stored session's refresh failed before its connection
+                was made, which goes on to no full login; the session file is then kept.
             OSError: The session file, its lock file or their directory can't be read,
                 created, locked or deleted. It is raised before Robinhood issues or rotates
                 any token, so the session file is as it was.
@@ -346,10 +355,17 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client is not logged in.
             FullLoginRequiredError: The session can't be renewed: Robinhood refused the
-                refresh, its answer was lost or held no new pair, the session has no refresh
-                or device token, or its pair was already marked dead. Call ``login()``.
+                refresh, its answer was lost once sent or held no new pair, the session has
+                no refresh or device token, or its pair was already marked dead. Call
+                ``login()``.
             RetryLaterError: Robinhood answered the refresh 429 or 503; the session is
                 unchanged, so call again later.
+            ConnectionFailedError: The refresh's connection was never made (refused, or a
+                host name that doesn't resolve), so nothing was sent; the session is
+                unchanged, so call again later.
+            RequestTimeoutError: Connecting for the refresh timed out, so nothing was sent;
+                the session is unchanged, so call again later. A timeout after the refresh
+                was sent raises ``FullLoginRequiredError``.
             OSError: With ``store_session`` on, the session file, its lock file or their
                 directory can't be read, created or locked. It is raised before the refresh
                 is sent, so the session is unchanged. A new pair that can't be saved doesn't

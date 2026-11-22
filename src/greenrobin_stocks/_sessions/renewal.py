@@ -13,9 +13,10 @@ trigger decides whether to renew, and ``renew`` decides how. Under the session f
    nothing sent.
 4. ``stale`` has no refresh token or no device token: it is marked dead, and the same.
 5. The refresh, sent once and never again. Robinhood's new pair is adopted, ``stale`` becomes
-   the retired pair, and the file is saved; a 429 or 503 raises ``RetryLaterError`` with the
-   session unchanged; any other failure, or an answer without a new pair, marks ``stale``
-   dead and raises ``FullLoginRequiredError``.
+   the retired pair, and the file is saved; a 429 or 503 raises ``RetryLaterError``, and a
+   failure before the connection was made raises the request path's exception (``unsent``),
+   each with the session unchanged; any other failure, or an answer without a new pair,
+   marks ``stale`` dead and raises ``FullLoginRequiredError``.
 
 A pair marked dead stays the current one: the client stays logged in and its header and file
 are left as they are, so each later renewal of it raises without sending, until a login
@@ -47,6 +48,7 @@ from greenrobin_stocks._request import (
     RetryLaterError,
     request,
 )
+from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._sessions import wire
 from greenrobin_stocks._sessions.errors import FULL_LOGIN_MESSAGE, FullLoginRequiredError
 from greenrobin_stocks._sessions.keepalive import keep_alive_due
@@ -95,6 +97,8 @@ def before_request(state: ClientState) -> Routine[None]:
     Raises:
         FullLoginRequiredError: The session can't be renewed.
         RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
+        RequestFailedError: The refresh's connection was never made, so nothing was sent;
+            nothing changed.
     """
     sessions = state.get(SessionState)
     current = sessions.current
@@ -127,6 +131,8 @@ def after_unauthorized(state: ClientState, request: httpx2.Request) -> Routine[N
     Raises:
         FullLoginRequiredError: The session can't be renewed.
         RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
+        RequestFailedError: The refresh's connection was never made, so nothing was sent;
+            nothing changed.
     """
     current = state.get(SessionState).current
     if current is not None and request.headers.get(AUTHORIZATION) == current.record.authorization():
@@ -157,6 +163,8 @@ def renew(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[Non
     Raises:
         FullLoginRequiredError: The session can't be renewed.
         RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
+        RequestFailedError: The refresh's connection was never made, so nothing was sent;
+            nothing changed.
     """
     sessions = state.get(SessionState)
     settings = sessions.settings
@@ -227,7 +235,10 @@ def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Rout
     """Send the refresh grant once; return the renewed record, or mark ``stale`` dead and raise.
 
     Each failure is classified in its ``except`` clause and raised after the ``try``, so the
-    ``FullLoginRequiredError`` chains its cause and no context.
+    ``FullLoginRequiredError`` chains its cause and no context. A failure that left nothing
+    sent raises as the request path raised it, ``stale`` untouched: Robinhood can't have
+    rotated a pair it never saw. The grant is one send (unhooked, and a POST isn't retried),
+    so ``unsent`` speaks for the whole refresh.
     """
     sessions = state.get(SessionState)
     settings = sessions.settings
@@ -247,6 +258,8 @@ def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Rout
     except RetryLaterError:
         raise
     except RequestFailedError as error:
+        if unsent(error):
+            raise
         failure = error
     else:
         renewed = _renewed_record(answer, stale, issued_at)

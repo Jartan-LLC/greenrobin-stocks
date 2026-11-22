@@ -5,11 +5,13 @@ own httpx2 client (which follows redirects), and one on a caller-built ``httpx2.
 or ``httpx2.AsyncClient()`` with httpx2's defaults (which doesn't, so the path follows).
 """
 
+import httpx2
 import pytest
 
 from greenrobin_stocks import Client, ConnectionFailedError, RequestRefusedError
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request import JSONValue, request, request_document
+from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._request.values import Method
 from tests.conftest import HttpMock, sent
 from tests.harness import HarnessRun
@@ -142,6 +144,22 @@ def test_a_redirect_loop_raises_connection_failed(
     assert_unchained(raised.value)
     # httpx2 sends the first request and 20 redirects before giving up; so does the path.
     assert len(http.calls) == 21
+
+
+# A redirect hop that can't connect follows a sent request, so it isn't marked unsent
+
+
+def test_a_redirect_hop_that_never_connected_is_not_marked_unsent(
+    build: str, client: Client, harness_run: HarnessRun, http: HttpMock
+):
+    http.post(START, status=307, headers={"Location": TARGET})
+    http.post(TARGET, body=httpx2.ConnectError("[Errno 111] Connection refused"))
+
+    with pytest.raises(ConnectionFailedError) as raised:
+        run(build, client, harness_run.kind, asking("POST"))
+
+    assert [sent(call)[:2] for call in http.calls] == [("POST", START), ("POST", TARGET)]
+    assert not unsent(raised.value)
 
 
 # A document redirected to a storage host returns that host's bytes

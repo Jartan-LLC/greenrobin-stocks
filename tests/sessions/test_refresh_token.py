@@ -37,6 +37,8 @@ from tests.sessions.renewal_support import (
     ANSWER_SCOPE,
     NEW_ACCESS_TOKEN,
     NEW_REFRESH_TOKEN,
+    NOT_CONNECTED,
+    NOT_CONNECTED_IDS,
     SAMPLE_URL,
     GuardedClient,
     refresh_answer,
@@ -298,8 +300,11 @@ def test_a_refused_refresh_raises_full_login_with_its_cause_and_leaves_the_file(
 
 @pytest.mark.parametrize(
     "error",
-    [httpx2.ReadTimeout("synthetic"), httpx2.ConnectError("synthetic")],
-    ids=["timeout", "transport"],
+    [
+        httpx2.ReadTimeout("synthetic"),
+        httpx2.RemoteProtocolError("synthetic: disconnected without an answer"),
+    ],
+    ids=["timeout", "broken-connection"],
 )
 def test_a_lost_refresh_raises_full_login_is_not_resent_and_leaves_the_file(
     harness_run: HarnessRun,
@@ -317,6 +322,32 @@ def test_a_lost_refresh_raises_full_login_is_not_resent_and_leaves_the_file(
     assert isinstance(excinfo.value.__cause__, RequestFailedError)
     assert requests_sent(http) == [TOKEN_POST]
     assert session_file.read_bytes() == content
+
+
+@pytest.mark.parametrize(("error", "raised"), NOT_CONNECTED, ids=NOT_CONNECTED_IDS)
+def test_a_refresh_that_never_connected_raises_and_leaves_the_session_usable(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    harness_run: HarnessRun,
+    client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    error: Exception,
+    raised: type[Exception],
+) -> None:
+    content = log_in_from_file(harness_run, client, http, session_file)
+    before = session(harness_run)
+    http.post(TOKEN_URL, body=error)
+
+    with pytest.raises(raised):
+        client.refresh_token()
+
+    assert requests_sent(http) == [TOKEN_POST]
+    assert session(harness_run) == before
+    assert session_file.read_bytes() == content
+    # A second call refreshes the same pair.
+    http.post(TOKEN_URL, json=refresh_answer())
+    client.refresh_token()
+    assert sent(http.calls[1])[2]["refresh_token"] == PLANTED_REFRESH_TOKEN
+    assert saved(session_file).access_token == NEW_ACCESS_TOKEN
 
 
 @pytest.mark.parametrize(

@@ -32,6 +32,8 @@ def refresh_session(state: ClientState) -> Routine[None]:
     Raises:
         FullLoginRequiredError: The client holds no session, or it can't be renewed.
         RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
+        RequestFailedError: The refresh's connection was never made, so nothing was sent;
+            nothing changed.
     """
     sessions = state.get(SessionState)
     started = state.clock.now()

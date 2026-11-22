@@ -27,6 +27,8 @@ class RequestFailedError(GreenrobinStocksError):
     """
 
     _phrase: ClassVar[str] = "Request failed"
+    # Kept off the public attributes: set by ``mark_unsent``, read by ``unsent``.
+    _unsent: bool = False
 
     def __init__(
         self,
@@ -69,6 +71,32 @@ def _rebuilt(cls: type[RequestFailedError], args: tuple[object, ...]) -> Request
     # Skips ``__init__``: the message in ``args`` is already built and redacted, and the
     # attributes come back from the state ``__reduce__`` passes beside it.
     return cls.__new__(cls, *args)
+
+
+def mark_unsent(error: RequestFailedError) -> None:
+    """Record that the send ``error`` reports never reached Robinhood.
+
+    Args:
+        error: The failure of a send whose connection was never made.
+    """
+    error._unsent = True  # pyright: ignore[reportPrivateUsage] -- the flag's own setter
+
+
+def unsent(error: RequestFailedError) -> bool:
+    """Whether the send ``error`` reports never reached Robinhood, so nothing was sent.
+
+    True only for a failure before the connection was made (refused, a name that doesn't
+    resolve, a failed TLS handshake, a connect or pool timeout) on the request itself, not
+    on a redirect hop. It speaks for the failed send only: an earlier send of the same call,
+    such as the first before a 401 resend, may have reached Robinhood.
+
+    Args:
+        error: A failure the request path raised.
+
+    Returns:
+        Whether nothing of that send reached Robinhood.
+    """
+    return error._unsent  # pyright: ignore[reportPrivateUsage] -- the flag's own getter
 
 
 class RequestRefusedError(RequestFailedError):

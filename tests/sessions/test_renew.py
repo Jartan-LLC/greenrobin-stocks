@@ -311,10 +311,13 @@ def test_a_failed_save_keeps_the_new_pair_the_old_file_and_logs_one_warning(
     [
         ({"status": 400, "json": {"error": "invalid_grant"}}, RequestRefusedError),
         ({"body": httpx2.ReadTimeout("synthetic")}, RequestTimeoutError),
-        ({"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError),
+        (
+            {"body": httpx2.RemoteProtocolError("synthetic: disconnected without an answer")},
+            ConnectionFailedError,
+        ),
         ({"json": {"token_type": "Bearer"}}, None),
     ],
-    ids=["refused", "timeout", "transport", "malformed"],
+    ids=["refused", "timeout", "broken-connection", "malformed"],
 )
 def test_a_failed_refresh_marks_the_pair_dead_and_raises_with_the_request_s_cause(
     harness_run: HarnessRun,
