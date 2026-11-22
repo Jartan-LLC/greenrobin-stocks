@@ -4,7 +4,8 @@ The reads are on both clients, each guarded and one line over
 ``greenrobin_stocks._banking._bank_records.read_records``, which returns every page or
 raises. The models of ``models`` are this sub-package's exports. It imports no sibling
 sub-package and never the slot, which imports it; the slot's composition, in
-``greenrobin_stocks._banking``, isn't this sub-package's to edit. The two mixins hold the same methods with the same docstrings, and nothing else.
+``greenrobin_stocks._banking``, isn't this sub-package's to edit. The two mixins hold the
+same methods with the same docstrings, and nothing else.
 """
 
 from greenrobin_stocks._banking._activity.models import (
@@ -76,8 +77,8 @@ class SyncMethods(SyncCore):
     def get_stock_loan_payments(self) -> list[StockLoanPayment]:
         """List the payments for shares lent out through stock lending, from every page.
 
-        Each record's fields are reachable through ``raw``: no populated record has been
-        seen, so ``StockLoanPayment`` declares none.
+        Each record's fields are reachable through ``raw``: ``StockLoanPayment`` declares
+        none, and its reference says why.
 
         Returns:
             Every ``StockLoanPayment``, in Robinhood's order; ``[]`` when there is none.
@@ -115,8 +116,8 @@ class SyncMethods(SyncCore):
     def get_margin_interest(self) -> list[MarginInterestCharge]:
         """List the interest charges on money borrowed on margin, from every page.
 
-        Each record's fields are reachable through ``raw``: no populated record has been
-        seen, so ``MarginInterestCharge`` declares none.
+        Each record's fields are reachable through ``raw``: ``MarginInterestCharge`` declares
+        none, and its reference says why.
 
         Returns:
             Every ``MarginInterestCharge``, in Robinhood's order; ``[]`` when there is none.
@@ -214,8 +215,8 @@ class AsyncMethods(AsyncCore):
     async def get_stock_loan_payments(self) -> list[StockLoanPayment]:
         """List the payments for shares lent out through stock lending, from every page.
 
-        Each record's fields are reachable through ``raw``: no populated record has been
-        seen, so ``StockLoanPayment`` declares none.
+        Each record's fields are reachable through ``raw``: ``StockLoanPayment`` declares
+        none, and its reference says why.
 
         Returns:
             Every ``StockLoanPayment``, in Robinhood's order; ``[]`` when there is none.
@@ -253,8 +254,8 @@ class AsyncMethods(AsyncCore):
     async def get_margin_interest(self) -> list[MarginInterestCharge]:
         """List the interest charges on money borrowed on margin, from every page.
 
-        Each record's fields are reachable through ``raw``: no populated record has been
-        seen, so ``MarginInterestCharge`` declares none.
+        Each record's fields are reachable through ``raw``: ``MarginInterestCharge`` declares
+        none, and its reference says why.
 
         Returns:
             Every ``MarginInterestCharge``, in Robinhood's order; ``[]`` when there is none.

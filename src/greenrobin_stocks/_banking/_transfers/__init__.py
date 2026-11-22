@@ -149,7 +149,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def unlink_bank_account(self, bank_id: str) -> BankAccount | None:
-        """Unlink one bank account from the login, with one POST.
+        """Unlink one bank account from the login.
 
         Args:
             bank_id: The linked bank account's ``id`` (``BankAccount.id``): ASCII
@@ -304,7 +304,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def unlink_bank_account(self, bank_id: str) -> BankAccount | None:
-        """Unlink one bank account from the login, with one POST.
+        """Unlink one bank account from the login.
 
         Args:
             bank_id: The linked bank account's ``id`` (``BankAccount.id``): ASCII
