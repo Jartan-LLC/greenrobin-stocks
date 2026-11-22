@@ -43,11 +43,12 @@ class SyncMethods(SyncCore):
                 for a refusal with Robinhood's status and body, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
-            UnreadableFieldError: Robinhood's answer isn't an order object, or holds a value
-                a field can't read; raised after the POST. Also when the futures account's
-                fields can't be read, with no cancel sent.
-            UnexpectedResponseError: Also when the futures account has no id; nothing
-                further is sent.
+            UnreadableFieldError: The futures account's fields can't be read; no cancel is
+                sent.
+            UnexpectedResponseError: Also when Robinhood's 2xx answer isn't an order: it
+                can't be read as one, or holds no ``orderId``. The cancel may have been
+                accepted; ``status`` and ``body`` hold the answer. Also when the futures
+                account has no id; nothing further is sent.
         """
         return self._run(send_futures_cancel(self._state, order_id))
 
@@ -87,10 +88,11 @@ class AsyncMethods(AsyncCore):
                 for a refusal with Robinhood's status and body, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
                 can't be read, says how.
-            UnreadableFieldError: Robinhood's answer isn't an order object, or holds a value
-                a field can't read; raised after the POST. Also when the futures account's
-                fields can't be read, with no cancel sent.
-            UnexpectedResponseError: Also when the futures account has no id; nothing
-                further is sent.
+            UnreadableFieldError: The futures account's fields can't be read; no cancel is
+                sent.
+            UnexpectedResponseError: Also when Robinhood's 2xx answer isn't an order: it
+                can't be read as one, or holds no ``orderId``. The cancel may have been
+                accepted; ``status`` and ``body`` hold the answer. Also when the futures
+                account has no id; nothing further is sent.
         """
         return await self._run(send_futures_cancel(self._state, order_id))

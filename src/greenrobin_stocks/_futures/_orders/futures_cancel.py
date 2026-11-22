@@ -4,7 +4,8 @@ The cancel is ``POST https://api.robinhood.com/ceres/v1/orders/{order_id}/cancel
 JSON body holding ``accountId``, the futures account's id, answered with an order in the
 orders read's fields. It carries the header every futures request carries. Robinhood's
 answers show no open set a cancel-all could read, so this module holds the cancel of one
-order only.
+order only. The routine catches one exception, a reply it can't read as an order, which
+becomes a request failure since Robinhood may have cancelled the order.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
@@ -13,8 +14,9 @@ from greenrobin_stocks._futures._reads import futures_routines
 from greenrobin_stocks._futures._reads.accounts import CERES_URL, usable_account_id
 from greenrobin_stocks._futures._reads.checks import checked_identifier
 from greenrobin_stocks._futures._reads.futures_models import FuturesOrder
-from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import JSONValue, request
+from greenrobin_stocks._models.base import UnreadableFieldError, build
+from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
+from greenrobin_stocks._request.entries import Answer, exchange
 
 
 def futures_cancel_url(order_id: str) -> str:
@@ -40,9 +42,12 @@ def send_futures_cancel(state: ClientState, order_id: object) -> Routine[Futures
         NoContractAccountError: The login has no futures account; nothing is sent after the
             accounts read.
         UnexpectedResponseError: The futures account has no id; nothing is sent after the
-            accounts read. Also as ``request`` raises it.
-        UnreadableFieldError: The answer isn't an order object, or holds a value a field
-            can't read; also the futures account's, with no cancel sent.
+            accounts read. The 2xx answer isn't an order: it can't be read as one, chained
+            from the ``UnreadableFieldError``, or holds no ``orderId``; the cancel may have
+            been accepted, and ``status`` and ``body`` hold the answer. Also as ``request``
+            raises it.
+        UnreadableFieldError: The futures account holds a value a field can't read; no
+            cancel is sent.
     """
     checked = checked_identifier(order_id, "order_id")
     account = yield from futures_routines.resolve_futures_account(state)
@@ -51,9 +56,33 @@ def send_futures_cancel(state: ClientState, order_id: object) -> Routine[Futures
     body: dict[str, JSONValue] = {
         "accountId": usable_account_id(account.id, product=futures_routines.PRODUCT)
     }
-    answer = yield from request(
-        state, "POST", futures_cancel_url(checked), json=body, headers=futures_routines.HEADERS
+    url = futures_cancel_url(checked)
+    answer = yield from exchange(
+        state,
+        "POST",
+        url,
+        params=None,
+        json=body,
+        data=None,
+        hooked=True,
+        headers=futures_routines.HEADERS,
     )
-    if answer is None or answer == {}:
+    if answer.value is None or answer.value == {}:
         return None
-    return build(FuturesOrder, answer)
+    try:
+        order = build(FuturesOrder, answer.value)
+    except UnreadableFieldError as error:
+        raise _not_an_order(url, answer, f"its reply can't be read: {error}") from error
+    if order.orderId is None:
+        raise _not_an_order(url, answer, "its reply holds no orderId")
+    return order
+
+
+def _not_an_order(url: str, answer: Answer, reason: str) -> UnexpectedResponseError:
+    return UnexpectedResponseError(
+        method="POST",
+        url=url,
+        status=answer.status,
+        body=answer.value,
+        detail=f"the cancel may have been accepted, but {reason}",
+    )

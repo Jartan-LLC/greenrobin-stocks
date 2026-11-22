@@ -28,7 +28,11 @@ meanwhile.
 - **Futures and event contracts.** The futures and event-contract reads, and
   [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), which
   acts on a real order, are built from public evidence only and have been tested only against
-  mocked answers.
+  mocked answers. A cancel that returns `None` tells you only that Robinhood accepted the
+  request, and one that raises `UnexpectedResponseError` may have been accepted: either way,
+  read the order back with
+  [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
+  cancelling again.
 - **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.
   [Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
   and how to change it or turn the keep-alive off.

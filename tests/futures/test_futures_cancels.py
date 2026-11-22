@@ -102,13 +102,52 @@ def test_a_cancel_answered_with_an_order_returns_it(client: Client, http: HttpMo
     assert (found.orderId, found.orderState, found.raw) == (ORDER_ID, "PENDING_CANCELLED", answer)
 
 
-@pytest.mark.usefixtures("futures_account")
-def test_a_cancel_answered_with_a_list_raises_after_one_post(client: Client, http: HttpMock):
-    http.post(cancel_url(), json=[])
+# A 2xx answer that isn't an order raises, since the cancel may have been accepted
 
-    with pytest.raises(UnreadableFieldError, match=r"^FuturesOrder: "):
+# Each case: the answer's status and body, then the error's expected cause and reason.
+NOT_AN_ORDER: list[Any] = [
+    pytest.param(
+        200, [], (UnreadableFieldError, r"its reply can't be read: FuturesOrder: "), id="list"
+    ),
+    pytest.param(
+        200,
+        {"orderId": "synthetic/id"},
+        (UnreadableFieldError, r"its reply can't be read: FuturesOrder\.orderId: "),
+        id="unreadable-id",
+    ),
+    pytest.param(200, {"status": "ok"}, (None, r"its reply holds no orderId$"), id="no-order-id"),
+    pytest.param(202, {"orderId": ""}, (None, r"its reply holds no orderId$"), id="empty-order-id"),
+]
+
+
+@pytest.mark.usefixtures("futures_account")
+@pytest.mark.parametrize(("status", "answer", "expected"), NOT_AN_ORDER)
+def test_a_cancel_answered_with_no_order_raises_after_one_post(
+    client: Client,
+    http: HttpMock,
+    status: int,
+    answer: Any,
+    expected: tuple[type[Exception] | None, str],
+):
+    cause, reason = expected
+    http.post(cancel_url(), status=status, json=answer)
+
+    with pytest.raises(
+        UnexpectedResponseError, match=rf"the cancel may have been accepted, but {reason}"
+    ) as caught:
         client.cancel_futures_order(ORDER_ID)
 
+    error = caught.value
+    assert (error.method, error.url, error.status, error.body) == (
+        "POST",
+        REDACTED_CANCEL_URL,
+        status,
+        answer,
+    )
+    if cause is None:
+        assert error.__cause__ is None
+    else:
+        assert type(error.__cause__) is cause
     assert len(cancel_posts(http)) == 1
 
 
