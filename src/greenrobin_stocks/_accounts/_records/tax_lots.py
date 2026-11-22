@@ -29,10 +29,11 @@ from greenrobin_stocks._models.base import (
 )
 from greenrobin_stocks._request import paginate
 
-# The characters of Robinhood's order ids, which are UUIDs. Anything else could end the id's
-# path segment ("/", "?", "#"), be resolved by httpx2 ("." and ".."), be read as a separator
-# by a server (a backslash, or "%2f" decoded) or make httpx2 raise its own InvalidURL, which
-# isn't a ValueError (whitespace and control characters).
+# The characters an order id may hold, which keep it one path segment; the order ids Robinhood
+# has been seen to send are UUIDs, which fit. Anything else could end the id's path segment
+# ("/", "?", "#"), be resolved by httpx2 ("." and ".."), be read as a separator by a server (a
+# backslash, or "%2f" decoded) or make httpx2 raise its own InvalidURL, which isn't a
+# ValueError (whitespace and control characters).
 _ORDER_ID = re.compile(r"[A-Za-z0-9-]+")
 
 
@@ -132,8 +133,9 @@ _ORDER_LOT_KINDS: dict[type[SelectedTaxLot] | type[ClosedTaxLot], OrderLotKind] 
 def check_order_id(value: object) -> str:
     """Check an order id before it goes into a request's path.
 
-    The id must be one or more ASCII letters, digits or ``-``, as every Robinhood order id
-    is. Neither message holds the value.
+    The id must be one or more ASCII letters, digits or ``-``, which keeps it one path
+    segment; the order ids Robinhood has been seen to send are UUIDs, which fit. Neither
+    message holds the value.
 
     Args:
         value: The caller's order id.
