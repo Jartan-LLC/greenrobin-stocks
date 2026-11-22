@@ -119,7 +119,7 @@ BRANCHES = [pytest.param((side, *market(side)), id=f"market-{side}") for side in
 ]
 
 
-# The fourteen branches, each exactly the pair GET and one POST
+# The branches, each exactly the pair GET and one POST
 
 
 def test_there_are_fourteen_branches():

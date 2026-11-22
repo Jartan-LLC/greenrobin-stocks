@@ -1,7 +1,7 @@
 """The orders' live cases and never-call entries, in-process.
 
 Each read case's call runs against a ``create_autospec`` stand-in for ``Client``, in both
-modes. Then the orders' three cases run in no-access mode through the live runner, on a
+modes. Then the orders' cases run in no-access mode through the live runner, on a
 harness ``Client`` whose mock answers each signed GET 401 with a plain-text body. The
 assertions name the orders' cases and entries only, or check a subset: the live case
 module and the registry hold other declarations too.

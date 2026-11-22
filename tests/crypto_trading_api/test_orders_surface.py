@@ -1,7 +1,8 @@
-"""The orders' public surface, as frozen.
+"""The orders' public surface: their signatures and exports.
 
 Every assertion is about the order methods, models and exceptions, or a subset check. The
-whole-surface test (``tests/client/test_surface.py``) also checks the methods against the convention and the clients' parity, with no edit.
+whole-surface test (``tests/client/test_surface.py``) also checks the methods against the
+convention and the clients' parity.
 """
 
 import importlib
@@ -163,7 +164,7 @@ def parameters(method: object) -> list[tuple[str, inspect._ParameterKind, object
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
-def test_each_method_has_its_frozen_signature(cls: type[Client] | type[AsyncClient], name: str):
+def test_each_method_has_its_documented_signature(cls: type[Client] | type[AsyncClient], name: str):
     expected, returns = METHODS[name]
     method = getattr(cls, name)
 

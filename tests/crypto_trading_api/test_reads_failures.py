@@ -1,6 +1,6 @@
 """Failures of every read on both clients.
 
-Each case runs over the six reads: no keys, a 401, the request path's other failures, a
+Each case runs over every read: no keys, a 401, the request path's other failures, a
 field the model can't read, and a logged-in client whose session the reads never use.
 """
 

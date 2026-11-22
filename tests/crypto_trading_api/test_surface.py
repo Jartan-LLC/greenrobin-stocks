@@ -1,8 +1,8 @@
-"""The slot's public surface: its methods and exports, as frozen.
+"""The slot's public surface: its methods and exports.
 
 Every assertion is about the key methods and the exports, or a subset check. The
 whole-surface test (``tests/client/test_surface.py``) also checks the methods against the
-convention, and the two clients' parity, with no edit.
+convention, and the two clients' parity.
 """
 
 import importlib

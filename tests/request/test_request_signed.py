@@ -98,7 +98,7 @@ def hooked(client: Client, http: HttpMock) -> RecordingHook:
     return hook
 
 
-# (1) no session Authorization and no session hook
+# No session Authorization and no session hook
 
 
 @pytest.mark.parametrize("method", ["GET", "POST", "PATCH", "DELETE"])
@@ -192,7 +192,7 @@ def test_a_robinhood_cookie_in_the_jar_goes_on_an_unsigned_send_only(
     assert ("Cookie" in call.request.headers) is not is_signed
 
 
-# (2) the signer: once per send, retries included, with the exact parts; its headers on that send
+# The signer: once per send, retries included, with the exact parts; its headers on that send
 
 
 def test_the_signer_is_called_before_each_send_with_that_sends_exact_parts(
@@ -238,7 +238,7 @@ def test_a_signed_request_keeps_its_own_headers_and_the_user_agent(client: Clien
     assert sent["x-api-key"] == "rh-api-synthetic"
 
 
-# (3) a JSON body is signed as the bytes sent
+# A JSON body is signed as the bytes sent
 
 
 @pytest.mark.parametrize("method", ["POST", "PATCH"])
@@ -290,7 +290,7 @@ def test_a_signed_post_answered_503_is_not_sent_again(client: Client, http: Http
     assert (len(http.calls), len(signer.calls)) == (1, 1)
 
 
-# (4) signed paging follows next only on the official host
+# Signed paging follows next only on the official host
 
 
 def test_a_signed_read_follows_next_on_the_official_host_signing_each_page(
@@ -351,7 +351,7 @@ def test_an_unsigned_read_still_follows_next_on_another_robinhood_host(
     assert client._run(paginate(client._state, HOLDINGS)) == [1, 2]
 
 
-# (5) a redirect on a signed request raises before any hop, on every build of either client
+# A redirect on a signed request raises before any hop, on every build of either client
 
 
 @pytest.mark.parametrize("build", [HARNESS, OWN, CALLER_BUILT])
@@ -381,7 +381,7 @@ def test_a_redirect_on_a_signed_request_raises_with_no_hop_sent(
     assert len(signer.calls) == 1
 
 
-# (6) the refused answers: 401 and 403 raise RequestRefusedError, never resent
+# The refused answers: 401 and 403 raise RequestRefusedError, never resent
 
 
 @pytest.mark.parametrize("method", ["GET", "POST"])
@@ -412,7 +412,7 @@ def test_a_403_raises_refused_with_its_body(client: Client, http: HttpMock):
     assert len(http.calls) == 1
 
 
-# (7) the signed headers' values stay out of every record and exception
+# The signed headers' values stay out of every record and exception
 
 
 def _registered(http: HttpMock, case: str) -> type[Exception] | None:
@@ -468,7 +468,7 @@ def test_the_signed_headers_values_are_in_no_record_or_exception(
     assert any(r.name.startswith("greenrobin_stocks") for r in check.records)
 
 
-# (8) A call may opt in to take a 2xx text/plain answer that isn't JSON as success (#86)
+# A call may opt in to take a 2xx text/plain answer that isn't JSON as success (#86)
 
 # The same v1 cancel and text answer as ``tests/crypto_trading_api/test_signed.py`` uses.
 CANCEL = f"{ORDERS}synthetic-order-1/cancel/"
