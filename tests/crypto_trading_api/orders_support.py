@@ -43,6 +43,13 @@ NOT_V1_TEXT = [
     pytest.param("", "synthetic", id="empty-content-type"),
 ]
 
+ENDED_STATES = ["canceled", "filled", "failed"]
+# Fields the order model can't read: a malformed decimal and a malformed timestamp.
+UNREADABLE_FIELDS = [
+    pytest.param({"average_price": "synthetic"}, id="decimal"),
+    pytest.param({"created_at": "synthetic"}, id="timestamp"),
+]
+
 
 def doge_pair(**fields: Any) -> dict[str, Any]:
     """The v1 ``DOGE-USD`` pair, its increments as decimal strings; ``fields`` replace keys."""
@@ -90,6 +97,37 @@ def order(**fields: Any) -> dict[str, Any]:
     }
     answer.update(fields)
     return answer
+
+
+def without(item: dict[str, Any], key: str) -> dict[str, Any]:
+    """``item`` without ``key``."""
+    return {k: v for k, v in item.items() if k != key}
+
+
+# Raw orders cancel-all and the open orders take as open, each unreadable, with the field its
+# error names: a state outside the ended ones, no state, a state that isn't text, and an item
+# that isn't an object.
+UNREADABLE_OPEN = [
+    pytest.param(
+        order(state="open", average_price="synthetic"), "CryptoApiOrder.average_price", id="open"
+    ),
+    pytest.param(
+        order(state="partially_filled", created_at="synthetic"),
+        "CryptoApiOrder.created_at",
+        id="partially-filled",
+    ),
+    pytest.param(
+        order(state="pending", average_price="synthetic"),
+        "CryptoApiOrder.average_price",
+        id="unlisted-state",
+    ),
+    pytest.param(
+        without(order(created_at="synthetic"), "state"), "CryptoApiOrder.created_at", id="no-state"
+    ),
+    pytest.param(order(state=5), "CryptoApiOrder.state", id="state-a-number"),
+    pytest.param(order(state=["filled"]), "CryptoApiOrder.state", id="state-a-list"),
+    pytest.param(["filled"], "CryptoApiOrder", id="not-an-object"),
+]
 
 
 def serve_pair(http: HttpMock, **fields: Any) -> None:

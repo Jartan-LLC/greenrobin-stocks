@@ -15,13 +15,17 @@ from greenrobin_stocks import (
     CryptoApiOrder,
     RequestRefusedError,
     UnexpectedResponseError,
+    UnreadableFieldError,
 )
 from greenrobin_stocks._crypto_trading_api.order_calls import (
     _query,  # pyright: ignore[reportPrivateUsage] -- its last branch no public call reaches
 )
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
+    ENDED_STATES,
     ORDERS_URL,
+    UNREADABLE_FIELDS,
+    UNREADABLE_OPEN,
     assert_signed_request,
     keyed,
     methods_sent,
@@ -279,3 +283,49 @@ def test_no_open_order_gives_an_empty_list(client: Client, http: HttpMock, resul
     http.get(ORDERS_URL, query=NO_QUERY, json=page(results))
 
     assert keyed(client).get_all_open_crypto_api_orders() == []
+
+
+# An order the model can't read: the open orders leave it out when ended and raise for it
+# when open; the full list raises for it in any state
+
+
+@pytest.mark.parametrize("unreadable", UNREADABLE_FIELDS)
+@pytest.mark.parametrize("ended", ENDED_STATES)
+def test_open_orders_leave_out_an_ended_order_the_model_cant_read(
+    client: Client, http: HttpMock, ended: str, unreadable: dict[str, Any]
+):
+    first = [order(id="o-1"), order(id="o-ended", state=ended, **unreadable)]
+    http.get(ORDERS_URL, query=NO_QUERY, json=page(first, PAGE_2))
+    http.get(PAGE_2, json=page([order(id="o-2", state="partially_filled")]))
+
+    open_orders = keyed(client).get_all_open_crypto_api_orders()
+
+    assert ids(open_orders) == ["o-1", "o-2"]
+
+
+@pytest.mark.parametrize(("unreadable", "field"), UNREADABLE_OPEN)
+def test_open_orders_raise_for_an_open_order_the_model_cant_read(
+    client: Client, http: HttpMock, unreadable: object, field: str
+):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([unreadable], PAGE_2))
+    http.get(PAGE_2, json=page([order(id="o-2")]))
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        keyed(client).get_all_open_crypto_api_orders()
+
+    assert str(raised.value).startswith(f"{field}: expected")
+
+
+@pytest.mark.parametrize("unreadable", UNREADABLE_FIELDS)
+@pytest.mark.parametrize("ended", ENDED_STATES)
+def test_every_order_raises_for_an_ended_order_the_model_cant_read(
+    client: Client, http: HttpMock, ended: str, unreadable: dict[str, Any]
+):
+    (field,) = unreadable
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="o-1")], PAGE_2))
+    http.get(PAGE_2, json=page([order(id="o-ended", state=ended, **unreadable)]))
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        keyed(client).get_all_crypto_api_orders()
+
+    assert str(raised.value).startswith(f"CryptoApiOrder.{field}: expected")

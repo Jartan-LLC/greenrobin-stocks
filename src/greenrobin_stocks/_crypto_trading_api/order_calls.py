@@ -378,12 +378,24 @@ def _filtered_orders(
     return (yield from _orders(state, query))
 
 
+def _is_open(item: JSONValue) -> bool:
+    """Say whether a raw order counts as open: anything but an object whose ``state`` is ended.
+
+    An absent, unlisted or non-text state counts as open, so no resting order is left unseen;
+    an item that isn't an object, or whose state isn't text, is then built and raises.
+    """
+    if not isinstance(item, dict):
+        return True
+    order_state = item.get("state")
+    return not isinstance(order_state, str) or order_state not in ENDED_STATES
+
+
 def _open_orders(state: ClientState) -> Routine[list[CryptoApiOrder]]:
     # The whole list rather than v1's state filter, which isn't confirmed against Robinhood
-    # and would miss an order in a state Robinhood doesn't publish.
-    orders = yield from _orders(state, {})
-    # An absent or unlisted state counts as open, so no resting order is left unseen.
-    return [order for order in orders if order.state not in ENDED_STATES]
+    # and would miss an order in a state Robinhood doesn't publish. Only the open items are
+    # built, so an ended order the model can't read doesn't stop the read.
+    items = yield from signed_pages(state, ORDERS_PATH)
+    return [build(CryptoApiOrder, item) for item in items if _is_open(item)]
 
 
 def _order_info(state: ClientState, order_id: object) -> Routine[CryptoApiOrder]:
@@ -887,7 +899,8 @@ class SyncMethods(SyncCore):
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
                 ``next`` link leaves the official host or repeats a page.
-            UnreadableFieldError: An order holds a value its model can't read.
+            UnreadableFieldError: An open order holds a value its model can't read; an
+                ended one is left out unread.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.
         """
@@ -966,15 +979,16 @@ class SyncMethods(SyncCore):
         cancelled stay cancelled. Read the open orders again with
         ``get_all_open_crypto_api_orders`` to see what is left.
 
-        Every order in the account's history is read with the full model, so one order
-        holding a value the model can't read raises ``UnreadableFieldError`` before any
-        cancel. To cancel the open orders then, cancel with ``cancel_crypto_api_order`` each
-        order whose state isn't ``canceled``, ``filled`` or ``failed``, as cancel-all does,
-        listing them with ``get_all_crypto_api_orders`` narrowed so the list leaves out the
-        order that can't be read. ``state="open"`` and then ``state="partially_filled"`` find
-        the two open states the API publishes, though that filter isn't yet confirmed against
-        Robinhood. An order in a state the API doesn't publish, or in none, has no ``state``
-        filter: narrow the list with the others, such as ``symbol`` or ``updated_at_start``.
+        Only the open orders are read with the full model: an ended order holding a value
+        the model can't read is left out, and an open one raises ``UnreadableFieldError``
+        before any cancel. To cancel the other open orders then, cancel with
+        ``cancel_crypto_api_order`` each order whose state isn't ``canceled``, ``filled`` or
+        ``failed``, as cancel-all does, listing them with ``get_all_crypto_api_orders``
+        narrowed so the list leaves out every order that can't be read. ``state="open"`` and
+        then ``state="partially_filled"`` find the two open states the API publishes, though
+        that filter isn't yet confirmed against Robinhood. An order in a state the API doesn't
+        publish, or in none, has no ``state`` filter: narrow the list with the others, such as
+        ``symbol`` or ``updated_at_start``.
 
         Returns:
             The open orders as read before cancelling, when every cancel succeeded; ``[]``,
@@ -993,7 +1007,7 @@ class SyncMethods(SyncCore):
                 with Robinhood's status and body, is its ``__cause__``.
             RequestRefusedError: Robinhood refused a page with another status; no cancel is
                 sent.
-            UnreadableFieldError: An order read can't be read; no cancel is sent.
+            UnreadableFieldError: An open order can't be read; no cancel is sent.
             RequestTimeoutError: A page got no answer in time; no cancel is sent.
             ConnectionFailedError: A page couldn't reach Robinhood; no cancel is sent.
         """
@@ -1335,7 +1349,8 @@ class AsyncMethods(AsyncCore):
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
                 ``next`` link leaves the official host or repeats a page.
-            UnreadableFieldError: An order holds a value its model can't read.
+            UnreadableFieldError: An open order holds a value its model can't read; an
+                ended one is left out unread.
             RequestTimeoutError: A page got no answer in time.
             ConnectionFailedError: A page couldn't reach Robinhood.
         """
@@ -1408,15 +1423,16 @@ class AsyncMethods(AsyncCore):
         cancelled stay cancelled. Read the open orders again with
         ``get_all_open_crypto_api_orders`` to see what is left.
 
-        Every order in the account's history is read with the full model, so one order
-        holding a value the model can't read raises ``UnreadableFieldError`` before any
-        cancel. To cancel the open orders then, cancel with ``cancel_crypto_api_order`` each
-        order whose state isn't ``canceled``, ``filled`` or ``failed``, as cancel-all does,
-        listing them with ``get_all_crypto_api_orders`` narrowed so the list leaves out the
-        order that can't be read. ``state="open"`` and then ``state="partially_filled"`` find
-        the two open states the API publishes, though that filter isn't yet confirmed against
-        Robinhood. An order in a state the API doesn't publish, or in none, has no ``state``
-        filter: narrow the list with the others, such as ``symbol`` or ``updated_at_start``.
+        Only the open orders are read with the full model: an ended order holding a value
+        the model can't read is left out, and an open one raises ``UnreadableFieldError``
+        before any cancel. To cancel the other open orders then, cancel with
+        ``cancel_crypto_api_order`` each order whose state isn't ``canceled``, ``filled`` or
+        ``failed``, as cancel-all does, listing them with ``get_all_crypto_api_orders``
+        narrowed so the list leaves out every order that can't be read. ``state="open"`` and
+        then ``state="partially_filled"`` find the two open states the API publishes, though
+        that filter isn't yet confirmed against Robinhood. An order in a state the API doesn't
+        publish, or in none, has no ``state`` filter: narrow the list with the others, such as
+        ``symbol`` or ``updated_at_start``.
 
         Returns:
             The open orders as read before cancelling, when every cancel succeeded.
@@ -1434,7 +1450,7 @@ class AsyncMethods(AsyncCore):
                 with Robinhood's status and body, is its ``__cause__``.
             RequestRefusedError: Robinhood refused a page with another status; no cancel is
                 sent.
-            UnreadableFieldError: An order read can't be read; no cancel is sent.
+            UnreadableFieldError: An open order can't be read; no cancel is sent.
             RequestTimeoutError: A page got no answer in time; no cancel is sent.
             ConnectionFailedError: A page couldn't reach Robinhood; no cancel is sent.
         """

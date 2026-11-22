@@ -22,11 +22,15 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     RetryLaterError,
     UnexpectedResponseError,
+    UnreadableFieldError,
 )
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
+    ENDED_STATES,
     NOT_V1_TEXT,
     ORDERS_URL,
+    UNREADABLE_FIELDS,
+    UNREADABLE_OPEN,
     assert_signed_request,
     keyed,
     methods_sent,
@@ -99,6 +103,48 @@ def test_cancel_all_with_no_open_order_sends_no_cancel(
 
     assert keyed(client).cancel_all_crypto_api_orders() == []
     assert methods_sent(http) == [("GET", ORDERS)]
+
+
+# An order the model can't read: left out when ended, raised before any cancel when open
+
+
+@pytest.mark.parametrize("unreadable", UNREADABLE_FIELDS)
+@pytest.mark.parametrize("ended", ENDED_STATES)
+def test_cancel_all_leaves_out_an_ended_order_the_model_cant_read(
+    client: Client, http: HttpMock, ended: str, unreadable: dict[str, Any]
+):
+    http.get(
+        ORDERS_URL,
+        query=NO_QUERY,
+        json=page([order(id="A"), order(id="X", state=ended, **unreadable)], PAGE_2),
+    )
+    http.get(PAGE_2, json=page([order(id="B")]))
+    http.post(cancel_url("A"), body="")
+    http.post(cancel_url("B"), body="")
+
+    cancelled = keyed(client).cancel_all_crypto_api_orders()
+
+    assert [o.id for o in cancelled] == ["A", "B"]
+    assert methods_sent(http) == [
+        ("GET", ORDERS),
+        ("GET", f"{ORDERS}?cursor=synthetic-c2"),
+        cancel_path("A"),
+        cancel_path("B"),
+    ]
+
+
+@pytest.mark.parametrize(("unreadable", "field"), UNREADABLE_OPEN)
+def test_cancel_all_raises_for_an_open_order_the_model_cant_read_before_any_cancel(
+    client: Client, http: HttpMock, unreadable: object, field: str
+):
+    http.get(ORDERS_URL, query=NO_QUERY, json=page([order(id="A"), unreadable], PAGE_2))
+    http.get(PAGE_2, json=page([order(id="B")]))
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        keyed(client).cancel_all_crypto_api_orders()
+
+    assert str(raised.value).startswith(f"{field}: expected")
+    assert methods_sent(http) == [("GET", ORDERS), ("GET", f"{ORDERS}?cursor=synthetic-c2")]
 
 
 # A failed read sends no cancel
