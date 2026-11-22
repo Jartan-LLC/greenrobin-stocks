@@ -67,8 +67,7 @@ class StockInstrument(Model):
 class StockQuote(Model):
     """A stock's quote: its latest bid, ask and trade prices.
 
-    Every field may be ``None`` when Robinhood leaves it out, such as
-    ``last_non_reg_trade_price`` outside the overnight session. Fields not listed here stay
+    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
     reachable through ``.raw``.
 
     Attributes:
@@ -82,7 +81,7 @@ class StockQuote(Model):
         last_trade_price: The price of the last trade in regular hours.
         venue_last_trade_time: When that trade took place.
         last_extended_hours_trade_price: The price of the last trade in extended hours.
-        last_non_reg_trade_price: The price of the last trade in the overnight session.
+        last_non_reg_trade_price: The price of the last non-regular-hours trade.
         venue_last_non_reg_trade_time: When that trade took place.
         previous_close: The previous session's closing price.
         adjusted_previous_close: The previous close, adjusted for corporate actions.

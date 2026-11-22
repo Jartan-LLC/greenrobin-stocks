@@ -62,6 +62,20 @@ def _instrument_ref(item: Mapping[str, Any]) -> InstrumentRef:
     return InstrumentRef(symbol=symbol, id=quote.instrument_id.lower(), url=quote.instrument)
 
 
+def _non_regular_trade_is_later(quote: StockQuote) -> bool:
+    if quote.last_non_reg_trade_price is None:
+        return False
+    if quote.last_trade_price is None:
+        return True
+    non_regular_time = quote.venue_last_non_reg_trade_time
+    regular_time = quote.venue_last_trade_time
+    return (
+        non_regular_time is not None
+        and regular_time is not None
+        and non_regular_time > regular_time
+    )
+
+
 def select_price(
     quote: StockQuote,
     *,
@@ -70,9 +84,12 @@ def select_price(
 ) -> Decimal:
     """Pick a quote's latest price, by ``get_latest_price``'s rule.
 
-    The asked ask or bid, whatever ``include_extended_hours`` says. Otherwise, with extended
-    hours, the overnight session's trade, then the extended-hours trade, then the last
-    regular-hours trade, each when present; without, the last regular-hours trade.
+    With ``price_type``, that field, whatever ``include_extended_hours`` says. Without
+    extended hours, ``last_trade_price``. With them, ``last_non_reg_trade_price`` when it is
+    present and either ``last_trade_price`` is absent or both venue times are present and
+    ``venue_last_non_reg_trade_time`` is the later; otherwise
+    ``last_extended_hours_trade_price`` when present, else ``last_trade_price``. The quote
+    gives no time for ``last_extended_hours_trade_price``, so it isn't compared.
 
     Example:
         >>> from greenrobin_stocks import IncompleteResponseError, StockQuote
@@ -80,7 +97,9 @@ def select_price(
         >>> from greenrobin_stocks._models.base import build
         >>> quote = build(StockQuote, {
         ...     "symbol": "AAPL", "ask_price": "1.25", "last_trade_price": "1.20",
+        ...     "venue_last_trade_time": "2026-01-02T20:00:00Z",
         ...     "last_non_reg_trade_price": "1.22",
+        ...     "venue_last_non_reg_trade_time": "2026-01-03T01:00:00Z",
         ... })
         >>> select_price(quote)
         Decimal('1.22')
@@ -113,19 +132,10 @@ def select_price(
         price = quote.ask_price
     elif asked == "bid_price":
         price = quote.bid_price
-    elif include_extended_hours:
-        price = next(
-            (
-                value
-                for value in (
-                    quote.last_non_reg_trade_price,
-                    quote.last_extended_hours_trade_price,
-                    quote.last_trade_price,
-                )
-                if value is not None
-            ),
-            None,
-        )
+    elif include_extended_hours and _non_regular_trade_is_later(quote):
+        price = quote.last_non_reg_trade_price
+    elif include_extended_hours and quote.last_extended_hours_trade_price is not None:
+        price = quote.last_extended_hours_trade_price
     else:
         price = quote.last_trade_price
     if price is None:

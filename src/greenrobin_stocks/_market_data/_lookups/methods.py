@@ -263,10 +263,11 @@ class SyncMethods(SyncCore):
     ) -> list[Decimal | UnknownSymbol]:
         """Read the latest price of several symbols, with one quotes request.
 
-        By default each price is the last trade: the overnight session's when the quote
-        has one, else the extended-hours trade's, else the regular-hours one's. With
-        ``include_extended_hours=False`` it is the regular-hours trade's; with
-        ``price_type`` it is that price.
+        By default each price is a last trade price: ``last_non_reg_trade_price`` when the
+        quote's times show it is later than ``last_trade_price`` (or there is no
+        ``last_trade_price``), else ``last_extended_hours_trade_price`` when present, else
+        ``last_trade_price``. With ``include_extended_hours=False`` it is
+        ``last_trade_price``; with ``price_type`` it is that price.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.

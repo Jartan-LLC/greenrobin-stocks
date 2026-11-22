@@ -401,6 +401,24 @@ NONE_OF_THE_TRADES = {
     ("fields", "options", "expected"),
     [
         ({}, {}, "123.450000"),
+        ({"venue_last_non_reg_trade_time": "2026-01-02T16:00:00-05:00"}, {}, "123.450000"),
+        (
+            {"last_trade_price": None, "venue_last_non_reg_trade_time": None},
+            {},
+            "123.450000",
+        ),
+        ({"venue_last_non_reg_trade_time": "2026-01-02T15:59:58-05:00"}, {}, "122.100000"),
+        ({"venue_last_non_reg_trade_time": "2026-01-02T20:59:59Z"}, {}, "122.100000"),
+        ({"venue_last_non_reg_trade_time": None}, {}, "122.100000"),
+        ({"venue_last_trade_time": None}, {}, "122.100000"),
+        (
+            {
+                "venue_last_non_reg_trade_time": "2026-01-02T09:00:00Z",
+                "last_extended_hours_trade_price": None,
+            },
+            {},
+            "121.000000",
+        ),
         ({"last_non_reg_trade_price": None}, {}, "122.100000"),
         (
             {"last_non_reg_trade_price": "", "last_extended_hours_trade_price": None},
@@ -415,7 +433,21 @@ NONE_OF_THE_TRADES = {
             "122.500000",
         ),
     ],
-    ids=["overnight", "extended", "last", "regular-hours", "ask", "bid"],
+    ids=[
+        "non-regular-later",
+        "non-regular-later-other-offset",
+        "non-regular-no-last-trade",
+        "non-regular-earlier-other-offset",
+        "non-regular-same-time",
+        "non-regular-no-time",
+        "regular-no-time",
+        "non-regular-earlier-no-extended",
+        "extended",
+        "last",
+        "regular-hours",
+        "ask",
+        "bid",
+    ],
 )
 def test_select_price_picks_by_the_rule(
     fields: dict[str, Any], options: dict[str, Any], expected: str

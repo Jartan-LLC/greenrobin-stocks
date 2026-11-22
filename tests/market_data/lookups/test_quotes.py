@@ -474,6 +474,8 @@ def latest_quotes(**fields: Any) -> dict[str, Any]:
 
 SESSION_PRICES = {
     "last_non_reg_trade_price": "123.450000",
+    "venue_last_non_reg_trade_time": "2026-01-03T01:00:00Z",
+    "venue_last_trade_time": "2026-01-02T20:59:59Z",
     "last_extended_hours_trade_price": "122.100000",
     "last_trade_price": "121.000000",
     "ask_price": "122.600000",
@@ -481,7 +483,7 @@ SESSION_PRICES = {
 }
 
 
-def test_the_latest_price_prefers_the_overnight_trade(client: Client, http: HttpMock):
+def test_the_latest_price_prefers_a_later_non_regular_trade(client: Client, http: HttpMock):
     fixture = latest_quotes(**SESSION_PRICES)
     fixture["results"].append(None)
     answer_quotes(http, "AAPL,ZZZZ", json=fixture)
@@ -503,7 +505,7 @@ def test_the_latest_price_prefers_the_overnight_trade(client: Client, http: Http
         ),
         ({"last_non_reg_trade_price": "", "last_extended_hours_trade_price": ""}, "121.000000"),
     ],
-    ids=["null-overnight", "empty-overnight", "null-both", "empty-both"],
+    ids=["null-non-regular", "empty-non-regular", "null-both", "empty-both"],
 )
 def test_the_latest_price_falls_back_through_each_absent_trade_price(
     client: Client, http: HttpMock, absent: dict[str, Any], expected: str
@@ -511,6 +513,18 @@ def test_the_latest_price_falls_back_through_each_absent_trade_price(
     answer_quotes(http, "AAPL", json=latest_quotes(**{**SESSION_PRICES, **absent}))
 
     assert client.get_latest_price("AAPL") == [Decimal(expected)]
+
+
+def test_the_latest_price_skips_a_non_regular_trade_older_than_the_regular_one(
+    client: Client, http: HttpMock
+):
+    older = {
+        "venue_last_non_reg_trade_time": "2026-01-02T09:00:00Z",
+        "last_extended_hours_trade_price": None,
+    }
+    answer_quotes(http, "AAPL", json=latest_quotes(**{**SESSION_PRICES, **older}))
+
+    assert client.get_latest_price("AAPL") == [Decimal("121.000000")]
 
 
 def test_without_extended_hours_the_latest_price_is_the_last_trade(client: Client, http: HttpMock):
