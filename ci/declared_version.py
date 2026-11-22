@@ -4,9 +4,9 @@ The build job runs ``declared_version.py REF_TYPE REF_NAME`` from the
 repository root, given the runner's ``GITHUB_REF_TYPE`` and
 ``GITHUB_REF_NAME``. It reads ``__version__`` from
 ``src/greenrobin_stocks/__init__.py`` without importing the package, so it needs
-none of the package's dependencies. On a tag, the tag must be ``v`` and that
-version as written: ``v4.0.0-rc.1`` doesn't match ``4.0.0rc1``. On a branch (a
-manual run) there is no tag to check.
+none of the package's dependencies. On a tag, the tag must be ``v`` followed by
+that version as written: ``v4.0.0-rc.1`` doesn't match ``4.0.0rc1``. On a
+branch (a manual run) there is no tag to check.
 
 It prints ``version=<declared version>`` for ``$GITHUB_OUTPUT``. On a failure it
 prints nothing there and one ``::error::`` on stderr. Standard library only, so

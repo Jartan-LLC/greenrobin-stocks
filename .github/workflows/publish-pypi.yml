@@ -41,8 +41,8 @@ jobs:
 
       - run: uv pip install -r ci/requirements.txt
 
-      # On a tag, fails unless the tag is v and __version__; on a branch (a manual run),
-      # publishes the version that commit declares.
+      # On a tag, fails unless the tag is v followed by __version__; on a branch (a manual
+      # run), publishes the version that commit declares.
       - name: Read __version__ and check it against the tag
         id: version
         run: python ci/declared_version.py "$GITHUB_REF_TYPE" "$GITHUB_REF_NAME" >>"$GITHUB_OUTPUT"
