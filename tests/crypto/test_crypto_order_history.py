@@ -3,8 +3,8 @@
 Every read is a ``CryptoOrder`` with exact numbers and timestamps, complete or raising: a
 failed page raises, an empty history is ``[]``. An order id that would name another
 resource is refused before anything is sent. No read touches the crypto account, the
-pairs or a quote, except one routine that reads the orders and then the pairs, which
-reads the pairs once.
+pairs or a quote, except the test routine ``export_reads``, which reads the orders and
+then the pairs once.
 """
 
 import re
