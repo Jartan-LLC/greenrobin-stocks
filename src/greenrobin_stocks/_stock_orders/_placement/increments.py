@@ -80,10 +80,8 @@ def places(value: Decimal) -> int:
     >>> places(Decimal("0.38000")), places(Decimal("1E+3")), places(Decimal("0.0001"))
     (2, 0, 4)
     """
-    _, digits, exponent = value.as_tuple()
-    if not isinstance(exponent, int):
-        msg = f"value must be finite, not {value}"
-        raise ValueError(msg)
+    exponent = finite_exponent(value, "value")
+    digits = value.as_tuple().digits
     significant = len(digits)
     while significant and digits[significant - 1] == 0:
         significant -= 1

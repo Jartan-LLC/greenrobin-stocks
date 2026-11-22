@@ -14,13 +14,9 @@ it, and sends it with :func:`send_order`.
 
 from greenrobin_stocks._accounts import resolve_account
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import (
-    IncompleteResponseError,
-    instrument_for_symbol,
-    quote_for_symbol,
-)
+from greenrobin_stocks._market_data import instrument_for_symbol, quote_for_symbol
 from greenrobin_stocks._models.errors import UnreadableFieldError
-from greenrobin_stocks._request import JSONValue
+from greenrobin_stocks._request import IncompleteResponseError, JSONValue
 from greenrobin_stocks._request.entries import exchange
 from greenrobin_stocks._stock_orders._history import ORDERS_URL, StockOrder, order_of_reply
 from greenrobin_stocks._stock_orders._placement.bodies import (

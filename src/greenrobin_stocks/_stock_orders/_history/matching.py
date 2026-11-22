@@ -8,9 +8,10 @@ from typing import Final
 
 from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data import IncompleteResponseError, instrument_for_symbol
+from greenrobin_stocks._market_data import instrument_for_symbol
 from greenrobin_stocks._models.base import declared_fields
 from greenrobin_stocks._models.numeric_input import check_number
+from greenrobin_stocks._request import IncompleteResponseError
 from greenrobin_stocks._stock_orders._history.models import StockOrder
 from greenrobin_stocks._stock_orders._history.vocabulary import list_stock_orders
 

@@ -145,28 +145,30 @@ def build_body(
 def _quoted_fields(spec: OrderSpec, reads: Reads, order_form_version: int) -> dict[str, JSONValue]:
     ask = select_price(reads.quote, price_type="ask_price")
     bid = select_price(reads.quote, price_type="bid_price")
-    sized_by = ("ask_price", ask) if spec.side == "buy" else ("bid_price", bid)
+    sized_price, sized_field = (ask, "ask_price") if spec.side == "buy" else (bid, "bid_price")
     fields: dict[str, JSONValue] = {
         "ask_price": plain_decimal(shape_price(ask, "half_up")),
         "bid_price": plain_decimal(shape_price(bid, "half_up")),
         "bid_ask_timestamp": bid_ask_timestamp(reads.now),
-        "quantity": _quantity(spec, *sized_by),
+        "quantity": _quantity(spec, price=sized_price, field=sized_field),
         "order_form_version": order_form_version,
     }
     fields.update(_kind_fields(spec, ask, reads.tick))
     return fields
 
 
-def _quantity(spec: OrderSpec, field: str, price: Decimal) -> str:
+def _quantity(spec: OrderSpec, *, price: Decimal, field: str) -> str:
     if spec.quantity is not None:
         return plain_decimal(spec.quantity)
     if spec.amount_in_dollars is None:
         msg = "an order spec holds neither a quantity nor an amount"
         raise ValueError(msg)
-    return plain_decimal(dollar_quantity(spec.amount_in_dollars, _usable(spec, price, field)))
+    return plain_decimal(
+        dollar_quantity(spec.amount_in_dollars, _usable(spec, price=price, field=field))
+    )
 
 
-def _usable(spec: OrderSpec, price: Decimal, field: str) -> Decimal:
+def _usable(spec: OrderSpec, *, price: Decimal, field: str) -> Decimal:
     """Return the quote price an order is computed from, refusing one not above zero.
 
     A zero or negative price is Robinhood's data, not the caller's argument, so it raises the
@@ -181,7 +183,9 @@ def _kind_fields(spec: OrderSpec, ask: Decimal, tick: Decimal | None) -> dict[st
     if spec.kind == "market":
         if spec.side == "sell":
             return {"type": "market", "trigger": "immediate"}
-        collar = plain_decimal(shape_price(_usable(spec, ask, "ask_price"), "up", tick=tick))
+        collar = plain_decimal(
+            shape_price(_usable(spec, price=ask, field="ask_price"), "up", tick=tick)
+        )
         return {
             "type": "limit",
             "trigger": "immediate",
@@ -218,7 +222,9 @@ def _trailing_fields(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:
         msg = "a trailing-stop spec lacks its quantity, trail or trail type"
         raise ValueError(msg)
     last = _usable(
-        spec, select_price(reads.quote, include_extended_hours=False), "last_trade_price"
+        spec,
+        price=select_price(reads.quote, include_extended_hours=False),
+        field="last_trade_price",
     )
     sell = spec.side == "sell"
     exact = trailing_stop(
