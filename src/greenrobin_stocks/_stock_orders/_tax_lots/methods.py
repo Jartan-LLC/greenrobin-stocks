@@ -100,8 +100,8 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
                 been placed, so check the open orders and the recent order history
-                (``get_all_stock_orders``) before placing it again: an order that filled is no
-                longer open.
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         sale = tax_lot_sale(
@@ -200,8 +200,8 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
                 been placed, so check the open orders and the recent order history
-                (``get_all_stock_orders``) before placing it again: an order that filled is no
-                longer open.
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         sale = tax_lot_sale(

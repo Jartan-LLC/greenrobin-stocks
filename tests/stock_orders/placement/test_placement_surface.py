@@ -40,7 +40,8 @@ EVERY_METHOD = [
     "choice isn't one of its accepted values; account_number isn't ASCII letters and digits",
     "The order is sent once and never resent: after a timeout or a dropped connection on its "
     "POST it may have been placed, so check the open orders and the recent order history "
-    "(get_all_stock_orders) before placing it again: an order that filled is no longer open.",
+    "(get_all_stock_orders) before placing it again. An order that filled is no longer open, so "
+    "the open orders alone won't show it.",
 ]
 PRICE_RULE = [
     "A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when "
