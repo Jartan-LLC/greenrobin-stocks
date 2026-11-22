@@ -1,8 +1,6 @@
 """Company data: fundamentals, ratings, events, earnings, news, splits and historicals.
 
-It imports the shared lookup vocabulary from
-``greenrobin_stocks._market_data._lookups``, never from ``greenrobin_stocks._market_data``,
-which imports this package.
+It imports the shared lookup names as the slot root's docstring says.
 
 ``methods`` holds the two mixins, each method a thin pair over one routine of
 ``fundamentals``, ``historicals`` or ``reads``; ``models`` holds the models, ``arguments``
