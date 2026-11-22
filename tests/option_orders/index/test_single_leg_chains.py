@@ -9,9 +9,9 @@ import pytest
 from greenrobin_stocks import (
     AmbiguousOptionError,
     Client,
-    IncompleteResponseError,
     NoTradableChainError,
     OptionNotFoundError,
+    UnexpectedResponseError,
     UnknownSymbolError,
 )
 from tests.conftest import HttpMock
@@ -95,12 +95,12 @@ def test_an_index_listing_no_chain_raises_no_tradable_chain(client: Client, http
     assert requests(http) == [index_read("SPX")]
 
 
-def test_a_listed_chain_missing_from_its_page_raises_incomplete(client: Client, http: HttpMock):
+def test_a_listed_chain_missing_from_its_page_raises_unexpected(client: Client, http: HttpMock):
     answer_index(http, "SPX", [chain_id for chain_id, _ in TWO_CHAINS])
     http.get(OPTION_CHAINS, query={"ids": SPX_CHAIN}, json=chain_page(SPX_CHAIN, "SPX"))
     http.get(OPTION_CHAINS, query={"ids": SPXW_CHAIN}, json=page())
 
-    with pytest.raises(IncompleteResponseError):
+    with pytest.raises(UnexpectedResponseError):
         single_leg(client, "order_sell_option_limit", ASKED, "SPX")
 
     assert order_posts(http) == []
