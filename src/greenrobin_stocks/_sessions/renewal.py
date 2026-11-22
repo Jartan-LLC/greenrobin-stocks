@@ -154,12 +154,12 @@ def before_request(state: ClientState) -> Routine[None]:
         yield from renew(state, current.record, "before_request")
         return
     now = state.clock.now()
-    if not _keep_alive_due(sessions, current.record, now):
+    if not _keep_alive_wanted(sessions, current.record, now):
         return
     try:
         yield from renew(state, current.record, KEEP_ALIVE_TRIGGER)
         adopted = sessions.current
-        if adopted is not None and _keep_alive_due(sessions, adopted.record, now):
+        if adopted is not None and _keep_alive_wanted(sessions, adopted.record, now):
             yield from renew(state, adopted.record, KEEP_ALIVE_TRIGGER)
     except RequestFailedError as error:
         kept = _pair_kept(error)
@@ -194,7 +194,7 @@ def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[N
         yield from renew(state, current.record, "after_unauthorized")
 
 
-def _keep_alive_due(sessions: SessionState, record: SessionRecord, now: float) -> bool:
+def _keep_alive_wanted(sessions: SessionState, record: SessionRecord, now: float) -> bool:
     return not _held(sessions, record, now) and keep_alive_due(record, sessions.keep_alive_age, now)
 
 
@@ -371,6 +371,7 @@ def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Rout
     raise FullLoginRequiredError(FULL_LOGIN_MESSAGE)
 
 
+# Apart from ``login._token_record`` on purpose; that function's comment says why.
 def _renewed_record(
     answer: JSONValue, stale: SessionRecord, issued_at: float
 ) -> SessionRecord | None:

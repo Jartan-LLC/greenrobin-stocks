@@ -284,7 +284,7 @@ def _completion_never_approved(http: HttpMock, monkeypatch: pytest.MonkeyPatch) 
 Setup = Callable[[HttpMock, pytest.MonkeyPatch], None]
 TIMEOUTS: list[tuple[Setup, str, tuple[str, str], int]] = [
     (_challenge_never_comes, "challenge read", ("GET", INQUIRIES_URL), 12),
-    (_sms_code_rejected_too_late, "SMS code", ("POST", SMS_RESPOND_URL), 1),
+    (_sms_code_rejected_too_late, "verification code", ("POST", SMS_RESPOND_URL), 1),
     (_completion_never_approved, "workflow completion", ("POST", INQUIRIES_URL), 24),
 ]
 
@@ -303,7 +303,7 @@ def test_a_wait_running_out_raises_naming_its_step_unchained_and_sends_nothing_m
     count: int,
 ) -> None:
     setup(http, monkeypatch)
-    if step == "SMS code":
+    if step == "verification code":
         # The code is entered after the SMS step's 60 s have passed.
         clock = harness_run.clock
         answer = PLANTED_SMS_CODE

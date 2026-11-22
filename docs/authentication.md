@@ -39,7 +39,9 @@ asyncio.run(main())
 ```
 
 Leave out `username` and `login` asks for it on the terminal; leave out `password` and it asks
-for it without echoing what you type.
+for it without echoing what you type. On an `AsyncClient`, a prompt waits in a worker thread,
+which can't be interrupted: cancelling `login` while a prompt for the username, the password
+or the code waits, with `asyncio.timeout` for example, takes effect only once you answer it.
 
 **App approval.** When Robinhood asks to verify the login, approve it in the Robinhood app.
 While the login waits, it logs this WARNING:
@@ -81,7 +83,7 @@ file written:
 - `RequestRefusedError` when Robinhood refuses the login, such as for a wrong password; its
   `status` and `body` hold Robinhood's answer.
 - `VerificationTimeoutError` when the verification isn't completed in time; its `step` names
-  the step that ran out (reading the challenge, the app approval, the SMS code, the
+  the step that ran out (reading the challenge, the app approval, the verification code, the
   workflow's completion or the re-login).
 - Another `RequestFailedError`, such as `RequestTimeoutError` or `ConnectionFailedError`, when
   a request of the login fails; `UnexpectedResponseError` when Robinhood's answer is one the
@@ -197,15 +199,16 @@ client is built, before any request, and an `expires_in` below 1 raises `ValueEr
 
 **What it holds.** The file holds the account's access token and refresh token, the device
 token they were issued to, the token type, when they were issued, the lifetime and scope
-asked for, and the username of the full login that wrote it. Anyone who reads it can act on the account as you. Never share it, never copy it
-into a repository, and never commit it: add `*.session.json` to your `.gitignore`.
+Robinhood granted, and the username of the full login that wrote it. Anyone who reads it can
+act on the account as you. Never share it, never copy it into a repository, and never commit
+it: add `*.session.json` to your `.gitignore`.
 
 **How it is kept private.** Every write replaces the file whole and leaves it mode `0600`,
 readable and writable by you only, whatever its mode was before. A directory the library
 creates for it, such as `~/.tokens`, is mode `0700`. A directory that already exists keeps its
-mode, since you may have chosen to share it. A login from the stored session only reads the
-file and doesn't change its mode, so check a file you copied or restored, and make it private
-yourself:
+mode, since you may have chosen to share it. A login whose stored access token Robinhood
+accepts only reads the file and doesn't change its mode, so check a file you copied or
+restored, and make it private yourself:
 
 ```bash
 chmod 600 <directory>/robinhood.session.json

@@ -124,10 +124,11 @@ class SyncMethods(SyncCore):
         the file's device token follows only when the stored session can't be refreshed. A
         full login posts the credentials. When Robinhood asks to verify the login, approve
         it in the Robinhood app; when no approval comes within 120 seconds, or with
-        ``force_sms``, the login asks on the terminal for the code Robinhood sends by SMS. Once the login succeeds, the client is logged in, and
-        with ``store_session`` on its session is written to the session file, readable by
-        its owner only. When the login raises, the client stays logged out and no session
-        file is written. With ``store_session`` off, any session file is left as it is.
+        ``force_sms``, the login asks on the terminal for the code Robinhood sends by SMS.
+        Once the login succeeds, the client is logged in, and with ``store_session`` on its
+        session is written to the session file, readable by its owner only. When the login
+        raises, the client stays logged out and no session file is written. With
+        ``store_session`` off, any session file is left as it is.
 
         Args:
             username: The Robinhood username; asked for on the terminal when not given.
@@ -291,10 +292,15 @@ class AsyncMethods(AsyncCore):
         the file's device token follows only when the stored session can't be refreshed. A
         full login posts the credentials. When Robinhood asks to verify the login, approve
         it in the Robinhood app; when no approval comes within 120 seconds, or with
-        ``force_sms``, the login asks on the terminal for the code Robinhood sends by SMS. Once the login succeeds, the client is logged in, and
-        with ``store_session`` on its session is written to the session file, readable by
-        its owner only. When the login raises, the client stays logged out and no session
-        file is written. With ``store_session`` off, any session file is left as it is.
+        ``force_sms``, the login asks on the terminal for the code Robinhood sends by SMS.
+        Once the login succeeds, the client is logged in, and with ``store_session`` on its
+        session is written to the session file, readable by its owner only. When the login
+        raises, the client stays logged out and no session file is written. With
+        ``store_session`` off, any session file is left as it is.
+
+        A terminal prompt (the username, the password or the code) waits in a worker
+        thread, which can't be interrupted: cancelling the login while a prompt waits,
+        ``asyncio.timeout`` included, takes effect only once the prompt is answered.
 
         Args:
             username: The Robinhood username; asked for on the terminal when not given.

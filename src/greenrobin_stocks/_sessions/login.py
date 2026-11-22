@@ -8,11 +8,12 @@ refused point is already current and saved, so only the last two steps remain.
 
 With storing on, ``login`` first reads the session file. A file that records another username
 than the one ``login`` was given raises ``SessionUsernameMismatchError`` before anything is
-sent. A file with an access token is checked with one read carrying it: accepted, the client is logged in from the stored session;
-refused 401, or a file with no access token, goes to the refused point, which renews the
-stored session first and runs a full login with the file's device token only when it can't be
-renewed; any other failure raises, the client logged out and the file kept. With storing off,
-``login`` touches neither the session file nor its lock file: it is a full login.
+sent. A file with an access token is checked with one read carrying it: accepted, the client
+is logged in from the stored session; refused 401, or a file with no access token, goes to
+the refused point, which renews the stored session first and runs a full login with the
+file's device token only when it can't be renewed; any other failure raises, the client
+logged out and the file kept. With storing off, ``login`` touches neither the session file
+nor its lock file: it is a full login.
 
 The token login builds the session from the tokens the caller holds and sends nothing.
 
@@ -430,6 +431,9 @@ def _relogin(state: ClientState, body: JSONValue) -> Routine[Answer]:
     raise VerificationTimeoutError(RELOGIN_STEP)
 
 
+# ``renewal._renewed_record`` builds a refresh answer's record apart on purpose: a login answer
+# without a token type raises here, where a refresh answer keeps the old type, and one without
+# both tokens gives ``None``; one builder would take a parameter for each difference.
 def _token_record(
     answer: Answer, *, device_token: str, issued_at: float, username: str
 ) -> SessionRecord:

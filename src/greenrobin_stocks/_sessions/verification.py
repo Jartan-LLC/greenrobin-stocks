@@ -40,7 +40,7 @@ COMPLETION_SECONDS: Final = 120.0
 # The step each VerificationTimeoutError names.
 CHALLENGE_STEP: Final = "challenge read"
 APPROVAL_STEP: Final = "app approval"
-CODE_STEP: Final = "SMS code"
+CODE_STEP: Final = "verification code"
 COMPLETION_STEP: Final = "workflow completion"
 
 APPROVE_IN_APP: Final = "Approve this login in the Robinhood app: waiting up to %g s"

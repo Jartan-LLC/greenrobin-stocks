@@ -5,6 +5,9 @@ from typing import Final
 
 from greenrobin_stocks._core import GreenrobinStocksError
 
+# ``FullLoginRequiredError`` is raised with this message at each site rather than taking it
+# as a default: the public API convention makes a parameter with a default keyword-only
+# (A-2), which would break the positional ``FullLoginRequiredError(message)`` calls.
 FULL_LOGIN_MESSAGE: Final[str] = (
     "The session can't be renewed, so a full login is needed: call login(), which may need "
     "approval in the Robinhood app."
@@ -19,7 +22,7 @@ class VerificationTimeoutError(GreenrobinStocksError):
     out; log in again to start a new verification.
 
     Attributes:
-        step: The step that ran out, such as ``"app approval"`` or ``"SMS code"``; the
+        step: The step that ran out, such as ``"app approval"`` or ``"verification code"``; the
             message names it too.
     """
 
