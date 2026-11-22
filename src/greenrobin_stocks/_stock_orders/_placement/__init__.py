@@ -7,10 +7,13 @@ POST. ``pipeline`` runs stages 2 to 6.
 
 It imports the stock-order vocabulary from ``greenrobin_stocks._stock_orders._history``, never
 from ``greenrobin_stocks._stock_orders``, which imports this package. The tax-lot sell imports
-the placement stages from here: the stage-1 vocabulary, checks and builders of ``checks``,
-``prepare_order``, ``send_order`` and ``place_order`` of ``pipeline``, and the order form
-version its body replaces placement's with. ``bodies.new_ref_id`` is the one point a test
-replaces to fix an order's ``ref_id``.
+from here the ``check_*`` helpers, ``OrderKind``, ``OrderSpec``, ``Session``, ``TimeInForce``,
+``SESSIONS`` and ``TIMES_IN_FORCE`` of ``checks``, ``prepare_order`` and ``send_order`` of
+``pipeline``, and ``TAX_LOT_ORDER_FORM_VERSION``, the order form version its body replaces
+placement's with. The other stage names bound here (``Side``, ``TrailType``, the three order
+builders of ``checks`` and ``place_order``) have no importer in the library outside this
+package; the placement tests check them as part of the stage contract. ``bodies.new_ref_id``
+is the one point a test replaces to fix an order's ``ref_id``.
 
 The order methods are in ``methods``; nothing here is exported from the package.
 """
