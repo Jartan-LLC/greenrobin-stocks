@@ -1,10 +1,9 @@
 """The futures slot's orders: the futures cancel and the exception it raises.
 
-It holds the names the slot composes, filled from its own modules over the reads' routines,
-and changes neither the slot's composition nor ``_reads``. ``futures_cancel`` holds the
-cancel's routine, ``futures_methods`` the clients' methods over it, and ``errors`` the
-exception, which ``__all__`` lists. At import, a member defined beside the core base, or a
-class two modules export, fails naming it.
+It holds the names the slot composes, filled from its own modules over the reads' routines.
+``futures_cancel`` holds the cancel's routine, ``futures_methods`` the clients' methods over
+it, and ``errors`` the exception, which ``__all__`` lists. At import, a member defined beside
+the core base, or a class two modules export, fails naming it.
 """
 
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401

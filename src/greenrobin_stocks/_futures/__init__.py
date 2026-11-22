@@ -1,4 +1,4 @@
-"""The futures package: futures and event contracts (#84).
+"""The futures package: futures and event contracts.
 
 This slot adds to ``Client``, ``AsyncClient`` and the package exports from this package
 only. It fills the five names every slot has, which the composition (``_clients.py``) and
