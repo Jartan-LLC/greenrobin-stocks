@@ -8,7 +8,13 @@ runs it.
 
 import pytest
 
-from greenrobin_stocks import Client, RequestRefusedError, StockOrder, UnreadableFieldError
+from greenrobin_stocks import (
+    Client,
+    RequestRefusedError,
+    StockOrder,
+    UnreadableFieldError,
+    _accounts,
+)
 from greenrobin_stocks._accounts._records import tax_lots
 from greenrobin_stocks._stock_orders import list_stock_orders
 from greenrobin_stocks._stock_orders._history import (
@@ -117,7 +123,8 @@ def test_an_accepted_order_id_is_returned_as_the_same_object(order_id: str):
     assert check_order_id(order_id) is order_id
 
 
-def test_the_order_id_check_is_the_tax_lot_reads_own():
+def test_the_order_id_check_is_the_tax_lot_reads_own_through_the_accounts_slot():
+    assert check_order_id is _accounts.check_order_id
     assert check_order_id is tax_lots.check_order_id
 
 

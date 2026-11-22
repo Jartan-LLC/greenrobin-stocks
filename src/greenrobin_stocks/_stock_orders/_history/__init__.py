@@ -14,7 +14,7 @@ Only the classes in ``__all__`` are exported from the package.
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
 # read as an explicit re-export.
 
-from greenrobin_stocks._accounts._records.tax_lots import check_order_id as check_order_id
+from greenrobin_stocks._accounts import check_order_id as check_order_id
 from greenrobin_stocks._stock_orders._history.methods import AsyncMethods as AsyncMethods
 from greenrobin_stocks._stock_orders._history.methods import SyncMethods as SyncMethods
 from greenrobin_stocks._stock_orders._history.models import StockOrder as StockOrder

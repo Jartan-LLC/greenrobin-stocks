@@ -8,8 +8,9 @@ summary and the tax lots, and their models. It reads symbols through the stock l
 which imports this package.
 
 It also binds, package-private, the routines and helpers ``_holdings`` builds holdings
-with; ``_holdings`` imports them from here. Only the classes in ``__all__`` are exported
-from the package.
+with; ``_holdings`` imports them from here. It also binds ``check_order_id``, the order-id
+check of the tax-lot reads, which the slot re-imports for the stock-order slot. Only the
+classes in ``__all__`` are exported from the package.
 """
 
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401
@@ -39,6 +40,7 @@ from greenrobin_stocks._accounts._records.summary import AccountSummary as Accou
 from greenrobin_stocks._accounts._records.tax_lots import ClosedTaxLot as ClosedTaxLot
 from greenrobin_stocks._accounts._records.tax_lots import SelectedTaxLot as SelectedTaxLot
 from greenrobin_stocks._accounts._records.tax_lots import TaxLot as TaxLot
+from greenrobin_stocks._accounts._records.tax_lots import check_order_id as check_order_id
 from greenrobin_stocks._accounts._records.user_profiles import BasicProfile as BasicProfile
 from greenrobin_stocks._accounts._records.user_profiles import (
     InvestmentProfile as InvestmentProfile,

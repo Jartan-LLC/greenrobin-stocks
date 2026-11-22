@@ -8,8 +8,7 @@ every request and page failure propagate as the request path raised it.
 
 from typing import Final
 
-from greenrobin_stocks._accounts import check_account_number
-from greenrobin_stocks._accounts._records.tax_lots import check_order_id
+from greenrobin_stocks._accounts import check_account_number, check_order_id
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import paginate, request
