@@ -291,38 +291,34 @@ def test_a_by_dollar_quantity_is_the_amount_over_the_ask_or_bid_rounded_up(  # n
     ],
 )
 @pytest.mark.parametrize("price", ["0.00", "-1"])
-def test_a_zero_or_negative_quote_price_is_refused_after_the_quote_with_no_post(
+def test_a_zero_or_negative_quote_price_raises_the_absent_price_error_with_no_post(
     client: Client, http: HttpMock, name: str, field: str, price: str
 ):
     answer_listing(http)
     answer_instrument(http)
     answer_quote(http, **{field.removesuffix("_price"): price})
 
-    with pytest.raises(ValueError, match=r"^no usable quote price") as raised:
+    with pytest.raises(IncompleteResponseError) as raised:
         place(client, name)
 
-    assert str(raised.value) == (
-        f"no usable quote price was returned: {field} for {SYMBOL!r} is {price}"
-    )
+    assert (raised.value.field, raised.value.subject) == (field, SYMBOL)
     assert requests(http) == [LISTING_REQUEST, instrument_request(), quote_request()]
     assert posts(http) == []
 
 
 @pytest.mark.parametrize("name", ["order_buy_market", "order_buy_fractional_by_quantity", "order"])
 @pytest.mark.parametrize("price", ["0.00", "-1"])
-def test_a_market_buy_against_a_zero_or_negative_ask_is_refused_with_no_post(
+def test_a_market_buy_against_a_zero_or_negative_ask_raises_the_absent_price_error_with_no_post(
     client: Client, http: HttpMock, name: str, price: str
 ):
     answer_listing(http)
     answer_instrument(http)
     answer_quote(http, ask=price)
 
-    with pytest.raises(ValueError, match=r"^no usable quote price") as raised:
+    with pytest.raises(IncompleteResponseError) as raised:
         place(client, name)
 
-    assert str(raised.value) == (
-        f"no usable quote price was returned: ask_price for {SYMBOL!r} is {price}"
-    )
+    assert (raised.value.field, raised.value.subject) == ("ask_price", SYMBOL)
     assert requests(http) == [LISTING_REQUEST, instrument_request(), quote_request()]
     assert posts(http) == []
 

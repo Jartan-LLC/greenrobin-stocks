@@ -136,9 +136,10 @@ class IncompleteResponseError(GreenrobinStocksError):
     Raised for a missing field the call needs, such as a name, symbol, id, instrument or
     price, in an answer that otherwise has the shape the call reads; an answer of another
     shape, such as one without its ``results`` list or a list that doesn't match the values
-    sent, raises ``UnexpectedResponseError``. It isn't a ``RequestFailedError``: the request
-    succeeded, and the exception has no method, URL, status or body. The message names the
-    field and what was asked about, never a value from the answer.
+    sent, raises ``UnexpectedResponseError``. A quote price a stock order is computed from
+    counts as missing when it is zero or negative. It isn't a ``RequestFailedError``: the
+    request succeeded, and the exception has no method, URL, status or body. The message
+    names the field and what was asked about, never a value from the answer.
 
     Example:
         >>> from greenrobin_stocks import IncompleteResponseError

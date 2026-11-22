@@ -71,14 +71,14 @@ class SyncMethods(SyncCore):
                 a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity has more than 6 decimal places; the quote's ask is zero or
-                negative; ``market_hours`` isn't ``"regular_hours"``; ``time_in_force`` is
-                ``"gtc"``. Each is raised before the order is sent.
+                digits; the quantity has more than 6 decimal places; ``market_hours`` isn't
+                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
+                is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its ask is zero or negative; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -146,14 +146,14 @@ class SyncMethods(SyncCore):
                 a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity has more than 6 decimal places; the quote's ask is zero or
-                negative; ``market_hours`` isn't ``"regular_hours"``; ``time_in_force`` is
-                ``"gtc"``. Each is raised before the order is sent.
+                digits; the quantity has more than 6 decimal places; ``market_hours`` isn't
+                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
+                is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its ask is zero or negative; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -223,14 +223,14 @@ class SyncMethods(SyncCore):
                 a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; ``amount_in_dollars`` is under $1; the quote's ask is zero or negative;
-                ``market_hours`` isn't ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is
-                raised before the order is sent.
+                digits; ``amount_in_dollars`` is under $1; ``market_hours`` isn't
+                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
+                is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its ask is zero or negative; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -571,13 +571,13 @@ class SyncMethods(SyncCore):
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
-                last trade price isn't above zero; the rounded stop price isn't above the last trade
-                price. Each is raised before the order is sent.
+                rounded stop price isn't above the last trade price. Each is raised before the order
+                is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its last trade price isn't above zero; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -795,14 +795,14 @@ class SyncMethods(SyncCore):
                 a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; ``amount_in_dollars`` is under $1; the quote's bid is zero or negative;
-                ``market_hours`` isn't ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is
-                raised before the order is sent.
+                digits; ``amount_in_dollars`` is under $1; ``market_hours`` isn't
+                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
+                is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its bid is zero or negative; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1147,14 +1147,13 @@ class SyncMethods(SyncCore):
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
-                last trade price isn't above zero; the stop price would be at or below zero; the
-                rounded stop price isn't below the last trade price. Each is raised before the order
-                is sent.
+                stop price would be at or below zero; the rounded stop price isn't below the last
+                trade price. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its last trade price isn't above zero; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1244,15 +1243,15 @@ class SyncMethods(SyncCore):
                 ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
-                last trade price isn't above zero; a sell's stop price would be at or below zero;
-                the rounded stop price isn't below the last trade price for a sell or above it for a
-                buy. Each is raised before the order is sent.
+                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; a
+                sell's stop price would be at or below zero; the rounded stop price isn't below the
+                last trade price for a sell or above it for a buy. Each is raised before the order
+                is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its last trade price isn't above zero; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1345,14 +1344,13 @@ class SyncMethods(SyncCore):
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional on any kind but a market order, or has more than
                 6 decimal places; a price is off its increment or the instrument's tick;
-                ``time_in_force`` is ``"gtc"`` on a market order; the quote's ask is zero or
-                negative on a market buy; the order isn't a limit order and ``market_hours`` isn't
-                ``"regular_hours"``. Each is raised before the order is sent.
+                ``time_in_force`` is ``"gtc"`` on a market order; the order isn't a limit order and
+                ``market_hours`` isn't ``"regular_hours"``. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its ask is zero or negative on a market buy; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1430,14 +1428,14 @@ class AsyncMethods(AsyncCore):
                 a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity has more than 6 decimal places; the quote's ask is zero or
-                negative; ``market_hours`` isn't ``"regular_hours"``; ``time_in_force`` is
-                ``"gtc"``. Each is raised before the order is sent.
+                digits; the quantity has more than 6 decimal places; ``market_hours`` isn't
+                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
+                is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its ask is zero or negative; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1505,14 +1503,14 @@ class AsyncMethods(AsyncCore):
                 a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity has more than 6 decimal places; the quote's ask is zero or
-                negative; ``market_hours`` isn't ``"regular_hours"``; ``time_in_force`` is
-                ``"gtc"``. Each is raised before the order is sent.
+                digits; the quantity has more than 6 decimal places; ``market_hours`` isn't
+                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
+                is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its ask is zero or negative; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1582,14 +1580,14 @@ class AsyncMethods(AsyncCore):
                 a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; ``amount_in_dollars`` is under $1; the quote's ask is zero or negative;
-                ``market_hours`` isn't ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is
-                raised before the order is sent.
+                digits; ``amount_in_dollars`` is under $1; ``market_hours`` isn't
+                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
+                is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its ask is zero or negative; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1930,13 +1928,13 @@ class AsyncMethods(AsyncCore):
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
-                last trade price isn't above zero; the rounded stop price isn't above the last trade
-                price. Each is raised before the order is sent.
+                rounded stop price isn't above the last trade price. Each is raised before the order
+                is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its last trade price isn't above zero; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -2154,14 +2152,14 @@ class AsyncMethods(AsyncCore):
                 a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; ``amount_in_dollars`` is under $1; the quote's bid is zero or negative;
-                ``market_hours`` isn't ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is
-                raised before the order is sent.
+                digits; ``amount_in_dollars`` is under $1; ``market_hours`` isn't
+                ``"regular_hours"``; ``time_in_force`` is ``"gtc"``. Each is raised before the order
+                is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its bid is zero or negative; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -2506,14 +2504,13 @@ class AsyncMethods(AsyncCore):
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
-                last trade price isn't above zero; the stop price would be at or below zero; the
-                rounded stop price isn't below the last trade price. Each is raised before the order
-                is sent.
+                stop price would be at or below zero; the rounded stop price isn't below the last
+                trade price. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its last trade price isn't above zero; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -2603,15 +2600,15 @@ class AsyncMethods(AsyncCore):
                 ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
-                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
-                last trade price isn't above zero; a sell's stop price would be at or below zero;
-                the rounded stop price isn't below the last trade price for a sell or above it for a
-                buy. Each is raised before the order is sent.
+                digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; a
+                sell's stop price would be at or below zero; the rounded stop price isn't below the
+                last trade price for a sell or above it for a buy. Each is raised before the order
+                is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its last trade price isn't above zero; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -2704,14 +2701,13 @@ class AsyncMethods(AsyncCore):
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional on any kind but a market order, or has more than
                 6 decimal places; a price is off its increment or the instrument's tick;
-                ``time_in_force`` is ``"gtc"`` on a market order; the quote's ask is zero or
-                negative on a market buy; the order isn't a limit order and ``market_hours`` isn't
-                ``"regular_hours"``. Each is raised before the order is sent.
+                ``time_in_force`` is ``"gtc"`` on a market order; the order isn't a limit order and
+                ``market_hours`` isn't ``"regular_hours"``. Each is raised before the order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
             IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+                needs, or its ask is zero or negative on a market buy; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises

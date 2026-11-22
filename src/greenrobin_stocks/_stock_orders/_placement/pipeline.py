@@ -63,13 +63,12 @@ def prepare_order(
 
     Raises:
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits, with nothing sent; a
-            caller price isn't a multiple of the instrument's tick; or a quote price the
-            order is computed from can't be used.
+        ValueError: ``account_number`` isn't ASCII letters and digits, with nothing sent; or
+            a caller price isn't a multiple of the instrument's tick.
         DefaultAccountError: Without a number, none or several accounts are marked.
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The instrument has no ``url``, or the quote lacks a price
-            the order needs.
+            the order needs or holds a zero or negative one the order is computed from.
         UnreadableFieldError: A record holds a value its model can't read.
         RequestFailedError: A read failed.
     """

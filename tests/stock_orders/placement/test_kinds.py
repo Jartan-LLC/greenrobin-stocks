@@ -7,7 +7,13 @@ from typing import Any
 
 import pytest
 
-from greenrobin_stocks import Client, LoginRequiredError, StockOrder, UnknownSymbolError
+from greenrobin_stocks import (
+    Client,
+    IncompleteResponseError,
+    LoginRequiredError,
+    StockOrder,
+    UnknownSymbolError,
+)
 from greenrobin_stocks._market_data._lookups.urls import INSTRUMENTS
 from tests.conftest import HttpMock, posts
 from tests.stock_orders.placement.support import (
@@ -282,17 +288,15 @@ def test_a_trailing_sell_whose_stop_would_reach_zero_is_refused_after_the_quote(
     ("name", "extra"), [*TRAILING_SELLS, *TRAILING_BUYS], ids=ids([*TRAILING_SELLS, *TRAILING_BUYS])
 )
 @pytest.mark.parametrize("last", ["0.00", "-1"])
-def test_a_trailing_order_from_a_last_trade_price_not_above_zero_is_refused_with_no_post(
+def test_a_trailing_order_from_a_last_trade_price_not_above_zero_raises_the_absent_price_error(
     client: Client, http: HttpMock, name: str, extra: dict[str, object], last: str
 ):
     answer_placement(http, last=last)
 
-    with pytest.raises(ValueError, match=r"^no usable quote price") as raised:
+    with pytest.raises(IncompleteResponseError) as raised:
         getattr(client, name)(**arguments(name, trail_amount="5.00", trail_type="amount", **extra))
 
-    assert str(raised.value) == (
-        f"no usable quote price was returned: last_trade_price for {SYMBOL!r} is {last}"
-    )
+    assert (raised.value.field, raised.value.subject) == ("last_trade_price", SYMBOL)
     assert requests(http) == [LISTING_REQUEST, instrument_request(), quote_request()]
     assert posts(http) == []
 

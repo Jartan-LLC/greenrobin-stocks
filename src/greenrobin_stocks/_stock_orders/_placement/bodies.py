@@ -40,7 +40,7 @@ from typing import Final
 
 from greenrobin_stocks._market_data import StockQuote, select_price
 from greenrobin_stocks._models.numeric_input import plain_decimal
-from greenrobin_stocks._request import JSONValue
+from greenrobin_stocks._request import IncompleteResponseError, JSONValue
 from greenrobin_stocks._stock_orders._placement.checks import OrderSpec
 from greenrobin_stocks._stock_orders._placement.increments import (
     dollar_quantity,
@@ -114,12 +114,12 @@ def build_body(
         A new body for each call, which the caller may extend.
 
     Raises:
-        IncompleteResponseError: The quote lacks a price the order needs.
-        ValueError: The quote price a by-dollar order is sized at, a market buy's collar is
-            set from, or a trailing stop is computed from, is zero or negative; a trailing
-            sell's stop price would be at or below zero; a trailing stop's rounded stop price
-            isn't below the last trade price for a sell or above it for a buy; or ``spec``
-            lacks a price its kind sends.
+        IncompleteResponseError: The quote lacks a price the order needs, or the quote price
+            a by-dollar order is sized at, a market buy's collar is set from, or a trailing
+            stop is computed from is zero or negative.
+        ValueError: A trailing sell's stop price would be at or below zero; a trailing stop's
+            rounded stop price isn't below the last trade price for a sell or above it for a
+            buy; or ``spec`` lacks a price its kind sends.
     """
     body: dict[str, JSONValue] = {
         "account": reads.account_url,
@@ -167,13 +167,13 @@ def _quantity(spec: OrderSpec, field: str, price: Decimal) -> str:
 
 
 def _usable(spec: OrderSpec, price: Decimal, field: str) -> Decimal:
-    """Return the quote price an order is computed from, refusing one not above zero."""
+    """Return the quote price an order is computed from, refusing one not above zero.
+
+    A zero or negative price is Robinhood's data, not the caller's argument, so it raises the
+    error an absent price raises rather than ``ValueError``.
+    """
     if not price > 0:
-        msg = (
-            f"no usable quote price was returned: {field} for {spec.symbol!r} "
-            f"is {plain_decimal(price)}"
-        )
-        raise ValueError(msg)
+        raise IncompleteResponseError(field, subject=spec.symbol)
     return price
 
 
