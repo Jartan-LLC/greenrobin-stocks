@@ -220,7 +220,9 @@ FAILURES: dict[str, tuple[Callable[[HttpMock], None], type[Exception]]] = {
 
 @pytest.mark.parametrize("call", ["get_option_instrument_data", "_id_for_option"])
 @pytest.mark.parametrize("failure", FAILURES)
-def test_st_001s_failures_reach_the_caller(client: Client, http: HttpMock, call: str, failure: str):
+def test_each_lookup_failure_reaches_the_caller_as_its_own_class(
+    client: Client, http: HttpMock, call: str, failure: str
+):
     answer, error = FAILURES[failure]
     answer(http)
 
