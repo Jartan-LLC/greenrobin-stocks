@@ -37,9 +37,9 @@ class BankTransfer(Model):
 
     Attributes:
         id: The transfer's id, as Robinhood sends it.
-        state: The transfer's state, such as ``pending``, as text.
+        state: The transfer's state, as text.
         amount: The amount, an exact ``Decimal``.
-        direction: ``deposit`` or ``withdraw``, as text.
+        direction: The transfer's direction, as text.
         ach_relationship: The URL of the linked bank account the money moves through.
         ref_id: The reference id the request carried.
 

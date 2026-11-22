@@ -69,7 +69,7 @@ PHRASES = {
         "``ach_relationship``",
         "nothing is sent",
     ],
-    "get_unified_transfers": ["both sides' account ids and types"],
+    "get_unified_transfers": ["their names and types are unconfirmed"],
 }
 FIRST_FIELDS = ["id", "url", "account", "state", "unlinked_at"]
 ADDED_FIELDS = [

@@ -62,7 +62,7 @@ READ_PHRASES = {
     "get_stock_loan_payments": ["reachable through ``raw``"],
     "get_margin_interest": ["reachable through ``raw``"],
     "get_subscription_fees": ["names its account (``account_number``)"],
-    "get_notifications": ["devices registered for push notifications, not notifications"],
+    "get_notifications": ["returns devices, not notifications"],
 }
 ALLOWED_IMPORTS = (
     "greenrobin_stocks._core",
