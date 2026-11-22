@@ -1067,14 +1067,15 @@ class SyncMethods(SyncCore):
         It reads the whole order history; an order is open when its ``cancel_url`` is set,
         whatever its ``state``. Every open order's id is checked before the first cancel. Each
         cancel is the POST ``cancel_crypto_order`` sends for the order's id, never to the
-        received ``cancel_url``, resent only after a 401, as that method's is. Its answer is
-        decoded but not read as an order, so a 2xx answer that isn't JSON counts as a failed
-        cancel, though Robinhood may have cancelled the order. A failed cancel doesn't stop
-        the rest: every open order read is tried, then ``CancelAllError`` names the ids
-        cancelled and the ids that failed, such as an order that filled between the read and
-        its cancel. Only a ``RequestFailedError`` counts as a failed cancel: any other
-        exception, such as a session that can't be renewed, stops the run at once. The orders
-        cancelled stay cancelled. Call ``get_all_open_crypto_orders`` to see what is left.
+        received ``cancel_url``, resent only after a 401, and its answer is read as that
+        method reads it: a 2xx answer that isn't JSON, can't be read as an order or is a
+        non-empty object with no order id counts as a failed cancel, though Robinhood may have
+        cancelled the order. A failed cancel doesn't stop the rest: every open order read is tried, then
+        ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
+        that filled between the read and its cancel. Only a ``RequestFailedError`` counts as a
+        failed cancel: any other exception, such as a session that can't be renewed, stops
+        the run at once. The orders cancelled stay cancelled. Call
+        ``get_all_open_crypto_orders`` to see what is left.
 
         Returns:
             The open orders, as read before cancelling, when every cancel succeeded; ``[]``
@@ -2125,14 +2126,15 @@ class AsyncMethods(AsyncCore):
         It reads the whole order history; an order is open when its ``cancel_url`` is set,
         whatever its ``state``. Every open order's id is checked before the first cancel. Each
         cancel is the POST ``cancel_crypto_order`` sends for the order's id, never to the
-        received ``cancel_url``, resent only after a 401, as that method's is. Its answer is
-        decoded but not read as an order, so a 2xx answer that isn't JSON counts as a failed
-        cancel, though Robinhood may have cancelled the order. A failed cancel doesn't stop
-        the rest: every open order read is tried, then ``CancelAllError`` names the ids
-        cancelled and the ids that failed, such as an order that filled between the read and
-        its cancel. Only a ``RequestFailedError`` counts as a failed cancel: any other
-        exception, such as a session that can't be renewed, stops the run at once. The orders
-        cancelled stay cancelled. Call ``get_all_open_crypto_orders`` to see what is left.
+        received ``cancel_url``, resent only after a 401, and its answer is read as that
+        method reads it: a 2xx answer that isn't JSON, can't be read as an order or is a
+        non-empty object with no order id counts as a failed cancel, though Robinhood may have
+        cancelled the order. A failed cancel doesn't stop the rest: every open order read is tried, then
+        ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
+        that filled between the read and its cancel. Only a ``RequestFailedError`` counts as a
+        failed cancel: any other exception, such as a session that can't be renewed, stops
+        the run at once. The orders cancelled stay cancelled. Call
+        ``get_all_open_crypto_orders`` to see what is left.
 
         Returns:
             The open orders, as read before cancelling, when every cancel succeeded; ``[]``

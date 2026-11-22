@@ -8,9 +8,9 @@ whether ``fees`` was absent or ``null`` is ``"fees" in order.raw``.
 
 An order is open when its ``cancel_url`` is set, whatever its ``state``; the URL is only
 read, never requested. No routine reads the crypto account, logs, retries or remembers an
-answer. Cancel-all catches a failed cancel's exception, so it can try the rest. The one-order
-cancel reads its reply with ``order_of_reply``: one it can't read, or a non-empty object
-with no order id, is a request failure, since Robinhood may have cancelled the order.
+answer. Every cancel reads its reply with ``order_of_reply``: one it can't read, or a
+non-empty object with no order id, is a request failure, since Robinhood may have cancelled
+the order. Cancel-all catches a failed cancel's exception, so it can try the rest.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
@@ -87,28 +87,35 @@ def read_order(state: ClientState, order_id: object) -> Routine[CryptoOrder]:
     return build(CryptoOrder, answer)
 
 
-def cancel_order(state: ClientState, order_id: object) -> Routine[CryptoOrder | None]:
-    """Cancel one order by its id with one body-less POST; ``None`` for an empty answer.
+def send_cancel(state: ClientState, order_id: str) -> Routine[CryptoOrder | None]:
+    """Cancel the order ``order_id``, already checked, with one body-less POST.
+
+    Returns:
+        The order Robinhood sends back; ``None`` for an empty answer: no body, or ``{}``.
 
     Raises:
         UnexpectedResponseError: The reply can't be read as an order, or is a non-empty
             object with no order id. Robinhood may have cancelled it, so this is a
             ``RequestFailedError`` and ``body`` holds the reply.
     """
-    checked = checked_order_id(order_id)
-    url = order_cancel_url(checked)
+    url = order_cancel_url(order_id)
     answer = yield from exchange(state, "POST", url, params=None, json=None, data=None, hooked=True)
     if answer.value is None or answer.value == {}:
         return None
     return order_of_reply(answer, url=url, outcome="the cancel may have been accepted")
 
 
+def cancel_order(state: ClientState, order_id: object) -> Routine[CryptoOrder | None]:
+    """Cancel one order by its id, checked before the request, as ``send_cancel`` does."""
+    return (yield from send_cancel(state, checked_order_id(order_id)))
+
+
 def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
     """Cancel every open order by its id, in order, each once, whatever the others' outcome.
 
-    Every open order's id is checked before the first POST. A cancel's answer is decoded
-    but not read as an order, so only a failed request counts as a failed cancel, a 2xx
-    answer that isn't JSON included.
+    Every open order's id is checked before the first POST. Each cancel is
+    ``send_cancel``'s, so a reply it refuses is a failed cancel, as is a 2xx answer that
+    isn't JSON.
 
     Returns:
         The open orders, as read before cancelling, when every cancel succeeded.
@@ -124,7 +131,7 @@ def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
     first_failure: RequestFailedError | None = None
     for order_id in ids:
         try:
-            yield from request(state, "POST", order_cancel_url(order_id))
+            yield from send_cancel(state, order_id)
         except RequestFailedError as error:
             failed.append(order_id)
             if first_failure is None:

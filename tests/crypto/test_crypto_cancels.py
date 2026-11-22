@@ -428,19 +428,56 @@ def test_cancel_all_with_every_cancel_failed_names_none_cancelled(client: Client
     assert (caught.value.cancelled_ids, caught.value.failed_ids) == ((), (ORDER_ID_A, ORDER_ID_B))
 
 
-# A cancel's answer is decoded but not read as an order: JSON no order model reads is still
-# a cancel
+# Each cancel's answer is read as the one-order cancel reads it: one that can't be read as an
+# order, or has no order id, is a failed cancel, since the cancel may have been accepted
 
 
-def test_cancel_all_does_not_read_a_cancels_answer(client: Client, http: HttpMock):
-    http.get(ORDERS_URL, query={}, json=page(open_order(ORDER_ID_A), open_order(ORDER_ID_B)))
-    http.post(order_cancel_url(ORDER_ID_A), json=[])
-    http.post(order_cancel_url(ORDER_ID_B), json={"state": ["not", "a", "state"]})
+@pytest.mark.parametrize(
+    ("reply", "reason"),
+    [
+        pytest.param({"detail": "gateway"}, "it has no order id", id="detail"),
+        pytest.param([], "CryptoOrder: expected a JSON object", id="list"),
+        pytest.param(
+            history_order(ORDER_ID_B, state="canceled", id=REMOVED),
+            "it has no order id",
+            id="order-without-id",
+        ),
+        pytest.param(
+            history_order(ORDER_ID_B, price="synthetic"),
+            "CryptoOrder.price: expected a decimal number",
+            id="unreadable-field",
+        ),
+    ],
+)
+def test_cancel_all_counts_an_unreadable_cancel_answer_as_failed(
+    client: Client, http: HttpMock, reply: Any, reason: str
+):
+    http.get(ORDERS_URL, query={}, json=THREE_OPEN)
+    http.post(order_cancel_url(ORDER_ID_A), json=history_order(ORDER_ID_A, state="canceled"))
+    http.post(order_cancel_url(ORDER_ID_B), status=200, json=reply)
+    http.post(order_cancel_url(ORDER_ID_C), json={})
 
-    cancelled = client.cancel_all_crypto_orders()
+    with pytest.raises(CancelAllError) as caught:
+        client.cancel_all_crypto_orders()
 
-    assert [order.id for order in cancelled] == [ORDER_ID_A, ORDER_ID_B]
-    assert len(posts(http)) == 2
+    error = caught.value
+    assert (error.cancelled_ids, error.failed_ids) == ((ORDER_ID_A, ORDER_ID_C), (ORDER_ID_B,))
+    cause = error.__cause__
+    assert type(cause) is UnexpectedResponseError
+    assert (cause.method, cause.url, cause.status, cause.body) == (
+        "POST",
+        REDACTED_CANCEL_URL,
+        200,
+        reply,
+    )
+    assert str(cause).endswith(
+        f"the cancel may have been accepted, but its reply can't be read: {reason}"
+    )
+    assert posts(http) == [
+        order_cancel_url(ORDER_ID_A),
+        order_cancel_url(ORDER_ID_B),
+        order_cancel_url(ORDER_ID_C),
+    ]
 
 
 # A 401 to a cancel gets one resend once the session is renewed, as the one-order cancel's
