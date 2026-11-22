@@ -18,6 +18,8 @@ ParameterKind = Literal[
 ]
 _Kind = TypeVar("_Kind", ExportKind, ParameterKind)
 _EXPORT_KINDS = cast("tuple[ExportKind, ...]", get_args(ExportKind))
+# The kinds whose constructors the child reads and the rule compares; a model's never is.
+CONSTRUCTED_KINDS: tuple[ExportKind, ...] = ("exception", "type")
 _PARAMETER_KINDS = cast("tuple[ParameterKind, ...]", get_args(ParameterKind))
 
 # A problem that concerns only an annotation hides nothing the rule compares, so it doesn't

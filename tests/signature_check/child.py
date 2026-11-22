@@ -18,7 +18,14 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from tests.signature_check.records import Export, Param, Signature, Surface, surface_to_json
+from tests.signature_check.records import (
+    CONSTRUCTED_KINDS,
+    Export,
+    Param,
+    Signature,
+    Surface,
+    surface_to_json,
+)
 
 if TYPE_CHECKING:
     # For the annotation only: importing the reader imports the package.
@@ -82,7 +89,7 @@ def read(source: Path | None) -> Surface:
     problems = list(surface.problems)
     for export in surface.exports:
         cls: object = getattr(greenrobin_stocks, export.name)
-        if export.kind not in ("exception", "type") or not isinstance(cls, type):
+        if export.kind not in CONSTRUCTED_KINDS or not isinstance(cls, type):
             continue
         methods, found = read_methods(
             cls, client=export.name, owned=package_owned, exported=exported

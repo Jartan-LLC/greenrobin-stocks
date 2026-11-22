@@ -16,12 +16,12 @@ it either way.
 from collections.abc import Iterator
 from dataclasses import dataclass
 
-from tests.signature_check.records import Export, Param, Signature, Surface
+from tests.signature_check.records import CONSTRUCTED_KINDS, Export, Param, Signature, Surface
 from tests.signature_check.versions import Version, read_version
 
 _POSITIONAL = ("positional-only", "positional-or-keyword")
 _VARIADIC = ("var-positional", "var-keyword")
-_CONSTRUCTED = ("exception", "type")
+FAILED = "signature check failed: "
 
 
 @dataclass(frozen=True)
@@ -43,10 +43,7 @@ class Verdict:
 
 def invalid_version(declared: str) -> str:
     """The failure line for a declared ``__version__`` that is no version."""
-    return (
-        f"signature check failed: __version__ {declared!r} is neither a PEP 440 "
-        "nor a SemVer version"
-    )
+    return f"{FAILED}__version__ {declared!r} is neither a PEP 440 nor a SemVer version"
 
 
 def judge(release: Release | None, current: Surface) -> Verdict:
@@ -91,7 +88,7 @@ def judge(release: Release | None, current: Surface) -> Verdict:
         f"or set __version__ to {release.version.next_major()}"
     )
     header = (
-        f"signature check failed: {len(changes)} breaking change(s) against {release.tag}, "
+        f"{FAILED}{len(changes)} breaking change(s) against {release.tag}, "
         f"and __version__ {current.version} is not a new major:"
     )
     return Verdict(passed=False, lines=(header, *(f"  {change} ({fixes})" for change in changes)))
@@ -133,7 +130,7 @@ def _constructor_changes(release: Surface, current: Surface) -> Iterator[str]:
     compared = {
         name
         for name, kind in kinds[0].items()
-        if kind in _CONSTRUCTED and kinds[1].get(name) in _CONSTRUCTED
+        if kind in CONSTRUCTED_KINDS and kinds[1].get(name) in CONSTRUCTED_KINDS
     }
     released = {c.owner: c for c in release.constructors if c.owner in compared}
     present = {c.owner: c for c in current.constructors if c.owner in compared}

@@ -30,10 +30,8 @@ from tests.signature_check.baseline import (
     launch_child,
     read_current,
 )
-from tests.signature_check.rule import invalid_version, judge
+from tests.signature_check.rule import FAILED, invalid_version, judge
 from tests.signature_check.versions import read_version
-
-FAILED = "signature check failed: "
 
 
 def run(  # noqa: PLR0913 -- each seam is a keyword the tests replace
