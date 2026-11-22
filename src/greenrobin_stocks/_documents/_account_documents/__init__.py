@@ -37,6 +37,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` is empty or holds anything but ASCII letters
+                and digits; nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A page's request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
@@ -127,7 +129,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
-            ValueError: ``dirpath`` is empty; nothing is sent.
+            ValueError: ``dirpath`` is empty, or ``account_number`` is empty or holds
+                anything but ASCII letters and digits; nothing is sent.
             IncompleteResponseError: Before any download, a matching document has no
                 ``id``, ``type``, ``created_at`` or ``download_url``. The message names the
                 field and the document: its id, or its position in Robinhood's list when
@@ -170,6 +173,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
+            ValueError: ``account_number`` is empty or holds anything but ASCII letters
+                and digits; nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A page's request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
@@ -260,7 +265,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
-            ValueError: ``dirpath`` is empty; nothing is sent.
+            ValueError: ``dirpath`` is empty, or ``account_number`` is empty or holds
+                anything but ASCII letters and digits; nothing is sent.
             IncompleteResponseError: Before any download, a matching document has no
                 ``id``, ``type``, ``created_at`` or ``download_url``. The message names the
                 field and the document: its id, or its position in Robinhood's list when

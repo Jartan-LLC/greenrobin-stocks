@@ -73,6 +73,7 @@ DOCSTRING_WORDS = {
 
 PACKAGE = Path(_documents.__file__).parent
 ALLOWED_PACKAGES = (
+    "greenrobin_stocks._accounts",
     "greenrobin_stocks._core",
     "greenrobin_stocks._request",
     "greenrobin_stocks._models.base",
@@ -185,8 +186,8 @@ def test_the_other_sub_packages_hold_none_of_the_account_documents_names(package
     assert own_members(asynchronous).isdisjoint(SIGNATURES)
 
 
-# The slot imports the stdlib, the core, the request path and the
-# model base only
+# The slot imports the stdlib, the core, the request path, the model
+# base and the accounts slot only
 
 
 def imported_modules(source: Path) -> list[str]:

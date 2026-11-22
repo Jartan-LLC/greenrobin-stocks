@@ -504,6 +504,12 @@ def test_a_type_staying_inside_dirpath_is_saved(
             id="account-number",
         ),
         pytest.param(
+            {"account_number": ""},
+            ValueError,
+            r"^account_number must be a non-empty string of ASCII letters and digits only$",
+            id="account-number-empty",
+        ),
+        pytest.param(
             {"dirpath": 5},
             TypeError,
             r"^dirpath must be a str or an os\.PathLike of str, not int$",

@@ -23,13 +23,17 @@ _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
 
 
 def check_file_name(value: object) -> str | os.PathLike[str] | None:
-    """Return ``value`` when it is ``None``, a ``str`` or an ``os.PathLike``.
+    """Return ``value`` when it is ``None``, a ``str`` or an ``os.PathLike`` of one.
 
     Raises:
-        TypeError: It is anything else.
+        TypeError: It is anything else, an ``os.PathLike`` of ``bytes`` included.
     """
-    if value is not None and not isinstance(value, str | os.PathLike):
-        msg = f"file_name must be a str, an os.PathLike or None, not {type(value).__name__}"
+    kind = type(value).__name__
+    path = value
+    if isinstance(value, os.PathLike):
+        path = cast("os.PathLike[str]", value).__fspath__()
+    if value is not None and not isinstance(path, str):
+        msg = f"file_name must be a str, an os.PathLike of str or None, not {kind}"
         raise TypeError(msg)
     return cast("str | os.PathLike[str] | None", value)
 

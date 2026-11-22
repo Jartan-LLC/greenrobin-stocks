@@ -159,10 +159,17 @@ def test_a_number_no_document_names_reads_an_empty_list(client: Client, http: Ht
     assert client.get_documents(account_number=ACCOUNT_B) == []
 
 
-def test_an_empty_number_matches_nothing(client: Client, http: HttpMock):
-    register_pages(http, [document(ID_1, account=ACCOUNT_A)])
+@pytest.mark.parametrize("number", ["", "1234-5678"], ids=["empty", "not-alphanumeric"])
+def test_a_number_naming_no_account_raises_before_any_request(
+    client: Client, http: HttpMock, number: str
+):
+    with pytest.raises(
+        ValueError,
+        match=r"^account_number must be a non-empty string of ASCII letters and digits only$",
+    ):
+        client.get_documents(account_number=number)
 
-    assert client.get_documents(account_number="") == []
+    assert http.calls == []
 
 
 # The number is compared exactly
@@ -202,10 +209,10 @@ def test_a_document_with_no_account_never_matches(client: Client, http: HttpMock
 
 def test_an_account_url_with_no_path_never_matches(client: Client, http: HttpMock):
     item = document(ID_1)
-    item["account"] = "https://api.robinhood.com"
+    item["account"] = "https://robinhood"
     register_pages(http, [item])
 
-    assert client.get_documents(account_number="api.robinhood.com") == []
+    assert client.get_documents(account_number="robinhood") == []
 
 
 # Given a number, only that account's documents are read into models

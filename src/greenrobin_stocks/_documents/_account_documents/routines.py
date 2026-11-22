@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._core import ClientState, Routine, blocking
 from greenrobin_stocks._documents._account_documents.files import (
     all_documents_name,
@@ -45,8 +46,10 @@ def list_documents(state: ClientState, *, account_number: str | None) -> Routine
 
     Raises:
         TypeError: ``account_number`` isn't a ``str`` or ``None``; nothing is sent.
+        ValueError: ``account_number`` is empty or holds anything but ASCII letters and
+            digits; nothing is sent.
     """
-    _check_optional_text("account_number", account_number)
+    _check_account_number(account_number)
     items = yield from _account_items(state, account_number)
     return [build(Document, item) for _, item in items]
 
@@ -112,7 +115,8 @@ def download_all(
 
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
-        ValueError: An empty ``dirpath``, before any request.
+        ValueError: An empty ``dirpath``, or an ``account_number`` that is empty or holds
+            anything but ASCII letters and digits, before any request.
         IncompleteResponseError: A kept document lacks a field its file needs, before any
             download.
         UnexpectedResponseError: A kept document's ``download_url`` isn't ``https`` on a
@@ -121,7 +125,7 @@ def download_all(
     """
     _check_optional_text("doctype", doctype)
     _check_dirpath(dirpath)
-    _check_optional_text("account_number", account_number)
+    _check_account_number(account_number)
     folder = choose_directory(dirpath)
     listed = yield from _account_items(state, account_number)
     saved: list[Path] = []
@@ -229,6 +233,12 @@ def _check_optional_text(parameter: str, value: object) -> None:
     if value is not None and not isinstance(value, str):
         msg = f"{parameter} must be a str or None, not {type(value).__name__}"
         raise TypeError(msg)
+
+
+def _check_account_number(account_number: object) -> None:
+    _check_optional_text("account_number", account_number)
+    if account_number is not None:
+        check_account_number(account_number)
 
 
 def _check_name(name: object) -> None:

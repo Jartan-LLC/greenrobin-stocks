@@ -279,6 +279,12 @@ def test_a_missing_folder_raises_before_any_request(  # noqa: PLR0913, PLR0917 -
             {"dir_path": ""}, ValueError, "^dir_path must not be empty$", id="dir_path-empty"
         ),
         pytest.param({"file_name": 5}, TypeError, "file_name", id="file_name"),
+        pytest.param(
+            {"file_name": BytesPath()},
+            TypeError,
+            r"^file_name must be a str, an os\.PathLike of str or None, not BytesPath$",
+            id="file_name-bytes-path",
+        ),
         pytest.param({"file_name": "."}, ValueError, "empty name", id="file_name-no-stem"),
     ],
 )
