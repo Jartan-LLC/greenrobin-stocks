@@ -30,7 +30,6 @@ PRIVATE_NAMES = (
     "Symbols",
     "normalize_symbols",
     "normalize_symbol",
-    "is_robinhood_url",
     "check_instrument_url",
     "check_instrument_id",
     "assemble",

@@ -76,9 +76,6 @@ from greenrobin_stocks._market_data._lookups import (
     instruments_for_urls as instruments_for_urls,
 )
 from greenrobin_stocks._market_data._lookups import (
-    is_robinhood_url as is_robinhood_url,
-)
-from greenrobin_stocks._market_data._lookups import (
     latest_price_for_symbol as latest_price_for_symbol,
 )
 from greenrobin_stocks._market_data._lookups import (

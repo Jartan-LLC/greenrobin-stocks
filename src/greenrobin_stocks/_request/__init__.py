@@ -42,6 +42,10 @@ from greenrobin_stocks._request.errors import (
 )
 from greenrobin_stocks._request.hooks import NO_SESSION_HOOK as NO_SESSION_HOOK
 from greenrobin_stocks._request.hooks import SessionHook as SessionHook
+
+# Paging, and the rule for which hosts may be sent the session's headers, which an area
+# checks a caller's URL by; not exported.
+from greenrobin_stocks._request.pagination import is_robinhood_url as is_robinhood_url
 from greenrobin_stocks._request.pagination import paginate as paginate
 from greenrobin_stocks._request.settings import CLIENT_DOC as CLIENT_DOC
 from greenrobin_stocks._request.settings import TIMEOUT_DOC as TIMEOUT_DOC

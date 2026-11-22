@@ -7,7 +7,7 @@ from typing import Any
 import httpx2
 import pytest
 
-from greenrobin_stocks import GreenrobinStocksError
+from greenrobin_stocks import GreenrobinStocksError, _request
 from greenrobin_stocks._market_data import (
     IncompleteResponseError,
     InstrumentRef,
@@ -18,10 +18,11 @@ from greenrobin_stocks._market_data import (
     assemble,
     check_instrument_id,
     check_instrument_url,
-    is_robinhood_url,
     normalize_symbol,
     normalize_symbols,
 )
+from greenrobin_stocks._market_data._lookups import checks
+from greenrobin_stocks._request import is_robinhood_url, pagination
 from tests.market_data.lookups.fixtures import AAPL_ID, AAPL_URL, API, INSTRUMENTS
 
 pytestmark = pytest.mark.unit
@@ -169,6 +170,11 @@ def test_a_link_off_robinhoods_https_hosts_is_refused(origin: str):
 @pytest.mark.parametrize("origin", ACCEPTED_HOSTS)
 def test_a_link_on_robinhoods_https_hosts_is_accepted(origin: str):
     assert is_robinhood_url(httpx2.URL(f"{origin}path/?cursor=c"))
+
+
+def test_the_url_checks_and_pagination_share_one_host_rule():
+    assert checks.is_robinhood_url is pagination.is_robinhood_url
+    assert _request.is_robinhood_url is pagination.is_robinhood_url
 
 
 # Instrument URLs

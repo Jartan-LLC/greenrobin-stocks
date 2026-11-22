@@ -100,13 +100,26 @@ def _parsed(link: str) -> httpx2.URL | None:
         return None
 
 
+def is_robinhood_url(url: httpx2.URL) -> bool:
+    """Say whether ``url`` is ``https`` on ``robinhood.com`` or one of its subdomains.
+
+    The one rule for where the session's ``Authorization`` header may go: the ``next``
+    links followed here and the URLs areas take from a caller are both checked by it.
+
+    Args:
+        url: The URL, as httpx2 parses it.
+
+    Returns:
+        Whether the URL may be sent the session's headers.
+    """
+    return url.scheme == "https" and (
+        url.host == "robinhood.com" or url.host.endswith(".robinhood.com")
+    )
+
+
 def _is_robinhood(link: str) -> bool:
     parsed = _parsed(link)
-    return (
-        parsed is not None
-        and parsed.scheme == "https"
-        and (parsed.host == "robinhood.com" or parsed.host.endswith(".robinhood.com"))
-    )
+    return parsed is not None and is_robinhood_url(parsed)
 
 
 def _refusal(link: JSONValue) -> str:

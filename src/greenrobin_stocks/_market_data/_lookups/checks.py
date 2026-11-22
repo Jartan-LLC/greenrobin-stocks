@@ -1,35 +1,21 @@
 """Checks on the URLs and ids a caller passes, made before anything is sent.
 
-A URL argument must lead to an instrument on a Robinhood host, so the session's
-``Authorization`` header never reaches another host. Each refusal names the argument and
-the rule broken, never the value. ``instrument_id_of_url`` reads an answer's instrument URL
-by the same path rule.
+A URL argument must lead to an instrument on a Robinhood host, by the request path's
+``is_robinhood_url``, so the session's ``Authorization`` header never reaches another
+host. Each refusal names the argument and the rule broken, never the value.
+``instrument_id_of_url`` reads an answer's instrument URL by the same path rule.
 """
 
 import re
 
 import httpx2
 
+from greenrobin_stocks._request import is_robinhood_url
+
 _HEX = "[0-9a-fA-F]"
 _ID = f"{_HEX}{{8}}-{_HEX}{{4}}-{_HEX}{{4}}-{_HEX}{{4}}-{_HEX}{{12}}"
 _ID_PATTERN = re.compile(_ID)
 _INSTRUMENT_PATH = re.compile(f"/instruments/({_ID})/?")
-
-
-def is_robinhood_url(url: httpx2.URL) -> bool:
-    """Say whether ``url`` is ``https`` on ``robinhood.com`` or one of its subdomains.
-
-    The rule pagination applies to a ``next`` link, on the host as httpx2 parses it.
-
-    Args:
-        url: The parsed URL.
-
-    Returns:
-        Whether the URL may be sent the session's headers.
-    """
-    return url.scheme == "https" and (
-        url.host == "robinhood.com" or url.host.endswith(".robinhood.com")
-    )
 
 
 def check_instrument_url(value: object, *, argument: str = "url") -> str:
