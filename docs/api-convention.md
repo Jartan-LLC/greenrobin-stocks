@@ -544,12 +544,6 @@ def order_buy_option_limit(
 first, `direction` after `quantity`, and `spread` to keyword-only. `order_buy_option_limit` moves
 `symbol` first and `quantity` into the leading arguments, and keeps the contract keyword-only.
 
-Every order method defaults to `time_in_force="gfd"` (good for the day), as Robinhood's app does
-for stock and option limit and stop orders: an order that hasn't filled expires at the close. A
-caller who wants an order to stay open past the close passes `time_in_force="gtc"` (good till
-cancelled). A market order refuses `"gtc"`, so one that hasn't filled can't rest and fill on a
-later day, at a price the caller has stopped watching.
-
 ### Single-field returns (#27)
 
 | Question | Decision | Rule | Reason |
