@@ -58,8 +58,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - `login_with_tokens(*, access_token=None, refresh_token=None, device_token=None,
   token_type="Bearer")` logs a client in from tokens you hold, sending nothing, and stores them
   in the session file when storing is on. When that file recorded a username, it logs a
-  WARNING naming the file: the clients logged in with that username refuse the new tokens at
-  their next renewal.
+  WARNING naming the file: the next renewal of a client logged in with that username raises
+  `SessionUsernameMismatchError`.
 - `get_login_state()` on both clients returns a `LoginState` with `logged_in`, `kind` (a
   `LoginKind`) and `session_file`.
 - A GET that Robinhood answers 429 or 503 waits and retries, as `Retry-After` asks, else after
@@ -208,8 +208,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `login()` reuses a stored session without approval when Robinhood accepts its token. When
   that check fails other than by a 401, the login raises instead of asking for your password.
   The file records the username of the full login that wrote it. `login()` given a username
-  raises `SessionUsernameMismatchError` before sending anything, leaving the file as it is,
-  when the file records another username or none, such as a file `login_with_tokens` wrote;
+  raises `SessionUsernameMismatchError` when the file records another username or none, such
+  as a file `login_with_tokens` wrote, before sending anything and leaving the file as it is;
   3.4.0 reused the stored session whatever the username. A username typed at `login()`'s
   prompt raises it when the file records another username, before the password is asked. A
   full login raises it too when, by the time it saves, another username's session has been
@@ -291,11 +291,14 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   places as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank
   account's URL (`https://api.robinhood.com/ach/relationships/<id>/`); a bare id raises
   `ValueError`. They return a `BankTransfer`, or `None` when Robinhood sends no record. Once a
-  transfer's request was sent, every failure of it but a 4xx refusal, a timeout, a dropped
-  connection and a 5xx among them, carries an exception note (`__notes__`, printed with the
+  transfer's request was sent, every failure of it except a 4xx refusal (a timeout, a dropped
+  connection and a 5xx included) carries an exception note (`__notes__`, printed with the
   traceback) saying the transfer may have been made and to read the bank transfers before
-  trying again. A reply that can't be read, isn't a JSON object or has no id raises
-  `UnexpectedResponseError`, whose message says the same. `unlink_bank_account` does both,
+  trying again. A success reply whose body isn't JSON is one such failure: its
+  `UnexpectedResponseError` says the body is not JSON and carries the note. A JSON reply that
+  isn't an object, holds a value a field can't read or has no id raises
+  `UnexpectedResponseError` with no note; its message says the transfer may have been made.
+  `unlink_bank_account` carries the same note and raises the same `UnexpectedResponseError`,
   saying the account may have been unlinked and to read the linked bank accounts.
 - Breaking: `get_bank_transfers(direction="received")` takes `direction` by keyword, and any
   value but `None` or `"received"` raises `ValueError` instead of reading the other list.

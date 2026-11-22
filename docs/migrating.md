@@ -119,8 +119,9 @@ reads, writes nor deletes it, so every login is a full one.
 
 3.4.0 reused a stored session whatever username `login` was given. In 4.0.0 the session file records
 the username of the full login that wrote it, and `login` given a username raises
-`SessionUsernameMismatchError` before it sends anything, leaving the client logged out and the file
-as it is, when the file records another username or none, such as a file `login_with_tokens` wrote.
+`SessionUsernameMismatchError` when the file records another username or none, such as a file
+`login_with_tokens` wrote, before it sends anything and leaving the client logged out and the file
+as it is.
 A client logged in with a username raises it too at a renewal that finds in the file a pair saved
 for another username or for none. Each account needs its own session file: where your code logs in
 to several accounts, give each account's client its own `session_name` or `session_path`.
@@ -723,12 +724,14 @@ except NoCryptoAccountError:
 as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank account's URL,
 `https://api.robinhood.com/ach/relationships/<id>/`, which is the `url` of a `BankAccount`; a bare
 id raises `ValueError`. They return a `BankTransfer`, or `None` when Robinhood sends no record.
-Once a transfer's request was sent, any failure of it but a 4xx refusal, a timeout, a dropped
-connection and a 5xx among them, means it may have been made: read the bank transfers before trying
+Once a transfer's request was sent, any failure of it except a 4xx refusal (a timeout, a dropped
+connection and a 5xx included) means it may have been made: read the bank transfers before trying
 again. Such an exception carries a note saying so, in `__notes__` and printed with the traceback
-but not in `str(error)`. A reply that can't be read, isn't a JSON object or has no id raises
-`UnexpectedResponseError`, whose message says so. `unlink_bank_account` works the same way: after
-such a failure, read the linked bank accounts before trying again. `get_bank_transfers` takes
+but not in `str(error)`. A success reply whose body isn't JSON is one such failure: its
+`UnexpectedResponseError` says the body is not JSON and carries the note. A JSON reply that isn't
+an object, holds a value a field can't read or has no id raises `UnexpectedResponseError` with no
+note; its message says the transfer may have been made. `unlink_bank_account` works the same way:
+after such a failure, read the linked bank accounts before trying again. `get_bank_transfers` takes
 `direction` by keyword, and any value but `None` or `"received"` raises `ValueError`.
 
 Find:
