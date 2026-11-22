@@ -21,6 +21,9 @@ by its runtime effect, under the usual semantic-versioning rules.
 greenrobin-stocks supports Python 3.11, 3.12, 3.13 and 3.14. The lowest is the one the package
 declares in `requires-python` (`>=3.11`).
 
+greenrobin-stocks is pure Python and is tested on Linux. It is expected to work on any operating
+system those Python versions run on, but makes no promise about any platform other than Linux.
+
 A Python version stays supported until its CPython end of life. After that date, a minor or major
 release may drop it; a patch release never does. The changelog announces the drop, and the
 release raises `requires-python`, so an installer running the dropped version keeps resolving
