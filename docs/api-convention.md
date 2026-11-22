@@ -264,8 +264,9 @@ The method, not its arguments, fixes what a call returns:
 - A call whose result is one value, such as an ID, a name or a total, returns that value bare, and
   its name says which value (`get_crypto_id`, `get_name_by_symbol`, `get_total_dividends`).
 - A call that places, changes or cancels something returns the model of the record Robinhood sends
-  back for it, or `None` when Robinhood's response has no body or, for a cancel, is an empty
-  JSON object, `{}` (R-6).
+  back for it. Where its return type includes `None`, it returns `None` when Robinhood's response
+  has no body or, for a cancel, is an empty JSON object, `{}`; a call that always returns the
+  record raises `UnexpectedResponseError` instead (R-6).
 - Otherwise, `None` means only that there is no such record (R-6).
 
 Models carry `.raw`, the original payload. The fields of a model and the number type of a value
@@ -355,8 +356,9 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   - A reply that can't be read as an order, or has no order ID, raises
     `UnexpectedResponseError`, a `RequestFailedError`, never `UnreadableFieldError`. Its `body`
     is the reply, and its message says the order may have been placed, or the cancel accepted.
-  - A reply with no body returns `None`, and so does an empty JSON object, `{}`, in reply to a
-    cancel.
+  - Where the method's return type includes `None`, a reply with no body returns `None`, and so
+    does an empty JSON object, `{}`, in reply to a cancel. A method that always returns the order
+    raises the same `UnexpectedResponseError` for such a reply instead.
   - The POST is sent once, and sent again only after a 401 that renews the session.
   - After a timeout or one of these failures, a caller reads the open orders and the recent
     order history before placing the order again.
