@@ -284,8 +284,10 @@ def test_a_quote_without_a_trade_price_leaves_that_holding_unpriced(client: Clie
     overnight = edited(
         quote_for(second),
         last_trade_price="1.00",
+        venue_last_trade_time="2026-01-02T21:00:00Z",
         last_extended_hours_trade_price="2.00",
         last_non_reg_trade_price="3.00",
+        venue_last_non_reg_trade_time="2026-01-03T01:00:00Z",
     )
     answer_one(http, [first, second], quotes=[unpriced, overnight])
 
