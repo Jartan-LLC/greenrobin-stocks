@@ -6,6 +6,9 @@ with the kind's status and body kept and nothing chained. The POST is sent exact
 """
 
 import base64
+import copy
+import pickle
+from collections.abc import Callable
 from typing import Any, get_args
 
 import httpx2
@@ -228,21 +231,22 @@ def public_attributes(error: BaseException) -> dict[str, object]:
     return {name: value for name in names if not callable(value := getattr(error, name, None))}
 
 
-@pytest.mark.parametrize(
-    "failure",
-    [
-        *FAILURES,
-        pytest.param(
-            (
-                {"status": 401, "body": REFUSED_TEXT},
-                CryptoApiOrderKeysRefusedError,
-                CryptoApiKeysRefusedError,
-                401,
-            ),
-            id="401",
+# FAILURES, and a 401, whose subclass is the keys-refused kind's
+EVERY_FAILURE = [
+    *FAILURES,
+    pytest.param(
+        (
+            {"status": 401, "body": REFUSED_TEXT},
+            CryptoApiOrderKeysRefusedError,
+            CryptoApiKeysRefusedError,
+            401,
         ),
-    ],
-)
+        id="401",
+    ),
+]
+
+
+@pytest.mark.parametrize("failure", EVERY_FAILURE)
 def test_a_failure_after_the_post_keeps_every_attribute_of_the_kind_raised(
     client: Client,
     http: HttpMock,
@@ -268,6 +272,34 @@ def test_a_failure_after_the_post_keeps_every_attribute_of_the_kind_raised(
     kept = public_attributes(raised.value)
     assert kept.pop("client_order_id") == CLIENT_ORDER_ID
     assert kept == public_attributes(kind_raised)
+
+
+def pickled(error: Exception) -> Exception:
+    return pickle.loads(pickle.dumps(error))  # noqa: S301 -- the test's own exception
+
+
+@pytest.mark.parametrize("copied", [pickled, copy.copy, copy.deepcopy])
+@pytest.mark.parametrize("failure", EVERY_FAILURE)
+def test_a_failure_after_the_post_survives_pickle_and_copy_with_its_id(
+    client: Client,
+    http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    failure: tuple[dict[str, Any], type[CryptoApiOrderSentError], type[Exception], int | None],
+    copied: Callable[[Exception], Exception],
+):
+    reply, subclass, _, _ = failure
+    fix_client_order_id(monkeypatch)
+    serve_pair(http)
+    http.post(ORDERS_URL, **reply)
+
+    with pytest.raises(subclass) as raised:
+        place(keyed(client))
+
+    again = copied(raised.value)
+    assert type(again) is subclass
+    assert again.args == raised.value.args
+    assert vars(again) == vars(raised.value)
+    assert vars(again)["client_order_id"] == CLIENT_ORDER_ID
 
 
 def test_a_failure_after_the_post_carries_a_given_client_order_id(client: Client, http: HttpMock):

@@ -204,6 +204,21 @@ class CryptoApiOrderUnreadableFieldError(UnreadableFieldError, CryptoApiOrderSen
         """
         _keep_sent(self, sent, client_order_id, note=_MAY_BE_PLACED)
 
+    def __reduce__(self) -> tuple[object, ...]:
+        """Rebuild from the message and attributes, so the exception pickles and copies.
+
+        The default rebuilds with ``cls(*args)``, which the keyword-only constructor refuses.
+        """
+        return (_rebuilt, (type(self), self.args), self.__dict__)
+
+
+def _rebuilt(
+    cls: type[CryptoApiOrderUnreadableFieldError], args: tuple[object, ...]
+) -> CryptoApiOrderUnreadableFieldError:
+    # Skips ``__init__``: the message in ``args`` is already built, and the attributes come
+    # back from the state ``__reduce__`` passes beside it.
+    return cls.__new__(cls, *args)
+
 
 # The kinds a POST or reading its answer raises, each with its subclass above.
 SentKind: TypeAlias = (
