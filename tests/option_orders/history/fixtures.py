@@ -119,8 +119,8 @@ def unreadable_strike_order() -> dict[str, Any]:
 
 
 # The ways a variant's record is malformed: a ``ref_id`` that isn't a UUID, or a value its
-# decimal, timestamp or first leg's strike field can't read. Only the last three are
-# unreadable: ``ref_id`` is read as text.
+# decimal, timestamp or first leg's strike field can't read. Only those in
+# ``UNREADABLE`` are unreadable: ``ref_id`` is read as text.
 MALFORMED = ("ref_id", "decimal", "timestamp", "leg")
 UNREADABLE = ("decimal", "timestamp", "leg")
 # Each unreadable kind's field, as the error message names it.

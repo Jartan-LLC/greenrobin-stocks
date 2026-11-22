@@ -220,12 +220,12 @@ def check_leg(index: int, leg: object, symbol: str) -> SpreadLeg:
             raise ValueError(msg)
     target: ContractTarget | IdTarget
     if by_id:
-        # The by-id lookup checks the id before any leg's request.
+        # ``resolve_spread_legs`` checks the id before any leg's request.
         target = IdTarget(cast("str", keys["option_id"]))
     else:
         strike = check_number(keys["strike"], f"{label}.strike")
         option_type = check_choice(keys["option_type"], f"{label}.option_type", OPTION_TYPES)
-        # The contract lookup checks the date before any leg's request.
+        # ``resolve_spread_legs`` checks the date before any leg's request.
         target = ContractTarget(symbol, cast("str", keys["expiration_date"]), strike, option_type)
     effect = check_choice(keys["effect"], f"{label}.effect", POSITION_EFFECTS)
     side: Side = check_choice(keys["action"], f"{label}.action", SIDES)

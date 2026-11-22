@@ -94,8 +94,8 @@ class SyncMethods(SyncCore):
             account_number: Only this account's open orders.
 
         Returns:
-            The orders whose ``cancel_url`` is present, in Robinhood's order; ``[]`` when
-            none is open.
+            The open orders, in Robinhood's order: every order except one whose ``cancel_url``
+            is absent, ``null`` or empty. ``[]`` when none is open.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -266,8 +266,8 @@ class AsyncMethods(AsyncCore):
             account_number: Only this account's open orders.
 
         Returns:
-            The orders whose ``cancel_url`` is present, in Robinhood's order; ``[]`` when
-            none is open.
+            The open orders, in Robinhood's order: every order except one whose ``cancel_url``
+            is absent, ``null`` or empty. ``[]`` when none is open.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.

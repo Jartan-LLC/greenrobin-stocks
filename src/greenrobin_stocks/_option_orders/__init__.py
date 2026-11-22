@@ -14,11 +14,11 @@ the package root read the same way in each slot:
 
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 
-The slot is composed from three sub-packages, each with its own mixins, ``__all__`` and
+The slot is composed from its sub-packages, each with its own mixins, ``__all__`` and
 ``CLIENT_DOC``: ``_history`` (order history, open orders, cancels and the shared
 option-order vocabulary), ``_placement`` (single-leg placement) and ``_spreads``
 (spreads). This module is their only composition: the mixins
-derive from the three sub-packages' in that order, and ``__all__`` and ``CLIENT_DOC`` merge
+derive from the sub-packages' in that order, and ``__all__`` and ``CLIENT_DOC`` merge
 theirs in the same order. At import, a member two sub-packages define, or one defines
 beside the core base, and a class two of them export, fail naming it.
 
