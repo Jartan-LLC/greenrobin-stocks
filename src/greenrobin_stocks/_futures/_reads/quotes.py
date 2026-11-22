@@ -9,15 +9,18 @@ from typing import TypeVar, cast
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._futures._reads.checks import checked_contract_id
-from greenrobin_stocks._futures._reads.errors import Product, UnknownContract, UnknownContractError
-from greenrobin_stocks._request import JSONValue, RequestRefusedError, UnexpectedResponseError
+from greenrobin_stocks._futures._reads.errors import (
+    Product,
+    UnknownContract,
+    UnknownContractError,
+    unknown_on_not_found,
+)
+from greenrobin_stocks._request import JSONValue, UnexpectedResponseError
 
 _Q = TypeVar("_Q")
 
 # An item without a ``data`` key, told apart from one whose ``data`` is ``null``.
 _MISSING = object()
-
-_NOT_FOUND = 404
 
 
 def matched_by_id(
@@ -111,12 +114,8 @@ def read_quote_by_id(
         ValueError: As ``checked_contract_id`` raises it; nothing is sent.
     """
     sent = checked_contract_id(contract_id)
-    try:
-        (entry,) = yield from read_quotes(state, [sent])
-    except RequestRefusedError as refusal:
-        if refusal.status != _NOT_FOUND:
-            raise
-        raise UnknownContractError(product=product, contract_id=sent) from refusal
+    error = UnknownContractError(product=product, contract_id=sent)
+    (entry,) = yield from unknown_on_not_found(read_quotes(state, [sent]), error)
     if isinstance(entry, UnknownContract):
-        raise UnknownContractError(product=product, contract_id=sent)
+        raise error
     return entry

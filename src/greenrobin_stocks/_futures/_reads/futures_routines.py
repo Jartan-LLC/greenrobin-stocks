@@ -18,7 +18,12 @@ from greenrobin_stocks._futures._reads.checks import (
     checked_contract_ids,
     checked_symbol,
 )
-from greenrobin_stocks._futures._reads.errors import Product, UnknownContract, UnknownContractError
+from greenrobin_stocks._futures._reads.errors import (
+    Product,
+    UnknownContract,
+    UnknownContractError,
+    unknown_on_not_found,
+)
 from greenrobin_stocks._futures._reads.futures_models import (
     FuturesAccount,
     FuturesContract,
@@ -31,7 +36,6 @@ from greenrobin_stocks._futures._reads.quotes import matched_by_id, quote_payloa
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
     JSONValue,
-    RequestRefusedError,
     UnexpectedResponseError,
     paginate,
     request,
@@ -41,8 +45,6 @@ PRODUCT: Product = "futures"
 HEADERS: Final[Mapping[str, str]] = MappingProxyType({"Rh-Contract-Protected": "true"})
 CONTRACTS_URL = "https://api.robinhood.com/arsenal/v1/futures/contracts"
 QUOTES_URL = "https://api.robinhood.com/marketdata/futures/quotes/v1/"
-
-_NOT_FOUND = 404
 
 
 def contract_by_symbol_url(symbol: str) -> str:
@@ -57,12 +59,7 @@ def contract_by_id_url(contract_id: str) -> str:
 
 def _lookup(state: ClientState, url: str, error: UnknownContractError) -> Routine[JSONValue]:
     """Send one lookup GET; a 404 raises ``error``, chained from the refusal."""
-    try:
-        return (yield from request(state, "GET", url, headers=HEADERS))
-    except RequestRefusedError as refusal:
-        if refusal.status != _NOT_FOUND:
-            raise
-        raise error from refusal
+    return (yield from unknown_on_not_found(request(state, "GET", url, headers=HEADERS), error))
 
 
 def _contract(
