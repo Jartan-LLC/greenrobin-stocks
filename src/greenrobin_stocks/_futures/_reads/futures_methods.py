@@ -101,7 +101,8 @@ class SyncMethods(SyncCore):
 
         Give either criterion or both; each is one id or several, sent in one request.
         Whether Robinhood answers with the contracts matching either criterion or only
-        those matching both is unconfirmed. Every page is read.
+        those matching both is unconfirmed. A criterion given with no id is left out, and
+        the other is sent alone. Every page is read.
 
         Args:
             contract_ids: Contract ids, as a contract's ``id`` gives them.
@@ -386,7 +387,8 @@ class AsyncMethods(AsyncCore):
 
         Give either criterion or both; each is one id or several, sent in one request.
         Whether Robinhood answers with the contracts matching either criterion or only
-        those matching both is unconfirmed. Every page is read.
+        those matching both is unconfirmed. A criterion given with no id is left out, and
+        the other is sent alone. Every page is read.
 
         Args:
             contract_ids: Contract ids, as a contract's ``id`` gives them.
