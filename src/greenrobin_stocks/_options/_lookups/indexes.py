@@ -109,7 +109,7 @@ def index_chain_ids(state: ClientState, symbol: str) -> Routine[list[str]]:
         raise _unexpected(INDEXES, results, "a result isn't an object")
     record = build(IndexRecord, item)
     # The record is another index's: its chains would give another index's options.
-    if record.symbol is not None and record.symbol != asked:
+    if record.symbol is not None and record.symbol.strip().upper() != asked:
         raise _unexpected(INDEXES, results, "the record of another index")
     if not record.tradable_chain_ids:
         raise NoTradableChainError(asked)

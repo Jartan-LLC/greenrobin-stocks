@@ -66,6 +66,12 @@ def test_a_record_without_a_symbol_is_accepted(client: Client, http: HttpMock):
     assert chain_ids(client, "SPX") == [CHAIN_A]
 
 
+def test_a_record_of_the_index_in_another_case_is_accepted(client: Client, http: HttpMock):
+    answer(http, page(index_record(" spx ", [CHAIN_A])))
+
+    assert chain_ids(client, "SPX") == [CHAIN_A]
+
+
 # Refused before any request
 
 
