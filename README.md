@@ -92,8 +92,8 @@ What else backs the library:
 - Results are typed models, and every number in them is an exact `Decimal`
   ([migration guide](https://jartan-llc.github.io/greenrobin-stocks/migrating.html#use-decimal-numbers-and-int-counts-as-they-are)).
 - Every other fix is in the
-  [changelog](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CHANGELOG.md), with its
-  issue.
+  [changelog](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CHANGELOG.md), most
+  with its issue.
 
 ## Installation
 
