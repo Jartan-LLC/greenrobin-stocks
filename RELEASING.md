@@ -45,7 +45,8 @@ Before the first public release, the owner works through
    They log in only from the stored session and stop before any test when it can't be
    renewed; store a new one with `python -m tests.integration.setup_session`, which reads the
    login from `.env`, as
-   [Verify before opening a PR](CONTRIBUTING.md#verify-before-opening-a-pr) says. They place
+   the final-gate run sheet's
+   [Before you start](tests/integration/final_gate_run_sheet.md#before-you-start) says. They place
    no order and change nothing on the account, but `test_refresh` renews the stored session
    and rewrites its file. The live orders and the $1 deposit are the final-gate tool's.
    Whether a release runs the tool is the owner's call, made for each release. It places real

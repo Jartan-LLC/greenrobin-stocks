@@ -42,16 +42,11 @@ fetches a version you don't have.
 
 `make check` doesn't run the integration tests: they log in to a real Robinhood account.
 A PR doesn't need them run; a maintainer runs them (`make test-integration`) when a change
-calls for it. They log in only from the stored session, and stop when it can't be renewed.
-To store one, copy [`.env.example`](.env.example) to `.env`, fill in the account's username
-and password, and run `python -m tests.integration.setup_session` from the checkout root,
-then approve the login in the Robinhood app, or enter the verification code it asks for.
-`.gitignore` keeps `.env` out of commits. A run of `make test-integration` also renews the
-stored session and rewrites its file.
-`make drift-check` logs in from the same stored session and runs only the read cases, as a
-read-only check of Robinhood's answers against the library's models; the run sheet's
-[Drift check](tests/integration/final_gate_run_sheet.md#drift-check) section gives its
-output and exit codes.
+calls for it, from a stored session: the run sheet's
+[Before you start](tests/integration/final_gate_run_sheet.md#before-you-start) says how to
+set one up. `make drift-check`, a read-only check of Robinhood's answers against the
+library's models, logs in from the same session; see the run sheet's
+[Drift check](tests/integration/final_gate_run_sheet.md#drift-check).
 
 Don't run them, or the drift check, or any call that places, changes or cancels an order or
 moves money, against a live account unless a maintainer asks you to: those calls act on the
