@@ -16,8 +16,8 @@ def paginate(
 
     The first request carries ``params``; each later one goes to its link as given. A link
     is followed only to ``https`` on ``robinhood.com`` or one of its subdomains, and never
-    back to a page already read: the first page is ``url`` with ``params`` merged into its
-    query, so a link to ``url`` alone is a different page.
+    back to a page already read, whatever the order of its query: the first page is ``url``
+    with ``params`` merged into its query, so a link to ``url`` alone is a different page.
 
     Args:
         state: The client's state.
@@ -44,9 +44,9 @@ def paginate(
         answer = yield from exchange(
             state, "GET", page_url, params=page_params, json=None, data=None, hooked=hooked
         )
-        read.add(httpx2.URL(page_url).copy_merge_params(page_params or {}))
+        read.add(_page(httpx2.URL(page_url).copy_merge_params(page_params or {})))
         results, link = _read_page(answer, page_url)
-        if link is not None and httpx2.URL(link) in read:
+        if link is not None and _page(httpx2.URL(link)) in read:
             raise UnexpectedResponseError(
                 method="GET",
                 url=page_url,
@@ -58,6 +58,14 @@ def paginate(
         page_url = link
         page_params = None
     return items
+
+
+def _page(url: httpx2.URL) -> httpx2.URL:
+    """Return ``url`` with its query sorted by name, so a reordered query names the same page.
+
+    The sort is stable: values given under one name keep their order, which may matter.
+    """
+    return url.copy_with(params=sorted(url.params.multi_items(), key=lambda item: item[0]))
 
 
 def _read_page(answer: Answer, url: str) -> tuple[list[JSONValue], str | None]:
