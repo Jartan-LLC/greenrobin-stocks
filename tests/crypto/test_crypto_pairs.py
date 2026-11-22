@@ -53,7 +53,7 @@ def doge_page() -> dict[str, Any]:
     return pairs_page(pair("DOGE", DOGE_PAIR_ID))
 
 
-# The committed pairs read as nine models, every digit kept
+# The committed pairs read as models, every digit kept
 
 
 def test_the_pairs_read_as_models_in_order(client: Client, http: HttpMock):
