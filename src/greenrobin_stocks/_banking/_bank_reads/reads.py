@@ -43,6 +43,7 @@ def transfers_url(direction: object) -> str:
     """
     if direction is None:
         return TRANSFERS_URL
+    # A non-str's own __eq__ runs first: it could claim a match or raise its own error.
     if isinstance(direction, str) and direction == "received":
         return RECEIVED_TRANSFERS_URL
     raise ValueError(DIRECTION_MESSAGE)
