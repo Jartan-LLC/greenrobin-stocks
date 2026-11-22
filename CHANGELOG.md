@@ -55,8 +55,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - `get_login_state()` on both clients returns a `LoginState` with `logged_in`, `kind` (a
   `LoginKind`) and `session_file`.
 - A GET that Robinhood answers 429 or 503 waits and retries, as `Retry-After` asks, else after
-  1, 2 and 4 seconds: at most 3 retries within 30 seconds of waiting (#71). Past that the call
-  raises `RetryLaterError`, with `retry_after` in seconds when Robinhood gave one.
+  1, 2 and 4 seconds, then 4 seconds before each later retry: at most `max_retries` retries
+  within 30 seconds of waiting (#71). `max_retries=` on both clients sets the limit, 3 by
+  default; `0` turns retrying off. Past that the call raises `RetryLaterError`, with
+  `retry_after` in seconds when Robinhood gave one.
 - `GreenrobinStocksError`, the base of every exception the library defines, and the exceptions
   below it, all exported from `greenrobin_stocks`: `RequestFailedError` and its kinds
   `RequestRefusedError` (with `RetryLaterError` below it), `UnexpectedResponseError`,

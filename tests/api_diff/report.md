@@ -284,7 +284,7 @@ Each name in `greenrobin_stocks.__all__`, with its kind: `client`, `model` (a cl
 
 Each public method of `Client`, its constructor included.
 
-- `Client.__init__(*, http_client: httpx2.Client | None = None, timeout: float = <default>, session_path: str | os.PathLike[str] | None = None, session_name: str = '', store_session: bool = True, expires_in: int = 86400, scope: str = 'internal', keep_alive_age: float | None = 86400) -> None`
+- `Client.__init__(*, http_client: httpx2.Client | None = None, timeout: float = <default>, max_retries: int = 3, session_path: str | os.PathLike[str] | None = None, session_name: str = '', store_session: bool = True, expires_in: int = 86400, scope: str = 'internal', keep_alive_age: float | None = 86400) -> None`
 - `Client.build_all_holdings(*, with_dividends: bool = False) -> list[Holding]`
 - `Client.build_holdings(*, account_number: str | None = None, with_dividends: bool = False) -> dict[str, Holding]`
 - `Client.build_user_profile(*, account_number: str | None = None) -> AccountSummary`
@@ -451,7 +451,7 @@ Each public method of `Client`, its constructor included.
 
 Each public method of `AsyncClient`, its constructor included. Each one is a coroutine but `__init__`.
 
-- `AsyncClient.__init__(*, http_client: httpx2.AsyncClient | None = None, timeout: float = <default>, session_path: str | os.PathLike[str] | None = None, session_name: str = '', store_session: bool = True, expires_in: int = 86400, scope: str = 'internal', keep_alive_age: float | None = 86400) -> None`
+- `AsyncClient.__init__(*, http_client: httpx2.AsyncClient | None = None, timeout: float = <default>, max_retries: int = 3, session_path: str | os.PathLike[str] | None = None, session_name: str = '', store_session: bool = True, expires_in: int = 86400, scope: str = 'internal', keep_alive_age: float | None = 86400) -> None`
 - `async AsyncClient.build_all_holdings(*, with_dividends: bool = False) -> list[Holding]`
 - `async AsyncClient.build_holdings(*, account_number: str | None = None, with_dividends: bool = False) -> dict[str, Holding]`
 - `async AsyncClient.build_user_profile(*, account_number: str | None = None) -> AccountSummary`
