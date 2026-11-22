@@ -677,3 +677,55 @@ def _local_class_method() -> object:
 def test_method_of_local_class_fails():
     with pytest.raises(AssertionError, match=r"cannot determine whether .* takes a receiver"):
         assert_follows_convention(_local_class_method())
+
+
+def get_unreachable(self: object, symbol: str) -> int:
+    raise NotImplementedError
+
+
+get_unreachable.__qualname__ = "Missing.get_unreachable"
+
+
+def get_unlisted(self: object, symbol: str) -> int:
+    raise NotImplementedError
+
+
+get_unlisted.__qualname__ = "Account.get_unlisted"
+
+
+@pytest.mark.parametrize(
+    ("sample", "reason"),
+    [
+        pytest.param(
+            get_unreachable,
+            "'Missing' is not a class reachable from module 'tests.test_convention'",
+            id="owner-not-a-class",
+        ),
+        pytest.param(
+            get_unlisted, "its class has no attribute 'get_unlisted'", id="owner-lacks-method"
+        ),
+    ],
+)
+def test_method_whose_owner_is_unreachable_fails(sample: Callable[..., object], reason: str):
+    lines = _failure(sample).splitlines()
+
+    assert lines[1:] == [
+        f"cannot determine whether {sample.__qualname__} takes a receiver: {reason}"
+    ]
+
+
+# A signature the checker can't read
+
+
+def get_unreadable(symbol: str) -> int:
+    raise NotImplementedError
+
+
+get_unreadable.__signature__ = "not a signature"  # pyright: ignore[reportFunctionMemberAccess]
+
+
+def test_unreadable_signature_fails():
+    lines = _failure(get_unreadable).splitlines()
+
+    assert len(lines) == 2
+    assert lines[1].startswith(f"{get_unreadable!r}: cannot read its signature: ")
