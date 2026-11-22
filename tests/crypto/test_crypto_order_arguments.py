@@ -389,57 +389,6 @@ def test_a_bad_time_in_force_is_refused(  # noqa: PLR0913, PLR0917 -- pytest fix
     refused(http, caplog, lambda: call(WithOption()), error, detail)
 
 
-@pytest.mark.parametrize("given", ["gtc", "GTC", " gtc"])
-@pytest.mark.parametrize(
-    "call",
-    [
-        pytest.param(
-            slot(lambda c, v: c.order_buy_crypto_by_quantity("DOGE", "10", time_in_force=v)),
-            id="order_buy_crypto_by_quantity",
-        ),
-        pytest.param(
-            slot(lambda c, v: c.order_sell_crypto_by_quantity("DOGE", "10", time_in_force=v)),
-            id="order_sell_crypto_by_quantity",
-        ),
-        pytest.param(
-            slot(lambda c, v: c.order_buy_crypto_by_price("DOGE", "1", time_in_force=v)),
-            id="order_buy_crypto_by_price",
-        ),
-        pytest.param(
-            slot(lambda c, v: c.order_sell_crypto_by_price("DOGE", "1", time_in_force=v)),
-            id="order_sell_crypto_by_price",
-        ),
-        *(
-            pytest.param(
-                slot(
-                    lambda c, v, s=side, a=amount_in: c.order_crypto(
-                        "DOGE", "1", s, amount_in=a, time_in_force=v
-                    )
-                ),
-                id=f"order_crypto-{side}-{amount_in}",
-            )
-            for side in ("buy", "sell")
-            for amount_in in ("quantity", "price")
-        ),
-    ],
-)
-def test_a_market_order_given_gtc_is_refused(
-    client: Client,
-    http: HttpMock,
-    caplog: pytest.LogCaptureFixture,
-    call: Slot,
-    given: str,
-):
-    refused(
-        http,
-        caplog,
-        lambda: call(client, given),
-        ValueError,
-        rf"^time_in_force {re.escape(repr(given))} is refused for a market order, which isn't "
-        r'meant to rest: pass time_in_force="gfd"$',
-    )
-
-
 # Options by position, jsonify and account_number fail at the call
 
 

@@ -82,7 +82,7 @@ def test_each_branch_sends_its_exact_request(client: Client, http: HttpMock, bra
         "price": branch.price,
         "quantity": branch.quantity,
         "side": branch.side,
-        "time_in_force": "gfd",
+        "time_in_force": "gtc",
         "type": "market" if branch.market else "limit",
     }
     assert Decimal(branch.price) < 1
@@ -115,6 +115,65 @@ def test_a_string_time_in_force_is_sent_as_given(
     client.order_sell_crypto_limit("DOGE", "10", "0.01", time_in_force=time_in_force)
 
     assert posted_body(http)["time_in_force"] == time_in_force
+
+
+def with_time_in_force(call: Callable[[Client, str], object]) -> Callable[[Client, str], object]:
+    """Return ``call`` as is: an order call given a ``time_in_force``, its lambda typed."""
+    return call
+
+
+@pytest.mark.parametrize("time_in_force", ["gtc", "GTC", " gtc"])
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(
+            with_time_in_force(
+                lambda c, v: c.order_buy_crypto_by_quantity("DOGE", "10", time_in_force=v)
+            ),
+            id="order_buy_crypto_by_quantity",
+        ),
+        pytest.param(
+            with_time_in_force(
+                lambda c, v: c.order_sell_crypto_by_quantity("DOGE", "10", time_in_force=v)
+            ),
+            id="order_sell_crypto_by_quantity",
+        ),
+        pytest.param(
+            with_time_in_force(
+                lambda c, v: c.order_buy_crypto_by_price("DOGE", "1", time_in_force=v)
+            ),
+            id="order_buy_crypto_by_price",
+        ),
+        pytest.param(
+            with_time_in_force(
+                lambda c, v: c.order_sell_crypto_by_price("DOGE", "1", time_in_force=v)
+            ),
+            id="order_sell_crypto_by_price",
+        ),
+        *(
+            pytest.param(
+                with_time_in_force(
+                    lambda c, v, s=side, a=amount_in: c.order_crypto(
+                        "DOGE", "1", s, amount_in=a, time_in_force=v
+                    )
+                ),
+                id=f"order_crypto-{side}-{amount_in}",
+            )
+            for side in ("buy", "sell")
+            for amount_in in ("quantity", "price")
+        ),
+    ],
+)
+def test_a_market_order_sends_gtc_as_given(
+    client: Client, http: HttpMock, call: Callable[[Client, str], object], time_in_force: str
+):
+    register_order_reads(http, quote=order_quote())
+    http.post(ORDERS_URL, json=order_reply())
+
+    call(client, time_in_force)
+
+    body = posted_body(http)
+    assert (body["type"], body["time_in_force"]) == ("market", time_in_force)
 
 
 # By-dollar quantities, rounded up at the reference price, buys and sells alike

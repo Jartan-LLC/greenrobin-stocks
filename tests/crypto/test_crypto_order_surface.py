@@ -45,7 +45,7 @@ SIGNATURES: dict[str, list[tuple[str, Any, Any]]] = {
         f"order_{side}_crypto_by_quantity": [
             ("symbol", POSITIONAL, EMPTY),
             ("quantity", POSITIONAL, EMPTY),
-            ("time_in_force", KEYWORD, "gfd"),
+            ("time_in_force", KEYWORD, "gtc"),
         ]
         for side in ("buy", "sell")
     },
@@ -53,7 +53,7 @@ SIGNATURES: dict[str, list[tuple[str, Any, Any]]] = {
         f"order_{side}_crypto_by_price": [
             ("symbol", POSITIONAL, EMPTY),
             ("amount_in_dollars", POSITIONAL, EMPTY),
-            ("time_in_force", KEYWORD, "gfd"),
+            ("time_in_force", KEYWORD, "gtc"),
         ]
         for side in ("buy", "sell")
     },
@@ -62,7 +62,7 @@ SIGNATURES: dict[str, list[tuple[str, Any, Any]]] = {
             ("symbol", POSITIONAL, EMPTY),
             ("quantity", POSITIONAL, EMPTY),
             ("limit_price", POSITIONAL, EMPTY),
-            ("time_in_force", KEYWORD, "gfd"),
+            ("time_in_force", KEYWORD, "gtc"),
         ]
         for side in ("buy", "sell")
     },
@@ -71,7 +71,7 @@ SIGNATURES: dict[str, list[tuple[str, Any, Any]]] = {
             ("symbol", POSITIONAL, EMPTY),
             ("amount_in_dollars", POSITIONAL, EMPTY),
             ("limit_price", POSITIONAL, EMPTY),
-            ("time_in_force", KEYWORD, "gfd"),
+            ("time_in_force", KEYWORD, "gtc"),
         ]
         for side in ("buy", "sell")
     },
@@ -81,7 +81,7 @@ SIGNATURES: dict[str, list[tuple[str, Any, Any]]] = {
         ("side", POSITIONAL, EMPTY),
         ("amount_in", KEYWORD, "quantity"),
         ("limit_price", KEYWORD, None),
-        ("time_in_force", KEYWORD, "gfd"),
+        ("time_in_force", KEYWORD, "gtc"),
     ],
 }
 METHODS = tuple(SIGNATURES)
@@ -239,15 +239,14 @@ def test_only_a_limit_docstring_refuses_a_none_limit_price(cls: type, name: str)
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
-def test_only_a_docstring_that_can_place_a_market_order_refuses_gtc(cls: type, name: str):
+def test_each_docstring_states_the_gtc_default_and_refuses_no_gtc(cls: type, name: str):
     doc = doc_of(cls, name)
     args = doc.split(" Args: ", maxsplit=1)[1].split(" Returns: ", maxsplit=1)[0]
     raises = doc.split(" Raises: ", maxsplit=1)[1]
 
-    assert 'time_in_force: The time in force, ``"gfd"`` by default' in args
-    assert ("is refused in any case, surrounding spaces ignored" in args) == (name not in LIMIT)
-    assert ("isn't meant to rest" in args) == (name not in LIMIT)
-    assert ('``time_in_force`` is ``"gtc"``' in raises) == (name not in LIMIT)
+    assert 'time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default' in args
+    assert "refused" not in args.split("time_in_force: ", maxsplit=1)[1]
+    assert '``"gtc"``' not in raises
 
 
 @pytest.mark.parametrize("cls", CLIENTS)

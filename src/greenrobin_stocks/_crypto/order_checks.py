@@ -42,8 +42,7 @@ class CheckedOrder:
         amount_name: The amount's argument name, as the caller wrote it.
         limit_price: The limit price, an exact ``Decimal`` greater than zero, or ``None``
             for a market order.
-        time_in_force: The time in force, sent as given; never ``"gtc"``, in any case and
-            surrounding spaces ignored, on a market order.
+        time_in_force: The time in force, sent as given.
     """
 
     symbol: str
@@ -84,8 +83,7 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
     """Check an order's arguments, before any request, in the order the refusals name.
 
     ``check_number`` on the amount, then on the limit price when one is given or required;
-    each number greater than zero; ``side``; ``amount_in``; ``symbol``; ``time_in_force``, then
-    a market order's ``time_in_force``.
+    each number greater than zero; ``side``; ``amount_in``; ``symbol``; ``time_in_force``.
 
     Args:
         symbol: The symbol, as the caller gave it.
@@ -104,9 +102,8 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
         TypeError: A number ``check_number`` refuses by type, ``None`` for a required limit
             price included; a ``symbol`` or ``time_in_force`` that isn't a ``str``.
         ValueError: A malformed or non-finite number, a number zero or below, a ``side``
-            or ``amount_in`` outside its values, a ``symbol`` or ``time_in_force`` empty once
-            trimmed, or a market order's ``time_in_force`` ``"gtc"`` in any case, surrounding
-            spaces ignored.
+            or ``amount_in`` outside its values, or a ``symbol`` or ``time_in_force`` empty once
+            trimmed.
     """
     checked_amount = check_number(amount, amount_name)
     checked_limit = None
@@ -127,12 +124,6 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
         raise TypeError(msg)
     if not time_in_force.strip():
         msg = f"time_in_force must name a time in force, got {time_in_force!r}"
-        raise ValueError(msg)
-    if checked_limit is None and time_in_force.strip().casefold() == "gtc":
-        msg = (
-            f"time_in_force {time_in_force!r} is refused for a market order, which isn't meant "
-            'to rest: pass time_in_force="gfd"'
-        )
         raise ValueError(msg)
     return CheckedOrder(
         # checked_symbol refused anything but a str.
