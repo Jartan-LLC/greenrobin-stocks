@@ -179,7 +179,9 @@ def test_an_error_that_isnt_a_request_failure_stops_the_run_at_once(client: Clie
     assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
 
 
-def test_an_error_that_stops_the_run_notes_which_orders_still_stand(client: Client, http: HttpMock):
+def test_an_error_that_stops_the_run_notes_how_many_orders_had_each_outcome(
+    client: Client, http: HttpMock
+):
     cancelled, failed, stopped, untried, last = open_orders(5)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(cancelled, failed, stopped, untried, last))
     http.post(cancel_url(cancelled["id"]), json=cancel_answer())
@@ -190,9 +192,9 @@ def test_an_error_that_stops_the_run_notes_which_orders_still_stand(client: Clie
         client.cancel_all_stock_orders()
 
     assert raised.value.__notes__ == [
-        f"Cancel-all stopped during the cancel of {stopped['id']}, which may have been"
-        f" accepted. Cancelled: {cancelled['id']}. Failed: {failed['id']}."
-        f" Not attempted: {untried['id']}, {last['id']}."
+        "Cancel-all stopped during a cancel, which may have been accepted."
+        " Cancelled: 1. Failed: 1. Not attempted: 2."
+        " Read the open orders (get_all_open_stock_orders) to see which still stand."
     ]
 
 
@@ -205,8 +207,9 @@ def test_an_error_on_the_first_cancel_notes_none_cancelled(client: Client, http:
         client.cancel_all_stock_orders()
 
     assert raised.value.__notes__ == [
-        f"Cancel-all stopped during the cancel of {first['id']}, which may have been"
-        f" accepted. Cancelled: none. Failed: none. Not attempted: {second['id']}."
+        "Cancel-all stopped during a cancel, which may have been accepted."
+        " Cancelled: 0. Failed: 0. Not attempted: 1."
+        " Read the open orders (get_all_open_stock_orders) to see which still stand."
     ]
 
 

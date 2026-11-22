@@ -110,9 +110,9 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
     checked with ``check_order_id`` before the first cancel. An order the history lists more
     than once is cancelled and returned once. Each cancel is sent with :func:`send_cancel`, so
     a failed request and a success reply that holds no order with an id both count as a failed
-    cancel. Any other exception stops the run at once and propagates with a note naming the
-    order whose cancel it stopped, which may have been accepted, and the ids cancelled, failed
-    and not attempted. Only an ``Exception`` is noted: a ``KeyboardInterrupt`` or a task
+    cancel. Any other exception stops the run at once and propagates with a note saying the
+    cancel it stopped may have been accepted and counting the orders cancelled, failed and not
+    attempted. Only an ``Exception`` is noted: a ``KeyboardInterrupt`` or a task
     cancellation mostly arrives while a request is out, where the driver sees it and closes
     the routine, so it carries no note.
 
@@ -153,7 +153,9 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
             if first_failure is None:
                 first_failure = error
         except Exception as error:
-            error.add_note(_stopped_note(order_id, cancelled, failed, order_ids[position + 1 :]))
+            error.add_note(
+                _stopped_note(len(cancelled), len(failed), len(order_ids) - position - 1)
+            )
             raise
         else:
             cancelled.append(order_id)
@@ -164,19 +166,17 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
     return list(open_by_id.values())
 
 
-def _stopped_note(
-    order_id: str, cancelled: list[str], failed: list[str], untried: list[str]
-) -> str:
-    """Name, for an error that stopped cancel-all at ``order_id``'s cancel, each order's outcome."""
+def _stopped_note(cancelled: int, failed: int, untried: int) -> str:
+    """Count, for an error that stopped cancel-all during a cancel, the orders of each outcome.
+
+    The note names no order id: it is printed with the traceback, and exception messages keep
+    order ids out, as ``CancelAllError``'s does.
+    """
     return (
-        f"Cancel-all stopped during the cancel of {order_id}, which may have been accepted."
-        f" Cancelled: {_listed(cancelled)}. Failed: {_listed(failed)}."
-        f" Not attempted: {_listed(untried)}."
+        "Cancel-all stopped during a cancel, which may have been accepted."
+        f" Cancelled: {cancelled}. Failed: {failed}. Not attempted: {untried}."
+        " Read the open orders (get_all_open_stock_orders) to see which still stand."
     )
-
-
-def _listed(order_ids: list[str]) -> str:
-    return ", ".join(order_ids) or "none"
 
 
 def _open_order_id(order: StockOrder) -> str:

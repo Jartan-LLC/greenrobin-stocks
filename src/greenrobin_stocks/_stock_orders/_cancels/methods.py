@@ -97,8 +97,8 @@ class SyncMethods(SyncCore):
         is a non-empty object with no order id, as ``UnexpectedResponseError``: Robinhood may have
         accepted it. Only a ``RequestFailedError`` counts as a failed cancel: any other exception,
         such as a failed session renewal before a cancel, stops the run at once and sends none of
-        the rest. A note on it names the order whose cancel it stopped, which may have been
-        accepted, and the ids cancelled, failed and not attempted; a ``KeyboardInterrupt`` or a
+        the rest. A note on it says the cancel it stopped may have been accepted and counts the
+        orders cancelled, failed and not attempted, naming no id; a ``KeyboardInterrupt`` or a
         task cancellation carries no such note. The orders cancelled stay cancelled; re-read the
         open orders to see what is left.
 
@@ -212,8 +212,8 @@ class AsyncMethods(AsyncCore):
         is a non-empty object with no order id, as ``UnexpectedResponseError``: Robinhood may have
         accepted it. Only a ``RequestFailedError`` counts as a failed cancel: any other exception,
         such as a failed session renewal before a cancel, stops the run at once and sends none of
-        the rest. A note on it names the order whose cancel it stopped, which may have been
-        accepted, and the ids cancelled, failed and not attempted; a ``KeyboardInterrupt`` or a
+        the rest. A note on it says the cancel it stopped may have been accepted and counts the
+        orders cancelled, failed and not attempted, naming no id; a ``KeyboardInterrupt`` or a
         task cancellation carries no such note. The orders cancelled stay cancelled; re-read the
         open orders to see what is left.
 
