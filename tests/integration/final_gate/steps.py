@@ -2,12 +2,12 @@
 
 Each step's name is the one its step line uses and the run-sheet lists. The account reads
 come first; then the resting stock orders, the tax-lot sell, the equity option, the stock
-round trips, the crypto section (#90's check, or the crypto orders once a crypto account
-exists), the product orders and the $1 deposit; the XSP buy limit is last,
-so its expected rejection costs no other order. A step's session is the market session its order needs to rest or fill: resting stock
-orders are good till cancelled and need none, the extended-hours limit needs the extended
-session, the option orders and the stock round trips need regular hours, and the crypto steps
-need none.
+round trips, the crypto section (the no-crypto-account check, #90, or the crypto orders once
+a crypto account exists), the product orders and the $1 deposit; the XSP buy limit is last,
+so its expected rejection costs no other order. A step's session is the market session its
+order needs to rest or fill: resting stock orders are good till cancelled and need none, the
+extended-hours limit needs the extended session, the option orders and the stock round trips
+need regular hours, and the crypto steps need none.
 """
 
 import enum

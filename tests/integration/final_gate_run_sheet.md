@@ -77,7 +77,8 @@ ones its step lines print, and an offline test checks them against the tool's st
 The gates run in this order:
 
 1. At a gate with the owner present, before the owner opens a crypto account, a
-   crypto-section-alone run (`--crypto-only`) gives #90's check its live proof: the step line
+   crypto-section-alone run (`--crypto-only`) gives the no-crypto-account check (#90: a crypto
+   order with no crypto account raises before anything is sent) its live proof: the step line
    reads `#90: raised before sending`.
 2. Then the owner opens the crypto account.
 3. Then the full final gate runs, once the crypto account exists. Its crypto section finds the

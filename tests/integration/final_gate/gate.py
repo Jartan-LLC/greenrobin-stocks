@@ -6,10 +6,11 @@ password login's included, does not. Any other request passes only inside a wind
 opens for it: ``armed`` shows the step's one order request on the approval screen and sends
 it only on the typed approval word (with its identical resend after a 401, unless the step
 refuses that resend, as the deposit does), ``cancelling`` passes the cancel of one order this run
-placed, and ``refusing`` (#90's step) refuses every order request. Outside a window every
-other request is refused. A decline or a refusal raises the gate's own exception, which is
-neither a library nor an httpx2 error, so it leaves the order method unchanged with nothing
-sent.
+placed, and ``refusing`` refuses every order request, for the no-crypto-account check (#90),
+where a crypto order with no crypto account must raise before anything is sent. Outside a
+window every other request is refused. A decline or a refusal raises the gate's own exception,
+which is neither a library nor an httpx2 error, so it leaves the order method unchanged with
+nothing sent.
 """
 
 import json
@@ -176,7 +177,7 @@ class Gate:
         """Refuse every order request during ``step``, as when the gate is disarmed.
 
         Args:
-            step: The step's name (#90's check).
+            step: The step's name (``#90``, the no-crypto-account check).
 
         Yields:
             Nothing; the window closes on exit.
