@@ -28,8 +28,7 @@ meanwhile.
 - **Futures and event contracts.** The futures and event-contract reads, and
   [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), which
   acts on a real order, are built from public evidence only and have been tested only against
-  mocked answers. A field Robinhood sends that a model doesn't declare is still in the model's
-  [`.raw`](project:#greenrobin_stocks.FuturesPosition.raw).
+  mocked answers.
 - **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.
   [Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
   and how to change it or turn the keep-alive off.

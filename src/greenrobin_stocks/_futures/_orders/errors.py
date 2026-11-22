@@ -15,8 +15,8 @@ class NoContractAccountError(GreenrobinStocksError):
     """The login has no account for the product, so it can't act on the product's orders.
 
     Raised by ``cancel_futures_order`` after the futures account read, when that read finds
-    no futures account; nothing else is sent: no cancel request, and no request naming an
-    empty account id. Open the account in Robinhood before trading the product.
+    no futures account; nothing else is sent. Open the account in Robinhood before trading
+    the product.
 
     Example:
         >>> from greenrobin_stocks import NoContractAccountError
