@@ -617,7 +617,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - The package is marked `Development Status :: 4 - Beta`, because 4.0.0 is a rewrite that has
   not yet been hardened by time in use.
 - The package metadata lists its author, Jonathan Carter, and its maintainer, Jartan LLC (#57).
-- The package description says it is an unofficial client of Robinhood's private API (#53).
+- The package description says it is an unofficial client of Robinhood's private API (#53)
+  and of its official Crypto Trading API (#86).
 
 ### Removed
 

@@ -7,7 +7,7 @@ name = "greenrobin-stocks"
 # Read from src/greenrobin_stocks/__init__.py, so `__version__` stays the one source and
 # works where the package metadata isn't shipped (a Nuitka standalone build).
 dynamic = ["version"]
-description = "An unofficial Python client for Robinhood's private API"
+description = "An unofficial Python client for Robinhood's private API and official Crypto Trading API"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
