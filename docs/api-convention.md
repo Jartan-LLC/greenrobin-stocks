@@ -412,8 +412,15 @@ Every other function the 3.4.16 reference documents outside the exports is priva
 | `order_buy_trailing_stop` and `order_sell_trailing_stop` take no `account_number`, though `order_trailing_stop` does | Every stock and option order method takes keyword-only `account_number`, these two included. Crypto order methods take none | A-4 | A caller with several accounts places every kind of stock and option order in any of them. Crypto orders go to the login's one crypto account |
 | Spread legs take the camelCase keys `expirationDate` and `optionType` | Spread legs take `expiration_date` and `option_type`. Their other keys stay: `strike`, `effect`, `action`, `ratio_quantity` | N-3 | The two keys break the snake_case every other name uses; renamed, they match the parameters of a single-leg option order. The other keys already follow it, so renaming them would cost callers an edit and fix nothing |
 
+Every order method defaults to `time_in_force="gfd"` (good for the day), as Robinhood and other
+Robinhood client libraries do: an order that hasn't filled by the close expires instead of resting
+and filling on a later day. A caller who wants an order to rest passes `time_in_force="gtc"` (good
+till cancelled). A market order refuses `"gtc"`: the call raises before anything is sent (R-6),
+because a market order left to rest fills at whatever price a later session opens at.
+
 The leading-argument order applied to the three functions #59 names, as `Client` methods (`self`
-and annotations left out; defaults as in 3.4.16, which each area may change within these rules):
+and annotations left out; `time_in_force` defaults to `"gfd"` as above, and the other defaults are
+as in 3.4.16, which each area may change within these rules):
 
 ```python
 def order(
@@ -424,14 +431,14 @@ def order(
     limit_price=None,
     stop_price=None,
     account_number=None,
-    time_in_force="gtc",
+    time_in_force="gfd",
     extended_hours=False,
     market_hours="regular_hours",
 ): ...
 
 
 def order_option_spread(
-    symbol, quantity, direction, price, *, spread, account_number=None, time_in_force="gtc"
+    symbol, quantity, direction, price, *, spread, account_number=None, time_in_force="gfd"
 ): ...
 
 
@@ -446,13 +453,14 @@ def order_buy_option_limit(
     strike,
     option_type="both",
     account_number=None,
-    time_in_force="gtc",
+    time_in_force="gfd",
 ): ...
 ```
 
-`order` keeps its 3.4.16 signature without `jsonify`. `order_option_spread` moves `symbol` first,
-`direction` after `quantity`, and `spread` to keyword-only. `order_buy_option_limit` moves
-`symbol` first and `quantity` into the leading arguments, and keeps the contract keyword-only.
+`order` keeps its 3.4.16 signature without `jsonify`, with `"gfd"` in place of 3.4.16's `"gtc"`
+default. `order_option_spread` moves `symbol` first, `direction` after `quantity`, and `spread` to
+keyword-only. `order_buy_option_limit` moves `symbol` first and `quantity` into the leading
+arguments, and keeps the contract keyword-only.
 
 ### Single-field returns (#27)
 

@@ -384,7 +384,7 @@ def test_failure_lines(sample: Callable[..., object], expected: list[tuple[str, 
 
 
 def order_buy_crypto_by_price(
-    symbol: str, amount_in_dollars: float, *, time_in_force: str = "gtc"
+    symbol: str, amount_in_dollars: float, *, time_in_force: str = "gfd"
 ) -> int:
     raise NotImplementedError
 
