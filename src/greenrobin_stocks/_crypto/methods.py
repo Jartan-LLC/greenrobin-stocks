@@ -312,8 +312,10 @@ class SyncMethods(SyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -379,8 +381,10 @@ class SyncMethods(SyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -449,8 +453,10 @@ class SyncMethods(SyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -524,8 +530,10 @@ class SyncMethods(SyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -590,8 +598,10 @@ class SyncMethods(SyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -659,8 +669,10 @@ class SyncMethods(SyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -729,8 +741,10 @@ class SyncMethods(SyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -806,8 +820,10 @@ class SyncMethods(SyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -895,8 +911,10 @@ class SyncMethods(SyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1331,8 +1349,10 @@ class AsyncMethods(AsyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1398,8 +1418,10 @@ class AsyncMethods(AsyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1468,8 +1490,10 @@ class AsyncMethods(AsyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1543,8 +1567,10 @@ class AsyncMethods(AsyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1609,8 +1635,10 @@ class AsyncMethods(AsyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1678,8 +1706,10 @@ class AsyncMethods(AsyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1748,8 +1778,10 @@ class AsyncMethods(AsyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1825,8 +1857,10 @@ class AsyncMethods(AsyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1914,8 +1948,10 @@ class AsyncMethods(AsyncCore):
             time_in_force: The time in force, such as ``"gtc"``, sent as given.
 
         Returns:
-            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood's
-            reply has no body.
+            The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
+            accepted the order with a reply that has no body: the order is placed, and its id is
+            read from the open orders, or from the order history once it has filled. Don't
+            place it again.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.

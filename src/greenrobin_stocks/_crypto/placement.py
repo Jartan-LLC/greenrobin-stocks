@@ -143,7 +143,12 @@ def order_body(  # noqa: PLR0913 -- the body's keys, each passed by name
 
 
 def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[CryptoOrder | None]:
-    """POST the order and read Robinhood's reply; ``None`` for a reply with no body.
+    """POST the order and read Robinhood's reply.
+
+    Returns:
+        The order as Robinhood answered it, or ``None`` when Robinhood accepted the order
+        with a reply that has no body: the order is placed, and its id is read from the open
+        orders, or from the order history once it has filled, so it must not be placed again.
 
     Raises:
         UnexpectedResponseError: The reply can't be read as an order. Robinhood may have

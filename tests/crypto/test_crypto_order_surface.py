@@ -150,6 +150,10 @@ def test_each_docstring_states_the_no_account_and_send_once_rules(cls: type, nam
         "renewed." in doc
     )
     assert "check the open orders before placing it again" in doc
+    returns = doc.split(" Returns: ", maxsplit=1)[1].split(" Raises: ", maxsplit=1)[0]
+    assert "``None`` when Robinhood accepted the order" in returns
+    assert "the order is placed" in returns
+    assert "Don't place it again." in returns
     raises = doc.split(" Raises: ", maxsplit=1)[1]
     for error in (
         "LoginRequiredError",
