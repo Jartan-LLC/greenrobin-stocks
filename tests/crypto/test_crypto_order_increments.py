@@ -178,7 +178,8 @@ def test_a_dollar_amount_is_not_held_to_any_increment(client: Client, http: Http
 
 # A dollar amount whose quantity is too long to write is refused by name, with no order sent
 
-# 99 digits, which the amount check takes; at a sub-$1 price the quantity has more than 100.
+# An amount just under the amount check's digit limit (``_MAX_DIGITS``), so a sub-$1 price
+# pushes the quantity it buys past that limit.
 HUGE = "9" * 99
 
 
@@ -224,7 +225,8 @@ def test_a_dollar_amount_too_large_to_size_is_refused_by_name(  # noqa: PLR0913,
 
 
 def test_a_quantity_step_too_long_to_write_is_named_not_the_amount(client: Client, http: HttpMock):
-    # One dollar at 0.03 buys a quantity with as many places as the step: 101.
+    # One dollar at 0.03 buys a quantity with as many places as the step, past the digit
+    # limit (``_MAX_DIGITS``).
     register_order_reads(http, pairs=pairs_page(order_pair(min_order_quantity_increment="1E-101")))
 
     with pytest.raises(

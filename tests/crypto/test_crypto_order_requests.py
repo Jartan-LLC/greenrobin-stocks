@@ -1,8 +1,8 @@
 """Exact crypto order requests: one test per branch, and by-dollar sizing.
 
-Each branch, every wrapper and ``order_crypto``'s four on each side, sends its reads in
-order and one POST whose URL and every body key and value are asserted, with prices below
-$1 that the rounding changes. By-dollar quantities are never under the amount, at the
+Each branch (every wrapper, and ``order_crypto`` market and limit, by quantity and by
+dollar amount, on each side) sends its reads in order and one POST whose URL and every body
+key and value are asserted, with prices below $1 that the rounding changes. By-dollar quantities are never under the amount, at the
 quote or at the price sent, and over it by less than one step at the reference price.
 """
 

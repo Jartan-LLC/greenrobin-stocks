@@ -277,7 +277,7 @@ def assert_not_logged_instead(caplog: pytest.LogCaptureFixture) -> None:
 
 # Crypto orders. The URL is written out here, apart from placement.py's.
 ORDERS_URL = f"{NUMMUS}/orders/"
-# A synthetic DOGE pair's increments, as Robinhood writes them (18 places), chosen so a
+# A synthetic DOGE pair's increments, as Robinhood writes them, chosen so a
 # sub-$1 quote of 0.05555555 is off the price increment and a by-dollar quantity rounds.
 PRICE_INCREMENT = "0.000001000000000000"
 QUANTITY_STEP = "0.100000000000000000"

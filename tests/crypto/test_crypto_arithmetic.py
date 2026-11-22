@@ -24,7 +24,8 @@ from greenrobin_stocks._crypto.arithmetic import (
 pytestmark = pytest.mark.unit
 
 # Each grid value, step and amount is a nonnegative or positive Decimal string; the grid
-# mixes sub-$1 and 18-place values, integers, an exponent form and 9 + 9 digits.
+# mixes sub-$1 values, values with as many places as Robinhood writes its increments,
+# integers, an exponent form and a value with many digits on both sides of the point.
 GRID_VALUES = [
     "0",
     "0.05555555",
