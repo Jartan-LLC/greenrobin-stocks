@@ -173,10 +173,10 @@ def test_each_module_imports_only_the_listed_providers_and_stdlib(path: Path):
 
 
 @pytest.mark.parametrize("path", MODULES, ids=lambda path: path.name)
-def test_only_the_resolver_has_a_try(path: Path):
+def test_no_module_has_a_try(path: Path):
     tries = [node for node in ast.walk(tree(path)) if isinstance(node, ast.Try | ast.TryStar)]
 
-    assert bool(tries) is (path.name == "resolution.py")
+    assert tries == []
 
 
 @pytest.mark.parametrize("path", MODULES, ids=lambda path: path.name)

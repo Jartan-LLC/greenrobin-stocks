@@ -5,8 +5,8 @@ It imports from
 ``greenrobin_stocks._option_orders._history``, never from ``greenrobin_stocks._option_orders``,
 which imports this package.
 
-A spread runs in stages: the leg keys and stage-1 checks (``legs``), the legs' lookups in
-two passes and the found-option checks (``resolution``), the leg-underlying rule
+A spread runs in stages: the leg keys and stage-1 checks (``legs``), the legs' lookups,
+every leg checked before any leg's request, and the found-option checks (``resolution``), the leg-underlying rule
 (``underlying``) and placement (``pipeline``), whose account, body and send step are
 placement's. Nothing is exported from the package.
 """
