@@ -72,9 +72,6 @@ _CHOSEN_FILTERS = {
 # separator by a server (``\``, or ``%2f`` decoded) or make httpx2 raise (control characters).
 _ORDER_ID = re.compile(r"[A-Za-z0-9-]+")
 
-_QUANTITY_FIELD = "asset_increment"
-_PRICE_FIELD = "quote_increment"
-
 # Passed for an option the order's kind doesn't take, so it is neither checked nor sent;
 # ``None`` from a caller is still refused.
 _NOT_TAKEN = object()
@@ -107,15 +104,14 @@ def _checked_client_order_id(value: object) -> str | None:
 
 
 def _check_increment(
-    pair: CryptoApiTradingPair, symbol: str, name: str, value: Decimal, field: str
+    symbol: str, name: str, value: Decimal, increment: Decimal | None, field: str
 ) -> None:
-    """Refuse ``value`` unless it is a whole multiple of the pair's ``field``.
+    """Refuse ``value`` unless it is a whole multiple of ``increment``, the pair's ``field``.
 
     Raises:
-        CryptoApiPairUnusableError: The pair's ``field`` is absent, zero or negative.
+        CryptoApiPairUnusableError: ``increment`` is absent, zero or negative.
         ValueError: ``value`` isn't a whole multiple of it.
     """
-    increment: Decimal | None = getattr(pair, field)
     if increment is None or increment <= 0:
         raise CryptoApiPairUnusableError(symbol, field)
     if not is_multiple(value, increment):
@@ -206,15 +202,16 @@ def _place(  # noqa: PLR0913 -- one argument per part of the order, in the metho
 
     pair = yield from _read_pair(state, checked_symbol)
     by_quantity = form == "quantity"
-    _check_increment(
-        pair,
-        checked_symbol,
-        amount_name,
-        checked_amount,
-        _QUANTITY_FIELD if by_quantity else _PRICE_FIELD,
-    )
+    if by_quantity:
+        _check_increment(
+            checked_symbol, amount_name, checked_amount, pair.asset_increment, "asset_increment"
+        )
+    else:
+        _check_increment(
+            checked_symbol, amount_name, checked_amount, pair.quote_increment, "quote_increment"
+        )
     for name, value in checked_prices:
-        _check_increment(pair, checked_symbol, name, value, _PRICE_FIELD)
+        _check_increment(checked_symbol, name, value, pair.quote_increment, "quote_increment")
 
     config: dict[str, JSONValue] = {
         "asset_quantity" if by_quantity else "quote_amount": plain_decimal(checked_amount)
