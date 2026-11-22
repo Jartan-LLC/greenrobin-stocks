@@ -72,6 +72,10 @@ def _is_public_or_init(judged: _Judged) -> bool:
     return _is_public(judged) or judged.name == "__init__"
 
 
+def _parameter_part(name: str) -> str:
+    return f"parameter '{name}'"
+
+
 def _check_method_name(judged: _Judged) -> Iterator[_Violation]:
     if not _SNAKE_CASE.fullmatch(judged.name):
         yield "method name", f"{judged.name!r} is not snake_case"
@@ -275,11 +279,24 @@ def assert_follows_convention(obj: object) -> None:
     judged = _judge(obj)
     lines = [*judged.unresolved.values(), *_violation_lines(judged)]
     if lines:
-        raise _failure(judged.qualname, *lines)
+        raise _judgment_error(judged.qualname, *lines)
 
 
-def _failure(qualname: str, *lines: str) -> AssertionError:
+def _judgment_error(qualname: str, *lines: str) -> AssertionError:
     return AssertionError("\n".join([qualname, *lines]))
+
+
+def _violation_lines(judged: _Judged) -> Iterator[str]:
+    for rule in _RULES:
+        if not rule.applies(judged):
+            continue
+        # rule.parts holds the page's Mark categories, which match a printed part only for the
+        # return annotation: a Checked rule that reads a parameter annotation must change this.
+        reads_annotation = _RETURN_ANNOTATION in rule.parts
+        for part, detail in rule.check(judged):
+            # A line judging an annotation that didn't resolve would judge its text.
+            if not (reads_annotation and part in judged.unresolved):
+                yield f"{rule.id} {rule.title}: {part}: {detail}"
 
 
 def _judge(obj: object) -> _Judged:
@@ -298,7 +315,7 @@ def _judge(obj: object) -> _Judged:
     try:
         signature = _signature(obj)
     except (ValueError, TypeError) as exc:
-        raise _failure(qualname, f"{obj!r}: cannot read its signature: {exc}") from exc
+        raise _judgment_error(qualname, f"{obj!r}: cannot read its signature: {exc}") from exc
 
     globalns: dict[str, Any] = getattr(
         inspect.unwrap(typing.cast("Callable[..., object]", func)), "__globals__", {}
@@ -330,17 +347,17 @@ def _takes_receiver(func: types.FunctionType) -> bool:
 
     unknown = f"cannot determine whether {qualname} takes a receiver"
     if "<locals>" in segments:
-        raise _failure(qualname, f"{unknown}: its class is defined inside a function")
+        raise _judgment_error(qualname, f"{unknown}: its class is defined inside a function")
     owner: object = sys.modules.get(func.__module__)
     for segment in segments[:-1]:
         owner = getattr(owner, segment, None)
         if not inspect.isclass(owner):
             reason = f"{segment!r} is not a class reachable from module {func.__module__!r}"
-            raise _failure(qualname, f"{unknown}: {reason}")
+            raise _judgment_error(qualname, f"{unknown}: {reason}")
     missing = object()
     attribute = inspect.getattr_static(owner, segments[-1], missing)
     if attribute is missing:
-        raise _failure(qualname, f"{unknown}: its class has no attribute {segments[-1]!r}")
+        raise _judgment_error(qualname, f"{unknown}: its class has no attribute {segments[-1]!r}")
     return not isinstance(attribute, staticmethod)
 
 
@@ -407,18 +424,3 @@ def _nested_forward_reference(annotation: object) -> str | None:
         if nested is not None:
             return nested
     return None
-
-
-def _parameter_part(name: str) -> str:
-    return f"parameter '{name}'"
-
-
-def _violation_lines(judged: _Judged) -> Iterator[str]:
-    for rule in _RULES:
-        if not rule.applies(judged):
-            continue
-        reads_annotation = _RETURN_ANNOTATION in rule.parts
-        for part, detail in rule.check(judged):
-            # A line judging an annotation that didn't resolve would judge its text.
-            if not (reads_annotation and part in judged.unresolved):
-                yield f"{rule.id} {rule.title}: {part}: {detail}"
