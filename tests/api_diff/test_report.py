@@ -7,7 +7,7 @@ same comparison, or the surface reader, on inputs it builds itself, and asserts 
 
 Each discrepancy is one line, starting ``add``, ``remove`` or ``correct``, naming the entry
 and showing the listed and the package value where both exist. Reasons and issue cells are
-never compared: the owner reviews them.
+never compared: a maintainer reviews them.
 """
 
 import builtins
