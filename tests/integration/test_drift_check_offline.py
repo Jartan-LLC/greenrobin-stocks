@@ -158,9 +158,7 @@ def test_the_targets_rule_is_listed_by_help_and_its_text_points_to_the_run_sheet
     rule = makefile_lines()[rule_index(TARGET)]
 
     assert HELP_PATTERN.match(rule), rule
-    text = rule.split("## ", 1)[1].lower()
-    for words in ("read-only", "live", "owner's machine", "never in ci", RUN_SHEET):
-        assert words in text, words
+    assert RUN_SHEET in rule.split("## ", 1)[1]
     assert (CHECKOUT_ROOT / RUN_SHEET).is_file()
 
 

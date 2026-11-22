@@ -153,12 +153,26 @@ def ci_problems() -> list[str]:
     return problems
 
 
+def item_keys(block: list[str], at: int) -> list[str]:
+    """Return the stripped lines of the YAML list item opened at ``block[at]``, after its first."""
+    indent = len(block[at]) - len(block[at].lstrip())
+    lines: list[str] = []
+    for line in block[at + 1 :]:
+        if not line.strip():
+            continue
+        if len(line) - len(line.lstrip()) <= indent:
+            break
+        lines.append(line.strip())
+    return lines
+
+
 def docs_group_problems() -> list[str]:
     """Return what keeps ci.yml's test job from syncing the docs group on its 3.14 leg."""
-    block = [line.strip() for line in job_block("ci.yml", "test")]
+    raw = job_block("ci.yml", "test")
+    block = [line.strip() for line in raw]
     problems: list[str] = []
     leg = block.index(DOCS_LEG) if DOCS_LEG in block else None
-    if leg is None or DOCS_FLAG not in block[leg + 1 : leg + 2]:
+    if leg is None or DOCS_FLAG not in item_keys(raw, leg):
         problems.append("the test job's matrix doesn't give the 3.14 leg the docs group")
     if not any("uv sync" in line and DOCS_SYNC in line for line in block):
         problems.append("the test job's sync doesn't take the docs group the matrix gives")
@@ -316,6 +330,20 @@ def test_flags_a_literal_value_in_the_workflow(plant_ci: Callable[..., None]) ->
 
 def test_flags_the_314_leg_without_the_docs_group(plant_ci: Callable[..., None]) -> None:
     plant_ci(DOCS_FLAG, "            other: true")
+    assert docs_group_problems() == [
+        "the test job's matrix doesn't give the 3.14 leg the docs group"
+    ]
+
+
+def test_accepts_the_docs_group_anywhere_in_the_314_item(plant_ci: Callable[..., None]) -> None:
+    plant_ci(
+        DOCS_FLAG, "            # a comment", "            other: true", f"            {DOCS_FLAG}"
+    )
+    assert docs_group_problems() == []
+
+
+def test_flags_the_docs_group_given_to_another_item(plant_ci: Callable[..., None]) -> None:
+    plant_ci(DOCS_FLAG, '          - python-version: "3.13"', f"            {DOCS_FLAG}")
     assert docs_group_problems() == [
         "the test job's matrix doesn't give the 3.14 leg the docs group"
     ]
