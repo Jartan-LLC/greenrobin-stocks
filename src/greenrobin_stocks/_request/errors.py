@@ -201,8 +201,9 @@ class RetryLaterError(RequestRefusedError):
     {max_wait} seconds of waiting in all; without a readable ``Retry-After`` it waits
     {backoff} seconds in turn, then {last_step} seconds before each later retry. This is
     raised when that isn't enough: the client's retries or the total wait are used up, or
-    ``Retry-After`` asks for longer than the wait left. A POST, PATCH or DELETE answered 429 or 503 raises it at once,
-    unsent again. ``status`` and ``body`` hold the last answer; the message ends with the wait.
+    ``Retry-After`` asks for longer than the wait left. A POST, PATCH or DELETE answered 429
+    or 503 raises it at once, unsent again. ``status`` and ``body`` hold the last answer; the
+    message ends with the wait.
 
     A session renewal held off after such an answer, as the authentication guide describes,
     raises it without sending the token POST, with ``status`` and ``body`` ``None``.
