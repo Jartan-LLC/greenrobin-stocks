@@ -95,7 +95,7 @@ def test_no_case_calls_a_placement_or_a_cancel():
     assert {case.method for case in module.CASES}.isdisjoint((*PLACEMENTS, *CANCELS))
 
 
-def test_the_three_reads_have_one_case_each_and_the_order_read_takes_the_list():
+def test_each_read_has_one_case_and_the_order_read_takes_the_list():
     for method in READS:
         case = own_case(method)
         assert case.skip_on == ()
@@ -103,14 +103,14 @@ def test_the_three_reads_have_one_case_each_and_the_order_read_takes_the_list():
     assert module.NO_ACCESS_ORDER_ID == NO_ACCESS_ORDER_ID
 
 
-def test_each_of_the_nine_methods_is_a_client_method_the_registry_covers():
+def test_each_order_method_is_a_client_method_the_registry_covers():
     collected = registry.collect()
-    nine = {*PLACEMENTS, *CANCELS, *READS}
+    methods = {*PLACEMENTS, *CANCELS, *READS}
 
-    assert nine <= {name for name in dir(Client) if not name.startswith("_")}
+    assert methods <= {name for name in dir(Client) if not name.startswith("_")}
     assert set(collected.never_call) >= ORDER_ENTRIES
     assert {c.method for c in collected.cases} >= set(READS)
-    assert nine.isdisjoint(registry.uncovered(Client, collected))
+    assert methods.isdisjoint(registry.uncovered(Client, collected))
 
 
 # Owner mode: the key file loads

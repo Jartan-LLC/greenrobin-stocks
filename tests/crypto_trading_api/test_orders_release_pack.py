@@ -11,7 +11,7 @@ from tests.crypto_trading_api.support import changelog_item_naming
 pytestmark = pytest.mark.unit
 
 
-def test_one_line_names_the_four_placements_through_the_official_api():
+def test_one_line_names_the_placements_through_the_official_api():
     item = changelog_item_naming("order_crypto_api_market")
 
     for name in (
@@ -25,7 +25,7 @@ def test_one_line_names_the_four_placements_through_the_official_api():
         assert f"`{name}`" in item
 
 
-def test_one_line_names_the_five_order_calls():
+def test_one_line_names_the_order_calls():
     item = changelog_item_naming("get_all_crypto_api_orders")
 
     for name in (

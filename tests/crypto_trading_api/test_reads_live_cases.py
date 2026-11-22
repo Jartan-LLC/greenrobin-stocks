@@ -113,7 +113,7 @@ def assert_no_key_written(client: Any) -> None:
 # The module's declarations
 
 
-def test_the_module_declares_the_load_case_and_six_read_cases():
+def test_the_module_declares_the_load_case_and_the_read_cases():
     assert {c.method for c in module.CASES} >= {LOAD, *READS}
     for method in (LOAD, *READS):
         case = own_case(method)
@@ -121,7 +121,7 @@ def test_the_module_declares_the_load_case_and_six_read_cases():
         assert case.source == ("get_crypto_api_trading_pairs" if method in DEPENDENT else None)
 
 
-def test_the_two_key_writers_are_never_called_entries_of_the_session_kind():
+def test_the_key_writers_are_never_called_entries_of_the_session_kind():
     assert set(module.NEVER_CALL) >= {
         NeverCall("set_crypto_api_keys", Kind.SESSION),
         NeverCall("save_crypto_api_keys", Kind.SESSION),

@@ -1,7 +1,7 @@
 """Signed requests to the official Crypto Trading API: what the reads and orders send through.
 
 ``signed_exchange``, ``signed_request`` and ``signed_pages`` send through the request path's
-signed mode, which ``_request/signing.py`` states. The signer here adds the three headers the
+signed mode, which ``_request/signing.py`` states. The signer here adds the headers the
 official API requires: ``x-api-key``, ``x-timestamp`` (whole Unix seconds from the send's
 ``now``) and ``x-signature`` (the standard base64 of the Ed25519 signature over the API key,
 the timestamp, the path with its query, the method and the body bytes, joined with no
