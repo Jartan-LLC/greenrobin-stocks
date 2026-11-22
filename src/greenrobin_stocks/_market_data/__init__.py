@@ -18,8 +18,9 @@ The slot is composed from three sub-packages, each with its own mixins and ``__a
 ``_lookups`` (instrument and quote lookups and the shared vocabulary), ``_company``
 (company data) and ``_markets`` (markets). This module is the only place the three are
 composed: the mixins derive from the three sub-packages' in that order, and ``__all__``
-merges theirs in the same order. At import, a member two sub-packages define, or one
-defines beside the core base, and a class two of them export, fail naming it.
+merges theirs in the same order. At import, ``check_members`` fails on a member that two
+sub-packages define, or that one defines beside the core base, and ``check_exports`` on a
+class that two of them export.
 
 Other slots import the shared lookup vocabulary and operations from here, where they are
 re-imported from ``_lookups``, and ``fundamentals_for_refs``, re-imported from
@@ -36,8 +37,8 @@ from greenrobin_stocks._core import (
 )
 from greenrobin_stocks._market_data import _company, _lookups, _markets
 
-# Each sub-package's exports, through these star imports (F403) and the merges below:
-# static forms a type checker reads.
+# Star imports and ``X as X`` re-imports are the forms a type checker follows, so each
+# sub-package's exports and shared names come in through them.
 from greenrobin_stocks._market_data._company import *  # noqa: F403
 from greenrobin_stocks._market_data._company import (
     fundamentals_for_refs as fundamentals_for_refs,
