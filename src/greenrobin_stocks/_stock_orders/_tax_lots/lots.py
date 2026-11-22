@@ -146,8 +146,10 @@ def _check_entry(i: int, entry: object) -> tuple[str, Decimal]:
 
 
 def _check_unique(ids: list[str]) -> None:
-    for lot_id in ids:
-        positions = [i for i, other in enumerate(ids) if other == lot_id]
+    positions_by_id: dict[str, list[int]] = {}
+    for i, lot_id in enumerate(ids):
+        positions_by_id.setdefault(lot_id, []).append(i)
+    for positions in positions_by_id.values():
         if len(positions) > 1:
             named = ", ".join(lot_label(i) for i in positions)
             msg = f"{named} have the same open_lot_id: each lot can appear once"
