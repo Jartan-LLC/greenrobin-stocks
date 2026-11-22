@@ -80,6 +80,29 @@ def test_a_bool_or_another_type_raises_type_error_naming_the_argument(
     refuse(client, http, name, TypeError, rf"^{argument} must be a Decimal", **{argument: value})
 
 
+# Only ``order`` reads a None price as no price; on a named method it would change the kind.
+NAMED_NUMBERS = [
+    pytest.param(name, argument, id=f"{name}-{argument}")
+    for argument in NUMBER_ARGUMENTS
+    for name in taking(argument)
+    if not (name == "order" and argument in {"limit_price", "stop_price"})
+]
+
+
+@pytest.mark.parametrize(("name", "argument"), NAMED_NUMBERS)
+def test_none_for_a_number_a_named_method_takes_raises_type_error(
+    client: Client, http: HttpMock, name: str, argument: str
+):
+    refuse(
+        client,
+        http,
+        name,
+        TypeError,
+        rf"^{argument} must be a Decimal, a str or an int, not NoneType$",
+        **{argument: None},
+    )
+
+
 @pytest.mark.parametrize(
     ("name", "argument", "value"),
     number_cases(["abc", "NaN", "Infinity", Decimal("NaN"), Decimal("-Infinity")]),

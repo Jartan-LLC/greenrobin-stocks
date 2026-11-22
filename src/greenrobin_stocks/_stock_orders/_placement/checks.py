@@ -311,11 +311,14 @@ def quantity_order(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, 
     stop_price: object = None,
     time_in_force: object,
     market_hours: object,
+    kind: OrderKind | None = None,
 ) -> OrderSpec:
     """Check a share-quantity order: market, limit, stop-loss or stop-limit.
 
     The kind follows from the prices given: both, stop-limit; the limit only, limit; the
-    stop only, stop-loss; neither, market. A price left as ``None`` is not checked.
+    stop only, stop-loss; neither, market. Without ``kind``, a price left as ``None`` is not
+    checked. With ``kind``, each price that kind sends is required, so a ``None`` for it
+    raises ``TypeError`` instead of turning the order into another kind.
 
     Args:
         symbol: The caller's symbol.
@@ -325,18 +328,20 @@ def quantity_order(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, 
         stop_price: The stop price, or ``None``.
         time_in_force: ``"gtc"`` or ``"gfd"``.
         market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
+        kind: The kind a named order method places, or ``None`` for the generic ``order``.
 
     Returns:
         The checked order.
 
     Raises:
-        TypeError: The symbol or a number is of a refused type.
+        TypeError: The symbol or a number is of a refused type, or a price ``kind`` sends is
+            ``None``.
         ValueError: Any other refusal, the first in the module's order.
     """
     checked_symbol = check_symbol(symbol)
     checked_quantity = check_positive(quantity, "quantity")
-    checked_limit = None if limit_price is None else check_positive(limit_price, "limit_price")
-    checked_stop = None if stop_price is None else check_positive(stop_price, "stop_price")
+    checked_limit = _price(limit_price, "limit_price", required=kind in {"limit", "stop_limit"})
+    checked_stop = _price(stop_price, "stop_price", required=kind in {"stop_loss", "stop_limit"})
     checked_side: Side = check_choice(side, "side", SIDES)
     checked_time: TimeInForce = check_choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
     checked_hours: Session = check_choice(market_hours, "market_hours", SESSIONS)
@@ -449,6 +454,12 @@ def trailing_order(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, 
         time_in_force=checked_time,
         market_hours=checked_hours,
     )
+
+
+def _price(value: object, name: str, *, required: bool) -> Decimal | None:
+    if value is None and not required:
+        return None
+    return check_positive(value, name)
 
 
 def _kind_by_prices(limit_price: Decimal | None, stop_price: Decimal | None) -> OrderKind:

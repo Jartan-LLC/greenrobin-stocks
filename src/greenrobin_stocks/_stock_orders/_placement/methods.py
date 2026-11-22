@@ -240,6 +240,8 @@ class SyncMethods(SyncCore):
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
         increment is refused with ``ValueError`` and never rounded.
 
+        A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
+
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
@@ -265,8 +267,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; a price is off its increment or the instrument's
@@ -289,6 +291,7 @@ class SyncMethods(SyncCore):
             limit_price=limit_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
+            kind="limit",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -312,6 +315,8 @@ class SyncMethods(SyncCore):
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
         increment is refused with ``ValueError`` and never rounded.
+
+        A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -338,8 +343,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; a price is off its increment or the instrument's
@@ -363,6 +368,7 @@ class SyncMethods(SyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
+            kind="stop_loss",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -387,6 +393,8 @@ class SyncMethods(SyncCore):
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
         increment is refused with ``ValueError`` and never rounded.
+
+        A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -414,8 +422,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; a price is off its increment or the instrument's
@@ -440,6 +448,7 @@ class SyncMethods(SyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
+            kind="stop_limit",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -498,8 +507,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
@@ -750,6 +759,8 @@ class SyncMethods(SyncCore):
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
         increment is refused with ``ValueError`` and never rounded.
 
+        A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
+
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
@@ -775,8 +786,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; a price is off its increment or the instrument's
@@ -799,6 +810,7 @@ class SyncMethods(SyncCore):
             limit_price=limit_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
+            kind="limit",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -822,6 +834,8 @@ class SyncMethods(SyncCore):
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
         increment is refused with ``ValueError`` and never rounded.
+
+        A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -848,8 +862,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; a price is off its increment or the instrument's
@@ -873,6 +887,7 @@ class SyncMethods(SyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
+            kind="stop_loss",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -897,6 +912,8 @@ class SyncMethods(SyncCore):
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
         increment is refused with ``ValueError`` and never rounded.
+
+        A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -924,8 +941,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; a price is off its increment or the instrument's
@@ -950,6 +967,7 @@ class SyncMethods(SyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
+            kind="stop_limit",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -1008,8 +1026,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
@@ -1097,8 +1115,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
@@ -1443,6 +1461,8 @@ class AsyncMethods(AsyncCore):
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
         increment is refused with ``ValueError`` and never rounded.
 
+        A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
+
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
@@ -1468,8 +1488,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; a price is off its increment or the instrument's
@@ -1492,6 +1512,7 @@ class AsyncMethods(AsyncCore):
             limit_price=limit_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
+            kind="limit",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
@@ -1515,6 +1536,8 @@ class AsyncMethods(AsyncCore):
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
         increment is refused with ``ValueError`` and never rounded.
+
+        A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -1541,8 +1564,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; a price is off its increment or the instrument's
@@ -1566,6 +1589,7 @@ class AsyncMethods(AsyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
+            kind="stop_loss",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
@@ -1590,6 +1614,8 @@ class AsyncMethods(AsyncCore):
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
         increment is refused with ``ValueError`` and never rounded.
+
+        A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -1617,8 +1643,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; a price is off its increment or the instrument's
@@ -1643,6 +1669,7 @@ class AsyncMethods(AsyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
+            kind="stop_limit",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
@@ -1701,8 +1728,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
@@ -1953,6 +1980,8 @@ class AsyncMethods(AsyncCore):
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
         increment is refused with ``ValueError`` and never rounded.
 
+        A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
+
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
@@ -1978,8 +2007,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; a price is off its increment or the instrument's
@@ -2002,6 +2031,7 @@ class AsyncMethods(AsyncCore):
             limit_price=limit_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
+            kind="limit",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
@@ -2025,6 +2055,8 @@ class AsyncMethods(AsyncCore):
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
         increment is refused with ``ValueError`` and never rounded.
+
+        A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -2051,8 +2083,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; a price is off its increment or the instrument's
@@ -2076,6 +2108,7 @@ class AsyncMethods(AsyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
+            kind="stop_loss",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
@@ -2100,6 +2133,8 @@ class AsyncMethods(AsyncCore):
         A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when the
         instrument has a ``min_tick_size``, a price is also a whole multiple of it. A price off its
         increment is refused with ``ValueError`` and never rounded.
+
+        A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day).
 
@@ -2127,8 +2162,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; a price is off its increment or the instrument's
@@ -2153,6 +2188,7 @@ class AsyncMethods(AsyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
+            kind="stop_limit",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
@@ -2211,8 +2247,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the
@@ -2300,8 +2336,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is a ``float``,
-                a ``bool`` or another refused type; nothing is sent.
+            TypeError: ``symbol`` or ``account_number`` isn't a ``str``, or a number is ``None``, a
+                ``float``, a ``bool`` or another refused type; nothing is sent.
             ValueError: The symbol is empty; a number isn't a finite number greater than zero; a
                 choice isn't one of its accepted values; ``account_number`` isn't ASCII letters and
                 digits; the quantity is fractional; ``market_hours`` isn't ``"regular_hours"``; the

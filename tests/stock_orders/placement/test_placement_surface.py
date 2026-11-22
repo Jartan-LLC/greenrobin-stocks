@@ -72,6 +72,11 @@ DOLLAR = [
     "by at most one 0.000001-share step times the price. An amount under $1 is refused.",
 ]
 SIDE = ["side is buy or sell."]
+NONE_NUMBER = ["a number is None, a float, a bool or another refused type; nothing is sent."]
+NONE_PRICE = [
+    *NONE_NUMBER,
+    "A None price raises TypeError; only order reads a None price as none given.",
+]
 
 RULES: dict[str, list[str]] = {
     "order_buy_market": [*REGULAR_ONLY, *COLLAR],
@@ -87,19 +92,20 @@ RULES: dict[str, list[str]] = {
         "The rounded-up quantity can exceed the shares held, in which case Robinhood refuses "
         "the order.",
     ],
-    "order_buy_limit": [*EVERY_SESSION, *PRICE_RULE],
-    "order_sell_limit": [*EVERY_SESSION, *PRICE_RULE],
-    "order_buy_stop_loss": [*REGULAR_ONLY, *PRICE_RULE],
-    "order_sell_stop_loss": [*REGULAR_ONLY, *PRICE_RULE],
-    "order_buy_stop_limit": [*REGULAR_ONLY, *PRICE_RULE],
-    "order_sell_stop_limit": [*REGULAR_ONLY, *PRICE_RULE],
-    "order_buy_trailing_stop": [*REGULAR_ONLY, *TRAILING],
+    "order_buy_limit": [*EVERY_SESSION, *PRICE_RULE, *NONE_PRICE],
+    "order_sell_limit": [*EVERY_SESSION, *PRICE_RULE, *NONE_PRICE],
+    "order_buy_stop_loss": [*REGULAR_ONLY, *PRICE_RULE, *NONE_PRICE],
+    "order_sell_stop_loss": [*REGULAR_ONLY, *PRICE_RULE, *NONE_PRICE],
+    "order_buy_stop_limit": [*REGULAR_ONLY, *PRICE_RULE, *NONE_PRICE],
+    "order_sell_stop_limit": [*REGULAR_ONLY, *PRICE_RULE, *NONE_PRICE],
+    "order_buy_trailing_stop": [*REGULAR_ONLY, *TRAILING, *NONE_NUMBER],
     "order_sell_trailing_stop": [
         *REGULAR_ONLY,
         *TRAILING,
+        *NONE_NUMBER,
         "the stop price would be at or below zero",
     ],
-    "order_trailing_stop": [*REGULAR_ONLY, *TRAILING, *SIDE],
+    "order_trailing_stop": [*REGULAR_ONLY, *TRAILING, *SIDE, *NONE_NUMBER],
     "order": [
         *PRICE_RULE,
         *COLLAR,
