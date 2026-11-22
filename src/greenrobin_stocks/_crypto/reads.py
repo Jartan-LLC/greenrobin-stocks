@@ -10,7 +10,8 @@ Robinhood sent is checked when the pair is built: ``CurrencyPair.id`` is an ``id
 the pairs read raises ``UnreadableFieldError`` for a pair whose id isn't a hyphenated UUID,
 before that id can reach a URL. ``checked_crypto_id`` guards only the id a caller passes, and
 reading ``CurrencyPair.id`` as plain text would leave the quote and historicals URLs open to
-whatever id Robinhood sent. No routine catches a request's exception, logs, retries or remembers an answer.
+whatever id Robinhood sent. No routine catches a request's exception, logs, retries or
+remembers an answer.
 """
 
 import re
