@@ -470,7 +470,7 @@ def test_the_signed_headers_values_are_in_no_record_or_exception(
 
 # (8) A call may opt in to take a 2xx answer that isn't JSON as success (#86)
 
-# A cancel path and a text answer of the form v1 gives (``_cancel_request`` in ``order_calls.py``).
+# The same v1 cancel and text answer as ``tests/crypto_trading_api/test_signed.py`` uses.
 CANCEL = f"{ORDERS}synthetic-order-1/cancel/"
 SUBMITTED = "Cancel request has been submitted for order synthetic-order-1"
 CANCELED: dict[str, JSONValue] = {"id": "synthetic-order-1", "state": "canceled"}
