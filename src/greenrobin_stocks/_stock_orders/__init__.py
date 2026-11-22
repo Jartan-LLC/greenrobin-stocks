@@ -20,8 +20,6 @@ sub-packages', and ``__all__`` and ``CLIENT_DOC`` merge theirs, in one order. At
 member two sub-packages define, or one defines beside the core base, and a class two of them
 export, fail naming it.
 
-Nothing is remembered: the construction hook is empty and the slot has no state.
-
 Other slots import the stock-order vocabulary they need from here, where it is re-imported
 from ``_history``. The sub-packages import it from ``greenrobin_stocks._stock_orders._history``
 instead, since this module imports them.
