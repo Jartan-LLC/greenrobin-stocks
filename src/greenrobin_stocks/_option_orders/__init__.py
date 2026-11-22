@@ -51,7 +51,7 @@ from greenrobin_stocks._option_orders._history import (
     build_option_order as build_option_order,
 )
 from greenrobin_stocks._option_orders._history import (
-    check_option_order_id as check_option_order_id,
+    check_order_id as check_order_id,
 )
 from greenrobin_stocks._option_orders._history import (
     list_option_orders as list_option_orders,

@@ -28,8 +28,22 @@ ORDER_CANCEL_URL = f"{OPTION_ORDERS_URL}{ORDER_ID}/cancel/"
 EMPTY_PAGE: dict[str, Any] = {"next": None, "previous": None, "results": []}
 REFUSAL = {"detail": "This order can't be cancelled."}
 # The rule-breaking ids the order-id check refuses with ValueError, and some it refuses
-# with TypeError.
-REFUSED_IDS = ["", "a/b", "a?b", "a#b"]
+# with TypeError. "." and ".." hold no separator, yet name another URL once the URL's dot
+# segments are removed.
+REFUSED_IDS = [
+    "",
+    "a/b",
+    "a?b",
+    "a#b",
+    ".",
+    "..",
+    "a.b",
+    "%2e%2e",
+    "a b",
+    "a\\b",
+    "a\tb",
+    "a\u00e9",
+]
 NON_STRING_IDS = [None, 123]
 
 

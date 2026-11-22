@@ -1,4 +1,4 @@
-"""The option-order vocabulary: the orders URL, the order-id check, the model build, the reply reader and the two reads.
+"""The option-order vocabulary: the orders URL, the model build, the reply reader and the two reads.
 
 Single-leg placement, spreads and the CSV export call these. The routines
 check their inputs before their first request, keep nothing, and let every request and page
@@ -8,6 +8,7 @@ order's or a cancel's POST, so placement, spreads and both cancels judge a reply
 
 from typing import Final
 
+from greenrobin_stocks._accounts import check_order_id
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._option_orders._history.models import OptionOrder
@@ -15,37 +16,6 @@ from greenrobin_stocks._request import UnexpectedResponseError, paginate, reques
 from greenrobin_stocks._request.entries import Answer
 
 OPTION_ORDERS_URL: Final = "https://api.robinhood.com/options/orders/"
-
-
-def check_option_order_id(value: object) -> str:
-    """Check an option order id before it becomes part of a URL path.
-
-    Example:
-        >>> check_option_order_id("an-order-id")
-        'an-order-id'
-        >>> check_option_order_id("a/b")
-        Traceback (most recent call last):
-        ...
-        ValueError: order_id must be non-empty and contain no '/', '?' or '#'
-
-    Args:
-        value: The caller's ``order_id``.
-
-    Returns:
-        ``value`` itself.
-
-    Raises:
-        TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is empty, or holds ``/``, ``?`` or ``#``. Neither message holds
-            the value.
-    """
-    if not isinstance(value, str):
-        msg = "order_id must be a string"
-        raise TypeError(msg)
-    if value == "" or any(character in value for character in "/?#"):
-        msg = "order_id must be non-empty and contain no '/', '?' or '#'"
-        raise ValueError(msg)
-    return value
 
 
 def filter_params(account_number: object, start_date: object) -> dict[str, str]:
@@ -186,10 +156,11 @@ def read_option_order(state: ClientState, order_id: str) -> Routine[OptionOrder]
 
     Raises:
         TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-        ValueError: ``order_id`` is empty or holds ``/``, ``?`` or ``#``; nothing is sent.
+        ValueError: ``order_id`` is empty or holds a character other than an ASCII letter, a
+            digit or ``-``; nothing is sent.
         RequestFailedError: The request failed, a 404 included.
         UnreadableFieldError: The order holds a field the model can't read.
     """
-    checked = check_option_order_id(order_id)
+    checked = check_order_id(order_id)
     value = yield from request(state, "GET", f"{OPTION_ORDERS_URL}{checked}/")
     return build_option_order(value)

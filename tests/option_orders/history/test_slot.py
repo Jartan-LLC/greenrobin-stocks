@@ -33,7 +33,7 @@ SIBLING_SUBPACKAGES = [
 SLOT_DIR = Path(_option_orders.__file__).parent
 VOCABULARY = (
     "OPTION_ORDERS_URL",
-    "check_option_order_id",
+    "check_order_id",
     "build_option_order",
     "order_of_reply",
     "list_option_orders",

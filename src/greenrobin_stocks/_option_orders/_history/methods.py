@@ -66,8 +66,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, or holds ``/``, ``?`` or ``#``; nothing is
-                sent.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``; nothing is sent.
             RequestFailedError: The request failed, a 404 for an unknown order included.
                 Its kind, such as ``RequestRefusedError`` for an error status, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -121,8 +121,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, or holds ``/``, ``?`` or ``#``; nothing is
-                sent.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``; nothing is sent.
             RequestFailedError: The cancel failed. Its kind, such as ``RequestRefusedError``
                 when Robinhood refused it, with its status and body, or
                 ``RequestTimeoutError``, says how. Only a 401 resends the POST, once, after the
@@ -227,8 +227,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, or holds ``/``, ``?`` or ``#``; nothing is
-                sent.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``; nothing is sent.
             RequestFailedError: The request failed, a 404 for an unknown order included.
                 Its kind, such as ``RequestRefusedError`` for an error status, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -284,8 +284,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, or holds ``/``, ``?`` or ``#``; nothing is
-                sent.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``; nothing is sent.
             RequestFailedError: The cancel failed. Its kind, such as ``RequestRefusedError``
                 when Robinhood refused it, with its status and body, or
                 ``RequestTimeoutError``, says how. Only a 401 resends the POST, once, after the

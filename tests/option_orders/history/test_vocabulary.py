@@ -7,11 +7,17 @@ other slots use; every routine runs through the harness client's ``_run``, so on
 
 import pytest
 
-from greenrobin_stocks import Client, OptionOrder, RequestRefusedError, UnreadableFieldError
+from greenrobin_stocks import (
+    Client,
+    OptionOrder,
+    RequestRefusedError,
+    UnreadableFieldError,
+    _accounts,
+)
 from greenrobin_stocks._option_orders import (
     OPTION_ORDERS_URL,
     build_option_order,
-    check_option_order_id,
+    check_order_id,
     list_option_orders,
     read_option_order,
 )
@@ -157,26 +163,30 @@ def test_an_order_id_that_isnt_a_string_sends_nothing(
     assert http.calls == []
 
 
-# check_option_order_id
+# check_order_id
 
 
 @pytest.mark.parametrize("order_id", [one_order()["id"], "A-1", ORDER_ID])
 def test_an_accepted_order_id_is_returned_as_the_same_object(order_id: str):
-    assert check_option_order_id(order_id) is order_id
+    assert check_order_id(order_id) is order_id
+
+
+def test_the_order_id_check_is_the_accounts_slots_own():
+    assert check_order_id is _accounts.check_order_id
 
 
 @pytest.mark.parametrize("order_id", REFUSED_IDS)
 def test_an_order_id_that_could_change_the_path_raises_without_the_value(order_id: str):
     with pytest.raises(ValueError, match=r"^order_id ") as raised:
-        check_option_order_id(order_id)
+        check_order_id(order_id)
 
-    assert str(raised.value) == "order_id must be non-empty and contain no '/', '?' or '#'"
+    assert str(raised.value) == "order_id must be one or more ASCII letters, digits or '-'"
 
 
 @pytest.mark.parametrize("order_id", [None, 123, b"abc"], ids=["None", "int", "bytes"])
 def test_an_order_id_that_isnt_a_string_raises_without_its_type(order_id: object):
     with pytest.raises(TypeError) as raised:
-        check_option_order_id(order_id)
+        check_order_id(order_id)
 
     assert str(raised.value) == "order_id must be a string"
 

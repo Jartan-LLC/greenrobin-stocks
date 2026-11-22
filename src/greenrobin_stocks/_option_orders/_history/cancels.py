@@ -10,12 +10,12 @@ note how far the run got before raising it again. Cancel-all reads the whole his
 the open-order read keeps to the window.
 """
 
+from greenrobin_stocks._accounts import check_order_id
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import IncompleteResponseError
 from greenrobin_stocks._option_orders._history.models import OptionOrder
 from greenrobin_stocks._option_orders._history.vocabulary import (
     OPTION_ORDERS_URL,
-    check_option_order_id,
     list_option_orders,
     order_of_reply,
 )
@@ -53,7 +53,7 @@ def cancel_one_option_order(state: ClientState, order_id: str) -> Routine[Option
     Returns:
         ``None`` when Robinhood answers with no body or ``{}``; otherwise the order it sent.
     """
-    checked = check_option_order_id(order_id)
+    checked = check_order_id(order_id)
     return (yield from send_cancel(state, checked))
 
 
@@ -62,7 +62,7 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[OptionOrder | None
 
     Args:
         state: The client's state.
-        order_id: The order's id, checked with ``check_option_order_id``.
+        order_id: The order's id, checked with ``check_order_id``.
 
     Returns:
         ``None`` when Robinhood answers with no body or ``{}``, its reply to an accepted
