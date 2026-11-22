@@ -138,7 +138,7 @@ def option_history(
         UnexpectedResponseError: As the lookup raises it.
         IncompleteResponseError: As the lookup raises it, or the answer has no
             ``data_points`` list.
-        UnreadableFieldError: As ``history_bars`` raises it.
+        UnreadableFieldError: As the lookup or ``history_bars`` raises it.
         RequestFailedError: A request failed.
     """
     interval, span, bounds = check_history_options(options)

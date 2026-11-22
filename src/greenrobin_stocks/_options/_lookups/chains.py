@@ -47,7 +47,8 @@ def resolve_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
             chain request is sent.
         UnexpectedResponseError: As ``instrument_for_symbol`` or ``index_chains`` raises it.
         IncompleteResponseError: As ``index_chains`` raises it.
-        UnreadableFieldError: As ``index_chains`` raises it.
+        UnreadableFieldError: The instrument can't be read; also as ``index_chains``
+            raises it.
     """
     if is_index_symbol(symbol):
         return (yield from index_chains(state, symbol))
@@ -105,8 +106,8 @@ def resolve_chain(state: ClientState, symbol: str) -> Routine[ChainRef]:
             symbol, naming each chain.
         UnexpectedResponseError: As ``instrument_for_symbol`` or ``listed_chains`` raises it.
         IncompleteResponseError: As ``listed_chains`` raises it.
-        UnreadableFieldError: The picked chain can't be read; also as ``listed_chains``
-            raises it.
+        UnreadableFieldError: The instrument or the picked chain can't be read; also as
+            ``listed_chains`` raises it.
     """
     if not is_index_symbol(symbol):
         refs = yield from resolve_chains(state, symbol)

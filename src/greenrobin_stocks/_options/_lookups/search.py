@@ -125,9 +125,11 @@ def tradable_options(
         ValueError: An argument its rule can't read; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol.
         NoTradableChainError: The symbol has no tradable chain, after one request.
-        UnexpectedResponseError: As ``resolve_chains`` raises it.
-        UnreadableFieldError: A result can't be read as an option.
-        RequestFailedError: A page failed; no partial list is returned.
+        UnexpectedResponseError: As ``resolve_chains`` or ``search_options`` raises it.
+        IncompleteResponseError: As ``resolve_chains`` raises it.
+        UnreadableFieldError: A result can't be read as an option; also as
+            ``resolve_chains`` raises it.
+        RequestFailedError: A request failed; no partial list is returned.
     """
     sent = normalize_symbol(symbol)
     filters = check_filters(
@@ -152,9 +154,11 @@ def search_symbol(
     Raises:
         UnknownSymbolError: Robinhood has no instrument for the symbol.
         NoTradableChainError: The symbol has no tradable chain, after one request.
-        UnexpectedResponseError: As ``resolve_chains`` raises it.
-        UnreadableFieldError: A result can't be read as an option.
-        RequestFailedError: A page failed; no partial list is returned.
+        UnexpectedResponseError: As ``resolve_chains`` or ``search_options`` raises it.
+        IncompleteResponseError: As ``resolve_chains`` raises it.
+        UnreadableFieldError: A result can't be read as an option; also as
+            ``resolve_chains`` raises it.
+        RequestFailedError: A request failed; no partial list is returned.
     """
     refs = yield from resolve_chains(state, symbol)
     found: list[OptionInstrument] = []
@@ -192,9 +196,12 @@ def option_for_contract(
         NoTradableChainError: The symbol has no tradable chain, after one request.
         OptionNotFoundError: No search result matches.
         AmbiguousOptionError: Several search results match.
-        UnexpectedResponseError: As ``resolve_chains`` raises it.
-        IncompleteResponseError: A match has no ``id`` or no ``url``.
-        RequestFailedError: A page failed.
+        UnexpectedResponseError: As ``resolve_chains`` or ``search_options`` raises it.
+        IncompleteResponseError: A match has no ``id`` or no ``url``; also as
+            ``resolve_chains`` raises it.
+        UnreadableFieldError: A search result can't be read as an option; also as
+            ``resolve_chains`` raises it.
+        RequestFailedError: A request failed.
     """
     sent = normalize_symbol(symbol)
     contract = check_contract(expiration_date, strike_price, option_type)
@@ -219,9 +226,12 @@ def find_contract(
         NoTradableChainError: The symbol has no tradable chain, after one request.
         OptionNotFoundError: No search result matches.
         AmbiguousOptionError: Several search results match.
-        UnexpectedResponseError: As ``resolve_chains`` raises it.
-        IncompleteResponseError: A match has no ``id`` or no ``url``.
-        RequestFailedError: A page failed.
+        UnexpectedResponseError: As ``resolve_chains`` or ``search_options`` raises it.
+        IncompleteResponseError: A match has no ``id`` or no ``url``; also as
+            ``resolve_chains`` raises it.
+        UnreadableFieldError: A search result can't be read as an option; also as
+            ``resolve_chains`` raises it.
+        RequestFailedError: A request failed.
     """
     refs = yield from resolve_chains(state, symbol)
     found: list[OptionInstrument] = []
@@ -279,6 +289,7 @@ def option_id_for_contract(
         AmbiguousOptionError: As ``option_for_contract`` raises it.
         UnexpectedResponseError: As ``option_for_contract`` raises it.
         IncompleteResponseError: As ``option_for_contract`` raises it.
+        UnreadableFieldError: As ``option_for_contract`` raises it.
         RequestFailedError: As ``option_for_contract`` raises it.
     """
     option = yield from option_for_contract(

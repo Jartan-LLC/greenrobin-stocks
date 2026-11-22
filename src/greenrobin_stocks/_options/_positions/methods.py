@@ -202,16 +202,18 @@ class SyncMethods(SyncCore):
             ValueError: An ``interval``, ``span`` or ``bounds`` outside its list, a blank
                 symbol, a malformed date, a strike that isn't a finite number, or a type
                 other than call or put; nothing is sent.
-            UnknownSymbolError: Robinhood has no instrument for the symbol.
+            UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain; no history is
                 requested.
             OptionNotFoundError: No option matches the contract; no history is requested.
             AmbiguousOptionError: Several options match, in one chain or in two; no
                 history is requested.
             UnexpectedResponseError: An answer of the lookup isn't the shape it reads.
-            IncompleteResponseError: The option found has no ``id``, or the history
-                answer has no ``data_points`` list.
-            UnreadableFieldError: The history answer can't be read.
+            IncompleteResponseError: The option found has no ``id`` or no ``url``, an
+                index's chain has no ``symbol``, or the history answer has no
+                ``data_points`` list.
+            UnreadableFieldError: A record can't be read: the symbol's instrument, an
+                index's record or chain, a search result, or the history answer.
             RequestFailedError: A request failed.
         """
         return self._run(
@@ -395,16 +397,18 @@ class AsyncMethods(AsyncCore):
             ValueError: An ``interval``, ``span`` or ``bounds`` outside its list, a blank
                 symbol, a malformed date, a strike that isn't a finite number, or a type
                 other than call or put; nothing is sent.
-            UnknownSymbolError: Robinhood has no instrument for the symbol.
+            UnknownSymbolError: Robinhood doesn't know the symbol.
             NoTradableChainError: The symbol has no tradable chain; no history is
                 requested.
             OptionNotFoundError: No option matches the contract; no history is requested.
             AmbiguousOptionError: Several options match, in one chain or in two; no
                 history is requested.
             UnexpectedResponseError: An answer of the lookup isn't the shape it reads.
-            IncompleteResponseError: The option found has no ``id``, or the history
-                answer has no ``data_points`` list.
-            UnreadableFieldError: The history answer can't be read.
+            IncompleteResponseError: The option found has no ``id`` or no ``url``, an
+                index's chain has no ``symbol``, or the history answer has no
+                ``data_points`` list.
+            UnreadableFieldError: A record can't be read: the symbol's instrument, an
+                index's record or chain, a search result, or the history answer.
             RequestFailedError: A request failed.
         """
         return await self._run(

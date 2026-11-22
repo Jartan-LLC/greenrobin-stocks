@@ -139,7 +139,8 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: Robinhood has no market data for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
-            IncompleteResponseError: An option found has no ``id``.
+            IncompleteResponseError: An option found has no ``id``, or an index's chain
+                has no ``symbol``.
             UnreadableFieldError: A record can't be read.
             RequestFailedError: A request failed; no partial list is returned.
         """
@@ -186,7 +187,8 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: Robinhood has no market data for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
-            IncompleteResponseError: An option found has no ``id``.
+            IncompleteResponseError: An option found has no ``id``, or an index's chain
+                has no ``symbol``.
             UnreadableFieldError: A record can't be read.
             RequestFailedError: A request failed; no partial list is returned.
         """
@@ -233,7 +235,8 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: Robinhood has no market data for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
-            IncompleteResponseError: An option found has no ``id``.
+            IncompleteResponseError: An option found has no ``id``, or an index's chain
+                has no ``symbol``.
             UnreadableFieldError: A record can't be read.
             RequestFailedError: A request failed; no partial list is returned.
         """
@@ -293,7 +296,8 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: Robinhood has no market data for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
-            IncompleteResponseError: An option found has no ``id``.
+            IncompleteResponseError: An option found has no ``id``, or an index's chain
+                has no ``symbol``.
             UnreadableFieldError: A record can't be read.
             RequestFailedError: A request failed; no partial list is returned.
         """
@@ -404,7 +408,8 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: Robinhood has no market data for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
-            IncompleteResponseError: An option found has no ``id``.
+            IncompleteResponseError: An option found has no ``id``, or an index's chain
+                has no ``symbol``.
             UnreadableFieldError: A record can't be read.
             RequestFailedError: A request failed; no partial list is returned.
         """
@@ -445,7 +450,8 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: Robinhood has no market data for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
-            IncompleteResponseError: An option found has no ``id``.
+            IncompleteResponseError: An option found has no ``id``, or an index's chain
+                has no ``symbol``.
             UnreadableFieldError: A record can't be read.
             RequestFailedError: A request failed; no partial list is returned.
         """
@@ -488,7 +494,8 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: Robinhood has no market data for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
-            IncompleteResponseError: An option found has no ``id``.
+            IncompleteResponseError: An option found has no ``id``, or an index's chain
+                has no ``symbol``.
             UnreadableFieldError: A record can't be read.
             RequestFailedError: A request failed; no partial list is returned.
         """
@@ -540,7 +547,8 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: Robinhood has no market data for an option found.
             UnexpectedResponseError: An answer isn't the shape the call reads, such as a
                 market-data answer without a ``results`` list.
-            IncompleteResponseError: An option found has no ``id``.
+            IncompleteResponseError: An option found has no ``id``, or an index's chain
+                has no ``symbol``.
             UnreadableFieldError: A record can't be read.
             RequestFailedError: A request failed; no partial list is returned.
         """

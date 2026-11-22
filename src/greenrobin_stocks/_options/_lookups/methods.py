@@ -55,8 +55,9 @@ class SyncMethods(SyncCore):
                 isn't the one asked for.
             IncompleteResponseError: The chain has no ``id``, or an index's chain has no
                 ``symbol``.
-            UnreadableFieldError: The chain answer isn't an object, a field of the returned
-                chain can't be read, or an index's chain has a ``symbol`` that isn't a string.
+            UnreadableFieldError: The chain answer isn't an object; or the symbol's
+                instrument, an index's record, the returned chain, or the ``symbol`` of a
+                chain an index lists can't be read.
             RequestFailedError: A request failed.
         """
         return self._run(chain_for_symbol(self._state, symbol))
@@ -103,8 +104,10 @@ class SyncMethods(SyncCore):
             NoTradableChainError: The symbol has no tradable chain; no option request is
                 sent.
             UnexpectedResponseError: An answer isn't the shape the call reads.
-            UnreadableFieldError: A result can't be read as an option.
-            RequestFailedError: A page failed; no partial list is returned.
+            IncompleteResponseError: An index's chain has no ``symbol``.
+            UnreadableFieldError: A record can't be read: the symbol's instrument, an
+                index's record or chain, or a search result.
+            RequestFailedError: A request failed; no partial list is returned.
         """
         return self._run(
             tradable_options(
@@ -154,7 +157,10 @@ class SyncMethods(SyncCore):
             OptionNotFoundError: No option matches.
             AmbiguousOptionError: Several options match, in one chain or in two.
             UnexpectedResponseError: An answer isn't the shape the lookup reads.
-            IncompleteResponseError: The match has no ``id`` or no ``url``.
+            IncompleteResponseError: The match has no ``id`` or no ``url``, or an index's
+                chain has no ``symbol``.
+            UnreadableFieldError: A record can't be read: the symbol's instrument, an
+                index's record or chain, or a search result.
             RequestFailedError: A request failed.
         """
         return self._run(
@@ -234,8 +240,9 @@ class AsyncMethods(AsyncCore):
                 isn't the one asked for.
             IncompleteResponseError: The chain has no ``id``, or an index's chain has no
                 ``symbol``.
-            UnreadableFieldError: The chain answer isn't an object, a field of the returned
-                chain can't be read, or an index's chain has a ``symbol`` that isn't a string.
+            UnreadableFieldError: The chain answer isn't an object; or the symbol's
+                instrument, an index's record, the returned chain, or the ``symbol`` of a
+                chain an index lists can't be read.
             RequestFailedError: A request failed.
         """
         return await self._run(chain_for_symbol(self._state, symbol))
@@ -276,8 +283,10 @@ class AsyncMethods(AsyncCore):
             NoTradableChainError: The symbol has no tradable chain; no option request is
                 sent.
             UnexpectedResponseError: An answer isn't the shape the call reads.
-            UnreadableFieldError: A result can't be read as an option.
-            RequestFailedError: A page failed; no partial list is returned.
+            IncompleteResponseError: An index's chain has no ``symbol``.
+            UnreadableFieldError: A record can't be read: the symbol's instrument, an
+                index's record or chain, or a search result.
+            RequestFailedError: A request failed; no partial list is returned.
         """
         return await self._run(
             tradable_options(
@@ -322,7 +331,10 @@ class AsyncMethods(AsyncCore):
             OptionNotFoundError: No option matches.
             AmbiguousOptionError: Several options match, in one chain or in two.
             UnexpectedResponseError: An answer isn't the shape the lookup reads.
-            IncompleteResponseError: The match has no ``id`` or no ``url``.
+            IncompleteResponseError: The match has no ``id`` or no ``url``, or an index's
+                chain has no ``symbol``.
+            UnreadableFieldError: A record can't be read: the symbol's instrument, an
+                index's record or chain, or a search result.
             RequestFailedError: A request failed.
         """
         return await self._run(
