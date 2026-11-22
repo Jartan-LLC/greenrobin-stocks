@@ -7,7 +7,10 @@ module exactly what was planted. A module logs through its module-level
 ``_request/recordfilter`` gives its filter. No module adds a handler, a ``NullHandler``
 included, sets a level or configures logging. A logged value that names a credential, a URL,
 a header, a body or a query is reported unless it goes through ``redacted_url``, the
-redaction the page's Never logged section sets.
+redaction the page's Never logged section sets. The match is broad on purpose: an identifier
+that contains a word such as ``data``, ``request`` or ``account`` is reported, and so is a log
+call on a receiver whose name contains ``log``, because a false match costs a rename or a
+``redacted_url`` call while a narrower match could let a token or URL through.
 """
 
 import ast

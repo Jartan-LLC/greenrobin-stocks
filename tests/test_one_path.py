@@ -5,7 +5,9 @@ the package builds no client, no package file defines a public top-level functio
 3.4.16 name, and a 3.4.16 helper that was never exported raises Python's ordinary errors.
 The submodule, state and name checks return their findings as sorted ``(where, name)`` pairs,
 and the import check the number of clients built: over the package each must find nothing, and
-over a sample written to ``tmp_path`` exactly what was planted. The removed
+over a sample written to ``tmp_path`` exactly what was planted. The state check reads each
+module's own attributes, so it misses a client held inside a dict, list or class; the import
+check counts every client built while the package imports, wherever it is held. The removed
 package-level names are read from ``REMOVED_NAMES``; the helpers 3.4.16 never exported are
 ``HELPER_NAMES``, held here only. ``tests/client/test_removed_names.py`` checks the error each
 removed package-level name raises.
