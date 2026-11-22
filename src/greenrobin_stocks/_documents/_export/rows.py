@@ -2,8 +2,9 @@
 
 Every cell is read from a model's ``.raw``, the payload as Robinhood sent it, so a value is
 written as the text received (``0.00000000``, never ``0E-8``) and a field that is absent or
-``null`` is an empty cell, as ``csv.writer`` writes ``None``. Which orders are written reads
-``.raw`` too, so a row and its selection read one source. Every function is pure.
+``null`` is an empty cell, as ``csv.writer`` writes ``None``. Which orders are written is
+decided before an order is built, on a model holding only its ``state`` and its cancel
+link, so an order the export leaves out is never built. Every function is pure.
 """
 
 from collections.abc import Mapping
@@ -48,14 +49,29 @@ def _is_unset(value: object) -> bool:
     return value is None or value == ""
 
 
+# The fields each export decides on, read before an order is built.
+STOCK_KEYS = ("state", "cancel")
+OPTION_KEYS = ("state",)
+CRYPTO_KEYS = ("state", "cancel_url")
+
+
+def is_kept_stock(order: StockOrder) -> bool:
+    """Whether the stock export builds ``order``: ``cancelled``, or ``filled`` and not cancellable.
+
+    A ``cancelled`` order is kept whatever its fills, since its rows are its fills;
+    :func:`stock_rows` writes none for one without.
+    """
+    return order.state == "cancelled" or (order.state == "filled" and order.cancel is None)
+
+
 def is_written_option(order: OptionOrder) -> bool:
     """Whether the option export writes ``order``: its state is ``filled``."""
-    return order.raw.get("state") == "filled"
+    return order.state == "filled"
 
 
 def is_written_crypto(order: CryptoOrder) -> bool:
     """Whether the crypto export writes ``order``: filled and not cancellable."""
-    return order.raw.get("state") == "filled" and _is_unset(order.raw.get("cancel_url"))
+    return order.state == "filled" and order.cancel_url is None
 
 
 def stock_rows(order: StockOrder) -> list[list[str]]:

@@ -2,6 +2,7 @@
 
 import datetime
 import logging
+from typing import Any
 
 import httpx2
 import pytest
@@ -205,6 +206,45 @@ def test_an_account_url_with_no_path_never_matches(client: Client, http: HttpMoc
     register_pages(http, [item])
 
     assert client.get_documents(account_number="api.robinhood.com") == []
+
+
+# Given a number, only that account's documents are read into models
+
+
+def test_another_accounts_unreadable_document_stops_nothing(client: Client, http: HttpMock):
+    register_pages(
+        http,
+        [document(ID_1, account=ACCOUNT_A), document(ID_2, account=ACCOUNT_B, created_at="x")],
+    )
+
+    assert [d.id for d in client.get_documents(account_number=ACCOUNT_A)] == [ID_1]
+
+
+def test_the_accounts_unreadable_document_raises(client: Client, http: HttpMock):
+    register_pages(
+        http,
+        [document(ID_1, account=ACCOUNT_B), document(ID_2, account=ACCOUNT_A, created_at="x")],
+    )
+
+    with pytest.raises(UnreadableFieldError, match=r"^Document\.created_at: "):
+        client.get_documents(account_number=ACCOUNT_A)
+
+
+@pytest.mark.parametrize(
+    ("account", "message"),
+    [
+        pytest.param(5, r"^Document\.account: expected a string$", id="account"),
+        pytest.param(None, r"^Document: expected a JSON object$", id="not-an-object"),
+    ],
+)
+def test_a_record_whose_account_cant_be_read_raises(
+    client: Client, http: HttpMock, account: object, message: str
+):
+    record: Any = 5 if account is None else {**document(ID_2), "account": account}
+    register_pages(http, [document(ID_1, account=ACCOUNT_A), record])
+
+    with pytest.raises(UnreadableFieldError, match=message):
+        client.get_documents(account_number=ACCOUNT_A)
 
 
 @pytest.mark.parametrize("number", [123456789, b"123456789"], ids=["int", "bytes"])

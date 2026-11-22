@@ -1,29 +1,40 @@
 """The export routines: one per kind of order, each ending in the CSV's one write.
 
 Each is a routine over a client's ``ClientState``, in this order: the input checks and the
-file name, before any effect; the order history, every page; the orders it writes; the
-lookups those orders need, only when one is written; the rows, as text in memory; then one
-``blocking`` write. Every read precedes the write, so a failed read raises with no file
-created and an existing one untouched. No routine catches, logs or remembers anything.
+file name, before any effect; the order history, every page, as Robinhood sent it; the
+orders it writes, the only ones built; the lookups those orders need, only when one is
+written; the rows, as text in memory; then one ``blocking`` write. Every read precedes the
+write, so a failed read raises with no file created and an existing one untouched. No
+routine catches, logs or remembers anything.
+
+Which orders are written is decided on each record's ``state`` and cancel link, read by the
+order model's rules (``read_keys``), so an order left out is never built, and one whose
+``state`` or cancel link can't be read raises rather than drop out.
 """
 
 from pathlib import Path
 
+from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._core import ClientState, Routine, blocking
 from greenrobin_stocks._crypto import CryptoOrder, CurrencyPair, UnknownCryptoPairError
-from greenrobin_stocks._crypto.history import read_orders
-from greenrobin_stocks._crypto.reads import read_pairs
+from greenrobin_stocks._crypto.placement import ORDERS_URL as CRYPTO_ORDERS_URL
+from greenrobin_stocks._crypto.reads import CURRENCY_PAIRS_URL
 from greenrobin_stocks._documents._export.files import check_file_name, csv_name, csv_saver
 from greenrobin_stocks._documents._export.rows import (
     CRYPTO_COLUMNS,
+    CRYPTO_KEYS,
     OPTION_COLUMNS,
+    OPTION_KEYS,
     STOCK_COLUMNS,
+    STOCK_KEYS,
     crypto_row,
+    is_kept_stock,
     is_written_crypto,
     is_written_option,
     option_rows,
     stock_rows,
 )
+from greenrobin_stocks._documents._keys import read_keys
 from greenrobin_stocks._documents._paths import check_directory
 from greenrobin_stocks._market_data import (
     IncompleteResponseError,
@@ -31,8 +42,12 @@ from greenrobin_stocks._market_data import (
     instruments_for_ids,
     symbol_by_url,
 )
-from greenrobin_stocks._option_orders import list_option_orders
-from greenrobin_stocks._stock_orders import StockOrder, list_stock_orders
+from greenrobin_stocks._models.base import build
+from greenrobin_stocks._option_orders import OPTION_ORDERS_URL, OptionOrder
+from greenrobin_stocks._option_orders._history.vocabulary import filter_params
+from greenrobin_stocks._request import paginate
+from greenrobin_stocks._stock_orders import StockOrder
+from greenrobin_stocks._stock_orders._history.vocabulary import ORDERS_URL
 
 
 def stock_export(
@@ -53,7 +68,13 @@ def stock_export(
     directory = check_directory("dir_path", dir_path)
     name = csv_name("stock", check_file_name(file_name), state.clock.now())
     account = _check_account_number(account_number)
-    orders = yield from list_stock_orders(state, account_number=account)
+    params = None if account is None else {"account_numbers": check_account_number(account)}
+    items = yield from paginate(state, ORDERS_URL, params=params)
+    orders = [
+        build(StockOrder, item)
+        for item in items
+        if is_kept_stock(read_keys(StockOrder, item, *STOCK_KEYS))
+    ]
     written = [(order, rows) for order in orders if (rows := stock_rows(order))]
     symbols = yield from _stock_symbols(state, [order for order, _ in written])
     rows = [
@@ -80,9 +101,14 @@ def option_export(
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("option", check_file_name(file_name), state.clock.now())
-    account = _check_account_number(account_number)
-    orders = yield from list_option_orders(state, account_number=account)
-    rows = [row for order in orders if is_written_option(order) for row in option_rows(order)]
+    params = filter_params(_check_account_number(account_number), None)
+    items = yield from paginate(state, OPTION_ORDERS_URL, params=params or None)
+    orders = [
+        build(OptionOrder, item)
+        for item in items
+        if is_written_option(read_keys(OptionOrder, item, *OPTION_KEYS))
+    ]
+    rows = [row for order in orders for row in option_rows(order)]
     return (yield from blocking(csv_saver(directory, name, OPTION_COLUMNS, rows)))
 
 
@@ -96,8 +122,12 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("crypto", check_file_name(file_name), state.clock.now())
-    orders = yield from read_orders(state)
-    written = [order for order in orders if is_written_crypto(order)]
+    items = yield from paginate(state, CRYPTO_ORDERS_URL)
+    written = [
+        build(CryptoOrder, item)
+        for item in items
+        if is_written_crypto(read_keys(CryptoOrder, item, *CRYPTO_KEYS))
+    ]
     symbols = yield from _pair_symbols(state, written)
     rows = [crypto_row(order, symbol) for order, symbol in zip(written, symbols, strict=True)]
     return (yield from blocking(csv_saver(directory, name, CRYPTO_COLUMNS, rows)))
@@ -139,19 +169,26 @@ def _pair_symbols(state: ClientState, orders: list[CryptoOrder]) -> Routine[list
     """Return each order's symbol, its pair's asset code then quote code, from one pairs read.
 
     Nothing is sent when ``orders`` is empty. Of pairs sharing an id, the first is used.
+    Each pair's ``id`` is read by ``CurrencyPair``'s rule, and only the pairs the orders
+    name are built, so another pair stops nothing; a pair whose ``id`` can't be read
+    raises rather than drop out.
 
     Raises:
         IncompleteResponseError: An order has no ``currency_pair_id``.
+        UnreadableFieldError: A pair's ``id`` can't be read, or a pair an order names holds
+            a value a field can't read.
         UnknownCryptoPairError: No pair has an order's ``currency_pair_id``, or its pair
             lacks an asset or quote code.
     """
     if not orders:
         return []
-    pairs = yield from read_pairs(state)
+    named = {order.currency_pair_id for order in orders}
+    items = yield from paginate(state, CURRENCY_PAIRS_URL)
     by_id: dict[str, CurrencyPair] = {}
-    for pair in pairs:
-        if pair.id is not None:
-            by_id.setdefault(pair.id, pair)
+    for item in items:
+        pair_id = read_keys(CurrencyPair, item, "id").id
+        if pair_id is not None and pair_id in named and pair_id not in by_id:
+            by_id[pair_id] = build(CurrencyPair, item)
     symbols: list[str] = []
     for order in orders:
         pair_id = order.currency_pair_id

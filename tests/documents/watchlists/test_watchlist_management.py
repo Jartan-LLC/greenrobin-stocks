@@ -341,6 +341,20 @@ def test_a_list_without_an_id_raises_and_writes_nothing(
     assert calls(http) == [LISTS_GET]
 
 
+@pytest.mark.parametrize("method", RESOLVING)
+def test_another_lists_unreadable_record_stops_no_write(
+    client: Client, http: HttpMock, method: str
+):
+    register_lists(
+        http, [watchlist(LIST_2, "Other", created_at="x"), watchlist(ENERGY_ID, "Energy")]
+    )
+    every_write(http)
+
+    call(client, method, *GOOD_ARGS[method])
+
+    assert writes(http) == [WRITES[method]]
+
+
 @pytest.mark.parametrize(
     ("reply", "expected"),
     [

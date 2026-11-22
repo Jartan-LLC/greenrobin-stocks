@@ -146,6 +146,57 @@ def test_a_cancelled_order_without_executions_key_is_not_written(
     assert export(client, tmp_path) == [STOCK_HEADER]
 
 
+# Only the orders written are read into models
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        pytest.param({"state": "confirmed"}, id="not-filled"),
+        pytest.param({"cancel": f"{ORDERS_URL}0dd/cancel/"}, id="cancellable"),
+    ],
+)
+def test_an_unreadable_order_not_written_stops_nothing(
+    client: Client, http: HttpMock, tmp_path: Path, other: dict[str, Any]
+):
+    register_history(http, [stock_order(1), stock_order(2, average_price="x", **other)])
+    register_symbols(http, {ID_1: "AAA"})
+
+    assert [row[0] for row in export(client, tmp_path)[1:]] == ["AAA"]
+
+
+def test_an_unreadable_cancelled_order_raises(client: Client, http: HttpMock, tmp_path: Path):
+    unreadable = stock_order(2, state="cancelled", executions=[execution(price="x")])
+    register_history(http, [stock_order(1), unreadable])
+    register_symbols(http, {ID_1: "AAA"})
+
+    with pytest.raises(UnreadableFieldError, match=r"^StockOrder\.executions\[0\]\.price: "):
+        export(client, tmp_path)
+
+    assert files_under(tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("key", "value", "message"),
+    [
+        pytest.param("state", 5, r"^StockOrder\.state: expected a string$", id="state"),
+        pytest.param("cancel", 5, r"^StockOrder\.cancel: expected a string$", id="cancel"),
+        pytest.param(None, 5, r"^StockOrder: expected a JSON object$", id="not-an-object"),
+    ],
+)
+def test_an_order_whose_state_or_cancel_cant_be_read_raises(  # noqa: PLR0913, PLR0917 -- pytest fixtures and cases
+    client: Client, http: HttpMock, tmp_path: Path, key: str | None, value: object, message: str
+):
+    record: Any = value if key is None else {**stock_order(2, state="confirmed"), key: value}
+    register_history(http, [stock_order(1), record])
+    register_symbols(http, {ID_1: "AAA"})
+
+    with pytest.raises(UnreadableFieldError, match=message):
+        export(client, tmp_path)
+
+    assert files_under(tmp_path) == []
+
+
 # Each cell is the text received, never a converted form
 
 

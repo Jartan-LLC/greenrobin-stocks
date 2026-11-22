@@ -72,7 +72,10 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
                 for an error status (an instrument URL answered 404 included), says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: An order's ``state`` or ``cancel`` isn't text, or a
+                ``filled`` or ``cancelled`` order the export may write holds a value a
+                field can't read. Only those orders are read into models, so another
+                order stops nothing.
             IncompleteResponseError: A matched instrument has no ``symbol``, or an order
                 to read by URL has no ``instrument``.
         """
@@ -129,7 +132,9 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
                 for an error status, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: An order's ``state`` isn't text, or a ``filled`` order
+                holds a value a field can't read. Only the ``filled`` orders are read into
+                models, so another order stops nothing.
         """
         return self._run(
             option_export(self._state, dir_path, file_name=file_name, account_number=account_number)
@@ -180,7 +185,10 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
                 for an error status, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: An order's ``state`` or ``cancel_url`` isn't text, a
+                pair's ``id`` isn't a hyphenated UUID, or an order written or its pair
+                holds a value a field can't read. Only the orders written and their pairs
+                are read into models, so another order or pair stops nothing.
             IncompleteResponseError: An order has no ``currency_pair_id``.
             UnknownCryptoPairError: No pair has an order's ``currency_pair_id``, or its
                 pair lacks an asset or quote code.
@@ -241,7 +249,10 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
                 for an error status (an instrument URL answered 404 included), says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: An order's ``state`` or ``cancel`` isn't text, or a
+                ``filled`` or ``cancelled`` order the export may write holds a value a
+                field can't read. Only those orders are read into models, so another
+                order stops nothing.
             IncompleteResponseError: A matched instrument has no ``symbol``, or an order
                 to read by URL has no ``instrument``.
         """
@@ -298,7 +309,9 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
                 for an error status, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: An order's ``state`` isn't text, or a ``filled`` order
+                holds a value a field can't read. Only the ``filled`` orders are read into
+                models, so another order stops nothing.
         """
         return await self._run(
             option_export(self._state, dir_path, file_name=file_name, account_number=account_number)
@@ -349,7 +362,10 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
                 for an error status, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: An order's ``state`` or ``cancel_url`` isn't text, a
+                pair's ``id`` isn't a hyphenated UUID, or an order written or its pair
+                holds a value a field can't read. Only the orders written and their pairs
+                are read into models, so another order or pair stops nothing.
             IncompleteResponseError: An order has no ``currency_pair_id``.
             UnknownCryptoPairError: No pair has an order's ``currency_pair_id``, or its
                 pair lacks an asset or quote code.

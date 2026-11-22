@@ -103,6 +103,39 @@ def test_a_filled_order_without_legs_writes_no_row(client: Client, http: HttpMoc
     assert read_csv(client.export_completed_option_orders(tmp_path)) == [OPTION_HEADER]
 
 
+# Only the orders written are read into models
+
+
+def test_an_unreadable_order_not_written_stops_nothing(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    unreadable = option_order(2, state="cancelled", legs=[option_leg(strike_price="x")])
+    register_pages(http, OPTION_ORDERS_URL, [option_order(1), unreadable])
+
+    rows = read_csv(client.export_completed_option_orders(tmp_path, file_name="options"))
+
+    assert [row[0] for row in rows[1:]] == ["SYN1"]
+
+
+@pytest.mark.parametrize(
+    ("state", "message"),
+    [
+        pytest.param(5, r"^OptionOrder\.state: expected a string$", id="state"),
+        pytest.param(None, r"^OptionOrder: expected a JSON object$", id="not-an-object"),
+    ],
+)
+def test_an_order_whose_state_cant_be_read_raises(
+    client: Client, http: HttpMock, tmp_path: Path, state: object, message: str
+):
+    record: Any = 5 if state is None else {**option_order(2), "state": state}
+    register_pages(http, OPTION_ORDERS_URL, [option_order(1), record])
+
+    with pytest.raises(UnreadableFieldError, match=message):
+        client.export_completed_option_orders(tmp_path, file_name="options")
+
+    assert files_under(tmp_path) == []
+
+
 # account_number filters the history
 
 

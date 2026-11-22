@@ -326,6 +326,54 @@ def test_the_resolution_refuses_a_matched_list_without_an_id(client: Client, htt
     assert len(http.calls) == 1
 
 
+# Only the list named is read into a model, so another list's record stops nothing
+
+
+def test_another_lists_unreadable_record_stops_nothing(client: Client, http: HttpMock):
+    register_lists(http, [watchlist(LIST_2, "Energy", created_at="x"), watchlist(LIST_1, "Tech")])
+    register_items(http, LIST_1, [item(ITEM_1)])
+
+    assert client._run(resolve_list_id(client._state, "Tech")) == LIST_1
+    assert [i.id for i in client.get_watchlist_by_name("Tech")] == [ITEM_1]
+
+
+def test_the_named_lists_unreadable_record_raises(client: Client, http: HttpMock):
+    register_lists(http, [watchlist(LIST_2, "Energy"), watchlist(LIST_1, "Tech", created_at="x")])
+    register_items(http, LIST_1, [item(ITEM_1)])
+
+    with pytest.raises(UnreadableFieldError, match=r"^Watchlist\.created_at: "):
+        client.get_watchlist_by_name("Tech")
+
+    assert sent(http) == [f"GET {LISTS_URL}"]
+
+
+def test_a_shared_name_raises_without_reading_either_list(client: Client, http: HttpMock):
+    register_lists(http, [watchlist(LIST_1, "Tech", created_at="x"), watchlist(LIST_2, "Tech")])
+
+    with pytest.raises(AmbiguousWatchlistError):
+        client._run(resolve_list_id(client._state, "Tech"))
+
+
+@pytest.mark.parametrize(
+    ("record", "message"),
+    [
+        pytest.param(
+            watchlist(LIST_2, display_name=5),
+            r"^Watchlist\.display_name: expected a string$",
+            id="name",
+        ),
+        pytest.param(5, r"^Watchlist: expected a JSON object$", id="not-an-object"),
+    ],
+)
+def test_a_record_whose_name_cant_be_read_raises(
+    client: Client, http: HttpMock, record: object, message: str
+):
+    register_lists(http, [watchlist(LIST_1, "Tech"), record])  # pyright: ignore[reportArgumentType]
+
+    with pytest.raises(UnreadableFieldError, match=message):
+        client._run(resolve_list_id(client._state, "Tech"))
+
+
 # A client not logged in sends nothing
 
 

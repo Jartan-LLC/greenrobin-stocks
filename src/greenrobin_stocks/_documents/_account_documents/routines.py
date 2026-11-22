@@ -20,9 +20,10 @@ from greenrobin_stocks._documents._account_documents.files import (
     saver,
 )
 from greenrobin_stocks._documents._account_documents.models import Document
+from greenrobin_stocks._documents._keys import read_keys
 from greenrobin_stocks._documents._paths import check_directory, check_inside
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import paginate, read_document
+from greenrobin_stocks._request import JSONValue, paginate, read_document
 
 DOCUMENTS_URL = "https://api.robinhood.com/documents/"
 
@@ -30,15 +31,31 @@ DOCUMENTS_URL = "https://api.robinhood.com/documents/"
 def list_documents(state: ClientState, *, account_number: str | None) -> Routine[list[Document]]:
     """Read every document, or only those of ``account_number``, from every page.
 
+    Only the documents returned are built, as :func:`_account_items` keeps them.
+
     Raises:
         TypeError: ``account_number`` isn't a ``str`` or ``None``; nothing is sent.
     """
     _check_optional_text("account_number", account_number)
+    items = yield from _account_items(state, account_number)
+    return [build(Document, item) for item in items]
+
+
+def _account_items(state: ClientState, account_number: str | None) -> Routine[list[JSONValue]]:
+    """Read every document's record, or those whose ``account`` ends in ``account_number``.
+
+    Each record's ``account`` is read by ``Document``'s rule before the record is kept, so a
+    record of another account is never built, and one whose ``account`` can't be read
+    raises rather than drop out.
+    """
     items = yield from paginate(state, DOCUMENTS_URL)
-    documents = [build(Document, item) for item in items]
     if account_number is None:
-        return documents
-    return [document for document in documents if _account_of(document) == account_number]
+        return items
+    return [
+        item
+        for item in items
+        if _account_of(read_keys(Document, item, "account")) == account_number
+    ]
 
 
 def download_one(
@@ -87,7 +104,7 @@ def download_all(
     _check_dirpath(dirpath)
     _check_optional_text("account_number", account_number)
     folder = directory(dirpath)
-    listed = yield from list_documents(state, account_number=account_number)
+    listed = yield from _account_items(state, account_number)
     saved: list[Path] = []
     for item in _saveable(listed, doctype):
         content = yield from read_document(state, item.download_url)
@@ -106,17 +123,24 @@ class _Saveable:
     download_url: str
 
 
-def _saveable(listed: list[Document], doctype: str | None) -> list[_Saveable]:
-    """Check every kept document before the first download, and return them in order.
+def _saveable(listed: list[JSONValue], doctype: str | None) -> list[_Saveable]:
+    """Build and check every kept document before the first download, and return them in order.
+
+    Given ``doctype``, each record's ``type`` is read by ``Document``'s rule and only the
+    records of that type are built, so a record of another type stops nothing; one whose
+    ``type`` can't be read raises. Every kept record is built before the first is checked.
 
     Raises:
+        UnreadableFieldError: A record's ``type`` can't be read, or a kept record holds a
+            value a field can't read.
         ValueError: As ``_checked`` raises it, for the first kept document that fails.
     """
-    return [
-        _checked(position, document)
-        for position, document in enumerate(listed)
-        if doctype is None or document.type == doctype
+    kept = [
+        (position, build(Document, item))
+        for position, item in enumerate(listed)
+        if doctype is None or read_keys(Document, item, "type").type == doctype
     ]
+    return [_checked(position, document) for position, document in kept]
 
 
 def _checked(position: int, document: Document) -> _Saveable:

@@ -181,6 +181,92 @@ def test_an_order_without_a_pair_id_raises(client: Client, http: HttpMock, tmp_p
     assert files_under(tmp_path) == []
 
 
+# Only the orders written, and their pairs, are read into models
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        pytest.param({"state": "cancelled"}, id="not-filled"),
+        pytest.param({"cancel_url": f"{CRYPTO_ORDERS_URL}0c7/cancel/"}, id="cancellable"),
+    ],
+)
+def test_an_unreadable_order_not_written_stops_nothing(
+    client: Client, http: HttpMock, tmp_path: Path, other: dict[str, Any]
+):
+    register_history(http, [crypto_order(1), crypto_order(2, quantity="x", **other)])
+    register_pairs(http, btc_pair())
+
+    assert [row[0] for row in export(client, tmp_path)[1:]] == ["BTCUSD"]
+
+
+@pytest.mark.parametrize(
+    ("key", "message"),
+    [
+        pytest.param("state", r"^CryptoOrder\.state: expected a string$", id="state"),
+        pytest.param(
+            "cancel_url", r"^CryptoOrder\.cancel_url: expected a string$", id="cancel_url"
+        ),
+        pytest.param(None, r"^CryptoOrder: expected a JSON object$", id="not-an-object"),
+    ],
+)
+def test_an_order_whose_state_or_cancel_url_cant_be_read_raises(
+    client: Client, http: HttpMock, tmp_path: Path, key: str | None, message: str
+):
+    record: Any = 5 if key is None else {**crypto_order(2, state="cancelled"), key: 5}
+    register_history(http, [crypto_order(1), record])
+    register_pairs(http, btc_pair())
+
+    with pytest.raises(UnreadableFieldError, match=message):
+        client.export_completed_crypto_orders(tmp_path, file_name="crypto")
+
+    assert files_under(tmp_path) == []
+
+
+def test_an_unreadable_pair_no_order_names_stops_nothing(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    register_history(http, [crypto_order(1)])
+    register_pairs(
+        http, currency_pair(ETH_PAIR, "ETH", "USD", "ETH-USD", min_order_size="x"), btc_pair()
+    )
+
+    assert [row[0] for row in export(client, tmp_path)[1:]] == ["BTCUSD"]
+
+
+def test_the_orders_unreadable_pair_raises(client: Client, http: HttpMock, tmp_path: Path):
+    register_history(http, [crypto_order(1)])
+    register_pairs(http, currency_pair(BTC_PAIR, "BTC", "USD", "BTC-USD", min_order_size="x"))
+
+    with pytest.raises(UnreadableFieldError, match=r"^CurrencyPair\.min_order_size: "):
+        client.export_completed_crypto_orders(tmp_path, file_name="crypto")
+
+    assert files_under(tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("pair", "message"),
+    [
+        pytest.param(
+            currency_pair("not-a-uuid", "ETH", "USD", "ETH-USD"),
+            r"^CurrencyPair\.id: expected a hyphenated UUID$",
+            id="id",
+        ),
+        pytest.param(5, r"^CurrencyPair: expected a JSON object$", id="not-an-object"),
+    ],
+)
+def test_a_pair_whose_id_cant_be_read_raises(
+    client: Client, http: HttpMock, tmp_path: Path, pair: Any, message: str
+):
+    register_history(http, [crypto_order(1)])
+    register_pairs(http, btc_pair(), pair)
+
+    with pytest.raises(UnreadableFieldError, match=message):
+        client.export_completed_crypto_orders(tmp_path, file_name="crypto")
+
+    assert files_under(tmp_path) == []
+
+
 # The committed empty history gives the header only, and no pairs read
 
 

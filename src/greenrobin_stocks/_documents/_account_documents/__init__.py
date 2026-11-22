@@ -42,7 +42,10 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a page that
                 can't be read, says how. No partial list is returned.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: A document returned holds a value a field can't read,
+                or, given ``account_number``, a document's ``account`` isn't text. Only
+                that account's documents are read into models, so another account's
+                document stops nothing.
         """
         return self._run(list_documents(self._state, account_number=account_number))
 
@@ -126,7 +129,10 @@ class SyncMethods(SyncCore):
             RequestFailedError: The list read or a download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: A matching document holds a value a field can't read,
+                or, given ``account_number`` or ``doctype``, a document's ``account`` or
+                ``type`` isn't text; nothing is downloaded. Only the matching documents
+                are read into models, so another document stops nothing.
             OSError: A directory or a file couldn't be written.
         """
         return self._run(
@@ -158,7 +164,10 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a page that
                 can't be read, says how. No partial list is returned.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: A document returned holds a value a field can't read,
+                or, given ``account_number``, a document's ``account`` isn't text. Only
+                that account's documents are read into models, so another account's
+                document stops nothing.
         """
         return await self._run(list_documents(self._state, account_number=account_number))
 
@@ -242,7 +251,10 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: The list read or a download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: A matching document holds a value a field can't read,
+                or, given ``account_number`` or ``doctype``, a document's ``account`` or
+                ``type`` isn't text; nothing is downloaded. Only the matching documents
+                are read into models, so another document stops nothing.
             OSError: A directory or a file couldn't be written.
         """
         return await self._run(

@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from greenrobin_stocks import Client, RequestRefusedError
+from greenrobin_stocks import Client, RequestRefusedError, UnreadableFieldError
 from tests.conftest import HttpMock
 from tests.documents.account_documents.support import (
     ACCOUNT_A,
@@ -209,6 +209,65 @@ def test_the_account_and_the_type_both_filter(client: Client, http: HttpMock, tm
     )
 
     assert [path.name for path in saved] == [f"2026-01-02-{STATEMENT}-{ID_2}.pdf"]
+
+
+# Only the documents kept are read into models
+
+
+@pytest.mark.parametrize(
+    ("other", "options"),
+    [
+        pytest.param({"type": CONFIRM}, {"doctype": STATEMENT}, id="other-type"),
+        pytest.param({"account": ACCOUNT_B}, {"account_number": ACCOUNT_A}, id="other-account"),
+    ],
+)
+def test_an_unreadable_document_filtered_out_stops_nothing(
+    client: Client,
+    http: HttpMock,
+    tmp_path: Path,
+    other: dict[str, Any],
+    options: dict[str, Any],
+):
+    register_pages(http, [document(ID_1, created_at="x", **other), document(ID_2, type=STATEMENT)])
+    register_downloads(http, ID_2)
+
+    saved = client.download_all_documents(dirpath=tmp_path, **options)
+
+    assert [path.name for path in saved] == [f"2026-01-02-{STATEMENT}-{ID_2}.pdf"]
+
+
+def test_an_unreadable_document_of_the_type_raises_before_any_download(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    register_pages(
+        http, [document(ID_1, type=CONFIRM), document(ID_2, type=STATEMENT, created_at="x")]
+    )
+    register_downloads(http, ID_1, ID_2)
+
+    with pytest.raises(UnreadableFieldError, match=r"^Document\.created_at: "):
+        client.download_all_documents(doctype=STATEMENT, dirpath=tmp_path)
+
+    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
+
+
+@pytest.mark.parametrize(
+    ("doc_type", "message"),
+    [
+        pytest.param(5, r"^Document\.type: expected a string$", id="type"),
+        pytest.param(None, r"^Document: expected a JSON object$", id="not-an-object"),
+    ],
+)
+def test_a_record_whose_type_cant_be_read_raises_before_any_download(
+    client: Client, http: HttpMock, tmp_path: Path, doc_type: object, message: str
+):
+    record: Any = 5 if doc_type is None else document(ID_2, type=doc_type)
+    register_pages(http, [document(ID_1, type=STATEMENT), record])
+    register_downloads(http, ID_1)
+
+    with pytest.raises(UnreadableFieldError, match=message):
+        client.download_all_documents(doctype=STATEMENT, dirpath=tmp_path)
+
+    assert sent(http) == [f"GET {DOCUMENTS_URL}"]
 
 
 @pytest.mark.parametrize("number", ["23456789", "12345678"], ids=["suffix", "prefix"])

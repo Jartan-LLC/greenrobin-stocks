@@ -103,7 +103,9 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a page that
                 can't be read, says how. No partial list is returned.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
+                list or an item holds a value a field can't read. Only the matched list
+                is read into a model, so another list stops nothing.
         """
         return self._run(watchlist_items(self._state, name))
 
@@ -143,8 +145,9 @@ class SyncMethods(SyncCore):
                 not sent again, but for the request path's one resend after a 401, and
                 no later symbol is sent; the symbols already added
                 stay added.
-            UnreadableFieldError: A POST's reply isn't a JSON object; that symbol was
-                sent, and no later one is.
+            UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
+                list holds a value a field can't read; nothing is posted. Or a POST's
+                reply isn't a JSON object; that symbol was sent, and no later one is.
         """
         return self._run(edit_symbols(self._state, input_symbols, name=name, operation="create"))
 
@@ -184,8 +187,9 @@ class SyncMethods(SyncCore):
                 not sent again, but for the request path's one resend after a 401, and
                 no later symbol is sent; the symbols already removed
                 stay removed.
-            UnreadableFieldError: A POST's reply isn't a JSON object; that symbol was
-                sent, and no later one is.
+            UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
+                list holds a value a field can't read; nothing is posted. Or a POST's
+                reply isn't a JSON object; that symbol was sent, and no later one is.
         """
         return self._run(edit_symbols(self._state, input_symbols, name=name, operation="delete"))
 
@@ -241,8 +245,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, says how. A failed PATCH is
                 not sent again, but for the request path's one resend after a 401.
-            UnreadableFieldError: The PATCH's reply isn't a JSON object; the list may
-                have been renamed.
+            UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
+                list holds a value a field can't read; nothing is changed. Or the PATCH's
+                reply isn't a JSON object; the list may have been renamed.
         """
         return self._run(rename_list(self._state, name, new_name))
 
@@ -270,8 +275,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, says how. A failed DELETE is
                 not sent again, but for the request path's one resend after a 401.
-            UnreadableFieldError: The DELETE's reply isn't a JSON object; the list may
-                have been deleted.
+            UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
+                list holds a value a field can't read; nothing is deleted. Or the DELETE's
+                reply isn't a JSON object; the list may have been deleted.
         """
         return self._run(delete_list(self._state, name))
 
@@ -324,7 +330,9 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a page that
                 can't be read, says how. No partial list is returned.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
+                list or an item holds a value a field can't read. Only the matched list
+                is read into a model, so another list stops nothing.
         """
         return await self._run(watchlist_items(self._state, name))
 
@@ -364,8 +372,9 @@ class AsyncMethods(AsyncCore):
                 not sent again, but for the request path's one resend after a 401, and
                 no later symbol is sent; the symbols already added
                 stay added.
-            UnreadableFieldError: A POST's reply isn't a JSON object; that symbol was
-                sent, and no later one is.
+            UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
+                list holds a value a field can't read; nothing is posted. Or a POST's
+                reply isn't a JSON object; that symbol was sent, and no later one is.
         """
         return await self._run(
             edit_symbols(self._state, input_symbols, name=name, operation="create")
@@ -407,8 +416,9 @@ class AsyncMethods(AsyncCore):
                 not sent again, but for the request path's one resend after a 401, and
                 no later symbol is sent; the symbols already removed
                 stay removed.
-            UnreadableFieldError: A POST's reply isn't a JSON object; that symbol was
-                sent, and no later one is.
+            UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
+                list holds a value a field can't read; nothing is posted. Or a POST's
+                reply isn't a JSON object; that symbol was sent, and no later one is.
         """
         return await self._run(
             edit_symbols(self._state, input_symbols, name=name, operation="delete")
@@ -466,8 +476,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, says how. A failed PATCH is
                 not sent again, but for the request path's one resend after a 401.
-            UnreadableFieldError: The PATCH's reply isn't a JSON object; the list may
-                have been renamed.
+            UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
+                list holds a value a field can't read; nothing is changed. Or the PATCH's
+                reply isn't a JSON object; the list may have been renamed.
         """
         return await self._run(rename_list(self._state, name, new_name))
 
@@ -495,7 +506,8 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, says how. A failed DELETE is
                 not sent again, but for the request path's one resend after a 401.
-            UnreadableFieldError: The DELETE's reply isn't a JSON object; the list may
-                have been deleted.
+            UnreadableFieldError: A list's ``display_name`` isn't text, or the matched
+                list holds a value a field can't read; nothing is deleted. Or the DELETE's
+                reply isn't a JSON object; the list may have been deleted.
         """
         return await self._run(delete_list(self._state, name))

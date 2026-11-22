@@ -47,12 +47,23 @@ MIXINS = [
 
 PACKAGE = Path(_export.__file__).parent
 PROVIDERS = {
+    "greenrobin_stocks._accounts",
     "greenrobin_stocks._stock_orders",
+    "greenrobin_stocks._stock_orders._history.vocabulary",
     "greenrobin_stocks._option_orders",
+    "greenrobin_stocks._option_orders._history.vocabulary",
     "greenrobin_stocks._crypto",
-    "greenrobin_stocks._crypto.history",
+    "greenrobin_stocks._crypto.placement",
     "greenrobin_stocks._crypto.reads",
     "greenrobin_stocks._market_data",
+}
+# The export reads the order and pair pages itself and builds only what it writes.
+SHARED = {
+    "greenrobin_stocks._core",
+    "greenrobin_stocks._request",
+    "greenrobin_stocks._models.base",
+    "greenrobin_stocks._documents._keys",
+    "greenrobin_stocks._documents._paths",
 }
 
 
@@ -111,7 +122,7 @@ def test_the_clients_compose_the_mixins():
     assert _export.AsyncMethods in AsyncClient.__mro__
 
 
-# Imports: the stdlib, the core, the slot's path checks and the providers' private names
+# Imports: the stdlib, the shared modules, the slot's helpers and the providers' private names
 
 
 def sources() -> list[Path]:
@@ -138,14 +149,10 @@ def is_allowed(module: str) -> bool:
     if module.split(".", maxsplit=1)[0] in sys.stdlib_module_names:
         return True
     own = _export.__name__
-    return (
-        module in PROVIDERS
-        or module in {"greenrobin_stocks._core", "greenrobin_stocks._documents._paths", own}
-        or module.startswith(f"{own}.")
-    )
+    return module in PROVIDERS or module in SHARED or module == own or module.startswith(f"{own}.")
 
 
-def test_the_export_imports_only_the_stdlib_the_core_the_path_checks_and_the_providers():
+def test_the_export_imports_only_what_it_may():
     refused = [
         f"{source.name}: {module}"
         for source in sources()
@@ -162,9 +169,10 @@ def test_the_export_imports_only_the_stdlib_the_core_the_path_checks_and_the_pro
         "logging",
         "greenrobin_stocks.globals",
         "greenrobin_stocks.export",
-        "greenrobin_stocks._request",
+        "greenrobin_stocks._request.entries",
         "greenrobin_stocks._documents._account_documents",
         "greenrobin_stocks._stock_orders._history",
+        "greenrobin_stocks._crypto.history",
         "greenrobin_stocks",
     ],
 )

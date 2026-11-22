@@ -5,6 +5,7 @@ raises every failure. None catches, logs or remembers anything.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
+from greenrobin_stocks._documents._keys import read_keys
 from greenrobin_stocks._documents._watchlists.errors import (
     AmbiguousWatchlistError,
     UnknownWatchlistError,
@@ -47,20 +48,27 @@ def read_watchlists(state: ClientState) -> Routine[list[Watchlist]]:
 def resolve_list_id(state: ClientState, name: str) -> Routine[str]:
     """Read the lists and return the id of the one whose ``display_name`` is exactly ``name``.
 
-    Nothing is sent after the lists read. The caller checks ``name`` first.
+    Nothing is sent after the lists read. The caller checks ``name`` first. Each record's
+    ``display_name`` is read by ``Watchlist``'s rule, and only the one match is built, so
+    another list's record stops nothing; a record whose ``display_name`` can't be read
+    raises rather than drop out.
 
     Raises:
         UnknownWatchlistError: No list has the name.
         AmbiguousWatchlistError: Several lists have it.
+        UnreadableFieldError: A record's ``display_name`` can't be read, or the matched
+            list holds a value a field can't read.
         IncompleteResponseError: The matched list has no ``id``.
     """
-    watchlists = yield from read_watchlists(state)
-    matches = [watchlist for watchlist in watchlists if watchlist.display_name == name]
+    items = yield from paginate(state, LISTS_URL)
+    matches = [
+        item for item in items if read_keys(Watchlist, item, "display_name").display_name == name
+    ]
     if not matches:
         raise UnknownWatchlistError(name)
     if len(matches) > 1:
         raise AmbiguousWatchlistError(name)
-    (match,) = matches
+    match = build(Watchlist, matches[0])
     if match.id is None:
         raise IncompleteResponseError("id", subject=name)
     return match.id
