@@ -43,8 +43,8 @@ from tests.integration.final_gate.output import (
     RESTED,
     Screen,
     closing_lines,
-    reason_line,
     rejected,
+    rejection_lines,
     skipped,
     step_line,
     stop_lines,
@@ -418,7 +418,7 @@ class _Run:
 
     # The safeguards: each refusal skips the step with its reason.
 
-    def _read(self, read: Callable[[], _T], reason: str) -> _T:
+    def read(self, read: Callable[[], _T], reason: str) -> _T:
         try:
             return read()
         except FullLoginRequiredError:
@@ -429,21 +429,16 @@ class _Run:
     def _check_session(self, step: Step) -> None:
         if step.session is Session.NONE:
             return
-        try:
-            hours = self._client.get_market_today_hours(MARKET)
-        except FullLoginRequiredError:
-            raise
-        except Exception:
-            hours = None
+        hours = self.read(lambda: self._client.get_market_today_hours(MARKET), OUTSIDE_SESSION)
         if not session_open(hours, step.session, self._clock.now()):
             raise _Skip(OUTSIDE_SESSION)
 
     def _stock_quote(self, symbol: str) -> tuple[Quote, Decimal | None]:
-        found = self._read(lambda: self._client.get_instruments_by_symbols(symbol), NO_QUOTE)
+        found = self.read(lambda: self._client.get_instruments_by_symbols(symbol), NO_QUOTE)
         instrument = found[0] if found else None
         if not isinstance(instrument, StockInstrument):
             raise _Skip(NO_QUOTE)
-        quote = self._read(lambda: self._client.get_stock_quote_by_symbol(symbol), NO_QUOTE)
+        quote = self.read(lambda: self._client.get_stock_quote_by_symbol(symbol), NO_QUOTE)
         # A stock order's body carries both, so the library raises before sending without one.
         if quote.bid_price is None or quote.ask_price is None:
             raise _Skip(NO_QUOTE)
@@ -462,7 +457,7 @@ class _Run:
         if refusal is not None:
             raise _Skip(refusal)
 
-    def _check_cash(self, most: Decimal) -> None:
+    def check_cash(self, most: Decimal) -> None:
         try:
             account = self._client.load_account_profile(account_number=self._number)
         except FullLoginRequiredError:
@@ -475,7 +470,7 @@ class _Run:
             raise _Skip(CASH_SHORT)
 
     def _positions(self, reason: str) -> list[StockPosition]:
-        return self._read(
+        return self.read(
             lambda: self._client.get_open_stock_positions(account_number=self._number), reason
         )
 
@@ -485,7 +480,7 @@ class _Run:
             raise _Skip(NO_POSITION)
         return held.symbol
 
-    def _check_terminal(self, step: Step) -> None:
+    def check_terminal(self, step: Step) -> None:
         if self._terminal_checked:
             return
         self._terminal_checked = True
@@ -520,7 +515,7 @@ class _Run:
         *,
         rejection_is_result: bool = False,
     ) -> _T:
-        self._check_terminal(step)
+        self.check_terminal(step)
         try:
             with self._gate.armed(screen):
                 answer = place()
@@ -543,8 +538,7 @@ class _Run:
         return answer
 
     def _write_rejection(self, step: Step, exc: BaseException) -> None:
-        reason = reason_line(exc, self._number)
-        self._write([step_line(step.name, rejected(exc)), *([reason] if reason else [])])
+        self._write(rejection_lines(step.name, exc, self._number))
 
     def _record_failure(self, step: Step, exc: BaseException, *, possibly_open: bool) -> _Stop:
         self._write_rejection(step, exc)
@@ -644,7 +638,7 @@ class _Run:
         symbol = self._required(self._arguments.stock)
         price = self._far_stock_price(PriceSide.BELOW, symbol)
         most = most_limit(price, _ONE)
-        self._check_cash(most)
+        self.check_cash(most)
         return self._rest(
             step,
             most,
@@ -678,7 +672,7 @@ class _Run:
         symbol = self._required(self._arguments.stock)
         price = self._far_stock_price(PriceSide.ABOVE, symbol)
         most = most_limit(price, _ONE)
-        self._check_cash(most)
+        self.check_cash(most)
         return self._rest(
             step,
             most,
@@ -709,7 +703,7 @@ class _Run:
         self._check_session(step)
         price = self._far_stock_price(PriceSide.BELOW, symbol)
         most = most_limit(price, _ONE)
-        self._check_cash(most)
+        self.check_cash(most)
         return self._rest(
             step,
             most,
@@ -763,17 +757,17 @@ class _Run:
 
     def _option_buy(self, step: Step, option_id: str, *, rejection_is_result: bool = False) -> str:
         self._check_session(step)
-        instrument = self._read(
+        instrument = self.read(
             lambda: self._client.get_option_instrument_data_by_id(option_id), NO_QUOTE
         )
-        market = self._read(lambda: self._client.get_option_market_data_by_id(option_id), NO_QUOTE)
+        market = self.read(lambda: self._client.get_option_market_data_by_id(option_id), NO_QUOTE)
         quote = Quote(market.bid_price, market.ask_price)
         price = option_price(quote, instrument.min_ticks)
         if isinstance(price, str):
             raise _Skip(price)
         self._check_far(PriceSide.BELOW, price, quote)
         most = most_option(price, _ONE, instrument.trade_value_multiplier)
-        self._check_cash(most)
+        self.check_cash(most)
         return self._rest(
             step,
             most,
@@ -797,12 +791,12 @@ class _Run:
     def _product_order(self, step: Step, product: ProductStep) -> str:
         client = self._client
         # An account read that fails can't show the product enabled.
-        if self._read(lambda: product.account(client), NOT_ENABLED) is None:
+        if self.read(lambda: product.account(client), NOT_ENABLED) is None:
             raise _Skip(NOT_ENABLED)
         contract = self._arguments.product_contracts.get(product.product)
         if contract is None:
             raise _Skip(NO_CONTRACT)
-        found = self._read(lambda: product.quote(client, contract), NO_QUOTE)
+        found = self.read(lambda: product.quote(client, contract), NO_QUOTE)
         if found.tick is None or found.tick <= 0:
             raise _Skip(NO_QUOTE)
         quote = Quote(found.bid, found.ask)
@@ -810,10 +804,10 @@ class _Run:
         if isinstance(price, str):
             raise _Skip(price)
         self._check_far(PriceSide.BELOW, price, quote)
-        quantity = self._read(lambda: product.smallest_quantity(client, contract), NO_QUOTE)
+        quantity = self.read(lambda: product.smallest_quantity(client, contract), NO_QUOTE)
         order = ProductOrder(contract, quantity, price, self._number)
         most = product.most_cost(order)
-        self._check_cash(most)
+        self.check_cash(most)
         screen = self._screen(step, most, cancel_at_once=True)
         order_id = self._send(step, screen, lambda: product.place_buy_limit(client, order))
         if not order_id:
@@ -842,7 +836,7 @@ class _Run:
                 gate=self._gate,
                 account_number=self._number,
                 account_type=self._type,
-                check_terminal=lambda: self._check_terminal(step),
+                check_terminal=lambda: self.check_terminal(step),
             )
         )
 
@@ -860,8 +854,8 @@ class _Run:
         if quote.ask is None:
             raise _Skip(NO_QUOTE)
         most = most_market_buy(quote.ask, _ONE, tick)
-        self._check_cash(most)
-        return self._round_trip(
+        self.check_cash(most)
+        return self.round_trip(
             step,
             most,
             lambda: self._client.order_buy_market(symbol, 1, account_number=self._number),
@@ -880,8 +874,8 @@ class _Run:
         if quote.ask is None:
             raise _Skip(NO_QUOTE)
         most = most_by_dollar(_ONE, STOCK_QUANTITY_STEP, quote.ask)
-        self._check_cash(most)
-        return self._round_trip(
+        self.check_cash(most)
+        return self.round_trip(
             step,
             most,
             lambda: self._client.order_buy_fractional_by_price(
@@ -893,7 +887,7 @@ class _Run:
             self._client.get_stock_order_info,
         )
 
-    def _round_trip(
+    def round_trip(
         self,
         step: Step,
         most: Decimal,
@@ -924,7 +918,7 @@ class _Run:
         self._mark_closed(step)
         return order
 
-    # The run's tools for the crypto section (crypto.OrderRun).
+    # The rest of crypto.OrderRun: the run's own steps use its other methods too.
 
     @property
     def account_type(self) -> str:
@@ -944,15 +938,6 @@ class _Run:
         # The gate refuses every order request in #90's step, so nothing can be left open.
         raise self._record_failure(step, exc, possibly_open=False)
 
-    def read(self, read: Callable[[], _T], reason: str) -> _T:
-        return self._read(read, reason)
-
-    def check_cash(self, most: Decimal) -> None:
-        self._check_cash(most)
-
-    def check_terminal(self, step: Step) -> None:
-        self._check_terminal(step)
-
     def rest(
         self,
         step: Step,
@@ -962,16 +947,6 @@ class _Run:
         reread: Callable[[str], _Order],
     ) -> str:
         return self._rest(step, most, place, _OrderKind(cancel, reread))
-
-    def round_trip(
-        self,
-        step: Step,
-        most: Decimal,
-        buy: Callable[[], _Order | None],
-        sell: Callable[[Decimal], _Order | None],
-        reread: Callable[[str], _Order],
-    ) -> str:
-        return self._round_trip(step, most, buy, sell, reread)
 
     @staticmethod
     def _required(value: str | None) -> str:

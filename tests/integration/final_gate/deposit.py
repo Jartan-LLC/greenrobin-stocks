@@ -19,8 +19,7 @@ from tests.integration.final_gate.gate import Declined, Gate
 from tests.integration.final_gate.output import (
     DECLINED,
     Screen,
-    reason_line,
-    rejected,
+    rejection_lines,
     skipped,
     step_line,
 )
@@ -123,6 +122,5 @@ def run_deposit(  # noqa: PLR0913 -- the run's collaborators the step needs
     except FullLoginRequiredError:
         raise
     except Exception as exc:
-        reason = reason_line(exc, account_number)
-        return [step_line(step.name, rejected(exc)), *([reason] if reason else [])]
+        return rejection_lines(step.name, exc, account_number)
     return [step_line(step.name, deposit_outcome(record, account_number))]

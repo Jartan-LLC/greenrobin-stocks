@@ -180,6 +180,21 @@ def reason_line(exc: BaseException, account_number: str) -> str | None:
     return REASON_PREFIX + mask_account(reason_text(exc.body), account_number)
 
 
+def rejection_lines(name: str, exc: BaseException, account_number: str) -> list[str]:
+    """Give a rejected step's line, and its reason line when Robinhood answered.
+
+    Args:
+        name: The step's name.
+        exc: What the order call raised.
+        account_number: The gate account's number, masked as ``{id}``.
+
+    Returns:
+        The step's ``rejected`` line, then ``reason_line``'s line when it gives one.
+    """
+    reason = reason_line(exc, account_number)
+    return [step_line(name, rejected(exc)), *([reason] if reason else [])]
+
+
 def request_screen(request: httpx2.Request, screen: Screen) -> list[str]:
     """Build the approval screen for an order request, as it will be sent.
 
