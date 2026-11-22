@@ -81,16 +81,17 @@ covers it:
   [test](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/tests/stock_orders/placement/test_checks.py)).
 
 These tests run against mocked answers. What is not yet proven against Robinhood itself,
-crypto orders and prices at or below $0.01 included, is listed under
-[Not yet proven against Robinhood](https://jartan-llc.github.io/greenrobin-stocks/limitations.html#not-yet-proven-against-robinhood)
-on the Limitations page.
+crypto orders and prices at or below $0.01 included, is listed under "Not yet proven against
+Robinhood" on the
+[Limitations](https://jartan-llc.github.io/greenrobin-stocks/limitations.html) page.
 
 What else backs the library:
 
 - The unit suite runs offline against mocked responses, and `make test` fails below its
   coverage floor ([Makefile](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/Makefile)).
 - Results are typed models, and every number in them is an exact `Decimal`
-  ([migration guide](https://jartan-llc.github.io/greenrobin-stocks/migrating.html#use-decimal-numbers-and-int-counts-as-they-are)).
+  ([migration guide](https://jartan-llc.github.io/greenrobin-stocks/migrating.html), "Use
+  Decimal numbers and int counts as they are").
 - Every other fix is in the
   [changelog](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CHANGELOG.md), most
   with its issue.
