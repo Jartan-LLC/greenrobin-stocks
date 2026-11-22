@@ -40,7 +40,8 @@ class Holding(Model):
             in percent; ``0`` when that price is ``0``.
         percentage: The holding's share of its account's equity less cash, in percent.
         pe_ratio: The price-to-earnings ratio, from the fundamentals.
-        dividend_rate: The rate of the stock's first dividend in its account.
+        dividend_rate: The rate of the stock's first dividend in its account, in the order
+            Robinhood lists the account's dividends, whatever its state.
         total_dividend: The amount of that same dividend.
         amount_paid_to_date: The exact sum of the stock's paid and reinvested dividends
             in its account.
