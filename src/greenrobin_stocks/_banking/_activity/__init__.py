@@ -2,10 +2,8 @@
 
 The reads are on both clients, each guarded and one line over
 ``greenrobin_stocks._banking._bank_records.read_records``, which returns every page or
-raises. The models of ``models`` are this sub-package's exports. It imports no sibling
-sub-package and never the slot, which imports it; the slot's composition, in
-``greenrobin_stocks._banking``, isn't this sub-package's to edit. The two mixins hold the
-same methods with the same docstrings, and nothing else.
+raises. The models of ``models`` are this sub-package's exports. The rules every banking
+sub-package follows are in ``greenrobin_stocks._banking``.
 """
 
 from greenrobin_stocks._banking._activity.models import (

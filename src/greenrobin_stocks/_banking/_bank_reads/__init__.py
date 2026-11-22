@@ -3,10 +3,8 @@
 The reads are on both clients, each guarded and one line over a routine of
 ``reads``, whose input checks run before anything is sent. ``UnifiedTransfer`` is this
 sub-package's one export. It imports the shared records from
-``greenrobin_stocks._banking._bank_records``, no sibling sub-package and never the slot,
-which imports it; the slot's composition, in ``greenrobin_stocks._banking``, isn't this
-sub-package's to edit. The two mixins hold the same methods with the same docstrings, and
-nothing else.
+``greenrobin_stocks._banking._bank_records``. The rules every banking sub-package follows
+are in ``greenrobin_stocks._banking``.
 """
 
 from typing import Literal

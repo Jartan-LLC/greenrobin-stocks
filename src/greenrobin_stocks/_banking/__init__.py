@@ -23,6 +23,10 @@ the same order, and ``CLIENT_DOC`` joins their non-empty sections. At import, a
 member two sub-packages define, or one defines beside the core base, and a class two parts
 export, fail naming it.
 
+Each sub-package imports ``_bank_records`` and no sibling sub-package, and never this
+module, which imports it; this composition isn't a sub-package's to edit. Each
+sub-package's two mixins hold the same methods with the same docstrings, and nothing else.
+
 Nothing is remembered: the construction hook is empty and the slot has no state.
 """
 
