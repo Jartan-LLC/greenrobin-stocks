@@ -909,9 +909,10 @@ class SyncMethods(SyncCore):
         (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
         ``ValueError``, never rounded.
 
-        The price sent is, for a buy, the ask rounded up to the pair's price increment, and for a
-        sell, the bid rounded down to the pair's price increment, so the price sent never makes the
-        order stricter than the quote; Robinhood sets the fill price.
+        For a market order, the price sent is, for a buy, the ask rounded up to the pair's price
+        increment, and for a sell, the bid rounded down to the pair's price increment, so the price
+        sent never makes the order stricter than the quote; Robinhood sets the fill price. A limit
+        order sends its limit price as written.
 
         With ``amount_in="price"``, the quantity sent is the dollar amount divided by the reference
         price, rounded up to the pair's quantity step: never under the amount, and over it by less
@@ -1988,9 +1989,10 @@ class AsyncMethods(AsyncCore):
         (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
         ``ValueError``, never rounded.
 
-        The price sent is, for a buy, the ask rounded up to the pair's price increment, and for a
-        sell, the bid rounded down to the pair's price increment, so the price sent never makes the
-        order stricter than the quote; Robinhood sets the fill price.
+        For a market order, the price sent is, for a buy, the ask rounded up to the pair's price
+        increment, and for a sell, the bid rounded down to the pair's price increment, so the price
+        sent never makes the order stricter than the quote; Robinhood sets the fill price. A limit
+        order sends its limit price as written.
 
         With ``amount_in="price"``, the quantity sent is the dollar amount divided by the reference
         price, rounded up to the pair's quantity step: never under the amount, and over it by less
