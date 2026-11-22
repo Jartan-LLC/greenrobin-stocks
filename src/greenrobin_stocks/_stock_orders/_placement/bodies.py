@@ -30,6 +30,10 @@ the trailing stops sends ``ask_price``, ``bid_price``, ``bid_ask_timestamp`` and
 ``order_form_version`` :data:`ORDER_FORM_VERSION`; the trailing stops send ``trailing_peg``
 instead. A tax-lot sell has its market or limit sell body built here with its own
 ``order_form_version``, then adds its lot and fee fields.
+
+A quote side the order isn't sized, collared or computed from is sent as Robinhood quoted it,
+rounded on its band, whatever its sign: refusing a zero or negative one would block an order
+that never uses it, such as a buy on a thinly traded symbol whose bid is zero.
 """
 
 import datetime
@@ -112,7 +116,8 @@ def build_body(
     Raises:
         IncompleteResponseError: The quote lacks a price the order needs, or the quote price
             a by-dollar order is sized at, a market buy's collar is set from, or a trailing
-            stop is computed from is zero or negative.
+            stop is computed from is zero or negative. A zero or negative side the order
+            isn't computed from raises nothing and is sent as quoted.
         ValueError: A trailing sell's stop price would be at or below zero; a trailing stop's
             rounded stop price isn't below the last trade price for a sell or above it for a
             buy; or ``spec`` lacks a price its kind sends.
@@ -142,6 +147,9 @@ def _quoted_fields(spec: OrderSpec, reads: Reads, order_form_version: int) -> di
     ask = select_price(reads.quote, price_type="ask_price")
     bid = select_price(reads.quote, price_type="bid_price")
     sized_price, sized_field = (ask, "ask_price") if spec.side == "buy" else (bid, "bid_price")
+    # A side the order isn't computed from skips _usable, as the module docstring says; a
+    # negative one is outside shape_price's zero-or-greater input and gets the below-$1 band's
+    # places.
     fields: dict[str, JSONValue] = {
         "ask_price": plain_decimal(shape_price(ask, "half_up")),
         "bid_price": plain_decimal(shape_price(bid, "half_up")),
