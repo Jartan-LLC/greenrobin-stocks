@@ -118,7 +118,7 @@ def option_history(
 
     Args:
         state: The client's state.
-        symbol: The stock symbol; trimmed and upper-cased before it is sent.
+        symbol: The ticker; trimmed and upper-cased before it is sent.
         expiration_date: The ``YYYY-MM-DD`` expiration date.
         strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
         option_type: ``"call"`` or ``"put"``.

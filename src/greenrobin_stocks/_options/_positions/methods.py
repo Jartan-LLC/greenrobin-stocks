@@ -174,8 +174,12 @@ class SyncMethods(SyncCore):
         Each bar carries the symbol asked, trimmed and upper-cased. Nothing is remembered:
         every call asks Robinhood.
 
+        SPX, NDX, VIX, RUT and XSP are accepted too, looked up on every chain the index's
+        record lists; a contract two of those chains list raises ``AmbiguousOptionError``
+        naming both candidates.
+
         Args:
-            symbol: The stock symbol.
+            symbol: The ticker.
             expiration_date: The ``YYYY-MM-DD`` expiration date.
             strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
             option_type: ``"call"`` or ``"put"``, in any case.
@@ -202,7 +206,8 @@ class SyncMethods(SyncCore):
             NoTradableChainError: The symbol has no tradable chain; no history is
                 requested.
             OptionNotFoundError: No option matches the contract; no history is requested.
-            AmbiguousOptionError: Several options match; no history is requested.
+            AmbiguousOptionError: Several options match, in one chain or in two; no
+                history is requested.
             UnexpectedResponseError: An answer of the lookup isn't the shape it reads.
             IncompleteResponseError: The option found has no ``id``, or the history
                 answer has no ``data_points`` list.
@@ -361,8 +366,12 @@ class AsyncMethods(AsyncCore):
     ) -> list[OptionHistoricalBar]:
         """Read one option's price history, as ``Client.get_option_historicals``.
 
+        SPX, NDX, VIX, RUT and XSP are accepted too, looked up on every chain the index's
+        record lists; a contract two of those chains list raises ``AmbiguousOptionError``
+        naming both candidates.
+
         Args:
-            symbol: The stock symbol.
+            symbol: The ticker.
             expiration_date: The ``YYYY-MM-DD`` expiration date.
             strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
             option_type: ``"call"`` or ``"put"``, in any case.
@@ -389,7 +398,8 @@ class AsyncMethods(AsyncCore):
             NoTradableChainError: The symbol has no tradable chain; no history is
                 requested.
             OptionNotFoundError: No option matches the contract; no history is requested.
-            AmbiguousOptionError: Several options match; no history is requested.
+            AmbiguousOptionError: Several options match, in one chain or in two; no
+                history is requested.
             UnexpectedResponseError: An answer of the lookup isn't the shape it reads.
             IncompleteResponseError: The option found has no ``id``, or the history
                 answer has no ``data_points`` list.

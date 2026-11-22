@@ -1,4 +1,4 @@
-"""Where the index names live, the four methods' docstrings, and ``indexes.py``'s imports.
+"""Where the index names live, the docstrings of the methods taking them, ``indexes.py``'s imports.
 
 Each check asserts the index path's own names only, never a full list other code extends.
 """
@@ -24,11 +24,24 @@ pytestmark = pytest.mark.unit
 INDEXES_PY = Path(indexes.__file__)
 NAMES = ("is_index_symbol", "index_chain_ids")
 CLIENTS = pytest.mark.parametrize("client", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+# Every public method that takes a ticker, so each must say it takes an index too.
 METHODS = (
     "get_chains",
     "find_tradable_options",
     "get_option_instrument_data",
     "get_option_market_data",
+    "get_option_historicals",
+    "find_options_by_expiration",
+    "find_options_by_strike",
+    "find_options_by_expiration_and_strike",
+    "find_options_by_specific_profitability",
+)
+# The methods besides get_chains whose call, or a sibling's, raises on a contract two chains list.
+AMBIGUITY_METHODS = (
+    "find_tradable_options",
+    "get_option_instrument_data",
+    "get_option_market_data",
+    "get_option_historicals",
 )
 
 
@@ -66,7 +79,7 @@ def test_get_chains_states_which_chain_an_index_gives(client: type):
     assert "AmbiguousOptionError" in doc
 
 
-@pytest.mark.parametrize("method", METHODS[1:])
+@pytest.mark.parametrize("method", AMBIGUITY_METHODS)
 @CLIENTS
 def test_the_other_docstrings_name_the_several_chain_ambiguity(client: type, method: str):
     doc = doc_of(client, method)

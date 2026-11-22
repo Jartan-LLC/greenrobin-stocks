@@ -15,6 +15,7 @@ from greenrobin_stocks import (
     NoTradableChainError,
     OptionNotFoundError,
     OptionQuote,
+    QuotedOption,
     UnexpectedResponseError,
     UnknownSymbol,
 )
@@ -104,6 +105,27 @@ def test_index_and_stock_tickers_share_one_market_data_request(client: Client, h
         xsp["id"],
     ]
     assert market_data_requests(http) == [[url_of(spx), url_of(aapl), url_of(xsp)]]
+
+
+def test_a_finder_reads_every_listed_chains_options_with_their_market_data(
+    client: Client, http: HttpMock
+):
+    on_a = option_record(CHAIN_A, "SPX", "A call")
+    on_b = option_record(CHAIN_B, "SPXW", "B call")
+    answer_spx(http, [on_a], [on_b])
+    answer_market_data(http, on_a["id"], on_b["id"])
+
+    found = client.find_options_by_expiration_and_strike(
+        "SPX", CONTRACT[0], CONTRACT[1], option_type=CONTRACT[2]
+    )
+
+    quoted = [q for q in found if isinstance(q, QuotedOption)]
+    assert len(quoted) == len(found)
+    assert [(q.option.chain_symbol, q.quote.instrument_id) for q in quoted] == [
+        ("SPX", on_a["id"]),
+        ("SPXW", on_b["id"]),
+    ]
+    assert market_data_requests(http) == [[url_of(on_a), url_of(on_b)]]
 
 
 def test_an_unknown_index_ticker_is_marked_in_place(client: Client, http: HttpMock):

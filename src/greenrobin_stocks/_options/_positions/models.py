@@ -210,7 +210,7 @@ class OptionHistoricalBar(Model):
         volume: The contracts traded in the bar, an ``int``.
         session: The trading session of the bar, as text.
         interpolated: Whether Robinhood filled the bar in, a boolean.
-        symbol: The stock symbol asked, trimmed and upper-cased, such as ``"AAPL"``; it
+        symbol: The ticker asked, trimmed and upper-cased, such as ``"AAPL"``; it
             comes from the call, not from the data point.
     """
 

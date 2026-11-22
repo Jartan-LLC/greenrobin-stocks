@@ -25,7 +25,7 @@ class SyncMethods(SyncCore):
     """The option chain and option lookups on ``Client``."""
 
     def get_chains(self, symbol: str) -> OptionChain:
-        """Read a stock's option chain, with two requests: the instrument, then the chain.
+        """Read a ticker's option chain; for a stock, two requests: the instrument, then the chain.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, read through Robinhood's index record
         and one request per chain it lists. For an index listing several chains, the chain
@@ -67,7 +67,7 @@ class SyncMethods(SyncCore):
         strike_price: Decimal | str | int | None = None,
         option_type: str | None = None,
     ) -> list[OptionInstrument]:
-        """List a stock's active options, from every page, narrowed by the filters given.
+        """List a ticker's active options, from every page, narrowed by the filters given.
 
         The symbol is trimmed and upper-cased. A filter left ``None`` is not sent. Nothing
         is remembered: every call asks Robinhood.
@@ -115,12 +115,12 @@ class SyncMethods(SyncCore):
         strike_price: Decimal | str | int,
         option_type: str,
     ) -> OptionInstrument:
-        """Read the one active option of a stock, expiration date, strike and type.
+        """Read the one active option of a ticker, expiration date, strike and type.
 
-        One instrument request, then the option search, every page of it, and nothing
-        else. A result is returned only if its expiration date, strike, type and chain all
-        equal what was asked. The symbol is trimmed and upper-cased. Nothing is
-        remembered: every call asks Robinhood.
+        For a stock, one instrument request, then the option search, every page of it,
+        and nothing else. A result is returned only if its expiration date, strike, type
+        and chain all equal what was asked. The symbol is trimmed and upper-cased.
+        Nothing is remembered: every call asks Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, searched on every chain the index's
         record lists; a contract two of those chains list raises ``AmbiguousOptionError``
@@ -176,7 +176,7 @@ class SyncMethods(SyncCore):
         return self._run(option_for_id(self._state, option_id))
 
     def _id_for_chain(self, symbol: str) -> str:
-        """The id of a stock's tradable option chain, after one instrument request."""
+        """The id of a ticker's tradable option chain, as ``get_chains`` picks the chain."""
         return self._run(chain_id_for_symbol(self._state, symbol))
 
     def _id_for_option(
@@ -200,7 +200,7 @@ class AsyncMethods(AsyncCore):
     """The option chain and option lookups on ``AsyncClient``, as coroutines."""
 
     async def get_chains(self, symbol: str) -> OptionChain:
-        """Read a stock's option chain, as ``Client.get_chains`` does.
+        """Read a ticker's option chain, as ``Client.get_chains`` does.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, read through Robinhood's index record
         and one request per chain it lists. For an index listing several chains, the chain
@@ -239,7 +239,7 @@ class AsyncMethods(AsyncCore):
         strike_price: Decimal | str | int | None = None,
         option_type: str | None = None,
     ) -> list[OptionInstrument]:
-        """List a stock's active options, as ``Client.find_tradable_options`` does.
+        """List a ticker's active options, as ``Client.find_tradable_options`` does.
 
         SPX, NDX, VIX, RUT and XSP are accepted too: an index's options come from every
         chain its record lists, in listed order, each with its ``chain_id`` and
@@ -338,7 +338,7 @@ class AsyncMethods(AsyncCore):
         return await self._run(option_for_id(self._state, option_id))
 
     async def _id_for_chain(self, symbol: str) -> str:
-        """The id of a stock's tradable option chain, after one instrument request."""
+        """The id of a ticker's tradable option chain, as ``get_chains`` picks the chain."""
         return await self._run(chain_id_for_symbol(self._state, symbol))
 
     async def _id_for_option(

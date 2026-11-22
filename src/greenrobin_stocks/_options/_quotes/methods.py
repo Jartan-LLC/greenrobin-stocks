@@ -117,6 +117,10 @@ class SyncMethods(SyncCore):
         read in batches, several options per request. Each ticker is trimmed, upper-cased
         and asked once. Nothing is remembered: every call asks Robinhood.
 
+        SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers: an index's
+        options come from every chain its record lists, as ``find_tradable_options``
+        lists them.
+
         Args:
             input_symbols: One ticker, or an iterable of tickers.
             expiration_date: The ``YYYY-MM-DD`` expiration date.
@@ -158,6 +162,10 @@ class SyncMethods(SyncCore):
         batches, several options per request. Each ticker is trimmed, upper-cased and asked
         once. Nothing is remembered: every call asks Robinhood.
 
+        SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers: an index's
+        options come from every chain its record lists, as ``find_tradable_options``
+        lists them.
+
         Args:
             input_symbols: One ticker, or an iterable of tickers.
             strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
@@ -198,6 +206,10 @@ class SyncMethods(SyncCore):
         another expiration date is left out. Then the market data of every option kept is
         read in batches, several options per request. Each ticker is trimmed, upper-cased
         and asked once. Nothing is remembered: every call asks Robinhood.
+
+        SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers: an index's
+        options come from every chain its record lists, as ``find_tradable_options``
+        lists them.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -242,6 +254,10 @@ class SyncMethods(SyncCore):
         ``Decimal``, lies between the floor and the ceiling, both included; one whose
         chance is absent is left out. Each ticker is trimmed, upper-cased and asked once.
         Nothing is remembered: every call asks Robinhood.
+
+        SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers: an index's
+        options come from every chain its record lists, as ``find_tradable_options``
+        lists them.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -364,6 +380,10 @@ class AsyncMethods(AsyncCore):
     ) -> list[QuotedOption | UnknownSymbol]:
         """Find options of one expiration date, as ``Client.find_options_by_expiration`` does.
 
+        SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers: an index's
+        options come from every chain its record lists, as ``find_tradable_options``
+        lists them.
+
         Args:
             input_symbols: One ticker, or an iterable of tickers.
             expiration_date: The ``YYYY-MM-DD`` expiration date.
@@ -399,6 +419,10 @@ class AsyncMethods(AsyncCore):
         option_type: str | None = None,
     ) -> list[QuotedOption | UnknownSymbol]:
         """Find options of one strike, as ``Client.find_options_by_strike`` does.
+
+        SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers: an index's
+        options come from every chain its record lists, as ``find_tradable_options``
+        lists them.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -438,6 +462,10 @@ class AsyncMethods(AsyncCore):
     ) -> list[QuotedOption | UnknownSymbol]:
         """Find options of one date and strike, as ``Client.find_options_by_expiration_and_strike``.
 
+        SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers: an index's
+        options come from every chain its record lists, as ``find_tradable_options``
+        lists them.
+
         Args:
             input_symbols: One ticker, or an iterable of tickers.
             expiration_date: The ``YYYY-MM-DD`` expiration date.
@@ -473,6 +501,10 @@ class AsyncMethods(AsyncCore):
         self, input_symbols: Symbols, **options: object
     ) -> list[QuotedOption | UnknownSymbol]:
         """Find options by chance of profit, as ``Client.find_options_by_specific_profitability``.
+
+        SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers: an index's
+        options come from every chain its record lists, as ``find_tradable_options``
+        lists them.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
