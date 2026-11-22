@@ -254,3 +254,59 @@ def test_a_login_given_no_username_uses_a_file_without_one(
     assert requests_sent(http) == [("GET", f"{CHECK_URL}?nonzero=true")]
     assert logged_out_client.get_login_state().kind is LoginKind.STORED_SESSION
     assert session_file.read_bytes() == data
+
+
+# A username typed at the prompt is checked against the file's before the full login posts
+
+
+def refuse_stored_session(http: HttpMock) -> None:
+    """Refuse the stored session's check and its refresh, so the login goes on to a full one."""
+    support.refuse_check(http)
+    http.post(TOKEN_URL, status=400, json={"error": "invalid_grant"})
+
+
+def test_a_prompted_username_other_than_the_file_s_raises_before_the_full_login(
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN a session file of USERNAME that can't be used or refreshed
+    support.write_session_file(session_file, support.saved_record(username=USERNAME))
+    data = session_file.read_bytes()
+    refuse_stored_session(http)
+    asked = support.answer_prompts(monkeypatch, username=OTHER_USERNAME)
+
+    # WHEN a login given no username is typed another username at the prompt
+    with pytest.raises(SessionUsernameMismatchError):
+        logged_out_client.login()
+
+    # THEN no login was posted, the password wasn't asked, and the file is as it was
+    assert requests_sent(http) == [("GET", f"{CHECK_URL}?nonzero=true"), ("POST", TOKEN_URL)]
+    assert [prompt for prompt in asked if "assword" in prompt] == []
+    assert logged_out_client.get_login_state() == LOGGED_OUT
+    assert session_file.read_bytes() == data
+
+
+@pytest.mark.parametrize(
+    ("recorded", "typed"),
+    [(USERNAME, f" {USERNAME.upper()}"), (None, OTHER_USERNAME)],
+    ids=["same-username", "file-without-one"],
+)
+def test_a_prompted_username_the_file_allows_goes_on_to_the_full_login(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    recorded: str | None,
+    typed: str,
+) -> None:
+    support.write_session_file(session_file, support.saved_record(username=recorded))
+    refuse_stored_session(http)
+    http.post(TOKEN_URL, json=token_answer())
+    support.answer_prompts(monkeypatch, username=typed)
+
+    logged_out_client.login()
+
+    assert logged_out_client.get_login_state().kind is LoginKind.FULL
+    assert stored(session_file)["username"] == typed

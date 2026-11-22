@@ -8,12 +8,14 @@ refused point is already current and saved, so only the last two steps remain.
 
 With storing on, ``login`` first reads the session file. Given a username, ``login`` raises
 ``SessionUsernameMismatchError`` before anything is sent when the file records another
-username or none (``state.may_use``). A file with an access token is checked with one read
-carrying it: accepted, the client is logged in from the stored session; refused 401, or a
-file with no access token, goes to the refused point, which renews the stored session first
-and runs a full login with the file's device token only when it can't be renewed; any other
-failure raises, the client logged out and the file kept. With storing off, ``login``
-touches neither the session file nor its lock file: it is a full login.
+username or none (``state.may_use``); a username typed at the prompt, asked for only on the
+way to a full login, raises it before that login is posted when the file records another
+username. A file with an access token is checked with one read carrying it: accepted, the
+client is logged in from the stored session; refused 401, or a file with no access token,
+goes to the refused point, which renews the stored session first and runs a full login with
+the file's device token only when it can't be renewed; any other failure raises, the client
+logged out and the file kept. With storing off, ``login`` touches neither the session file
+nor its lock file: it is a full login.
 
 The token login builds the session from the tokens the caller holds and sends nothing.
 
@@ -64,6 +66,7 @@ from greenrobin_stocks._sessions.state import (
     lifetime,
     make_current,
     may_use,
+    same_username,
     text,
 )
 from greenrobin_stocks._sessions.store import failure_reason, load, locked, save
@@ -102,7 +105,8 @@ class LoginOptions:
         force_sms: Whether to ask for the verification by SMS.
     """
 
-    username: str | None
+    # The username is kept out of the repr as the password is: it is half of the credentials.
+    username: str | None = field(repr=False)
     password: str | None = field(repr=False)
     gr_token: str | None = field(repr=False)
     force_sms: bool
@@ -183,7 +187,8 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
         VerificationTimeoutError: A step of the verification ran out of time.
         UnexpectedResponseError: An answer the login can't use.
         SessionUsernameMismatchError: ``options.username`` is given and the session file
-            records another username or none; nothing was sent.
+            records another username or none; nothing was sent. Or a username typed at the
+            prompt differs from the one the file records; no login was posted.
     """
     end_login(state)
     settings = state.get(SessionState).settings
@@ -194,7 +199,7 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
         if record is not None and not may_use(options.username, record.username):
             raise SessionUsernameMismatchError(settings.session_file)
         if record is None:
-            yield from _full_login(state, options, device_token=new_device_token())
+            yield from _full_login(state, options, device_token=new_device_token(), stored=None)
         elif record.access_token is None:
             yield from _refused(state, options, record)
         else:
@@ -261,7 +266,9 @@ def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -
         _log_in(state)
         return
     end_login(state)
-    yield from _full_login(state, options, device_token=record.device_token or new_device_token())
+    yield from _full_login(
+        state, options, device_token=record.device_token or new_device_token(), stored=record
+    )
 
 
 def token_login(
@@ -327,15 +334,18 @@ def _caller_token(name: str, value: object) -> str | None:
     return value or None
 
 
-def _full_login(state: ClientState, options: LoginOptions, *, device_token: str) -> Routine[None]:
+def _full_login(
+    state: ClientState, options: LoginOptions, *, device_token: str, stored: SessionRecord | None
+) -> Routine[None]:
     """Log in with the username and password, through the verification Robinhood asks for.
 
     Args:
         state: The client's state.
         options: The ``login`` call's arguments.
         device_token: The device token the tokens are issued to.
+        stored: The session file's record this login replaces, or ``None``.
     """
-    login_request = yield from _login_request(state, options, device_token)
+    login_request = yield from _login_request(state, options, device_token, stored)
     first = yield from _send_login(state, login_request.body())
     if isinstance(first, Refusal):
         if first.workflow_id is None:
@@ -354,16 +364,28 @@ def _full_login(state: ClientState, options: LoginOptions, *, device_token: str)
 
 
 def _login_request(
-    state: ClientState, options: LoginOptions, device_token: str
+    state: ClientState, options: LoginOptions, device_token: str, stored: SessionRecord | None
 ) -> Routine[wire.LoginRequest]:
+    """Build the login request, asking on the terminal for what ``options`` leaves out.
+
+    Raises:
+        SessionUsernameMismatchError: The username typed at the prompt differs from the one
+            ``stored`` records; nothing was posted and the password wasn't asked.
+    """
+    settings = state.get(SessionState).settings
     # ``input`` and ``getpass.getpass`` are looked up when called, so a test's stand-ins answer.
     username = options.username or (yield from blocking(lambda: input("Robinhood username: ")))
+    # ``run_login`` checked a given username. A typed one is checked here, before the login
+    # replaces the file: against another username's file only, since a login given no username
+    # may replace a file that records none, its own session then recording the typed username.
+    recorded = None if stored is None else stored.username
+    if recorded is not None and not same_username(username, recorded):
+        raise SessionUsernameMismatchError(settings.session_file)
     password = options.password or (
         yield from blocking(lambda: getpass.getpass("Robinhood password: "))
     )
     if not options.gr_token:
         logger.warning(NO_CAPTCHA)
-    settings = state.get(SessionState).settings
     return wire.LoginRequest(
         username=username,
         password=password,

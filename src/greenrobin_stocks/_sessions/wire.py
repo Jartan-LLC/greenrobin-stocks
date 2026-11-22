@@ -95,7 +95,8 @@ class LoginRequest:
         force_sms: Whether to ask for the verification by SMS.
     """
 
-    username: str
+    # The username is kept out of the repr as the tokens are: it is half of the credentials.
+    username: str = field(repr=False)
     password: str = field(repr=False)
     device_token: str = field(repr=False)
     request_id: str

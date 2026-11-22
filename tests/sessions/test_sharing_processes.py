@@ -302,8 +302,13 @@ def test_a_token_login_in_another_process_makes_a_username_client_raise_at_renew
             target=log_in_by_token, args=(session_dir, rotated_pair(9))
         )
         child.start()
-        child.join(WAIT_SECONDS)
-        assert child.exitcode == 0
+        try:
+            child.join(WAIT_SECONDS)
+            assert child.exitcode == 0
+        finally:
+            if child.is_alive():
+                child.kill()
+                child.join()
         data = session_file.read_bytes()
 
         # WHEN the client renews its session

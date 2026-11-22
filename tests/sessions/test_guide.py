@@ -17,7 +17,6 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, LoginKind, LoginState
 from greenrobin_stocks._sessions import login, renewal, state, verification
-from greenrobin_stocks._sessions.store import LOCK_RETRY_SECONDS
 from tests.sessions import support
 
 pytestmark = pytest.mark.unit
@@ -289,9 +288,6 @@ def seconds(value: float) -> str:
         f"within {seconds(verification.APPROVAL_SECONDS)}",
         f"up to {seconds(verification.COMPLETION_SECONDS)}",
         f"the {seconds(verification.CODE_SECONDS)}",
-        f"after {seconds(login.RELOGIN_WAITS[0])}",
-        f"after {login.RELOGIN_WAITS[1]:g} and {seconds(login.RELOGIN_WAITS[2])}",
-        f"every {seconds(LOCK_RETRY_SECONDS)}",
         f"but at least {seconds(renewal.KEEP_ALIVE_RETRY_SECONDS)}",
         f"or {seconds(renewal.KEEP_ALIVE_RETRY_SECONDS)} when it gives none",
     ],

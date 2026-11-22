@@ -54,8 +54,8 @@ With no logging configured, Python prints warnings to standard error, so you see
 terminal; [Logging](logging.md) says how to configure the library's records. The login checks
 for your approval every 15 seconds and stops checking as soon as you approve. It logs
 `App approval succeeded` once at INFO, then waits up to 120 seconds for Robinhood to complete
-the verification, and sends the login again at most three times in all: after 3 seconds, then,
-while Robinhood answers that it is still processing the verification, after 2 and 4 seconds.
+the verification, and sends the login again; while Robinhood answers that it is still
+processing the verification, it sends it again, up to three times in all.
 
 **SMS.** When no approval comes within 120 seconds, the login switches the verification to
 SMS. `force_sms` asks for the verification by SMS from the start:
@@ -129,13 +129,14 @@ goes on to a full login. When the request fails in another way, such as a timeou
 raises that exception and keeps the file, so a passing failure doesn't stop a job at a
 password prompt.
 
-**Another account's file.** The session file records the username of the full login that
-wrote it. A `login` given a username raises `SessionUsernameMismatchError` before it sends
-anything when the file records another username, ignoring case and leading or trailing spaces,
-or records none, such as a file `login_with_tokens` wrote: nothing says whose session that
-is. The client stays logged out and the file is left as it is. Give that account's client, or
-the client that calls `login_with_tokens`, a different `session_name` or `session_path`. A
-`login` given no username uses any file.
+**Another account's file.** The session file records the username of the full login that wrote
+it. A `login` given a username raises `SessionUsernameMismatchError` before it sends anything
+when the file records another username, ignoring case and leading or trailing spaces, or
+records none, such as a file `login_with_tokens` wrote: nothing says whose session that is. The
+client stays logged out and the file is left as it is. Give that account's client, or the
+client that calls `login_with_tokens`, a different `session_name` or `session_path`. A `login`
+given no username uses any file. When it goes on to a full login, the username you type at the
+prompt is checked the same way against a file that records one, before the login is sent.
 
 A client logged in with a username also checks the file when it renews its session. When
 another client sharing the file has saved there a pair for another username, or one that
@@ -216,8 +217,8 @@ chmod 600 <directory>/robinhood.session.json
 ```
 
 A file `<session file>.lock` sits beside the session file. It holds nothing; clients and
-processes that share one session file lock it to take turns, and a login waiting for its turn
-tries again every 0.1 seconds, with no time limit.
+processes that share one session file lock it to take turns, and a login waits for its turn
+with no time limit.
 
 On Windows, the file modes don't apply: the file relies on your user profile being private to
 you, as your home directory is by default.
@@ -289,10 +290,10 @@ only a full login can start a new session. An unattended job that gets `FullLogi
 should alert a person, who runs `login()` and approves it in the app.
 
 **When the refresh can't connect.** A refresh whose connection to Robinhood is never made (the
-connection is refused, the host name doesn't resolve, or connecting times out) sent nothing, so
-Robinhood can't have rotated the pair. The call raises `ConnectionFailedError`, or
-`RequestTimeoutError` when connecting timed out, and the session and its file stay as they
-were, so a later call can send the refresh.
+connection is refused, the host name doesn't resolve, or the refresh times out before its
+connection is made) sent nothing, so Robinhood can't have rotated the pair. The call raises
+`ConnectionFailedError`, or `RequestTimeoutError` when it timed out, and the session and its
+file stay as they were, so a later call can send the refresh.
 
 Within `login`, `FullLoginRequiredError` never reaches you: the login catches it and goes on to
 the full login. When Robinhood answers the refresh 429 or 503, or the refresh can't connect,

@@ -113,7 +113,7 @@ def test_a_logout_leaks_nothing(logged_out_client: GuardedClient, http: HttpMock
 
 
 def test_the_repr_of_every_value_holding_a_credential_shows_none() -> None:
-    record = support.saved_record()
+    record = support.saved_record(username=USERNAME)
     values = [
         record,
         Session(record, LoginKind.STORED_SESSION, None, dead=record, synced=record),
@@ -134,7 +134,8 @@ def test_the_repr_of_every_value_holding_a_credential_shows_none() -> None:
             force_sms=False,
         ),
     ]
-    planted = (*PLANTED, PLANTED_GR_TOKEN)
+    # The username too: it is half of the account's credentials.
+    planted = (*PLANTED, PLANTED_GR_TOKEN, USERNAME)
 
     for value in values:
         assert not [token for token in planted if token in repr(value)], repr(value)

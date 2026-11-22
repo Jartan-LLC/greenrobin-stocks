@@ -50,7 +50,8 @@ class FullLoginRequiredError(GreenrobinStocksError):
     that needs the session raises this again without sending anything. A refresh Robinhood
     answers 429 or 503 raises ``RetryLaterError`` instead, and one whose connection was never
     made (refused, or a host name that doesn't resolve) raises ``ConnectionFailedError``, or
-    ``RequestTimeoutError`` when connecting timed out; each leaves the session usable.
+    ``RequestTimeoutError`` when it timed out before its connection was made; each leaves the
+    session usable.
 
     The message is fixed text and holds no token. When Robinhood's answer or the lack of one
     is the reason, the request path's exception is the ``__cause__``.
@@ -64,7 +65,8 @@ class SessionUsernameMismatchError(GreenrobinStocksError):
     username raises this before it sends anything when the file records another username,
     ignoring case and leading or trailing spaces, or records none, such as one a token login
     wrote: the client stays logged out and the file is left as it is. ``login()`` given no
-    username uses any session file.
+    username uses any session file, but raises this when the username typed at its prompt, on
+    the way to a full login, differs from one the file records, before that login is posted.
 
     A client whose session records a username raises it too when, renewing its session, it
     finds in the file a pair another sharer saved for another username or for none, such as
