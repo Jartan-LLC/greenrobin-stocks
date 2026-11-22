@@ -145,10 +145,13 @@ def test_cancel_alls_docstring_says_how_a_failure_leaves_the_orders():
     text = doc("cancel_all_stock_orders")
 
     assert "in the order read" in text
-    assert "every open order read is tried" in text
+    assert "every open order it can name is tried" in text
+    assert "cancel it in the Robinhood app" in text
     assert "re-read" in text
-    for name in ("IncompleteResponseError", "CancelAllError"):
-        assert f"{name}:" in text, name
+    assert "CancelAllError:" in text
+    assert "``uncancelled``" in text
+    for name in ("IncompleteResponseError", "UnreadableFieldError"):
+        assert f"{name}:" not in text, name
 
 
 def test_cancels_docstring_states_its_results_and_refusals():

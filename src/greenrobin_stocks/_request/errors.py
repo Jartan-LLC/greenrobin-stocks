@@ -255,7 +255,8 @@ class CancelAllError(RequestFailedError):
     ``uncancelled``, and the others are still cancelled: cancel it in the Robinhood app.
     When a cancel failed, the first failed cancel is the ``__cause__``, and ``method``,
     ``url``, ``status`` and ``body`` are its own; when none did, they are the open-order
-    read's, with no status or body. A cancel that timed out or got an answer the call can't
+    read's, with no status, and with no body except from ``cancel_all_stock_orders``, whose
+    ``body`` holds the records of the open orders it didn't cancel. A cancel that timed out or got an answer the call can't
     read may still have gone through: read the open orders to see what is left. The message
     gives how many cancels failed and the kind of the first failure, and how many open orders
     weren't cancelled, never an order id. A pickled or copied ``CancelAllError`` keeps its
