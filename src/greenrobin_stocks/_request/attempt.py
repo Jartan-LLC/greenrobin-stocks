@@ -42,9 +42,7 @@ RETRYING = "Retrying %s %s after status %d: waiting %g s before send %d"
 # httpx2's own bound when its client follows redirects, so both paths give up alike.
 MAX_HOPS = 20
 
-# The status that triggers the session hook's 401 call and the one resend.
 UNAUTHORIZED = 401
-# The answers the retry policy decides: too many requests, and unavailable.
 RETRY_STATUSES = frozenset({429, 503})
 
 # First match wins: a timeout is also a transport error.

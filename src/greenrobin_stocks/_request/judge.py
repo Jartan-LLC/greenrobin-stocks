@@ -28,7 +28,7 @@ class _NotJSON(enum.Enum):
 def _decoded(content: bytes) -> JSONValue | _NotJSON:
     try:
         return cast("JSONValue", json.loads(content))
-    # JSONDecodeError and UnicodeDecodeError are ValueErrors; nesting too deep is a RecursionError.
+    # Nesting too deep to decode raises RecursionError, which isn't a ValueError.
     except (ValueError, RecursionError):
         return _NotJSON.NOT_JSON
 

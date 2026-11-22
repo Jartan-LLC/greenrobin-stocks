@@ -10,7 +10,7 @@ from greenrobin_stocks._request.settings import BACKOFF_TEXT, MAX_RETRIES, MAX_R
 class RequestFailedError(GreenrobinStocksError):
     """A request to Robinhood failed; catch it to handle every kind of request failure.
 
-    Each failure raises one of its four kinds: ``RequestRefusedError``,
+    Each failure raises one of its kinds: ``RequestRefusedError``,
     ``UnexpectedResponseError``, ``RequestTimeoutError`` or ``ConnectionFailedError``. The
     message names the kind, the method, the redacted URL, the status when Robinhood
     answered, and a short reason. It never holds the response body, a header value or a

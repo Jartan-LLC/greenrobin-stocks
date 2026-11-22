@@ -37,7 +37,7 @@ def test_the_six_exceptions_are_exported_from_the_package():
 
 
 def test_the_slots_exports_reach_the_package_together_retry_later_among_them():
-    # ruff's RUF022 keeps the slot's __all__ sorted, so RetryLaterError sits among the five.
+    # ruff's RUF022 keeps the slot's __all__ sorted, so RetryLaterError sits among the others.
     exported = greenrobin_stocks.__all__
     start = exported.index(_request.__all__[0])
 

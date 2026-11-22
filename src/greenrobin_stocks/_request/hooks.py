@@ -13,7 +13,7 @@ from greenrobin_stocks._core import ClientState, Routine
 
 
 class SessionHook(Protocol):
-    """The two calls the request path makes for a hooked request, each a routine."""
+    """The calls the request path makes for a hooked request, each a routine."""
 
     def before_request(self, state: ClientState) -> Routine[None]:
         """Run before each send of a request: the first, each retry and the resend.

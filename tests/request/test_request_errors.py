@@ -43,7 +43,7 @@ PHRASES = {
 }
 
 
-# The four kinds are siblings under the request-failure class, on the base
+# The kinds are siblings under the request-failure class, on the base
 
 
 def test_the_request_failure_class_derives_from_the_library_base():
