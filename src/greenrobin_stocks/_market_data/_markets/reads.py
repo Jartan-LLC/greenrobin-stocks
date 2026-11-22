@@ -105,8 +105,10 @@ def follow(
         IncompleteResponseError: The link is absent, doesn't parse, or isn't ``https`` on
             ``robinhood.com`` or a subdomain.
     """
-    url = None if link is None else _parsed(link)
-    if link is None or url is None or not is_robinhood_url(url):
+    if link is None:
+        raise IncompleteResponseError(field, subject=market)
+    url = _parsed(link)
+    if url is None or not is_robinhood_url(url):
         raise IncompleteResponseError(field, subject=market)
     answer = yield from request(state, "GET", link)
     return build(MarketHours, answer)
