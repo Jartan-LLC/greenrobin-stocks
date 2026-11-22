@@ -21,6 +21,7 @@ from tests.crypto_trading_api.support import (
     PLANTED_PRIVATE_KEY,
     assert_signed,
     build_keyed_client,
+    changelog_item_naming,
     held,
     signature_segments,
 )
@@ -125,3 +126,9 @@ def test_assert_signed_fails_on_another_key(http: HttpMock):
         assert_signed(request, api_key=OTHER_API_KEY, verify_key=other, now=1_700_000_000.0)
     with pytest.raises(AssertionError, match="x-signature doesn't verify"):
         assert_signed(request, api_key=FAKE_API_KEY, verify_key=other, now=1_700_000_000.0)
+
+
+def test_the_changelog_lookup_names_an_identifier_no_86_item_holds():
+    message = "no_such_method: 0 #86 CHANGELOG items name it, not 1"
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+        changelog_item_naming("no_such_method")

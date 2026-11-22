@@ -189,7 +189,10 @@ def changelog_item_naming(name: str) -> str:
         ]
         ours = [item for item in items if "(#86)" in item]
         if ours:
-            (item,) = [item for item in ours if f"`{name}`" in item]
-            return item
+            matches = [item for item in ours if f"`{name}`" in item]
+            if len(matches) != 1:
+                msg = f"{name}: {len(matches)} #86 CHANGELOG items name it, not 1"
+                raise ValueError(msg)
+            return matches[0]
     msg = "no CHANGELOG section has an item naming #86"
     raise ValueError(msg)
