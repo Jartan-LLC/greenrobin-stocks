@@ -79,10 +79,14 @@ def test_a_filter_passed_by_position_raises_before_sending(client: Client, http:
     assert http.calls == []
 
 
-def test_matching_takes_keywords_only():
+def test_matching_takes_keywords_only_with_account_number_defaulting_to_none():
     parameters = list(inspect.signature(Client.find_stock_orders).parameters.values())
 
-    assert [p.kind for p in parameters[1:]] == [inspect.Parameter.VAR_KEYWORD]
+    assert [(p.name, p.kind) for p in parameters[1:]] == [
+        ("account_number", inspect.Parameter.KEYWORD_ONLY),
+        ("filters", inspect.Parameter.VAR_KEYWORD),
+    ]
+    assert parameters[1].default is None
 
 
 def test_no_function_of_history_or_the_slot_root_silences_a_size_rule():

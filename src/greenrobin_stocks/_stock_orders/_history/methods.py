@@ -72,11 +72,16 @@ class SyncMethods(SyncCore):
         return self._run(read_stock_order(self._state, order_id))
 
     @requires_login
-    def find_stock_orders(self, **filters: object) -> list[StockOrder]:
-        """Read the stock orders of every account that match every keyword given.
+    def find_stock_orders(
+        self, *, account_number: str | None = None, **filters: object
+    ) -> list[StockOrder]:
+        """Read the stock orders that match every keyword given.
 
-        Each keyword is a ``StockOrder`` field name, matched when the order's field equals
-        the value (``cancel=None`` keeps the orders with no cancel URL), or ``symbol``,
+        With no ``account_number``, the orders of every account are read; with one, only
+        that account's, sent as ``get_all_stock_orders`` sends it.
+
+        Every other keyword is a ``StockOrder`` field name, matched when the order's field
+        equals the value (``cancel=None`` keeps the orders with no cancel URL), or ``symbol``,
         matched when the order is for that stock's instrument. A number field's value, such
         as ``quantity``, is compared as a number: ``1``, ``"1"`` and ``Decimal("1.0")`` all
         match ``"1.00000000"``, and a ``float`` raises ``TypeError``. Any other field's value
@@ -86,9 +91,10 @@ class SyncMethods(SyncCore):
         field nor ``symbol``, such as one only in ``.raw``, raises ``ValueError``. Each is
         checked before anything is sent.
         A ``symbol`` costs one instrument request, sent before the history's pages; with no
-        keyword, every order matches.
+        other keyword, every order read matches.
 
         Args:
+            account_number: Only this account's orders.
             **filters: The fields, or ``symbol``, with the value each must have.
 
         Returns:
@@ -96,19 +102,20 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            ValueError: A keyword is neither a ``StockOrder`` field nor ``symbol``, or the
-                symbol is empty; nothing is sent.
+            ValueError: Another keyword is neither a ``StockOrder`` field nor ``symbol``, the
+                symbol is empty, or ``account_number`` isn't ASCII letters and digits;
+                nothing is sent.
             TypeError: A number field's value is a ``float``, a ``bool`` or another type
                 that can't be read exactly, another field's value is neither ``None`` nor of
                 the field's type, a time field's ``datetime`` has no time zone, or ``symbol``
-                isn't a ``str``; nothing is sent.
+                or ``account_number`` isn't a ``str``; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The symbol's instrument has no id.
             RequestFailedError: A request failed; no partial list is returned. Its kind,
                 such as ``RequestRefusedError`` for an error status, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
-        return self._run(find_orders(self._state, filters))
+        return self._run(find_orders(self._state, filters, account_number))
 
 
 class AsyncMethods(AsyncCore):
@@ -170,11 +177,16 @@ class AsyncMethods(AsyncCore):
         return await self._run(read_stock_order(self._state, order_id))
 
     @requires_login
-    async def find_stock_orders(self, **filters: object) -> list[StockOrder]:
-        """Read the stock orders of every account that match every keyword given.
+    async def find_stock_orders(
+        self, *, account_number: str | None = None, **filters: object
+    ) -> list[StockOrder]:
+        """Read the stock orders that match every keyword given.
 
-        Each keyword is a ``StockOrder`` field name, matched when the order's field equals
-        the value (``cancel=None`` keeps the orders with no cancel URL), or ``symbol``,
+        With no ``account_number``, the orders of every account are read; with one, only
+        that account's, sent as ``get_all_stock_orders`` sends it.
+
+        Every other keyword is a ``StockOrder`` field name, matched when the order's field
+        equals the value (``cancel=None`` keeps the orders with no cancel URL), or ``symbol``,
         matched when the order is for that stock's instrument. A number field's value, such
         as ``quantity``, is compared as a number: ``1``, ``"1"`` and ``Decimal("1.0")`` all
         match ``"1.00000000"``, and a ``float`` raises ``TypeError``. Any other field's value
@@ -184,9 +196,10 @@ class AsyncMethods(AsyncCore):
         field nor ``symbol``, such as one only in ``.raw``, raises ``ValueError``. Each is
         checked before anything is sent.
         A ``symbol`` costs one instrument request, sent before the history's pages; with no
-        keyword, every order matches.
+        other keyword, every order read matches.
 
         Args:
+            account_number: Only this account's orders.
             **filters: The fields, or ``symbol``, with the value each must have.
 
         Returns:
@@ -194,16 +207,17 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            ValueError: A keyword is neither a ``StockOrder`` field nor ``symbol``, or the
-                symbol is empty; nothing is sent.
+            ValueError: Another keyword is neither a ``StockOrder`` field nor ``symbol``, the
+                symbol is empty, or ``account_number`` isn't ASCII letters and digits;
+                nothing is sent.
             TypeError: A number field's value is a ``float``, a ``bool`` or another type
                 that can't be read exactly, another field's value is neither ``None`` nor of
                 the field's type, a time field's ``datetime`` has no time zone, or ``symbol``
-                isn't a ``str``; nothing is sent.
+                or ``account_number`` isn't a ``str``; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The symbol's instrument has no id.
             RequestFailedError: A request failed; no partial list is returned. Its kind,
                 such as ``RequestRefusedError`` for an error status, says how.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
-        return await self._run(find_orders(self._state, filters))
+        return await self._run(find_orders(self._state, filters, account_number))
