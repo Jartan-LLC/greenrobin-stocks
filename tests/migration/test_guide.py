@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client
-from tests.migration.test_trial import RECORD, rule_map
+from tests.migration.record import RECORD, rule_map
 
 DOCS = Path(__file__).parents[2] / "docs"
 GUIDE = DOCS / "migrating.md"
