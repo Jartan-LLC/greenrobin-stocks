@@ -15,7 +15,6 @@ it, and sends it with :func:`send_order`.
 from greenrobin_stocks._accounts import resolve_account
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import instrument_for_symbol, quote_for_symbol
-from greenrobin_stocks._models.base import UnreadableFieldError
 from greenrobin_stocks._request import IncompleteResponseError, JSONValue
 from greenrobin_stocks._request.entries import exchange
 from greenrobin_stocks._stock_orders._history import ORDERS_URL, StockOrder, order_of_reply
@@ -84,10 +83,6 @@ def prepare_order(
             raise IncompleteResponseError("min_tick_size", subject=spec.symbol)
         check_ticks(caller_prices(spec), tick)
     quote = yield from quote_for_symbol(state, spec.symbol)
-    if account.url is None:
-        # Unreachable: resolve_account refuses an account without a URL.
-        msg = "Account.url: expected a string"
-        raise UnreadableFieldError(msg)
     reads = Reads(
         account_url=account.url,
         instrument_url=instrument.url,
