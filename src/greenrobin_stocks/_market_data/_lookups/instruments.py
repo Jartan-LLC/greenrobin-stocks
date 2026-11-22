@@ -87,6 +87,7 @@ def instrument_for_symbol(state: ClientState, symbol: str) -> Routine[StockInstr
         UnexpectedResponseError: The answer has no ``results`` list, more than one
             instrument, or a result that isn't an object; its ``body`` is the answer and its
             ``status`` ``None``.
+        RequestFailedError: Any other request failure.
     """
     sent = normalize_symbol(symbol)
     instrument = yield from _instrument_or_none(state, sent)
@@ -111,6 +112,7 @@ def instrument_id_for_symbol(state: ClientState, symbol: str) -> Routine[str]:
         UnknownSymbolError: Robinhood has no instrument for the symbol.
         IncompleteResponseError: The instrument has no ``id``.
         UnexpectedResponseError: As ``instrument_for_symbol`` raises it.
+        RequestFailedError: Any other request failure.
     """
     sent = normalize_symbol(symbol)
     instrument = yield from instrument_for_symbol(state, sent)

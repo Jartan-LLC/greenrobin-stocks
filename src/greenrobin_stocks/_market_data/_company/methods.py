@@ -38,7 +38,7 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming; nothing is sent.
-            IncompleteResponseError: A symbol's quote has no instrument.
+            IncompleteResponseError: A symbol's quote has no instrument or instrument id.
             UnexpectedResponseError: An answer doesn't match the symbols one to one.
             RequestFailedError: A request failed, for the whole call.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -221,7 +221,7 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming; nothing is sent.
-            IncompleteResponseError: A symbol's quote has no instrument.
+            IncompleteResponseError: A symbol's quote has no instrument or instrument id.
             UnexpectedResponseError: An answer doesn't match the symbols one to one.
             RequestFailedError: A request failed, for the whole call.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
