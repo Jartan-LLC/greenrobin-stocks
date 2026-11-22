@@ -378,3 +378,18 @@ def delete(path: Path) -> Routine[None]:
     """
     remove: Callable[[], None] = functools.partial(path.unlink, missing_ok=True)
     yield from blocking(remove)
+
+
+def failure_reason(error: OSError) -> str:
+    """Say why a file operation of the store failed, for a log record.
+
+    Only the operating system's text is used: an ``OSError`` raised with a message of its
+    raiser's could hold anything, a token included.
+
+    Args:
+        error: The failure.
+
+    Returns:
+        ``error.strerror``, or the exception's class name when it has none.
+    """
+    return error.strerror or type(error).__name__

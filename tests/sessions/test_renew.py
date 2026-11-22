@@ -6,6 +6,7 @@ driver, as a trigger would. Every token is synthetic (``support``, ``renewal_sup
 """
 
 import asyncio
+import errno
 import logging
 from dataclasses import replace
 from pathlib import Path
@@ -288,7 +289,7 @@ def test_a_failed_save_keeps_the_new_pair_the_old_file_and_logs_one_warning(
     http.post(TOKEN_URL, json=refresh_answer())
 
     def unwritable(path: Path, data: bytes) -> None:
-        raise OSError("synthetic: disk full")
+        raise OSError(errno.ENOSPC, "synthetic: disk full")
 
     monkeypatch.setattr("greenrobin_stocks._sessions.store.write_private", unwritable)
 
@@ -305,6 +306,7 @@ def test_a_failed_save_keeps_the_new_pair_the_old_file_and_logs_one_warning(
     assert len(warnings) == 1
     message = warnings[0].getMessage()
     assert str(session_file) in message
+    assert "synthetic: disk full" in message
     assert "full login" in message
     for value in renewal_support.PLANTED:
         assert value not in message

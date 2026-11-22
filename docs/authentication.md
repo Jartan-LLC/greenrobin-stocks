@@ -203,10 +203,10 @@ created, locked or deleted raises `OSError` before Robinhood issues or rotates a
 `login`, storing off included, which leaves the client logged out and the file as it was; from
 `refresh_token()`; and from any call whose session is due for renewal, which then isn't sent.
 Writing the session is different: a `login` or `login_with_tokens` whose session can't be
-written logs a WARNING naming the file, and the client stays logged in, since raising would
-throw away tokens Robinhood has already issued. Until its own renewal writes the file, that
-client takes up no pair the file holds, since that may be an older session or another
-login's.
+written logs a WARNING naming the file and the reason, and the client stays logged in, since
+raising would throw away tokens Robinhood has already issued. Until its own renewal writes the
+file, that client takes up no pair the file holds, since that may be an older session or
+another login's.
 
 ## Logging out
 
@@ -323,11 +323,11 @@ shares it with no one.
 
 **When a renewal can't save the file.** If the file can't be written after Robinhood has
 rotated the pair (a full disk, a file the process may not write), the renewing client goes on
-with the new pair and logs a WARNING naming the session file. The file still holds the old
-session, whose refresh token Robinhood no longer accepts, so the other clients sharing it will
-need a full login: their next renewal raises `FullLoginRequiredError`. The client that renewed
-never takes that old session back from the file, and saves the file again at its next
-renewal.
+with the new pair and logs a WARNING naming the session file and the reason. The file still
+holds the old session, whose refresh token Robinhood no longer accepts, so the other clients
+sharing it will need a full login: their next renewal raises `FullLoginRequiredError`. The
+client that renewed never takes that old session back from the file, and saves the file again
+at its next renewal.
 
 ## Refreshing from a scheduled job
 

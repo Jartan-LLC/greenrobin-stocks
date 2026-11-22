@@ -6,6 +6,7 @@ Windows, which has no POSIX modes; the session directory is a temporary one unle
 is about the default.
 """
 
+import errno
 import json
 import logging
 import os
@@ -264,7 +265,7 @@ def test_a_failed_save_warns_naming_the_file_and_the_client_stays_logged_in(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def failing_write(path: Path, data: bytes) -> None:
-        raise OSError("synthetic: disk full")
+        raise OSError(errno.ENOSPC, "synthetic: disk full")
 
     monkeypatch.setattr(store, "write_private", failing_write)
 
@@ -278,5 +279,6 @@ def test_a_failed_save_warns_naming_the_file_and_the_client_stays_logged_in(
     ]
     assert [r.levelno for r in failed] == [logging.WARNING]
     assert str(session_file) in failed[0].getMessage()
+    assert "synthetic: disk full" in failed[0].getMessage()
     assert not session_file.exists()
     assert logged_out_client.get_login_state().logged_in

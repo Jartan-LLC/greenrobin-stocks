@@ -73,7 +73,7 @@ from greenrobin_stocks._sessions.state import (
     replace_current,
     text,
 )
-from greenrobin_stocks._sessions.store import load, locked, save
+from greenrobin_stocks._sessions.store import failure_reason, load, locked, save
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +85,7 @@ KEEP_ALIVE_TRIGGER: Final = "keep_alive"
 ROTATED: Final = "The session was renewed (%s): Robinhood rotated the pair"
 ADOPTED: Final = "The session was renewed (%s) from the pair another sharer saved in %s"
 SAVE_FAILED: Final = (
-    "The renewed session could not be saved to %s; this client goes on with it, and other "
+    "The renewed session could not be saved to %s (%s); this client goes on with it, and other "
     "sharers of the file will need a full login"
 )
 
@@ -218,8 +218,8 @@ def _renew_held(state: ClientState, stale: SessionRecord, trigger: str) -> Routi
         return
     try:
         yield from save(settings.session_file, renewed)
-    except OSError:
-        logger.warning(SAVE_FAILED, settings.session_file)
+    except OSError as error:
+        logger.warning(SAVE_FAILED, settings.session_file, failure_reason(error))
         return
     replace_current(state, rotated, replace(rotated, synced=renewed))
 

@@ -57,7 +57,7 @@ from greenrobin_stocks._sessions.state import (
     make_current,
     text,
 )
-from greenrobin_stocks._sessions.store import delete, load, locked, save
+from greenrobin_stocks._sessions.store import delete, failure_reason, load, locked, save
 from greenrobin_stocks._sessions.verification import run_verification
 
 logger = logging.getLogger(__name__)
@@ -74,7 +74,7 @@ TOKEN_REFUSED: Final = 401
 BEARER: Final = "Bearer"
 
 NO_CAPTCHA: Final = "No CAPTCHA token given: Robinhood may refuse the login"
-SAVE_FAILED: Final = "The session could not be saved to %s; the client is logged in"
+SAVE_FAILED: Final = "The session could not be saved to %s (%s); the client is logged in"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -442,7 +442,8 @@ def _commit(state: ClientState, record: SessionRecord, kind: LoginKind) -> Routi
 
     With storing on, the record is saved unless it was read from the file
     (``LoginKind.STORED_SESSION``). A save that fails with ``OSError`` logs one WARNING naming
-    the file; the commit goes on, with no synced pair, so no renewal adopts the file's.
+    the file and the reason; the commit goes on, with no synced pair, so no renewal adopts the
+    file's.
 
     Args:
         state: The client's state.
@@ -453,9 +454,9 @@ def _commit(state: ClientState, record: SessionRecord, kind: LoginKind) -> Routi
     session_file = settings.session_file if settings.store_session else None
     synced = None if session_file is None else record
     if kind is not LoginKind.STORED_SESSION and session_file is not None:
-        saved = yield from _save(session_file, record)
-        if not saved:
-            logger.warning(SAVE_FAILED, session_file)
+        error = yield from _save(session_file, record)
+        if error is not None:
+            logger.warning(SAVE_FAILED, session_file, failure_reason(error))
             synced = None
     make_current(state, Session(record, kind, session_file, synced=synced))
     _log_in(state)
@@ -467,13 +468,13 @@ def _log_in(state: ClientState) -> None:
     install_session_hook(state, SessionHookImpl())
 
 
-def _save(path: Path, record: SessionRecord) -> Routine[bool]:
+def _save(path: Path, record: SessionRecord) -> Routine[OSError | None]:
     try:
         handle = yield from locked(path)
         try:
             yield from save(path, record)
         finally:
             handle.release()
-    except OSError:
-        return False
-    return True
+    except OSError as error:
+        return error
+    return None
