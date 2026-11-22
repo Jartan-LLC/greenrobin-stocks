@@ -3,8 +3,8 @@
 Each case runs on both clients through the harness. The signer here is a fake that records
 each ``SigningInput`` it gets and returns made-up ``x-`` headers, a new signature per call;
 no Ed25519. The redirect cases also run on a client with its own httpx2 client and one on a
-caller-built httpx2 client. The last cases cover the signed mode's ``non_json_ok`` opt-in,
-which takes a 2xx answer whose body isn't JSON as success.
+caller-built httpx2 client. The last cases cover the ``non_json_ok`` opt-in the signed
+cancel uses, which takes a 2xx answer whose body isn't JSON as success.
 """
 
 import json
@@ -449,7 +449,7 @@ def test_the_signed_headers_values_are_in_no_record_or_exception(
     assert any(r.name.startswith("greenrobin_stocks") for r in check.records)
 
 
-# (8) A signed call may opt in to take a 2xx answer that isn't JSON as success (#86)
+# (8) A call may opt in to take a 2xx answer that isn't JSON as success (#86)
 
 # The v1 cancel answer: 200, text/plain, a sentence.
 CANCEL = f"{ORDERS}synthetic-order-1/cancel/"
@@ -502,12 +502,11 @@ def test_without_the_flag_a_signed_200_text_answer_still_raises_unexpected(
     assert (raised.value.status, raised.value.body) == (200, SUBMITTED)
 
 
-def test_the_flag_without_a_signer_is_refused_before_anything_is_sent(
+def test_the_flag_without_a_signer_also_takes_a_200_text_answer_as_none(
     client: Client, http: HttpMock
 ):
     http.post(CANCEL, body=SUBMITTED)
 
-    with pytest.raises(ValueError, match=r"^non_json_ok is for the signed mode: give a signer"):
-        client._run(request(client._state, "POST", CANCEL, non_json_ok=True))
+    assert client._run(request(client._state, "POST", CANCEL, non_json_ok=True)) is None
 
-    assert http.calls == []
+    assert len(http.calls) == 1

@@ -46,8 +46,7 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
         hooked: Whether the session hook runs around this request.
         headers: This request's own headers, as ``request`` takes them.
         signer: Signs each send, as ``request`` takes it.
-        non_json_ok: Take a 2xx body that isn't JSON as ``None``, as ``request`` takes it;
-            ``request`` checks it goes with ``signer``.
+        non_json_ok: Take a 2xx body that isn't JSON as ``None``, as ``request`` takes it.
 
     Raises:
         ValueError: As ``request`` raises it; nothing is sent.
@@ -149,11 +148,11 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
             or ``User-Agent``, in any letter case.
         signer: Signs each send, for the signed mode; ``None``, the default, sends the
             request with the client's login.
-        non_json_ok: For the signed mode only: ``True`` takes a 2xx answer whose
-            body isn't JSON, an empty one included, as success and returns ``None``, as a
-            POST answered with no body does; a JSON body is still decoded, and a status
-            outside 200 to 299 still raises. ``False``, the default, raises
-            ``UnexpectedResponseError`` for such a body.
+        non_json_ok: ``True`` takes a 2xx answer whose body isn't JSON, an empty one
+            included, as success and returns ``None``, as a POST answered with no body
+            does; a JSON body is still decoded, and a status outside 200 to 299 still
+            raises. ``False``, the default, raises ``UnexpectedResponseError`` for such a
+            body.
 
     Returns:
         The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body,
@@ -168,13 +167,9 @@ def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
         httpx2.InvalidURL: ``url`` with ``params`` can't be built into a URL; nothing is sent.
-        ValueError: Both ``json`` and ``data`` are given, ``headers`` names
-            ``Authorization`` or ``User-Agent``, or ``non_json_ok`` is given without
-            ``signer``; nothing is sent.
+        ValueError: Both ``json`` and ``data`` are given, or ``headers`` names
+            ``Authorization`` or ``User-Agent``; nothing is sent.
     """
-    if non_json_ok and signer is None:
-        msg = "non_json_ok is for the signed mode: give a signer"
-        raise ValueError(msg)
     answer = yield from exchange(
         state,
         method,
