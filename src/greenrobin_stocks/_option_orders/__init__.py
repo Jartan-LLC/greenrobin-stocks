@@ -29,9 +29,6 @@ import. The sub-packages import it from ``greenrobin_stocks._option_orders._hist
 instead, since this module imports them.
 """
 
-# The package-private names are re-imported with a redundant alias, the form type checkers
-# and ruff's F401 read as an explicit re-export.
-
 from greenrobin_stocks._core import (
     AsyncCore,
     ClientState,
@@ -44,6 +41,9 @@ from greenrobin_stocks._option_orders import _history, _placement, _spreads
 # Each sub-package's exports, through these star imports (F403) and the merges below:
 # static forms a type checker reads.
 from greenrobin_stocks._option_orders._history import *  # noqa: F403
+
+# The package-private names are re-imported with a redundant alias, the form type checkers
+# and ruff's F401 read as an explicit re-export.
 from greenrobin_stocks._option_orders._history import (
     OPTION_ORDERS_URL as OPTION_ORDERS_URL,
 )
