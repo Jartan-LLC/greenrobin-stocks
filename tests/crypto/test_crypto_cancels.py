@@ -23,6 +23,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
+from greenrobin_stocks._request import install_session_hook
 from tests.conftest import NUMMUS, HttpMock
 from tests.crypto.support import (
     ORDER_ID_A,
@@ -42,6 +43,8 @@ from tests.crypto.support import (
     sent_requests,
     watch_logs,
 )
+from tests.harness import SYNTHETIC_AUTHORIZATION
+from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 
 pytestmark = pytest.mark.unit
 
@@ -132,6 +135,29 @@ def test_a_cancel_that_times_out_or_fails_is_sent_once(
 
     assert count(http, "POST", order_cancel_url(ORDER_ID_A)) == 1
     assert_not_logged_instead(caplog)
+
+
+# A 401 to the cancel gets one resend, the same body, once the session is renewed
+
+
+def test_a_cancel_answered_401_is_resent_once_with_the_same_body(client: Client, http: HttpMock):
+    hook = RecordingHook(http, unauthorized=renew)
+    install_session_hook(client._state, hook)
+    answer = history_order(ORDER_ID_A, state="canceled")
+    http.post(order_cancel_url(ORDER_ID_A), status=401, json={"detail": "synthetic"})
+    http.post(order_cancel_url(ORDER_ID_A), status=200, json=answer)
+
+    order = client.cancel_crypto_order(ORDER_ID_A)
+
+    cancels = [call.request for call in http.calls if call.request.method == "POST"]
+    assert [str(post.url) for post in cancels] == [order_cancel_url(ORDER_ID_A)] * 2
+    assert [post.content for post in cancels] == [b"", b""]
+    assert [record for record in hook.records if record[0] == "401"] == [
+        ("401", SYNTHETIC_AUTHORIZATION)
+    ]
+    assert cancels[1].headers["Authorization"] == RENEWED_AUTHORIZATION
+    assert order is not None
+    assert order.raw == answer
 
 
 # A reply that can't be read as an order is a request failure, after the one POST: the
