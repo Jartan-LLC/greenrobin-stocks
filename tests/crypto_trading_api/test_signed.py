@@ -174,6 +174,24 @@ def test_a_next_link_off_the_official_host_raises_before_it_is_sent(
     assert len(http.calls) == 1
 
 
+def test_a_next_link_back_to_a_page_already_read_raises_before_it_is_sent(
+    client: Client, http: HttpMock
+):
+    later = f"{HOLDINGS}?cursor=c2&limit=1"
+    back = {"results": [2], "next": f"{HOLDINGS}?limit=1"}
+    http.get(HOLDINGS, query={"limit": "1"}, json={"results": [1], "next": later})
+    # A read that follows the link back gets a 404 there instead of looping forever.
+    http.get(HOLDINGS, query={"limit": "1"}, status=404, json={})
+    http.get(later, json=back)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        pages(keyed(client), HOLDINGS_PATH, params={"limit": "1"})
+
+    assert str(raised.value).endswith(", status 200: next link repeats a page")
+    assert raised.value.body == back
+    assert len(http.calls) == 2
+
+
 # No session Authorization, no hook call, no refresh or login request
 
 

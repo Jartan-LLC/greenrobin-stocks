@@ -7,8 +7,7 @@ after the pair's read, each value against the pair's increment, exactly, never
 rounding. The POST carries the caller's client order id, or a fresh one, and goes out once;
 every failure after it carries that id (``order_errors``).
 
-The order list reads every page, with the filters given, or raises (a ``next`` link that
-repeats a page isn't caught, as ``signed_pages`` says); the open orders are the
+The order list reads every page, with the filters given, or raises; the open orders are the
 unfiltered list's orders in every state not in ``ENDED_STATES``. A cancel is one POST, whose
 v1 answer, as Robinhood's docs describe it, is a ``text/plain`` sentence, not JSON, so only the
 cancel takes a 2xx ``text/plain`` answer that isn't JSON as success. A 2xx answer of another

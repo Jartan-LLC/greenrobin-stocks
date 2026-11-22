@@ -176,9 +176,8 @@ def signed_pages(
 
     Each page's request is signed over its own path and query; a ``next`` link is followed
     only to the official host on its default port, with no userinfo, and any other is
-    refused before another request is sent. A ``next`` link that repeats a page isn't
-    caught, as ``paginate`` says, so the read keeps sending signed GETs. The keys are read
-    once, before anything is sent.
+    refused before another request is sent, as is one back to a page already read. The keys
+    are read once, before anything is sent.
 
     Args:
         state: The client's state.
@@ -193,7 +192,8 @@ def signed_pages(
         CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
         CryptoApiKeysRefusedError: Robinhood answered a page 401; nothing is resent.
         RequestRefusedError: Any other status outside 200 to 299, for any page.
-        UnexpectedResponseError: As ``paginate`` raises it, an off-host ``next`` included.
+        UnexpectedResponseError: As ``paginate`` raises it, an off-host ``next`` or one that
+            repeats a page included.
         RequestTimeoutError: As ``paginate`` raises it.
         ConnectionFailedError: As ``paginate`` raises it.
     """
