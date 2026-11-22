@@ -75,10 +75,15 @@ def test_cancels_placement_and_tax_lots_exist_with_the_shape_the_slot_composes(s
 
 
 @pytest.mark.parametrize("name", VOCABULARY)
-def test_each_vocabulary_name_is_one_object_on_both_import_paths_and_never_exported(name: str):
-    assert getattr(_stock_orders, name) is getattr(_history, name)
+def test_each_vocabulary_name_is_in_history_and_never_exported(name: str):
+    assert hasattr(_history, name)
     for namespace in (_stock_orders, *SUBPACKAGES, greenrobin_stocks):
         assert name not in namespace.__all__
+
+
+def test_the_slot_re_imports_only_list_stock_orders_from_history():
+    assert _stock_orders.list_stock_orders is _history.list_stock_orders
+    assert [name for name in VOCABULARY if hasattr(_stock_orders, name)] == ["list_stock_orders"]
 
 
 # Clashes between this slot's sub-packages, refused by name and owners

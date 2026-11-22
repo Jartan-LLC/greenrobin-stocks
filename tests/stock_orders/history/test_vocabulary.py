@@ -1,19 +1,20 @@
 """The stock-order vocabulary other sub-packages call, run on both drivers.
 
-Each routine is imported from ``greenrobin_stocks._stock_orders``, the path other slots use,
-and runs through the harness client's ``_run``, so on the ``AsyncClient`` run the awaiting
-driver runs it.
+``list_stock_orders`` is imported from ``greenrobin_stocks._stock_orders``, the path other
+slots use, and the rest from ``_history``, the path the sibling sub-packages use. Each routine
+runs through the harness client's ``_run``, so on the ``AsyncClient`` run the awaiting driver
+runs it.
 """
 
 import pytest
 
 from greenrobin_stocks import Client, RequestRefusedError, StockOrder, UnreadableFieldError
 from greenrobin_stocks._accounts._records import tax_lots
-from greenrobin_stocks._stock_orders import (
+from greenrobin_stocks._stock_orders import list_stock_orders
+from greenrobin_stocks._stock_orders._history import (
     ORDERS_URL,
     build_stock_order,
     check_order_id,
-    list_stock_orders,
     read_stock_order,
 )
 from tests.conftest import HttpMock

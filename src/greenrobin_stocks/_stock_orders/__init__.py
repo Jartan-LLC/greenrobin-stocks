@@ -24,12 +24,12 @@ or one defines beside the core base, and a class two of them export, fail naming
 
 Nothing is remembered: the construction hook is empty and the slot has no state.
 
-Other slots import the stock-order vocabulary from here, where it is re-imported from
-``_history``. The sub-packages import it from ``greenrobin_stocks._stock_orders._history``
-instead, since this module imports them.
+Other slots import ``list_stock_orders`` from here, where it is re-imported from
+``_history``. The sub-packages import the stock-order vocabulary from
+``greenrobin_stocks._stock_orders._history`` instead, since this module imports them.
 """
 
-# The package-private names are re-imported with a redundant alias, the form type checkers
+# The package-private name is re-imported with a redundant alias, the form type checkers
 # and ruff's F401 read as an explicit re-export.
 
 from greenrobin_stocks._core import (
@@ -46,19 +46,7 @@ from greenrobin_stocks._stock_orders import _cancels, _history, _placement, _tax
 from greenrobin_stocks._stock_orders._cancels import *  # noqa: F403
 from greenrobin_stocks._stock_orders._history import *  # noqa: F403
 from greenrobin_stocks._stock_orders._history import (
-    ORDERS_URL as ORDERS_URL,
-)
-from greenrobin_stocks._stock_orders._history import (
-    build_stock_order as build_stock_order,
-)
-from greenrobin_stocks._stock_orders._history import (
-    check_order_id as check_order_id,
-)
-from greenrobin_stocks._stock_orders._history import (
     list_stock_orders as list_stock_orders,
-)
-from greenrobin_stocks._stock_orders._history import (
-    read_stock_order as read_stock_order,
 )
 from greenrobin_stocks._stock_orders._placement import *  # noqa: F403
 from greenrobin_stocks._stock_orders._tax_lots import *  # noqa: F403
