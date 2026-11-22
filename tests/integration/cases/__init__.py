@@ -23,3 +23,26 @@ def given(value: _T | None) -> _T:
         then fails the case.
     """
     return cast("_T", value)
+
+
+def first(value: object, model: type[_T]) -> _T:
+    """Return a source's first item, or the source itself when it is a single item.
+
+    Args:
+        value: The source case's value: a list, or one item for a source that returns one.
+        model: The type the item must be.
+
+    Returns:
+        The first item of a non-empty list, or ``value`` itself.
+
+    Raises:
+        TypeError: The list is empty, or the item isn't a ``model``.
+    """
+    if isinstance(value, list):
+        items = cast("list[object]", value)
+        if not items:
+            raise TypeError(f"the source holds no {model.__name__}")
+        value = items[0]
+    if not isinstance(value, model):
+        raise TypeError(f"the source holds no {model.__name__}")
+    return value

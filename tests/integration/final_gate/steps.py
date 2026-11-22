@@ -1,6 +1,6 @@
 """The final-gate tool's step table: every step it runs, in the order it runs them.
 
-Each step's name is the one its step line uses and the run-sheet lists. The account reads
+Each step's name is the one its step line uses and the run sheet lists. The account reads
 come first; then the resting stock orders, the tax-lot sell, the read-only option checks,
 the equity option, the stock round trips, the crypto section (the no-crypto-account check,
 #90, or the crypto orders once a crypto account exists), the product orders and the $1
@@ -38,7 +38,7 @@ class Step:
     """One step of the run.
 
     Attributes:
-        name: The name its step line and the run-sheet use.
+        name: The name its step line and the run sheet use.
         section: The part of the run it belongs to.
         session: The market session its order needs.
     """
@@ -105,4 +105,4 @@ STEPS: Final[tuple[Step, ...]] = (
     XSP_STOP_LIMIT_BUY,
     XSP_DEBIT_SPREAD,
 )
-"""Every step, in run order; the run-sheet lists the same names in the same order."""
+"""Every step, in run order; the run sheet lists the same names in the same order."""

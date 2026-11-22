@@ -22,6 +22,7 @@ from greenrobin_stocks._sessions.state import LoginKind, SessionRecord, SessionS
 from tests.conftest import HttpMock
 from tests.harness import FakeClock
 from tests.integration.live_login import SETUP_MESSAGE, SessionStop, live_client, log_in
+from tests.integration.offline import planted_record
 from tests.integration.setup_session import SETUP_COMMAND
 
 pytestmark = pytest.mark.unit
@@ -42,16 +43,7 @@ def record(
     refresh_token: str | None = PLANTED_REFRESH_TOKEN,
     device_token: str | None = PLANTED_DEVICE_TOKEN,
 ) -> SessionRecord:
-    return SessionRecord(
-        token_type="Bearer",  # noqa: S106 -- a token type
-        access_token=access_token,
-        refresh_token=refresh_token,
-        device_token=device_token,
-        issued_at=1_699_000_000.0,
-        expires_in=86400,
-        scope="internal",
-        username=None,
-    )
+    return planted_record(access_token, refresh_token, device_token)
 
 
 def write_session(path: Path, data: SessionRecord | bytes) -> None:

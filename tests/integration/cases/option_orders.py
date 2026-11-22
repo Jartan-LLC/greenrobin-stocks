@@ -1,25 +1,12 @@
 """Read cases of the option-orders area, and its order methods the live suite never calls."""
 
-from typing import TypeVar, cast
-
 from greenrobin_stocks import OptionOrder
-from tests.integration.cases import given
+from tests.integration.cases import first, given
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
-
-_M = TypeVar("_M")
-
-
-def _first(value: object, model: type[_M]) -> _M:
-    """Return a source's first item, raising ``TypeError`` unless it is a ``model``."""
-    if isinstance(value, list) and value:
-        first: object = cast("list[object]", value)[0]
-        if isinstance(first, model):
-            return first
-    raise TypeError(f"the source is not a list of {model.__name__}")
 
 
 def _option_order_info(ctx: CaseContext) -> object:
-    return ctx.client.get_option_order_info(given(_first(ctx.source_value, OptionOrder).id))
+    return ctx.client.get_option_order_info(given(first(ctx.source_value, OptionOrder).id))
 
 
 CASES = (

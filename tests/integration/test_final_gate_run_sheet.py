@@ -1,6 +1,6 @@
-"""The final-gate run-sheet, offline: its steps against the tool's step table, and its content.
+"""The final-gate run sheet, offline: its steps against the tool's step table, and its content.
 
-The tool reads nothing from the run-sheet, so only its ``## Steps`` section is compared, up to
+The tool reads nothing from the run sheet, so only its ``## Steps`` section is compared, up to
 the next ``##`` heading: a section appended after it changes no step. The file is
 read inside each test, never at import.
 """
@@ -96,9 +96,7 @@ def test_the_steps_section_lists_the_tools_steps_by_name_in_its_order() -> None:
     assert step_names(read_run_sheet()) == [step.name for step in STEPS]
 
 
-def test_the_deposit_comes_right_after_the_product_step_and_right_before_the_xsp_orders_last() -> (
-    None
-):
+def test_the_deposit_sits_between_the_product_step_and_the_closing_xsp_orders() -> None:
     names = step_names(read_run_sheet())
 
     deposit = names.index(DEPOSIT.name)
@@ -108,7 +106,7 @@ def test_the_deposit_comes_right_after_the_product_step_and_right_before_the_xsp
 
 
 def test_a_section_appended_after_the_steps_changes_no_step() -> None:
-    # GIVEN the run-sheet with a later section whose top-level items aren't steps
+    # GIVEN the run sheet with a later section whose top-level items aren't steps
     text = read_run_sheet()
     appended = f"{text}\n## A later section\n\n- not a step — appended later\n"
 

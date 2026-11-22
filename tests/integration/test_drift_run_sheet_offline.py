@@ -1,4 +1,4 @@
-"""The run-sheet's drift-check section, offline: where it sits and what it tells the owner.
+"""The run sheet's drift-check section, offline: where it sits and what it tells the owner.
 
 Only the drift-check section is read, from its heading to the end of the file: the order steps
 before it are checked by their own test. The file is read inside each test, never

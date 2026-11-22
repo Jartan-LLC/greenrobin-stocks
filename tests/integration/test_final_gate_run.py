@@ -71,7 +71,7 @@ OWN_STEPS = tuple(step.name for step in STEPS if step.section in OWN_SECTIONS)
 OWN_ORDER_KEYS = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *FINAL_GATE_XSP_KEYS)
 """The orders of those steps, a round trip's buy and sell apart."""
 RESTED = "rested, cancel confirmed"
-NO_LOT = "skipped, no open lot (#73 stays proven offline)"
+NO_LOT = "skipped, no open lot (the chosen-lot sell of #73 stays proven offline)"
 
 
 def refusal(status: int = 400) -> FinalGateRefusal:

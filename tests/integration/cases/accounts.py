@@ -5,40 +5,29 @@ of one order take a filled sell order from ``find_stock_orders``, a case of the 
 module.
 """
 
-from typing import TypeVar, cast
+from typing import cast
 
 from greenrobin_stocks import Dividend, StockOrder, StockPosition
-from tests.integration.cases import given
+from tests.integration.cases import first, given
 from tests.integration.registry import CaseContext, NeverCall, ReadCase
-
-_M = TypeVar("_M")
-
-
-def _first(value: object, model: type[_M]) -> _M:
-    """Return a source's first item, raising ``TypeError`` unless it is a ``model``."""
-    if isinstance(value, list) and value:
-        first: object = cast("list[object]", value)[0]
-        if isinstance(first, model):
-            return first
-    raise TypeError(f"the source is not a list of {model.__name__}")
 
 
 def _tax_lots(ctx: CaseContext) -> object:
-    return ctx.client.get_tax_lots(given(_first(ctx.source_value, StockPosition).symbol))
+    return ctx.client.get_tax_lots(given(first(ctx.source_value, StockPosition).symbol))
 
 
 def _dividends_by_instrument(ctx: CaseContext) -> object:
-    dividend = _first(ctx.source_value, Dividend)
+    dividend = first(ctx.source_value, Dividend)
     dividends = cast("list[Dividend]", ctx.source_value)
     return ctx.client.get_dividends_by_instrument(given(dividend.instrument), dividends)
 
 
 def _closed_tax_lots(ctx: CaseContext) -> object:
-    return ctx.client.get_closed_tax_lots(given(_first(ctx.source_value, StockOrder).id))
+    return ctx.client.get_closed_tax_lots(given(first(ctx.source_value, StockOrder).id))
 
 
 def _selected_tax_lots(ctx: CaseContext) -> object:
-    return ctx.client.get_selected_tax_lots(given(_first(ctx.source_value, StockOrder).id))
+    return ctx.client.get_selected_tax_lots(given(first(ctx.source_value, StockOrder).id))
 
 
 CASES = (

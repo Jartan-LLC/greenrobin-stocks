@@ -121,6 +121,36 @@ def harness_client(http: HttpMock) -> Client:
     return build_client(Client, handler=http.handle)
 
 
+def planted_record(
+    access_token: str | None,
+    refresh_token: str | None,
+    device_token: str | None,
+    *,
+    issued_at: float = 1_699_000_000.0,
+) -> SessionRecord:
+    """Build a stored session's record from planted tokens: a day-long bearer session.
+
+    Args:
+        access_token: The planted access token.
+        refresh_token: The planted refresh token.
+        device_token: The planted device token.
+        issued_at: When the tokens were issued, in seconds since the epoch.
+
+    Returns:
+        The record, with scope ``internal`` and no username.
+    """
+    return SessionRecord(
+        token_type="Bearer",  # noqa: S106 -- a token type
+        access_token=access_token,
+        refresh_token=refresh_token,
+        device_token=device_token,
+        issued_at=issued_at,
+        expires_in=86400,
+        scope="internal",
+        username=None,
+    )
+
+
 def stored_session_client(http: HttpMock, record: SessionRecord) -> Client:
     """Store ``record`` at the default session file, then log a client in with ``log_in``.
 

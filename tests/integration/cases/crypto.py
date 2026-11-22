@@ -5,37 +5,25 @@ No case skips for a missing crypto account: the crypto reads return empty for on
 ``skipped: nothing to read`` through its source.
 """
 
-from typing import TypeVar, cast
-
 from greenrobin_stocks._crypto.models import CryptoOrder, CurrencyPair
-from tests.integration.cases import given
+from tests.integration.cases import first, given
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
 
 CRYPTO = "BTC"
 
-_M = TypeVar("_M")
-
-
-def _first(value: object, model: type[_M]) -> _M:
-    """Return a source's first item (or the source itself), checked to be a ``model``."""
-    item = cast("list[object]", value)[0] if isinstance(value, list) else value
-    if not isinstance(item, model):
-        raise TypeError(f"the source holds no {model.__name__}")
-    return item
-
 
 def _crypto_info_by_id(ctx: CaseContext) -> object:
-    pair = _first(ctx.source_value, CurrencyPair)
+    pair = first(ctx.source_value, CurrencyPair)
     return ctx.client.get_crypto_info_by_id(given(pair.id))
 
 
 def _crypto_quote_from_id(ctx: CaseContext) -> object:
-    pair = _first(ctx.source_value, CurrencyPair)
+    pair = first(ctx.source_value, CurrencyPair)
     return ctx.client.get_crypto_quote_from_id(given(pair.id))
 
 
 def _crypto_order_info(ctx: CaseContext) -> object:
-    order = _first(ctx.source_value, CryptoOrder)
+    order = first(ctx.source_value, CryptoOrder)
     return ctx.client.get_crypto_order_info(given(order.id))
 
 

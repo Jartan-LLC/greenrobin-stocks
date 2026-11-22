@@ -154,7 +154,7 @@ def test_a_sourced_case_refuses_a_source_of_another_shape(
     client = create_autospec(Client, instance=True)
 
     # WHEN it runs, THEN it raises TypeError before calling anything
-    with pytest.raises(TypeError, match="not a list of"):
+    with pytest.raises(TypeError, match="the source holds no"):
         case.call(CaseContext(client, source_value, tmp_path))
     assert client.method_calls == []
 

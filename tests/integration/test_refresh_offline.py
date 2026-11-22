@@ -22,7 +22,7 @@ from tests.conftest import HttpMock
 from tests.integration import test_live
 from tests.integration.live_login import SETUP_MESSAGE
 from tests.integration.live_run import STOP_RETURNCODE
-from tests.integration.offline import OfflineRun, run_offline
+from tests.integration.offline import OfflineRun, planted_record, run_offline
 from tests.integration.scenarios import refresh_refused, refresh_rotates, refresh_unchanged
 from tests.integration.test_live import pair_rotated
 
@@ -36,7 +36,7 @@ USER_READ = ("GET", USER)
 
 
 def record(access_token: str, refresh_token: str) -> SessionRecord:
-    return SessionRecord("Bearer", access_token, refresh_token, "dev", 1.0, 60, "internal", None)
+    return planted_record(access_token, refresh_token, "dev")
 
 
 PAIR_A = record("acc-a", "ref-a")

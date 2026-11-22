@@ -13,10 +13,9 @@ import pytest
 
 from greenrobin_stocks._accounts._records.urls import USER
 from greenrobin_stocks._sessions import wire
-from greenrobin_stocks._sessions.state import SessionRecord
 from tests.conftest import HttpMock
 from tests.integration.live_run import RUN_CONFIG
-from tests.integration.offline import OFFLINE_HTTP, stored_session_client
+from tests.integration.offline import OFFLINE_HTTP, planted_record, stored_session_client
 
 ACCESS_TOKEN_A: Final = "acc-Wr3Nb"  # noqa: S105 -- synthetic
 REFRESH_TOKEN_A: Final = "ref-Hq8Js"  # noqa: S105 -- synthetic
@@ -29,15 +28,8 @@ REUSED_BODY: Final = "body-Ka7Mw"
 SHARED_PLANTED: Final = (DEVICE_TOKEN, USERNAME, EMAIL, ACCESS_TOKEN_A, REFRESH_TOKEN_A)
 PLANTED: Final = (*SHARED_PLANTED, ACCESS_TOKEN_B, REFRESH_TOKEN_B, REUSED_BODY)
 
-RECORD: Final = SessionRecord(
-    token_type="Bearer",  # noqa: S106 -- a token type
-    access_token=ACCESS_TOKEN_A,
-    refresh_token=REFRESH_TOKEN_A,
-    device_token=DEVICE_TOKEN,
-    issued_at=1_700_000_000.0,
-    expires_in=86400,
-    scope="internal",
-    username=None,
+RECORD: Final = planted_record(
+    ACCESS_TOKEN_A, REFRESH_TOKEN_A, DEVICE_TOKEN, issued_at=1_700_000_000.0
 )
 
 

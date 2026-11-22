@@ -5,10 +5,10 @@ on an approval screen first, and is sent only when the owner types ``approve``; 
 answer declines it. ``make check``, ``make test`` and ``make test-integration`` never run
 the tool.
 
-From the checkout root, with the owner's stored session in place, type on one line::
+From the checkout root, with the owner's stored session in place, run::
 
-    python -m tests.integration.final_gate --stock SYMBOL --fractional-stock SYMBOL
-        --option-id ID --xsp-option-id ID --xsp-spread-option-id ID --crypto-pair PAIR
+    python -m tests.integration.final_gate --stock SYMBOL --fractional-stock SYMBOL \
+        --option-id ID --xsp-option-id ID --xsp-spread-option-id ID --crypto-pair PAIR \
         [--account NUMBER] [--product-contract PRODUCT=ID ...]
 
 and, for the crypto section alone::
@@ -21,7 +21,7 @@ order and is repeated per product. A missing instrument stops the run before any
 order, naming its role. When the stored session can't be renewed, the tool stops before any
 read and names the setup command to run.
 
-The run-sheet, ``tests/integration/final_gate_run_sheet.md``, lists the tool's steps in
+The run sheet, ``tests/integration/final_gate_run_sheet.md``, lists the tool's steps in
 order, each with its purpose, safeguard and expected answer, and says how to choose the
 instruments.
 """

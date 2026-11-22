@@ -16,7 +16,6 @@ import pytest
 from greenrobin_stocks import Client, GreenrobinStocksError
 from greenrobin_stocks._core import set_clock
 from greenrobin_stocks._sessions import store
-from greenrobin_stocks._sessions.state import SessionRecord
 from greenrobin_stocks._sessions.wire import CHECK_URL, TOKEN_URL
 from tests.conftest import (
     ACCOUNT_NUMBER,
@@ -41,6 +40,7 @@ from tests.integration.final_gate.gate import (
 from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN, Screen
 from tests.integration.final_gate_offline import FinalGateFactory, FinalGateSetup
 from tests.integration.live_login import log_in
+from tests.integration.offline import planted_record
 
 pytestmark = pytest.mark.unit
 
@@ -51,16 +51,7 @@ LIMIT_PRICE = "0.5"
 MOST_COST = Decimal("0.50")
 
 
-STORED = SessionRecord(
-    token_type="Bearer",  # noqa: S106 -- a token type
-    access_token="acc-Tq6Vn3",  # noqa: S106 -- synthetic
-    refresh_token="ref-Hb2Zx8",  # noqa: S106 -- synthetic
-    device_token="dev-Mw4Jc5",  # noqa: S106 -- synthetic
-    issued_at=1_699_000_000.0,
-    expires_in=86400,
-    scope="internal",
-    username=None,
-)
+STORED = planted_record("acc-Tq6Vn3", "ref-Hb2Zx8", "dev-Mw4Jc5")
 RENEWED = {
     "access_token": "acc-Yd9Ke1",
     "refresh_token": "ref-Ns7Gu4",

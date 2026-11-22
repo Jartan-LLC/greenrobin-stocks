@@ -6,10 +6,8 @@ and every read of one option takes its contract from the first option found. The
 has no method the suite never calls.
 """
 
-from typing import cast
-
 from greenrobin_stocks import OptionChain, OptionInstrument
-from tests.integration.cases import given
+from tests.integration.cases import first, given
 from tests.integration.registry import CaseContext, NeverCall, ReadCase
 
 UNDERLYING = "AAPL"
@@ -28,66 +26,55 @@ def _first_expiration(ctx: CaseContext) -> str:
     return ctx.source_value.expiration_dates[0].isoformat()
 
 
-def _option(ctx: CaseContext) -> OptionInstrument:
-    """Return the first item of the source's list; raise ``TypeError`` for another shape."""
-    value = ctx.source_value
-    if not isinstance(value, list):
-        raise TypeError("the source's value is not a list")
-    first = cast("list[object]", value)[0]
-    if not isinstance(first, OptionInstrument):
-        raise TypeError("the source's first item is not an OptionInstrument")
-    return first
-
-
 def _expiration(option: OptionInstrument) -> str:
     date = option.expiration_date
     return given(None if date is None else date.isoformat())
 
 
 def _instrument_data(ctx: CaseContext) -> object:
-    o = _option(ctx)
+    o = first(ctx.source_value, OptionInstrument)
     return ctx.client.get_option_instrument_data(
         given(o.chain_symbol), _expiration(o), given(o.strike_price), given(o.type)
     )
 
 
 def _market_data(ctx: CaseContext) -> object:
-    o = _option(ctx)
+    o = first(ctx.source_value, OptionInstrument)
     return ctx.client.get_option_market_data(
         given(o.chain_symbol), _expiration(o), given(o.strike_price), given(o.type)
     )
 
 
 def _historicals(ctx: CaseContext) -> object:
-    o = _option(ctx)
+    o = first(ctx.source_value, OptionInstrument)
     return ctx.client.get_option_historicals(
         given(o.chain_symbol), _expiration(o), given(o.strike_price), given(o.type)
     )
 
 
 def _by_expiration(ctx: CaseContext) -> object:
-    o = _option(ctx)
+    o = first(ctx.source_value, OptionInstrument)
     return ctx.client.find_options_by_expiration(
         given(o.chain_symbol), _expiration(o), option_type=o.type
     )
 
 
 def _by_strike(ctx: CaseContext) -> object:
-    o = _option(ctx)
+    o = first(ctx.source_value, OptionInstrument)
     return ctx.client.find_options_by_strike(
         given(o.chain_symbol), given(o.strike_price), option_type=o.type
     )
 
 
 def _by_expiration_and_strike(ctx: CaseContext) -> object:
-    o = _option(ctx)
+    o = first(ctx.source_value, OptionInstrument)
     return ctx.client.find_options_by_expiration_and_strike(
         given(o.chain_symbol), _expiration(o), given(o.strike_price), option_type=o.type
     )
 
 
 def _by_profitability(ctx: CaseContext) -> object:
-    o = _option(ctx)
+    o = first(ctx.source_value, OptionInstrument)
     return ctx.client.find_options_by_specific_profitability(
         given(o.chain_symbol),
         expiration_date=_expiration(o),
@@ -107,12 +94,16 @@ CASES: tuple[ReadCase, ...] = (
     ),
     ReadCase(
         "get_option_instrument_data_by_id",
-        lambda ctx: ctx.client.get_option_instrument_data_by_id(given(_option(ctx).id)),
+        lambda ctx: ctx.client.get_option_instrument_data_by_id(
+            given(first(ctx.source_value, OptionInstrument).id)
+        ),
         source=_OPTIONS,
     ),
     ReadCase(
         "get_option_market_data_by_id",
-        lambda ctx: ctx.client.get_option_market_data_by_id(given(_option(ctx).id)),
+        lambda ctx: ctx.client.get_option_market_data_by_id(
+            given(first(ctx.source_value, OptionInstrument).id)
+        ),
         source=_OPTIONS,
     ),
     ReadCase("get_option_instrument_data", _instrument_data, source=_OPTIONS),

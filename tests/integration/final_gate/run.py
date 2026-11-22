@@ -84,7 +84,6 @@ from tests.integration.final_gate.safeguards import (
     step_price,
     stock_price,
     stock_round_trips_allowed,
-    trail_far_enough,
 )
 from tests.integration.final_gate.steps import (
     ACCOUNT_READS,
@@ -124,7 +123,7 @@ MARKET: Final = "XNYS"
 OUTSIDE_SESSION: Final = "outside its session"
 CASH_SHORT: Final = "settled cash short"
 NO_POSITION: Final = "no held position fits"
-NO_LOT: Final = "no open lot (#73 stays proven offline)"
+NO_LOT: Final = "no open lot (the chosen-lot sell of #73 stays proven offline)"
 XSP_HELD_BACK: Final = "round trip unfinished or order open"
 XSP_SYMBOL: Final = "XSP"
 NO_PRODUCT_STEP: Final = "no product step"
@@ -726,16 +725,13 @@ class _Run:
 
     def _trailing_stop_sell(self, step: Step) -> str:
         symbol = self._held_symbol()
+        # Read for its skip alone: a stock without a quote isn't ordered, as at every stock step.
         self._stock_quote(symbol)
-        trail = TRAIL_PERCENT
-        refusal = trail_far_enough(trail)
-        if refusal is not None:
-            raise _Skip(refusal)
         return self._rest(
             step,
             None,
             lambda: self._client.order_sell_trailing_stop(
-                symbol, 1, trail, trail_type="percentage", account_number=self._number
+                symbol, 1, TRAIL_PERCENT, trail_type="percentage", account_number=self._number
             ),
             self._stock_orders,
         )

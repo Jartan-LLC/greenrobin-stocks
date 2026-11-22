@@ -3,9 +3,10 @@
 A ``FullLoginRequiredError`` must stop the run, which then prints the setup command and the
 orders still open. A broad handler that caught it would turn a lost session into a skip, an
 empty read or a stop with the wrong cause, so in every module of the tool each handler of
-``Exception``, ``BaseException`` or everything comes after one of the login error in its
-``try`` whose body is a bare ``raise`` (any other body would swallow it there instead), or
-itself ends in a bare ``raise`` with no other way out, as the run's last handler does. A
+``Exception``, ``BaseException`` or everything comes after an ``except FullLoginRequiredError:``
+in the same ``try`` whose body is a bare ``raise`` (any other body would swallow it there
+instead), or itself ends in a bare ``raise`` with no other way out, as the run's last handler
+does. A
 module added to the tool later is held to the same rule.
 """
 

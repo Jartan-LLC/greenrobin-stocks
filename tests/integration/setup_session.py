@@ -10,7 +10,8 @@ root only, and is the only live-suite file that reads ``.env`` or a password. Th
 runs in full, on a client storing in a new directory beside the default session file, so it
 never reuses the stored session; on success its file replaces the default one in one rename,
 and on any failure the default file is left as it was. It prints ``session stored``, or the
-failure in report terms, or the names of the variables ``.env`` lacks, and nothing else.
+failure in report terms, or the names of the variables ``.env`` lacks, and nothing else of its
+own; the library's verification-code prompt and its warnings may also show.
 Importing this module does nothing.
 """
 

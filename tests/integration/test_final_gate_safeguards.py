@@ -46,7 +46,6 @@ from tests.integration.final_gate.safeguards import (
     step_price,
     stock_price,
     stock_round_trips_allowed,
-    trail_far_enough,
 )
 
 pytestmark = pytest.mark.unit
@@ -99,14 +98,6 @@ def test_far_enough_at_each_sides_boundary(
     side: PriceSide, price: str, quote: Quote, expected: str | None
 ) -> None:
     assert far_enough(side, D(price), quote) == expected
-
-
-@pytest.mark.parametrize(
-    ("percent", "expected"),
-    [("50", None), ("50.00", None), ("75", None), ("49.99", TOO_NEAR), ("0", TOO_NEAR)],
-)
-def test_trail_far_enough_passes_from_fifty(percent: str, expected: str | None) -> None:
-    assert trail_far_enough(D(percent)) == expected
 
 
 @pytest.mark.parametrize(

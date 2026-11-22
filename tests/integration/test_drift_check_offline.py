@@ -4,7 +4,8 @@ Each run is a separate ``python -m pytest -m integration`` from the checkout roo
 ``run_offline``, loading the drift plugin as ``make drift-check`` does and selecting its
 ``SELECTION``. Its whole output must hold none of its scenario's planted values. The
 ``Makefile`` checks read the target's rule and recipe as text: no test runs the target, which
-logs in to the owner's account.
+logs in to the owner's account. The sdist ships no ``Makefile`` and no ``.github/``, so the
+checks that read them are skipped there.
 """
 
 import re
@@ -26,7 +27,10 @@ pytestmark = pytest.mark.unit
 TARGET = "drift-check"
 RUN_SHEET = "tests/integration/final_gate_run_sheet.md"
 HELP_PATTERN = re.compile(r"^[a-zA-Z_-]+:.*?## ")
+MAKEFILE = CHECKOUT_ROOT / "Makefile"
 WORKFLOWS = CHECKOUT_ROOT / ".github" / "workflows"
+NEEDS_MAKEFILE = pytest.mark.skipif(not MAKEFILE.is_file(), reason="the sdist ships no Makefile")
+NEEDS_WORKFLOWS = pytest.mark.skipif(not WORKFLOWS.is_dir(), reason="the sdist ships no .github/")
 
 PASSING_LINES = [
     f"{drift.ROW_METHOD}: 1 items; not declared 2: leaf.badge, promo; not received 1: leaves",
@@ -68,7 +72,7 @@ def assert_offline(run: OfflineRun, planted: tuple[str, ...]) -> None:
     assert "OfflineGuardError" not in run.output
 
 
-def test_d1_every_read_passing_or_skipped_prints_its_drift_line_and_exits_0(
+def test_every_read_passing_or_skipped_prints_its_drift_line_and_exits_0(
     tmp_path: Path,
 ) -> None:
     run = drift_run(drift.__name__, *drift.PASS_RUN, tmp_path=tmp_path)
@@ -85,7 +89,7 @@ def test_d1_every_read_passing_or_skipped_prints_its_drift_line_and_exits_0(
     assert not (tmp_path / "home" / ".tokens").exists()
 
 
-def test_d2_a_failing_read_prints_method_type_and_status_and_the_others_still_print(
+def test_a_failing_read_prints_method_type_and_status_and_the_others_still_print(
     tmp_path: Path,
 ) -> None:
     run = drift_run(drift.__name__, *drift.FAIL_RUN, tmp_path=tmp_path)
@@ -98,7 +102,7 @@ def test_d2_a_failing_read_prints_method_type_and_status_and_the_others_still_pr
     assert requests_without_query(run) == [("GET", MARKETS)]
 
 
-def test_d3_a_full_login_required_mid_run_stops_with_the_setup_message(tmp_path: Path) -> None:
+def test_a_full_login_required_mid_run_stops_with_the_setup_message(tmp_path: Path) -> None:
     run = drift_run(drift.__name__, *drift.STOP_RUN, tmp_path=tmp_path)
 
     assert run.exit_code == STOP_RETURNCODE, run.output
@@ -110,7 +114,7 @@ def test_d3_a_full_login_required_mid_run_stops_with_the_setup_message(tmp_path:
     assert run.requests == []
 
 
-def test_d4_a_session_that_cant_be_renewed_stops_before_any_read(tmp_path: Path) -> None:
+def test_a_session_that_cant_be_renewed_stops_before_any_read(tmp_path: Path) -> None:
     run = drift_run(support_session_stop.__name__, tmp_path=tmp_path)
 
     assert run.exit_code == STOP_RETURNCODE, run.output
@@ -119,7 +123,7 @@ def test_d4_a_session_that_cant_be_renewed_stops_before_any_read(tmp_path: Path)
     assert_offline(run, support_session_stop.PLANTED)
 
 
-def test_d5_another_login_failure_stops_with_the_login_line(tmp_path: Path) -> None:
+def test_another_login_failure_stops_with_the_login_line(tmp_path: Path) -> None:
     run = drift_run(support_login_failure.__name__, tmp_path=tmp_path)
 
     assert run.exit_code == STOP_RETURNCODE, run.output
@@ -130,7 +134,7 @@ def test_d5_another_login_failure_stops_with_the_login_line(tmp_path: Path) -> N
 
 
 def makefile_lines() -> list[str]:
-    return (CHECKOUT_ROOT / "Makefile").read_text(encoding="utf-8").splitlines()
+    return MAKEFILE.read_text(encoding="utf-8").splitlines()
 
 
 def rule_index(name: str) -> int:
@@ -150,6 +154,7 @@ def recipe(name: str) -> list[str]:
     return body
 
 
+@NEEDS_MAKEFILE
 def test_the_targets_rule_is_listed_by_help_and_its_text_points_to_the_run_sheet() -> None:
     rule = makefile_lines()[rule_index(TARGET)]
 
@@ -158,6 +163,7 @@ def test_the_targets_rule_is_listed_by_help_and_its_text_points_to_the_run_sheet
     assert (CHECKOUT_ROOT / RUN_SHEET).is_file()
 
 
+@NEEDS_MAKEFILE
 def test_the_recipe_runs_the_read_selection_alone_with_the_plugin_and_writes_nothing() -> None:
     assert len(recipe(TARGET)) == 1
     command = recipe(TARGET)[0]
@@ -176,6 +182,7 @@ def test_the_recipe_runs_the_read_selection_alone_with_the_plugin_and_writes_not
     assert "COVERAGE" not in command
 
 
+@NEEDS_MAKEFILE
 def test_only_the_phony_line_and_the_targets_own_lines_name_it() -> None:
     all_lines = makefile_lines()
     phony = [line for line in all_lines if line.startswith(".PHONY:")]
@@ -188,6 +195,7 @@ def test_only_the_phony_line_and_the_targets_own_lines_name_it() -> None:
     assert set(naming) == own
 
 
+@NEEDS_MAKEFILE
 def test_check_runs_neither_the_drift_check_nor_the_live_tests() -> None:
     body = recipe("check")
 
@@ -195,6 +203,7 @@ def test_check_runs_neither_the_drift_check_nor_the_live_tests() -> None:
     assert [line for line in body if TARGET in line or "test-integration" in line] == []
 
 
+@NEEDS_WORKFLOWS
 def test_no_workflow_names_the_target_or_the_plugin() -> None:
     files = [path for path in WORKFLOWS.rglob("*") if path.is_file()]
 

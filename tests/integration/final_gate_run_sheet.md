@@ -1,6 +1,8 @@
-# Final-gate run-sheet
+# Final-gate run sheet
 
-The final gate's live orders and its one deposit, in the order the final-gate tool runs them.
+The final gate's live orders, its read-only option checks and its one deposit, in the order the
+final-gate tool runs them. `## Drift check`, at the end, covers a separate command,
+`make drift-check`.
 The tool places real orders on the owner's Robinhood account and moves real money. It runs
 only with the owner present. Each order and the deposit show their exact request on an
 approval screen first. They are sent only when the owner types `approve`, and any other answer
@@ -15,8 +17,8 @@ ones its step lines print, and an offline test checks them against the tool's st
   terminal: it stops at the first order when its input isn't a terminal.
 
   ```text
-  python -m tests.integration.final_gate --stock SYMBOL --fractional-stock SYMBOL
-      --option-id ID --xsp-option-id ID --xsp-spread-option-id ID --crypto-pair PAIR
+  python -m tests.integration.final_gate --stock SYMBOL --fractional-stock SYMBOL \
+      --option-id ID --xsp-option-id ID --xsp-spread-option-id ID --crypto-pair PAIR \
       [--account NUMBER] [--product-contract PRODUCT=ID ...]
   ```
 
@@ -150,7 +152,8 @@ approval screen. A step line reads `<step>: <outcome>`.
     cancelled at once.
   - Session: none.
   - Expected answer: `trailing-stop sell: rested, cancel confirmed`, or
-    `trailing-stop sell: skipped, no held position fits`.
+    `trailing-stop sell: skipped, no held position fits`, or `skipped, no quote` when the held
+    stock has no quote.
 - extended-hours limit buy — one share of `--stock`, a buy limit far below the market, for
   extended hours.
   - Purpose: #46's fix. Under 3.4.16 the extended-hours limit buy was rejected ("Extended hours
@@ -160,12 +163,13 @@ approval screen. A step line reads `<step>: <outcome>`.
   - Expected answer: `extended-hours limit buy: rested, cancel confirmed`; outside the
     extended session, `extended-hours limit buy: skipped, outside its session`.
 - tax-lot limit sell — one open lot of a held position, through `order_sell_tax_lot`.
-  - Purpose: #73's live proof. It is not a round trip and adds no day trade.
+  - Purpose: the live proof of #73, selling the open lots chosen. It is not a round trip and
+    adds no day trade.
   - Safeguard: the limit is at least one and a half times the ask; the lot's quantity is no more
     than the shares available for sells, so the gate buys nothing for it; cancelled at once.
   - Session: none.
   - Expected answer: `tax-lot limit sell: rested, cancel confirmed`, or
-    `tax-lot limit sell: skipped, no open lot (#73 stays proven offline)`.
+    `tax-lot limit sell: skipped, no open lot (the chosen-lot sell of #73 stays proven offline)`.
 - option market data batches — every XSP option of the `--xsp-option-id` contract's
   expiration and type, with its market data, through `find_options_by_expiration`.
   - Purpose: the library reads option market data in batches of at most 17 options; more than
@@ -173,8 +177,9 @@ approval screen. A step line reads `<step>: <outcome>`.
   - Safeguard: read-only, GETs only. The line holds counts only.
   - Session: none.
   - Expected answer: `option market data batches: <n> options in <b> market-data requests`,
-    with `n` above 17. With 17 or fewer, the line ends `, batch size not crossed` and the
-    batching stays proven offline. A read that fails prints
+    with `n` above 17; `b` is computed from `n` (n / 17, rounded up), not counted, so the line
+    shows only that the batched read answered. With 17 or fewer, the line ends
+    `, batch size not crossed` and the batching stays proven offline. A read that fails prints
     `failed, <exception type>, status <n>` and the run goes on.
 - option finder by strike and type — the XSP options of the contract's strike and type,
   through `find_options_by_strike`.
@@ -292,8 +297,8 @@ approval screen. A step line reads `<step>: <outcome>`.
     `skipped, no single linked bank account` or `skipped, linked bank accounts not read`.
 - XSP buy limit — one contract of `--xsp-option-id`, a buy limit by option id through
   `order_buy_option_limit_by_id`, far below the market, the first XSP order.
-  - Purpose: #83's live proof of an index option order. It is not a round trip and adds no
-    day trade.
+  - Purpose: the live proof of #83, orders on index options such as XSP, here by option id.
+    It is not a round trip and adds no day trade.
   - Safeguard: the limit is at most half the bid; the screen shows the most it can cost,
     multiplier included, a few dollars at most; settled cash covers it; cancelled at once. It is
     placed only when no order of the run is still open and every round trip is sold back.
@@ -307,7 +312,7 @@ approval screen. A step line reads `<step>: <outcome>`.
     `XSP buy limit: skipped, round trip unfinished or order open`.
 - XSP buy limit by contract — one contract of the `--xsp-option-id` contract, named by its
   symbol, expiration, strike and type through `order_buy_option_limit`, far below the market.
-  - Purpose: the by-contract path of #83's index option order: the lookup through the index's
+  - Purpose: the by-contract path of #83's index option orders: the lookup through the index's
     `indexes/` record and chains.
   - Safeguard: as the XSP buy limit's: the limit is at most half the bid, on the contract's
     tick; settled cash covers the limit times the multiplier; cancelled at once; placed only

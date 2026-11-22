@@ -8,9 +8,8 @@ from typing import Final
 
 from greenrobin_stocks import Client
 from greenrobin_stocks._sessions import wire
-from greenrobin_stocks._sessions.state import SessionRecord
 from tests.conftest import HttpMock
-from tests.integration.offline import stored_session_client
+from tests.integration.offline import planted_record, stored_session_client
 from tests.integration.registry import CaseContext, ReadCase, Registry
 
 PLANTED_ACCESS_TOKEN: Final = "acc-Hn6Yd"  # noqa: S105 -- synthetic
@@ -46,14 +45,10 @@ def client_source(http: HttpMock) -> Client:
     """Log in through the live login from a stored file holding planted tokens."""
     return stored_session_client(
         http,
-        SessionRecord(
-            token_type="Bearer",  # noqa: S106 -- a token type
-            access_token=PLANTED_ACCESS_TOKEN,
-            refresh_token=PLANTED_REFRESH_TOKEN,
-            device_token=PLANTED_DEVICE_TOKEN,
+        planted_record(
+            PLANTED_ACCESS_TOKEN,
+            PLANTED_REFRESH_TOKEN,
+            PLANTED_DEVICE_TOKEN,
             issued_at=1_699_999_000.0,
-            expires_in=86400,
-            scope="internal",
-            username=None,
         ),
     )

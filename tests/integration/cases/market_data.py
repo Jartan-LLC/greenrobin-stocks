@@ -7,11 +7,10 @@ never calls.
 """
 
 import datetime
-from typing import cast
 
 from greenrobin_stocks import StockInstrument
-from tests.integration.cases import given
-from tests.integration.registry import CaseContext, NeverCall, ReadCase
+from tests.integration.cases import first, given
+from tests.integration.registry import NeverCall, ReadCase
 
 STOCK = "AAPL"
 MARKET = "XNYS"
@@ -24,17 +23,6 @@ _INSTRUMENTS = "get_instruments_by_symbols"
 def _today() -> str:
     # The local date, as date.today() gives it, from a timezone-aware clock reading.
     return datetime.datetime.now(datetime.UTC).astimezone().date().isoformat()
-
-
-def _instrument(ctx: CaseContext) -> StockInstrument:
-    """Return the first item of the source's list; raise ``TypeError`` for another shape."""
-    value = ctx.source_value
-    if not isinstance(value, list):
-        raise TypeError("the source's value is not a list")
-    first = cast("list[object]", value)[0]
-    if not isinstance(first, StockInstrument):
-        raise TypeError("the source's first item is not a StockInstrument")
-    return first
 
 
 CASES: tuple[ReadCase, ...] = (
@@ -53,27 +41,35 @@ CASES: tuple[ReadCase, ...] = (
     ReadCase(_INSTRUMENTS, lambda ctx: ctx.client.get_instruments_by_symbols(STOCK)),
     ReadCase(
         "get_instrument_by_url",
-        lambda ctx: ctx.client.get_instrument_by_url(given(_instrument(ctx).url)),
+        lambda ctx: ctx.client.get_instrument_by_url(
+            given(first(ctx.source_value, StockInstrument).url)
+        ),
         source=_INSTRUMENTS,
     ),
     ReadCase(
         "get_name_by_url",
-        lambda ctx: ctx.client.get_name_by_url(given(_instrument(ctx).url)),
+        lambda ctx: ctx.client.get_name_by_url(given(first(ctx.source_value, StockInstrument).url)),
         source=_INSTRUMENTS,
     ),
     ReadCase(
         "get_symbol_by_url",
-        lambda ctx: ctx.client.get_symbol_by_url(given(_instrument(ctx).url)),
+        lambda ctx: ctx.client.get_symbol_by_url(
+            given(first(ctx.source_value, StockInstrument).url)
+        ),
         source=_INSTRUMENTS,
     ),
     ReadCase(
         "get_stock_quote_by_id",
-        lambda ctx: ctx.client.get_stock_quote_by_id(given(_instrument(ctx).id)),
+        lambda ctx: ctx.client.get_stock_quote_by_id(
+            given(first(ctx.source_value, StockInstrument).id)
+        ),
         source=_INSTRUMENTS,
     ),
     ReadCase(
         "get_pricebook_by_id",
-        lambda ctx: ctx.client.get_pricebook_by_id(given(_instrument(ctx).id)),
+        lambda ctx: ctx.client.get_pricebook_by_id(
+            given(first(ctx.source_value, StockInstrument).id)
+        ),
         source=_INSTRUMENTS,
     ),
     ReadCase("get_quotes", lambda ctx: ctx.client.get_quotes(STOCK)),

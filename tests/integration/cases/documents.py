@@ -6,22 +6,12 @@ files saved there, so its report is their count.
 
 from collections import Counter
 from pathlib import Path
-from typing import TypeVar, cast
+from typing import cast
 
 from greenrobin_stocks._documents._account_documents.models import Document
 from greenrobin_stocks._documents._watchlists.models import Watchlist
-from tests.integration.cases import given
+from tests.integration.cases import first, given
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
-
-_M = TypeVar("_M")
-
-
-def _first(value: object, model: type[_M]) -> _M:
-    """Return a source's first item (or the source itself), checked to be a ``model``."""
-    item = cast("list[object]", value)[0] if isinstance(value, list) else value
-    if not isinstance(item, model):
-        raise TypeError(f"the source holds no {model.__name__}")
-    return item
 
 
 def _saved(ctx: CaseContext) -> list[Path]:
@@ -29,7 +19,7 @@ def _saved(ctx: CaseContext) -> list[Path]:
 
 
 def _download_document(ctx: CaseContext) -> object:
-    document = _first(ctx.source_value, Document)
+    document = first(ctx.source_value, Document)
     ctx.client.download_document(given(document.download_url), dirpath=ctx.tmp_dir)
     return _saved(ctx)
 
@@ -67,7 +57,7 @@ def _export_crypto_orders(ctx: CaseContext) -> object:
 
 
 def _watchlist_by_name(ctx: CaseContext) -> object:
-    watchlist = _first(ctx.source_value, Watchlist)
+    watchlist = first(ctx.source_value, Watchlist)
     return ctx.client.get_watchlist_by_name(given(watchlist.display_name))
 
 

@@ -48,7 +48,7 @@ from greenrobin_stocks._stock_orders._placement.increments import QUANTITY_PLACE
 NO_QUOTE: Final = "no quote"
 TOO_NEAR: Final = "too near the market"
 TRAIL_PERCENT: Final = Decimal(50)
-"""The trailing stop's trail, in percent, and the least the safeguard allows."""
+"""The trailing stop's trail, in percent."""
 
 STOCK_QUANTITY_STEP: Final = Decimal(1).scaleb(-QUANTITY_PLACES)
 """The one quantity step a stock by-dollar buy may exceed its amount by."""
@@ -124,18 +124,6 @@ def far_enough(side: PriceSide, price: Decimal, quote: Quote) -> str | None:
         if quote.ask is None:
             return NO_QUOTE
         return None if price >= quote.ask * _ONE_AND_A_HALF else TOO_NEAR
-
-
-def trail_far_enough(percent: Decimal) -> str | None:
-    """Check that a trailing stop's percentage trail is far enough from the market.
-
-    Args:
-        percent: The trail, in percent.
-
-    Returns:
-        ``None`` at :data:`TRAIL_PERCENT` and above, else :data:`TOO_NEAR`.
-    """
-    return None if percent >= TRAIL_PERCENT else TOO_NEAR
 
 
 def stock_price(side: PriceSide, quote: Quote, tick: Decimal | None) -> Decimal | str:

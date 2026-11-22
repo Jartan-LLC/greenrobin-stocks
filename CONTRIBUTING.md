@@ -47,15 +47,15 @@ To store one, copy [`.env.example`](.env.example) to `.env`, fill in the account
 and password, and run `python -m tests.integration.setup_session` from the checkout root,
 then approve the login in the Robinhood app. `.gitignore` keeps `.env` out of commits. A run
 of `make test-integration` also renews the stored session and rewrites its file.
-`make drift-check` runs only the read cases, as a read-only check of Robinhood's answers
-against the library's models; the run sheet's
+`make drift-check` logs in from the same stored session and runs only the read cases, as a
+read-only check of Robinhood's answers against the library's models; the run sheet's
 [Drift check](tests/integration/final_gate_run_sheet.md#drift-check) section gives its
 output and exit codes.
 
-Don't run them, or any call that places, changes or cancels an order or moves money,
-against a live account unless a maintainer asks you to: those calls act on the account you
-log in to. Test such calls with the unit suite, which answers every request from mocked
-Robinhood endpoints.
+Don't run them, or the drift check, or any call that places, changes or cancels an order or
+moves money, against a live account unless a maintainer asks you to: those calls act on the
+account you log in to. Test such calls with the unit suite, which answers every request from
+mocked Robinhood endpoints.
 
 ## Conventions
 

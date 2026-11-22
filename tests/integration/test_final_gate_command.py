@@ -176,7 +176,7 @@ def test_a_malformed_product_contract_is_refused(
     assert capsys.readouterr().err.splitlines()[-1].endswith(f"error: {error}")
 
 
-def test_the_options_this_task_defines_are_all_mapped(capsys: pytest.CaptureFixture[str]) -> None:
+def test_every_option_the_command_defines_is_mapped(capsys: pytest.CaptureFixture[str]) -> None:
     named = {part for part in EVERY_OPTION if part.startswith("--")}
 
     assert named <= defined_options(capsys)

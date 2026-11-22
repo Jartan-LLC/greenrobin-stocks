@@ -183,7 +183,7 @@ def test_sourced_case_refuses_a_source_value_of_another_shape(
     wrong = _WRONG_SOURCES[case.source]
 
     # WHEN / THEN the case raises TypeError and sends nothing
-    with pytest.raises(TypeError, match="the source's"):
+    with pytest.raises(TypeError, match="the source"):
         case.call(_context(client, wrong, tmp_path))
     assert client.method_calls == []
 

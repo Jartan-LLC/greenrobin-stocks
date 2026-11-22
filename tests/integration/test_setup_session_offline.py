@@ -22,6 +22,7 @@ from tests.conftest import HttpMock, posts
 from tests.harness import FakeClock
 from tests.integration import setup_session
 from tests.integration.live_login import log_in
+from tests.integration.offline import planted_record
 from tests.integration.setup_session import (
     CHECKOUT_ROOT,
     ENV_VARIABLES,
@@ -94,16 +95,7 @@ def clients(http: HttpMock) -> Iterator[MockClients]:
 def stored_record(
     *, refresh_token: str | None, device_token: str | None = PLANTED_DEVICE_TOKEN
 ) -> SessionRecord:
-    return SessionRecord(
-        token_type="Bearer",  # noqa: S106 -- a token type
-        access_token=OLD_ACCESS_TOKEN,
-        refresh_token=refresh_token,
-        device_token=device_token,
-        issued_at=1_699_000_000.0,
-        expires_in=86400,
-        scope="internal",
-        username=None,
-    )
+    return planted_record(OLD_ACCESS_TOKEN, refresh_token, device_token)
 
 
 def accept_login(http: HttpMock) -> None:

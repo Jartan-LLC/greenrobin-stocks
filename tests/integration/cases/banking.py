@@ -1,24 +1,12 @@
 """Read cases and never-call entries of the banking area."""
 
-from typing import TypeVar, cast
-
 from greenrobin_stocks._banking._bank_records import BankAccount
-from tests.integration.cases import given
+from tests.integration.cases import first, given
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
-
-_M = TypeVar("_M")
-
-
-def _first(value: object, model: type[_M]) -> _M:
-    """Return a source's first item (or the source itself), checked to be a ``model``."""
-    item = cast("list[object]", value)[0] if isinstance(value, list) else value
-    if not isinstance(item, model):
-        raise TypeError(f"the source holds no {model.__name__}")
-    return item
 
 
 def _bank_account_info(ctx: CaseContext) -> object:
-    account = _first(ctx.source_value, BankAccount)
+    account = first(ctx.source_value, BankAccount)
     return ctx.client.get_bank_account_info(given(account.id))
 
 

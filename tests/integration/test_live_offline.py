@@ -43,7 +43,7 @@ def requests_without_query(run: OfflineRun) -> list[tuple[str, str]]:
     return [(method, urlsplit(url)._replace(query="").geturl()) for method, url in run.requests]
 
 
-def test_r1_passing_failing_and_skipped_lines_hold_report_terms_only(tmp_path: Path) -> None:
+def test_passing_failing_and_skipped_lines_hold_report_terms_only(tmp_path: Path) -> None:
     run = run_offline(
         scenario=support_sample.__name__, selection=[*READ, *VERBOSE], tmp_path=tmp_path
     )
@@ -73,7 +73,7 @@ def test_r1_passing_failing_and_skipped_lines_hold_report_terms_only(tmp_path: P
     assert not (tmp_path / "home" / ".tokens").exists()
 
 
-def test_r2_a_session_that_cant_be_renewed_stops_before_any_case(tmp_path: Path) -> None:
+def test_a_session_that_cant_be_renewed_stops_before_any_case(tmp_path: Path) -> None:
     run = run_offline(
         scenario=support_session_stop.__name__, selection=[*READ, *VERBOSE], tmp_path=tmp_path
     )
@@ -88,7 +88,7 @@ def test_r2_a_session_that_cant_be_renewed_stops_before_any_case(tmp_path: Path)
     assert (tmp_path / "home" / ".tokens" / "robinhood.session.json").is_file()
 
 
-def test_r3_a_full_login_required_mid_run_ends_it_after_one_login(tmp_path: Path) -> None:
+def test_a_full_login_required_mid_run_ends_it_after_one_login(tmp_path: Path) -> None:
     run = run_offline(
         scenario=support_renewal_stop.__name__, selection=[*READ, *VERBOSE], tmp_path=tmp_path
     )
@@ -102,7 +102,7 @@ def test_r3_a_full_login_required_mid_run_ends_it_after_one_login(tmp_path: Path
     assert planted_in(run, support_renewal_stop.PLANTED) == []
 
 
-def test_r4_another_login_failure_stops_with_its_failure_line(tmp_path: Path) -> None:
+def test_another_login_failure_stops_with_its_failure_line(tmp_path: Path) -> None:
     run = run_offline(
         scenario=support_login_failure.__name__, selection=[*READ, *VERBOSE], tmp_path=tmp_path
     )
@@ -115,7 +115,7 @@ def test_r4_another_login_failure_stops_with_its_failure_line(tmp_path: Path) ->
     assert planted_in(run, support_login_failure.PLANTED) == []
 
 
-def test_r5_a_plugins_summariser_leaves_skip_and_failure_lines_the_runs(tmp_path: Path) -> None:
+def test_a_plugins_summariser_leaves_skip_and_failure_lines_the_runs(tmp_path: Path) -> None:
     run = run_offline(
         scenario=support_summariser.__name__,
         selection=[*READ, *VERBOSE],
