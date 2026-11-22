@@ -1,5 +1,8 @@
 """Find the last release tag, and read its surface and the current one through the child.
 
+The last release is the highest final ``v*`` tag from 4.0.0 on reachable from ``HEAD``
+(``tests.signature_check.versions.last_release`` says why 3.x tags don't count).
+
 Git is read only: the checkout's state, its tag list, and ``git archive`` of the tag's
 ``src/`` into a temporary directory outside the checkout. Nothing is fetched, no tag is made
 and no checkout, worktree or index changes. Both surfaces are read by the surface child in a
@@ -19,7 +22,7 @@ from pathlib import Path
 
 from tests.signature_check.records import Surface, blocking_problems, surface_from_json
 from tests.signature_check.rule import Release
-from tests.signature_check.versions import last_release
+from tests.signature_check.versions import FIRST_MAJOR, last_release
 
 CHILD = "tests.signature_check.child"
 FULL_CLONE = "a full clone with its tags (git fetch --unshallow --tags) gives one"
@@ -125,8 +128,8 @@ def find_and_read_release(
 
     Returns:
         The release; why there is none to compare against: the full history holds no final
-        ``v*`` tag, or, outside CI, the tags couldn't be listed (no git, no checkout, a
-        shallow clone, a failed listing).
+        ``v*`` tag from ``FIRST_MAJOR`` on, or, outside CI, the tags couldn't be listed (no
+        git, no checkout, a shallow clone, a failed listing).
 
     Raises:
         BaselineError: In CI, the tags couldn't be listed.
@@ -141,7 +144,7 @@ def find_and_read_release(
         return NoBaseline(f"{reason}; {FULL_CLONE}")
     found = last_release(tags)
     if found is None:
-        return NoBaseline("no final v* tag is reachable from HEAD")
+        return NoBaseline(f"no final v* tag of {FIRST_MAJOR}.0.0 or later is reachable from HEAD")
     tag, version = found
     try:
         surface = _read_tag(git, launch, tag)

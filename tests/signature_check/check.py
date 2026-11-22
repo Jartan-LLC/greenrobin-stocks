@@ -5,11 +5,11 @@ From the checkout root, run::
     python -m tests.signature_check.check [--ci]
 
 It reads the installed package's surface and its declared ``__version__``, finds the highest
-final ``v*`` tag reachable from ``HEAD``, reads that tag's surface from its source, and fails
-naming every breaking change unless the declared version is a new major. With no final tag
-it passes saying there is no release to compare against. When the tags can't be listed (no
-git, no checkout, a shallow clone) it passes saying why, or fails with ``--ci``, which only
-CI passes. A pass goes to stdout with exit 0, a failure to stderr with exit 1. Importing this
+final ``v*`` tag from 4.0.0 on reachable from ``HEAD``, reads that tag's surface from its
+source, and fails naming every breaking change unless the declared version is a new major.
+With no such tag it passes saying there is no release to compare against. When the tags
+can't be listed (no git, no checkout, a shallow clone) it passes saying why, or fails with
+``--ci``, which only CI passes. A pass goes to stdout with exit 0, a failure to stderr with exit 1. Importing this
 module only defines names.
 """
 

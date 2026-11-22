@@ -3,6 +3,7 @@
 A version is read as PEP 440, else as SemVer. A release is final when it has no pre-release
 and no development part; a post-release is final. Releases order by epoch, release numbers
 without trailing zeros, then post number, so ``v4.0`` and ``v4.0.0`` are the same release.
+Only releases from ``FIRST_MAJOR`` on can be the last release.
 """
 
 import re
@@ -28,6 +29,11 @@ _SEMVER = re.compile(
     r"(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?"
     r"(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?"
 )
+
+# The signature promise starts at 4.0.0. The 3.x line before it, robin_stocks' releases and
+# the private 3.4.x builds, made none, and a 3.x tag in the checkout would otherwise be the
+# baseline until v4.0.0 exists, failing every change to the 4.0.0 API.
+FIRST_MAJOR = 4
 
 
 class Version(NamedTuple):
@@ -71,21 +77,22 @@ def read_version(text: str) -> Version | None:
 
 
 def last_release(tags: Iterable[str]) -> tuple[str, Version] | None:
-    """The highest final release among tags named ``v`` and a version.
+    """The highest final release from ``FIRST_MAJOR`` on among tags named ``v`` and a version.
 
     Args:
-        tags: Tag names; names that aren't ``v`` and a final version are ignored.
+        tags: Tag names; names that aren't ``v`` and a final version from ``FIRST_MAJOR``
+            on are ignored.
 
     Returns:
         The tag and its version; of tags naming the same release, the first by name.
-        None when no tag names a final release.
+        None when no tag names a final release from ``FIRST_MAJOR`` on.
     """
     releases: list[tuple[str, Version]] = []
     for tag in tags:
         if not tag.startswith("v"):
             continue
         version = read_version(tag.removeprefix("v"))
-        if version is not None and version.final:
+        if version is not None and version.final and version.major >= (0, FIRST_MAJOR):
             releases.append((tag, version))
     if not releases:
         return None

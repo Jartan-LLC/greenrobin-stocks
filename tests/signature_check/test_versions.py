@@ -76,6 +76,17 @@ def test_pre_releases_non_versions_and_unprefixed_tags_are_never_the_last_releas
     assert last_release(tags) is None
 
 
+def test_a_3_x_tag_is_never_the_last_release() -> None:
+    assert last_release(["v3.4.0", "v3.4.16"]) is None
+
+
+def test_a_3_x_tag_after_4_0_0_does_not_hide_it() -> None:
+    found = last_release(["v3.4.17", "v4.0.0"])
+
+    assert found is not None
+    assert found[0] == "v4.0.0"
+
+
 def test_a_post_release_is_final_and_higher_than_its_release() -> None:
     found = last_release(["v4.0.0", "v4.0.0.post1"])
 

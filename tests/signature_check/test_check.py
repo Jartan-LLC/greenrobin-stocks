@@ -85,7 +85,8 @@ def test_no_release_passes_on_stdout() -> None:
 
     assert (status, out, err) == (
         0,
-        "signature check: no baseline, nothing compared: no final v* tag is reachable from HEAD\n",
+        "signature check: no baseline, nothing compared: "
+        "no final v* tag of 4.0.0 or later is reachable from HEAD\n",
         "",
     )
 

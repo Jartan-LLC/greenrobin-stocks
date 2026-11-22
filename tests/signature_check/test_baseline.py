@@ -139,12 +139,17 @@ def test_a_work_tree_answer_other_than_true_is_not_a_checkout() -> None:
 
 
 @pytest.mark.parametrize("ci", [False, True])
-def test_a_full_history_with_no_final_tag_is_no_baseline_in_both_modes(ci: bool) -> None:
-    git = full_history(b"v4.0.0-rc.1\nvnext\nv4.0.0.dev1\n")
+@pytest.mark.parametrize(
+    "tags", [b"v4.0.0-rc.1\nvnext\nv4.0.0.dev1\n", b"v3.4.0\nv3.4.16\n"], ids=["no-final", "3.x"]
+)
+def test_a_full_history_with_no_final_tag_from_4_0_0_is_no_baseline_in_both_modes(
+    ci: bool, tags: bytes
+) -> None:
+    git = full_history(tags)
     launcher = FakeLauncher()
 
     assert find_and_read_release(git, launcher, ci=ci) == NoBaseline(
-        "no final v* tag is reachable from HEAD"
+        "no final v* tag of 4.0.0 or later is reachable from HEAD"
     )
     assert git.calls == [INSIDE, SHALLOW, TAGS]
     assert launcher.seen == []
