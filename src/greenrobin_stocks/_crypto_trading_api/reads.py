@@ -1,18 +1,17 @@
 """Crypto data through the official Crypto Trading API: the account, pairs, holdings and prices.
 
 Every read sends only signed GETs to the v1 endpoints, through ``signed_request`` and
-``signed_pages``; none falls back to the app's private crypto
-endpoints or the session's request path. A paginated read follows every ``next`` link and
-returns every page's results, or raises; a ``next`` link that repeats a page isn't caught
-(``signed_pages``). Several symbols go in the path's query, the
-``symbol`` key repeated once per symbol, and come back matched by their ``symbol`` field,
-in the order asked, an unknown one marked ``UnknownSymbol`` in its place. A list read raises
-``UnexpectedResponseError`` for a page or answer with no ``results`` list, a ``next`` link off
-the official host, or results it can't match to what it asked for. Every other answer or
-result is built into its model, which raises ``UnreadableFieldError`` for one that isn't an
-object or holds a value it can't read, and reads a missing field as ``None``. Only the
-estimated price checks its fields, raising ``IncompleteResponseError`` for an estimate with no
-``symbol``, ``side`` or ``quantity``.
+``signed_pages``; none falls back to the app's private crypto endpoints or the session's
+request path. A paginated read follows every ``next`` link and returns every page's results, or
+raises; a ``next`` link that repeats a page isn't caught (``signed_pages``). Several symbols go
+in the path's query, the ``symbol`` key repeated once per symbol, and come back matched by
+their ``symbol`` field, in the order asked, an unknown one marked ``UnknownSymbol`` in its
+place. A list read raises ``UnexpectedResponseError`` for a page or answer with no ``results``
+list, a ``next`` link off the official host, or results it can't match to what it asked for.
+Every other answer or result is built into its model, which raises ``UnreadableFieldError`` for
+one that isn't an object or holds a value it can't read, and reads a missing field as ``None``.
+Only the estimated price checks its fields, raising ``IncompleteResponseError`` for an estimate
+with no ``symbol``, ``side`` or ``quantity``.
 
 ``trading_pairs_for_symbols``, the read the orders build on, is in no ``__all__``.
 """

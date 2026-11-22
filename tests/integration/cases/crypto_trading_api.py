@@ -13,12 +13,12 @@ session; how that load ends sets the case's mode for the call:
   run reports it ``skipped: nothing to read`` through its source), and fails with
   ``LookupError`` when that order has no id. The load case returns what the load returns.
 - No-access mode, no key file: the load case returns ``NoKeyFile``. A read case writes the
-  test half's plainly fake keys to a key file under its temporary directory, loads it, and
-  calls its read with fixed public inputs (the order-info case a zero UUID, an order no
-  account holds), so its own signed GET reaches Robinhood with keys no credential matches.
-  Robinhood's 401 is the expected answer: the case returns
-  ``NoAccessRefused``. An answer the read returns raises ``FakeKeysAccepted``, and any
-  other exception, a 403 above all, fails the case with its type and status.
+  fake keys from ``tests/crypto_trading_api/support.py`` to a key file under its temporary
+  directory, loads it, and calls its read with fixed public inputs (the order-info case a
+  zero UUID, an order no account holds), so its own signed GET reaches Robinhood with keys
+  no credential matches. Robinhood's 401 is the expected answer: the case returns
+  ``NoAccessRefused``. An answer the read returns raises ``FakeKeysAccepted``, and any other
+  exception, a 403 above all, fails the case with its type and status.
 
 Every request either mode sends is a signed GET. The fake key file is the only file
 written, and the owner's key file is never written. Importing this module reads no file

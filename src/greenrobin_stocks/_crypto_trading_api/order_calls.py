@@ -612,8 +612,8 @@ class SyncMethods(SyncCore):
         ``client_order_id``, keep it and look for it the same way; ``CryptoApiOrderSentError``
         says what to check without one. Every value is sent as given, or refused, and never
         rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and a
-        dollar amount and ``limit_price`` of its ``quote_increment``. The v1 endpoint this sends
-        to takes no time in force on a limit order.
+        dollar amount and ``limit_price`` of its ``quote_increment``. Robinhood's published v1
+        schema has no time in force for a limit order, so none is sent.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
