@@ -349,24 +349,37 @@ def test_a_pairs_read_answered_404_raises_the_request_paths_error(client: Client
     assert raised.value.status == 404
 
 
-# A lookup builds only the pair it finds: a pair it can't read stops it only when that pair
-# is the one asked for; the full list still raises on any pair it can't read
+# A lookup reads its match key on every pair and builds only the pair it finds: a malformed
+# key raises wherever it is listed, another pair's other fields are ignored, and the full list
+# still raises on any pair it can't read
 
-LOOKUPS: list[Any] = [
-    pytest.param(on_client(lambda c: c.get_crypto_info("DOGE").id), id="get_crypto_info"),
-    pytest.param(on_client(lambda c: c.get_crypto_id("DOGE")), id="get_crypto_id"),
-    pytest.param(
+# Each lookup, with the key it matches on.
+LOOKUPS: list[tuple[str, str, Callable[[Client], object]]] = [
+    ("get_crypto_info", "code", on_client(lambda c: c.get_crypto_info("DOGE").id)),
+    ("get_crypto_id", "code", on_client(lambda c: c.get_crypto_id("DOGE"))),
+    (
+        "get_crypto_info_by_id",
+        "id",
         on_client(lambda c: c.get_crypto_info_by_id(DOGE_PAIR_ID).id),
-        id="get_crypto_info_by_id",
     ),
-    pytest.param(on_client(lambda c: c.get_crypto_quote("DOGE").id), id="get_crypto_quote"),
+    ("get_crypto_quote", "code", on_client(lambda c: c.get_crypto_quote("DOGE").id)),
 ]
-OTHER_PAIRS = [pytest.param(param.values[0], id=param.id) for param in UNREADABLE_OTHER_PAIRS]
+IGNORED_PAIRS = [
+    pytest.param(lookup, case.values[0], id=f"{case.id}-{name}")
+    for case in UNREADABLE_OTHER_PAIRS
+    for name, key, lookup in LOOKUPS
+    if key not in case.values[2]
+]
+MALFORMED_KEYS = [
+    pytest.param(lookup, case.values[0], case.values[1], id=f"{case.id}-{name}")
+    for case in UNREADABLE_OTHER_PAIRS
+    for name, key, lookup in LOOKUPS
+    if key in case.values[2]
+]
 
 
-@pytest.mark.parametrize("lookup", LOOKUPS)
-@pytest.mark.parametrize("other", OTHER_PAIRS)
-def test_a_pair_a_field_can_t_read_doesn_t_stop_a_lookup_of_another(
+@pytest.mark.parametrize(("lookup", "other"), IGNORED_PAIRS)
+def test_another_pair_s_other_fields_don_t_stop_a_lookup(
     client: Client, http: HttpMock, lookup: Callable[[Client], object], other: Any
 ):
     http.get(PAIRS_URL, query={}, json=page(other, pair("DOGE", DOGE_PAIR_ID)))
@@ -375,7 +388,26 @@ def test_a_pair_a_field_can_t_read_doesn_t_stop_a_lookup_of_another(
     assert lookup(client) == DOGE_PAIR_ID
 
 
-@pytest.mark.parametrize(("other", "message"), UNREADABLE_OTHER_PAIRS)
+@pytest.mark.parametrize(("lookup", "other", "message"), MALFORMED_KEYS)
+def test_a_malformed_match_key_raises_wherever_it_is_listed(
+    client: Client,
+    http: HttpMock,
+    lookup: Callable[[Client], object],
+    other: Any,
+    message: str,
+):
+    http.get(PAIRS_URL, query={}, json=page(pair("DOGE", DOGE_PAIR_ID), other))
+
+    with pytest.raises(UnreadableFieldError, match=message):
+        lookup(client)
+
+    assert sent_requests(http) == [("GET", PAIRS_URL)]
+
+
+@pytest.mark.parametrize(
+    ("other", "message"),
+    [pytest.param(*case.values[:2], id=case.id) for case in UNREADABLE_OTHER_PAIRS],
+)
 def test_the_full_pairs_list_raises_on_any_pair_a_field_can_t_read(
     client: Client, http: HttpMock, other: Any, message: str
 ):

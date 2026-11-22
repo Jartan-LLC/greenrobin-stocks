@@ -279,8 +279,8 @@ def test_the_pair_id_is_checked_before_the_increments(client: Client, http: Http
         client.order_buy_crypto_limit("DOGE", "10", "0.01")
 
 
-# The order builds only its own pair: another pair a field can't read doesn't stop it, and
-# its own pair a field can't read raises before any quote or order
+# The order builds only its own pair: another pair's other fields don't stop it, and its own
+# pair a field can't read, or any pair's malformed asset code, raises before any quote or order
 
 
 @pytest.mark.parametrize("branch", BRANCHES)
@@ -302,15 +302,13 @@ def test_another_pair_a_field_can_t_read_doesn_t_stop_an_order(
     assert posted_body(http)["currency_pair_id"] == DOGE_PAIR_ID
 
 
-@pytest.mark.parametrize(
-    "call",
-    [
-        pytest.param(
-            on_client(lambda c: c.order_buy_crypto_limit("DOGE", "10", "0.01")), id="limit"
-        ),
-        pytest.param(on_client(lambda c: c.order_sell_crypto_by_price("DOGE", "1")), id="market"),
-    ],
-)
+ORDER_CALLS: list[Any] = [
+    pytest.param(on_client(lambda c: c.order_buy_crypto_limit("DOGE", "10", "0.01")), id="limit"),
+    pytest.param(on_client(lambda c: c.order_sell_crypto_by_price("DOGE", "1")), id="market"),
+]
+
+
+@pytest.mark.parametrize("call", ORDER_CALLS)
 def test_the_order_s_own_pair_a_field_can_t_read_raises_before_any_quote(
     client: Client,
     http: HttpMock,
@@ -321,6 +319,33 @@ def test_the_order_s_own_pair_a_field_can_t_read_raises_before_any_quote(
     register_order_reads(http, pairs=page(order_pair(min_order_size="not a number")))
 
     with pytest.raises(UnreadableFieldError, match=r"^CurrencyPair\.min_order_size: "):
+        call(client)
+
+    assert sent_requests(http) == READS
+    assert_not_logged_instead(caplog)
+
+
+@pytest.mark.parametrize("call", ORDER_CALLS)
+@pytest.mark.parametrize(
+    ("other", "message"),
+    [
+        pytest.param(*case.values[:2], id=case.id)
+        for case in UNREADABLE_OTHER_PAIRS
+        if "code" in case.values[2]
+    ],
+)
+def test_another_pair_s_malformed_asset_code_raises_before_any_quote(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    call: Callable[[Client], object],
+    other: Any,
+    message: str,
+):
+    watch_logs(caplog)
+    register_order_reads(http, pairs=page(order_pair(), other))
+
+    with pytest.raises(UnreadableFieldError, match=message):
         call(client)
 
     assert sent_requests(http) == READS

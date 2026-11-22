@@ -132,20 +132,21 @@ def read_pairs(state: ClientState) -> Routine[list[CurrencyPair]]:
 def read_pair_by_symbol(state: ClientState, symbol: object) -> Routine[CurrencyPair]:
     """Read the first pair whose asset code is ``symbol``, trimmed and upper-cased.
 
-    Only that pair is built, so another pair a field can't read doesn't stop the lookup.
+    Every listed pair's asset code is read with :func:`_listed_code`, then only the first
+    match is built, so another pair's other fields don't stop the lookup.
 
     Raises:
         UnknownCryptoPairError: No pair has that asset code.
-        UnreadableFieldError: The pair found holds a value a field can't read.
+        UnreadableFieldError: A listed item's asset code can't be read, or the pair found
+            holds a value a field can't read.
     """
     normalized = checked_symbol(symbol)
     items = yield from paginate(state, CURRENCY_PAIRS_URL)
-    for item in items:
-        asset = item.get("asset_currency") if isinstance(item, dict) else None
-        if _sent_text(asset, "code") == normalized:
-            return build(CurrencyPair, item)
-    # checked_symbol has refused anything but a str.
-    raise UnknownCryptoPairError(symbol=str(symbol))
+    matches = [item for item in items if _listed_code(item) == normalized]
+    if not matches:
+        # checked_symbol has refused anything but a str.
+        raise UnknownCryptoPairError(symbol=str(symbol))
+    return build(CurrencyPair, matches[0])
 
 
 def read_pair_id(state: ClientState, symbol: object) -> Routine[str]:
@@ -165,34 +166,56 @@ def read_pair_id(state: ClientState, symbol: object) -> Routine[str]:
 def read_pair_by_id(state: ClientState, crypto_id: object) -> Routine[CurrencyPair]:
     """Read the first pair whose id is ``crypto_id``, from the pairs list.
 
-    Only that pair is built, as in :func:`read_pair_by_symbol`.
+    Every listed pair's id is read with :func:`_listed_id`, then only the first match is
+    built, as in :func:`read_pair_by_symbol`.
 
     Raises:
         TypeError: ``crypto_id`` isn't a ``str``; nothing is sent.
         UnknownCryptoPairError: No pair has that id.
-        UnreadableFieldError: The pair found holds a value a field can't read.
+        UnreadableFieldError: A listed item's id can't be read, or the pair found holds a
+            value a field can't read.
     """
     if not isinstance(crypto_id, str):
         msg = f"crypto_id must be a str, not {type(crypto_id).__name__}"
         raise TypeError(msg)
     items = yield from paginate(state, CURRENCY_PAIRS_URL)
-    for item in items:
-        if _sent_text(item, "id") == crypto_id:
-            return build(CurrencyPair, item)
-    raise UnknownCryptoPairError(crypto_id=crypto_id)
+    matches = [item for item in items if _listed_id(item) == crypto_id]
+    if not matches:
+        raise UnknownCryptoPairError(crypto_id=crypto_id)
+    return build(CurrencyPair, matches[0])
 
 
-def _sent_text(item: JSONValue, key: str) -> str | None:
-    """Return ``item[key]`` when ``item`` is an object and that value is non-empty text.
+# The two readers below build only the match key, so a malformed key raises the
+# UnreadableFieldError a full build would, wherever the item is listed: a pair skipped for a
+# malformed key could make the pair asked for read as unknown. An absent, null or "" key
+# reads None, which matches no symbol or id. The item's other fields aren't read.
 
-    The lookups match on this before building an item, so for an item that builds it equals
-    the field the built pair reads. An item that isn't an object, or whose value isn't text,
-    gets ``None`` and is skipped: building it raises, so it can't be the pair asked for.
+
+def _listed_code(item: JSONValue) -> str | None:
+    """Read a listed item's asset code as ``CurrencyPair`` reads it, or ``None``.
+
+    Raises:
+        UnreadableFieldError: The item isn't an object, its ``asset_currency`` isn't an
+            object, or the code isn't a string.
     """
-    if not isinstance(item, dict):
-        return None
-    value = item.get(key)
-    return value if isinstance(value, str) and value else None
+    payload = item
+    if isinstance(item, dict):
+        asset = item.get("asset_currency")
+        payload = {
+            "asset_currency": {"code": asset.get("code")} if isinstance(asset, dict) else asset
+        }
+    currency = build(CurrencyPair, payload).asset_currency
+    return None if currency is None else currency.code
+
+
+def _listed_id(item: JSONValue) -> str | None:
+    """Read a listed item's id as ``CurrencyPair`` reads it, or ``None``.
+
+    Raises:
+        UnreadableFieldError: The item isn't an object, or the id isn't a hyphenated UUID.
+    """
+    payload = {"id": item.get("id")} if isinstance(item, dict) else item
+    return build(CurrencyPair, payload).id
 
 
 def read_quote_by_id(state: ClientState, crypto_id: str) -> Routine[CryptoQuote]:
