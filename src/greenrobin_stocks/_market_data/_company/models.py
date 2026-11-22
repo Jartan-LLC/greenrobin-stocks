@@ -111,8 +111,16 @@ class Fundamentals(Model):
 
     @property
     def symbol(self) -> str:
-        """The symbol asked for, trimmed and upper-cased; not part of ``.raw``."""
-        return cast("str", vars(self)["_asked_symbol"])
+        """The symbol asked for, trimmed and upper-cased; not part of ``.raw``.
+
+        Raises:
+            AttributeError: The model wasn't built by a client method, which sets it.
+        """
+        symbol = vars(self).get("_asked_symbol")
+        if symbol is None:
+            msg = "Fundamentals.symbol is set only on a model a client method returns"
+            raise AttributeError(msg)
+        return cast("str", symbol)
 
 
 def fundamentals_with_symbol(payload: Mapping[str, Any], symbol: str) -> Fundamentals:

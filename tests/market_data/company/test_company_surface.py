@@ -26,6 +26,7 @@ from greenrobin_stocks._market_data._company.fundamentals import FUNDAMENTALS_BA
 from greenrobin_stocks._market_data._company.historicals import HISTORICALS_BATCH
 from greenrobin_stocks._market_data._company.models import fundamentals_with_symbol
 from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
+from greenrobin_stocks._models.base import build
 from tests.convention import assert_follows_convention
 from tests.market_data.company.fixtures import fundamentals
 
@@ -164,6 +165,13 @@ def test_the_fundamentals_symbol_reads_the_symbol_asked_and_raw_is_the_payload()
     assert record.raw is payload
     assert "symbol" not in record.raw
     assert payload == fundamentals()
+
+
+def test_the_fundamentals_symbol_of_a_model_built_otherwise_names_the_cause():
+    record = build(Fundamentals, fundamentals())
+
+    with pytest.raises(AttributeError, match=r"^Fundamentals\.symbol is set only on a model"):
+        _ = record.symbol
 
 
 @pytest.mark.parametrize("name", ["symbol", "pe_ratio"])
