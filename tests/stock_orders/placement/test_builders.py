@@ -42,7 +42,15 @@ STAGE_1_NAMES = [
     "check_session",
 ]
 
-REGULAR: dict[str, object] = {"time_in_force": "gtc", "market_hours": "regular_hours"}
+
+class Timing(typing.TypedDict):
+    """The keyword arguments every builder takes, so unpacking them reaches no other."""
+
+    time_in_force: object
+    market_hours: object
+
+
+REGULAR: Timing = {"time_in_force": "gtc", "market_hours": "regular_hours"}
 
 
 # Vocabulary and OrderSpec
@@ -399,7 +407,7 @@ def test_the_session_rule_refuses_every_non_limit_kind_outside_regular_hours(
     market_hours: Session,
 ) -> None:
     refused = f"market_hours is {market_hours!r}, but only limit orders trade outside"
-    hours: dict[str, object] = {"time_in_force": "gfd", "market_hours": market_hours}
+    hours: Timing = {"time_in_force": "gfd", "market_hours": market_hours}
     with _refusal(ValueError, refused):
         quantity_order("ABCD", "1", "buy", **hours)
     with _refusal(ValueError, refused):

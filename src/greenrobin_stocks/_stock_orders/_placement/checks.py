@@ -41,6 +41,7 @@ TimeInForce = Literal["gtc", "gfd"]
 Session = Literal["regular_hours", "extended_hours", "all_day_hours"]
 TrailType = Literal["amount", "percentage"]
 OrderKind = Literal["market", "limit", "stop_loss", "stop_limit", "trailing_stop"]
+NamedKind = Literal["limit", "stop_loss", "stop_limit"]
 
 SIDES: Final[tuple[Side, ...]] = ("buy", "sell")
 TIMES_IN_FORCE: Final[tuple[TimeInForce, ...]] = ("gtc", "gfd")
@@ -312,7 +313,7 @@ def quantity_order(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, 
     stop_price: object = None,
     time_in_force: object,
     market_hours: object,
-    named_kind: OrderKind | None = None,
+    named_kind: NamedKind | None = None,
 ) -> OrderSpec:
     """Check a share-quantity order: market, limit, stop-loss or stop-limit.
 
