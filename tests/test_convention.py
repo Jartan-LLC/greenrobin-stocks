@@ -393,6 +393,15 @@ def _get_prices(input_symbols: list[str]) -> dict[str, int]:
     raise NotImplementedError
 
 
+def _get_history(spanName: str, info: str | None = None):  # noqa: N803
+    raise NotImplementedError
+
+
+class Position:
+    def __init__(self, symbol: str):
+        self.symbol = symbol
+
+
 def get_top_100(count_2: int) -> list[int]:
     raise NotImplementedError
 
@@ -402,6 +411,8 @@ def get_top_100(count_2: int) -> list[int]:
     [
         pytest.param(order_buy_crypto_by_price, id="A-4-skips-crypto-orders"),
         pytest.param(_get_prices, id="R-3-skips-private-methods"),
+        pytest.param(_get_history, id="N-2-A-2-R-2-R-5-skip-private-methods"),
+        pytest.param(Position.__init__, id="R-2-skips-init"),
         pytest.param(get_top_100, id="N-1-N-2-allow-all-digit-words"),
     ],
 )
