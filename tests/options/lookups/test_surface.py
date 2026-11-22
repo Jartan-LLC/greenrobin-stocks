@@ -1,4 +1,4 @@
-"""The lookups' public surface on both clients, and the private helpers."""
+"""The lookups' public surface on both clients."""
 
 import inspect
 from decimal import Decimal
@@ -15,7 +15,6 @@ pytestmark = pytest.mark.unit
 
 POSITIONAL = Parameter.POSITIONAL_OR_KEYWORD
 KEYWORD = Parameter.KEYWORD_ONLY
-STRIKE = Decimal | str | int
 # Each method's parameters after self, as (name, kind, default), and its result.
 METHODS: dict[str, tuple[list[tuple[str, object, object]], object]] = {
     "get_chains": ([("symbol", POSITIONAL, Parameter.empty)], OptionChain),
@@ -42,19 +41,6 @@ METHODS: dict[str, tuple[list[tuple[str, object, object]], object]] = {
         OptionInstrument,
     ),
 }
-HELPERS: dict[str, tuple[list[tuple[str, object]], object]] = {
-    "_id_for_chain": ([("symbol", str)], str),
-    "_id_for_option": (
-        [
-            ("symbol", str),
-            ("expiration_date", str),
-            ("strike_price", STRIKE),
-            ("option_type", str),
-        ],
-        str,
-    ),
-    "_id_for_group": ([("symbol", str)], str),
-}
 EXPORTS = (
     "OptionChain",
     "OptionChainUnderlying",
@@ -72,8 +58,8 @@ def test_each_method_follows_the_convention(mixin: type, name: str):
     assert_follows_convention(getattr(mixin, name))
 
 
-@pytest.mark.parametrize("name", [*METHODS, *HELPERS])
-def test_each_method_and_helper_has_one_signature_on_both_clients(name: str):
+@pytest.mark.parametrize("name", METHODS)
+def test_each_method_has_one_signature_on_both_clients(name: str):
     sync_method = getattr(Client, name)
     async_method = getattr(AsyncClient, name)
 
@@ -99,17 +85,6 @@ def test_the_strike_takes_the_numeric_input_types():
         annotation = inspect.signature(getattr(Client, name)).parameters["strike_price"].annotation
         assert set(getattr(annotation, "__args__", ())) >= {Decimal, str, int}
         assert float not in getattr(annotation, "__args__", ())
-
-
-@pytest.mark.parametrize("name", HELPERS)
-def test_each_helper_is_private_with_the_contract_signature(name: str):
-    parameters, result = HELPERS[name]
-    signature = inspect.signature(getattr(Client, name))
-
-    assert name.startswith("_")
-    assert [(p.name, p.annotation) for p in signature.parameters.values()][1:] == parameters
-    assert all(p.kind is POSITIONAL for p in list(signature.parameters.values())[1:])
-    assert signature.return_annotation is result
 
 
 @pytest.mark.parametrize("name", EXPORTS)

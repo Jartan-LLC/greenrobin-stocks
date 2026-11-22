@@ -1,4 +1,4 @@
-"""The lookup by contract on both clients: ``get_option_instrument_data`` and ``_id_for_option``.
+"""The lookup by contract on both clients: ``get_option_instrument_data``.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent: the
@@ -6,7 +6,6 @@ instrument lookup, then the search's pages, and nothing after them.
 """
 
 import datetime
-from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 
@@ -46,21 +45,6 @@ from tests.options.lookups.fixtures import (
 pytestmark = pytest.mark.unit
 
 SEARCH = ("GET", OPTION_INSTRUMENTS, CONTRACT_QUERY)
-
-
-# The by-contract lookup and its id helper, as calls on the harness client.
-def by_contract(client: Client, *args: Any) -> object:
-    return client.get_option_instrument_data(*args)
-
-
-def id_by_contract(client: Client, *args: Any) -> object:
-    return client._id_for_option(*args)
-
-
-CALLS: dict[str, Callable[..., object]] = {
-    "get_option_instrument_data": by_contract,
-    "_id_for_option": id_by_contract,
-}
 
 
 def answer_search(http: HttpMock, answer: Any, **query: str) -> None:
@@ -115,15 +99,12 @@ def test_a_match_on_a_later_page_is_returned_after_three_requests(client: Client
     assert sent(http) == [INSTRUMENT_REQUEST, SEARCH, ("GET", OPTION_INSTRUMENTS, {"cursor": "c2"})]
 
 
-@pytest.mark.parametrize("call", CALLS)
-def test_no_result_raises_not_found_with_no_further_request(
-    client: Client, http: HttpMock, call: str
-):
+def test_no_result_raises_not_found_with_no_further_request(client: Client, http: HttpMock):
     answer_instrument(http)
     answer_search(http, empty_page())
 
     with pytest.raises(OptionNotFoundError) as raised:
-        CALLS[call](client, "AAPL", *CONTRACT)
+        client.get_option_instrument_data("AAPL", *CONTRACT)
 
     error = raised.value
     assert (error.symbol, error.expiration_date, error.strike_price, error.option_type) == (
@@ -172,13 +153,12 @@ def test_a_mismatched_result_alone_is_not_found(
     assert len(http.calls) == 2
 
 
-@pytest.mark.parametrize("call", CALLS)
-def test_two_matching_results_are_ambiguous(client: Client, http: HttpMock, call: str):
+def test_two_matching_results_are_ambiguous(client: Client, http: HttpMock):
     answer_instrument(http)
     answer_search(http, page(option_page()["results"][0], other_option()))
 
     with pytest.raises(AmbiguousOptionError) as raised:
-        CALLS[call](client, "AAPL", *CONTRACT)
+        client.get_option_instrument_data("AAPL", *CONTRACT)
 
     error = raised.value
     assert error.candidate_ids == (OPTION_ID, OTHER_OPTION_ID)
@@ -220,14 +200,13 @@ def no_chain_page() -> dict[str, Any]:
     [(no_chain_page(), NoTradableChainError), (empty_page(), UnknownSymbolError)],
     ids=["no-chain", "unknown"],
 )
-@pytest.mark.parametrize("call", CALLS)
 def test_no_chain_or_an_unknown_symbol_raises_after_one_request(
-    client: Client, http: HttpMock, instrument: dict[str, Any], error: type[Exception], call: str
+    client: Client, http: HttpMock, instrument: dict[str, Any], error: type[Exception]
 ):
     answer_instrument(http, json=instrument)
 
     with pytest.raises(error):
-        CALLS[call](client, "AAPL", *CONTRACT)
+        client.get_option_instrument_data("AAPL", *CONTRACT)
     assert sent(http) == [INSTRUMENT_REQUEST]
 
 
@@ -258,25 +237,13 @@ def test_no_chain_or_an_unknown_symbol_raises_after_one_request(
         "no-type",
     ],
 )
-@pytest.mark.parametrize("call", CALLS)
 def test_a_refused_input_raises_before_any_request(
     client: Client,
     http: HttpMock,
     arguments: tuple[Any, ...],
     refusal: tuple[type[Exception], str],
-    call: str,
 ):
     error, message = refusal
     with pytest.raises(error, match=message):
-        CALLS[call](client, *arguments)
+        client.get_option_instrument_data(*arguments)
     assert http.calls == []
-
-
-def test_the_option_id_helper_returns_the_matching_id_after_the_same_requests(
-    client: Client, http: HttpMock
-):
-    answer_instrument(http)
-    answer_search(http, option_page())
-
-    assert client._id_for_option(" aapl ", "2026-01-02", Decimal("122.5555"), " CALL") == OPTION_ID
-    assert sent(http) == [INSTRUMENT_REQUEST, SEARCH]

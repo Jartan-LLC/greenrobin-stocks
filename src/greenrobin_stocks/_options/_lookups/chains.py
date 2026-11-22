@@ -180,26 +180,3 @@ def chain_id_for_symbol(state: ClientState, symbol: str) -> Routine[str]:
     sent = normalize_symbol(symbol)
     ref = yield from resolve_chain(state, sent)
     return ref.id
-
-
-def group_id_for_symbol(state: ClientState, symbol: str) -> Routine[str]:
-    """Read the id of the first underlying instrument of a symbol's chain.
-
-    Args:
-        state: The client's state.
-        symbol: The symbol; trimmed and upper-cased before it is sent.
-
-    Returns:
-        The first underlying instrument's ``id``.
-
-    Raises:
-        IncompleteResponseError: The chain has no underlying instruments, or the first has
-            no ``id``; also as ``chain_for_symbol`` raises it.
-        UnexpectedResponseError: As ``chain_for_symbol`` raises it.
-    """
-    sent = normalize_symbol(symbol)
-    chain = yield from chain_for_symbol(state, sent)
-    underlying = chain.underlying_instruments
-    if not underlying or underlying[0].id is None:
-        raise IncompleteResponseError("underlying_instruments", subject=sent)
-    return underlying[0].id

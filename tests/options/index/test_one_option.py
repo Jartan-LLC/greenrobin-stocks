@@ -59,7 +59,6 @@ ID_CALLS: dict[str, Callable[[Client], str]] = {
     "get_option_instrument_data": lambda client: str(
         client.get_option_instrument_data("SPX", *CONTRACT).id
     ),
-    "_id_for_option": lambda client: client._id_for_option("SPX", *CONTRACT),
     "option_for_contract": lambda client: str(
         client._run(option_for_contract(client._state, "SPX", *CONTRACT)).id
     ),
@@ -179,7 +178,7 @@ def test_no_match_in_any_chain_is_not_found_after_every_search(
     assert sent(http) == FIVE_REQUESTS
 
 
-# The index chain lookup's failures, on the method and the helper
+# The index chain lookup's failures, on the method
 
 
 def answer_unknown(http: HttpMock) -> None:
@@ -218,21 +217,19 @@ FAILURES: dict[str, tuple[Callable[[HttpMock], None], type[Exception]]] = {
 }
 
 
-@pytest.mark.parametrize("call", ["get_option_instrument_data", "_id_for_option"])
 @pytest.mark.parametrize("failure", FAILURES)
 def test_each_lookup_failure_reaches_the_caller_as_its_own_class(
-    client: Client, http: HttpMock, call: str, failure: str
+    client: Client, http: HttpMock, failure: str
 ):
     answer, error = FAILURES[failure]
     answer(http)
 
     with pytest.raises(Exception) as raised:  # noqa: PT011 -- the class is checked exactly below
-        ID_CALLS[call](client)
+        client.get_option_instrument_data("SPX", *CONTRACT)
 
     assert type(raised.value) is error
 
 
-@pytest.mark.parametrize("call", ["get_option_instrument_data", "_id_for_option"])
 @pytest.mark.parametrize(
     ("contract", "error"),
     [
@@ -245,10 +242,8 @@ def test_each_lookup_failure_reaches_the_caller_as_its_own_class(
     ids=["float", "bool", "abc", "both", "short-date"],
 )
 def test_a_refused_input_sends_nothing(
-    client: Client, http: HttpMock, call: str, contract: tuple[Any, ...], error: type[Exception]
+    client: Client, http: HttpMock, contract: tuple[Any, ...], error: type[Exception]
 ):
-    method = getattr(client, call)
-
     with pytest.raises(error):
-        method("SPX", *contract)
+        client.get_option_instrument_data("SPX", *contract)
     assert http.calls == []

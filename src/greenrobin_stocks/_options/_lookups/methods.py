@@ -1,23 +1,13 @@
-"""The option lookup methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine.
-
-The private helpers ``_id_for_chain``, ``_id_for_option`` and ``_id_for_group`` build on the
-routines ``get_chains`` and ``get_option_instrument_data`` run, so a helper and a public method
-can't disagree.
-"""
+"""The option lookup methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine."""
 
 from decimal import Decimal
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._options._lookups.by_id import option_for_id
-from greenrobin_stocks._options._lookups.chains import (
-    chain_for_symbol,
-    chain_id_for_symbol,
-    group_id_for_symbol,
-)
+from greenrobin_stocks._options._lookups.chains import chain_for_symbol
 from greenrobin_stocks._options._lookups.models import OptionChain, OptionInstrument
 from greenrobin_stocks._options._lookups.search import (
     option_for_contract,
-    option_id_for_contract,
     tradable_options,
 )
 
@@ -189,26 +179,6 @@ class SyncMethods(SyncCore):
         """
         return self._run(option_for_id(self._state, option_id))
 
-    def _id_for_chain(self, symbol: str) -> str:
-        """The id of a ticker's tradable option chain, as ``get_chains`` picks the chain."""
-        return self._run(chain_id_for_symbol(self._state, symbol))
-
-    def _id_for_option(
-        self,
-        symbol: str,
-        expiration_date: str,
-        strike_price: Decimal | str | int,
-        option_type: str,
-    ) -> str:
-        """The id of the one option ``get_option_instrument_data`` returns."""
-        return self._run(
-            option_id_for_contract(self._state, symbol, expiration_date, strike_price, option_type)
-        )
-
-    def _id_for_group(self, symbol: str) -> str:
-        """The id of the first underlying instrument of the chain ``get_chains`` returns."""
-        return self._run(group_id_for_symbol(self._state, symbol))
-
 
 class AsyncMethods(AsyncCore):
     """The option chain and option lookups on ``AsyncClient``, as coroutines."""
@@ -360,23 +330,3 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: Any other request failure.
         """
         return await self._run(option_for_id(self._state, option_id))
-
-    async def _id_for_chain(self, symbol: str) -> str:
-        """The id of a ticker's tradable option chain, as ``get_chains`` picks the chain."""
-        return await self._run(chain_id_for_symbol(self._state, symbol))
-
-    async def _id_for_option(
-        self,
-        symbol: str,
-        expiration_date: str,
-        strike_price: Decimal | str | int,
-        option_type: str,
-    ) -> str:
-        """The id of the one option ``get_option_instrument_data`` returns."""
-        return await self._run(
-            option_id_for_contract(self._state, symbol, expiration_date, strike_price, option_type)
-        )
-
-    async def _id_for_group(self, symbol: str) -> str:
-        """The id of the first underlying instrument of the chain ``get_chains`` returns."""
-        return await self._run(group_id_for_symbol(self._state, symbol))

@@ -1,4 +1,4 @@
-"""Chain lookups on both clients: ``get_chains``, ``_id_for_chain`` and ``_id_for_group``.
+"""Chain lookups on both clients: ``get_chains`` and ``find_tradable_options``.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent.
@@ -27,7 +27,6 @@ from tests.options.lookups.fixtures import (
     CHAIN_REQUEST,
     CHAIN_URL,
     INSTRUMENT_REQUEST,
-    UNDERLYING_ID,
     answer_instrument,
     chain,
     empty_page,
@@ -42,11 +41,6 @@ pytestmark = pytest.mark.unit
 CHAIN_CALLS: dict[str, Callable[[Client, Any], object]] = {
     "get_chains": lambda client, symbol: client.get_chains(symbol),
     "find_tradable_options": lambda client, symbol: client.find_tradable_options(symbol),
-    "_id_for_chain": lambda client, symbol: client._id_for_chain(symbol),
-    "_id_for_group": lambda client, symbol: client._id_for_group(symbol),
-}
-SYMBOL_CALLS: dict[str, Callable[[Client, Any], object]] = {
-    name: CHAIN_CALLS[name] for name in ("get_chains", "_id_for_chain", "_id_for_group")
 }
 
 
@@ -147,58 +141,16 @@ def test_a_chain_answer_that_isnt_an_object_is_unreadable(client: Client, http: 
         client.get_chains("AAPL")
 
 
-def test_the_chain_id_helper_returns_the_tradable_chain_id_after_one_request(
-    client: Client, http: HttpMock
-):
-    answer_instrument(http)
-
-    assert client._id_for_chain("aapl") == CHAIN_ID
-    assert sent(http) == [INSTRUMENT_REQUEST]
-
-
-def test_the_group_id_helper_returns_the_first_underlying_id_after_two_requests(
-    client: Client, http: HttpMock
-):
-    answer_instrument(http)
-    http.get(CHAIN_URL, json=chain())
-
-    assert client._id_for_group("AAPL") == UNDERLYING_ID
-    assert sent(http) == [INSTRUMENT_REQUEST, CHAIN_REQUEST]
-
-
-@pytest.mark.parametrize(
-    "underlying",
-    ["removed", None, [], [{"instrument": "x", "quantity": 1}]],
-    ids=["removed", "null", "empty", "first-without-id"],
-)
-def test_a_chain_without_underlying_instruments_has_no_group_id(
-    client: Client, http: HttpMock, underlying: Any
-):
-    record = chain()
-    if underlying == "removed":
-        del record["underlying_instruments"]
-    else:
-        record["underlying_instruments"] = underlying
-    answer_instrument(http)
-    http.get(CHAIN_URL, json=record)
-
-    with pytest.raises(IncompleteResponseError) as raised:
-        client._id_for_group("AAPL")
-
-    assert (raised.value.field, raised.value.subject) == ("underlying_instruments", "AAPL")
-
-
 @pytest.mark.parametrize(
     ("symbol", "error"),
     [("  ", ValueError), (42, TypeError), (None, TypeError)],
     ids=["blank", "int", "None"],
 )
-@pytest.mark.parametrize("call", SYMBOL_CALLS)
 def test_a_bad_symbol_is_refused_before_any_request(
-    client: Client, http: HttpMock, symbol: object, error: type[Exception], call: str
+    client: Client, http: HttpMock, symbol: object, error: type[Exception]
 ):
     with pytest.raises(error, match=r"^symbol"):
-        SYMBOL_CALLS[call](client, symbol)
+        CHAIN_CALLS["get_chains"](client, symbol)
     assert http.calls == []
 
 
@@ -222,11 +174,3 @@ def test_a_failed_chain_request_raises_the_request_paths_exception(
 
     assert type(raised.value) is error
     assert sent(http) == [INSTRUMENT_REQUEST, CHAIN_REQUEST]
-
-
-def test_a_failed_instrument_request_raises_for_the_helpers(client: Client, http: HttpMock):
-    answer_instrument(http, status=500, json={"detail": "synthetic"})
-
-    with pytest.raises(RequestRefusedError):
-        client._id_for_chain("AAPL")
-    assert sent(http) == [INSTRUMENT_REQUEST]

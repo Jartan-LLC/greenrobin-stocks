@@ -242,20 +242,11 @@ def test_the_other_lookups_run_without_a_login(logged_out_client: Client, http: 
     logged_out_client.get_chains("AAPL")
     logged_out_client.get_option_instrument_data("AAPL", *CONTRACT)
     logged_out_client.get_option_instrument_data_by_id(OPTION_ID)
-    logged_out_client._id_for_chain("AAPL")
-    logged_out_client._id_for_option("AAPL", *CONTRACT)
-    logged_out_client._id_for_group("AAPL")
 
-    contract_search = search_request(CONTRACT_QUERY)
     assert sent(http) == [
         INSTRUMENT_REQUEST,
         CHAIN_REQUEST,
         INSTRUMENT_REQUEST,
-        contract_search,
+        search_request(CONTRACT_QUERY),
         ("GET", OPTION_URL, {}),
-        INSTRUMENT_REQUEST,
-        INSTRUMENT_REQUEST,
-        contract_search,
-        INSTRUMENT_REQUEST,
-        CHAIN_REQUEST,
     ]

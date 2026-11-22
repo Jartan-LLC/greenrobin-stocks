@@ -52,10 +52,9 @@ pytestmark = pytest.mark.unit
 TWO_CHAIN_SPX = [(CHAIN_A, "SPX"), (CHAIN_B, "SPXW")]
 TWO_CHAIN_REQUESTS = [index_request("SPX"), chain_request(CHAIN_A), chain_request(CHAIN_B)]
 
-# The chain lookups of both methods and the operations, each returning the picked chain's id.
+# The chain lookups of get_chains and the operations, each returning the picked chain's id.
 CHAIN_ID_CALLS: dict[str, Callable[[Client, str], str]] = {
     "get_chains": lambda client, symbol: str(client.get_chains(symbol).id),
-    "_id_for_chain": lambda client, symbol: client._id_for_chain(symbol),
     "chain_for_symbol": lambda client, symbol: str(
         client._run(chain_for_symbol(client._state, symbol)).id
     ),
@@ -123,7 +122,7 @@ def test_no_single_own_chain_is_ambiguous_over_the_chains(
     assert sent(http) == TWO_CHAIN_REQUESTS
 
 
-# The helpers and operations pick as get_chains does
+# The operations pick as get_chains does
 
 
 @pytest.mark.parametrize("call", CHAIN_ID_CALLS)
@@ -137,7 +136,7 @@ def test_each_chain_lookup_returns_the_picked_chains_id(client: Client, http: Ht
 def test_the_chain_id_is_the_listed_one_as_read(client: Client, http: HttpMock):
     answer_chains(http, "XSP", [(CHAIN_A.upper(), "XSP")])
 
-    assert client._id_for_chain("XSP") == CHAIN_A.upper()
+    assert CHAIN_ID_CALLS["chain_id_for_symbol"](client, "XSP") == CHAIN_A.upper()
 
 
 @pytest.mark.parametrize("call", CHAIN_ID_CALLS)
