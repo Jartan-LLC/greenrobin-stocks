@@ -230,7 +230,8 @@ which A-2 allows elsewhere. Both take the same parameters (N-4), among them:
 
 - `http_client`: a caller-built `httpx2.Client` for `Client`, or `httpx2.AsyncClient` for
   `AsyncClient`, for proxies, event hooks and custom transports;
-- `timeout`: the client's request timeout, in seconds.
+- `timeout`: the client's request timeout, in seconds;
+- `max_retries`: how many times the client sends a GET answered 429 or 503 again.
 
 N-1 doesn't apply to `__init__`; N-2 and A-2 do.
 
