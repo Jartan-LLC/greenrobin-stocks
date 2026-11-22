@@ -152,7 +152,8 @@ asyncio.run(main())
 The cancel is real: there is no sandbox, and it cancels the order in your account
 ([Limitations](project:limitations.md)). `cancel_stock_order` sends one cancel and returns
 `None` when Robinhood accepts it; look the order up afterwards to read its state
-([`cancel_stock_order`](project:#greenrobin_stocks.Client.cancel_stock_order)).
+([`cancel_stock_order`](project:#greenrobin_stocks.Client.cancel_stock_order)). Replace the
+placeholder id with the `id` of the open order, as read above.
 
 ```python
 from greenrobin_stocks import Client
