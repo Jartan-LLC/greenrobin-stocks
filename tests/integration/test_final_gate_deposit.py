@@ -9,7 +9,7 @@ beside its neighbours only.
 
 import dataclasses
 import io
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -39,7 +39,6 @@ from tests.integration.final_gate.gate import APPROVAL_WORD, Gate, Refused
 from tests.integration.final_gate.output import (
     CANCEL_NOTE,
     REASON_PREFIX,
-    SCREEN_CLOSE,
     SCREEN_OPEN,
     Screen,
 )
@@ -60,9 +59,10 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_XSP_ID,
     FinalGateFactory,
     FinalGateRefusal,
+    FinalGateRun,
     FinalGateScenario,
     FinalGateScenarioFactory,
-    FinalGateSetup,
+    screen_blocks,
 )
 from tests.integration.live_login import SETUP_MESSAGE
 
@@ -97,58 +97,16 @@ def refusal(status: int = 400) -> FinalGateRefusal:
 
 
 @dataclass(frozen=True)
-class Ran:
-    """One run: its scenario, collaborators, exit code and the deposit calls it made."""
+class Ran(FinalGateRun):
+    """One run: its collaborators and exit code, the scenario it ran and its deposit calls."""
 
     scenario: FinalGateScenario
-    setup: FinalGateSetup
-    code: int
     deposit_calls: int
-
-    @property
-    def lines(self) -> list[str]:
-        return self.setup.stdout.getvalue().splitlines()
-
-    @property
-    def outside(self) -> list[str]:
-        """Every line outside the approval screens."""
-        kept: list[str] = []
-        inside = False
-        for line in self.lines:
-            if line == SCREEN_OPEN:
-                inside = True
-            elif line == SCREEN_CLOSE:
-                inside = False
-            elif not inside:
-                kept.append(line)
-        return kept
-
-    def outcome(self, name: str) -> str | None:
-        """The outcome on ``name``'s step line, or ``None`` without one."""
-        found = [line for line in self.outside if line.startswith(f"{name}: ")]
-        assert len(found) <= 1, found
-        return found[0].removeprefix(f"{name}: ") if found else None
 
     def index_of(self, name: str) -> int:
         return next(
             index for index, line in enumerate(self.outside) if line.startswith(f"{name}: ")
         )
-
-
-def screen_blocks(lines: Sequence[str]) -> list[list[str]]:
-    """Every approval screen's inner lines, in order."""
-    blocks: list[list[str]] = []
-    current: list[str] | None = None
-    for line in lines:
-        if line == SCREEN_OPEN:
-            current = []
-        elif line == SCREEN_CLOSE:
-            if current is not None:
-                blocks.append(current)
-            current = None
-        elif current is not None:
-            current.append(line)
-    return blocks
 
 
 def start(  # noqa: PLR0913 -- the run's knobs a test varies
@@ -184,7 +142,7 @@ def start(  # noqa: PLR0913 -- the run's knobs a test varies
         gate=setup.gate,
         clock=setup.clock,
     )
-    return Ran(scenario, setup, code, len(calls))
+    return Ran(setup, code, scenario, len(calls))
 
 
 def count_deposits(client: Client, monkeypatch: pytest.MonkeyPatch) -> list[None]:

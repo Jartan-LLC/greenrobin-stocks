@@ -14,7 +14,7 @@ import json
 import sys
 import textwrap
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from types import ModuleType
@@ -44,8 +44,9 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_STOCK,
     FINAL_GATE_XSP_ID,
     FinalGateFactory,
+    FinalGateRun,
     FinalGateScenarioFactory,
-    FinalGateSetup,
+    non_gets,
 )
 
 pytestmark = pytest.mark.unit
@@ -139,38 +140,6 @@ TEST_STEP = ProductStep(
 )
 
 
-@dataclass(frozen=True)
-class Ran:
-    """One run: its collaborators and exit code."""
-
-    setup: FinalGateSetup
-    code: int
-
-    @property
-    def lines(self) -> list[str]:
-        return self.setup.stdout.getvalue().splitlines()
-
-    @property
-    def outside(self) -> list[str]:
-        """Every line outside the approval screens."""
-        kept: list[str] = []
-        inside = False
-        for line in self.lines:
-            if line == SCREEN_OPEN:
-                inside = True
-            elif line == SCREEN_CLOSE:
-                inside = False
-            elif not inside:
-                kept.append(line)
-        return kept
-
-    def outcome(self, name: str) -> str | None:
-        """The outcome on ``name``'s step line, or ``None`` without one."""
-        found = [line for line in self.outside if line.startswith(f"{name}: ")]
-        assert len(found) <= 1, found
-        return found[0].removeprefix(f"{name}: ") if found else None
-
-
 def quiet_scenario(scenario_factory: FinalGateScenarioFactory) -> RunArguments:
     """Register a run whose order steps before and after the product's all skip unscreened."""
     no_quote = (None, None)
@@ -205,7 +174,7 @@ def start(
     *,
     steps: tuple[ProductStep, ...] = (TEST_STEP,),
     contracts: Mapping[str, str] | None = None,
-) -> Ran:
+) -> FinalGateRun:
     arguments = replace(
         quiet_scenario(scenario_factory),
         product_contracts={PRODUCT: CONTRACT} if contracts is None else contracts,
@@ -218,11 +187,7 @@ def start(
         clock=setup.clock,
         product_steps=steps,
     )
-    return Ran(setup, code)
-
-
-def non_gets(http: HttpMock) -> list[httpx2.Request]:
-    return [call.request for call in http.calls if call.request.method != "GET"]
+    return FinalGateRun(setup, code)
 
 
 def product_orders(http: HttpMock) -> list[Mapping[str, Any]]:
@@ -330,7 +295,7 @@ def test_with_no_product_step_the_line_says_so_and_run_never_scans_the_package(
             **extra,
         )
 
-        ran = Ran(setup, code)
+        ran = FinalGateRun(setup, code)
         assert ran.outcome(STEP_NAME) == "skipped, no product step"
         assert not [line for line in ran.lines if "PLANTEDX" in line]
         assert ran.outside.index(f"{STEP_NAME}: skipped, no product step") < ran.outside.index(

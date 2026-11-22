@@ -2,7 +2,8 @@
 
 ``final_gate_setup`` builds the tool's collaborators on the suite mock, and
 ``final_gate_scenario`` plants a whole run's replies; the integration conftest imports both
-so pytest finds them. The final-gate tests import the data and builders from here.
+so pytest finds them. The final-gate tests import the data, the builders and the run
+record from here.
 """
 
 import datetime
@@ -20,6 +21,7 @@ from greenrobin_stocks import Client
 from tests.conftest import API, HttpMock
 from tests.harness import FakeClock, build_client
 from tests.integration.final_gate.gate import Gate
+from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN
 from tests.integration.final_gate.run import RunArguments
 
 
@@ -72,6 +74,72 @@ def final_gate_setup(http: HttpMock) -> Iterator[FinalGateFactory]:
     yield make
     for client in clients:
         cast("httpx2.Client", client._state.http).close()
+
+
+def non_gets(http: HttpMock) -> list[httpx2.Request]:
+    """Every request ``http`` recorded other than a GET, in order."""
+    return [call.request for call in http.calls if call.request.method != "GET"]
+
+
+def screen_blocks(lines: Sequence[str]) -> list[list[str]]:
+    """Every approval screen's inner lines in ``lines``, in order."""
+    blocks: list[list[str]] = []
+    current: list[str] | None = None
+    for line in lines:
+        if line == SCREEN_OPEN:
+            current = []
+        elif line == SCREEN_CLOSE:
+            if current is not None:
+                blocks.append(current)
+            current = None
+        elif current is not None:
+            current.append(line)
+    return blocks
+
+
+@dataclass(frozen=True)
+class FinalGateRun:
+    """One offline run of the tool: its collaborators and exit code, its output read by line.
+
+    Each test module subclasses it with the fields and lookups its own tests need.
+    """
+
+    setup: FinalGateSetup
+    code: int
+
+    @property
+    def lines(self) -> list[str]:
+        """Every line the run wrote."""
+        return self.setup.stdout.getvalue().splitlines()
+
+    @property
+    def outside(self) -> list[str]:
+        """Every line outside the approval screens."""
+        kept: list[str] = []
+        inside = False
+        for line in self.lines:
+            if line == SCREEN_OPEN:
+                inside = True
+            elif line == SCREEN_CLOSE:
+                inside = False
+            elif not inside:
+                kept.append(line)
+        return kept
+
+    @property
+    def screens(self) -> list[list[str]]:
+        """Every approval screen's inner lines, in order."""
+        return screen_blocks(self.lines)
+
+    def outcome(self, name: str) -> str | None:
+        """The outcome on ``name``'s step line, or ``None`` without one."""
+        found = [line for line in self.outside if line.startswith(f"{name}: ")]
+        assert len(found) <= 1, found
+        return found[0].removeprefix(f"{name}: ") if found else None
+
+    def screened(self, name: str) -> bool:
+        """Whether an approval screen showed ``name``'s order."""
+        return f"step: {name}" in self.lines
 
 
 _FINAL_GATE_ORDERS = f"{API}/orders/"

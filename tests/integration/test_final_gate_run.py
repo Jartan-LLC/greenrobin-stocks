@@ -49,11 +49,13 @@ from tests.integration.final_gate_offline import (
     FinalGateAccount,
     FinalGateFactory,
     FinalGateRefusal,
+    FinalGateRun,
     FinalGateScenario,
     FinalGateScenarioFactory,
     FinalGateSetup,
     final_gate_order_key,
     final_gate_order_keys,
+    non_gets,
 )
 from tests.integration.live_login import SETUP_MESSAGE
 
@@ -95,42 +97,13 @@ def with_gate(**changes: Any) -> tuple[FinalGateAccount, ...]:
 
 
 @dataclass(frozen=True)
-class Ran:
-    """One run: its scenario, collaborators and exit code."""
+class Ran(FinalGateRun):
+    """One run: its collaborators and exit code, and the scenario it ran."""
 
     scenario: FinalGateScenario
-    setup: FinalGateSetup
-    code: int
-
-    @property
-    def lines(self) -> list[str]:
-        return self.setup.stdout.getvalue().splitlines()
-
-    @property
-    def outside(self) -> list[str]:
-        """Every line outside the approval screens."""
-        kept: list[str] = []
-        inside = False
-        for line in self.lines:
-            if line == SCREEN_OPEN:
-                inside = True
-            elif line == SCREEN_CLOSE:
-                inside = False
-            elif not inside:
-                kept.append(line)
-        return kept
-
-    def outcome(self, name: str) -> str | None:
-        """The outcome on ``name``'s step line, or ``None`` without one."""
-        found = [line for line in self.outside if line.startswith(f"{name}: ")]
-        assert len(found) <= 1, found
-        return found[0].removeprefix(f"{name}: ") if found else None
 
     def index(self, line: str) -> int:
         return self.outside.index(line)
-
-    def screened(self, name: str) -> bool:
-        return f"step: {name}" in self.lines
 
 
 def start(
@@ -150,11 +123,7 @@ def start(
         gate=setup.gate,
         clock=setup.clock,
     )
-    return Ran(scenario, setup, code)
-
-
-def non_gets(http: HttpMock) -> list[httpx2.Request]:
-    return [call.request for call in http.calls if call.request.method != "GET"]
+    return Ran(setup, code, scenario)
 
 
 def orders(http: HttpMock) -> list[Mapping[str, Any]]:

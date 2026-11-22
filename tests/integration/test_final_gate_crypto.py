@@ -25,8 +25,6 @@ from tests.integration.final_gate.output import (
     CANCEL_NOTE,
     NO_REQUEST_NOTE,
     REASON_PREFIX,
-    SCREEN_CLOSE,
-    SCREEN_OPEN,
 )
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import Session
@@ -49,11 +47,12 @@ from tests.integration.final_gate_offline import (
     FinalGateAccount,
     FinalGateFactory,
     FinalGateRefusal,
+    FinalGateRun,
     FinalGateScenario,
     FinalGateScenarioFactory,
-    FinalGateSetup,
     final_gate_order_key,
     final_gate_order_keys,
+    non_gets,
 )
 
 pytestmark = pytest.mark.unit
@@ -99,51 +98,10 @@ def with_gate(**changes: Any) -> tuple[FinalGateAccount, ...]:
 
 
 @dataclass(frozen=True)
-class Ran:
-    """One run: its scenario, collaborators and exit code."""
+class Ran(FinalGateRun):
+    """One run: its collaborators and exit code, and the scenario it ran."""
 
     scenario: FinalGateScenario
-    setup: FinalGateSetup
-    code: int
-
-    @property
-    def lines(self) -> list[str]:
-        return self.setup.stdout.getvalue().splitlines()
-
-    @property
-    def outside(self) -> list[str]:
-        """Every line outside the approval screens."""
-        kept: list[str] = []
-        inside = False
-        for line in self.lines:
-            if line == SCREEN_OPEN:
-                inside = True
-            elif line == SCREEN_CLOSE:
-                inside = False
-            elif not inside:
-                kept.append(line)
-        return kept
-
-    @property
-    def screens(self) -> list[list[str]]:
-        """Every approval screen's inner lines, in order."""
-        blocks: list[list[str]] = []
-        current: list[str] | None = None
-        for line in self.lines:
-            if line == SCREEN_OPEN:
-                current = []
-            elif line == SCREEN_CLOSE and current is not None:
-                blocks.append(current)
-                current = None
-            elif current is not None:
-                current.append(line)
-        return blocks
-
-    def outcome(self, name: str) -> str | None:
-        """The outcome on ``name``'s step line, or ``None`` without one."""
-        found = [line for line in self.outside if line.startswith(f"{name}: ")]
-        assert len(found) <= 1, found
-        return found[0].removeprefix(f"{name}: ") if found else None
 
     def screen_of(self, name: str) -> list[str]:
         (found,) = [block for block in self.screens if f"step: {name}" in block]
@@ -171,11 +129,7 @@ def start(
         clock=setup.clock,
         product_steps=(),
     )
-    return Ran(scenario, setup, code)
-
-
-def non_gets(http: HttpMock) -> list[httpx2.Request]:
-    return [call.request for call in http.calls if call.request.method != "GET"]
+    return Ran(setup, code, scenario)
 
 
 def urls(http: HttpMock) -> list[str]:
@@ -343,7 +297,7 @@ def test_a_90_check_that_sends_or_raises_anything_else_stops_with_nothing_sent( 
         product_steps=(),
     )
 
-    ran = Ran(scenario, setup, code)
+    ran = Ran(setup, code, scenario)
     assert ran.code == STOP_EXIT
     if step_line is not None:
         assert step_line in ran.outside
@@ -377,7 +331,7 @@ def test_a_90_check_robinhood_refuses_stops_with_its_reason_line(
         clock=setup.clock,
     )
 
-    ran = Ran(scenario, setup, code)
+    ran = Ran(setup, code, scenario)
     line = "no crypto account check: rejected, RequestRefusedError, status 400"
     at = ran.outside.index(line)
     assert ran.outside[at + 1 : at + 3] == [
@@ -561,7 +515,7 @@ def test_a_crypto_order_answer_without_a_body_stops_with_the_order_listed_open(
         clock=setup.clock,
     )
 
-    ran = Ran(scenario, setup, code)
+    ran = Ran(setup, code, scenario)
     assert ran.outside[-2:] == [
         f"stopped at {LIMIT}: order answer without a body",
         f"still open: {LIMIT}",
@@ -607,7 +561,7 @@ def test_crypto_only_runs_the_reads_and_the_crypto_section_and_needs_only_the_pa
     )
 
     # THEN the lines are the account reads' and the crypto rows' only
-    ran = Ran(scenario, setup, code)
+    ran = Ran(setup, code, scenario)
     assert [line.split(": ", 1)[0] for line in ran.outside] == ["account reads", *CRYPTO_ROWS]
     assert code == 0
     # AND no stock, option, XSP, bank or deposit request went out, not even a read

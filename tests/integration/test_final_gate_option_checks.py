@@ -25,7 +25,7 @@ from greenrobin_stocks._options._quotes.models import OptionQuote
 from tests.conftest import HttpMock
 from tests.integration.final_gate.gate import APPROVAL_WORD
 from tests.integration.final_gate.option_reads import Contract, finder_by_strike
-from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN
+from tests.integration.final_gate.output import SCREEN_CLOSE
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import PriceSide, Quote, Session, far_enough
 from tests.integration.final_gate.steps import (
@@ -44,9 +44,9 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_XSP_SPREAD_ID,
     FinalGateFactory,
     FinalGateRefusal,
+    FinalGateRun,
     FinalGateScenario,
     FinalGateScenarioFactory,
-    FinalGateSetup,
     final_gate_order_keys,
 )
 
@@ -73,43 +73,15 @@ XSP_MOST = {CONTRACT_BUY: "6.000000", STOP_LIMIT: "29.000000", SPREAD: "3.000000
 
 
 @dataclass(frozen=True)
-class Ran:
-    """One run: its scenario, collaborators and exit code."""
+class Ran(FinalGateRun):
+    """One run: its collaborators and exit code, and the scenario it ran."""
 
     scenario: FinalGateScenario
-    setup: FinalGateSetup
-    code: int
-
-    @property
-    def lines(self) -> list[str]:
-        return self.setup.stdout.getvalue().splitlines()
-
-    @property
-    def outside(self) -> list[str]:
-        """Every line outside the approval screens."""
-        kept: list[str] = []
-        inside = False
-        for line in self.lines:
-            if line == SCREEN_OPEN:
-                inside = True
-            elif line == SCREEN_CLOSE:
-                inside = False
-            elif not inside:
-                kept.append(line)
-        return kept
-
-    def outcome(self, name: str) -> str | None:
-        found = [line for line in self.outside if line.startswith(f"{name}: ")]
-        assert len(found) <= 1, found
-        return found[0].removeprefix(f"{name}: ") if found else None
 
     def screen(self, name: str) -> list[str]:
         """The approval screen of ``name``'s order, from its step line to its close."""
         rest = self.lines[self.lines.index(f"step: {name}") :]
         return rest[: rest.index(SCREEN_CLOSE)]
-
-    def screened(self, name: str) -> bool:
-        return f"step: {name}" in self.lines
 
 
 def start(
@@ -128,7 +100,7 @@ def start(
         gate=setup.gate,
         clock=setup.clock,
     )
-    return Ran(scenario, setup, code)
+    return Ran(setup, code, scenario)
 
 
 def option_orders(http: HttpMock) -> dict[str, list[Mapping[str, Any]]]:

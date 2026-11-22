@@ -38,7 +38,7 @@ from tests.integration.final_gate.gate import (
     gated_http_client,
 )
 from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN, Screen
-from tests.integration.final_gate_offline import FinalGateFactory, FinalGateSetup
+from tests.integration.final_gate_offline import FinalGateFactory, FinalGateSetup, non_gets
 from tests.integration.live_login import log_in
 from tests.integration.offline import planted_record
 
@@ -98,10 +98,6 @@ def screen() -> Screen:
 
 def limit_buy(setup: FinalGateSetup) -> object:
     return setup.client.order_buy_limit(SYMBOL, 1, LIMIT_PRICE, account_number=ACCOUNT_NUMBER)
-
-
-def non_gets(http: HttpMock) -> list[httpx2.Request]:
-    return [call.request for call in http.calls if call.request.method != "GET"]
 
 
 def output(setup: FinalGateSetup) -> list[str]:

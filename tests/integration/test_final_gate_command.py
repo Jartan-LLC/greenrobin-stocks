@@ -25,7 +25,11 @@ from tests.integration.final_gate.command import launch, parse_arguments
 from tests.integration.final_gate.gate import Gate, GatedTransport
 from tests.integration.final_gate.products import ProductStep
 from tests.integration.final_gate.run import STOP_EXIT, RunArguments
-from tests.integration.final_gate_offline import FinalGateFactory, FinalGateScenarioFactory
+from tests.integration.final_gate_offline import (
+    FinalGateFactory,
+    FinalGateScenarioFactory,
+    non_gets,
+)
 from tests.integration.live_login import SETUP_MESSAGE
 
 pytestmark = pytest.mark.unit
@@ -61,10 +65,6 @@ def defined_options(capsys: pytest.CaptureFixture[str]) -> set[str]:
     with pytest.raises(SystemExit):
         parse_arguments(["--help"])
     return set(re.findall(r"--[a-z][a-z-]*", capsys.readouterr().out)) - {"--help"}
-
-
-def non_gets(http: HttpMock) -> list[httpx2.Request]:
-    return [call.request for call in http.calls if call.request.method != "GET"]
 
 
 def as_argv(arguments: RunArguments) -> list[str]:
