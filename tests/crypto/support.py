@@ -439,6 +439,21 @@ BRANCHES: list[Any] = [
 ORDER_ID_A = "a0de0000-0000-4000-8000-00000000000a"
 ORDER_ID_B = "b0de0000-0000-4000-8000-00000000000b"
 ORDER_ID_C = "c0de0000-0000-4000-8000-00000000000c"
+# A history field ``CryptoOrder`` can't read, with the value sent: a decimal and a timestamp.
+UNREADABLE_ORDER_FIELDS: list[Any] = [
+    pytest.param("average_price", "not a number", id="decimal"),
+    pytest.param("created_at", "not a time", id="timestamp"),
+]
+# A history item that can't be told closed, with the error it raises: one that isn't an object,
+# and one whose cancel_url is set but isn't text. The open-order reads build it, so it raises.
+NOT_KNOWN_CLOSED: list[Any] = [
+    pytest.param("not an order", r"^CryptoOrder: expected a JSON object$", id="not-an-object"),
+    pytest.param(
+        {"id": ORDER_ID_C, "cancel_url": 5},
+        r"^CryptoOrder\.cancel_url: expected a string$",
+        id="cancel-url-not-text",
+    ),
+]
 
 
 def order_url(order_id: str) -> str:

@@ -31,6 +31,7 @@ from greenrobin_stocks._crypto.reads import read_pairs
 from tests.conftest import NUMMUS, HttpMock
 from tests.crypto.support import (
     DOGE_PAIR_ID,
+    NOT_KNOWN_CLOSED,
     ORDER_ID_A,
     ORDER_ID_B,
     ORDER_ID_C,
@@ -38,6 +39,7 @@ from tests.crypto.support import (
     PAIRS_URL,
     REFUSED_IDS,
     REMOVED,
+    UNREADABLE_ORDER_FIELDS,
     assert_not_logged_instead,
     assert_nothing_logged,
     fixture,
@@ -120,16 +122,57 @@ def test_an_absent_null_or_empty_field_reads_none(
     assert getattr(order, field) is None
 
 
-# An unreadable average price raises the conversion error, and no list
+# The whole history read raises on any record it can't read, closed or open, and no list
 
 
-def test_an_unreadable_average_price_raises_naming_the_field(client: Client, http: HttpMock):
+@pytest.mark.parametrize(("field", "value"), UNREADABLE_ORDER_FIELDS)
+def test_an_unreadable_closed_order_fails_the_whole_history_read(
+    client: Client, http: HttpMock, field: str, value: str
+):
+    register_history(http, history_order(ORDER_ID_A), history_order(ORDER_ID_B, **{field: value}))
+
+    with pytest.raises(UnreadableFieldError, match=rf"^CryptoOrder\.{field}: "):
+        client.get_all_crypto_orders()
+
+
+# The open-order read builds only the open orders: a closed one it can't read is skipped
+
+
+@pytest.mark.parametrize(("field", "value"), UNREADABLE_ORDER_FIELDS)
+def test_a_closed_order_a_field_can_t_read_doesn_t_stop_the_open_order_read(
+    client: Client, http: HttpMock, field: str, value: str
+):
     register_history(
-        http, history_order(ORDER_ID_A), history_order(ORDER_ID_B, average_price="not a number")
+        http,
+        open_order(ORDER_ID_A),
+        history_order(ORDER_ID_B, **{field: value}),
+        open_order(ORDER_ID_C),
     )
 
-    with pytest.raises(UnreadableFieldError, match=r"^CryptoOrder\.average_price: "):
-        client.get_all_crypto_orders()
+    orders = client.get_all_open_crypto_orders()
+
+    assert [order.id for order in orders] == [ORDER_ID_A, ORDER_ID_C]
+    assert sent_requests(http) == [("GET", ORDERS_URL), ("GET", ORDERS_URL)]
+
+
+@pytest.mark.parametrize(("field", "value"), UNREADABLE_ORDER_FIELDS)
+def test_an_open_order_a_field_can_t_read_fails_the_open_order_read(
+    client: Client, http: HttpMock, field: str, value: str
+):
+    register_history(http, history_order(ORDER_ID_A), open_order(ORDER_ID_B, **{field: value}))
+
+    with pytest.raises(UnreadableFieldError, match=rf"^CryptoOrder\.{field}: "):
+        client.get_all_open_crypto_orders()
+
+
+@pytest.mark.parametrize(("item", "message"), NOT_KNOWN_CLOSED)
+def test_an_item_not_known_closed_fails_the_open_order_read(
+    client: Client, http: HttpMock, item: Any, message: str
+):
+    register_history(http, history_order(ORDER_ID_A), item)
+
+    with pytest.raises(UnreadableFieldError, match=message):
+        client.get_all_open_crypto_orders()
 
 
 # Two pages, in order, and only the two page GETs

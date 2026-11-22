@@ -21,6 +21,7 @@ from greenrobin_stocks._crypto.reads import is_path_segment
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
     CancelAllError,
+    JSONValue,
     RequestFailedError,
     UnexpectedResponseError,
     paginate,
@@ -76,9 +77,24 @@ def read_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
 
 
 def read_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
-    """Read the orders whose ``cancel_url`` is set, in order, from the whole history."""
-    orders = yield from read_orders(state)
-    return [order for order in orders if order.cancel_url is not None]
+    """Read the orders whose ``cancel_url`` is set, in order, from every page of the history.
+
+    Only the items that may be open are built, so a closed order a field can't read is
+    skipped; one that may be open and can't be read raises, once every page is read.
+    """
+    items = yield from paginate(state, ORDERS_URL)
+    return [build(CryptoOrder, item) for item in items if _may_be_open(item)]
+
+
+def _may_be_open(item: JSONValue) -> bool:
+    """Tell whether a history item may be an open order, before it is built.
+
+    An item is closed when it is an object whose ``cancel_url`` is absent, ``null`` or
+    ``""``, the values the model reads as ``None``. Any other item may be open: one that
+    isn't an object, or whose ``cancel_url`` isn't text, is built so that it raises rather
+    than skip what may be an open order.
+    """
+    return not isinstance(item, dict) or item.get("cancel_url") not in (None, "")
 
 
 def read_order(state: ClientState, order_id: object) -> Routine[CryptoOrder]:

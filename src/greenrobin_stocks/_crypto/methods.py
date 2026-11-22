@@ -1012,7 +1012,8 @@ class SyncMethods(SyncCore):
         """Read the open crypto orders.
 
         An order is open when its ``cancel_url`` is set, whatever its ``state``. It reads the
-        whole order history, from every page, and keeps the open orders.
+        whole order history, from every page, and builds only the open orders, so a closed
+        order with a value a field can't read doesn't stop it.
 
         Returns:
             The open orders, in Robinhood's order; ``[]`` when there are none.
@@ -1023,7 +1024,8 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that can't be
                 read, says how. No partial list is returned.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: An open order holds a value a field can't read, its
+                ``cancel_url`` included, or a history item isn't a JSON object.
         """
         return self._run(read_open_orders(self._state))
 
@@ -1083,11 +1085,12 @@ class SyncMethods(SyncCore):
     def cancel_all_crypto_orders(self) -> list[CryptoOrder]:
         """Cancel every open crypto order, one at a time, in Robinhood's order.
 
-        It reads the whole order history; an order is open when its ``cancel_url`` is set,
-        whatever its ``state``. Every open order's id is checked before the first cancel, and
-        an order the history lists twice is cancelled once. Each cancel is sent as
-        ``cancel_crypto_order`` sends it: one POST to the URL built from the order's id, never
-        to the received ``cancel_url``, resent only after a 401.
+        It reads the whole order history and builds only the open orders, so a closed order with a
+        value a field can't read doesn't stop it; an order is open when its ``cancel_url`` is set,
+        whatever its ``state``. Every open order's id is checked before the first cancel, and an
+        order the history lists twice is cancelled once. Each cancel is sent as
+        ``cancel_crypto_order`` sends it: one POST to the URL built from the order's id, never to
+        the received ``cancel_url``, resent only after a 401.
 
         A cancel can fail, for example for an order that filled after the history was read.
         Its answer is read as ``cancel_crypto_order`` reads it, so a 2xx answer that isn't
@@ -1117,7 +1120,8 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for an error status, with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how; no cancel is
                 sent.
-            UnreadableFieldError: The history holds a value a field can't read; no cancel is
+            UnreadableFieldError: An open order holds a value a field can't read, its
+                ``cancel_url`` included, or a history item isn't a JSON object; no cancel is
                 sent.
         """
         return self._run(cancel_open_orders(self._state))
@@ -2097,7 +2101,8 @@ class AsyncMethods(AsyncCore):
         """Read the open crypto orders.
 
         An order is open when its ``cancel_url`` is set, whatever its ``state``. It reads the
-        whole order history, from every page, and keeps the open orders.
+        whole order history, from every page, and builds only the open orders, so a closed
+        order with a value a field can't read doesn't stop it.
 
         Returns:
             The open orders, in Robinhood's order; ``[]`` when there are none.
@@ -2108,7 +2113,8 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that can't be
                 read, says how. No partial list is returned.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: An open order holds a value a field can't read, its
+                ``cancel_url`` included, or a history item isn't a JSON object.
         """
         return await self._run(read_open_orders(self._state))
 
@@ -2168,11 +2174,12 @@ class AsyncMethods(AsyncCore):
     async def cancel_all_crypto_orders(self) -> list[CryptoOrder]:
         """Cancel every open crypto order, one at a time, in Robinhood's order.
 
-        It reads the whole order history; an order is open when its ``cancel_url`` is set,
-        whatever its ``state``. Every open order's id is checked before the first cancel, and
-        an order the history lists twice is cancelled once. Each cancel is sent as
-        ``cancel_crypto_order`` sends it: one POST to the URL built from the order's id, never
-        to the received ``cancel_url``, resent only after a 401.
+        It reads the whole order history and builds only the open orders, so a closed order with a
+        value a field can't read doesn't stop it; an order is open when its ``cancel_url`` is set,
+        whatever its ``state``. Every open order's id is checked before the first cancel, and an
+        order the history lists twice is cancelled once. Each cancel is sent as
+        ``cancel_crypto_order`` sends it: one POST to the URL built from the order's id, never to
+        the received ``cancel_url``, resent only after a 401.
 
         A cancel can fail, for example for an order that filled after the history was read.
         Its answer is read as ``cancel_crypto_order`` reads it, so a 2xx answer that isn't
@@ -2202,7 +2209,8 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for an error status, with Robinhood's status and body,
                 ``RequestTimeoutError`` or ``ConnectionFailedError``, says how; no cancel is
                 sent.
-            UnreadableFieldError: The history holds a value a field can't read; no cancel is
+            UnreadableFieldError: An open order holds a value a field can't read, its
+                ``cancel_url`` included, or a history item isn't a JSON object; no cancel is
                 sent.
         """
         return await self._run(cancel_open_orders(self._state))

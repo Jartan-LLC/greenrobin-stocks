@@ -28,11 +28,13 @@ from greenrobin_stocks._crypto import history
 from greenrobin_stocks._request import install_session_hook
 from tests.conftest import NUMMUS, HttpMock
 from tests.crypto.support import (
+    NOT_KNOWN_CLOSED,
     ORDER_ID_A,
     ORDER_ID_B,
     ORDER_ID_C,
     ORDERS_URL,
     REMOVED,
+    UNREADABLE_ORDER_FIELDS,
     assert_not_logged_instead,
     count,
     fixture,
@@ -680,4 +682,61 @@ def test_cancel_all_refuses_an_unusable_open_order_id_before_any_post(
 
     assert (caught.value.method, caught.value.url, caught.value.body) == ("GET", ORDERS_URL, bad)
     assert posts(http) == []
+    assert_not_logged_instead(caplog)
+
+
+# Cancel-all builds only the open orders: a closed one it can't read is skipped, an open one
+# it can't read raises once every page is read, before any POST
+
+
+@pytest.mark.parametrize(("field", "value"), UNREADABLE_ORDER_FIELDS)
+def test_cancel_all_skips_a_closed_order_a_field_can_t_read(
+    client: Client, http: HttpMock, field: str, value: str
+):
+    http.get(
+        ORDERS_URL,
+        query={},
+        json=page(
+            open_order(ORDER_ID_A),
+            history_order(ORDER_ID_B, **{field: value}),
+            open_order(ORDER_ID_C),
+        ),
+    )
+    http.post(order_cancel_url(ORDER_ID_A), json={})
+    http.post(order_cancel_url(ORDER_ID_C), json={})
+
+    cancelled = client.cancel_all_crypto_orders()
+
+    assert [order.id for order in cancelled] == [ORDER_ID_A, ORDER_ID_C]
+    assert posts(http) == [order_cancel_url(ORDER_ID_A), order_cancel_url(ORDER_ID_C)]
+
+
+@pytest.mark.parametrize(("field", "value"), UNREADABLE_ORDER_FIELDS)
+def test_cancel_all_refuses_an_open_order_a_field_can_t_read_before_any_post(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, field: str, value: str
+):
+    watch_logs(caplog)
+    unreadable = open_order(ORDER_ID_B, **{field: value})
+    register_pages(http, ORDERS_URL, [open_order(ORDER_ID_A), unreadable], per_page=1, query={})
+    http.post(order_cancel_url(ORDER_ID_A), json={})
+
+    with pytest.raises(UnreadableFieldError, match=rf"^CryptoOrder\.{field}: "):
+        client.cancel_all_crypto_orders()
+
+    assert sent_requests(http) == [("GET", ORDERS_URL), ("GET", ORDERS_URL)]
+    assert_not_logged_instead(caplog)
+
+
+@pytest.mark.parametrize(("item", "message"), NOT_KNOWN_CLOSED)
+def test_cancel_all_refuses_an_item_not_known_closed_before_any_post(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, item: Any, message: str
+):
+    watch_logs(caplog)
+    register_pages(http, ORDERS_URL, [open_order(ORDER_ID_A), item], per_page=1, query={})
+    http.post(order_cancel_url(ORDER_ID_A), json={})
+
+    with pytest.raises(UnreadableFieldError, match=message):
+        client.cancel_all_crypto_orders()
+
+    assert sent_requests(http) == [("GET", ORDERS_URL), ("GET", ORDERS_URL)]
     assert_not_logged_instead(caplog)
