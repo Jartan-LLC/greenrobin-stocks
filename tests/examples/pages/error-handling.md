@@ -97,6 +97,10 @@ From [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_o
 that isn't an order means the cancel may have been accepted: read the order back with
 [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
 cancelling again, as [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says.
+Raised by `cancel_crypto_api_order` for an answer that can't be read as an order, it also means the
+cancel may have been accepted: read the order back with
+[`get_crypto_api_order_info`](project:#greenrobin_stocks.Client.get_crypto_api_order_info) before
+cancelling again.
 
 ### RequestTimeoutError
 
@@ -399,7 +403,7 @@ increment; the order can't be placed on that pair until Robinhood gives a usable
 Derives from `GreenrobinStocksError` only. An official Crypto Trading API order's POST went
 out, then the call failed, so Robinhood may have placed the order. `client_order_id` holds the
 client order id the POST carried, and the message ends with it. Every exception raised after
-the POST is one of the seven below: each is also the kind the request path or the model base
+the POST is one of the kinds below: each is also the kind the request path or the model base
 gives the failure, so `except RequestTimeoutError` still catches a timeout, and one `except
 CryptoApiOrderSentError` catches them all. The order is never sent again: look for its
 `client_order_id` among the orders `get_all_crypto_api_orders()` returns before placing the
