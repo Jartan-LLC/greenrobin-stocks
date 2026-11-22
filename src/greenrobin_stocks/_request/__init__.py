@@ -15,9 +15,6 @@ the package root read the same way in each slot:
 
 This slot alone also fills ``TIMEOUT_DOC``, since ``timeout`` is its setting.
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
-
-For now the hook only records ``timeout`` as given; the request path replaces its body and
-the fragments with the default, validation and limits it applies.
 """
 
 from dataclasses import dataclass
