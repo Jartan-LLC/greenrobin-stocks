@@ -15,6 +15,9 @@ from typing import cast
 
 from greenrobin_stocks._documents._paths import check_inside
 
+# 3.4.16's month names under the default C locale; strftime's %b follows the process's locale.
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
 
 def check_file_name(value: object) -> str | os.PathLike[str] | None:
     """Return ``value`` when it is ``None``, a ``str`` or an ``os.PathLike``.
@@ -32,7 +35,8 @@ def csv_name(kind: str, file_name: str | os.PathLike[str] | None, now: float) ->
     """Return the CSV's name: ``file_name`` with the suffix ``.csv``, or the dated default.
 
     The default, for ``None`` or ``""``, is ``<kind>_orders_<Mon-DD-YYYY>.csv`` from the
-    local date of ``now``, in seconds since the epoch. Otherwise the last suffix of
+    local date of ``now``, in seconds since the epoch, with the English month abbreviation
+    whatever the locale. Otherwise the last suffix of
     ``file_name`` is replaced by ``.csv``, or ``.csv`` is added when it has none.
 
     Raises:
@@ -41,7 +45,7 @@ def csv_name(kind: str, file_name: str | os.PathLike[str] | None, now: float) ->
     """
     if file_name is None or file_name == "":
         local = datetime.datetime.fromtimestamp(now, tz=datetime.UTC).astimezone()
-        date = local.strftime("%b-%d-%Y")
+        date = f"{_MONTHS[local.month - 1]}-{local.day:02d}-{local.year}"
         return Path(f"{kind}_orders_{date}.csv")
     name = Path(file_name)
     check_inside("file_name", name)

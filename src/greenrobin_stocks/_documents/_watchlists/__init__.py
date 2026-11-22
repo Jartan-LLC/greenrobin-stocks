@@ -10,9 +10,10 @@ the shared routines from ``lists.py``, not from this root: the root imports thos
 it initialises.
 
 This sub-package imports the stdlib, ``greenrobin_stocks._core``,
-``greenrobin_stocks._request``, ``greenrobin_stocks._models.base`` and the market data
-slot's root, ``greenrobin_stocks._market_data``; never the documents composition or
-another sub-package.
+``greenrobin_stocks._request``, ``greenrobin_stocks._models.base``,
+``greenrobin_stocks._documents._keys`` and the market data slot's root,
+``greenrobin_stocks._market_data``; never the documents composition or another
+sub-package.
 """
 
 # The exported names are bound with a redundant alias, the form type checkers and ruff's F401

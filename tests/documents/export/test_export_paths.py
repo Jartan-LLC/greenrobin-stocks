@@ -5,6 +5,8 @@ Each case runs the three exports over an empty history, so the file holds the he
 
 import datetime
 import os
+import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -163,10 +165,11 @@ def test_a_name_leaving_dir_path_raises_before_any_request(
     assert files_under(tmp_path) == ["target", "target/2026"]
 
 
-# No name, or "", is <kind>_orders_<Mon-DD-YYYY>.csv from the client's clock
+# No name, or "", is <kind>_orders_<Mon-DD-YYYY>.csv from the client's clock, in local time
 
 
-NOON_UTC = datetime.datetime(2026, 11, 17, 12, tzinfo=datetime.UTC).timestamp()
+# 2 a.m. UTC on 17 November 2026, still 16 November five hours behind UTC.
+EARLY_UTC = datetime.datetime(2026, 11, 17, 2, tzinfo=datetime.UTC).timestamp()
 UNSET_NAMES = [
     pytest.param({}, id="omitted"),
     pytest.param({"file_name": None}, id="None"),
@@ -174,9 +177,23 @@ UNSET_NAMES = [
 ]
 
 
+@pytest.fixture
+def five_hours_behind_utc() -> Iterator[None]:
+    """Set the process's local zone to UTC-5, so the local date differs from UTC's."""
+    if not hasattr(time, "tzset"):
+        pytest.skip("time.tzset is POSIX-only")
+    try:
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setenv("TZ", "EST5")
+            time.tzset()
+            yield
+    finally:
+        time.tzset()
+
+
 @pytest.mark.parametrize("kind", EXPORTS)
 @pytest.mark.parametrize("options", UNSET_NAMES)
-@pytest.mark.usefixtures("empty_history")
+@pytest.mark.usefixtures("empty_history", "five_hours_behind_utc")
 def test_without_a_name_the_dated_default_is_used(
     client: Client,
     harness_run: HarnessRun,
@@ -184,32 +201,25 @@ def test_without_a_name_the_dated_default_is_used(
     kind: Export,
     options: dict[str, Any],
 ):
-    set_clock(harness_run.client._state, FakeClock(NOON_UTC))
-    day = (
-        datetime.datetime.fromtimestamp(NOON_UTC, tz=datetime.UTC).astimezone().strftime("%b-%d-%Y")
-    )
+    set_clock(harness_run.client._state, FakeClock(EARLY_UTC))
+    name = f"{kind[0]}_orders_Nov-16-2026.csv"
 
     result = export(client, kind, tmp_path, **options)
 
-    assert result == (tmp_path / f"{kind[0]}_orders_{day}.csv").resolve()
-    assert files_under(tmp_path) == [f"{kind[0]}_orders_{day}.csv"]
+    assert result == (tmp_path / name).resolve()
+    assert files_under(tmp_path) == [name]
 
 
+@pytest.mark.usefixtures("five_hours_behind_utc")
 def test_the_default_name_reads_the_clock_not_the_system_date(
     client: Client, http: HttpMock, harness_run: HarnessRun, tmp_path: Path
 ):
     http.get(ORDERS_URL, json=page([]))
-    set_clock(harness_run.client._state, FakeClock(NOON_UTC - 400 * 86_400))
-    day = (
-        datetime.datetime.fromtimestamp(NOON_UTC - 400 * 86_400, tz=datetime.UTC)
-        .astimezone()
-        .strftime("%b-%d-%Y")
-    )
+    set_clock(harness_run.client._state, FakeClock(EARLY_UTC - 400 * 86_400))
 
     result = client.export_completed_stock_orders(tmp_path)
 
-    assert result.name == f"stock_orders_{day}.csv"
-    assert day.endswith("2025")
+    assert result.name == "stock_orders_Oct-12-2025.csv"
 
 
 # A file already at the target ends holding the new CSV only
@@ -292,6 +302,17 @@ def test_an_empty_account_number_raises_before_any_request(
 ):
     with pytest.raises(ValueError, match=r"^account_number must .*empty"):
         export(client, kind, tmp_path, account_number="")
+
+    assert http.calls == []
+    assert files_under(tmp_path) == []
+
+
+@pytest.mark.parametrize("kind", EXPORTS[:2])
+def test_an_account_number_that_isnt_letters_and_digits_raises_before_any_request(
+    client: Client, http: HttpMock, tmp_path: Path, kind: Export
+):
+    with pytest.raises(ValueError, match=r"^account_number must .*ASCII letters and digits"):
+        export(client, kind, tmp_path, account_number="12/34")
 
     assert http.calls == []
     assert files_under(tmp_path) == []

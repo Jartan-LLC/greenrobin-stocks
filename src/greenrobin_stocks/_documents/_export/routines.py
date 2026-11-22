@@ -26,11 +26,12 @@ from greenrobin_stocks._documents._export.rows import (
     OPTION_KEYS,
     STOCK_COLUMNS,
     STOCK_KEYS,
+    StockKind,
     crypto_row,
-    is_kept_stock,
     is_written_crypto,
     is_written_option,
     option_rows,
+    stock_kind,
     stock_rows,
 )
 from greenrobin_stocks._documents._keys import read_keys
@@ -66,12 +67,12 @@ def stock_export(
     name = csv_name("stock", check_file_name(file_name), state.clock.now())
     account = _check_account_number(account_number)
     items = yield from list_order_items(state, account_number=account)
-    orders = [
-        build(StockOrder, item)
+    kept: list[tuple[StockOrder, StockKind]] = [
+        (build(StockOrder, item), kind)
         for item in items
-        if is_kept_stock(read_keys(StockOrder, item, *STOCK_KEYS))
+        if (kind := stock_kind(read_keys(StockOrder, item, *STOCK_KEYS))) is not None
     ]
-    written = [(order, rows) for order in orders if (rows := stock_rows(order))]
+    written = [(order, rows) for order, kind in kept if (rows := stock_rows(order, kind))]
     symbols = yield from _stock_symbols(state, [order for order, _ in written])
     rows = [
         [symbol, *row]
@@ -92,8 +93,9 @@ def option_export(
 
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
-        ValueError: ``dir_path`` or ``account_number`` is empty, or ``file_name`` would place
-            the file outside it or has no name to put ``.csv`` on; nothing is sent.
+        ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds anything but
+            ASCII letters and digits, or ``file_name`` would place the file outside it or has
+            no name to put ``.csv`` on; nothing is sent.
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("option", check_file_name(file_name), state.clock.now())

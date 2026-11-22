@@ -8,7 +8,7 @@ link, so an order the export leaves out is never built. Every function is pure.
 """
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Literal
 
 from greenrobin_stocks._crypto import CryptoOrder
 from greenrobin_stocks._option_orders import OptionOrder
@@ -45,23 +45,27 @@ def _cells(raw: Mapping[str, Any], *keys: str) -> list[str]:
     return [cell(raw.get(key)) for key in keys]
 
 
-def _is_unset(value: object) -> bool:
-    return value is None or value == ""
-
-
 # The fields each export decides on, read before an order is built.
 STOCK_KEYS = ("state", "cancel")
 OPTION_KEYS = ("state",)
 CRYPTO_KEYS = ("state", "cancel_url")
 
 
-def is_kept_stock(order: StockOrder) -> bool:
-    """Whether the stock export builds ``order``: ``cancelled``, or ``filled`` and not cancellable.
+# How the stock export writes an order: one row, or one per fill.
+StockKind = Literal["filled", "cancelled"]
 
-    A ``cancelled`` order is kept whatever its fills, since its rows are its fills;
-    :func:`stock_rows` writes none for one without.
+
+def stock_kind(order: StockOrder) -> StockKind | None:
+    """How the stock export writes ``order``, or ``None`` when it doesn't build it.
+
+    ``"filled"`` for a ``filled`` order with no ``cancel``; ``"cancelled"`` for a
+    ``cancelled`` order whatever its fills, since its rows are its fills.
     """
-    return order.state == "cancelled" or (order.state == "filled" and order.cancel is None)
+    if order.state == "cancelled":
+        return "cancelled"
+    if order.state == "filled" and order.cancel is None:
+        return "filled"
+    return None
 
 
 def is_written_option(order: OptionOrder) -> bool:
@@ -74,30 +78,26 @@ def is_written_crypto(order: CryptoOrder) -> bool:
     return order.state == "filled" and order.cancel_url is None
 
 
-def stock_rows(order: StockOrder) -> list[list[str]]:
-    """Return a stock order's rows, each but its symbol cell; ``[]`` when it isn't written.
+def stock_rows(order: StockOrder, kind: StockKind) -> list[list[str]]:
+    """Return a stock order's rows, each but its symbol cell, as :func:`stock_kind` decided.
 
-    A ``filled`` order with no ``cancel`` is written as one row. A ``cancelled`` order is
-    written as one row per fill, which takes the fill's own ``timestamp``, ``quantity`` and
-    ``price``, and the order's ``type``, ``side`` and ``fees``; with no fill it isn't written.
-    No other order is written.
+    A ``"filled"`` order is one row. A ``"cancelled"`` order is one row per fill, which
+    takes the fill's own ``timestamp``, ``quantity`` and ``price``, and the order's
+    ``type``, ``side`` and ``fees``; with no fill it has none, and isn't written.
     """
     raw = order.raw
-    state = raw.get("state")
-    if state == "cancelled":
-        return [
-            [
-                cell(execution.raw.get("timestamp")),
-                *_cells(raw, "type", "side", "fees"),
-                *_cells(execution.raw, "quantity", "price"),
-            ]
-            for execution in order.executions or []
-        ]
-    if state == "filled" and _is_unset(raw.get("cancel")):
+    if kind == "filled":
         return [
             _cells(raw, "last_transaction_at", "type", "side", "fees", "quantity", "average_price")
         ]
-    return []
+    return [
+        [
+            cell(execution.raw.get("timestamp")),
+            *_cells(raw, "type", "side", "fees"),
+            *_cells(execution.raw, "quantity", "price"),
+        ]
+        for execution in order.executions or []
+    ]
 
 
 def option_rows(order: OptionOrder) -> list[list[str]]:
