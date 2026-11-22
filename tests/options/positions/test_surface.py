@@ -1,4 +1,4 @@
-"""The five methods' surface on both clients."""
+"""The position and history methods' surface on both clients."""
 
 import inspect
 import re

@@ -1,9 +1,9 @@
-"""The four finders on batched market data, on both clients.
+"""The finders on batched market data, on both clients.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent: one
 instrument lookup and one search per ticker, then the market data of every option kept in
-batches of 17.
+batches of ``MARKET_DATA_BATCH``.
 """
 
 from typing import Any

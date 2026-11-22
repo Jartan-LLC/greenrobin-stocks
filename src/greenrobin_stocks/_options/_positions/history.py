@@ -41,8 +41,7 @@ class OptionHistoricalsKeywords(TypedDict, total=False):
     bounds: str
 
 
-# The accepted values, in the order the ValueError lists them. Tuples, so an unhashable
-# value is refused like any other.
+# The accepted values, in the order the ValueError lists them.
 INTERVALS = ("5minute", "10minute", "hour", "day", "week")
 SPANS = ("day", "week", "year", "5year")
 BOUNDS = ("extended", "regular", "trading")

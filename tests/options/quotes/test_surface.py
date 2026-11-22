@@ -1,4 +1,4 @@
-"""The six methods' surface on both clients."""
+"""The market-data and finder methods' surface on both clients."""
 
 import inspect
 import re

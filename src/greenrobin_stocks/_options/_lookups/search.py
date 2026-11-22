@@ -30,7 +30,7 @@ _ACTIVE = "active"
 def search_options(
     state: ClientState, chain: ChainRef, filters: OptionFilters
 ) -> Routine[list[OptionInstrument]]:
-    """Read every page of one chain's active options, narrowed by the filters given.
+    """Read every page of one chain's active options, searched with the filters given.
 
     Args:
         state: The client's state.
@@ -38,7 +38,7 @@ def search_options(
         filters: The filters; one left ``None`` is not sent.
 
     Returns:
-        Every option the search answers, in page order, unfiltered.
+        Every option the search answers, in page order, not re-checked against the filters.
 
     Raises:
         UnreadableFieldError: A result can't be read as an option.

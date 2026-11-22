@@ -1,4 +1,4 @@
-"""The four position reads' ``account_number`` and login guard."""
+"""The position reads' ``account_number`` and login guard."""
 
 from collections.abc import Callable
 from typing import Any

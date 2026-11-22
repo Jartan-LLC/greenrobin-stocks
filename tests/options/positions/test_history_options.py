@@ -1,4 +1,4 @@
-"""The historicals keywords: 3.4.16's intervals, spans and bounds, others refused."""
+"""The historicals keywords: the accepted intervals, spans and bounds, any other value refused."""
 
 import re
 from typing import Any
