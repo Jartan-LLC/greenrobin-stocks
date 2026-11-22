@@ -130,11 +130,12 @@ raises that exception and keeps the file, so a passing failure doesn't stop a jo
 password prompt.
 
 **Another account's file.** The session file records the username of the full login that
-wrote it. A `login` given another username, ignoring case and leading or trailing spaces,
-raises `SessionUsernameMismatchError` before it sends anything: the client stays logged out
-and the file is left as it is. Build that account's client with a different `session_name` or
-`session_path`. A file that records no username, such as one `login_with_tokens` wrote, is
-used whatever username `login` is given, and so is any file when `login` is given no username.
+wrote it. A `login` given a username raises `SessionUsernameMismatchError` before it sends
+anything when the file records another username, ignoring case and leading or trailing spaces,
+or records none, such as a file `login_with_tokens` wrote: nothing says whose session that
+is. The client stays logged out and the file is left as it is. Give that account's client, or
+the client that calls `login_with_tokens`, a different `session_name` or `session_path`. A
+`login` given no username uses any file.
 
 A client logged in with a username also checks the file when it renews its session. When
 another client sharing the file has saved there a pair for another username, or one that
@@ -162,10 +163,10 @@ rh.login_with_tokens(
 
 Given only a refresh token, the client is logged in with no access token yet. `token_type`,
 `"Bearer"` by default, is sent before the access token in the `Authorization` header. Given
-neither token, `login_with_tokens` raises `ValueError` naming both; a token that isn't a
-`str` raises `TypeError`. After a successful call, the client's `kind` is `LoginKind.TOKEN`,
-and with storing on the tokens are written to the session file, so a later `login` can reuse
-them. They replace whatever session the file held, unasked. When that session recorded a
+neither token, `login_with_tokens` raises `ValueError` naming both; a token that isn't a `str`
+raises `TypeError`. After a successful call, the client's `kind` is `LoginKind.TOKEN`, and with
+storing on the tokens are written to the session file, so a later `login` given no username can
+reuse them. They replace whatever session the file held, unasked. When that session recorded a
 username, `login_with_tokens` logs a WARNING naming the file, and the clients logged in with
 that username and sharing the file raise `SessionUsernameMismatchError` at their next renewal.
 

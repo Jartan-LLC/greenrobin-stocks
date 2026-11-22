@@ -4,7 +4,8 @@ A client logged in with a username (a full login here) that finds, at its renewa
 another sharer saved for another username, or one recording none, raises
 ``SessionUsernameMismatchError`` before sending anything, and leaves the file and its own
 session as they were. Its own username's pair, compared as ``login`` compares them, is adopted.
-A client logged in by token knows no username and adopts any pair. A token login that replaces
+A client logged in by token knows no username and adopts any pair. The refused client's next
+``login`` with its username refuses that file too. A token login that replaces
 a file recording a username logs a WARNING naming none, and one that can't read the file
 replaces nothing.
 
@@ -161,6 +162,32 @@ def test_a_username_client_refuses_a_pair_not_its_own(  # noqa: PLR0913, PLR0917
     assert raised.value.session_file == session_file
     assert USERNAME not in str(raised.value)
     assert OTHER_USERNAME not in str(raised.value)
+
+
+def test_a_username_client_refused_a_token_login_s_pair_is_refused_by_its_next_login_too(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+) -> None:
+    # GIVEN a client logged in as USERNAME whose renewal raised on a token login's pair
+    log_in_with_username(logged_out_client, http)
+    save_sharers_pair(session_file, harness_run, None)
+    data = session_file.read_bytes()
+    with pytest.raises(SessionUsernameMismatchError):
+        renew(logged_out_client, http, "refresh_token")
+    sent_before = len(http.calls)
+
+    # WHEN it logs in again with its username, as a restarted job does
+    with pytest.raises(SessionUsernameMismatchError):
+        logged_out_client.login(USERNAME, PLANTED_PASSWORD, gr_token=PLANTED_GR_TOKEN)
+
+    # THEN nothing was sent, the client is logged out, and the file is as it was
+    assert http.calls[sent_before:] == []
+    assert logged_out_client.get_login_state() == LoginState(
+        logged_in=False, kind=None, session_file=None
+    )
+    assert session_file.read_bytes() == data
 
 
 # A username's client adopts its own username's pair

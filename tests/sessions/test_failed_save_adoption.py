@@ -91,7 +91,7 @@ def test_a_full_login_whose_save_failed_never_takes_back_the_refused_stored_pair
 ) -> None:
     # GIVEN a stored session Robinhood refuses and can't refresh, so login() goes on to a
     # full login, whose new pair can't be saved: the file keeps the refused pair
-    support.write_session_file(session_file, support.saved_record())
+    support.write_session_file(session_file, support.saved_record(username=USERNAME))
     before = session_file.read_bytes()
     support.refuse_check(http)
     http.post(TOKEN_URL, status=400, json={"error": "invalid_grant"})

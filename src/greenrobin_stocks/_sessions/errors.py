@@ -60,20 +60,20 @@ class FullLoginRequiredError(GreenrobinStocksError):
 class SessionUsernameMismatchError(GreenrobinStocksError):
     """The session file holds a session that isn't the client's username's.
 
-    A full login records its username in the session file it writes. ``login()`` given another
-    username, ignoring case and leading or trailing spaces, raises this before it sends
-    anything: the client stays logged out and the file is left as it is. A session file that
-    records no username, such as one a token login wrote, is used whatever username
-    ``login()`` is given.
+    A full login records its username in the session file it writes. ``login()`` given a
+    username raises this before it sends anything when the file records another username,
+    ignoring case and leading or trailing spaces, or records none, such as one a token login
+    wrote: the client stays logged out and the file is left as it is. ``login()`` given no
+    username uses any session file.
 
     A client whose session records a username raises it too when, renewing its session, it
     finds in the file a pair another sharer saved for another username or for none, such as
     a token login's: it sends nothing, and the file and the client's session are left as they
     are. A client logged in by token knows no username, and takes any sharer's pair.
 
-    Each account needs its own session file, so build the other account's client with a
-    different ``session_name`` or ``session_path``. The message names the file and the
-    remedy, and no username.
+    Each account needs its own session file, and so does a token login beside clients logged
+    in with a username, so build the other client with a different ``session_name`` or
+    ``session_path``. The message names the file and the remedy, and no username.
 
     Attributes:
         session_file: The session file.

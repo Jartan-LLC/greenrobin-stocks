@@ -146,7 +146,7 @@ def test_login_raises_oserror_before_the_refresh_when_the_refused_point_cant_use
 ) -> None:
     # GIVEN a stored session whose check is refused 401, and a store that fails only when the
     # renewal at the refused point reads the file or takes its lock
-    support.write_session_file(session_file, support.saved_record())
+    support.write_session_file(session_file, support.saved_record(username=USERNAME))
     stored = session_file.read_bytes()
     support.refuse_check(http)
     break_store(passing=1)

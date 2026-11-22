@@ -81,8 +81,8 @@ from greenrobin_stocks._sessions.state import (
     SessionRecord,
     SessionState,
     lifetime,
+    may_use,
     replace_current,
-    same_username,
     text,
 )
 from greenrobin_stocks._sessions.store import failure_reason, load, locked, save
@@ -275,7 +275,7 @@ def _renew_held(state: ClientState, stale: SessionRecord, trigger: str) -> Routi
     if settings.store_session:
         found = yield from load(settings.session_file)
         if found is not None and _adoptable(found, stale, current.synced):
-            if not _same_account(current.record.username, found.username):
+            if not may_use(current.record.username, found.username):
                 raise SessionUsernameMismatchError(settings.session_file)
             adopted = replace(current, record=found, dead=None, synced=found)
             if replace_current(state, current, adopted):
@@ -314,17 +314,6 @@ def _renew_held(state: ClientState, stale: SessionRecord, trigger: str) -> Routi
 
 def _adoptable(found: SessionRecord, stale: SessionRecord, synced: SessionRecord | None) -> bool:
     return synced is not None and not found.same_pair(stale) and not found.same_pair(synced)
-
-
-def _same_account(own: str | None, found: str | None) -> bool:
-    """Whether a client whose session records ``own`` may adopt a pair recorded for ``found``.
-
-    A client that knows no username (a token login's) adopts any pair; one that knows its
-    username adopts only a pair recorded for the same username.
-    """
-    if not own:
-        return True
-    return found is not None and same_username(own, found)
 
 
 def _mark_dead(state: ClientState, current: Session, stale: SessionRecord) -> None:

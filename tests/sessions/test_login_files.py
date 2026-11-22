@@ -116,7 +116,9 @@ def test_an_existing_loose_session_file_is_0600_after_the_write(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path, loose: int
 ) -> None:
     session_file.parent.mkdir()
-    session_file.write_text(json.dumps({"token_type": "Bearer", "access_token": "acc-Old2y"}))
+    session_file.write_text(
+        json.dumps({"token_type": "Bearer", "access_token": "acc-Old2y", "username": USERNAME})
+    )
     session_file.chmod(loose)
     # The file holds an access token: its check is refused, so the full login writes it.
     support.refuse_check(http)

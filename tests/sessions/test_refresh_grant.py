@@ -310,7 +310,7 @@ def test_a_failed_refresh_goes_to_one_full_login_with_the_stored_device_token(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path, reply: dict[str, Any]
 ) -> None:
     # GIVEN a refused check, a refresh that fails as ``reply`` says, then a full login's answer
-    write_full_login_file(session_file)
+    support.write_session_file(session_file, support.saved_record(username=USERNAME))
     support.refuse_check(http)
     http.post(TOKEN_URL, **reply)
     http.post(
@@ -354,7 +354,7 @@ def test_a_failed_refresh_goes_to_one_full_login_with_the_stored_device_token(
 def test_a_stored_session_without_a_device_token_goes_to_a_full_login_with_no_refresh(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path, record: SessionRecord
 ) -> None:
-    support.write_session_file(session_file, replace(record, device_token=None))
+    support.write_session_file(session_file, replace(record, device_token=None, username=USERNAME))
     support.refuse_check(http)
     http.post(TOKEN_URL, json=token_answer(access_token=FULL_ACCESS_TOKEN))
 
@@ -378,7 +378,7 @@ def test_a_refresh_answered_retry_later_raises_it_with_the_file_unchanged(
     session_file: Path,
     status: int,
 ) -> None:
-    write_full_login_file(session_file)
+    support.write_session_file(session_file, support.saved_record(username=USERNAME))
     content = session_file.read_bytes()
     support.refuse_check(http)
     http.post(TOKEN_URL, status=status, json={"detail": "synthetic: later"})

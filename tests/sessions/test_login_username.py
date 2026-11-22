@@ -1,4 +1,7 @@
-"""The username a session file records, and the login that refuses another username's file.
+"""The username a session file records, and the login that refuses a file not its username's.
+
+A login given a username refuses a file that records another username or none; a login given
+no username uses any file.
 
 Each case runs on both clients through the harness, logged out, on the suite mock, with the
 session file in a temporary directory. Every token and username is synthetic (``support``).
@@ -181,7 +184,7 @@ def test_a_login_given_the_recorded_username_uses_the_stored_session(
     assert session_file.read_bytes() == data
 
 
-# A file that records no username is used whatever username is given
+# A file that records no username: a login given a username refuses it, one given none uses it
 
 
 def write_token_login_file(client: GuardedClient, session_file: Path) -> None:
@@ -198,15 +201,16 @@ def write_four_key_file(client: GuardedClient, session_file: Path) -> None:
 
 
 WriteFile = Callable[[GuardedClient, Path], None]
-
-
-@pytest.mark.parametrize(
+FILES_WITHOUT_A_USERNAME = pytest.mark.parametrize(
     "write_file",
     [write_token_login_file, write_four_key_file],
     ids=["token-login-file", "four-key-file"],
 )
+
+
+@FILES_WITHOUT_A_USERNAME
 @pytest.mark.parametrize("username", [USERNAME, OTHER_USERNAME])
-def test_a_file_without_a_username_is_used_whatever_username_is_given(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+def test_a_login_given_a_username_refuses_a_file_without_one(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     logged_out_client: GuardedClient,
     http: HttpMock,
     session_file: Path,
@@ -214,12 +218,39 @@ def test_a_file_without_a_username_is_used_whatever_username_is_given(  # noqa: 
     write_file: WriteFile,
     username: str,
 ) -> None:
+    # GIVEN a session file that records no username
     support.refuse_prompts(monkeypatch)
     write_file(logged_out_client, session_file)
     assert "username" not in stored(session_file)
+    data = session_file.read_bytes()
+
+    # WHEN a login is given a username
+    with pytest.raises(SessionUsernameMismatchError) as raised:
+        logged_out_client.login(username, PLANTED_PASSWORD)
+
+    # THEN nothing was sent, the client is logged out, and the file is as it was
+    assert http.calls == []
+    assert logged_out_client.get_login_state() == LOGGED_OUT
+    assert session_file.read_bytes() == data
+    assert raised.value.session_file == session_file
+    assert username not in str(raised.value)
+
+
+@FILES_WITHOUT_A_USERNAME
+def test_a_login_given_no_username_uses_a_file_without_one(
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    write_file: WriteFile,
+) -> None:
+    support.refuse_prompts(monkeypatch)
+    write_file(logged_out_client, session_file)
+    data = session_file.read_bytes()
     support.accept_check(http)
 
-    logged_out_client.login(username, PLANTED_PASSWORD)
+    logged_out_client.login()
 
     assert requests_sent(http) == [("GET", f"{CHECK_URL}?nonzero=true")]
     assert logged_out_client.get_login_state().kind is LoginKind.STORED_SESSION
+    assert session_file.read_bytes() == data

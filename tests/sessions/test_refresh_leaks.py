@@ -6,6 +6,7 @@ timed out, malformed, no device token, retry later), and at routine level the re
 storing off and with a failed save.
 """
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -82,7 +83,7 @@ def test_a_refresh_at_login_leaks_nothing(
 def test_a_failed_refresh_and_its_full_login_leak_nothing(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path, reply: dict[str, Any]
 ) -> None:
-    support.write_session_file(session_file, support.saved_record())
+    support.write_session_file(session_file, support.saved_record(username=USERNAME))
     support.refuse_check(http)
     http.post(TOKEN_URL, **reply)
     http.post(TOKEN_URL, json=token_answer())
@@ -98,7 +99,12 @@ def test_a_stored_session_without_a_device_token_leaks_nothing(
 ) -> None:
     support.write_session_file(
         session_file,
-        renewal_support.pair_record(PLANTED_ACCESS_TOKEN, PLANTED_REFRESH_TOKEN, device_token=None),
+        replace(
+            renewal_support.pair_record(
+                PLANTED_ACCESS_TOKEN, PLANTED_REFRESH_TOKEN, device_token=None
+            ),
+            username=USERNAME,
+        ),
     )
     support.refuse_check(http)
     http.post(TOKEN_URL, json=token_answer())

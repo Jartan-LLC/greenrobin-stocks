@@ -9,8 +9,8 @@ The rules a ``SessionRecord`` built from JSON follows live here, for the login's
 refresh's answer and the session file alike: ``text`` for its strings (the verification reads
 its answers with it too), ``lifetime`` for its ``expires_in``, and
 ``SessionRecord.authorization`` for the ``Authorization`` header it gives, which
-``make_current`` sets. ``same_username`` is the one comparison of usernames, for the login
-and the renewal alike.
+``make_current`` sets. ``same_username`` is the one comparison of usernames, and ``may_use``
+the one rule for whose session a client may take, for the login and the renewal alike.
 """
 
 import itertools
@@ -197,6 +197,34 @@ def same_username(left: str, right: str) -> bool:
         True
     """
     return left.strip().casefold() == right.strip().casefold()
+
+
+def may_use(username: str | None, recorded: str | None) -> bool:
+    """Whether a client with ``username`` may take a session recorded for ``recorded``.
+
+    A client with no username (a token login's, or a login whose username is left to the
+    prompt) may take any session. One with a username takes only a session recorded for the
+    same username: one recorded for none, such as a token login's, says nothing of whose it
+    is, so it is refused as another username's is.
+
+    Args:
+        username: The client's username, or ``None`` or ``""`` for none.
+        recorded: The username the session records, or ``None``.
+
+    Returns:
+        True when the client may take the session.
+
+    Examples:
+        >>> may_use("ann@example.com", "Ann@Example.com ")
+        True
+        >>> may_use("ann@example.com", None)
+        False
+        >>> may_use(None, "bob@example.com")
+        True
+    """
+    if not username:
+        return True
+    return recorded is not None and same_username(username, recorded)
 
 
 def make_current(state: ClientState, session: Session | None) -> None:

@@ -104,7 +104,9 @@ def need_a_renewal(
     """
     support.write_session_file(
         session_file,
-        support.saved_record(issued_at=harness_run.clock.now(), expires_in=LIFETIME),
+        support.saved_record(
+            issued_at=harness_run.clock.now(), expires_in=LIFETIME, username=USERNAME
+        ),
     )
     support.accept_check(http)
     client.login()

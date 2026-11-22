@@ -612,6 +612,7 @@ def write_session(session_file: Path, content: dict[str, Any]) -> None:
             "token_type": "Bearer",
             "refresh_token": "ref-Old1x",
             "device_token": PLANTED_DEVICE_TOKEN,
+            "username": USERNAME,
         },
     ],
     ids=["refresh-only-file"],

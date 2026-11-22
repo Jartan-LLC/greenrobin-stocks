@@ -196,15 +196,17 @@ def test_a_four_key_file_s_record_keeps_its_age_lifetime_and_scope_absent(
 
 
 # A check refused 401 goes to the refused point; with its refresh refused too, to
-# the full login with the file's device token (the refresh is test_refresh_grant.py's)
+# the full login with the file's device token (the refresh is test_refresh_grant.py's).
+# The login takes its username from the prompt: given one, it would refuse the four-key file.
 
 
 @FILE_FORMATS
-def test_a_check_refused_401_runs_the_full_login_with_the_file_s_device_token(
+def test_a_check_refused_401_runs_the_full_login_with_the_file_s_device_token(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     harness_run: HarnessRun,
     logged_out_client: GuardedClient,
     http: HttpMock,
     session_file: Path,
+    monkeypatch: pytest.MonkeyPatch,
     write_file: WriteFile,
 ) -> None:
     write_file(harness_run, session_file)
@@ -212,8 +214,9 @@ def test_a_check_refused_401_runs_the_full_login_with_the_file_s_device_token(
     http.get(CHECK_URL, status=401, json={"detail": "synthetic: token expired"})
     http.post(TOKEN_URL, status=400, json={"error": "invalid_grant"})
     http.post(TOKEN_URL, json=token_answer(access_token=NEW_ACCESS_TOKEN))
+    support.answer_prompts(monkeypatch)
 
-    logged_out_client.login(USERNAME, PLANTED_PASSWORD)
+    logged_out_client.login(password=PLANTED_PASSWORD)
 
     assert requests_sent(http) == [
         ("GET", f"{CHECK_URL}?nonzero=true"),
@@ -235,7 +238,9 @@ def test_a_check_refused_401_runs_the_full_login_with_the_file_s_device_token(
 def test_a_refresh_only_file_runs_the_full_login_with_its_device_token_and_no_check(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path
 ) -> None:
-    support.write_session_file(session_file, support.saved_record(access_token=None))
+    support.write_session_file(
+        session_file, support.saved_record(access_token=None, username=USERNAME)
+    )
     http.post(TOKEN_URL, status=400, json={"error": "invalid_grant"})
     http.post(TOKEN_URL, json=token_answer(access_token=NEW_ACCESS_TOKEN))
 
@@ -309,7 +314,7 @@ def test_a_check_that_fails_otherwise_raises_logged_out_with_the_file_kept(
     case: tuple[dict[str, Any], type[Exception]],
 ) -> None:
     reply, error = case
-    support.write_session_file(session_file, support.saved_record())
+    support.write_session_file(session_file, support.saved_record(username=USERNAME))
     content = session_file.read_bytes()
     http.get(CHECK_URL, **reply)
 
