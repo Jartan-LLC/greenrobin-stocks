@@ -1,4 +1,4 @@
-"""The three stage-1 builders, ``OrderSpec`` and the refusal order."""
+"""The stage-1 builders, ``OrderSpec`` and the refusal order."""
 
 import dataclasses
 import re

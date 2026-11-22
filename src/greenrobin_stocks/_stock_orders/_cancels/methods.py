@@ -112,8 +112,9 @@ class SyncMethods(SyncCore):
         session renewal that needs a full login, stops the run at once and sends none of the rest. A
         note on it says the cancel it stopped may have been accepted and counts the orders
         cancelled, failed, not attempted and not named, but names no id; a ``KeyboardInterrupt`` or
-        a task cancellation carries no such note. The orders cancelled stay cancelled; re-read the
-        open orders to see what is left.
+        a task cancellation carries no such note. The orders cancelled stay cancelled; call this
+        again to cancel the rest, or read ``get_all_stock_orders`` for the orders that still have
+        a ``cancel`` URL.
 
         Args:
             account_number: Only this account's open orders.
@@ -243,8 +244,9 @@ class AsyncMethods(AsyncCore):
         session renewal that needs a full login, stops the run at once and sends none of the rest. A
         note on it says the cancel it stopped may have been accepted and counts the orders
         cancelled, failed, not attempted and not named, but names no id; a ``KeyboardInterrupt`` or
-        a task cancellation carries no such note. The orders cancelled stay cancelled; re-read the
-        open orders to see what is left.
+        a task cancellation carries no such note. The orders cancelled stay cancelled; call this
+        again to cancel the rest, or read ``get_all_stock_orders`` for the orders that still have
+        a ``cancel`` URL.
 
         Args:
             account_number: Only this account's open orders.

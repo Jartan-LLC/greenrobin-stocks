@@ -59,8 +59,11 @@ def prepare_order(
 
     Raises:
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits, with nothing sent; or
-            a caller price isn't a multiple of the instrument's tick.
+        ValueError: ``account_number`` isn't ASCII letters and digits, with nothing sent; a
+            caller price isn't a multiple of the instrument's tick; a trailing sell's stop
+            price would be at or below zero; a trailing stop's rounded stop price isn't below
+            the last trade price for a sell or above it for a buy; or ``spec`` lacks a value
+            its kind sends.
         DefaultAccountError: Without a number, none or several accounts are marked.
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The instrument has no ``url`` or has a ``min_tick_size``

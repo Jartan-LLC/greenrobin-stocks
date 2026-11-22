@@ -242,11 +242,11 @@ def test_the_calls_place_every_method():
     assert [name for name, _, _ in CALLS] == list(METHODS)
 
 
-# No 3.4.16 inventory name at module level
+# No removed 3.4.16 name at module level
 
 
 @pytest.mark.parametrize("path", MODULES, ids=lambda p: p.name)
-def test_no_module_level_name_is_a_3_4_16_inventory_name(path: Path):
+def test_no_module_level_name_is_a_removed_3_4_16_name(path: Path):
     module = importlib.import_module(f"{_placement.__name__}.{path.stem}")
     if path.stem == "__init__":
         module = _placement

@@ -1,4 +1,4 @@
-"""The four hours reads on both clients: the hours model, the lookup and the links it follows.
+"""The hours reads on both clients: the hours model, the lookup and the links it follows.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
 fixtures and synthetic variants of them, and asserts the exact requests sent. Where two

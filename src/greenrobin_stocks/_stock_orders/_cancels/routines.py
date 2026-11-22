@@ -6,10 +6,10 @@ send through :func:`send_cancel`, which reads a success reply with history's
 ``order_of_reply``: one that holds no order with an id raises ``UnexpectedResponseError``,
 since the cancel may have been accepted. Only cancel-all catches an exception: an open order
 the model can't read, or whose id fails the id check, which it counts as not cancelled; a
-failed cancel's, so it can try the rest; any other a cancel raises, to note which orders still
-stand before raising it again; and an open order's ``account`` URL that ``httpx2`` can't
-parse, which its account check then refuses. Every other request or page failure propagates
-as the request path raised it.
+failed cancel's, so it can try the rest; any other a cancel raises, to note how many orders
+were cancelled, failed, not attempted and not named before raising it again; and an open
+order's ``account`` URL that ``httpx2`` can't parse, which its account check then refuses.
+Every other request or page failure propagates as the request path raised it.
 """
 
 from collections.abc import Iterable
@@ -256,7 +256,8 @@ def _stopped_note(cancelled: int, failed: int, untried: int, uncancelled: int) -
     note = (
         "Cancel-all stopped during a cancel, which may have been accepted."
         f" Cancelled: {cancelled}. Failed: {failed}. Not attempted: {untried}."
-        " Read the open orders (get_all_open_stock_orders) to see which still stand."
+        " Run cancel_all_stock_orders again to cancel the rest, or read get_all_stock_orders"
+        " for the orders that still have a cancel URL."
     )
     if uncancelled:
         note += f" {uncancelled_text(uncancelled)}."

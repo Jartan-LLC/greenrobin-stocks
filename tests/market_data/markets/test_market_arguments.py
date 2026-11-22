@@ -17,7 +17,7 @@ from tests.conftest import HttpMock
 pytestmark = pytest.mark.unit
 
 DATE = "2026-01-02"
-# The four reads taking ``market``, with the arguments after it.
+# The reads taking ``market``, with the arguments after it.
 MARKET_READS = [
     pytest.param("get_market_today_hours", (), id="today"),
     pytest.param("get_market_next_open_hours", (), id="next-open"),
@@ -86,7 +86,7 @@ def assert_refused_quietly(
     assert [r for r in caplog.records if r.name.startswith("greenrobin_stocks._market_data")] == []
 
 
-# A bad market, on each of the four hours reads
+# A bad market, on each hours read
 
 
 @pytest.mark.parametrize(("method", "after"), MARKET_READS)

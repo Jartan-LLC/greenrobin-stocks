@@ -252,11 +252,11 @@ def test_a_sale_and_a_refusal_emit_no_record_of_their_own_and_remember_nothing(
     assert len(http.calls) == 4
 
 
-# Module rules: no 3.4.16 inventory name, imports, no except, the one size noqa
+# Module rules: no removed 3.4.16 name, imports, no except, the one size noqa
 
 
 @pytest.mark.parametrize("path", MODULES, ids=lambda p: p.name)
-def test_no_module_level_name_is_a_3_4_16_inventory_name(path: Path):
+def test_no_module_level_name_is_a_removed_3_4_16_name(path: Path):
     module = (
         _tax_lots
         if path.stem == "__init__"

@@ -147,7 +147,7 @@ def test_cancel_alls_docstring_says_how_a_failure_leaves_the_orders():
     assert "in the order read" in text
     assert "every open order it can name is tried" in text
     assert "cancel it in the Robinhood app" in text
-    assert "re-read" in text
+    assert "read ``get_all_stock_orders`` for the orders that still have a ``cancel`` URL" in text
     assert "CancelAllError:" in text
     assert "``uncancelled``" in text
     for name in ("IncompleteResponseError", "UnreadableFieldError"):
