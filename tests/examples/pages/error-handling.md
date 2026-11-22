@@ -97,9 +97,10 @@ From [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_o
 that isn't an order means the cancel may have been accepted: read the order back with
 [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
 cancelling again, as [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says. A
-cancel's answer that isn't JSON or `text/plain`, can't be read as an order, or has no order id
-raises it too. For `cancel_crypto_api_order`, or as the cause of `cancel_all_crypto_api_orders`'s
-`CancelAllError`, it means the cancel may have been accepted: read the order back with
+cancel's answer that isn't JSON or `text/plain`, can't be read as an order, or has no order id or
+another order's id raises it too. For `cancel_crypto_api_order`, or as the cause of
+`cancel_all_crypto_api_orders`'s `CancelAllError`, it means the cancel may have been accepted: read
+the order back with
 [`get_crypto_api_order_info`](project:#greenrobin_stocks.Client.get_crypto_api_order_info) before
 cancelling again.
 

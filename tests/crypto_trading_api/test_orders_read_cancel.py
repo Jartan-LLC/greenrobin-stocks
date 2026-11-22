@@ -194,6 +194,24 @@ def test_a_cancel_answer_with_no_order_id_says_the_cancel_may_have_been_accepted
     assert methods_sent(http) == [("POST", f"{ORDERS}{ORDER_ID}/cancel/")]
 
 
+def test_a_cancel_answer_naming_another_order_says_the_cancel_may_have_been_accepted(
+    client: Client, http: HttpMock
+):
+    answer = order(id="cccccccc-0000-4000-8000-000000000001", state="canceled")
+    http.post(CANCEL_URL, json=answer)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        keyed(client).cancel_crypto_api_order(ORDER_ID)
+
+    error = raised.value
+    assert type(error) is UnexpectedResponseError
+    assert (error.status, error.body) == (200, answer)
+    assert str(error).endswith(
+        "the cancel may have been accepted, but its reply names another order"
+    )
+    assert methods_sent(http) == [("POST", f"{ORDERS}{ORDER_ID}/cancel/")]
+
+
 @pytest.mark.parametrize(("content_type", "text"), NOT_V1_TEXT)
 def test_a_cancel_answer_neither_json_nor_v1s_text_says_the_cancel_may_have_been_accepted(
     client: Client, http: HttpMock, content_type: str, text: str
