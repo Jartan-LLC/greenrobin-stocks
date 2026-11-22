@@ -1,12 +1,14 @@
 """Synthetic index payloads, and the copied fixtures they are built from.
 
 No captured fixture holds an index record, an index chain or an index option search, so
-these builders make them in the shapes the upstream report gives, with made-up values
-only: an ``indexes/`` page wrapping one record, an ``options/chains/?ids=`` page wrapping
-one chain of the captured chain's shape, option search pages of the captured search
-page's shape, and market-data entries of the captured entry's shape. The copies under
-``fixtures/`` are byte for byte scrubbed captures of Robinhood's answers; each ``load``
-parses the file afresh, so a case that edits its copy never changes another case's.
+these builders make them with made-up values only, in the shapes pyhood's client reads
+(https://github.com/jamestford/pyhood, ``pyhood/client.py`` and ``pyhood/urls.py``), not
+checked against a capture: an ``indexes/`` page wrapping one record, an
+``options/chains/?ids=`` page wrapping one chain of the captured chain's shape, option
+search pages of the captured search page's shape, and market-data entries of the captured
+entry's shape. The copies under ``fixtures/`` are byte for byte scrubbed captures of
+Robinhood's answers; each ``load`` parses the file afresh, so a case that edits its copy
+never changes another case's.
 """
 
 import json

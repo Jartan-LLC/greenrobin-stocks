@@ -80,7 +80,8 @@ def find_quoted(
         found = yield from _search(state, symbol, filters)
         searched.append(found)
     options = [option for entry in searched if isinstance(entry, list) for option in entry]
-    # _search returns only options that have their id.
+    # _search returns only options that have their id. One iterator, not zip: the quotes are
+    # regrouped per ticker, with the unknown ticker's marker between groups.
     quotes = iter((yield from quotes_for_options(state, [cast("str", o.id) for o in options])))
     results: list[QuotedOption | UnknownSymbol] = []
     for entry in searched:

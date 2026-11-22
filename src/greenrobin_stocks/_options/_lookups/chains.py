@@ -1,7 +1,7 @@
 """How a symbol reaches its option chains: the resolver and the pick.
 
 The resolver and the pick are the only routines that know how a symbol reaches its chains;
-every lookup goes through them.
+every lookup by symbol resolves its chains through them.
 """
 
 from collections.abc import Sequence

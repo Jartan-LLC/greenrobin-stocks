@@ -5,9 +5,10 @@ models and exceptions, and the names every option lookup shares: the input rules
 chain reference and pick, the search and its match rule, the endpoints, and the
 operations other areas call.
 
-``_quotes``, ``_positions`` and later modules of this sub-package import these names from
-here; every other slot imports the operations from ``greenrobin_stocks._options``, which
-re-imports them. Only the classes in ``__all__`` are exported from the package.
+``_quotes`` and ``_positions`` import these names from here. Modules inside this
+sub-package import their sibling modules directly, since the package imports them. Every
+other slot imports the operations from ``greenrobin_stocks._options``, which re-imports
+them. Only the classes in ``__all__`` are exported from the package.
 """
 
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401

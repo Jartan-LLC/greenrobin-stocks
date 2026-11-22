@@ -33,7 +33,8 @@ def _asked(
 class NoTradableChainError(GreenrobinStocksError):
     """The symbol has no tradable option chain, so no option of it can be looked up.
 
-    Raised after the instrument lookup, before any chain or option request.
+    Raised after the symbol's instrument or index record is read, before any chain or option
+    request.
 
     Attributes:
         symbol: The symbol as it was sent: trimmed and upper-cased.

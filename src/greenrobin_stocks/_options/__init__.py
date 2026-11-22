@@ -22,8 +22,6 @@ order, and ``__all__`` merges theirs in the same order. At import, a member two
 sub-packages define, or one defines beside the core base, and a class two of them export,
 fail naming it.
 
-Nothing is remembered: the construction hook is empty and the slot has no state.
-
 Other slots import the option operations, and the contract check and search core the
 option orders build on, from this package, which re-imports them from ``_lookups``.
 ``_quotes`` and ``_positions`` import them from ``_lookups`` directly, since this module

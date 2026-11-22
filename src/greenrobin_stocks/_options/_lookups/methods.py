@@ -1,7 +1,8 @@
 """The option lookup methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine.
 
-The private helpers ``_id_for_chain``, ``_id_for_option`` and ``_id_for_group`` run the same
-routines the other slots run, so a helper and an operation can't disagree.
+The private helpers ``_id_for_chain``, ``_id_for_option`` and ``_id_for_group`` build on the
+routines ``get_chains`` and ``get_option_instrument_data`` run, so a helper and a public method
+can't disagree.
 """
 
 from decimal import Decimal
