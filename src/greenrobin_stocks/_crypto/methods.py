@@ -315,9 +315,9 @@ class SyncMethods(SyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -388,9 +388,9 @@ class SyncMethods(SyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -464,9 +464,9 @@ class SyncMethods(SyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -545,9 +545,9 @@ class SyncMethods(SyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -621,9 +621,9 @@ class SyncMethods(SyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -696,9 +696,9 @@ class SyncMethods(SyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -772,9 +772,9 @@ class SyncMethods(SyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -855,9 +855,9 @@ class SyncMethods(SyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -949,9 +949,9 @@ class SyncMethods(SyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1428,9 +1428,9 @@ class AsyncMethods(AsyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1501,9 +1501,9 @@ class AsyncMethods(AsyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1577,9 +1577,9 @@ class AsyncMethods(AsyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1658,9 +1658,9 @@ class AsyncMethods(AsyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1734,9 +1734,9 @@ class AsyncMethods(AsyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1809,9 +1809,9 @@ class AsyncMethods(AsyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1885,9 +1885,9 @@ class AsyncMethods(AsyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -1968,9 +1968,9 @@ class AsyncMethods(AsyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
@@ -2062,9 +2062,9 @@ class AsyncMethods(AsyncCore):
 
         The order's POST is never resent after a timeout, a lost connection or any answer but
         a 401, which gets one resend, with the same ``ref_id``, once the session is renewed.
-        When a call raises a ``RequestFailedError``, read the open orders and the recent order
-        history (``get_all_crypto_orders``) before placing it again, because an order that filled
-        meanwhile is no longer open.
+        When a call raises a ``RequestFailedError``, read the open orders
+        (``get_all_open_crypto_orders``) and the recent order history (``get_all_crypto_orders``)
+        before placing it again, because an order that filled meanwhile is no longer open.
 
         Args:
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.

@@ -157,8 +157,9 @@ def test_each_docstring_states_the_no_account_and_send_once_rules(cls: type, nam
         "renewed." in doc
     )
     assert (
-        "read the open orders and the recent order history (``get_all_crypto_orders``) before "
-        "placing it again, because an order that filled meanwhile is no longer open." in doc
+        "read the open orders (``get_all_open_crypto_orders``) and the recent order history "
+        "(``get_all_crypto_orders``) before placing it again, because an order that filled "
+        "meanwhile is no longer open." in doc
     )
     returns = doc.split(" Returns: ", maxsplit=1)[1].split(" Raises: ", maxsplit=1)[0]
     assert "``None`` when Robinhood accepted the order" in returns
