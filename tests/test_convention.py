@@ -698,7 +698,7 @@ get_unlisted.__qualname__ = "Account.get_unlisted"
     [
         pytest.param(
             get_unreachable,
-            "'Missing' is not a class reachable from module 'tests.test_convention'",
+            f"'Missing' is not a class reachable from module {__name__!r}",
             id="owner-not-a-class",
         ),
         pytest.param(
