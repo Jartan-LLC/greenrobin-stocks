@@ -15,7 +15,7 @@ class SyncMethods(SyncCore):
     def build_holdings(
         self, *, account_number: str | None = None, with_dividends: bool = False
     ) -> dict[str, Holding]:
-        """Build the holdings of one account, in a few requests that don't grow with its positions.
+        """Build one account's holdings in a few requests, more only past a page of positions.
 
         With no account_number, the call builds the holdings of the account Robinhood marks as the
         default, wherever it is listed, and raises DefaultAccountError when none or several are
@@ -92,7 +92,7 @@ class AsyncMethods(AsyncCore):
     async def build_holdings(
         self, *, account_number: str | None = None, with_dividends: bool = False
     ) -> dict[str, Holding]:
-        """Build the holdings of one account, in a few requests that don't grow with its positions.
+        """Build one account's holdings in a few requests, more only past a page of positions.
 
         With no account_number, the call builds the holdings of the account Robinhood marks as the
         default, wherever it is listed, and raises DefaultAccountError when none or several are

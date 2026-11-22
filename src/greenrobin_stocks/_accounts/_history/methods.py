@@ -45,11 +45,10 @@ class SyncMethods(SyncCore):
             The history, its data points in ``equity_historicals``.
 
         Raises:
-            ValueError: ``interval``, ``span`` or ``bounds`` is outside its list, or
-                ``extended`` or ``trading`` bounds come with another span; nothing is sent.
+            ValueError: ``interval``, ``span`` or ``bounds`` is outside its list,
+                ``extended`` or ``trading`` bounds come with another span, or
+                ``account_number`` isn't ASCII letters and digits only; nothing is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: Also when ``account_number`` isn't ASCII letters and digits only;
-                nothing is sent.
             DefaultAccountError: Without ``account_number``, none or several accounts are
                 marked as the default; no history request is sent.
             RequestFailedError: A request failed: its kind, such as
@@ -103,11 +102,10 @@ class AsyncMethods(AsyncCore):
             The history, its data points in ``equity_historicals``.
 
         Raises:
-            ValueError: ``interval``, ``span`` or ``bounds`` is outside its list, or
-                ``extended`` or ``trading`` bounds come with another span; nothing is sent.
+            ValueError: ``interval``, ``span`` or ``bounds`` is outside its list,
+                ``extended`` or ``trading`` bounds come with another span, or
+                ``account_number`` isn't ASCII letters and digits only; nothing is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: Also when ``account_number`` isn't ASCII letters and digits only;
-                nothing is sent.
             DefaultAccountError: Without ``account_number``, none or several accounts are
                 marked as the default; no history request is sent.
             RequestFailedError: A request failed: its kind, such as

@@ -88,7 +88,7 @@ class AccountCashBalance(Model):
 class AccountMarginBalance(Model):
     """The margin balances of a margin account: an ``Account``'s ``margin_balances``.
 
-    It declares no field yet: read its values through ``.raw``.
+    It declares no field: read its values through ``.raw``.
     """
 
 
