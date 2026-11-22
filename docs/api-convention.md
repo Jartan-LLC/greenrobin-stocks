@@ -249,6 +249,35 @@ a keyword-only parameter added later breaks no call.
 
 **Mark:** Checked — constrains parameter name, parameter kind, parameter default
 
+### A-5 A day refuses a datetime, and a point in time needs a time zone
+
+An argument that names a date or a time is one of two kinds.
+
+A calendar day, such as the day a market's hours are read for or an option's expiration date,
+takes a `datetime.date` or a `str` written `YYYY-MM-DD`. A `datetime.datetime` raises
+`TypeError`, because the day it falls on depends on the time zone it is read in. A string in
+another form, or a day that doesn't exist, raises `ValueError`.
+
+A point in time, such as the earliest update an order-history read covers or the bounds on when a
+crypto record was created or updated, takes one of:
+
+- a `str`, sent as given; a blank string raises `ValueError`;
+- an aware `datetime.datetime`, converted to UTC and sent as `YYYY-MM-DDTHH:MM:SSZ`, with the
+  microseconds added only when they aren't zero; a naive one raises `TypeError`;
+- a `datetime.date`, meaning midnight UTC at the start of that day.
+
+Every one of these checks runs before any request, so a refused argument sends nothing (R-6).
+
+**Applies to:** every parameter of a public method that takes a calendar day or a point in time.
+
+**Reason:** a day has no time of day, so reading a `datetime` as a day would mean choosing a time
+zone for it, and the wrong zone gives the wrong day without an error. A point in time is one
+instant, which an aware `datetime` names exactly; a naive one has no zone, so the library would
+have to guess one. The strings 3.4.16 documents keep working: `YYYY-MM-DD` for a day, and an
+order history's start date, which is still sent as given.
+
+**Mark:** Review
+
 ## Returns and errors
 
 ### R-1 A call returns a model, a list of models or a value
