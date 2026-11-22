@@ -208,7 +208,9 @@ class AsyncMethods(AsyncCore):
         return await self._run(today_hours(self._state, market))
 
     async def get_market_next_open_hours(self, market: str) -> MarketHours:
-        """Read a market's hours on the next day it opens, as ``Client.get_market_next_open_hours`` does.
+        """Read a market's hours on the next day it opens.
+
+        Works as ``Client.get_market_next_open_hours`` does.
 
         Reads today's hours as ``get_market_today_hours`` does, then requests their
         ``next_open_hours`` link: the list's pages plus two requests.
@@ -262,7 +264,9 @@ class AsyncMethods(AsyncCore):
         return await self._run(market_hours(self._state, market, date))
 
     async def get_market_next_open_hours_after_date(self, market: str, date: str) -> MarketHours:
-        """Read a market's hours on the first day it opens after a date, as ``Client.get_market_next_open_hours_after_date`` does.
+        """Read a market's hours on the first day it opens after a date.
+
+        Works as ``Client.get_market_next_open_hours_after_date`` does.
 
         Sends two requests: the hours on ``date``, then their ``next_open_hours`` link.
 
@@ -289,7 +293,9 @@ class AsyncMethods(AsyncCore):
         return await self._run(next_open_hours_after_date(self._state, market, date))
 
     async def get_top_movers_sp500(self, direction: str) -> list[Mover]:
-        """Read the S&P 500's biggest movers up or down, every page of them, as ``Client.get_top_movers_sp500`` does.
+        """Read the S&P 500's biggest movers up or down, every page of them.
+
+        Works as ``Client.get_top_movers_sp500`` does.
 
         Sends one request per page of ``midlands/movers/sp500/?direction=``.
 
