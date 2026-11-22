@@ -30,10 +30,12 @@ from tests.integration.final_gate.picks import (
     DAYS_OUT,
     LEG_WHY,
     MIN_BID,
+    NO_BOUGHT_QUOTE,
     NO_CALL,
     far_call,
     nearest_expiration,
     pick_call,
+    pick_leg,
     spread_leg,
 )
 from tests.integration.final_gate.run import NO_XSP_OPTION, RunArguments, run
@@ -91,6 +93,11 @@ def quoted(  # noqa: PLR0913 -- one keyword per field a test varies
     return QuotedOption(option, quote)
 
 
+def unquoted(strike: str, *, option_type: str = "call") -> QuotedOption:
+    """An XSP option as :func:`quoted` builds it, with no market data yet."""
+    return QuotedOption(quoted(strike, None, None, option_type=option_type).option, None)
+
+
 def strike_of(found: QuotedOption | None) -> Decimal | None:
     return None if found is None else found.option.strike_price
 
@@ -136,6 +143,11 @@ def test_far_call_allows_only_an_out_of_the_money_call_within_the_bid_floor_and_
     assert (far_call([option]) is option) is allowed
 
 
+def test_far_call_skips_a_call_with_no_market_data() -> None:
+    assert strike_of(far_call([quoted("600", "0.80", "0.85", "0.45"), unquoted("610")])) == 600
+    assert far_call([unquoted("610")]) is None
+
+
 def test_spread_leg_is_the_nearest_further_strike_that_prices_the_spread() -> None:
     bought = quoted("600", "0.30", "0.33")
     found = [
@@ -164,6 +176,33 @@ def test_spread_leg_is_none_when_no_further_strike_prices_the_spread() -> None:
     bought = quoted("600", "0.30", "0.33")
 
     assert spread_leg([bought, quoted("605", "0.29", "0.29")], bought) is None
+
+
+def test_spread_leg_skips_a_further_strike_with_no_market_data() -> None:
+    bought = quoted("600", "0.30", "0.33")
+    found = [bought, unquoted("605"), quoted("610", "0.20", "0.28")]
+
+    assert strike_of(spread_leg(found, bought)) == Decimal(610)
+
+
+class FoundOptions:
+    """A client stand-in whose options-by-expiration read answers ``found``."""
+
+    def __init__(self, found: Sequence[QuotedOption]) -> None:
+        self.found = found
+
+    def find_options_by_expiration(self, *args: Any, **kwargs: Any) -> list[QuotedOption]:
+        return list(self.found)
+
+
+def test_a_spread_whose_bought_leg_has_no_market_data_picks_no_leg_with_the_reason() -> None:
+    bought = unquoted("600")
+    found = [bought, quoted("610", "0.20", "0.28")]
+
+    pick = pick_leg(cast("Client", FoundOptions(found)), "XSP spread option", bought.option)
+
+    assert (pick.value, pick.why) == (None, f"no usable contract: {NO_BOUGHT_QUOTE}")
+    assert spread_leg(found, bought) is None
 
 
 class FailingChains:

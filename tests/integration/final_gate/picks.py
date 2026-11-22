@@ -8,7 +8,9 @@ cost at the ask is at most :data:`COST_CAP`, the one furthest from the money. Th
 keeps half the bid, the buy limit's price, several ticks above zero; the cap keeps the cost
 of a fill small. The debit spread's second leg is the nearest strike further out on the
 bought leg's expiration and type whose quote leaves the spread a price, so its bid, the
-bought leg's bid less the sold leg's ask, is positive and its half at least one cent.
+bought leg's bid less the sold leg's ask, is positive and its half at least one cent. An
+option with no market data yet is never picked, and a spread whose bought leg has none has no
+sold leg.
 
 The thresholds are provisional: they were chosen before any real chain was read. A role no
 contract meets is picked as none, with the reason, and the run skips the steps that need it.
@@ -57,6 +59,7 @@ NO_EXPIRATION: Final = f"no expiration at least {DAYS_OUT} days out"
 NO_CALL: Final = "no call meets the rule"
 NO_LEG: Final = "no further strike leaves the spread a price"
 NOT_ON_ITS_CHAIN: Final = "the bought leg isn't on its own expiration's chain"
+NO_BOUGHT_QUOTE: Final = "the bought leg has no market data yet"
 INCOMPLETE: Final = "the option's record lacks its contract"
 STOCK_WHY: Final = "the default, a large, heavily traded fund"
 PAIR_WHY: Final = "the default pair"
@@ -152,7 +155,7 @@ def far_call(found: Iterable[QuotedOption]) -> QuotedOption | None:
         found: The options of one expiration, with their market data.
 
     Returns:
-        Among the calls with an id and a whole contract, a delta below
+        Among the calls with an id, a whole contract and market data, a delta below
         :data:`OUT_OF_THE_MONEY_DELTA`, a bid of at least :data:`MIN_BID` and a cost at the
         ask of at most :data:`COST_CAP`, the one with the highest strike; ``None`` when none
         qualifies.
@@ -160,7 +163,10 @@ def far_call(found: Iterable[QuotedOption]) -> QuotedOption | None:
     allowed: list[tuple[Decimal, QuotedOption]] = []
     for result in found:
         contract = contract_of(result.option)
-        delta, bid, ask = result.quote.delta, result.quote.bid_price, result.quote.ask_price
+        quote = result.quote
+        if quote is None:
+            continue
+        delta, bid, ask = quote.delta, quote.bid_price, quote.ask_price
         if (
             contract is not None
             and result.option.id
@@ -184,18 +190,19 @@ def spread_leg(found: Iterable[QuotedOption], bought: QuotedOption) -> QuotedOpt
         bought: The leg the spread buys, with its market data.
 
     Returns:
-        Among the options of ``bought``'s chain, expiration and type with an id and a strike
-        further out of the money (above for a call, below for a put), the nearest whose
-        quote leaves the spread a price by ``spread_price``; ``None`` when none does.
+        Among the options of ``bought``'s chain, expiration and type with an id, market data
+        and a strike further out of the money (above for a call, below for a put), the nearest
+        whose quote leaves the spread a price by ``spread_price``; ``None`` when none does or
+        ``bought`` has no market data.
     """
     contract = contract_of(bought.option)
-    if contract is None:
+    if contract is None or bought.quote is None:
         return None
     bought_quote = Quote(bought.quote.bid_price, bought.quote.ask_price)
     allowed: list[tuple[Decimal, QuotedOption]] = []
     for result in found:
         other = contract_of(result.option)
-        if other is None or not result.option.id:
+        if other is None or not result.option.id or result.quote is None:
             continue
         if (other.symbol, other.expiration_date, other.option_type) != (
             contract.symbol,
@@ -263,7 +270,7 @@ def pick_leg(client: Client, role: str, bought: OptionInstrument) -> Pick:
 
     Returns:
         The picked leg, shown as :func:`pick_call` shows a contract; or no value, with the
-        reason, when no strike qualifies or a read fails.
+        reason, when ``bought`` has no market data, no strike qualifies or a read fails.
     """
     contract = contract_of(bought)
     if contract is None:
@@ -277,6 +284,8 @@ def pick_leg(client: Client, role: str, bought: OptionInstrument) -> Pick:
         own = [result for result in quoted if result.option.id == bought.id]
         if len(own) != 1:
             return unusable(role, NOT_ON_ITS_CHAIN)
+        if own[0].quote is None:
+            return unusable(role, NO_BOUGHT_QUOTE)
         picked = spread_leg(quoted, own[0])
         return unusable(role, NO_LEG) if picked is None else _picked(role, picked, LEG_WHY)
 
@@ -294,7 +303,8 @@ def _reading(role: str, pick: Callable[[], Pick]) -> Pick:
 
 def _picked(role: str, result: QuotedOption, why: str) -> Pick:
     contract = contract_of(result.option)
-    bid, ask = result.quote.bid_price, result.quote.ask_price
+    quote = result.quote
+    bid, ask = (None, None) if quote is None else (quote.bid_price, quote.ask_price)
     if contract is None or not result.option.id:
         return unusable(role, INCOMPLETE)
     shown = (
