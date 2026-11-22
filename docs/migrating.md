@@ -525,9 +525,9 @@ then raises `UnexpectedResponseError`, whose message says the order may have bee
 order raises `UnreadableFieldError`, or `UnexpectedResponseError` when the reply isn't JSON,
 without that message: after either one from a stock order method, read the open orders and the
 recent order history before placing it again.
-A crypto order method returns `None` when Robinhood accepted the order with an empty reply: the
-order is placed, so read its id from the open orders, or from the order history once filled, and
-don't place it again.
+A crypto order-placement method returns `None` when Robinhood accepted the order with an empty
+reply: the order is placed, so read its id from the open orders, or from the order history once
+filled, and don't place it again.
 
 Find:
 

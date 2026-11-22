@@ -148,8 +148,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   After any of these from an order method, read the open orders and the recent order history
   (`get_all_stock_orders`, `get_all_option_orders`, `get_all_crypto_orders`) before placing the
   order again: an order that filled meanwhile is no longer open.
-  A crypto order method's `None` is not a failure: the order is placed (see crypto orders
-  below). Otherwise, `IncompleteResponseError` (a record lacks a field the call needs) and
+  A crypto order-placement method's `None` is not a failure: the order is placed (see crypto
+  orders below). Otherwise, `IncompleteResponseError` (a record lacks a field the call needs) and
   `UnreadableFieldError` (a field holds a value the library can't read, or an answer that should
   be one record isn't a JSON object) mean Robinhood's data changed shape: retrying won't help,
   so report it. Neither is a `RequestFailedError`. Catch `GreenrobinStocksError` for every
@@ -243,15 +243,14 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   placing another order.
 - Breaking: crypto orders. A login with no crypto account raises `NoCryptoAccountError` after
   reading the account, and sends no order (#90). A limit price or quantity off the pair's
-  increments raises `ValueError` instead of being rounded (#70). A crypto order method returns
-  `None` when Robinhood accepted the order with an empty reply: the order is placed, so don't
-  place it again. A market order's price is the ask rounded up (buy) or the bid rounded down
-  (sell) to the pair's price increment, and a by-dollar quantity is rounded up to the pair's
-  quantity step, on sells too, so a by-dollar sell may ask for a little more than you hold. A
-  pair or quote that can't place the order raises `UnusableCryptoDataError` before any order
-  is sent. `load_crypto_profile` returns `None` for a login with no crypto account. Crypto
-  symbols match without regard to case or surrounding spaces, and crypto volumes are
-  `Decimal`.
+  increments raises `ValueError` instead of being rounded (#70). A crypto order-placement method
+  returns `None` when Robinhood accepted the order with an empty reply: the order is placed, so
+  don't place it again. A market order's price is the ask rounded up (buy) or the bid rounded
+  down (sell) to the pair's price increment, and a by-dollar quantity is rounded up to the
+  pair's quantity step, on sells too, so a by-dollar sell may ask for a little more than you
+  hold. A pair or quote that can't place the order raises `UnusableCryptoDataError` before any
+  order is sent. `load_crypto_profile` returns `None` for a login with no crypto account. Crypto
+  symbols match without regard to case or surrounding spaces, and crypto volumes are `Decimal`.
 - Breaking: deposits and withdrawals take an amount greater than zero with at most two decimal
   places as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank
   account's URL (`https://api.robinhood.com/ach/relationships/<id>/`); a bare id raises
