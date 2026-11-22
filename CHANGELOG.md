@@ -87,7 +87,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `UnknownMarketError`; `DefaultAccountError`;
   `NoTradableChainError`, `OptionNotFoundError` and `AmbiguousOptionError`;
   `NoCryptoAccountError`, `UnknownCryptoPairError` and `UnusableCryptoDataError`;
-  `UnknownWatchlistError` and `AmbiguousWatchlistError`.
+  `UnknownWatchlistError` and `AmbiguousWatchlistError`; `UnknownContractError` and
+  `NoContractAccountError`.
 - Methods with no 3.4.0 export, on both clients:
   - `build_all_holdings(*, with_dividends=False)`: the holdings of every listed account, each
     holding naming its account (#89).
