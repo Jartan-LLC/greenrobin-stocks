@@ -118,7 +118,10 @@ class ClosedTaxLot(Model):
 
 _Lot = TypeVar("_Lot", SelectedTaxLot, ClosedTaxLot)
 # The last segment of each order-lot model's path.
-_ORDER_LOT_KINDS: dict[type[Model], str] = {SelectedTaxLot: "selected", ClosedTaxLot: "closed"}
+_ORDER_LOT_KINDS: dict[type[SelectedTaxLot] | type[ClosedTaxLot], str] = {
+    SelectedTaxLot: "selected",
+    ClosedTaxLot: "closed",
+}
 
 
 def check_order_id(value: object) -> str:
@@ -145,11 +148,11 @@ def check_order_id(value: object) -> str:
     ValueError: order_id must be a non-empty string without '/', '?' or '#', and not a dot segment
     """
     if not isinstance(value, str):
-        raise TypeError("order_id must be a string")
+        msg = "order_id must be a string"
+        raise TypeError(msg)
     if not value or _ORDER_ID_REFUSED.intersection(value) or value in _DOT_SEGMENTS:
-        raise ValueError(
-            "order_id must be a non-empty string without '/', '?' or '#', and not a dot segment"
-        )
+        msg = "order_id must be a non-empty string without '/', '?' or '#', and not a dot segment"
+        raise ValueError(msg)
     return value
 
 
