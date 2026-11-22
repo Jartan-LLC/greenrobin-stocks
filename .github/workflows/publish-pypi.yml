@@ -28,6 +28,7 @@ jobs:
           persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
         with:
           python-version: "3.13"
 
@@ -65,9 +66,10 @@ jobs:
       - name: Smoke-install the wheel
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          PYTHON: ${{ steps.python.outputs.python-path }}
         run: |
           smoke="$RUNNER_TEMP/smoke"
-          uv venv --python 3.13 "$smoke"
+          uv venv --python "$PYTHON" "$smoke"
           uv pip install --python "$smoke" dist/*-py3-none-any.whl
           installed="$("$smoke/bin/python" -c 'import importlib.metadata as m; print(m.version("greenrobin-stocks"))')"
           echo "Installed greenrobin-stocks $installed"

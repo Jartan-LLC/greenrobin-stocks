@@ -70,12 +70,16 @@ def test_build_checks_the_version_before_building_and_smoke_installs_against_it(
         "        id: version",
         '        run: python ci/declared_version.py "$GITHUB_REF_TYPE" "$GITHUB_REF_NAME" >>"$GITHUB_OUTPUT"',
     ]
+    setup_python = next(i for i, line in enumerate(block) if "actions/setup-python@" in line)
+    assert block[setup_python + 1] == "        id: python"
     smoke = block.index("      - name: Smoke-install the wheel")
-    assert block[smoke + 1 : smoke + 3] == [
+    assert block[smoke + 1 : smoke + 4] == [
         "        env:",
         "          VERSION: ${{ steps.version.outputs.version }}",
+        "          PYTHON: ${{ steps.python.outputs.python-path }}",
     ]
     script = step_script(PUBLISH, "Smoke-install the wheel")
+    assert 'uv venv --python "$PYTHON" "$smoke"' in script
     assert '"$installed" "$VERSION"' in script
     assert "GITHUB_REF_NAME" not in script
     assert "${{" not in script
