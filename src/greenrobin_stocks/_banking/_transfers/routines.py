@@ -27,7 +27,7 @@ from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
 from greenrobin_stocks._request import JSONValue, RequestFailedError, UnexpectedResponseError
 from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._request.errors import unsent
-from greenrobin_stocks._request.redaction import redact_url
+from greenrobin_stocks._request.redaction import redacted_url
 
 # Each outcome is a lowercase clause with no full stop: ``post`` capitalises it and adds
 # one for its note, and ``_unreadable_reply`` puts it after a semicolon.
@@ -200,7 +200,7 @@ def post(
             error.status is not None
             and HTTPStatus.BAD_REQUEST <= error.status < HTTPStatus.INTERNAL_SERVER_ERROR
         )
-        if error.url == redact_url(url) and not unsent(error) and not refused:
+        if error.url == redacted_url(url) and not unsent(error) and not refused:
             error.add_note(f"{outcome[:1].upper()}{outcome[1:]}.")
         raise
 
