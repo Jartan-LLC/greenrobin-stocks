@@ -52,7 +52,9 @@ class CryptoApiPairUnusableError(GreenrobinStocksError):
 class CryptoApiOrderSentError(GreenrobinStocksError):
     """An official-API crypto order's POST went out, then the call failed.
 
-    Robinhood may have placed the order. Before placing it again, look for
+    Robinhood may have placed the order, except after a 401
+    (``CryptoApiOrderKeysRefusedError``) or a 4xx refusal (``CryptoApiOrderRefusedError``),
+    which weren't placed. Otherwise, before placing it again, look for
     ``client_order_id`` among the orders ``get_all_crypto_api_orders()`` returns. Each
     exception raised after the POST is also the kind the library raises for that failure, so
     ``except RequestTimeoutError`` catches a timeout as on any request. Only those
