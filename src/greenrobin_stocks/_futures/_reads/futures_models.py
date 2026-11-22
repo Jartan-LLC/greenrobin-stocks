@@ -141,8 +141,7 @@ class FuturesAccount(Model):
 class FuturesPosition(Model):
     """One position of the futures account, as Robinhood sends it.
 
-    No public source shows a position's fields, so the model declares none: read them
-    through ``.raw``.
+    No field is modelled: read a position's fields through ``.raw``.
     """
 
 
@@ -234,6 +233,5 @@ class FuturesOrder(Model):
 class FuturesPnl(Model):
     """The futures account's profit, loss and cost basis, as Robinhood sends it.
 
-    No public source shows the answer's fields, so the model declares none: read them
-    through ``.raw``.
+    No field is modelled: read the answer's fields through ``.raw``.
     """

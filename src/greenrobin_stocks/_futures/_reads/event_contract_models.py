@@ -72,8 +72,7 @@ class EventContractAccount(Model):
 class EventContractPosition(Model):
     """One position of the event-contract account.
 
-    ``contractId`` is the one field public evidence shows; every other key stays in
-    ``.raw``.
+    Only ``contractId`` is modelled; every other key stays in ``.raw``.
 
     Attributes:
         contractId: The id of the contract held, a hyphenated UUID, as the quote reads
@@ -98,8 +97,8 @@ class EventContractOrderLeg(Model):
 class EventContractOrder(Model):
     """One event-contract order, as ``get_all_event_contract_orders`` reads it.
 
-    Public evidence shows the order's id, legs and position effect, and no state, price
-    or quantity; every other key stays in ``.raw``. Every field is ``None`` when Robinhood
+    Only the order's id, legs and position effect are modelled, not its state, price or
+    quantity; every other key stays in ``.raw``. Every field is ``None`` when Robinhood
     leaves it out, sends ``null`` or sends ``""``.
 
     Attributes:

@@ -114,8 +114,8 @@ class SyncMethods(SyncCore):
     def get_open_event_contract_positions(self) -> list[EventContractPosition]:
         """Read the positions of the login's event-contract account.
 
-        It reads the event-contract account, then its positions. No quantity field is shown by
-        public evidence, so no position is left out. Every call reads them again.
+        It reads the event-contract account, then its positions. No quantity field is
+        modelled, so no position is left out. Every call reads them again.
 
         Returns:
             Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
@@ -250,8 +250,8 @@ class AsyncMethods(AsyncCore):
     async def get_open_event_contract_positions(self) -> list[EventContractPosition]:
         """Read the positions of the login's event-contract account.
 
-        It reads the event-contract account, then its positions. No quantity field is shown by
-        public evidence, so no position is left out. Every call reads them again.
+        It reads the event-contract account, then its positions. No quantity field is
+        modelled, so no position is left out. Every call reads them again.
 
         Returns:
             Every position, in Robinhood's order; ``[]`` when there is none, and ``[]``, with
