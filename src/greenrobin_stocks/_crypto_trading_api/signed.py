@@ -144,7 +144,7 @@ def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a c
         params=params,
         json=json,
         data=None,
-        hooked=True,
+        hooked=False,
         signer=signer,
         non_json_ok=non_json_ok,
     )
@@ -206,5 +206,5 @@ def signed_pages(
     """
     _check_path(path)
     signer = _signer(state)
-    pages = paginate(state, OFFICIAL_HOST + path, params=params, signer=signer)
+    pages = paginate(state, OFFICIAL_HOST + path, params=params, hooked=False, signer=signer)
     return (yield from _keys_checked(pages))
