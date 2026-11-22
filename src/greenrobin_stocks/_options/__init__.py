@@ -28,9 +28,6 @@ option orders build on, from this package, which re-imports them from ``_lookups
 imports those two and importing it from them would be a cycle.
 """
 
-# The operations are re-imported with a redundant alias, the form type checkers and ruff's
-# F401 read as an explicit re-export.
-
 from greenrobin_stocks._core import (
     AsyncCore,
     ClientState,
@@ -43,6 +40,9 @@ from greenrobin_stocks._options import _lookups, _positions, _quotes
 # Each sub-package's exports, through these star imports (F403) and the merges below:
 # static forms a type checker reads.
 from greenrobin_stocks._options._lookups import *  # noqa: F403
+
+# The operations are re-imported with a redundant alias, the form type checkers and ruff's
+# F401 read as an explicit re-export.
 from greenrobin_stocks._options._lookups import (
     CheckedContract as CheckedContract,
 )
