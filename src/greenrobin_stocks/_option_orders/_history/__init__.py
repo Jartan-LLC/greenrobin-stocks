@@ -1,15 +1,9 @@
 """Option order history, open orders and cancels, and the option-order vocabulary.
 
-This sub-package holds the history and cancel methods of ``SyncMethods`` and
-``AsyncMethods``, the ``OptionOrder`` model and its nested models, and the vocabulary every
-option-order sub-package shares: ``OPTION_ORDERS_URL``, ``check_order_id``,
-``build_option_order``, ``order_of_reply``, ``list_option_orders`` and
-``read_option_order``. ``check_order_id`` is the accounts slot's order-id check, re-imported,
-so the stock and option orders refuse an order id by one rule.
-
-``_placement`` and ``_spreads`` import the vocabulary from here; another slot that needs
-it imports it from ``greenrobin_stocks._option_orders``, which re-imports it. Only the
-classes in ``__all__`` are exported from the package.
+The vocabulary is what every option-order sub-package shares to address, read and build
+orders. ``check_order_id`` is the accounts slot's order-id check, re-imported, so the stock
+and option orders refuse an order id by one rule. Only the classes in ``__all__`` are
+exported from the package.
 """
 
 # Each name is re-exported with a redundant alias, the form type checkers and ruff's F401

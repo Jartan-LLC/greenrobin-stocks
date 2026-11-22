@@ -1,14 +1,8 @@
 """The open option orders, the cancel and the cancel-all routines.
 
-An order is open when its ``cancel_url`` is present; the URL is only read, never
-requested: every cancel is a POST to ``OPTION_ORDERS_URL`` plus the order's checked id.
-Both cancels send through :func:`send_cancel`, which reads a success reply with the
-vocabulary's ``order_of_reply``: one that holds no order with an id raises
-``UnexpectedResponseError``, since the cancel may have been accepted. Only cancel-all catches
-an exception: a failed cancel's, so it can try the rest, and any other a cancel raises, to
-note how far the run got before raising it again. Cancel-all reads the whole history, while
-the open-order read keeps to the window. Given an account, cancel-all raises before any cancel
-when an open order read isn't in that account.
+Robinhood's ``cancel_url`` is only read, never requested: every cancel is a POST to
+``OPTION_ORDERS_URL`` plus the order's checked id. :func:`cancel_open_option_orders` states
+cancel-all's rules.
 """
 
 from collections.abc import Iterable

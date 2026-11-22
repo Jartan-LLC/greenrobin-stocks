@@ -4,11 +4,9 @@ It imports the option-order vocabulary from
 ``greenrobin_stocks._option_orders._history``, never from ``greenrobin_stocks._option_orders``,
 which imports this package.
 
-Every stage name of an option order is package-private, defined in its module and
-re-imported here: the choices and argument checks (``checks``), the tick rule (``ticks``),
-the request body (``bodies``) and the lookup, send and placement routines (``pipeline``).
-``_spreads`` imports the ones it uses from here; none is exported from the package. The
-single-leg order methods on both clients are the mixins of ``methods``.
+Every stage name of an option order is package-private: defined in its module, re-imported
+here, and exported from no package. The single-leg order methods on both clients are the
+mixins of ``methods``.
 """
 
 # Each stage name is re-imported with a redundant alias, the form type checkers and ruff's

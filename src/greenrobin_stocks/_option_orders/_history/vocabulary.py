@@ -1,9 +1,8 @@
-"""The option-order vocabulary: the orders URL, the model build, the reply reader and the two reads.
+"""The option-order vocabulary the sub-packages share to address, read and build orders.
 
-The history and cancel routines, single-leg placement and spreads call these. The routines
-check their inputs before their first request, keep nothing, and let every request and page
-failure propagate as the request path raised it. ``order_of_reply`` reads the reply to an
-order's or a cancel's POST, so placement, spreads and both cancels judge a reply by one rule.
+The routines check their inputs before their first request, keep nothing, and let every
+request and page failure propagate as the request path raised it. ``order_of_reply`` reads
+the reply to every order and cancel POST, so each judges a reply by one rule.
 """
 
 from typing import Final
