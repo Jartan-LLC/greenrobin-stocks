@@ -21,11 +21,9 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._market_data import (
     InstrumentRef,
-    NotFound,
     instrument_refs_for_symbols,
     latest_price_for_symbol,
     quote_for_symbol,
-    quotes_for_ids,
     quotes_for_symbols,
     read_by_symbols,
     select_price,
@@ -36,7 +34,6 @@ from tests.market_data.lookups.fixtures import (
     AAPL_ID,
     AAPL_URL,
     API,
-    MISSING_ID,
     MSFT_ID,
     MSFT_URL,
 )
@@ -46,7 +43,6 @@ from tests.market_data.lookups.test_quotes import (
     SESSION_PRICES,
     answer_quotes,
     quote,
-    quote_url,
     quotes,
     sent,
 )
@@ -288,51 +284,6 @@ def test_quote_for_an_unknown_symbol_raises_naming_it(
 def test_quote_for_a_bad_symbol_is_refused_before_any_request(client: Client, http: HttpMock):
     with pytest.raises(ValueError, match=r"^symbol is empty after trimming$"):
         client._run(quote_for_symbol(client._state, " "))
-    assert http.calls == []
-
-
-# quotes_for_ids
-
-
-def test_quotes_for_ids_one_request_per_distinct_id_404_marked(client: Client, http: HttpMock):
-    http.get(quote_url(AAPL_ID), json=quote())
-    http.get(quote_url(MISSING_ID), status=404, json={"detail": "Not found."})
-
-    found = client._run(
-        quotes_for_ids(client._state, [AAPL_ID.upper(), MISSING_ID.upper(), AAPL_ID])
-    )
-
-    assert [entry.symbol if isinstance(entry, StockQuote) else entry for entry in found] == [
-        "AAPL",
-        NotFound(MISSING_ID),
-        "AAPL",
-    ]
-    assert [str(c.request.url) for c in http.calls] == [quote_url(AAPL_ID), quote_url(MISSING_ID)]
-
-
-def test_another_failure_for_an_id_raises_for_the_whole_call(client: Client, http: HttpMock):
-    http.get(quote_url(AAPL_ID), json=quote())
-    http.get(quote_url(MSFT_ID), status=500, json={})
-
-    with pytest.raises(RequestRefusedError) as raised:
-        client._run(quotes_for_ids(client._state, [AAPL_ID, MSFT_ID]))
-
-    assert raised.value.status == 500
-
-
-@pytest.mark.parametrize(
-    ("bad", "error"), [("not-an-id", ValueError), (42, TypeError)], ids=["form", "not-a-str"]
-)
-def test_quotes_for_a_bad_id_anywhere_are_refused_before_any_request(
-    client: Client, http: HttpMock, bad: Any, error: type[Exception]
-):
-    with pytest.raises(error, match=r"^ids\[1\] "):
-        client._run(quotes_for_ids(client._state, [AAPL_ID, bad]))
-    assert http.calls == []
-
-
-def test_quotes_for_no_ids_send_nothing(client: Client, http: HttpMock):
-    assert client._run(quotes_for_ids(client._state, [])) == []
     assert http.calls == []
 
 

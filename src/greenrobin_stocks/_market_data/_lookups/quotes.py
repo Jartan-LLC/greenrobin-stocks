@@ -2,26 +2,21 @@
 
 Each routine checks its inputs before its first request and remembers nothing. Requests go
 through the request path, whose exceptions reach the caller unchanged except where the
-batched read marks the inactive-instruments 400, or an operation marks a 404 as
-``NotFound``.
+batched read marks the inactive-instruments 400.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from decimal import Decimal
 from typing import Any, Literal, TypeAlias, cast, get_args
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data._lookups.assembly import read_by_symbols, record_symbol
 from greenrobin_stocks._market_data._lookups.checks import check_instrument_id
-from greenrobin_stocks._market_data._lookups.instruments import (
-    instrument_id_for_symbol,
-    read_or_not_found,
-)
+from greenrobin_stocks._market_data._lookups.instruments import instrument_id_for_symbol
 from greenrobin_stocks._market_data._lookups.models import Pricebook, StockQuote
 from greenrobin_stocks._market_data._lookups.urls import QUOTES, market_quote_url, pricebook_url
 from greenrobin_stocks._market_data._lookups.vocabulary import (
     InstrumentRef,
-    NotFound,
     UnknownSymbol,
     UnknownSymbolError,
     normalize_symbol,
@@ -219,33 +214,6 @@ def quote_for_symbol(state: ClientState, symbol: str) -> Routine[StockQuote]:
     if isinstance(entry, UnknownSymbol):
         raise UnknownSymbolError(sent)
     return entry
-
-
-def quotes_for_ids(state: ClientState, ids: Iterable[str]) -> Routine[list[StockQuote | NotFound]]:
-    """Read the quotes of several instrument ids, with one request per distinct id.
-
-    Args:
-        state: The client's state.
-        ids: Instrument ids, in either case; every one is checked before the first request.
-
-    Returns:
-        One entry per id given, in order: its quote, or ``NotFound(<lower-cased id>)`` when
-        Robinhood answers 404.
-
-    Raises:
-        TypeError: An id isn't a ``str``; nothing is sent.
-        ValueError: An id isn't in instrument-id form; nothing is sent.
-        RequestFailedError: Any other request failure, for the whole call.
-    """
-    given = [
-        check_instrument_id(value, argument=f"ids[{index}]") for index, value in enumerate(ids)
-    ]
-    found: dict[str, StockQuote | NotFound] = {}
-    for instrument_id in dict.fromkeys(given):
-        found[instrument_id] = yield from read_or_not_found(
-            state, market_quote_url(instrument_id), StockQuote, missing=instrument_id
-        )
-    return [found[instrument_id] for instrument_id in given]
 
 
 def latest_price_for_symbol(

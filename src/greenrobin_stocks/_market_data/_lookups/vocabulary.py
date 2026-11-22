@@ -38,10 +38,10 @@ class UnknownSymbol:
 
 @dataclass(frozen=True)
 class NotFound:
-    """A value a by-value lookup found nothing for: a URL answered 404, or an unmatched id.
+    """An id that a lookup by instrument ids found no record for.
 
     Attributes:
-        value: The value as the lookup sent it: the URL as given, or the lower-cased id.
+        value: The id as the lookup sent it, lower-cased.
     """
 
     value: str

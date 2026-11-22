@@ -1,12 +1,11 @@
 """Instrument lookups: the routines behind the instrument methods, and the operations for other areas.
 
 Each routine checks its inputs before its first request and remembers nothing. Requests go
-through the request path, whose exceptions reach the caller unchanged except where an
-operation marks a 404 as ``NotFound``.
+through the request path, whose exceptions reach the caller unchanged.
 """
 
 from collections.abc import Iterable, Mapping
-from typing import Any, TypeVar
+from typing import Any
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data._lookups.assembly import MismatchError, assemble
@@ -23,18 +22,13 @@ from greenrobin_stocks._market_data._lookups.vocabulary import (
     normalize_symbol,
     normalize_symbols,
 )
-from greenrobin_stocks._models.base import Model, build
+from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import (
     IncompleteResponseError,
-    RequestRefusedError,
     UnexpectedResponseError,
     paginate,
     request,
 )
-
-_M = TypeVar("_M", bound=Model)
-
-_NOT_FOUND = 404
 
 
 def _instrument_or_none(state: ClientState, symbol: str) -> Routine[StockInstrument | None]:
@@ -120,45 +114,6 @@ def instrument_id_for_symbol(state: ClientState, symbol: str) -> Routine[str]:
         raise IncompleteResponseError("id", subject=sent)
     # The model reads only a hyphenated UUID into ``id``, so it is safe in a URL path.
     return instrument.id.lower()
-
-
-def instruments_for_urls(
-    state: ClientState, urls: Iterable[str]
-) -> Routine[list[StockInstrument | NotFound]]:
-    """Read the instruments of several URLs, with one request per distinct URL.
-
-    Args:
-        state: The client's state.
-        urls: Instrument URLs on a Robinhood host; every one is checked before the first
-            request.
-
-    Returns:
-        One entry per URL given, in order: its instrument, or ``NotFound(url)`` when
-        Robinhood answers 404.
-
-    Raises:
-        TypeError: A URL isn't a ``str``; nothing is sent.
-        ValueError: A URL isn't an instrument URL on a Robinhood host; nothing is sent.
-        RequestFailedError: Any other request failure, for the whole call.
-    """
-    given = [check_instrument_url(url, argument=f"urls[{index}]") for index, url in enumerate(urls)]
-    found: dict[str, StockInstrument | NotFound] = {}
-    for url in dict.fromkeys(given):
-        found[url] = yield from read_or_not_found(state, url, StockInstrument, missing=url)
-    return [found[url] for url in given]
-
-
-def read_or_not_found(
-    state: ClientState, url: str, model: type[_M], *, missing: str
-) -> Routine[_M | NotFound]:
-    """Read the one record at ``url`` as ``model``; ``NotFound(missing)`` for a 404."""
-    try:
-        answer = yield from request(state, "GET", url)
-    except RequestRefusedError as error:
-        if error.status != _NOT_FOUND:
-            raise
-        return NotFound(missing)
-    return build(model, answer)
 
 
 def instruments_for_ids(

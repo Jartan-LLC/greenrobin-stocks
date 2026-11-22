@@ -21,19 +21,15 @@ from greenrobin_stocks._market_data import (
     instrument_for_symbol,
     instrument_id_for_symbol,
     instruments_for_ids,
-    instruments_for_urls,
 )
 from greenrobin_stocks._models.base import UnreadableFieldError
 from tests.conftest import HttpMock
 from tests.market_data.lookups.fixtures import (
     AAPL_ID,
-    AAPL_URL,
     EMPTY_PAGE,
     INSTRUMENTS,
     MISSING_ID,
-    MISSING_URL,
     MSFT_ID,
-    MSFT_URL,
     aapl,
     instrument_page,
     msft,
@@ -126,49 +122,6 @@ def test_an_instrument_id_that_isnt_a_uuid_is_unreadable(client: Client, http: H
 
     with pytest.raises(UnreadableFieldError, match=r"^StockInstrument\.id: "):
         client._run(instrument_id_for_symbol(client._state, "AAPL"))
-
-
-# instruments_for_urls
-
-
-def test_instruments_for_urls_one_request_per_distinct_url_404_marked(
-    client: Client, http: HttpMock
-):
-    http.get(AAPL_URL, json=aapl())
-    http.get(MISSING_URL, status=404, json={"detail": "Not found."})
-
-    found = client._run(instruments_for_urls(client._state, [AAPL_URL, MISSING_URL, AAPL_URL]))
-
-    assert symbols(found) == ["AAPL", NotFound(MISSING_URL), "AAPL"]
-    assert [str(c.request.url) for c in http.calls] == [AAPL_URL, MISSING_URL]
-
-
-def test_instruments_for_no_urls_send_nothing(client: Client, http: HttpMock):
-    assert client._run(instruments_for_urls(client._state, [])) == []
-    assert http.calls == []
-
-
-def test_another_failure_for_a_url_raises_for_the_whole_call(client: Client, http: HttpMock):
-    http.get(AAPL_URL, json=aapl())
-    http.get(MSFT_URL, status=500, json={})
-
-    with pytest.raises(RequestRefusedError) as raised:
-        client._run(instruments_for_urls(client._state, [AAPL_URL, MSFT_URL]))
-
-    assert raised.value.status == 500
-
-
-@pytest.mark.parametrize(
-    ("bad", "error"),
-    [("https://example.com/instruments/" + AAPL_ID + "/", ValueError), (None, TypeError)],
-    ids=["other-host", "not-a-str"],
-)
-def test_a_bad_url_anywhere_is_refused_before_the_first_request(
-    client: Client, http: HttpMock, bad: Any, error: type[Exception]
-):
-    with pytest.raises(error, match=r"^urls\[1\] "):
-        client._run(instruments_for_urls(client._state, [AAPL_URL, bad]))
-    assert http.calls == []
 
 
 # instruments_for_ids
