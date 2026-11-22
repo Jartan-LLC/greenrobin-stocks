@@ -29,6 +29,8 @@ from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._request.redaction import redact_url
 
+# Each outcome is a lowercase clause with no full stop: ``post`` capitalises it and adds
+# one for its note, and ``_unreadable_reply`` puts it after a semicolon.
 TRANSFER_OUTCOME = "the transfer may have been made: read the bank transfers before trying again"
 UNLINK_OUTCOME = (
     "the account may have been unlinked: read the linked bank accounts before trying again"
