@@ -89,10 +89,10 @@ class SyncMethods(SyncCore):
         order read, sent once and never resent, even after a timeout, and its answer is not
         read. A failed cancel doesn't stop the rest: every open order read is tried, then
         ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
-        that filled between the read and its cancel. The orders cancelled stay cancelled;
-        re-read the open orders to see what is left. Any other error raised partway, such as
-        a failed session renewal before a cancel, stops the run at once and names no ids:
-        the cancels already sent stand and the rest aren't sent.
+        that filled between the read and its cancel. Only a ``RequestFailedError`` counts as
+        a failed cancel: any other exception, such as a failed session renewal before a
+        cancel, stops the run at once, names no ids and sends none of the rest. The orders
+        cancelled stay cancelled; re-read the open orders to see what is left.
 
         Args:
             account_number: Only this account's open orders.
@@ -196,10 +196,10 @@ class AsyncMethods(AsyncCore):
         order read, sent once and never resent, even after a timeout, and its answer is not
         read. A failed cancel doesn't stop the rest: every open order read is tried, then
         ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
-        that filled between the read and its cancel. The orders cancelled stay cancelled;
-        re-read the open orders to see what is left. Any other error raised partway, such as
-        a failed session renewal before a cancel, stops the run at once and names no ids:
-        the cancels already sent stand and the rest aren't sent.
+        that filled between the read and its cancel. Only a ``RequestFailedError`` counts as
+        a failed cancel: any other exception, such as a failed session renewal before a
+        cancel, stops the run at once, names no ids and sends none of the rest. The orders
+        cancelled stay cancelled; re-read the open orders to see what is left.
 
         Args:
             account_number: Only this account's open orders.
