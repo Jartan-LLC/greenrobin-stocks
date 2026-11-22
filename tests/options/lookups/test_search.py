@@ -26,6 +26,7 @@ from tests.options.lookups.fixtures import (
     OPTION_ID,
     OPTION_INSTRUMENTS,
     OPTION_URL,
+    OTHER_OPTION_ID,
     PAGE_2,
     SEARCH_OPTION_ID,
     SEARCH_QUERY,
@@ -74,14 +75,51 @@ def test_every_page_is_read_in_page_order(client: Client, http: HttpMock):
     ]
 
 
-def test_results_are_returned_unfiltered(client: Client, http: HttpMock):
+# Each filter, the field it checks, and a value of that field it doesn't accept.
+FILTERS = [
+    ({"expiration_date": "2026-01-02"}, "expiration_date", "2026-01-09"),
+    ({"strike_price": "122.5555"}, "strike_price", "125.0000"),
+    ({"option_type": "call"}, "type", "put"),
+]
+FILTER_IDS = ["date", "strike", "type"]
+
+
+@pytest.mark.parametrize(("arguments", "field", "other_value"), FILTERS, ids=FILTER_IDS)
+def test_a_result_of_another_value_than_a_filter_is_dropped(
+    client: Client, http: HttpMock, arguments: dict[str, Any], field: str, other_value: str
+):
     answer_instrument(http)
-    put = other_option(type="put", strike_price="1.00")
-    http.get(OPTION_INSTRUMENTS, json=page(option(), put))
+    differs = other_option(**{field: other_value})
+    http.get(OPTION_INSTRUMENTS, json=page(differs, option()))
 
-    found = client.find_tradable_options("AAPL", option_type="call")
+    found = client.find_tradable_options("AAPL", **arguments)
 
-    assert [o.type for o in found] == ["call", "put"]
+    assert [o.id for o in found] == [OPTION_ID]
+
+
+@pytest.mark.parametrize(
+    ("arguments", "field"), [(arguments, field) for arguments, field, _ in FILTERS], ids=FILTER_IDS
+)
+def test_a_result_lacking_a_filtered_field_is_dropped(
+    client: Client, http: HttpMock, arguments: dict[str, Any], field: str
+):
+    answer_instrument(http)
+    lacking = other_option()
+    del lacking[field]
+    http.get(OPTION_INSTRUMENTS, json=page(option(), lacking))
+
+    found = client.find_tradable_options("AAPL", **arguments)
+
+    assert [o.id for o in found] == [OPTION_ID]
+
+
+def test_a_strike_of_the_same_value_in_another_form_is_kept(client: Client, http: HttpMock):
+    answer_instrument(http)
+    http.get(OPTION_INSTRUMENTS, json=page(option(), other_option(strike_price="122.55550000")))
+
+    found = client.find_tradable_options("AAPL", strike_price="122.5555")
+
+    assert [o.id for o in found] == [OPTION_ID, OTHER_OPTION_ID]
 
 
 def test_the_three_filters_are_sent_as_query_values(client: Client, http: HttpMock):

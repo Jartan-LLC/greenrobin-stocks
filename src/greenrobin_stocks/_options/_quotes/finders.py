@@ -18,7 +18,6 @@ from greenrobin_stocks._options._lookups import (
     OptionFilters,
     OptionInstrument,
     check_filters,
-    fits,
     search_symbol,
 )
 from greenrobin_stocks._options._quotes.batch import quotes_for_options
@@ -100,9 +99,6 @@ def _search(
     options = yield from or_unknown(symbol, search_symbol(state, symbol, filters))
     if isinstance(options, UnknownSymbol):
         return options
-    # The search sends the filters, but Robinhood's answer isn't trusted to apply them: a
-    # result it should have left out would otherwise come back to a caller acting on it.
-    options = [option for option in options if fits(option, filters)]
     if any(option.id is None for option in options):
         raise IncompleteResponseError("id", subject=symbol)
     return options

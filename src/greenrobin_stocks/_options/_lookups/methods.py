@@ -72,8 +72,11 @@ class SyncMethods(SyncCore):
     ) -> list[OptionInstrument]:
         """List a ticker's active options, from every page, narrowed by the filters given.
 
-        The symbol is trimmed and upper-cased. A filter left ``None`` is not sent. Nothing
-        is remembered: every call asks Robinhood.
+        The symbol is trimmed and upper-cased. A filter left ``None`` is not sent. A filter
+        given is also checked on each option Robinhood answers: an option of another
+        expiration date, strike or type, or lacking that field, is dropped. Strikes
+        compare as numbers, so ``"122.50"`` matches ``122.5``. Nothing is remembered:
+        every call asks Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too: an index's options come from every
         chain its record lists, in listed order, each with its ``chain_id`` and
@@ -87,7 +90,8 @@ class SyncMethods(SyncCore):
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
-            Every option Robinhood answers, in page order; ``[]`` when none.
+            Every option Robinhood answers that fits the filters, in page order; ``[]``
+            when none.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -99,6 +103,7 @@ class SyncMethods(SyncCore):
             NoTradableChainError: The symbol has no tradable chain; no option request is
                 sent.
             UnexpectedResponseError: An answer isn't the shape the call reads.
+            UnreadableFieldError: A result can't be read as an option.
             RequestFailedError: A page failed; no partial list is returned.
         """
         return self._run(
@@ -258,7 +263,8 @@ class AsyncMethods(AsyncCore):
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
-            Every option Robinhood answers, in page order; ``[]`` when none.
+            Every option Robinhood answers that fits the filters, in page order; ``[]``
+            when none.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -270,6 +276,7 @@ class AsyncMethods(AsyncCore):
             NoTradableChainError: The symbol has no tradable chain; no option request is
                 sent.
             UnexpectedResponseError: An answer isn't the shape the call reads.
+            UnreadableFieldError: A result can't be read as an option.
             RequestFailedError: A page failed; no partial list is returned.
         """
         return await self._run(

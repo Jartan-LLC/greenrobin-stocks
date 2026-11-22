@@ -1,8 +1,9 @@
 """The option search, the match rule, and the lookups by contract built on them.
 
 One search serves both the tradable-option list and the one-option lookup, so the two ask
-Robinhood the same question. The one-option lookup trusts no search answer: it keeps only
-the records the match rule accepts, and sends nothing after the search.
+Robinhood the same question. Neither trusts the search answer to apply the filters sent:
+the list keeps only the records that fit them, the one-option lookup only the records the
+match rule accepts, and it sends nothing after the search.
 """
 
 from typing import cast
@@ -115,14 +116,17 @@ def tradable_options(
         option_type: ``"call"`` or ``"put"``, or ``None``.
 
     Returns:
-        Every option the search answers for each of the symbol's chains, in chain and
-        page order; ``[]`` when none.
+        Every option the search answers for each of the symbol's chains that fits the
+        filters, in chain and page order; ``[]`` when none. A result that doesn't fit is
+        dropped.
 
     Raises:
         TypeError: An argument of a type its rule refuses; nothing is sent.
         ValueError: An argument its rule can't read; nothing is sent.
         UnknownSymbolError: Robinhood has no instrument for the symbol.
         NoTradableChainError: The symbol has no tradable chain, after one request.
+        UnexpectedResponseError: As ``resolve_chains`` raises it.
+        UnreadableFieldError: A result can't be read as an option.
         RequestFailedError: A page failed; no partial list is returned.
     """
     sent = normalize_symbol(symbol)
@@ -148,12 +152,17 @@ def search_symbol(
     Raises:
         UnknownSymbolError: Robinhood has no instrument for the symbol.
         NoTradableChainError: The symbol has no tradable chain, after one request.
+        UnexpectedResponseError: As ``resolve_chains`` raises it.
+        UnreadableFieldError: A result can't be read as an option.
         RequestFailedError: A page failed; no partial list is returned.
     """
     refs = yield from resolve_chains(state, symbol)
     found: list[OptionInstrument] = []
     for ref in refs:
-        found += yield from search_options(state, ref, filters)
+        options = yield from search_options(state, ref, filters)
+        # Robinhood's answer isn't trusted to apply the filters sent: a result it should
+        # have left out would otherwise come back to a caller acting on it.
+        found += [option for option in options if fits(option, filters)]
     return found
 
 
