@@ -580,3 +580,38 @@ def test_an_abandoned_attempt_frees_the_file_lock_once_it_completes(
 
     assert not named_lock_held(path)
     assert file_lock_free(path)
+
+
+def interrupted_offer(monkeypatch: pytest.MonkeyPatch, *, after_handing_over: bool) -> None:
+    """Make the hand-over of the locked descriptor raise ``KeyboardInterrupt``.
+
+    Before handing over, the attempt still owns the descriptor; after, the holder does.
+    """
+    offer = store.AttemptHolder.offer
+
+    def interrupt_offer(holder: store.AttemptHolder, fd: int) -> bool:
+        if after_handing_over:
+            offer(holder, fd)
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(store.AttemptHolder, "offer", interrupt_offer)
+
+
+@pytest.mark.parametrize("after_handing_over", [False, True], ids=["before", "after"])
+def test_an_interrupted_hand_over_frees_the_file_lock_once(
+    logged_out_client: greenrobin_stocks.Client,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    after_handing_over: bool,
+):
+    # GIVEN a Ctrl-C landing between taking the file lock and handing its descriptor over
+    path = tmp_path / "robinhood.session.json"
+    interrupted_offer(monkeypatch, after_handing_over=after_handing_over)
+
+    # WHEN the session file's locks are taken
+    with pytest.raises(KeyboardInterrupt):
+        logged_out_client._run(store.locked(path))
+
+    # THEN both locks are free, the descriptor released once (a second close would raise)
+    assert not named_lock_held(path)
+    assert file_lock_free(path)

@@ -232,6 +232,7 @@ class AttemptHolder:
         """Start empty and not abandoned."""
         self._guard = threading.Lock()
         self._fd: int | None = None
+        self._settled = False
         self._abandoned = False
 
     def offer(self, fd: int) -> bool:
@@ -239,19 +240,27 @@ class AttemptHolder:
         with self._guard:
             if self._abandoned:
                 return False
+            # One assignment hands the descriptor over, so a Ctrl-C leaves it either here or
+            # still the attempt's, never both.
             self._fd = fd
             return True
+
+    def holds(self, fd: int) -> bool:
+        """Whether ``fd`` was handed over, so the routine or ``abandon`` releases it."""
+        with self._guard:
+            return self._fd == fd
 
     def claim(self) -> None:
         """Take the offered descriptor over: the routine now owns it."""
         with self._guard:
-            self._fd = None
+            self._settled = True
 
     def abandon(self) -> None:
         """Give the attempt up, releasing a descriptor offered and never claimed."""
         with self._guard:
             self._abandoned = True
-            fd, self._fd = self._fd, None
+            fd = None if self._settled else self._fd
+            self._settled = True
         if fd is not None:
             _release_file_lock(fd)
 
@@ -264,21 +273,25 @@ def _release_file_lock(fd: int) -> None:
 
 
 def _attempt(lock_file: Path, holder: AttemptHolder) -> int | None:
-    """Try the file lock once, on a new descriptor: the locked descriptor, or None if held."""
+    """Try the file lock once, on a new descriptor: the locked descriptor, or None if held.
+
+    Until the holder holds the descriptor, the attempt releases it however it ends, a
+    ``KeyboardInterrupt`` between taking the lock and handing it over included.
+    """
     fd = os.open(lock_file, _LOCK_FILE_FLAGS, _PRIVATE_FILE)
+    got = False
     try:
         _make_private(fd, lock_file)
         got = _try_lock(fd)
-    except BaseException:
-        os.close(fd)
-        raise
-    if not got:
-        os.close(fd)
-        return None
-    if not holder.offer(fd):
-        _release_file_lock(fd)
-        return None
-    return fd
+        if got and holder.offer(fd):
+            return fd
+    finally:
+        if not holder.holds(fd):
+            if got:
+                _release_file_lock(fd)
+            else:
+                os.close(fd)
+    return None
 
 
 class _Held:
