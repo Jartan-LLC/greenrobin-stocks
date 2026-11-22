@@ -8,12 +8,12 @@ host. Each refusal names the argument and the rule broken, never the value.
 
 import re
 
+from greenrobin_stocks._models.base import ID_REGEX
 from greenrobin_stocks._request import is_robinhood_url, parsed_url
 
-_HEX = "[0-9a-fA-F]"
-_ID = f"{_HEX}{{8}}-{_HEX}{{4}}-{_HEX}{{4}}-{_HEX}{{4}}-{_HEX}{{12}}"
-_ID_PATTERN = re.compile(_ID)
-_INSTRUMENT_PATH = re.compile(f"/instruments/({_ID})/?")
+# The models' id form, so a checked id and one an id field read are the same kind of value.
+_ID_PATTERN = re.compile(ID_REGEX)
+_INSTRUMENT_PATH = re.compile(f"/instruments/({ID_REGEX})/?")
 
 
 def check_instrument_url(value: object, *, argument: str = "url") -> str:
