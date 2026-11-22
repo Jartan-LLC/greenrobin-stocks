@@ -19,9 +19,9 @@ This slot alone also fills ``TIMEOUT_DOC`` and ``MAX_RETRIES_DOC``, since ``time
 
 The construction hook checks ``timeout`` and ``max_retries`` and registers the client's
 ``RequestSettings``: the timeout, the retry limit and the session hook, ``NO_SESSION_HOOK``
-until the session side installs its own with ``install_session_hook``. ``SessionHook``, ``NO_SESSION_HOOK`` and
-``install_session_hook`` are imported from here and are in no ``__all__``. The fragments
-state the limits ``settings.py`` holds.
+until the session side installs its own with ``install_session_hook``. ``SessionHook``,
+``NO_SESSION_HOOK`` and ``install_session_hook`` are imported from here and are in no
+``__all__``. The fragments state the limits ``settings.py`` holds.
 """
 
 from greenrobin_stocks._core import AsyncCore, SyncCore

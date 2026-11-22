@@ -73,7 +73,7 @@ class RequestSettings:
     """
 
     timeout: float
-    max_retries: int = MAX_RETRIES
+    max_retries: int
     session_hook: SessionHook = NO_SESSION_HOOK
 
 
