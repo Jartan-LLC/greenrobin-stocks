@@ -45,13 +45,7 @@ from greenrobin_stocks._crypto_trading_api.order_errors import (
 )
 from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
-from tests.crypto_trading_api.support import (
-    FAKE_API_KEY,
-    FAKE_SEED,
-    PLANTED_PRIVATE_KEY,
-    signature_segments,
-)
-from tests.crypto_trading_api.test_orders_support import (
+from tests.crypto_trading_api.orders_support import (
     CLIENT_ORDER_ID,
     ORDERS_URL,
     PAIR_READ_PATH,
@@ -63,6 +57,12 @@ from tests.crypto_trading_api.test_orders_support import (
     methods_sent,
     order,
     serve_pair,
+)
+from tests.crypto_trading_api.support import (
+    FAKE_API_KEY,
+    FAKE_SEED,
+    PLANTED_PRIVATE_KEY,
+    signature_segments,
 )
 from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.request.leak_check import leak_check

@@ -20,7 +20,7 @@ from greenrobin_stocks import (
     UnknownSymbolError,
 )
 from tests.conftest import HttpMock
-from tests.crypto_trading_api.test_orders_support import (
+from tests.crypto_trading_api.orders_support import (
     ORDERS_URL,
     PAIR_READ_PATH,
     PAIRS_URL,

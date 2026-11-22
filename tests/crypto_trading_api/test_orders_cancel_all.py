@@ -21,7 +21,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
 )
 from tests.conftest import HttpMock
-from tests.crypto_trading_api.test_orders_support import (
+from tests.crypto_trading_api.orders_support import (
     ORDERS_URL,
     assert_signed_request,
     keyed,

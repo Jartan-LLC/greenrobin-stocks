@@ -18,7 +18,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._models.base import build, declared_fields
-from tests.crypto_trading_api.test_orders_support import (
+from tests.crypto_trading_api.orders_support import (
     ACCOUNT_NUMBER,
     CLIENT_ORDER_ID,
     ORDER_ID,

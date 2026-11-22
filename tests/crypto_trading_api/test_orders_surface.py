@@ -41,7 +41,7 @@ from greenrobin_stocks._crypto_trading_api import order_calls
 from greenrobin_stocks._models.base import Model
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
-from tests.crypto_trading_api.test_orders_support import (
+from tests.crypto_trading_api.orders_support import (
     ORDERS_URL,
     SYMBOL,
     keyed,

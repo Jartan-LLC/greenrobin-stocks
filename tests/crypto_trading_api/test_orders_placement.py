@@ -17,8 +17,7 @@ from greenrobin_stocks import AsyncClient, Client, CryptoApiOrder
 from greenrobin_stocks._crypto_trading_api import order_calls
 from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
 from tests.conftest import HttpMock
-from tests.crypto_trading_api.support import build_keyed_client, finish
-from tests.crypto_trading_api.test_orders_support import (
+from tests.crypto_trading_api.orders_support import (
     CLIENT_ORDER_ID,
     ORDERS_URL,
     PAIR_READ_PATH,
@@ -33,6 +32,7 @@ from tests.crypto_trading_api.test_orders_support import (
     raw_path,
     serve_pair,
 )
+from tests.crypto_trading_api.support import build_keyed_client, finish
 from tests.harness import FakeClock, HarnessRun
 
 pytestmark = pytest.mark.unit

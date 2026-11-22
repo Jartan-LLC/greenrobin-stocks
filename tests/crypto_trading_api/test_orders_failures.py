@@ -25,7 +25,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
-from tests.crypto_trading_api.test_orders_support import (
+from tests.crypto_trading_api.orders_support import (
     ORDER_ID,
     ORDERS_URL,
     keyed,
