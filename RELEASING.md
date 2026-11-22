@@ -153,10 +153,8 @@ until they exist, the upload fails.
 ## Going public and the first release
 
 The owner does these steps once, in this order, to take the repository public and publish
-4.0.0, its first release on public PyPI. Start once `main`'s `publish-pypi.yml` has the
-`publish-testpypi` job: the steps rely on the trusted-publishing workflows. A step number
-alone, such as step 19, is a step of this section; a step of another section is cited with
-that section.
+4.0.0, its first release on public PyPI. A step number alone, such as step 19, is a step of
+this section; a step of another section is cited with that section.
 
 ### Before the switch
 
