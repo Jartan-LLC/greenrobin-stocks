@@ -516,9 +516,8 @@ class SyncMethods(SyncCore):
         the order. With no crypto account it raises ``NoCryptoAccountError`` after the account read
         and sends nothing else.
 
-        A price or quantity you give is sent exactly as written; one off the pair's increment
-        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
-        ``ValueError``, never rounded.
+        The limit price you give is sent exactly as written; one off the pair's price increment
+        (``min_order_price_increment``) is refused with ``ValueError``, never rounded.
 
         The quantity sent is the dollar amount divided by the reference price, rounded up to the
         pair's quantity step: never under the amount, and over it by less than one quantity step at
@@ -550,7 +549,7 @@ class SyncMethods(SyncCore):
                 a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
                 or an option is passed by position; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
-                empty; nothing is sent. A price or quantity off the pair's increment raises it
+                empty; nothing is sent. A limit price off the pair's increment raises it
                 after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
@@ -812,9 +811,8 @@ class SyncMethods(SyncCore):
         the order. With no crypto account it raises ``NoCryptoAccountError`` after the account read
         and sends nothing else.
 
-        A price or quantity you give is sent exactly as written; one off the pair's increment
-        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
-        ``ValueError``, never rounded.
+        The limit price you give is sent exactly as written; one off the pair's price increment
+        (``min_order_price_increment``) is refused with ``ValueError``, never rounded.
 
         The quantity sent is the dollar amount divided by the reference price, rounded up to the
         pair's quantity step: never under the amount, and over it by less than one quantity step at
@@ -848,7 +846,7 @@ class SyncMethods(SyncCore):
                 a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
                 or an option is passed by position; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
-                empty; nothing is sent. A price or quantity off the pair's increment raises it
+                empty; nothing is sent. A limit price off the pair's increment raises it
                 after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
@@ -1577,9 +1575,8 @@ class AsyncMethods(AsyncCore):
         the order. With no crypto account it raises ``NoCryptoAccountError`` after the account read
         and sends nothing else.
 
-        A price or quantity you give is sent exactly as written; one off the pair's increment
-        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
-        ``ValueError``, never rounded.
+        The limit price you give is sent exactly as written; one off the pair's price increment
+        (``min_order_price_increment``) is refused with ``ValueError``, never rounded.
 
         The quantity sent is the dollar amount divided by the reference price, rounded up to the
         pair's quantity step: never under the amount, and over it by less than one quantity step at
@@ -1611,7 +1608,7 @@ class AsyncMethods(AsyncCore):
                 a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
                 or an option is passed by position; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
-                empty; nothing is sent. A price or quantity off the pair's increment raises it
+                empty; nothing is sent. A limit price off the pair's increment raises it
                 after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
@@ -1873,9 +1870,8 @@ class AsyncMethods(AsyncCore):
         the order. With no crypto account it raises ``NoCryptoAccountError`` after the account read
         and sends nothing else.
 
-        A price or quantity you give is sent exactly as written; one off the pair's increment
-        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
-        ``ValueError``, never rounded.
+        The limit price you give is sent exactly as written; one off the pair's price increment
+        (``min_order_price_increment``) is refused with ``ValueError``, never rounded.
 
         The quantity sent is the dollar amount divided by the reference price, rounded up to the
         pair's quantity step: never under the amount, and over it by less than one quantity step at
@@ -1909,7 +1905,7 @@ class AsyncMethods(AsyncCore):
                 a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
                 or an option is passed by position; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
-                empty; nothing is sent. A price or quantity off the pair's increment raises it
+                empty; nothing is sent. A limit price off the pair's increment raises it
                 after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
