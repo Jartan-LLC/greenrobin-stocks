@@ -135,7 +135,7 @@ def plain_decimal(value: Decimal) -> str:
         '1.50'
     """
     name = "a number to write"
-    # Before _check_size, which raises InvalidOperation on a NaN and calls an infinity too long.
+    # Before _check_size, which would call an infinity too long and can't compare a NaN.
     if not value.is_finite():
         raise _value_error(name, value)
     return format(_check_size(value, name), "f")
