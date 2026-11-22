@@ -17,9 +17,9 @@ shell's PATH.
 Creating the dev container (`.devcontainer/`) runs `make install`, and the container has
 Python 3.13, uv and the GitHub CLI.
 
-Developing needs Python 3.13+ and [uv](https://docs.astral.sh/uv/getting-started/installation/);
-the Python versions the library supports are in the
-[support contract](docs/support.md#python-versions).
+Developing needs [uv](https://docs.astral.sh/uv/getting-started/installation/), which builds
+`.venv` on the Python in `.python-version` and fetches it if you don't have it; the Python
+versions the library supports are in the [support contract](docs/support.md#python-versions).
 `make lint` runs the [pre-commit](https://pre-commit.com/) hooks; some need
 Docker (actionlint, lychee) and Node (markdownlint) — the devcontainer has both.
 `make fix` applies ruff's safe fixes and formatting.
@@ -35,9 +35,10 @@ the unit suite, `uv build`, `twine check` and the Sphinx build of `docs/` (`make
 It also runs the dependency audit, which is advisory. `make test` fails when the unit
 suite's total coverage is below the floor, `COVERAGE_FLOOR` in the `Makefile`.
 
-CI runs the unit suite on Python 3.11 and 3.14, and builds the dev container when a change
-touches its inputs. `make test-versions` runs the unit suite, coverage floor included, on
-each supported Python, 3.11 to 3.14; uv fetches a version you don't have.
+CI runs the unit suite on the lowest and highest supported Python, and builds the dev
+container when a change touches its inputs. `make test-versions` runs the unit suite,
+coverage floor included, on each [supported Python](docs/support.md#python-versions); uv
+fetches a version you don't have.
 
 `make check` doesn't run the integration tests: they log in to a real Robinhood account.
 A PR doesn't need them run; a maintainer runs them (`make test-integration`) when a change
