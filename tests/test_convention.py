@@ -269,6 +269,11 @@ def get_quote_data(symbol: str, *, jsonify_data: bool = True) -> int:
     raise NotImplementedError
 
 
+class Statement:
+    def __init__(self, accountNumber: str) -> None:  # noqa: N803
+        self.account_number = accountNumber
+
+
 @pytest.mark.parametrize(
     ("sample", "expected"),
     [
@@ -336,6 +341,11 @@ def get_quote_data(symbol: str, *, jsonify_data: bool = True) -> int:
         ),
         pytest.param(
             get_quote_by_id, [("N-2", "parameter 'id_'", "is not snake_case")], id="N-2-trailing-_"
+        ),
+        pytest.param(
+            Statement.__init__,
+            [("N-2", "parameter 'accountNumber'", "is not snake_case")],
+            id="N-2-init",
         ),
         pytest.param(get_news, [("R-2", "return annotation", "is missing")], id="R-2-missing"),
         pytest.param(
