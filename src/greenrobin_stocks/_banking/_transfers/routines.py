@@ -15,8 +15,7 @@ from decimal import Decimal
 from typing import Literal, TypeVar
 from uuid import uuid4
 
-from greenrobin_stocks._accounts import Account, check_account_number
-from greenrobin_stocks._accounts._selection.operations import ACCOUNTS_URL, LISTING_PARAMS
+from greenrobin_stocks._accounts import Account, check_account_number, list_account_entries
 from greenrobin_stocks._banking._bank_records import (
     RELATIONSHIPS_URL,
     TRANSFERS_URL,
@@ -28,12 +27,7 @@ from greenrobin_stocks._banking._bank_records import (
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
-from greenrobin_stocks._request import (
-    JSONValue,
-    RequestTimeoutError,
-    UnexpectedResponseError,
-    paginate,
-)
+from greenrobin_stocks._request import JSONValue, RequestTimeoutError, UnexpectedResponseError
 from greenrobin_stocks._request.entries import Answer, exchange
 
 TRANSFER_OUTCOME = "the transfer may have been made: read the bank transfers before trying again"
@@ -102,7 +96,7 @@ def check_transfer_account(state: ClientState, account_number: str) -> Routine[N
             isn't a string, or an account holding the number holds a value its model
             can't read.
     """
-    entries = yield from paginate(state, ACCOUNTS_URL, params=LISTING_PARAMS)
+    entries = yield from list_account_entries(state)
     matching = [
         build(Account, entry) for entry in entries if listed_number(entry) == account_number
     ]
