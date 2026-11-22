@@ -197,7 +197,7 @@ def _handshake(
 ) -> Routine[None]:
     """Authorize, open the feed channel and subscribe, within the client's read bound."""
     secrets = (access_token, stream_token)
-    # request_timeout bounds each of the four waits, the read included.
+    # request_timeout's read bound limits the whole handshake: every wait shares one deadline.
     read = cast("float", request_timeout(state.get(RequestSettings), state.http).read)
     deadline = state.clock.now() + read
     steps: tuple[tuple[tuple[str, ...], Kind | None], ...] = (
