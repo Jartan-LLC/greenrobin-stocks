@@ -1,5 +1,7 @@
 """The market methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine."""
 
+import datetime
+
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._market_data._markets.models import Market, MarketHours, Mover
 from greenrobin_stocks._market_data._markets.reads import (
@@ -90,7 +92,7 @@ class SyncMethods(SyncCore):
         """
         return self._run(next_open_hours(self._state, market))
 
-    def get_market_hours(self, market: str, date: str) -> MarketHours:
+    def get_market_hours(self, market: str, date: str | datetime.date) -> MarketHours:
         """Read a market's hours on a date.
 
         Sends one request, to ``markets/<MARKET>/hours/<date>/``.
@@ -98,16 +100,19 @@ class SyncMethods(SyncCore):
         Args:
             market: The market's MIC, such as ``"XNYS"``; trimmed and upper-cased before it is
                 sent.
-            date: The day, written ``YYYY-MM-DD``; past and future days are accepted.
+            date: The day, a ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``; past
+                and future days are accepted.
 
         Returns:
             The market's hours on that day.
 
         Raises:
-            TypeError: ``market`` or ``date`` isn't a ``str``; nothing is sent.
+            TypeError: ``market`` isn't a ``str``, or ``date`` is a ``datetime``, whose day
+                depends on its time zone, or isn't a ``datetime.date`` or ``str``; nothing is
+                sent.
             ValueError: ``market`` is empty after trimming or holds anything but letters
-                and digits, or ``date`` isn't a calendar date written ``YYYY-MM-DD``;
-                nothing is sent.
+                and digits, or ``date`` is a string not written ``YYYY-MM-DD`` or naming no
+                calendar day; nothing is sent.
             UnreadableFieldError: A field of an answer can't be read.
             RequestFailedError: A request failed, such as ``RequestRefusedError`` for a failure
                 status or ``UnexpectedResponseError`` for a malformed answer, for the whole call. A
@@ -117,7 +122,9 @@ class SyncMethods(SyncCore):
         """
         return self._run(market_hours(self._state, market, date))
 
-    def get_market_next_open_hours_after_date(self, market: str, date: str) -> MarketHours:
+    def get_market_next_open_hours_after_date(
+        self, market: str, date: str | datetime.date
+    ) -> MarketHours:
         """Read a market's hours on the first day it opens after a date.
 
         Sends two requests: the hours on ``date``, then their ``next_open_hours`` link.
@@ -125,16 +132,18 @@ class SyncMethods(SyncCore):
         Args:
             market: The market's MIC, such as ``"XNYS"``; trimmed and upper-cased before it is
                 sent.
-            date: The day, written ``YYYY-MM-DD``.
+            date: The day, a ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``.
 
         Returns:
             The market's hours on the next day it opens after ``date``.
 
         Raises:
-            TypeError: ``market`` or ``date`` isn't a ``str``; nothing is sent.
+            TypeError: ``market`` isn't a ``str``, or ``date`` is a ``datetime``, whose day
+                depends on its time zone, or isn't a ``datetime.date`` or ``str``; nothing is
+                sent.
             ValueError: ``market`` is empty after trimming or holds anything but letters
-                and digits, or ``date`` isn't a calendar date written ``YYYY-MM-DD``;
-                nothing is sent.
+                and digits, or ``date`` is a string not written ``YYYY-MM-DD`` or naming no
+                calendar day; nothing is sent.
             IncompleteResponseError: The hours have no ``next_open_hours`` link, or one off
                 Robinhood's HTTPS hosts; it isn't requested.
             UnreadableFieldError: A field of an answer can't be read.
@@ -248,7 +257,7 @@ class AsyncMethods(AsyncCore):
         """
         return await self._run(next_open_hours(self._state, market))
 
-    async def get_market_hours(self, market: str, date: str) -> MarketHours:
+    async def get_market_hours(self, market: str, date: str | datetime.date) -> MarketHours:
         """Read a market's hours on a date, as ``Client.get_market_hours`` does.
 
         Sends one request, to ``markets/<MARKET>/hours/<date>/``.
@@ -256,16 +265,19 @@ class AsyncMethods(AsyncCore):
         Args:
             market: The market's MIC, such as ``"XNYS"``; trimmed and upper-cased before it is
                 sent.
-            date: The day, written ``YYYY-MM-DD``; past and future days are accepted.
+            date: The day, a ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``; past
+                and future days are accepted.
 
         Returns:
             The market's hours on that day.
 
         Raises:
-            TypeError: ``market`` or ``date`` isn't a ``str``; nothing is sent.
+            TypeError: ``market`` isn't a ``str``, or ``date`` is a ``datetime``, whose day
+                depends on its time zone, or isn't a ``datetime.date`` or ``str``; nothing is
+                sent.
             ValueError: ``market`` is empty after trimming or holds anything but letters
-                and digits, or ``date`` isn't a calendar date written ``YYYY-MM-DD``;
-                nothing is sent.
+                and digits, or ``date`` is a string not written ``YYYY-MM-DD`` or naming no
+                calendar day; nothing is sent.
             UnreadableFieldError: A field of an answer can't be read.
             RequestFailedError: A request failed, such as ``RequestRefusedError`` for a failure
                 status or ``UnexpectedResponseError`` for a malformed answer, for the whole call. A
@@ -275,7 +287,9 @@ class AsyncMethods(AsyncCore):
         """
         return await self._run(market_hours(self._state, market, date))
 
-    async def get_market_next_open_hours_after_date(self, market: str, date: str) -> MarketHours:
+    async def get_market_next_open_hours_after_date(
+        self, market: str, date: str | datetime.date
+    ) -> MarketHours:
         """Read a market's hours on the first day it opens after a date.
 
         Works as ``Client.get_market_next_open_hours_after_date`` does.
@@ -285,16 +299,18 @@ class AsyncMethods(AsyncCore):
         Args:
             market: The market's MIC, such as ``"XNYS"``; trimmed and upper-cased before it is
                 sent.
-            date: The day, written ``YYYY-MM-DD``.
+            date: The day, a ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``.
 
         Returns:
             The market's hours on the next day it opens after ``date``.
 
         Raises:
-            TypeError: ``market`` or ``date`` isn't a ``str``; nothing is sent.
+            TypeError: ``market`` isn't a ``str``, or ``date`` is a ``datetime``, whose day
+                depends on its time zone, or isn't a ``datetime.date`` or ``str``; nothing is
+                sent.
             ValueError: ``market`` is empty after trimming or holds anything but letters
-                and digits, or ``date`` isn't a calendar date written ``YYYY-MM-DD``;
-                nothing is sent.
+                and digits, or ``date`` is a string not written ``YYYY-MM-DD`` or naming no
+                calendar day; nothing is sent.
             IncompleteResponseError: The hours have no ``next_open_hours`` link, or one off
                 Robinhood's HTTPS hosts; it isn't requested.
             UnreadableFieldError: A field of an answer can't be read.

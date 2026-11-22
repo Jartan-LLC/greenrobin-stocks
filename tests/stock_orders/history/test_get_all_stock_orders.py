@@ -267,20 +267,65 @@ def test_a_bad_account_number_is_refused_before_any_request(
     assert requests(http) == []
 
 
+EASTERN = datetime.timezone(datetime.timedelta(hours=-5))
+
+
 @pytest.mark.parametrize(
-    ("start_date", "error"),
+    ("start_date", "sent"),
     [
-        pytest.param("", ValueError, id="empty"),
-        pytest.param(20260102, TypeError, id="non-str"),
-        pytest.param(datetime.date(2026, 1, 2), TypeError, id="date"),
+        pytest.param(
+            datetime.datetime(2026, 1, 2, 9, 30, tzinfo=EASTERN),
+            "2026-01-02T14:30:00Z",
+            id="aware-datetime-in-utc",
+        ),
+        pytest.param(
+            datetime.datetime(2026, 1, 2, 14, 30, 0, 250000, tzinfo=datetime.UTC),
+            "2026-01-02T14:30:00.250000Z",
+            id="microseconds",
+        ),
+        pytest.param(datetime.date(2026, 1, 2), "2026-01-02T00:00:00Z", id="date-midnight-utc"),
+        pytest.param("2026-01-02T09:30:00-05:00", "2026-01-02T09:30:00-05:00", id="str-as-given"),
+        pytest.param(" 2026-01-02\n", "2026-01-02", id="str-stripped"),
     ],
 )
-def test_an_empty_or_non_str_start_date_is_refused_before_any_request(
-    client: Client, http: HttpMock, start_date: object, error: type[Exception]
+def test_the_start_date_is_sent_as_a_utc_instant_or_the_str_given(
+    client: Client, http: HttpMock, start_date: str | datetime.date, sent: str
 ):
-    with pytest.raises(error, match=r"^start_date must be"):
+    register_list(http, {"updated_at[gte]": sent})
+
+    orders = client.get_all_stock_orders(start_date=start_date)
+
+    assert len(orders) == 17
+    assert requests(http)[0] == ("GET", ORDERS_URL, {"updated_at[gte]": sent})
+    assert requests(http)[1:] == LIST_REQUESTS[1:]
+
+
+@pytest.mark.parametrize(
+    ("start_date", "error", "message"),
+    [
+        pytest.param(
+            datetime.datetime(2026, 1, 2, 9, 30),  # noqa: DTZ001 -- the naive value refused
+            TypeError,
+            "start_date must be a datetime with a time zone, not a naive datetime; ",
+            id="naive-datetime",
+        ),
+        pytest.param("", ValueError, "start_date must not be empty or blank", id="empty"),
+        pytest.param(" \t", ValueError, "start_date must not be empty or blank", id="blank"),
+        pytest.param(
+            20260102,
+            TypeError,
+            "start_date must be a datetime with a time zone, a datetime.date or a str, not int",
+            id="non-str",
+        ),
+    ],
+)
+def test_a_start_date_that_names_no_instant_is_refused_before_any_request(
+    client: Client, http: HttpMock, start_date: object, error: type[Exception], message: str
+):
+    with pytest.raises(error) as raised:
         client.get_all_stock_orders(start_date=start_date)  # pyright: ignore[reportArgumentType]
 
+    assert str(raised.value).startswith(message)
     assert requests(http) == []
 
 

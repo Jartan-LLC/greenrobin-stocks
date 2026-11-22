@@ -1,5 +1,6 @@
 """The markets' public surface: signatures, parity, exports, the exception and docstrings."""
 
+import datetime
 import inspect
 
 import pytest
@@ -20,14 +21,15 @@ from tests.convention import assert_follows_convention
 
 pytestmark = pytest.mark.unit
 
-# Each method's parameters after ``self`` and its return annotation.
-SIGNATURES: dict[str, tuple[list[str], object]] = {
-    "get_markets": ([], list[Market]),
-    "get_market_today_hours": (["market"], MarketHours),
-    "get_market_next_open_hours": (["market"], MarketHours),
-    "get_market_hours": (["market", "date"], MarketHours),
-    "get_market_next_open_hours_after_date": (["market", "date"], MarketHours),
-    "get_top_movers_sp500": (["direction"], list[Mover]),
+DAY = str | datetime.date
+# Each method's parameters after ``self`` with their annotations, and its return annotation.
+SIGNATURES: dict[str, tuple[dict[str, object], object]] = {
+    "get_markets": ({}, list[Market]),
+    "get_market_today_hours": ({"market": str}, MarketHours),
+    "get_market_next_open_hours": ({"market": str}, MarketHours),
+    "get_market_hours": ({"market": str, "date": DAY}, MarketHours),
+    "get_market_next_open_hours_after_date": ({"market": str, "date": DAY}, MarketHours),
+    "get_top_movers_sp500": ({"direction": str}, list[Mover]),
 }
 EXPORTS = [
     Market,
@@ -67,7 +69,7 @@ def test_each_method_has_its_signature_on_both_clients(name: str):
     for parameter in list(signature.parameters.values())[1:]:
         assert parameter.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
         assert parameter.default is inspect.Parameter.empty
-        assert parameter.annotation is str
+        assert parameter.annotation == parameters[parameter.name]
     assert signature.return_annotation == result
     assert inspect.getdoc(sync_method)
     assert inspect.getdoc(async_method)

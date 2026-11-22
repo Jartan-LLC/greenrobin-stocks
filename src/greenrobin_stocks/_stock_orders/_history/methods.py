@@ -4,6 +4,8 @@ Each method runs one routine. Both mixins hold the same methods with the same
 docstrings, and nothing else, so the clients' member check finds no helper to clash with.
 """
 
+import datetime
+
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
 from greenrobin_stocks._stock_orders._history.matching import find_orders
 from greenrobin_stocks._stock_orders._history.models import StockOrder
@@ -18,7 +20,10 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def get_all_stock_orders(
-        self, *, account_number: str | None = None, start_date: str | None = None
+        self,
+        *,
+        account_number: str | None = None,
+        start_date: str | datetime.date | None = None,
     ) -> list[StockOrder]:
         """Read the stock order history, every page of it.
 
@@ -28,18 +33,24 @@ class SyncMethods(SyncCore):
 
         Args:
             account_number: Only this account's orders.
-            start_date: Only the orders updated at or after this date, written as
-                ``"YYYY-MM-DD"``. It is sent as given, as Robinhood's ``updated_at[gte]``
-                filter; only an empty or non-``str`` value is refused.
+            start_date: Only the orders updated at or after this point in time, sent as
+                Robinhood's ``updated_at[gte]`` filter. A ``datetime`` must have a time
+                zone and is sent in UTC, written ``YYYY-MM-DDTHH:MM:SSZ``, with ``.ffffff``
+                after the seconds when its microseconds aren't zero; a ``datetime.date``
+                means midnight UTC that day; a ``str``, such as ``"2026-01-02"``, is sent
+                as given, surrounding whitespace removed.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there are none.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` or ``start_date`` isn't a ``str``; nothing is sent.
+            TypeError: ``account_number`` isn't a ``str``, or ``start_date`` is a
+                ``datetime`` with no time zone or isn't a ``datetime``, ``datetime.date``
+                or ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date``
-                is empty; nothing is sent.
+                is an empty or blank string or a ``datetime`` outside the years 1 to 9999
+                once in UTC; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status,
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or
@@ -123,7 +134,10 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def get_all_stock_orders(
-        self, *, account_number: str | None = None, start_date: str | None = None
+        self,
+        *,
+        account_number: str | None = None,
+        start_date: str | datetime.date | None = None,
     ) -> list[StockOrder]:
         """Read the stock order history, every page of it.
 
@@ -133,18 +147,24 @@ class AsyncMethods(AsyncCore):
 
         Args:
             account_number: Only this account's orders.
-            start_date: Only the orders updated at or after this date, written as
-                ``"YYYY-MM-DD"``. It is sent as given, as Robinhood's ``updated_at[gte]``
-                filter; only an empty or non-``str`` value is refused.
+            start_date: Only the orders updated at or after this point in time, sent as
+                Robinhood's ``updated_at[gte]`` filter. A ``datetime`` must have a time
+                zone and is sent in UTC, written ``YYYY-MM-DDTHH:MM:SSZ``, with ``.ffffff``
+                after the seconds when its microseconds aren't zero; a ``datetime.date``
+                means midnight UTC that day; a ``str``, such as ``"2026-01-02"``, is sent
+                as given, surrounding whitespace removed.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there are none.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: ``account_number`` or ``start_date`` isn't a ``str``; nothing is sent.
+            TypeError: ``account_number`` isn't a ``str``, or ``start_date`` is a
+                ``datetime`` with no time zone or isn't a ``datetime``, ``datetime.date``
+                or ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date``
-                is empty; nothing is sent.
+                is an empty or blank string or a ``datetime`` outside the years 1 to 9999
+                once in UTC; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status,
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or

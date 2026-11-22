@@ -8,15 +8,12 @@ catches one.
 import httpx2
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data._markets.arguments import (
-    checked_date,
-    checked_direction,
-    checked_market,
-)
+from greenrobin_stocks._market_data._markets.arguments import checked_direction, checked_market
 from greenrobin_stocks._market_data._markets.errors import UnknownMarketError
 from greenrobin_stocks._market_data._markets.models import Market, MarketHours, Mover
 from greenrobin_stocks._market_data._markets.urls import MARKETS, MOVERS, market_hours_url
 from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.time_input import check_day, day_text
 from greenrobin_stocks._request import (
     IncompleteResponseError,
     JSONValue,
@@ -35,7 +32,7 @@ def markets(state: ClientState) -> Routine[list[Market]]:
 def market_hours(state: ClientState, market: object, date: object) -> Routine[MarketHours]:
     """``get_market_hours``: one request to ``markets/<MARKET>/hours/<date>/``."""
     checked = checked_market(market)
-    return (yield from _hours_on(state, checked, checked_date(date)))
+    return (yield from _hours_on(state, checked, day_text(check_day(date, "date"))))
 
 
 def today_hours(state: ClientState, market: object) -> Routine[MarketHours]:
@@ -58,7 +55,7 @@ def next_open_hours_after_date(
 ) -> Routine[MarketHours]:
     """``get_market_next_open_hours_after_date``: the hours on ``date``, then their link."""
     checked = checked_market(market)
-    on_date = yield from _hours_on(state, checked, checked_date(date))
+    on_date = yield from _hours_on(state, checked, day_text(check_day(date, "date")))
     return (
         yield from _follow(state, on_date.next_open_hours, field="next_open_hours", market=checked)
     )

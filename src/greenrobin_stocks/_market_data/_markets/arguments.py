@@ -1,14 +1,13 @@
 """The markets' argument rules, checked before anything is sent.
 
-Each refusal names the argument; ``date`` and ``direction`` refusals also give the value as
-passed and the form or values accepted.
+Each refusal names the argument; ``direction`` refusals also give the value as passed and
+the values accepted. A ``date`` is a calendar day, checked by ``check_day`` in
+:mod:`greenrobin_stocks._models.time_input`.
 """
 
-import datetime
 import re
 
 _MARKET = re.compile("[A-Za-z0-9]+")
-_DATE = re.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _DIRECTIONS = ("up", "down")
 
 
@@ -41,38 +40,6 @@ def checked_market(value: object) -> str:
         msg = "market must hold only letters and digits"
         raise ValueError(msg)
     return market.upper()
-
-
-def checked_date(value: object) -> str:
-    """Check that a date is a real calendar date written ``YYYY-MM-DD``.
-
-    The form is matched here rather than by ``datetime.date.fromisoformat``, which also
-    accepts forms such as ``20260102``.
-
-    Args:
-        value: The caller's ``date``.
-
-    Returns:
-        The date as given.
-
-    Raises:
-        TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` isn't written ``YYYY-MM-DD``, or names no calendar day.
-    """
-    date = _require_str(value, "date")
-    if not (_DATE.fullmatch(date) and _is_calendar_day(date)):
-        msg = f"date must be a calendar date written YYYY-MM-DD, not {date!r}"
-        raise ValueError(msg)
-    return date
-
-
-def _is_calendar_day(date: str) -> bool:
-    year, month, day = (int(part) for part in date.split("-"))
-    try:
-        datetime.date(year, month, day)
-    except ValueError:
-        return False
-    return True
 
 
 def checked_direction(value: object) -> str:

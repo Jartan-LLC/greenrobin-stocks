@@ -5,6 +5,7 @@ exception class and message, that no request was sent, and that nothing was logg
 place of the error.
 """
 
+import datetime
 import logging
 from collections.abc import Callable
 
@@ -34,9 +35,21 @@ BAD_MARKETS = [
     pytest.param("XN/AS", ValueError, "market must hold only letters and digits", id="slash"),
     pytest.param("XN AS", ValueError, "market must hold only letters and digits", id="space"),
 ]
-FORM = "date must be a calendar date written YYYY-MM-DD, not "
+FORM = "date must be a calendar day written YYYY-MM-DD, not "
 BAD_DATES = [
-    pytest.param(20260102, TypeError, "date must be a str, not int", id="int"),
+    pytest.param(
+        20260102,
+        TypeError,
+        "date must be a datetime.date or a str written YYYY-MM-DD, not int",
+        id="int",
+    ),
+    pytest.param(
+        datetime.datetime(2026, 1, 2, 9, 30, tzinfo=datetime.UTC),
+        TypeError,
+        "date must be a datetime.date or a str written YYYY-MM-DD, not datetime; the day a "
+        "datetime falls on depends on its time zone, so pass its .date() or a string",
+        id="datetime",
+    ),
     pytest.param("2026-02-30", ValueError, f"{FORM}'2026-02-30'", id="no-such-day"),
     pytest.param("01-02-2026", ValueError, f"{FORM}'01-02-2026'", id="month-day-year"),
     pytest.param("20260102", ValueError, f"{FORM}'20260102'", id="basic-form"),

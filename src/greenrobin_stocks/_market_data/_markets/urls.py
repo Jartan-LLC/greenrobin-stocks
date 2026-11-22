@@ -9,7 +9,7 @@ def market_hours_url(market: str, date: str) -> str:
 
     Args:
         market: A checked MIC.
-        date: A checked ``YYYY-MM-DD`` date.
+        date: The day, written ``YYYY-MM-DD`` by ``day_text``.
 
     Returns:
         The hours URL.

@@ -11,11 +11,13 @@ reads the reply to an order's or a cancel's POST, so placement and both cancels 
 by one rule.
 """
 
+import datetime
 from typing import Final
 
 from greenrobin_stocks._accounts import check_account_number, check_order_id
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError, build
+from greenrobin_stocks._models.time_input import check_instant
 from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, paginate, request
 from greenrobin_stocks._request.entries import Answer
 from greenrobin_stocks._stock_orders._history.models import StockOrder
@@ -84,23 +86,29 @@ def _unreadable_reply(
 
 
 def list_stock_orders(
-    state: ClientState, *, account_number: str | None = None, start_date: str | None = None
+    state: ClientState,
+    *,
+    account_number: str | None = None,
+    start_date: str | datetime.date | None = None,
 ) -> Routine[list[StockOrder]]:
     """Read every page of the stock orders list with ``list_order_items``, each order as a model.
 
     Args:
         state: The client's state.
         account_number: Only this account's orders; every account's when ``None``.
-        start_date: Only orders updated at or after it, sent as given once it is a
-            non-empty ``str``.
+        start_date: Only orders updated at or after it, a point in time sent as
+            ``check_instant`` writes it.
 
     Returns:
         Every order, in Robinhood's order; ``[]`` for none.
 
     Raises:
-        TypeError: ``account_number`` or ``start_date`` isn't a ``str``; nothing is sent.
+        TypeError: ``account_number`` isn't a ``str``, or ``start_date`` is a naive
+            ``datetime`` or isn't a ``datetime``, ``datetime.date`` or ``str``; nothing is
+            sent.
         ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is
-            empty; nothing is sent.
+            an empty or blank string or a ``datetime`` outside the years 1 to 9999 in UTC;
+            nothing is sent.
         RequestFailedError: A page's request failed; no partial list is returned.
         UnreadableFieldError: An order holds a field the model can't read.
     """
@@ -109,51 +117,41 @@ def list_stock_orders(
 
 
 def list_order_items(
-    state: ClientState, *, account_number: str | None = None, start_date: str | None = None
+    state: ClientState,
+    *,
+    account_number: str | None = None,
+    start_date: str | datetime.date | None = None,
 ) -> Routine[list[JSONValue]]:
     """Read every page of the stock orders list, each order as Robinhood sent it.
 
     ``account_number`` and ``start_date`` are checked before the first request, so an empty
-    value, from an unset variable say, can't go out as an empty filter: cancel-all reads its
+    or blank value, from an unset variable say, can't go out as an empty filter: cancel-all reads its
     orders here, and whether Robinhood takes an empty filter as no filter is unknown.
 
     Args:
         state: The client's state.
         account_number: Only this account's orders; every account's when ``None``.
-        start_date: Only orders updated at or after it, sent as given once it is a
-            non-empty ``str``.
+        start_date: Only orders updated at or after it, a point in time sent as
+            ``check_instant`` writes it.
 
     Returns:
         Every order, in Robinhood's order, as parsed from JSON; ``[]`` for none.
 
     Raises:
-        TypeError: ``account_number`` or ``start_date`` isn't a ``str``; nothing is sent.
+        TypeError: ``account_number`` isn't a ``str``, or ``start_date`` is a naive
+            ``datetime`` or isn't a ``datetime``, ``datetime.date`` or ``str``; nothing is
+            sent.
         ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is
-            empty; nothing is sent.
+            an empty or blank string or a ``datetime`` outside the years 1 to 9999 in UTC;
+            nothing is sent.
         RequestFailedError: A page's request failed; no partial list is returned.
     """
     params: dict[str, str] = {}
     if account_number is not None:
         params["account_numbers"] = check_account_number(account_number)
     if start_date is not None:
-        params["updated_at[gte]"] = _check_start_date(start_date)
+        params["updated_at[gte]"] = check_instant(start_date, "start_date")
     return (yield from paginate(state, ORDERS_URL, params=params or None))
-
-
-def _check_start_date(value: object) -> str:
-    """Return ``value`` when it is a non-empty ``str``; its form is left to Robinhood.
-
-    Raises:
-        TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is empty.
-    """
-    if not isinstance(value, str):
-        msg = 'start_date must be a string, such as "2026-01-02"'
-        raise TypeError(msg)
-    if not value:
-        msg = 'start_date must be a non-empty string, such as "2026-01-02"'
-        raise ValueError(msg)
-    return value
 
 
 def read_stock_order(state: ClientState, order_id: str) -> Routine[StockOrder]:

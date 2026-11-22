@@ -464,6 +464,31 @@ def test_a_followed_link_keeps_its_query(client: Client, http: HttpMock):
     assert sent(http)[-1] == ("GET", hours_url("XNYS", NEXT_DATE), {"synthetic": "1"})
 
 
+# A datetime.date names the day as a string does
+
+
+def test_the_hours_on_a_date_given_as_a_date_are_sent_as_yyyy_mm_dd(client: Client, http: HttpMock):
+    http.get(hours_url("XNAS"), json=hours())
+
+    client.get_market_hours("XNAS", datetime.date(2026, 1, 2))
+
+    assert sent(http) == [get(hours_url("XNAS", "2026-01-02"))]
+
+
+def test_the_next_open_hours_after_a_date_given_as_a_date_are_sent_as_yyyy_mm_dd(
+    client: Client, http: HttpMock
+):
+    http.get(hours_url("XNAS"), json=hours(next_open=hours_url("XNAS", NEXT_DATE)))
+    http.get(hours_url("XNAS", NEXT_DATE), json=hours())
+
+    client.get_market_next_open_hours_after_date("XNAS", datetime.date(2026, 1, 2))
+
+    assert sent(http) == [
+        get(hours_url("XNAS", "2026-01-02")),
+        get(hours_url("XNAS", NEXT_DATE)),
+    ]
+
+
 # The next open hours after a date
 
 
