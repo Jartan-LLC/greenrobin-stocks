@@ -8,6 +8,7 @@ driver runs it.
 import pytest
 
 from greenrobin_stocks import Client, RequestRefusedError, StockOrder, UnreadableFieldError
+from greenrobin_stocks._accounts._records import tax_lots
 from greenrobin_stocks._stock_orders import (
     ORDERS_URL,
     build_stock_order,
@@ -115,20 +116,18 @@ def test_an_accepted_order_id_is_returned_as_the_same_object(order_id: str):
     assert check_order_id(order_id) is order_id
 
 
-@pytest.mark.parametrize("order_id", REFUSED_VALUES)
+def test_the_order_id_check_is_the_tax_lot_reads_own():
+    assert check_order_id is tax_lots.check_order_id
+
+
+@pytest.mark.parametrize("order_id", [*REFUSED_VALUES, ".", ".."])
 def test_an_order_id_that_could_change_the_path_raises_without_the_value(order_id: str):
-    with pytest.raises(ValueError, match="order_id") as raised:
+    with pytest.raises(ValueError, match=r"^order_id ") as raised:
         check_order_id(order_id)
 
-    assert str(raised.value) == "order_id must be non-empty and contain no '/', '?' or '#'"
-
-
-@pytest.mark.parametrize("order_id", [".", ".."])
-def test_a_dot_segment_order_id_raises_without_the_value(order_id: str):
-    with pytest.raises(ValueError, match="order_id") as raised:
-        check_order_id(order_id)
-
-    assert str(raised.value) == "order_id must not be a dot segment"
+    assert str(raised.value) == (
+        "order_id must be a non-empty string without '/', '?' or '#', and not a dot segment"
+    )
 
 
 @pytest.mark.parametrize("order_id", [None, 123, b"abc"], ids=["None", "int", "bytes"])

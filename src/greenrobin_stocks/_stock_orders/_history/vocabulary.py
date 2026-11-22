@@ -1,53 +1,21 @@
-"""The stock-order vocabulary: the orders URL, the order-id check, the model build and the two reads.
+"""The stock-order vocabulary: orders URL, order-id check, model build and the two reads.
 
-Cancels, placement, tax-lot sells and the CSV export call these. The routines
-check their inputs before their first request, keep nothing, and let every request and page
-failure propagate as the request path raised it.
+The order-id check is the tax-lot reads' own, imported from the accounts slot, so a stock
+order id and a tax-lot order id are refused by one rule. Cancels, placement, tax-lot sells and
+the CSV export call these. The routines check their inputs before their first request, keep
+nothing, and let every request and page failure propagate as the request path raised it.
 """
 
 from typing import Final
 
 from greenrobin_stocks._accounts import check_account_number
+from greenrobin_stocks._accounts._records.tax_lots import check_order_id
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._request import paginate, request
 from greenrobin_stocks._stock_orders._history.models import StockOrder
 
 ORDERS_URL: Final = "https://api.robinhood.com/orders/"
-
-
-def check_order_id(value: object) -> str:
-    """Check an order id before it becomes part of a URL path.
-
-    Example:
-        >>> check_order_id("an-order-id")
-        'an-order-id'
-        >>> check_order_id("a/b")
-        Traceback (most recent call last):
-        ...
-        ValueError: order_id must be non-empty and contain no '/', '?' or '#'
-
-    Args:
-        value: The caller's ``order_id``.
-
-    Returns:
-        ``value`` itself.
-
-    Raises:
-        TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or ``..``,
-            which ``httpx2`` resolves to a path above the order's. No message holds the value.
-    """
-    if not isinstance(value, str):
-        msg = "order_id must be a string"
-        raise TypeError(msg)
-    if value == "" or any(character in value for character in "/?#"):
-        msg = "order_id must be non-empty and contain no '/', '?' or '#'"
-        raise ValueError(msg)
-    if value in {".", ".."}:
-        msg = "order_id must not be a dot segment"
-        raise ValueError(msg)
-    return value
 
 
 def build_stock_order(payload: object) -> StockOrder:
