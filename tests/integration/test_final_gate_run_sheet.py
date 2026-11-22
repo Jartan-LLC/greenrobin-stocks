@@ -123,7 +123,7 @@ def test_each_step_has_its_purpose_safeguard_session_and_expected_answer(step: S
 
 
 @pytest.mark.parametrize("term", NAMED_TERMS)
-def test_the_run_sheet_names_the_baseline_rejections_the_step_labels_and_account_id(
+def test_the_run_sheet_names_the_fixed_issues_the_step_labels_and_account_id(
     term: str,
 ) -> None:
     assert names_term(read_run_sheet(), term)
