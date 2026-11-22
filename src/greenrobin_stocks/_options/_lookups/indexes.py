@@ -9,6 +9,7 @@ package imports the resolver's module, which imports this one.
 """
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Final, cast
 
 from greenrobin_stocks._core import ClientState, Routine
@@ -119,8 +120,51 @@ def index_chain_ids(state: ClientState, symbol: str) -> Routine[list[str]]:
     return list(distinct.values())
 
 
+def listed_chains(
+    state: ClientState, symbol: str
+) -> Routine[list[tuple[ChainRef, Mapping[str, object]]]]:
+    """Read an index's listed chains unbuilt: its record, then one ``options/chains/`` read per id.
+
+    Of each chain only ``symbol`` is read, as ``OptionChain`` reads it, so the caller builds
+    only the chains it keeps.
+
+    Args:
+        state: The client's state.
+        symbol: SPX, NDX, VIX, RUT or XSP; trimmed and upper-cased before it is sent.
+
+    Returns:
+        For each listed chain, in listed order, a reference holding the id as listed and the
+        chain's symbol, no record, and the chain's record as received.
+
+    Raises:
+        UnexpectedResponseError: A listed chain's answer isn't a page of results, or
+            doesn't hold exactly one chain of that id, its ``body`` then the page's records;
+            no later chain is read. Also as ``index_chain_ids`` raises it.
+        IncompleteResponseError: A listed chain has no ``symbol``; no later chain is read.
+        UnreadableFieldError: A listed chain's ``symbol`` isn't a string; no later chain is
+            read. Also as ``index_chain_ids`` raises it.
+        TypeError: As ``index_chain_ids`` raises it.
+        ValueError: As ``index_chain_ids`` raises it.
+        UnknownSymbolError: As ``index_chain_ids`` raises it.
+        NoTradableChainError: As ``index_chain_ids`` raises it.
+        RequestFailedError: A request failed.
+    """
+    asked = normalize_symbol(symbol)
+    chain_ids = yield from index_chain_ids(state, asked)
+    listed: list[tuple[ChainRef, Mapping[str, object]]] = []
+    for chain_id in chain_ids:
+        items = yield from paginate(state, OPTION_CHAINS, params={"ids": chain_id})
+        found = [item for item in items if _is_chain(item, chain_id)]
+        if len(found) != 1:
+            raise _unexpected(OPTION_CHAINS, items, "no single chain of the listed id")
+        record = cast("Mapping[str, object]", found[0])
+        chain_symbol = _chain_symbol(record, subject=f"{asked} chain {chain_id}")
+        listed.append((ChainRef(chain_id, chain_symbol), record))
+    return listed
+
+
 def index_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
-    """Read an index's listed chains: its record, then one ``options/chains/`` read per id.
+    """Read an index's listed chains, as ``listed_chains`` reads them, and build each one.
 
     Args:
         state: The client's state.
@@ -131,31 +175,34 @@ def index_chains(state: ClientState, symbol: str) -> Routine[list[ChainRef]]:
         symbol and the chain.
 
     Raises:
-        UnexpectedResponseError: A listed chain's answer isn't a page of results, or
-            doesn't hold exactly one chain of that id, its ``body`` then the page's records;
-            no later chain is read. Also as ``index_chain_ids`` raises it.
-        IncompleteResponseError: A listed chain has no ``symbol``; no later chain is read.
-        TypeError: As ``index_chain_ids`` raises it.
-        ValueError: As ``index_chain_ids`` raises it.
-        UnknownSymbolError: As ``index_chain_ids`` raises it.
-        NoTradableChainError: As ``index_chain_ids`` raises it.
-        UnreadableFieldError: A chain can't be read; also as ``index_chain_ids`` raises it.
+        UnreadableFieldError: A chain can't be read, once every chain is read; also as
+            ``listed_chains`` raises it.
+        UnexpectedResponseError: As ``listed_chains`` raises it.
+        IncompleteResponseError: As ``listed_chains`` raises it.
+        TypeError: As ``listed_chains`` raises it.
+        ValueError: As ``listed_chains`` raises it.
+        UnknownSymbolError: As ``listed_chains`` raises it.
+        NoTradableChainError: As ``listed_chains`` raises it.
         RequestFailedError: A request failed.
     """
-    asked = normalize_symbol(symbol)
-    chain_ids = yield from index_chain_ids(state, asked)
-    chains: list[ChainRef] = []
-    for chain_id in chain_ids:
-        subject = f"{asked} chain {chain_id}"
-        items = yield from paginate(state, OPTION_CHAINS, params={"ids": chain_id})
-        found = [item for item in items if _is_chain(item, chain_id)]
-        if len(found) != 1:
-            raise _unexpected(OPTION_CHAINS, items, "no single chain of the listed id")
-        chain = build(OptionChain, found[0])
-        if chain.symbol is None:
-            raise IncompleteResponseError("symbol", subject=subject)
-        chains.append(ChainRef(chain_id, chain.symbol, chain))
-    return chains
+    listed = yield from listed_chains(state, symbol)
+    return [replace(ref, record=build(OptionChain, record)) for ref, record in listed]
+
+
+def _chain_symbol(record: Mapping[str, object], subject: str) -> str:
+    """Read a listed chain's ``symbol`` as ``OptionChain`` reads it, and no other field.
+
+    Raises:
+        IncompleteResponseError: ``symbol`` is absent, ``null`` or ``""``.
+        UnreadableFieldError: ``symbol`` isn't a string.
+    """
+    symbol = record.get("symbol")
+    if symbol is not None and not isinstance(symbol, str):
+        # Building the chain refuses this value with the model's own error and message.
+        symbol = build(OptionChain, record).symbol
+    if not symbol:
+        raise IncompleteResponseError("symbol", subject=subject)
+    return symbol
 
 
 def _is_chain(item: object, chain_id: str) -> bool:

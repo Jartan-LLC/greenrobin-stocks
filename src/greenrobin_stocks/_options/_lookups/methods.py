@@ -32,7 +32,8 @@ class SyncMethods(SyncCore):
         and one request per chain it lists. For an index listing several chains, the chain
         returned is the one whose symbol is the index's own (SPX's ``SPX`` chain beside
         ``SPXW``); when none or several are, ``AmbiguousOptionError`` names every listed
-        chain.
+        chain. Only the returned chain is read into a model, so another listed chain with a
+        value a field can't read doesn't stop the call.
 
         The symbol is trimmed and upper-cased. Nothing is remembered: every call asks
         Robinhood.
@@ -54,7 +55,8 @@ class SyncMethods(SyncCore):
                 isn't the one asked for.
             IncompleteResponseError: The chain has no ``id``, or an index's chain has no
                 ``symbol``.
-            UnreadableFieldError: The chain answer isn't an object, or a field can't be read.
+            UnreadableFieldError: The chain answer isn't an object, a field of the returned
+                chain can't be read, or an index's chain has a ``symbol`` that isn't a string.
             RequestFailedError: A request failed.
         """
         return self._run(chain_for_symbol(self._state, symbol))
@@ -207,7 +209,8 @@ class AsyncMethods(AsyncCore):
         and one request per chain it lists. For an index listing several chains, the chain
         returned is the one whose symbol is the index's own (SPX's ``SPX`` chain beside
         ``SPXW``); when none or several are, ``AmbiguousOptionError`` names every listed
-        chain.
+        chain. Only the returned chain is read into a model, so another listed chain with a
+        value a field can't read doesn't stop the call.
 
         Args:
             symbol: The ticker.
@@ -226,7 +229,8 @@ class AsyncMethods(AsyncCore):
                 isn't the one asked for.
             IncompleteResponseError: The chain has no ``id``, or an index's chain has no
                 ``symbol``.
-            UnreadableFieldError: The chain answer isn't an object, or a field can't be read.
+            UnreadableFieldError: The chain answer isn't an object, a field of the returned
+                chain can't be read, or an index's chain has a ``symbol`` that isn't a string.
             RequestFailedError: A request failed.
         """
         return await self._run(chain_for_symbol(self._state, symbol))

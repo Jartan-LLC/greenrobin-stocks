@@ -20,6 +20,7 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     UnexpectedResponseError,
     UnknownSymbolError,
+    UnreadableFieldError,
 )
 from greenrobin_stocks._options import chain_for_symbol, chain_id_for_symbol
 from greenrobin_stocks._options._lookups import ChainRef, pick_chain
@@ -148,6 +149,67 @@ def test_each_chain_lookup_is_ambiguous_where_get_chains_is(
     with pytest.raises(AmbiguousOptionError):
         CHAIN_ID_CALLS[call](client, "SPX")
     assert sent(http) == TWO_CHAIN_REQUESTS
+
+
+# A listed chain a field can't read
+
+
+def malformed(record: dict[str, Any]) -> dict[str, Any]:
+    record["trade_value_multiplier"] = "many"
+    return record
+
+
+def answer_spx_with_malformed(http: HttpMock, broken: str) -> None:
+    """Answer two-chain SPX, chain ``broken`` holding a multiplier no field can read."""
+    answer_index(http, "SPX", [CHAIN_A, CHAIN_B])
+    for chain_id, symbol in TWO_CHAIN_SPX:
+        record = chain_record(chain_id, symbol)
+        if chain_id == broken:
+            malformed(record)
+        http.get(OPTION_CHAINS, query={"ids": chain_id}, json=page(record))
+
+
+@pytest.mark.parametrize("call", CHAIN_ID_CALLS)
+def test_another_chain_a_field_cant_read_doesnt_stop_the_pick(
+    client: Client, http: HttpMock, call: str
+):
+    answer_spx_with_malformed(http, CHAIN_B)
+
+    assert CHAIN_ID_CALLS[call](client, "SPX") == CHAIN_A
+    assert sent(http) == TWO_CHAIN_REQUESTS
+
+
+@pytest.mark.parametrize("call", CHAIN_ID_CALLS)
+def test_the_picked_chain_a_field_cant_read_raises(client: Client, http: HttpMock, call: str):
+    answer_spx_with_malformed(http, CHAIN_A)
+
+    with pytest.raises(
+        UnreadableFieldError, match=r"^OptionChain\.trade_value_multiplier: expected a decimal"
+    ):
+        CHAIN_ID_CALLS[call](client, "SPX")
+    assert sent(http) == TWO_CHAIN_REQUESTS
+
+
+def test_the_search_still_raises_on_any_chain_a_field_cant_read(client: Client, http: HttpMock):
+    answer_spx_with_malformed(http, CHAIN_B)
+
+    with pytest.raises(UnreadableFieldError, match=r"^OptionChain\.trade_value_multiplier: "):
+        client.find_tradable_options("SPX")
+    assert sent(http) == TWO_CHAIN_REQUESTS
+
+
+@pytest.mark.parametrize("method", METHODS)
+def test_a_chain_symbol_that_isnt_text_raises_before_the_next_chain_read(
+    client: Client, http: HttpMock, method: str
+):
+    answer_index(http, "SPX", [CHAIN_B, CHAIN_A])
+    record = chain_record(CHAIN_B, "SPXW")
+    record["symbol"] = 5
+    http.get(OPTION_CHAINS, query={"ids": CHAIN_B}, json=page(record))
+
+    with pytest.raises(UnreadableFieldError, match=r"^OptionChain\.symbol: expected a string$"):
+        METHODS[method](client, "SPX")
+    assert sent(http) == [index_request("SPX"), chain_request(CHAIN_B)]
 
 
 # The record read fails, before any chain request
