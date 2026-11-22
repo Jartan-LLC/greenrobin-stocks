@@ -16,6 +16,9 @@ from greenrobin_stocks import (
     RequestRefusedError,
     UnexpectedResponseError,
 )
+from greenrobin_stocks._crypto_trading_api.order_calls import (
+    _query,  # pyright: ignore[reportPrivateUsage] -- its last branch no public call reaches
+)
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
     ORDERS_URL,
@@ -231,6 +234,12 @@ def test_a_filter_value_refused_raises_value_error_and_sends_nothing(
         keyed(client).get_all_crypto_api_orders(**given)  # pyright: ignore[reportArgumentType]
 
     assert http.calls == []
+
+
+def test_a_filter_name_the_query_doesnt_know_is_an_error_not_a_query_key():
+    message = "created_at_begin is not an order list filter"
+    with pytest.raises(AssertionError, match=f"^{re.escape(message)}$"):
+        _query([("created_at_begin", "2026-11-01T00:00:00Z")])
 
 
 # The open orders, over every page, unfiltered

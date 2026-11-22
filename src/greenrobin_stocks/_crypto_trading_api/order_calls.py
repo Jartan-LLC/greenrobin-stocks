@@ -70,6 +70,10 @@ _CHOSEN_FILTERS = {
     "order_type": (ORDER_TYPES, "type"),
     "state": (ORDER_STATES, "state"),
 }
+# The list filters sent as given, once checked as non-empty: the time bounds.
+_TIME_FILTERS = frozenset(
+    {"created_at_start", "created_at_end", "updated_at_start", "updated_at_end"}
+)
 # The characters of Robinhood's order ids, which are UUIDs. Anything else could end the id's
 # path segment (``/``, ``?``, ``#``), be resolved by httpx2 (``.`` and ``..``), be read as a
 # separator by a server (``\``, or ``%2f`` decoded) or make httpx2 raise (control characters).
@@ -351,11 +355,14 @@ def _query(filters: Sequence[tuple[str, object]]) -> dict[str, str]:
         elif name in _CHOSEN_FILTERS:
             values, key = _CHOSEN_FILTERS[name]
             query[key] = choice(value, name, values)
-        elif value.strip():
+        elif name in _TIME_FILTERS:
+            if not value.strip():
+                msg = f"{name} must not be empty"
+                raise ValueError(msg)
             query[name] = value
         else:
-            msg = f"{name} must not be empty"
-            raise ValueError(msg)
+            msg = f"{name} is not an order list filter"
+            raise AssertionError(msg)
     return query
 
 
