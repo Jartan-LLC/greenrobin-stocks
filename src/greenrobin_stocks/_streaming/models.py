@@ -57,7 +57,9 @@ class StockQuoteUpdate(Model):
     An update holds only what its message carries: a field the message leaves out, or
     sends as dxLink's ``NaN`` (no value), reads ``None``, and nothing is filled in from an
     earlier update. Prices are exact ``Decimal`` numbers and sizes ``int``, named as on
-    ``StockQuote``. Every key of the event stays reachable through ``.raw``.
+    ``StockQuote``. A field sent as dxLink's ``Infinity`` or ``-Infinity`` is a value no
+    field can hold: it raises ``UnreadableFieldError`` and ends the stream. Every key of
+    the event stays reachable through ``.raw``.
 
     Example:
         >>> from decimal import Decimal
