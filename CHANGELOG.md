@@ -45,7 +45,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   within 60 seconds of expiry, and once after a 401, then resends the request once; a session
   older than `keep_alive_age` (24 hours by default, `None` turns it off) is renewed at its
   next call. Any number of processes, threads, clients and coroutines can share one session
-  file: one renewal rotates the pair and the others pick it up. When a session can't be
+  file: one renewal rotates the pair and the others pick it up. A client logged in with a
+  username picks up only a pair saved for that username: a pair saved for another username, or
+  for none, makes its renewing call raise `SessionUsernameMismatchError` before sending
+  anything, leaving the file and the client's session as they were. When a session can't be
   renewed, the call raises `FullLoginRequiredError`; renewal never logs in with a password. A
   keep-alive renewal that Robinhood answers 429 or 503, or that can't connect, lets the call go
   ahead with the current token while it isn't within 60 seconds of expiry, logs a WARNING, and
@@ -54,7 +57,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   a scheduled job that keeps a stored session alive. It takes no argument and returns `None`.
 - `login_with_tokens(*, access_token=None, refresh_token=None, device_token=None,
   token_type="Bearer")` logs a client in from tokens you hold, sending nothing, and stores them
-  in the session file when storing is on.
+  in the session file when storing is on. When that file recorded a username, it logs a
+  WARNING naming the file: the clients logged in with that username refuse the new tokens at
+  their next renewal.
 - `get_login_state()` on both clients returns a `LoginState` with `logged_in`, `kind` (a
   `LoginKind`) and `session_file`.
 - A GET that Robinhood answers 429 or 503 waits and retries, as `Retry-After` asks, else after
@@ -180,7 +185,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   rounded. A malformed symbol, id, date, account number or choice raises `TypeError` or
   `ValueError` naming the argument. A crypto order id or pair id that is empty or holds anything
   but ASCII letters, digits and `-` is malformed. `get_instrument_by_url`, `get_name_by_url` and
-  `get_symbol_by_url` take only an https instrument URL on a Robinhood host, so the session's
+  `get_symbol_by_url` take only an https instrument URL on a Robinhood host, and
+  `download_document` only an https URL on `robinhood.com` or a subdomain, so the session's
   token never reaches another host.
 - Breaking: an order, transfer, cancel or other POST, PATCH or DELETE is sent once, never again
   after a timeout, a dropped connection or an error status; the one resend is after a 401
@@ -201,9 +207,13 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   ignored, so the first login after upgrading is a full one; you can delete the old file.
   `login()` reuses a stored session without approval when Robinhood accepts its token. When
   that check fails other than by a 401, the login raises instead of asking for your password.
-  The file records the username of the full login that wrote it, and `login()` given another
-  username raises `SessionUsernameMismatchError` before sending anything, leaving the file as
-  it is, where 3.4.0 reused the stored session whatever the username. Each account needs its
+  The file records the username of the full login that wrote it. `login()` given a username
+  raises `SessionUsernameMismatchError` before sending anything, leaving the file as it is,
+  when the file records another username or none, such as a file `login_with_tokens` wrote;
+  3.4.0 reused the stored session whatever the username. A username typed at `login()`'s
+  prompt raises it when the file records another username, before the password is asked. A
+  full login raises it too when, by the time it saves, another username's session has been
+  saved there: that file is left as it is and the client logged out. Each account needs its
   own session file: give each account's client its own `session_name` or `session_path`.
   A client with `store_session=False` keeps its session in memory and leaves any session file
   as it is, where 3.4.0's `login(store_session=False)` deleted it. With storing on, a session
@@ -280,12 +290,13 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - Breaking: deposits and withdrawals take an amount greater than zero with at most two decimal
   places as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank
   account's URL (`https://api.robinhood.com/ach/relationships/<id>/`); a bare id raises
-  `ValueError`. They return a `BankTransfer`, or `None` when Robinhood sends no record. A
-  timed-out transfer raises `RequestTimeoutError`, whose message says the transfer may have
-  been made and to read the bank transfers before trying again. A reply that can't be read,
-  isn't a JSON object or has no id raises `UnexpectedResponseError` with the same message.
-  `unlink_bank_account` reads its reply the same way; its message says the account may have
-  been unlinked and to read the linked bank accounts before trying again.
+  `ValueError`. They return a `BankTransfer`, or `None` when Robinhood sends no record. Once a
+  transfer's request was sent, every failure of it but a 4xx refusal, a timeout, a dropped
+  connection and a 5xx among them, carries an exception note (`__notes__`, printed with the
+  traceback) saying the transfer may have been made and to read the bank transfers before
+  trying again. A reply that can't be read, isn't a JSON object or has no id raises
+  `UnexpectedResponseError`, whose message says the same. `unlink_bank_account` does both,
+  saying the account may have been unlinked and to read the linked bank accounts.
 - Breaking: `get_bank_transfers(direction="received")` takes `direction` by keyword, and any
   value but `None` or `"received"` raises `ValueError` instead of reading the other list.
 - Breaking: `get_stock_historicals` returns one `StockHistoricalSeries` per symbol, its bars in
@@ -315,15 +326,17 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `pathlib.Path`s. A failed list read or download raises; files saved before it stay.
 - Breaking: the CSV exports return the absolute path of the file they wrote. They write a given
   `file_name` under `dir_path`, its last suffix replaced by `.csv` (#22); with none, the
-  file is `<kind>_orders_<Mon-DD-YYYY>.csv` there. A failed read raises with no file written.
-  A field Robinhood left out or sent as null writes an empty cell.
-- Breaking: a download's `name` or an export's `file_name` with a root, a drive or a `..` part
-  raises `ValueError` before anything is sent, so the file never lands outside the directory;
-  3.4.0 wrote an export to an absolute `file_name` as given. An empty `dir_path`, `dirpath` or
-  `name` raises `ValueError` too: pass `"."` where an export's `dir_path` was `""` (3.4.0 wrote
-  to the current directory), and leave out a download's `dirpath` or `name` where it was `""`
-  (3.4.0 then saved in `robin_documents` and named the file from the URL, as 4.0.0 does for
-  `None`).
+  file is `<kind>_orders_<Mon-DD-YYYY>.csv` there, its month in English whatever the locale.
+  `dir_path`, and any folder in `file_name`, must exist: an export raises `FileNotFoundError`
+  naming the folder before any request when it doesn't. A failed read raises with no file
+  written. A field Robinhood left out or sent as null writes an empty cell.
+- Breaking: a download's `name` or an export's `file_name` with a root, a drive or a `..` part,
+  or a download's `name` ending in a separator, raises `ValueError` before anything is sent, so
+  the file never lands outside the directory; 3.4.0 wrote an export to an absolute `file_name`
+  as given. An empty `dir_path`, `dirpath` or `name` raises `ValueError` too: pass `"."` where
+  an export's `dir_path` was `""` (3.4.0 wrote to the current directory), and leave out a
+  download's `dirpath` or `name` where it was `""` (3.4.0 then saved in `robin_documents` and
+  named the file from the URL, as 4.0.0 does for `None`).
 - Breaking: `get_ratings`, `get_events`, `get_splits`, `get_earnings` and `get_news` raise
   `UnknownSymbolError` for an unknown symbol instead of returning `""`, `None` or an empty
   list. News, splits, events, margin calls, the markets list and the S&P 500 movers read every
@@ -539,6 +552,11 @@ in 3.4.0, and the Breaking entry says what to change.
   (#13)
 - `login` raises `RequestRefusedError` with Robinhood's status and body when Robinhood refuses
   the login with a reply that isn't JSON. Before, it raised `UnboundLocalError` (#16)
+- `download_document` and `download_all_documents` send the session's token only to
+  `robinhood.com` and its subdomains, over https: `download_document` refuses another URL with
+  `ValueError`, and `download_all_documents` raises `UnexpectedResponseError` before any
+  download when a document's `download_url` is elsewhere. Before, they sent the token to any URL
+  they were given
 - `download_document` and `download_all_documents` save `<name>.pdf` inside `dirpath`. Before,
   a statement was saved as `<name> .pdf`, and a `dirpath` without a trailing separator became
   part of the file name (#17, #92)

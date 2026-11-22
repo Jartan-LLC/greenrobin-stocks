@@ -118,10 +118,12 @@ afterwards.
 reads, writes nor deletes it, so every login is a full one.
 
 3.4.0 reused a stored session whatever username `login` was given. In 4.0.0 the session file records
-the username of the full login that wrote it, and `login` given another username raises
+the username of the full login that wrote it, and `login` given a username raises
 `SessionUsernameMismatchError` before it sends anything, leaving the client logged out and the file
-as it is. Each account needs its own session file: where your code logs in to several accounts,
-give each account's client its own `session_name` or `session_path`.
+as it is, when the file records another username or none, such as a file `login_with_tokens` wrote.
+A client logged in with a username raises it too at a renewal that finds in the file a pair saved
+for another username or for none. Each account needs its own session file: where your code logs in
+to several accounts, give each account's client its own `session_name` or `session_path`.
 
 With storing on, a session file, lock file or directory that can't be read, created or locked makes
 `login()`, `refresh_token()` and a call due for renewal raise `OSError` before Robinhood issues or
@@ -409,9 +411,10 @@ letters, digits and `-` counts as malformed. An interval, span or bounds outside
 raises `ValueError` in `get_stock_historicals`, `get_historical_portfolio`, `get_crypto_historicals`
 and `get_option_historicals`, and so do extended or trading bounds without `span="day"` in the first
 two. `get_instrument_by_url`, `get_name_by_url` and `get_symbol_by_url` take only an https
-instrument URL on a Robinhood host. `find_stock_orders` refuses a keyword that isn't a field of
-`StockOrder` with `ValueError`, and compares number fields as numbers, so `quantity="1"` matches a
-quantity Robinhood sends as `"1.00000000"`.
+instrument URL on a Robinhood host, and `download_document` only an https URL on `robinhood.com`
+or a subdomain. `find_stock_orders` refuses a keyword that isn't a field of `StockOrder` with
+`ValueError`, and compares number fields as numbers, so `quantity="1"` matches a quantity Robinhood
+sends as `"1.00000000"`.
 
 Find:
 
@@ -719,13 +722,14 @@ except NoCryptoAccountError:
 `withdrawl_funds_to_bank_account`) take an amount greater than zero with at most two decimal places
 as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank account's URL,
 `https://api.robinhood.com/ach/relationships/<id>/`, which is the `url` of a `BankAccount`; a bare
-id raises `ValueError`. They return a `BankTransfer`, or `None` when Robinhood sends no record. A
-timed-out transfer raises `RequestTimeoutError`: it may have been made, so read the bank transfers
-before trying again. The same holds for a transfer whose reply can't be read, isn't a JSON object or
-has no id: it raises `UnexpectedResponseError`, whose message says so. `unlink_bank_account` reads
-its reply the same way; after its `UnexpectedResponseError`, read the linked bank accounts before
-trying again. `get_bank_transfers` takes `direction` by keyword, and any value but `None` or
-`"received"` raises `ValueError`.
+id raises `ValueError`. They return a `BankTransfer`, or `None` when Robinhood sends no record.
+Once a transfer's request was sent, any failure of it but a 4xx refusal, a timeout, a dropped
+connection and a 5xx among them, means it may have been made: read the bank transfers before trying
+again. Such an exception carries a note saying so, in `__notes__` and printed with the traceback
+but not in `str(error)`. A reply that can't be read, isn't a JSON object or has no id raises
+`UnexpectedResponseError`, whose message says so. `unlink_bank_account` works the same way: after
+such a failure, read the linked bank accounts before trying again. `get_bank_transfers` takes
+`direction` by keyword, and any value but `None` or `"received"` raises `ValueError`.
 
 Find:
 
@@ -835,14 +839,17 @@ without a trailing separator, and return the saved files' absolute `pathlib.Path
 it stay. The CSV exports, `export_completed_stock_orders`, `export_completed_option_orders` and
 `export_completed_crypto_orders`, return the absolute path of the file they wrote. A given
 `file_name`, keyword-only, lands under `dir_path`, its last suffix replaced by `.csv`; with none,
-the file is `<kind>_orders_<Mon-DD-YYYY>.csv` there. A failed read raises with no file written.
+the file is `<kind>_orders_<Mon-DD-YYYY>.csv` there. `dir_path`, and any folder in `file_name`,
+must exist: otherwise the export raises `FileNotFoundError` before any request. A failed read
+raises with no file written.
 
 A `file_name`, or a download's `name`, with a root, a drive or a `..` part raises `ValueError`
 before anything is sent, where 3.4.0 wrote an export to an absolute `file_name` as given: pass its
-directory as `dir_path` and its last part as `file_name`. An empty `dir_path`, `dirpath` or `name`
-raises `ValueError` too. Where an export's `dir_path` was `""`, which 3.4.0 read as the current
-directory, pass `"."`; where a download's `dirpath` or `name` was `""`, leave it out, which saves in
-`robin_documents` and names the file from the URL, as 3.4.0 did.
+directory as `dir_path` and its last part as `file_name`. A download's `name` ending in a separator,
+and an empty `dir_path`, `dirpath` or `name`, raise `ValueError` too. Where an export's `dir_path`
+was `""`, which 3.4.0 read as the current directory, pass `"."`; where a download's `dirpath` or
+`name` was `""`, leave it out, which saves in `robin_documents` and names the file from the URL, as
+3.4.0 did.
 
 Find:
 
