@@ -388,9 +388,11 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `time_in_force` expires at the close: a stop-loss, stop-limit or trailing stop, or a limit
   order, that stayed in place across days in 3.4.0 is gone the next morning. To keep an order
   open until it fills or you cancel it, pass `time_in_force="gtc"` to its method. A stock or
-  option market order given `"gtc"` raises `ValueError` before anything is sent (#48). Crypto
-  orders keep `"gtc"` as their default, as in 3.4.0, a crypto market order included, and take
-  no other value (see crypto orders below).
+  option market order given `"gtc"` raises `ValueError` before anything is sent (#48). The
+  crypto orders through the Robinhood app's API, `order_crypto` and the `order_buy_crypto_` and
+  `order_sell_crypto_` methods, keep `"gtc"` as their default, as in 3.4.0, a crypto market
+  order included, and take no other value (see crypto orders below). The official Crypto
+  Trading API's stop orders take `"gtc"`, the default, `"gfd"`, `"gfw"` or `"gfm"`.
 - Breaking: stock orders. `market_hours` is the one argument for the session (#46): pass
   `market_hours="extended_hours"` where you passed `extendedHours=True`; only a limit order
   may run outside regular hours. A fractional quantity is accepted only on a market order in
