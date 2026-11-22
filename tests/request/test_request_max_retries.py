@@ -132,13 +132,15 @@ def test_each_client_stores_its_max_retries_in_its_request_settings(
 ):
     default, zero, five = cls(), cls(max_retries=0), cls(max_retries=5)
 
-    assert [c._state.get(RequestSettings).max_retries for c in (default, zero, five)] == [
-        MAX_RETRIES,
-        0,
-        5,
-    ]
-    for client in (default, zero, five):
-        close(client)
+    try:
+        assert [c._state.get(RequestSettings).max_retries for c in (default, zero, five)] == [
+            MAX_RETRIES,
+            0,
+            5,
+        ]
+    finally:
+        for client in (default, zero, five):
+            close(client)
 
 
 # Refused when built, as timeout is: TypeError for a non-int (a bool included), ValueError below 0
