@@ -520,7 +520,9 @@ print("Public key:", base64.b64encode(private_key.verify_key.encode()).decode())
 
 Then, in your [crypto account settings](https://robinhood.com/account/crypto) on Robinhood's
 website, create an API credential with the public key; Robinhood shows the credential's API
-key. Give the API key and the private key to a client, save them, and make a first read:
+key. Give the API key and the private key to a client, save them, and make a first read. The
+save writes a file holding the private key: never commit it, and see below for what to add to
+`.gitignore`.
 
 ```python
 import greenrobin_stocks
