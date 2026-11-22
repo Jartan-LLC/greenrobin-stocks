@@ -32,7 +32,7 @@ def is_ira() -> property:
     return attribute
 
 
-# IRA-PROPERTY: a read-only property typed bool | None
+# is_ira is a read-only property typed bool | None
 
 
 def test_is_ira_is_a_property_with_no_setter():

@@ -14,13 +14,13 @@ package only. It fills the five names every slot has, which the composition
 
 ``greenrobin_stocks._core.seam`` states the rules each name follows.
 
-The slot is composed from four sub-packages, each with its own mixins, ``__all__`` and
+The slot is composed from its sub-packages, each with its own mixins, ``__all__`` and
 ``CLIENT_DOC``: ``_selection`` (account listing and the default account), ``_records``
 (account records), ``_holdings`` (holdings) and ``_history`` (portfolio history). This
-module is their only composition: the mixins derive from the four sub-packages' in that
-order, ``__all__`` merges theirs and ``CLIENT_DOC`` joins theirs in the same order. At
-import, a member two sub-packages define, or one defines beside the core base, and a class
-two of them export, fail naming it.
+module is their only composition: the mixins derive from the sub-packages' in that order,
+``__all__`` merges theirs and ``CLIENT_DOC`` joins theirs in the same order. At import, a
+member two sub-packages define, or one defines beside the core base, and a class two of
+them export, fail naming it.
 
 Nothing is remembered: the construction hook is empty and the slot has no state.
 

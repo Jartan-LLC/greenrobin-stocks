@@ -17,16 +17,17 @@ class SyncMethods(SyncCore):
     ) -> dict[str, Holding]:
         """Build one account's holdings in a few requests, more only past a page of positions.
 
-        With no account_number, the call builds the holdings of the account Robinhood marks as the
-        default, wherever it is listed, and raises DefaultAccountError when none or several are
-        marked. With one, it builds that account's holdings. The holdings are those of one account,
+        With no ``account_number``, the call builds the holdings of the account Robinhood marks as
+        the default, wherever it is listed, and raises ``DefaultAccountError`` when none or several
+        are marked. With one, it builds that account's holdings. The holdings are those of one account,
         each measured against that account's own portfolio and cash: the account is resolved once,
         then its positions, its portfolio, their instruments, one quotes and one fundamentals
         request are read, and its dividends when asked.
 
-        An inactive holding has no price, equity, equity_change, percent_change,
-        intraday_percent_change, percentage or pe_ratio. A holding whose quote has no trade price
-        lacks the same values but pe_ratio. No value is rounded.
+        An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
+        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``. A holding whose quote has no
+        trade price, or whose quote Robinhood reports unknown, lacks the same values but
+        ``pe_ratio``. No value is rounded.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -57,14 +58,15 @@ class SyncMethods(SyncCore):
         """Build the holdings of every account, in one call.
 
         Every account the listing returns is covered, deactivated ones included. Each holding
-        names its account in account_number and is measured against that account's own portfolio
-        and cash. No total across accounts is computed. The listing is read, then each account's
+        names its account in ``account_number`` and is measured against that account's own
+        portfolio and cash. No total across accounts is computed. The listing is read, then each account's
         positions and, for each account holding a position, its portfolio; then their instruments,
         one quotes and one fundamentals request, and the dividends once when asked.
 
-        An inactive holding has no price, equity, equity_change, percent_change,
-        intraday_percent_change, percentage or pe_ratio. A holding whose quote has no trade price
-        lacks the same values but pe_ratio. No value is rounded.
+        An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
+        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``. A holding whose quote has no
+        trade price, or whose quote Robinhood reports unknown, lacks the same values but
+        ``pe_ratio``. No value is rounded.
 
         Args:
             with_dividends: Whether to read the dividends, for each holding's ``dividend_rate``,
@@ -94,16 +96,17 @@ class AsyncMethods(AsyncCore):
     ) -> dict[str, Holding]:
         """Build one account's holdings in a few requests, more only past a page of positions.
 
-        With no account_number, the call builds the holdings of the account Robinhood marks as the
-        default, wherever it is listed, and raises DefaultAccountError when none or several are
-        marked. With one, it builds that account's holdings. The holdings are those of one account,
+        With no ``account_number``, the call builds the holdings of the account Robinhood marks as
+        the default, wherever it is listed, and raises ``DefaultAccountError`` when none or several
+        are marked. With one, it builds that account's holdings. The holdings are those of one account,
         each measured against that account's own portfolio and cash: the account is resolved once,
         then its positions, its portfolio, their instruments, one quotes and one fundamentals
         request are read, and its dividends when asked.
 
-        An inactive holding has no price, equity, equity_change, percent_change,
-        intraday_percent_change, percentage or pe_ratio. A holding whose quote has no trade price
-        lacks the same values but pe_ratio. No value is rounded.
+        An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
+        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``. A holding whose quote has no
+        trade price, or whose quote Robinhood reports unknown, lacks the same values but
+        ``pe_ratio``. No value is rounded.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -134,14 +137,15 @@ class AsyncMethods(AsyncCore):
         """Build the holdings of every account, in one call.
 
         Every account the listing returns is covered, deactivated ones included. Each holding
-        names its account in account_number and is measured against that account's own portfolio
-        and cash. No total across accounts is computed. The listing is read, then each account's
+        names its account in ``account_number`` and is measured against that account's own
+        portfolio and cash. No total across accounts is computed. The listing is read, then each account's
         positions and, for each account holding a position, its portfolio; then their instruments,
         one quotes and one fundamentals request, and the dividends once when asked.
 
-        An inactive holding has no price, equity, equity_change, percent_change,
-        intraday_percent_change, percentage or pe_ratio. A holding whose quote has no trade price
-        lacks the same values but pe_ratio. No value is rounded.
+        An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
+        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``. A holding whose quote has no
+        trade price, or whose quote Robinhood reports unknown, lacks the same values but
+        ``pe_ratio``. No value is rounded.
 
         Args:
             with_dividends: Whether to read the dividends, for each holding's ``dividend_rate``,

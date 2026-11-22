@@ -13,10 +13,7 @@ EXACT = decimal.Context(prec=decimal.MAX_PREC, traps=[decimal.InvalidOperation, 
 
 
 def exact_sum(values: Iterable[Decimal]) -> Decimal:
-    """Add ``values`` exactly, in a context of its own.
-
-    The sum runs at the largest precision, with ``Inexact`` trapped, so a sum that would
-    have to round raises instead of changing a digit.
+    """Add ``values`` exactly, in ``EXACT``, whatever the caller's context.
 
     Args:
         values: The values to add.

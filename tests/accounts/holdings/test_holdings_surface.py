@@ -44,7 +44,7 @@ METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 INACTIVE_RULE = (
     "An inactive holding has no price, equity, equity_change, percent_change, "
     "intraday_percent_change, percentage or pe_ratio. A holding whose quote has no trade "
-    "price lacks the same values but pe_ratio."
+    "price, or whose quote Robinhood reports unknown, lacks the same values but pe_ratio."
 )
 ROUNDING_RULE = "No value is rounded."
 RULES = {

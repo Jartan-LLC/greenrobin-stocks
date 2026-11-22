@@ -18,8 +18,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 # The listed accounts' numbers: the marked default (listed last), then the other two.
 DEFAULT, OTHER, THIRD = NUMBERS = ("910000001", "910000002", "910000003")
 LISTING_URL = "https://api.robinhood.com/accounts/"
-# Written here rather than imported, so the listing request is checked against the text
-# the selection's architecture fixes; a listing without both parameters matches no reply.
+# The query every listing request must carry; a request without it matches no reply.
 LISTING_QUERY = {"default_to_all_accounts": "true", "include_multiple_individual": "true"}
 DEFAULT_QUERY = {"interval": "hour", "span": "week", "bounds": "regular"}
 ACCOUNT_URLS = tuple(f"{LISTING_URL}{number}/" for number in NUMBERS)

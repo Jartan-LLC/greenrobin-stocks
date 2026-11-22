@@ -3,12 +3,10 @@
 This sub-package holds ``get_all_accounts``, ``load_account_profile`` and
 ``load_portfolio_profile`` on ``SyncMethods`` and ``AsyncMethods``, the ``Account``,
 ``AccountCashBalance``, ``AccountMarginBalance`` and ``Portfolio`` models, and
-``DefaultAccountError``. It also holds the account selection other areas call,
-package-private: ``check_account_number``, ``default_account``,
-``list_accounts``, ``read_account``, ``choose_account``, ``resolve_account``,
-``resolve_account_number``, ``read_portfolio`` and ``account_number_of``.
+``DefaultAccountError``. It also holds, package-private, the account-selection routines
+the other sub-packages and slots call.
 
-``_records``, ``_holdings`` and ``_history`` import those names from here; every other slot
+``_records``, ``_holdings`` and ``_history`` import those routines from here; every other slot
 imports them from ``greenrobin_stocks._accounts``, which re-imports them. Only the classes
 in ``__all__`` are exported from the package.
 """

@@ -1,8 +1,8 @@
 """The trading records' surface: exports, imports, signatures, docs and login guard.
 
-The day-trade, margin-call and tax-lot reads complete the records' fifteen methods. Each
-test asserts these five methods and six classes, or the records' exports by a subset check,
-so other code can add its own beside them.
+The day-trade, margin-call and tax-lot reads complete the records' methods. Each test
+asserts these methods and their classes, or the records' exports by a subset check, so
+other code can add its own beside them.
 """
 
 import inspect
@@ -92,7 +92,7 @@ SETTLEMENT_RULE = "The closed lots are empty until the order settles."
 # The exports
 
 
-def test_the_sub_package_exports_its_fifteen_in_order():
+def test_the_sub_package_exports_its_classes_in_order():
     assert in_order(_records.__all__, EXPECTED_EXPORTS)
     for name in EXPORTS:
         assert isinstance(getattr(_records, name), type), name

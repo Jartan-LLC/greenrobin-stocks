@@ -108,7 +108,7 @@ class SyncMethods(SyncCore):
     def get_all_positions(self, *, account_number: str | None = None) -> list[StockPosition]:
         """Read every stock position, zero-quantity ones included, reading every page.
 
-        With no account_number, it covers every account Robinhood returns positions for,
+        With no ``account_number``, it covers every account Robinhood returns positions for,
         and with one, that account only.
 
         Args:
@@ -133,7 +133,7 @@ class SyncMethods(SyncCore):
     def get_open_stock_positions(self, *, account_number: str | None = None) -> list[StockPosition]:
         """Read every open stock position (a non-zero quantity), reading every page.
 
-        With no account_number, it covers every account Robinhood returns positions for,
+        With no ``account_number``, it covers every account Robinhood returns positions for,
         and with one, that account only.
 
         Args:
@@ -158,10 +158,10 @@ class SyncMethods(SyncCore):
     def get_dividends(self, *, account_number: str | None = None) -> list[Dividend]:
         """Read every dividend, of every state, reading every page.
 
-        With no account_number, it covers the dividends of every account Robinhood returns
-        them for, and with one, that account only, told by each dividend's own account.
-        Every state is returned; only paid and reinvested dividends count toward a total,
-        and nothing is rounded.
+        With no ``account_number``, it covers the dividends of every account Robinhood
+        returns them for, and with one, that account only, told by each dividend's own
+        account. Every state is returned; only paid and reinvested dividends count toward a
+        total, and nothing is rounded.
 
         Args:
             account_number: The account to keep, or ``None`` for every account.
@@ -186,9 +186,10 @@ class SyncMethods(SyncCore):
     def get_total_dividends(self, *, account_number: str | None = None) -> Decimal:
         """Add up the dividends paid, exactly, reading every page.
 
-        With no account_number, it covers the dividends of every account Robinhood returns
-        them for, and with one, that account only. Only paid and reinvested dividends
-        count, and nothing is rounded: the total is the exact sum of their amounts.
+        With no ``account_number``, it covers the dividends of every account Robinhood
+        returns them for, and with one, that account only. Only paid and reinvested
+        dividends count, and nothing is rounded: the total is the exact sum of their
+        amounts.
 
         Args:
             account_number: The account to total, or ``None`` for every account.
@@ -216,10 +217,10 @@ class SyncMethods(SyncCore):
     ) -> DividendSummary | None:
         """Compute one stock's dividend figures from the dividends ``get_dividends`` read.
 
-        It sends no request. dividend_rate and total_dividend are the rate and amount of
-        the stock's first dividend in dividend_data, whatever its state.
-        amount_paid_to_date is the sum of the stock's dividends: only paid and reinvested
-        dividends count, and nothing is rounded.
+        It sends no request. ``dividend_rate`` and ``total_dividend`` are the rate and
+        amount of the stock's first dividend in ``dividend_data``, whatever its state.
+        ``amount_paid_to_date`` is the sum of the stock's dividends: only paid and
+        reinvested dividends count, and nothing is rounded.
 
         Args:
             instrument: The stock's instrument URL.
@@ -240,11 +241,11 @@ class SyncMethods(SyncCore):
     def build_user_profile(self, *, account_number: str | None = None) -> AccountSummary:
         """Summarize one account: its equity, cash and dividend total.
 
-        With no account_number, the call summarizes the account Robinhood marks as the
-        default, wherever it is listed, and raises DefaultAccountError when none or several
-        are marked. With one, it summarizes that account. Every figure belongs to that one
-        account: the account is resolved once, then its portfolio and dividends are read.
-        Only paid and reinvested dividends count, and nothing is rounded.
+        With no ``account_number``, the call summarizes the account Robinhood marks as the
+        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
+        several are marked. With one, it summarizes that account. Every figure belongs to
+        that one account: the account is resolved once, then its portfolio and dividends are
+        read. Only paid and reinvested dividends count, and nothing is rounded.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -268,10 +269,10 @@ class SyncMethods(SyncCore):
     def get_day_trades(self, *, account_number: str | None = None) -> DayTradeHistory:
         """Read one account's recent day trades, stocks and options apart.
 
-        With no account_number, the call reads the account Robinhood marks as the default,
-        wherever it is listed, and raises DefaultAccountError when none or several are
-        marked. With one, it reads that account. The account is resolved once, then its
-        day trades are read with one request.
+        With no ``account_number``, the call reads the account Robinhood marks as the
+        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
+        several are marked. With one, it reads that account. The account is resolved once,
+        then its day trades are read with one request.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -296,7 +297,7 @@ class SyncMethods(SyncCore):
         """Read every margin call, or one stock's, reading every page.
 
         It covers every account. With a symbol, the symbol is looked up once, and the call
-        raises UnknownSymbolError for an unknown symbol, sending no margin-call request.
+        raises ``UnknownSymbolError`` for an unknown symbol, sending no margin-call request.
 
         Args:
             symbol: The stock's symbol, or ``None`` for every stock; trimmed and
@@ -322,12 +323,12 @@ class SyncMethods(SyncCore):
     def get_tax_lots(self, symbol: str, *, account_number: str | None = None) -> list[TaxLot]:
         """Read one stock's open tax lots in one account, reading every page.
 
-        With no account_number, the call reads the account Robinhood marks as the default,
-        wherever it is listed, and raises DefaultAccountError when none or several are
-        marked. With one, it reads that account. It sends the stock's latest price, which
-        Robinhood requires: written with 2 decimal places at or above $1 and 4 below,
-        rounded half up. The account is resolved, then the symbol's instrument and latest
-        price are read, then the lots.
+        With no ``account_number``, the call reads the account Robinhood marks as the
+        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
+        several are marked. With one, it reads that account. It sends the stock's latest
+        price, which Robinhood requires: written with 2 decimal places at or above $1 and 4
+        below, rounded half up. The account is resolved, then the symbol's instrument and
+        latest price are read, then the lots.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -359,9 +360,9 @@ class SyncMethods(SyncCore):
     ) -> list[SelectedTaxLot]:
         """Read the tax lots one sell order selected, reading every page.
 
-        With no account_number, the call reads the account Robinhood marks as the default,
-        wherever it is listed, and raises DefaultAccountError when none or several are
-        marked. With one, it reads that account.
+        With no ``account_number``, the call reads the account Robinhood marks as the
+        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
+        several are marked. With one, it reads that account.
 
         Args:
             order_id: The order's id.
@@ -391,10 +392,10 @@ class SyncMethods(SyncCore):
     ) -> list[ClosedTaxLot]:
         """Read the tax lots one sell order closed, reading every page.
 
-        With no account_number, the call reads the account Robinhood marks as the default,
-        wherever it is listed, and raises DefaultAccountError when none or several are
-        marked. With one, it reads that account. The closed lots are empty until the order
-        settles.
+        With no ``account_number``, the call reads the account Robinhood marks as the
+        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
+        several are marked. With one, it reads that account. The closed lots are empty until
+        the order settles.
 
         Args:
             order_id: The order's id.
@@ -486,7 +487,7 @@ class AsyncMethods(AsyncCore):
     async def get_all_positions(self, *, account_number: str | None = None) -> list[StockPosition]:
         """Read every stock position, zero-quantity ones included, reading every page.
 
-        With no account_number, it covers every account Robinhood returns positions for,
+        With no ``account_number``, it covers every account Robinhood returns positions for,
         and with one, that account only.
 
         Args:
@@ -513,7 +514,7 @@ class AsyncMethods(AsyncCore):
     ) -> list[StockPosition]:
         """Read every open stock position (a non-zero quantity), reading every page.
 
-        With no account_number, it covers every account Robinhood returns positions for,
+        With no ``account_number``, it covers every account Robinhood returns positions for,
         and with one, that account only.
 
         Args:
@@ -538,10 +539,10 @@ class AsyncMethods(AsyncCore):
     async def get_dividends(self, *, account_number: str | None = None) -> list[Dividend]:
         """Read every dividend, of every state, reading every page.
 
-        With no account_number, it covers the dividends of every account Robinhood returns
-        them for, and with one, that account only, told by each dividend's own account.
-        Every state is returned; only paid and reinvested dividends count toward a total,
-        and nothing is rounded.
+        With no ``account_number``, it covers the dividends of every account Robinhood
+        returns them for, and with one, that account only, told by each dividend's own
+        account. Every state is returned; only paid and reinvested dividends count toward a
+        total, and nothing is rounded.
 
         Args:
             account_number: The account to keep, or ``None`` for every account.
@@ -566,9 +567,10 @@ class AsyncMethods(AsyncCore):
     async def get_total_dividends(self, *, account_number: str | None = None) -> Decimal:
         """Add up the dividends paid, exactly, reading every page.
 
-        With no account_number, it covers the dividends of every account Robinhood returns
-        them for, and with one, that account only. Only paid and reinvested dividends
-        count, and nothing is rounded: the total is the exact sum of their amounts.
+        With no ``account_number``, it covers the dividends of every account Robinhood
+        returns them for, and with one, that account only. Only paid and reinvested
+        dividends count, and nothing is rounded: the total is the exact sum of their
+        amounts.
 
         Args:
             account_number: The account to total, or ``None`` for every account.
@@ -596,10 +598,10 @@ class AsyncMethods(AsyncCore):
     ) -> DividendSummary | None:
         """Compute one stock's dividend figures from the dividends ``get_dividends`` read.
 
-        It sends no request. dividend_rate and total_dividend are the rate and amount of
-        the stock's first dividend in dividend_data, whatever its state.
-        amount_paid_to_date is the sum of the stock's dividends: only paid and reinvested
-        dividends count, and nothing is rounded.
+        It sends no request. ``dividend_rate`` and ``total_dividend`` are the rate and
+        amount of the stock's first dividend in ``dividend_data``, whatever its state.
+        ``amount_paid_to_date`` is the sum of the stock's dividends: only paid and
+        reinvested dividends count, and nothing is rounded.
 
         Args:
             instrument: The stock's instrument URL.
@@ -620,11 +622,11 @@ class AsyncMethods(AsyncCore):
     async def build_user_profile(self, *, account_number: str | None = None) -> AccountSummary:
         """Summarize one account: its equity, cash and dividend total.
 
-        With no account_number, the call summarizes the account Robinhood marks as the
-        default, wherever it is listed, and raises DefaultAccountError when none or several
-        are marked. With one, it summarizes that account. Every figure belongs to that one
-        account: the account is resolved once, then its portfolio and dividends are read.
-        Only paid and reinvested dividends count, and nothing is rounded.
+        With no ``account_number``, the call summarizes the account Robinhood marks as the
+        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
+        several are marked. With one, it summarizes that account. Every figure belongs to
+        that one account: the account is resolved once, then its portfolio and dividends are
+        read. Only paid and reinvested dividends count, and nothing is rounded.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -648,10 +650,10 @@ class AsyncMethods(AsyncCore):
     async def get_day_trades(self, *, account_number: str | None = None) -> DayTradeHistory:
         """Read one account's recent day trades, stocks and options apart.
 
-        With no account_number, the call reads the account Robinhood marks as the default,
-        wherever it is listed, and raises DefaultAccountError when none or several are
-        marked. With one, it reads that account. The account is resolved once, then its
-        day trades are read with one request.
+        With no ``account_number``, the call reads the account Robinhood marks as the
+        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
+        several are marked. With one, it reads that account. The account is resolved once,
+        then its day trades are read with one request.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -676,7 +678,7 @@ class AsyncMethods(AsyncCore):
         """Read every margin call, or one stock's, reading every page.
 
         It covers every account. With a symbol, the symbol is looked up once, and the call
-        raises UnknownSymbolError for an unknown symbol, sending no margin-call request.
+        raises ``UnknownSymbolError`` for an unknown symbol, sending no margin-call request.
 
         Args:
             symbol: The stock's symbol, or ``None`` for every stock; trimmed and
@@ -702,12 +704,12 @@ class AsyncMethods(AsyncCore):
     async def get_tax_lots(self, symbol: str, *, account_number: str | None = None) -> list[TaxLot]:
         """Read one stock's open tax lots in one account, reading every page.
 
-        With no account_number, the call reads the account Robinhood marks as the default,
-        wherever it is listed, and raises DefaultAccountError when none or several are
-        marked. With one, it reads that account. It sends the stock's latest price, which
-        Robinhood requires: written with 2 decimal places at or above $1 and 4 below,
-        rounded half up. The account is resolved, then the symbol's instrument and latest
-        price are read, then the lots.
+        With no ``account_number``, the call reads the account Robinhood marks as the
+        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
+        several are marked. With one, it reads that account. It sends the stock's latest
+        price, which Robinhood requires: written with 2 decimal places at or above $1 and 4
+        below, rounded half up. The account is resolved, then the symbol's instrument and
+        latest price are read, then the lots.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -739,9 +741,9 @@ class AsyncMethods(AsyncCore):
     ) -> list[SelectedTaxLot]:
         """Read the tax lots one sell order selected, reading every page.
 
-        With no account_number, the call reads the account Robinhood marks as the default,
-        wherever it is listed, and raises DefaultAccountError when none or several are
-        marked. With one, it reads that account.
+        With no ``account_number``, the call reads the account Robinhood marks as the
+        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
+        several are marked. With one, it reads that account.
 
         Args:
             order_id: The order's id.
@@ -773,10 +775,10 @@ class AsyncMethods(AsyncCore):
     ) -> list[ClosedTaxLot]:
         """Read the tax lots one sell order closed, reading every page.
 
-        With no account_number, the call reads the account Robinhood marks as the default,
-        wherever it is listed, and raises DefaultAccountError when none or several are
-        marked. With one, it reads that account. The closed lots are empty until the order
-        settles.
+        With no ``account_number``, the call reads the account Robinhood marks as the
+        default, wherever it is listed, and raises ``DefaultAccountError`` when none or
+        several are marked. With one, it reads that account. The closed lots are empty until
+        the order settles.
 
         Args:
             order_id: The order's id.

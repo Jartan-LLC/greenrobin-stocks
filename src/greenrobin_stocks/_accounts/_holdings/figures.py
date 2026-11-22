@@ -1,9 +1,9 @@
 """A holding's computed values: 3.4.16's formulas, exact, unrounded, in contexts of their own.
 
 A caller's ``decimal`` context (``decimal.getcontext().prec = 2``, say) must not change a
-figure the library computes. Products, sums and differences run in ``EXACT``, where any
-rounding would raise instead of changing a digit; each quotient runs in ``QUOTIENT``, the
-full precision of ``Decimal`` division. Each formula returns ``None`` when an input it
+figure the library computes. Products, sums and differences run in ``EXACT``, whose rule
+``_records.figures`` states; each quotient runs in ``QUOTIENT``, the full precision of
+``Decimal`` division. Each formula returns ``None`` when an input it
 needs is ``None``, and never raises for an absent input.
 """
 
