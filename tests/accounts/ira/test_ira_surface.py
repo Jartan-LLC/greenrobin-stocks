@@ -3,14 +3,13 @@
 import importlib.util
 import inspect
 import typing
-from pathlib import Path
 
 import pytest
 
 from greenrobin_stocks import Account
 from greenrobin_stocks._models.base import build
 from tests.accounts.ira.support import entries
-from tests.client.test_reference_page import build_page, sections, words
+from tests.client.test_reference_page import words
 
 pytestmark = pytest.mark.unit
 
@@ -80,8 +79,7 @@ SPHINX = pytest.mark.skipif(
 
 
 @SPHINX
-def test_the_reference_page_documents_is_ira_in_the_account_section(tmp_path: Path):
-    page = sections(build_page(tmp_path, "greenrobin_stocks"))
+def test_the_reference_page_documents_is_ira_in_the_account_section(page: dict[str, str]):
     section = page["greenrobin_stocks.Account"]
 
     assert "is_ira" in section

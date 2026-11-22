@@ -21,7 +21,7 @@ from greenrobin_stocks._accounts import SyncMethods as SlotSyncMethods
 from greenrobin_stocks._accounts import _history
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from tests.client.test_core_imports import imported, within
-from tests.client.test_reference_page import build_page, sections, words
+from tests.client.test_reference_page import words
 from tests.convention import assert_follows_convention
 from tests.harness import HarnessRun
 
@@ -173,11 +173,6 @@ SPHINX = pytest.mark.skipif(
     importlib.util.find_spec("sphinx") is None,
     reason="Sphinx is in the docs dependency group (uv sync --group docs)",
 )
-
-
-@pytest.fixture(scope="module")
-def page(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
-    return sections(build_page(tmp_path_factory.mktemp("history"), "greenrobin_stocks"))
 
 
 def method_text(section: str, name: str) -> str:

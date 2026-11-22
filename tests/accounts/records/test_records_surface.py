@@ -24,7 +24,7 @@ from greenrobin_stocks._accounts import _records
 from greenrobin_stocks._core import AsyncCore, SyncCore
 from greenrobin_stocks._core import seam as core_seam
 from tests.client.test_core_imports import imported, within
-from tests.client.test_reference_page import build_page, sections, words
+from tests.client.test_reference_page import words
 from tests.client.test_seam import is_slot_import_forbidden
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
@@ -256,11 +256,6 @@ def test_the_rule_sentences_are_the_docstrings():
         doc = words(inspect.getdoc(getattr(Client, name)) or "").lower()
         for sentence in sentences:
             assert words(sentence).lower() in doc, (name, sentence)
-
-
-@pytest.fixture(scope="module")
-def page(tmp_path_factory: pytest.TempPathFactory) -> dict[str, str]:
-    return sections(build_page(tmp_path_factory.mktemp("records"), "greenrobin_stocks"))
 
 
 def method_text(section: str, name: str) -> str:
