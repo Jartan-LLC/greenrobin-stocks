@@ -407,6 +407,9 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the request with another status.
             UnreadableFieldError: The answer holds a value the model can't read.
+            UnexpectedResponseError: The answer isn't JSON.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
         """
         return await self._run(read_account(self._state))
 
@@ -422,6 +425,9 @@ class AsyncMethods(AsyncCore):
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
                 ``next`` link leaves the official host.
+            UnreadableFieldError: A pair holds a value its model can't read.
+            RequestTimeoutError: A page got no answer in time.
+            ConnectionFailedError: A page couldn't reach Robinhood.
         """
         return await self._run(_trading_pairs(self._state))
 
@@ -442,8 +448,13 @@ class AsyncMethods(AsyncCore):
             ValueError: A symbol is empty after trimming; nothing is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            UnexpectedResponseError: A page is unusable, or a result names no symbol, one not
-                asked, or one twice.
+            RequestRefusedError: Robinhood refused a page with another status.
+            UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
+                ``next`` link leaves the official host; or a result isn't an object, or
+                names no symbol, one not asked, or one twice.
+            UnreadableFieldError: A pair holds a value its model can't read.
+            RequestTimeoutError: A page got no answer in time.
+            ConnectionFailedError: A page couldn't reach Robinhood.
         """
         return await self._run(_trading_pairs_by_symbols(self._state, input_symbols))
 
@@ -459,6 +470,9 @@ class AsyncMethods(AsyncCore):
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
                 ``next`` link leaves the official host.
+            UnreadableFieldError: A holding holds a value its model can't read.
+            RequestTimeoutError: A page got no answer in time.
+            ConnectionFailedError: A page couldn't reach Robinhood.
         """
         return await self._run(_holdings(self._state))
 
@@ -479,7 +493,13 @@ class AsyncMethods(AsyncCore):
             ValueError: A symbol is empty after trimming; nothing is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            UnexpectedResponseError: The answer doesn't fit the symbols sent.
+            RequestRefusedError: Robinhood refused the request with another status.
+            UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or a
+                result isn't an object, or names no symbol, one not asked, or one twice;
+                ``status`` is ``None`` unless the answer isn't JSON.
+            UnreadableFieldError: A result holds a value its model can't read.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
         """
         return await self._run(_best_bid_ask(self._state, input_symbols))
 
@@ -500,13 +520,23 @@ class AsyncMethods(AsyncCore):
             The estimate for the symbol, side and quantity sent.
 
         Raises:
-            TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: An argument has a value it can't take; nothing is sent.
+            TypeError: ``symbol`` or ``side`` isn't a ``str``, or ``quantity`` is a
+                ``bool``, a ``float`` or another type; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming, ``quantity`` isn't a finite
+                decimal number greater than zero, or ``side`` is neither ``"bid"`` nor
+                ``"ask"``; nothing is sent.
             IncompleteResponseError: The estimate has no ``symbol``, ``side`` or
                 ``quantity``.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            UnexpectedResponseError: The answer doesn't hold exactly one estimate for the
-                symbol, side and quantity sent.
+            RequestRefusedError: Robinhood refused the request with another status, an
+                unknown symbol it refuses included.
+            UnexpectedResponseError: The answer isn't JSON or has no ``results`` list, or
+                doesn't hold exactly one estimate for the symbol, side and quantity sent, a
+                symbol Robinhood leaves out included; ``status`` is ``None`` unless the answer
+                isn't JSON.
+            UnreadableFieldError: The estimate holds a value its model can't read.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
         """
         return await self._run(_estimated_price(self._state, symbol, quantity, side))

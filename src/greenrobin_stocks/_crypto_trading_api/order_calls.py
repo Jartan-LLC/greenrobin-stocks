@@ -946,15 +946,26 @@ class AsyncMethods(AsyncCore):
             The order Robinhood placed.
 
         Raises:
-            TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: An argument has a value it can't take, or a number is off the pair's
-                increment; no order is sent.
+            TypeError: ``symbol`` or ``side`` isn't a ``str``, ``quantity`` is a ``bool``, a
+                ``float`` or another type, or ``client_order_id`` is neither a ``str`` nor
+                ``None``; nothing is sent.
+            ValueError: ``symbol`` is empty after trimming, ``quantity`` isn't a finite
+                decimal number greater than zero, ``side`` is neither ``"buy"`` nor
+                ``"sell"``, or ``client_order_id`` is empty, and nothing is sent; or
+                ``quantity`` isn't a whole multiple of the pair's ``asset_increment``, and
+                only the pair was read.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
-            CryptoApiPairUnusableError: The increment the order needs can't be used.
+            CryptoApiPairUnusableError: The pair's ``asset_increment`` is absent, zero or
+                negative; no order is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed.
+            CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
+            RequestFailedError: The pair read failed; no order is sent.
+            CryptoApiOrderSentError: The order's POST went out, then failed: Robinhood
+                refused it, answered something that isn't an order, timed out or couldn't
+                be reached. It is also that failure's kind, such as
+                ``RequestTimeoutError``, and carries the ``client_order_id`` sent.
         """
         return await self._run(
             _market(self._state, symbol, quantity, side, client_order_id=client_order_id)
@@ -995,14 +1006,20 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: An argument has a value it can't take, or a number is off the pair's
-                increment; no order is sent.
+            ValueError: ``symbol`` is empty after trimming, ``client_order_id`` is empty, a
+                number isn't a finite decimal number greater than zero, or ``side`` or
+                ``amount_in`` isn't one of its values, and nothing is sent; or a number isn't
+                a whole multiple of the pair's increment for it, and only the pair was read.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
-            CryptoApiPairUnusableError: An increment the order needs can't be used.
+            CryptoApiPairUnusableError: An increment the order needs is absent, zero or
+                negative; no order is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed.
+            CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
+            RequestFailedError: The pair read failed; no order is sent.
+            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+                that failure's kind, and carries the ``client_order_id`` sent.
         """
         return await self._run(
             _limit(
@@ -1053,14 +1070,21 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: An argument has a value it can't take, or a number is off the pair's
-                increment; no order is sent.
+            ValueError: ``symbol`` is empty after trimming, ``client_order_id`` is empty, a
+                number isn't a finite decimal number greater than zero, or ``side``,
+                ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
+                sent; or a number isn't a whole multiple of the pair's increment for it, and
+                only the pair was read.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
-            CryptoApiPairUnusableError: An increment the order needs can't be used.
+            CryptoApiPairUnusableError: An increment the order needs is absent, zero or
+                negative; no order is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed.
+            CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
+            RequestFailedError: The pair read failed; no order is sent.
+            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+                that failure's kind, and carries the ``client_order_id`` sent.
         """
         return await self._run(
             _stop_loss(
@@ -1114,14 +1138,21 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: An argument has a value it can't take, or a number is off the pair's
-                increment; no order is sent.
+            ValueError: ``symbol`` is empty after trimming, ``client_order_id`` is empty, a
+                number isn't a finite decimal number greater than zero, or ``side``,
+                ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
+                sent; or a number isn't a whole multiple of the pair's increment for it, and
+                only the pair was read.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
-            CryptoApiPairUnusableError: An increment the order needs can't be used.
+            CryptoApiPairUnusableError: An increment the order needs is absent, zero or
+                negative; no order is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
-            CryptoApiOrderSentError: The order's POST went out, then failed.
+            CryptoApiKeysRefusedError: Robinhood refused the keys on the pair read (401).
+            RequestFailedError: The pair read failed; no order is sent.
+            CryptoApiOrderSentError: The order's POST went out, then failed; it is also
+                that failure's kind, and carries the ``client_order_id`` sent.
         """
         return await self._run(
             _stop_limit(
@@ -1170,12 +1201,16 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: A filter isn't ``None`` and isn't a ``str``; nothing is sent.
-            ValueError: A filter has a value it can't take; nothing is sent.
+            ValueError: A time bound or ``symbol`` is empty after trimming, or ``side``,
+                ``order_type`` or ``state`` isn't one of its values; nothing is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
                 ``next`` link leaves the official host.
+            UnreadableFieldError: An order holds a value its model can't read.
+            RequestTimeoutError: A page got no answer in time.
+            ConnectionFailedError: A page couldn't reach Robinhood.
         """
         filters = [
             ("created_at_start", created_at_start),
@@ -1204,6 +1239,9 @@ class AsyncMethods(AsyncCore):
             RequestRefusedError: Robinhood refused a page with another status.
             UnexpectedResponseError: A page isn't an object with a ``results`` list, or a
                 ``next`` link leaves the official host.
+            UnreadableFieldError: An order holds a value its model can't read.
+            RequestTimeoutError: A page got no answer in time.
+            ConnectionFailedError: A page couldn't reach Robinhood.
         """
         return await self._run(_open_orders(self._state))
 
@@ -1218,10 +1256,16 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` can't name one order; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
+                ``..``; nothing is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the request, such as a 404.
+            RequestRefusedError: Robinhood refused the request, such as a 404 for an order
+                id it doesn't know, with its status and body.
+            UnexpectedResponseError: The answer isn't JSON.
+            UnreadableFieldError: The order holds a value its model can't read.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
         """
         return await self._run(_order_info(self._state, order_id))
 
@@ -1239,12 +1283,17 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` can't name one order; nothing is sent.
+            ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or
+                ``..``; nothing is sent.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
-            RequestRefusedError: Robinhood refused the cancel, with its status and body.
-            UnexpectedResponseError: The 2xx answer can't be read as an order; the cancel
-                may have been accepted.
+            RequestRefusedError: Robinhood refused the cancel, such as for an order already
+                filled or cancelled or an id it doesn't know, with its status and body.
+            UnexpectedResponseError: Robinhood answered 2xx with JSON that can't be read as
+                an order; the cancel may have been accepted. Its ``status`` and ``body`` hold
+                the answer.
+            RequestTimeoutError: No answer came in time.
+            ConnectionFailedError: The request couldn't reach Robinhood.
         """
         return await self._run(_cancel(self._state, order_id))
 
@@ -1263,12 +1312,18 @@ class AsyncMethods(AsyncCore):
         Raises:
             IncompleteResponseError: An open order has no ``id``; no cancel is sent.
             UnexpectedResponseError: An open order's ``id`` can't name an order, and no
-                cancel is sent; or a page of the read is unusable.
+                cancel is sent; or a page isn't an object with a ``results`` list, or its
+                ``next`` link leaves the official host.
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401) on
-                the read.
+                the read; no cancel is sent.
             CancelAllError: At least one cancel failed, after every cancel was sent; the first
-                failure is its ``__cause__``.
-            RequestRefusedError: Robinhood refused a page of the read.
+                failure, such as a ``CryptoApiKeysRefusedError`` or a ``RequestRefusedError``
+                with Robinhood's status and body, is its ``__cause__``.
+            RequestRefusedError: Robinhood refused a page with another status; no cancel is
+                sent.
+            UnreadableFieldError: An order read can't be read; no cancel is sent.
+            RequestTimeoutError: A page got no answer in time; no cancel is sent.
+            ConnectionFailedError: A page couldn't reach Robinhood; no cancel is sent.
         """
         return await self._run(_cancel_all(self._state))

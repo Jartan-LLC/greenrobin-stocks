@@ -99,8 +99,9 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``api_key`` or ``private_key`` isn't a ``str``; the keys held are
                 kept.
-            ValueError: ``api_key`` or ``private_key`` isn't a usable key; the keys held
-                are kept.
+            ValueError: ``api_key`` is empty or holds a character outside visible ASCII,
+                or ``private_key`` isn't the standard base64 of a 32-byte Ed25519 private
+                key; the keys held are kept.
         """
         set_keys(self._state, api_key, private_key)
 
@@ -135,7 +136,7 @@ class AsyncMethods(AsyncCore):
                 ``None``.
             FileNotFoundError: No file is at the path.
             ValueError: The file isn't a key file this library wrote, or holds a key that
-                can't be used.
+                can't be used; the message names the file and the key, never its value.
             OSError: The file couldn't be read.
         """
         await self._run(load_keys(self._state, path=path))
