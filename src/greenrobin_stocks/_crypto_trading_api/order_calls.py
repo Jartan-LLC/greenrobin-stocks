@@ -9,7 +9,7 @@ every failure after it carries that id (``order_errors``).
 
 The order list reads every page, with the filters given, or raises (a ``next`` link that
 repeats a page isn't caught, as ``signed_pages`` says); the open orders are the
-unfiltered list's orders in every state but the three ended ones. A cancel is one POST, whose
+unfiltered list's orders in every state not in ``ENDED_STATES``. A cancel is one POST, whose
 v1 answer is a sentence, not JSON, so only the cancel takes a 2xx answer that isn't JSON as
 success. Cancel-all checks every open order's id before sending any cancel, tries every open
 order whatever the others' outcome, and doesn't read a cancel's answer.
