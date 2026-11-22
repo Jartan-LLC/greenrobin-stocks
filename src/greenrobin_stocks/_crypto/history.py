@@ -19,7 +19,7 @@ Robinhood may keep listing, never stops the others' cancels.
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._crypto.models import CryptoOrder
 from greenrobin_stocks._crypto.placement import ORDERS_URL, order_of_reply
-from greenrobin_stocks._crypto.reads import is_path_segment
+from greenrobin_stocks._crypto.reads import checked_path_id, is_path_segment
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._request import (
     CancelAllError,
@@ -51,13 +51,7 @@ def checked_order_id(order_id: object) -> str:
         ValueError: ``order_id`` is empty or holds a character other than an ASCII letter,
             a digit or ``-``.
     """
-    if not isinstance(order_id, str):
-        msg = f"order_id must be a str, not {type(order_id).__name__}"
-        raise TypeError(msg)
-    if not is_path_segment(order_id):
-        msg = f"order_id must be a Robinhood order id, not {order_id!r}"
-        raise ValueError(msg)
-    return order_id
+    return checked_path_id(order_id, "order_id", "order")
 
 
 def read_orders(state: ClientState) -> Routine[list[CryptoOrder]]:

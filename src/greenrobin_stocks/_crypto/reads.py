@@ -60,6 +60,25 @@ def is_path_segment(value: str) -> bool:
     return _ID.fullmatch(value) is not None
 
 
+def checked_path_id(value: object, name: str, noun: str) -> str:
+    """Return a caller's id ``value`` unchanged when it can name one ``noun`` in a URL path.
+
+    ``name`` is the argument's name, which the messages give.
+
+    Raises:
+        TypeError: ``value`` isn't a ``str``.
+        ValueError: ``value`` is empty or holds a character other than an ASCII letter, a
+            digit or ``-``.
+    """
+    if not isinstance(value, str):
+        msg = f"{name} must be a str, not {type(value).__name__}"
+        raise TypeError(msg)
+    if not is_path_segment(value):
+        msg = f"{name} must be a Robinhood {noun} id, not {value!r}"
+        raise ValueError(msg)
+    return value
+
+
 def checked_crypto_id(crypto_id: object) -> str:
     """Return a caller's ``crypto_id`` unchanged when it can name one pair in a URL path.
 
@@ -68,13 +87,7 @@ def checked_crypto_id(crypto_id: object) -> str:
         ValueError: ``crypto_id`` is empty or holds a character other than an ASCII letter,
             a digit or ``-``.
     """
-    if not isinstance(crypto_id, str):
-        msg = f"crypto_id must be a str, not {type(crypto_id).__name__}"
-        raise TypeError(msg)
-    if not is_path_segment(crypto_id):
-        msg = f"crypto_id must be a Robinhood pair id, not {crypto_id!r}"
-        raise ValueError(msg)
-    return crypto_id
+    return checked_path_id(crypto_id, "crypto_id", "pair")
 
 
 def checked_symbol(symbol: object) -> str:
