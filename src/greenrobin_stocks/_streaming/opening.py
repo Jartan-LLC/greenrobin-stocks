@@ -35,7 +35,6 @@ from greenrobin_stocks._core import (
     send_message,
 )
 from greenrobin_stocks._market_data import (
-    IncompleteResponseError,
     UnknownSymbol,
     instrument_refs_for_symbols,
     normalize_symbols,
@@ -43,6 +42,7 @@ from greenrobin_stocks._market_data import (
 from greenrobin_stocks._models.base import UnreadableFieldError
 from greenrobin_stocks._request import (
     ConnectionFailedError,
+    IncompleteResponseError,
     RequestRefusedError,
     RequestSettings,
     RequestTimeoutError,
