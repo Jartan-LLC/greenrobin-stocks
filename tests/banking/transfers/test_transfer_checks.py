@@ -63,9 +63,6 @@ def test_a_relationship_that_is_not_a_linked_accounts_url_is_refused(
     assert_refused_quietly(raised.value, http, caplog)
 
 
-# A relationship that isn't a str
-
-
 def not_strings() -> list[object]:
     return [None, 7, build(BankAccount, relationship())]
 
@@ -112,9 +109,6 @@ def test_an_amount_of_a_refused_type_raises_type_error(
     assert_refused_quietly(raised.value, http, caplog, own=False)
 
 
-# Malformed and non-finite amounts
-
-
 @pytest.mark.parametrize(
     "amount", ["", "abc", "$5", "1,000", "NaN", "Infinity", Decimal("-Infinity")], ids=repr
 )
@@ -129,8 +123,6 @@ def test_a_malformed_or_non_finite_amount_raises_value_error(
 
     assert_refused_quietly(raised.value, http, caplog, own=False)
 
-
-# Zero and negative amounts
 
 NOT_POSITIVE = [0, "0.00", "-0", "-5", Decimal("-0.01")]
 
@@ -148,8 +140,6 @@ def test_an_amount_not_greater_than_zero_is_refused(
     assert raised.value.args == (ZERO_MESSAGE,)
     assert_refused_quietly(raised.value, http, caplog)
 
-
-# More than two decimal places as written, in any decimal context
 
 TOO_PRECISE = ["0.001", "10.005", "10.500", Decimal("1E-3")]
 
@@ -182,9 +172,6 @@ def test_the_amount_checks_answer_the_same_under_a_small_caller_context(
 
     assert raised.value.args == expected
     assert http.calls == []
-
-
-# The login guard
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)

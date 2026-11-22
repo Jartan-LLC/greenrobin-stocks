@@ -77,9 +77,6 @@ def flat_doc(obj: object) -> str:
     return " ".join((inspect.getdoc(obj) or "").split())
 
 
-# The misspelt name is gone, with no alias
-
-
 def test_the_misspelt_withdrawal_name_is_on_neither_client(client: Client):
     for owner in (Client, AsyncClient, client):
         assert not hasattr(owner, "withdrawl_funds_to_bank_account")
@@ -130,9 +127,6 @@ def test_info_is_refused_before_anything_is_sent(
         method(*arguments, info="state")
 
     assert http.calls == []
-
-
-# The models are exported
 
 
 @pytest.mark.parametrize("model", [BankTransfer, BankAccount], ids=lambda m: m.__name__)

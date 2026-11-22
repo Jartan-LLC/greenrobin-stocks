@@ -82,9 +82,6 @@ def unreadable(client: Client, name: str) -> UnreadableFieldError:
     return raised.value
 
 
-# Another account the model can't read doesn't stop the transfer
-
-
 @pytest.mark.parametrize(("field", "value"), [(f, v) for f, v, _ in UNREADABLE], ids=UNREADABLE_IDS)
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_another_account_the_model_cannot_read_does_not_stop_the_transfer(
@@ -113,9 +110,6 @@ def test_another_account_with_no_number_does_not_stop_the_transfer(
 
     assert requests_sent(http) == [LISTING_GET, POST]
     assert form(http.calls[1])["account_id"] == INDIVIDUAL_NUMBER
-
-
-# The named account the model can't read raises before the POST
 
 
 @pytest.mark.parametrize(("field", "value", "message"), UNREADABLE, ids=UNREADABLE_IDS)

@@ -110,9 +110,6 @@ def test_a_refused_number_leaks_no_value(
     assert http.calls == []
 
 
-# No record of the slot's own
-
-
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_a_sent_transfer_with_an_account_logs_nothing_from_the_banking_slot(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str
@@ -126,9 +123,6 @@ def test_a_sent_transfer_with_an_account_logs_nothing_from_the_banking_slot(
     records = package_records(caplog)
     assert records != []
     assert [r for r in records if r.name.startswith("greenrobin_stocks._banking")] == []
-
-
-# No public name, no 3.4.16 name
 
 
 @pytest.mark.parametrize("new_name", NEW_NAMES)
@@ -145,9 +139,6 @@ def test_no_module_level_name_of_the_routines_is_a_removed_name():
 
     assert set(NEW_NAMES) <= names
     assert names & REMOVED_NAMES == set()
-
-
-# Both clients' docstrings say what account_number does
 
 
 @pytest.mark.parametrize("phrase", ACCOUNT_PHRASES)

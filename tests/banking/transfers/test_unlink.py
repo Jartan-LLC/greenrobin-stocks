@@ -25,6 +25,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
+from greenrobin_stocks._request import install_session_hook
 from tests.banking.transfers.support import (
     BANK_ID_MESSAGE,
     RELATIONSHIP_ID,
@@ -37,6 +38,7 @@ from tests.banking.transfers.support import (
     watch_logs,
 )
 from tests.conftest import HttpMock
+from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 
 pytestmark = pytest.mark.unit
 
@@ -167,9 +169,6 @@ def test_an_unlink_reply_with_no_id_is_a_request_failure_saying_it_may_have_been
     assert_no_banking_record(caplog)
 
 
-# No record sent back gives None
-
-
 @pytest.mark.parametrize(
     "reply", [{"status": 204}, {"status": 200, "body": b""}], ids=["204", "empty-200"]
 )
@@ -283,7 +282,19 @@ def test_an_unlink_refused_with_a_4xx_or_never_connected_carries_no_note(
     assert not hasattr(unconnected.value, "__notes__")
 
 
-# The login guard
+def test_an_unlink_answered_401_is_resent_once_with_no_body(client: Client, http: HttpMock):
+    install_session_hook(client._state, RecordingHook(http, unauthorized=renew))
+    http.post(unlink_url(RELATIONSHIP_ID), status=401, json={"detail": "synthetic"})
+    http.post(unlink_url(RELATIONSHIP_ID), json=relationship())
+
+    result = client.unlink_bank_account(RELATIONSHIP_ID)
+
+    assert [(c.request.method, str(c.request.url)) for c in http.calls] == [
+        ("POST", unlink_url(RELATIONSHIP_ID))
+    ] * 2
+    assert [c.request.content for c in http.calls] == [b"", b""]
+    assert http.calls[1].request.headers["Authorization"] == RENEWED_AUTHORIZATION
+    assert isinstance(result, BankAccount)
 
 
 def test_unlink_on_a_client_not_logged_in_sends_nothing(logged_out_client: Client, http: HttpMock):

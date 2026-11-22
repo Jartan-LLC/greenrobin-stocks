@@ -41,9 +41,6 @@ POST = ("POST", TRANSFERS_URL)
 FOUR_KEYS = ["ach_relationship", "amount", "direction", "ref_id"]
 
 
-# Without account_number, the plain transfer's request exactly
-
-
 @pytest.mark.parametrize("given", [False, True], ids=["omitted", "none"])
 @pytest.mark.parametrize(("name", "direction"), TRANSFERS)
 def test_a_transfer_without_an_account_sends_only_the_four_field_post(
@@ -61,9 +58,6 @@ def test_a_transfer_without_an_account_sends_only_the_four_field_post(
     assert sorted(body) == FOUR_KEYS
     assert "account_id" not in body
     assert (body["amount"], body["direction"]) == ("100", direction)
-
-
-# The listed individual account, sent as account_id
 
 
 @pytest.mark.parametrize(("name", "direction"), TRANSFERS)

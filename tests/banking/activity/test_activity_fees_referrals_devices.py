@@ -56,9 +56,6 @@ def assert_utc(stamp: datetime.datetime | None) -> None:
     assert stamp.utcoffset() == UTC
 
 
-# Subscription fees from the captured page
-
-
 def test_the_captured_fee_page_reads_one_subscription_fee_per_record(
     client: Client, http: HttpMock
 ):
@@ -91,9 +88,6 @@ def test_the_captured_fee_page_reads_one_subscription_fee_per_record(
     assert refund.name == records[0]["refunds"][0]["name"]
     assert refund.raw == records[0]["refunds"][0]
     assert second.refunds == []
-
-
-# Referrals from the captured page
 
 
 def test_the_captured_referral_page_reads_one_referral_per_record(client: Client, http: HttpMock):
@@ -154,9 +148,6 @@ def test_a_referrals_cash_reward_and_other_user_are_in_raw_only(client: Client, 
         getattr(referral.reward, "cash")  # noqa: B009 -- the lookup is the case
 
 
-# Null reward-stock fields read as absent
-
-
 def test_the_captured_referrals_with_null_stock_fields_read_them_absent(
     client: Client, http: HttpMock
 ):
@@ -182,9 +173,6 @@ def test_the_captured_referrals_with_null_stock_fields_read_them_absent(
                 assert getattr(stock, field) is None
 
 
-# Notification devices from the captured page
-
-
 def test_the_captured_device_page_reads_two_devices_after_one_get(client: Client, http: HttpMock):
     body = fixture("get_notifications")
     assert body["next"] == ""
@@ -206,9 +194,6 @@ def test_the_captured_device_page_reads_two_devices_after_one_get(client: Client
         for name in ("token", "arn"):
             with pytest.raises(AttributeError):
                 getattr(device, name)
-
-
-# Fee and referral fields that can't be read
 
 
 def _fee(**overrides: Any) -> dict[str, Any]:
@@ -279,9 +264,6 @@ def test_an_unreadable_field_raises_naming_its_path_without_the_value(
     assert message.startswith(f"{case.path}: ")
     assert case.value not in message
     assert case.value not in caught.value.args[0]
-
-
-# States never seen read as sent
 
 
 def test_a_fee_state_never_seen_reads_as_sent(client: Client, http: HttpMock):

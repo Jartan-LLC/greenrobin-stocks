@@ -77,9 +77,6 @@ def test_the_construction_hook_registers_nothing():
         cast("httpx2.Client", state.http).close()
 
 
-# The other two sub-packages
-
-
 @pytest.mark.parametrize("sub", [_bank_reads, _activity], ids=lambda m: m.__name__)
 def test_bank_reads_and_activity_are_sub_packages_on_the_core_bases(sub: ModuleType):
     assert sub.SyncMethods.__bases__ == (SyncCore,)

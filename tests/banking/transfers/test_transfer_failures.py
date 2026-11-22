@@ -59,9 +59,6 @@ def assert_one_post(http: HttpMock) -> None:
     assert (call.request.method, str(call.request.url)) == ("POST", TRANSFERS_URL)
 
 
-# A refusal carries Robinhood's status and body
-
-
 @pytest.mark.parametrize("status", [400, 403])
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_a_refused_transfer_raises_with_status_and_body(
@@ -78,9 +75,6 @@ def test_a_refused_transfer_raises_with_status_and_body(
     assert_one_post(http)
     assert_no_banking_record(caplog)
     assert_not_sent_again(client, http)
-
-
-# A 5xx or a 429 raises at once, without waiting
 
 
 @pytest.mark.parametrize(
@@ -244,9 +238,6 @@ def test_a_session_renewal_failing_before_the_post_carries_no_note(
     assert http.calls == []
 
 
-# A dropped connection or an unreadable reply
-
-
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_a_dropped_connection_raises_after_one_post(
     client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str
@@ -359,9 +350,6 @@ def test_a_reply_with_no_id_is_a_request_failure_saying_the_transfer_may_have_be
     assert raised.value.__cause__ is None
     assert_no_banking_record(caplog)
     assert_not_sent_again(client, http)
-
-
-# A 401 to the POST gets one resend of the same form, ref_id included
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)

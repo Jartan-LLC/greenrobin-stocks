@@ -91,9 +91,6 @@ def defined_names(module: ModuleType) -> set[str]:
     return names
 
 
-# The login guard runs first
-
-
 @pytest.mark.parametrize("name", READ_NAMES)
 def test_a_read_on_a_client_not_logged_in_sends_nothing(
     logged_out_client: Client, http: HttpMock, name: str
@@ -167,9 +164,6 @@ def test_the_two_mixins_document_each_read_the_same_way_with_no_example(name: st
     assert ">>>" not in sync_doc
 
 
-# The latest-notification read is removed
-
-
 def test_get_latest_notification_is_on_neither_client(client: Client):
     for owner in (Client, AsyncClient, client):
         assert not hasattr(owner, "get_latest_notification")
@@ -183,7 +177,7 @@ def test_get_latest_notification_raises_the_removed_name_error_from_the_package(
 # The sub-package's shape
 
 
-def test_the_sub_package_exports_the_eleven_models_in_definition_order():
+def test_the_sub_package_exports_its_models_in_definition_order():
     assert _activity.__all__ == MODELS
     for name in MODELS:
         assert vars(_activity)[name] is getattr(models, name)
@@ -200,13 +194,10 @@ def test_the_mixins_derive_from_the_core_bases():
 
 
 @pytest.mark.parametrize("mixin", MIXINS, ids=lambda m: m.__name__)
-def test_each_mixin_defines_exactly_the_seven_reads(mixin: type):
+def test_each_mixin_defines_exactly_the_activity_reads(mixin: type):
     own = sorted(name for name in vars(mixin) if not name.startswith("_"))
 
     assert own == sorted(READ_NAMES)
-
-
-# No 3.4.16 inventory name at module level
 
 
 @pytest.mark.parametrize("module", [_activity, models, reads], ids=lambda m: m.__name__)

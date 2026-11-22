@@ -1,9 +1,9 @@
 """Shared values for the transfer and unlink cases: the fixture copy and synthetic replies.
 
 The one linked relationship is read from the bank reads' copy of the captured fixture
-(synthetic values), stored there only; every transfer and unlink reply is built here. The URLs are written out apart from the library's
-own, so a test pins the URL a call sends to, and the messages are copied as literals, so a
-test pins their text.
+(synthetic values), stored there only; every transfer and unlink reply is built here. The
+URLs are written out apart from the library's own, so a test pins the URL a call sends to,
+and the messages are copied as literals, so a test pins their text.
 """
 
 import json

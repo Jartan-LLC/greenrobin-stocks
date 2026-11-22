@@ -61,9 +61,6 @@ def assert_unreadable(error: UnreadableFieldError, path: str, value: str) -> Non
     assert value not in error.args[0]
 
 
-# One card record, read as a model
-
-
 def test_a_card_record_is_read_as_a_card_transaction(client: Client, http: HttpMock):
     record = card_record()
     http.get(CARD_TRANSACTIONS_URL, json=page([record]))
@@ -108,9 +105,6 @@ def test_the_card_read_sends_no_type_parameter_and_reads_the_captured_page_empty
     assert b"type" not in sent.request.url.query
 
 
-# Stock loan payments, every field in raw
-
-
 def test_a_stock_loan_record_is_kept_whole_in_raw(client: Client, http: HttpMock):
     record = {"s": "x", "n": 1, "o": {"k": "v"}}
     http.get(STOCK_LOAN_PAYMENTS_URL, json=page([record]))
@@ -128,9 +122,6 @@ def test_the_captured_stock_loan_page_reads_empty(client: Client, http: HttpMock
 
     assert client.get_stock_loan_payments() == []
     only_get(http, STOCK_LOAN_PAYMENTS_URL)
-
-
-# Interest payments from the captured page
 
 
 def test_the_captured_interest_page_reads_as_one_interest_payment(client: Client, http: HttpMock):
@@ -161,9 +152,6 @@ def test_the_captured_interest_page_reads_as_one_interest_payment(client: Client
     assert payment.raw == record
 
 
-# An interest amount that can't be read
-
-
 def test_an_interest_amount_that_is_not_an_object_raises_naming_the_field(
     client: Client, http: HttpMock
 ):
@@ -190,9 +178,6 @@ def test_an_unreadable_nested_interest_amount_raises_naming_its_path(
     assert_unreadable(caught.value, "InterestPayment.amount.amount", "abc")
 
 
-# Margin interest charges, every field in raw
-
-
 def test_a_margin_interest_record_is_kept_whole_in_raw(client: Client, http: HttpMock):
     record = {"charge": "synthetic", "count": 2, "nested": {"key": None}}
     http.get(MARGIN_INTEREST_URL, json=page([record]))
@@ -212,9 +197,6 @@ def test_the_captured_margin_interest_page_reads_empty(client: Client, http: Htt
     only_get(http, MARGIN_INTEREST_URL)
 
 
-# Card fields that can't be read
-
-
 @pytest.mark.parametrize(
     ("field", "value"),
     [("amount", "abc"), ("initiated_at", "not a time")],
@@ -228,9 +210,6 @@ def test_an_unreadable_card_field_raises_naming_the_model_and_field(
         client.get_card_transactions()
 
     assert_unreadable(caught.value, f"CardTransaction.{field}", value)
-
-
-# Absent fields and values never seen
 
 
 def test_a_card_record_holding_only_an_id_reads_every_other_field_absent(

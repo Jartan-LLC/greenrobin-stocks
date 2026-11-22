@@ -247,9 +247,7 @@ can grow without breaking a call (A-2).
 A method named `order`, or whose name starts with `order_` and doesn't contain `crypto`, has a
 keyword-only parameter `account_number` whose default is `None`. With `None`, the client chooses
 the account, as the method's reference entry says. The crypto order methods take no
-`account_number`. Outside this rule, the two transfer methods,
-`deposit_funds_to_robinhood_account` and `withdraw_funds_to_bank_account`, take the same
-keyword-only `account_number`, default `None`; with `None`, the request names no account.
+`account_number`.
 
 **Applies to:** a method named `order`, or whose name starts with `order_` and doesn't contain
 `crypto`.
@@ -260,6 +258,11 @@ Crypto orders go to the login's crypto account, which 3.4.16 finds without an ac
 a keyword-only parameter added later breaks no call.
 
 **Mark:** Checked — constrains parameter name, parameter kind, parameter default
+
+A-4 doesn't cover the two transfer methods, `deposit_funds_to_robinhood_account` and
+`withdraw_funds_to_bank_account`, and the signature checker doesn't apply it to them. They
+take a keyword-only `account_number` too, default `None`; with `None`, the request names no
+account.
 
 ### A-5 A day refuses a datetime, and a point in time needs a time zone
 

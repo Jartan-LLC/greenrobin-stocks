@@ -27,9 +27,6 @@ from tests.conftest import UUID, HttpMock
 pytestmark = pytest.mark.unit
 
 
-# One POST, form-encoded, exactly the four fields
-
-
 @pytest.mark.parametrize(("name", "direction"), TRANSFERS)
 def test_a_transfer_sends_one_form_post_with_exactly_the_four_fields(
     client: Client, http: HttpMock, name: str, direction: str
@@ -51,9 +48,6 @@ def test_a_transfer_sends_one_form_post_with_exactly_the_four_fields(
     assert UUID.match(body["ref_id"])
 
 
-# A fresh ref_id per call
-
-
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_two_transfers_send_different_ref_ids(client: Client, http: HttpMock, name: str):
     http.post(TRANSFERS_URL, json=transfer_reply())
@@ -63,9 +57,6 @@ def test_two_transfers_send_different_ref_ids(client: Client, http: HttpMock, na
 
     first, second = (form(call)["ref_id"] for call in http.calls)
     assert first != second
-
-
-# The reply as a BankTransfer, extras in .raw
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
@@ -116,9 +107,6 @@ def test_a_reply_with_only_id_and_state_leaves_the_rest_absent(
     )
 
 
-# No record sent back gives None, after the one POST
-
-
 @pytest.mark.parametrize(
     "reply",
     [{"status": 204}, {"status": 200, "body": b""}, {"status": 200, "json": None}],
@@ -134,8 +122,6 @@ def test_a_transfer_answered_with_no_record_returns_none(
 
     only_call(http)
 
-
-# Accepted amounts, sent as the rule's plain string, in any decimal context
 
 ACCEPTED = [
     (Decimal("100.50"), "100.50"),

@@ -14,6 +14,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import (
+    BankTransfer,
     Client,
     ConnectionFailedError,
     RequestRefusedError,
@@ -21,6 +22,7 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
 )
 from greenrobin_stocks._banking._transfers.routines import TRANSFER_OUTCOME
+from greenrobin_stocks._request import install_session_hook
 from tests.banking.transfers.listing import (
     INDIVIDUAL_NUMBER,
     LISTING_GET,
@@ -44,6 +46,7 @@ from tests.banking.transfers.test_transfer_failures import assert_not_sent_again
 from tests.banking.transfers.test_transfer_requests import ACCEPTED
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
+from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 
 pytestmark = pytest.mark.unit
 
@@ -53,9 +56,6 @@ POST = ("POST", TRANSFERS_URL)
 def send(client: Client, name: str, amount: object = "100") -> object:
     """The transfer ``name`` with the listed individual account's number."""
     return transfer_with_account(client, name, RELATIONSHIP_URL, amount, INDIVIDUAL_NUMBER)
-
-
-# Accepted amounts, sent after the listing
 
 
 @pytest.mark.parametrize(("amount", "expected"), ACCEPTED, ids=[e for _, e in ACCEPTED])
@@ -71,9 +71,6 @@ def test_an_accepted_amount_is_sent_as_its_plain_string_after_the_listing(
     assert requests_sent(http) == [LISTING_GET, POST]
     body = form(http.calls[1])
     assert (body["amount"], body["account_id"]) == (expected, INDIVIDUAL_NUMBER)
-
-
-# Refused amounts send nothing, not even the listing
 
 
 @pytest.mark.parametrize(
@@ -208,6 +205,25 @@ def test_a_timed_out_post_raises_with_the_note_after_the_listing_and_one_post(
     assert requests_sent(http) == [LISTING_GET, POST]
     assert_no_banking_record(caplog)
     assert_not_sent_again(client, http)
+
+
+@pytest.mark.parametrize("name", TRANSFER_NAMES)
+def test_a_post_answered_401_is_resent_once_with_the_same_form_account_id_included(
+    client: Client, http: HttpMock, name: str
+):
+    install_session_hook(client._state, RecordingHook(http, unauthorized=renew))
+    register_listing(http)
+    http.post(TRANSFERS_URL, status=401, json={"detail": "synthetic"})
+    http.post(TRANSFERS_URL, status=201, json=transfer_reply())
+
+    result = send(client, name)
+
+    assert requests_sent(http) == [LISTING_GET, POST, POST]
+    first, second = (form(call) for call in http.calls[1:])
+    assert first == second
+    assert first["account_id"] == INDIVIDUAL_NUMBER
+    assert http.calls[2].request.headers["Authorization"] == RENEWED_AUTHORIZATION
+    assert isinstance(result, BankTransfer)
 
 
 # A listing that fails raises the request path's own exception, and nothing is POSTed

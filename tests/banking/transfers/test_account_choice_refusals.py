@@ -70,9 +70,6 @@ def refused(client: Client, name: str, number: str) -> ValueError:
     return raised.value
 
 
-# The account-number rule, before any request
-
-
 @pytest.mark.parametrize("value", REFUSED_STRINGS, ids=repr)
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_a_number_that_is_not_ascii_letters_and_digits_is_refused_before_any_request(
@@ -139,9 +136,6 @@ def test_a_refused_amount_is_reported_before_a_refused_number(  # noqa: PLR0913,
     assert_refused_quietly(raised.value, http, caplog)
 
 
-# An IRA is refused after the listing, before the POST
-
-
 @pytest.mark.parametrize("number", [ROTH_NUMBER, TRADITIONAL_NUMBER], ids=["roth", "traditional"])
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_an_ira_number_is_refused_after_the_listing_and_nothing_is_posted(
@@ -158,9 +152,6 @@ def test_an_ira_number_is_refused_after_the_listing_and_nothing_is_posted(
     assert_refused_after_the_listing(error, http, caplog)
 
 
-# An account whose type Robinhood didn't send
-
-
 @pytest.mark.parametrize("how", ["absent", "null", "empty"])
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_an_account_with_no_type_is_refused_after_the_listing(
@@ -174,9 +165,6 @@ def test_an_account_with_no_type_is_refused_after_the_listing(
 
     assert error.args == (UNTYPED_MESSAGE,)
     assert_refused_after_the_listing(error, http, caplog)
-
-
-# A number the listing doesn't hold
 
 
 @pytest.mark.parametrize(
@@ -212,9 +200,6 @@ def test_the_long_number_is_65_ascii_letters_and_digits():
     assert (len(LONG_NUMBER), LONG_NUMBER.isascii(), LONG_NUMBER.isalnum()) == (65, True, True)
 
 
-# The same number listed twice, once as an IRA or untyped
-
-
 @pytest.mark.parametrize(
     ("second_type", "message"),
     [("ira_roth", IRA_MESSAGE), (None, UNTYPED_MESSAGE)],
@@ -239,9 +224,6 @@ def test_a_number_listed_twice_is_refused_when_either_listing_is_not_individual(
 
     assert error.args == (message,)
     assert_refused_after_the_listing(error, http, caplog)
-
-
-# The login guard runs first
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)

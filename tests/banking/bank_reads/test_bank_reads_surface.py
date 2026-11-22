@@ -130,9 +130,6 @@ def defined_names(module: ModuleType) -> set[str]:
     return names
 
 
-# The login guard runs first
-
-
 @pytest.mark.parametrize(("name", "kwargs"), READS, ids=READ_NAMES)
 def test_a_read_on_a_client_not_logged_in_sends_nothing(
     logged_out_client: Client, http: HttpMock, name: str, kwargs: dict[str, Any]
@@ -216,7 +213,7 @@ def test_the_page_documents_unified_transfer_and_its_fields(page: dict[str, str]
 
 @SPHINX
 @pytest.mark.parametrize("client_name", ["Client", "AsyncClient"])
-def test_the_page_lists_the_four_reads_on_each_client(page: dict[str, str], client_name: str):
+def test_the_page_lists_the_bank_reads_on_each_client(page: dict[str, str], client_name: str):
     section = page[f"greenrobin_stocks.{client_name}"]
 
     for name in READ_NAMES:
@@ -229,9 +226,6 @@ def test_the_page_documents_bank_accounts_added_fields(page: dict[str, str]):
 
     for name in ADDED_FIELDS:
         assert name in section, name
-
-
-# The wire-transfer read is removed
 
 
 def test_get_wire_transfers_is_on_neither_client(client: Client):
@@ -303,7 +297,7 @@ def test_the_mixins_derive_from_the_core_bases():
 
 
 @pytest.mark.parametrize("mixin", MIXINS, ids=lambda m: m.__name__)
-def test_each_mixin_defines_exactly_the_four_reads(mixin: type):
+def test_each_mixin_defines_exactly_the_bank_reads(mixin: type):
     assert _members(mixin) == set(READ_NAMES)
 
 
@@ -312,18 +306,12 @@ def test_the_sub_package_has_no_docstring_section_and_no_construction_hook():
     assert not hasattr(_bank_reads, "construct")
 
 
-# BankAccount's first five fields first, the bank reads' added ones after them
-
-
-def test_bank_account_keeps_its_first_five_fields_and_adds_the_thirteen_after_them():
+def test_bank_account_keeps_its_first_fields_first_and_adds_the_bank_reads_fields_after_them():
     names = field_names(BankAccount)
 
     assert names[: len(FIRST_FIELDS)] == FIRST_FIELDS
     added = [name for name in names[len(FIRST_FIELDS) :] if name in ADDED_FIELDS]
     assert added == ADDED_FIELDS
-
-
-# No 3.4.16 inventory name at module level
 
 
 @pytest.mark.parametrize("module", MODULES, ids=lambda m: m.__name__)
