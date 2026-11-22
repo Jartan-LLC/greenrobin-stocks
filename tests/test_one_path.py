@@ -3,8 +3,9 @@
 No public submodule is left, no module holds a shared HTTP client or a login flag, importing
 the package builds no client, no package file defines a public top-level function with a
 3.4.16 name, and a 3.4.16 helper that was never exported raises Python's ordinary errors.
-Each check returns its findings as sorted ``(where, name)`` pairs: over the package it must find
-nothing, and over a sample written to ``tmp_path`` exactly what was planted. The removed
+The submodule, state and name checks return their findings as sorted ``(where, name)`` pairs,
+and the import check the number of clients built: over the package each must find nothing, and
+over a sample written to ``tmp_path`` exactly what was planted. The removed
 package-level names are read from ``REMOVED_NAMES``; the helpers 3.4.16 never exported are
 ``HELPER_NAMES``, held here only. ``tests/client/test_removed_names.py`` checks the error each
 removed package-level name raises.
