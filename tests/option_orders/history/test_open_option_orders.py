@@ -8,17 +8,26 @@ from typing import Any
 
 import pytest
 
-from greenrobin_stocks import Client, RequestRefusedError, UnexpectedResponseError
+from greenrobin_stocks import (
+    Client,
+    RequestRefusedError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+)
 from greenrobin_stocks._core import set_clock
 from tests.conftest import HttpMock
 from tests.harness import FakeClock, HarnessRun
 from tests.option_orders.history.fixtures import (
     ACCOUNT_1,
     ACCOUNT_2,
+    MALFORMED,
     OPTION_ORDERS_URL,
+    UNREADABLE,
+    UNREADABLE_PATHS,
     all_orders,
     cancel_request,
     cancel_url_empty_order,
+    malformed,
     open_order,
     page,
     requests,
@@ -74,6 +83,30 @@ def test_an_empty_cancel_url_is_not_open(client: Client, http: HttpMock):
     orders = client.get_all_open_option_orders()
 
     assert [order.id for order in orders] == [all_orders()[2]["id"]]
+
+
+@pytest.mark.parametrize("kind", MALFORMED)
+def test_a_malformed_closed_order_leaves_the_read_alone(client: Client, http: HttpMock, kind: str):
+    closed, opened = malformed(all_orders()[1], kind), open_order(2)
+    http.get(OPTION_ORDERS_URL, query=BOUNDED, json=page(closed, opened))
+
+    orders = client.get_all_open_option_orders()
+
+    assert [order.raw for order in orders] == [opened]
+
+
+@pytest.mark.parametrize("kind", UNREADABLE)
+def test_an_unreadable_open_order_raises_naming_its_field(
+    client: Client, http: HttpMock, kind: str
+):
+    http.get(
+        OPTION_ORDERS_URL, query=BOUNDED, json=page(open_order(0), malformed(open_order(2), kind))
+    )
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.get_all_open_option_orders()
+
+    assert str(raised.value).startswith(UNREADABLE_PATHS[kind])
 
 
 def test_a_failed_page_of_the_bounded_read_raises_with_no_list(client: Client, http: HttpMock):

@@ -11,7 +11,7 @@ from greenrobin_stocks._accounts import check_account_number, check_order_id
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._option_orders._history.models import OptionOrder
-from greenrobin_stocks._request import UnexpectedResponseError, paginate, request
+from greenrobin_stocks._request import JSONValue, UnexpectedResponseError, paginate, request
 from greenrobin_stocks._request.entries import Answer
 
 OPTION_ORDERS_URL: Final = "https://api.robinhood.com/options/orders/"
@@ -140,9 +140,37 @@ def list_option_orders(
         RequestFailedError: A page's request failed; no partial list is returned.
         UnreadableFieldError: An order holds a field the model can't read.
     """
-    params = filter_params(account_number, start_date)
-    items = yield from paginate(state, OPTION_ORDERS_URL, params=params or None)
+    items = yield from list_option_order_items(
+        state, account_number=account_number, start_date=start_date
+    )
     return [build_option_order(item) for item in items]
+
+
+def list_option_order_items(
+    state: ClientState, *, account_number: str | None = None, start_date: str | None = None
+) -> Routine[list[JSONValue]]:
+    """Read every page of the option orders list, each order as Robinhood sent it.
+
+    The open-order reads build only the items they keep, so a record they skip is never read
+    into a model.
+
+    Args:
+        state: The client's state.
+        account_number: Only this account's orders; every account's when ``None``.
+        start_date: Only orders updated at or after it, sent as given once it is a
+            non-empty ``str``.
+
+    Returns:
+        Every list item, as parsed from JSON, in Robinhood's order; ``[]`` for none.
+
+    Raises:
+        TypeError: A filter is neither ``None`` nor a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is
+            empty; nothing is sent.
+        RequestFailedError: A page's request failed; no partial list is returned.
+    """
+    params = filter_params(account_number, start_date)
+    return (yield from paginate(state, OPTION_ORDERS_URL, params=params or None))
 
 
 def read_option_order(state: ClientState, order_id: str) -> Routine[OptionOrder]:

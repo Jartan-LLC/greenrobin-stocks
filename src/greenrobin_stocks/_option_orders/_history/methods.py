@@ -105,7 +105,8 @@ class SyncMethods(SyncCore):
                 kind, such as ``RequestRefusedError`` for an error status,
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or
                 ``UnexpectedResponseError`` for a page that can't be read, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: An open order holds a value a field can't read. Only the
+                open orders are read into models, so a closed order's record stops nothing.
         """
         return self._run(list_open_option_orders(self._state, account_number=account_number))
 
@@ -179,8 +180,9 @@ class SyncMethods(SyncCore):
                 as ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a page that
                 can't be read, says how.
-            UnreadableFieldError: The history holds a value a field can't read; no cancel
-                is sent.
+            UnreadableFieldError: An open order holds a value a field can't read; no cancel
+                is sent. Only the open orders are read into models, so a closed order's
+                record stops nothing.
         """
         return self._run(cancel_open_option_orders(self._state, account_number=account_number))
 
@@ -275,7 +277,8 @@ class AsyncMethods(AsyncCore):
                 kind, such as ``RequestRefusedError`` for an error status,
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or
                 ``UnexpectedResponseError`` for a page that can't be read, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: An open order holds a value a field can't read. Only the
+                open orders are read into models, so a closed order's record stops nothing.
         """
         return await self._run(list_open_option_orders(self._state, account_number=account_number))
 
@@ -351,8 +354,9 @@ class AsyncMethods(AsyncCore):
                 as ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a page that
                 can't be read, says how.
-            UnreadableFieldError: The history holds a value a field can't read; no cancel
-                is sent.
+            UnreadableFieldError: An open order holds a value a field can't read; no cancel
+                is sent. Only the open orders are read into models, so a closed order's
+                record stops nothing.
         """
         return await self._run(
             cancel_open_option_orders(self._state, account_number=account_number)

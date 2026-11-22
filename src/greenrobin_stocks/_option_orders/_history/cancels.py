@@ -5,7 +5,7 @@ Robinhood's ``cancel_url`` is only read, never requested: every cancel is a POST
 cancel-all's rules.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from greenrobin_stocks._accounts import check_order_id
 from greenrobin_stocks._core import ClientState, Routine
@@ -13,11 +13,17 @@ from greenrobin_stocks._market_data import IncompleteResponseError
 from greenrobin_stocks._option_orders._history.models import OptionOrder
 from greenrobin_stocks._option_orders._history.vocabulary import (
     OPTION_ORDERS_URL,
-    list_option_orders,
+    build_option_order,
+    list_option_order_items,
     order_of_reply,
 )
 from greenrobin_stocks._option_orders._history.window import open_window_start
-from greenrobin_stocks._request import CancelAllError, RequestFailedError, UnexpectedResponseError
+from greenrobin_stocks._request import (
+    CancelAllError,
+    JSONValue,
+    RequestFailedError,
+    UnexpectedResponseError,
+)
 from greenrobin_stocks._request.entries import exchange
 
 _CANCELLED_OUTCOME = "the cancel may have been accepted"
@@ -33,20 +39,37 @@ def list_open_option_orders(
         account_number: Only this account's orders; every account's when ``None``.
 
     Returns:
-        The orders whose ``cancel_url`` is present, in the order received.
+        The open orders, as :func:`build_open_orders` builds them.
     """
     start = open_window_start(state.clock.now())
-    orders = yield from list_option_orders(state, account_number=account_number, start_date=start)
-    return [order for order in orders if is_open(order)]
+    items = yield from list_option_order_items(
+        state, account_number=account_number, start_date=start
+    )
+    return build_open_orders(items)
 
 
-def is_open(order: OptionOrder) -> bool:
-    """Tell whether an order is open: Robinhood still gives it a ``cancel_url``.
+def build_open_orders(items: Iterable[JSONValue]) -> list[OptionOrder]:
+    """Build the open orders among the list's items, in the order received.
 
-    The open-orders read and cancel-all both filter with it, so they agree on which orders
-    are open.
+    An order is open while Robinhood gives it a ``cancel_url``: an item is skipped when its
+    ``cancel_url`` is absent, ``null`` or ``""``, which the model reads as none. Only the
+    other items are built, so a closed order the model can't read stops nothing, while the
+    open-order read and cancel-all still agree on which orders are open. An item that isn't
+    an object, or whose ``cancel_url`` isn't a string, can't be shown closed, so it is built
+    and refused.
+
+    Raises:
+        UnreadableFieldError: An item kept isn't an object or holds a field the model can't
+            read.
     """
-    return order.cancel_url is not None
+    return [build_option_order(item) for item in items if not _shown_closed(item)]
+
+
+def _shown_closed(item: JSONValue) -> bool:
+    if not isinstance(item, Mapping):
+        return False
+    cancel_url = item.get("cancel_url")
+    return cancel_url is None or cancel_url == ""
 
 
 def cancel_one_option_order(state: ClientState, order_id: str) -> Routine[OptionOrder | None]:
@@ -93,16 +116,17 @@ def cancel_open_option_orders(
 ) -> Routine[list[OptionOrder]]:
     """Cancel every open order by its id, in order, each once, whatever the others' outcome.
 
-    The open orders are read from the whole history, not the open-order window. Every open
-    order must have an id before the first POST is sent; the model has already checked that
-    each id present is a UUID. An order the history lists more than once is cancelled and
-    returned once. Each cancel is sent with :func:`send_cancel`, so a failed
-    request and a success reply that holds no order with an id both count as a failed
-    cancel. Any other exception stops the run at once and propagates with a note saying the
-    cancel it stopped may have been accepted and counting the orders cancelled, failed and not
-    attempted. Only an ``Exception`` is noted: a ``KeyboardInterrupt`` or a task
-    cancellation mostly arrives while a request is out, where the driver sees it and closes
-    the routine, so it carries no note.
+    The open orders are read from the whole history, not the open-order window, and every
+    page is read before the first POST. Only the open orders are built, by
+    :func:`build_open_orders`. Every open order must have an id before the first POST is
+    sent; the model has already checked that each id present is a UUID. An order the
+    history lists more than once is cancelled and returned once. Each cancel is sent with
+    :func:`send_cancel`, so a failed request and a success reply that holds no order with an
+    id both count as a failed cancel. Any other exception stops the run at once and
+    propagates with a note saying the cancel it stopped may have been accepted and counting
+    the orders cancelled, failed and not attempted. Only an ``Exception`` is noted: a
+    ``KeyboardInterrupt`` or a task cancellation mostly arrives while a request is out, where
+    the driver sees it and closes the routine, so it carries no note.
 
     Args:
         state: The client's state.
@@ -112,6 +136,8 @@ def cancel_open_option_orders(
         The open orders, as read before cancelling, when every cancel succeeded.
 
     Raises:
+        UnreadableFieldError: An open order holds a field the model can't read; nothing is
+            cancelled.
         IncompleteResponseError: An open order has no id; nothing is cancelled.
         UnexpectedResponseError: Given an ``account_number``, an open order's
             ``account_number`` isn't that one; ``body`` holds the order, and nothing is
@@ -120,13 +146,11 @@ def cancel_open_option_orders(
             ``UnexpectedResponseError`` for a reply that holds no order with an id included;
             it is raised after the last cancel, chained to the first failure.
     """
-    orders = yield from list_option_orders(state, account_number=account_number)
+    items = yield from list_option_order_items(state, account_number=account_number)
     # Paging over a history that changes during the read may list an order twice; a second
     # cancel would be refused and report a cancelled order as failed.
     open_by_id: dict[str, OptionOrder] = {}
-    for order in orders:
-        if not is_open(order):
-            continue
+    for order in build_open_orders(items):
         if order.id is None:
             raise IncompleteResponseError("id", subject=OPTION_ORDERS_URL)
         open_by_id.setdefault(order.id, order)

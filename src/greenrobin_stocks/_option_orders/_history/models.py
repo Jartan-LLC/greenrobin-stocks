@@ -76,7 +76,8 @@ class OptionOrder(Model):
 
     Attributes:
         id: The order's id.
-        ref_id: The reference id the order was placed with.
+        ref_id: The reference id the order was placed with, as text: the client that placed
+            it chose it, so it isn't held to the UUID form ``id`` is.
         chain_id: The id of the option chain it trades.
         account_number: The account it was placed in.
         chain_symbol: The chain's underlying symbol.
@@ -106,7 +107,7 @@ class OptionOrder(Model):
     """
 
     id: str | None = id_field()
-    ref_id: str | None = id_field()
+    ref_id: str | None = text_field()
     chain_id: str | None = id_field()
     account_number: str | None = text_field()
     chain_symbol: str | None = text_field()

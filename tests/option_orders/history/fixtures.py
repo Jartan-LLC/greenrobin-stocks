@@ -118,6 +118,33 @@ def unreadable_strike_order() -> dict[str, Any]:
     return order
 
 
+# The ways a variant's record is malformed: a ``ref_id`` that isn't a UUID, or a value its
+# decimal, timestamp or first leg's strike field can't read. Only the last three are
+# unreadable: ``ref_id`` is read as text.
+MALFORMED = ("ref_id", "decimal", "timestamp", "leg")
+UNREADABLE = ("decimal", "timestamp", "leg")
+# Each unreadable kind's field, as the error message names it.
+UNREADABLE_PATHS = {
+    "decimal": "OptionOrder.quantity:",
+    "timestamp": "OptionOrder.updated_at:",
+    "leg": "OptionOrder.legs[0].strike_price:",
+}
+NON_UUID_REF_ID = "synthetic-ref-1"
+
+
+def malformed(order: dict[str, Any], kind: str) -> dict[str, Any]:
+    """``order`` malformed the ``MALFORMED`` way ``kind`` names."""
+    if kind == "ref_id":
+        order["ref_id"] = NON_UUID_REF_ID
+    elif kind == "decimal":
+        order["quantity"] = "not-a-number"
+    elif kind == "timestamp":
+        order["updated_at"] = "not-a-timestamp"
+    else:
+        order["legs"][0]["strike_price"] = "not-a-number"
+    return order
+
+
 def written_ratio_order() -> dict[str, Any]:
     """The first order with its leg's ``ratio_quantity`` written as a decimal string."""
     order = first_order()

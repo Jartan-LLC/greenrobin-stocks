@@ -23,10 +23,13 @@ from tests.conftest import HttpMock
 from tests.option_orders.history.fixtures import (
     ACCOUNT_1,
     EMPTY_PAGE,
+    NON_UUID_REF_ID,
     OPTION_ORDERS_URL,
+    UNREADABLE_PATHS,
     all_orders,
     first_order,
     list_page,
+    malformed,
     page,
     page_requests,
     register_two_pages,
@@ -38,8 +41,9 @@ from tests.option_orders.history.fixtures import (
 
 pytestmark = pytest.mark.unit
 
-ID_FIELDS = ("id", "ref_id", "chain_id")
+ID_FIELDS = ("id", "chain_id")
 TEXT_FIELDS = (
+    "ref_id",
     "account_number",
     "chain_symbol",
     "state",
@@ -204,6 +208,29 @@ def test_an_unreadable_strike_raises_naming_the_model_and_the_fields_path(
 
     assert str(raised.value).startswith("OptionOrder.legs[0].strike_price:")
     assert "not-a-number" not in str(raised.value)
+
+
+@pytest.mark.parametrize("kind", ["decimal", "timestamp"])
+def test_an_unreadable_closed_order_still_stops_the_whole_history_read(
+    client: Client, http: HttpMock, kind: str
+):
+    # The history returns every order or none: a partial list would hide an order.
+    http.get(
+        OPTION_ORDERS_URL, query={}, json=page(first_order(), malformed(all_orders()[1], kind))
+    )
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.get_all_option_orders()
+
+    assert str(raised.value).startswith(UNREADABLE_PATHS[kind])
+
+
+def test_a_ref_id_that_isnt_a_uuid_reads_as_the_text_sent(client: Client, http: HttpMock):
+    http.get(OPTION_ORDERS_URL, query={}, json=page(malformed(first_order(), "ref_id")))
+
+    (order,) = client.get_all_option_orders()
+
+    assert order.ref_id == NON_UUID_REF_ID
 
 
 @pytest.mark.parametrize(

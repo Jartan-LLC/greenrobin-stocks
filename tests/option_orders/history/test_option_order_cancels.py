@@ -19,6 +19,7 @@ from greenrobin_stocks import (
     RequestRefusedError,
     RequestTimeoutError,
     UnexpectedResponseError,
+    UnreadableFieldError,
 )
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._option_orders._history import cancels
@@ -26,17 +27,22 @@ from greenrobin_stocks._request import install_session_hook
 from tests.conftest import HttpMock
 from tests.harness import SYNTHETIC_AUTHORIZATION
 from tests.option_orders.history.fixtures import (
+    MALFORMED,
     NON_STRING_IDS,
     OPTION_ORDERS_URL,
     ORDER_CANCEL_URL,
     ORDER_ID,
+    PAGE_2_URL,
     REFUSAL,
     REFUSED_IDS,
+    UNREADABLE,
+    UNREADABLE_PATHS,
     all_orders,
     bodies,
     cancel_request,
     cancel_url_empty_order,
     cancelled_answer,
+    malformed,
     open_order,
     open_order_without_id,
     page,
@@ -528,3 +534,60 @@ def test_cancel_all_raises_before_any_post_when_an_open_order_has_no_id(
 
     assert raised.value.field == "id"
     assert requests(http) == [WHOLE_READ]
+
+
+# Only the open orders are built: a closed record the model can't read stops nothing
+
+
+@pytest.mark.parametrize("kind", MALFORMED)
+def test_a_malformed_closed_order_leaves_cancel_all_alone(
+    client: Client, http: HttpMock, kind: str
+):
+    closed, opened = malformed(all_orders()[1], kind), open_order(2)
+    register_open_orders(http, closed, opened)
+    http.post(f"{OPTION_ORDERS_URL}{opened['id']}/cancel/", json={})
+
+    orders = client.cancel_all_option_orders()
+
+    assert [order.raw for order in orders] == [opened]
+    assert requests(http) == [WHOLE_READ, cancel_request(opened["id"])]
+
+
+def unreadable_open_item(kind: str) -> Any:
+    """An open order the model can't read the way ``kind`` names, or an item that isn't one.
+
+    ``"not-an-object"`` is a list item that isn't a JSON object, and ``"cancel-url"`` an order
+    whose ``cancel_url`` is a list: neither can be shown closed.
+    """
+    if kind == "not-an-object":
+        return "synthetic"
+    if kind == "cancel-url":
+        order = open_order(4)
+        order["cancel_url"] = ["synthetic"]
+        return order
+    return malformed(open_order(4), kind)
+
+
+UNREADABLE_OPEN = [
+    *(pytest.param(kind, UNREADABLE_PATHS[kind], id=kind) for kind in UNREADABLE),
+    pytest.param("not-an-object", "OptionOrder: expected a JSON object", id="not-an-object"),
+    pytest.param("cancel-url", "OptionOrder.cancel_url:", id="cancel-url"),
+]
+
+
+@pytest.mark.parametrize(("kind", "path"), UNREADABLE_OPEN)
+def test_an_unreadable_open_order_on_a_later_page_raises_with_nothing_cancelled(
+    client: Client, http: HttpMock, kind: str, path: str
+):
+    first = open_order(0)
+    http.get(OPTION_ORDERS_URL, query={}, json=page(first, link=PAGE_2_URL))
+    http.get(
+        OPTION_ORDERS_URL, query={"cursor": "synthetic-2"}, json=page(unreadable_open_item(kind))
+    )
+    http.post(f"{OPTION_ORDERS_URL}{first['id']}/cancel/", json={})
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.cancel_all_option_orders()
+
+    assert str(raised.value).startswith(path)
+    assert requests(http) == [WHOLE_READ, ("GET", OPTION_ORDERS_URL, {"cursor": "synthetic-2"})]
