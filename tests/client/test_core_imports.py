@@ -1,4 +1,4 @@
-"""The import boundary: ``_core``, ``_request`` and ``_clients.py`` never reach interim code.
+"""The import boundary: ``_core``, ``_request`` and ``_clients.py`` never reach a public module.
 
 Read from the source, so an import inside a function or under ``TYPE_CHECKING`` counts too.
 """
