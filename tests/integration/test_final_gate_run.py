@@ -31,6 +31,7 @@ from tests.integration.final_gate.output import (
 from tests.integration.final_gate.picks import DEFAULT_STOCK, STOCK_WHY
 from tests.integration.final_gate.run import (
     CANCEL_WAIT_SECONDS,
+    EVERY_STEP_SKIPPED,
     FILL_WAIT_SECONDS,
     POLL_SECONDS,
     STOP_EXIT,
@@ -448,9 +449,11 @@ def test_a_buy_settled_cash_doesnt_cover_is_skipped_and_its_round_trip_sell_with
     assert not any(
         body.get("symbol") in {FINAL_GATE_STOCK, FINAL_GATE_FRACTIONAL} for body in orders(http)
     )
-    # The sells need no cash, and the run goes on.
+    # The sells need no cash, and the run goes on; every option buy skipped fails it.
     assert ran.outcome("limit sell") == RESTED
-    assert ran.code == 0
+    # Every order step of the option-orders section skipped, so the run fails, naming each reason.
+    assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}option-orders: ")
+    assert ran.code == STOP_EXIT
 
 
 STOCK_ON_SYMBOL = ("limit buy", "stop-limit buy", "extended-hours limit buy", "penny round trip")
@@ -576,7 +579,9 @@ def test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell(
     # Resting stock orders need no session: outside regular hours one waits for the next open.
     assert ran.outcome("limit buy") == RESTED
     assert not any(body.get("symbol") == FINAL_GATE_FRACTIONAL for body in orders(http))
-    assert ran.code == 0
+    # Every order step of the option-orders section skipped, so the run fails, naming each reason.
+    assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}option-orders: ")
+    assert ran.code == STOP_EXIT
 
 
 def test_the_extended_session_alone_lets_the_extended_hours_limit_rest(
@@ -729,7 +734,8 @@ def test_a_rested_order_is_cancelled_and_reread_until_cancelled_on_the_fake_cloc
     assert ran.outcome("limit buy") == RESTED
     assert cancelled_ids(http).count(order_id) == 1
     rereads = [call for call in http.calls if call.request.url.path == f"/orders/{order_id}/"]
-    assert len(rereads) == 3
+    # One read before the cancel, then until cancelled
+    assert len(rereads) == 4
     assert ran.setup.clock.waits == [POLL_SECONDS, POLL_SECONDS]
     assert ran.index(f"limit buy: {RESTED}") < ran.index(f"limit sell: {RESTED}")
 
@@ -1038,7 +1044,8 @@ def test_a_session_that_cant_be_renewed_mid_run_stops_with_the_setup_message(
     )
 
     assert ran.outcome("limit buy") == RESTED
-    assert ran.outside[-1] == SETUP_MESSAGE
+    # Approved before the session failed, it may have gone out.
+    assert ran.outside[-2:] == [SETUP_MESSAGE, "still open: limit sell"]
     assert ran.outcome("limit sell") is None
     assert non_gets(http)[-1].url.path == "/orders/"
     assert ran.code == STOP_EXIT

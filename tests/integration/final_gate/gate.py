@@ -53,12 +53,14 @@ class Armed:
     """An approval window: its screen, whether the resend passes, and the request approved.
 
     ``approved`` stays ``None`` until the owner types the approval word, so a step
-    interrupted while it is ``None`` sent no order request.
+    interrupted while it is ``None`` sent no order request. ``on_approve`` runs once the
+    word is typed, before the request is let out.
     """
 
     screen: Screen
     resend: bool
     approved: _Sent | None = None
+    on_approve: Callable[[], None] | None = None
 
 
 @dataclass(frozen=True)
@@ -144,6 +146,8 @@ class Gate:
         if not self.ask(request_screen(request, window.screen)):
             raise Declined
         window.approved = _sent(request)
+        if window.on_approve is not None:
+            window.on_approve()
 
     def ask(self, lines: Sequence[str]) -> bool:
         """Show ``lines`` and read one answer.
@@ -159,7 +163,13 @@ class Gate:
         return self._stdin.readline().strip() == APPROVAL_WORD
 
     @contextmanager
-    def armed(self, screen: Screen, *, resend: bool = True) -> Generator[Armed, None, None]:
+    def armed(
+        self,
+        screen: Screen,
+        *,
+        resend: bool = True,
+        on_approve: Callable[[], None] | None = None,
+    ) -> Generator[Armed, None, None]:
         """Let out one order request on the owner's approval, and its identical resend.
 
         Args:
@@ -167,11 +177,13 @@ class Gate:
             resend: Whether the identical resend of the approved request, the request
                 path's after a 401, passes too; ``False`` refuses every request after the
                 approved one.
+            on_approve: Runs when the owner types the approval word, before the request is
+                let out, so the caller can count the order as possibly placed from then on.
 
         Yields:
             The window, which shows whether its request was approved; it closes on exit.
         """
-        window = Armed(screen, resend)
+        window = Armed(screen, resend, on_approve=on_approve)
         with self._open(window):
             yield window
 

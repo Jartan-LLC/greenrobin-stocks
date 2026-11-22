@@ -42,7 +42,7 @@ from tests.integration.final_gate.output import (
     SCREEN_OPEN,
     Screen,
 )
-from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
+from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import Session
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import STEPS, GateSection, Section
@@ -77,6 +77,7 @@ NAMED = FINAL_GATE_ACCOUNTS[2]
 """A listed account other than the default, for a run that names it."""
 STEP_NAME = "$1 deposit"
 XSP_NAME = "XSP buy limit"
+WITHDRAWAL_NAME = "$1 withdrawal"
 PRODUCT_NAME = "product order"
 APPROVE = f"{APPROVAL_WORD}\n"
 NO_QUOTE = (None, None)
@@ -119,9 +120,10 @@ def start(  # noqa: PLR0913 -- the run's knobs a test varies
     *,
     terminal: bool = True,
     account_number: str | None = None,
+    sections: frozenset[GateSection] = frozenset({GateSection.TRANSFERS}),
     **overrides: Any,
 ) -> Ran:
-    """Run a scenario whose order steps all skip unscreened, the deposit's link and reply given."""
+    """Run the transfers, the deposit's link and reply given, other sections' steps unscreened."""
     overrides.setdefault("bank_links", [FINAL_GATE_BANK_LINK])
     # No withdrawable cash, so the withdrawal after the deposit skips unscreened.
     overrides.setdefault(
@@ -142,7 +144,6 @@ def start(  # noqa: PLR0913 -- the run's knobs a test varies
     )
     setup = setup_factory(typed, terminal=terminal, confirm=APPROVAL_WORD)
     calls = count_deposits(setup.client, monkeypatch)
-    sections = {*scenario.arguments.selection.sections, GateSection.TRANSFERS}
     arguments: RunArguments = dataclasses.replace(
         scenario.arguments,
         account_number=account_number,
@@ -313,7 +314,7 @@ def test_the_deposit_amount_is_one_dollar() -> None:
 
 
 @pytest.mark.parametrize("typed", ["no\n", "\n", f" {APPROVAL_WORD}x\n", ""])
-def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_xsp_buy(
+def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_withdrawal(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
@@ -324,8 +325,8 @@ def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_xsp_buy(
 
     assert ran.outcome(STEP_NAME) == "declined"
     assert deposits(http) == []
-    assert ran.outcome(XSP_NAME) is not None
-    assert ran.index_of(STEP_NAME) < ran.index_of(XSP_NAME)
+    assert ran.outcome(WITHDRAWAL_NAME) is not None
+    assert ran.index_of(STEP_NAME) < ran.index_of(WITHDRAWAL_NAME)
     assert ran.code == 0
 
 
@@ -378,8 +379,8 @@ def test_a_failed_deposit_is_sent_once_never_again_and_the_run_goes_on(  # noqa:
         assert following == reason
     assert len(deposits(http)) == 1
     assert ran.deposit_calls == 1
-    assert ran.outcome(XSP_NAME) is not None
-    assert ran.index_of(STEP_NAME) < ran.index_of(XSP_NAME)
+    assert ran.outcome(WITHDRAWAL_NAME) is not None
+    assert ran.index_of(STEP_NAME) < ran.index_of(WITHDRAWAL_NAME)
     assert ran.code == 0
 
 
@@ -440,7 +441,9 @@ def test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent( 
     assert ran.setup.stdin.read() == APPROVE
     assert deposits(http) == []
     assert ran.deposit_calls == 0
-    assert ran.code == 0
+    # Every order step of the transfers section skipped, so the run fails, naming each reason.
+    assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}transfers: ")
+    assert ran.code == STOP_EXIT
 
 
 def test_a_gate_account_that_the_bank_link_is_linked_to_skips_the_deposit_with_nothing_sent(
@@ -455,7 +458,9 @@ def test_a_gate_account_that_the_bank_link_is_linked_to_skips_the_deposit_with_n
     assert screen_blocks(ran.lines) == []
     assert deposits(http) == []
     assert ran.deposit_calls == 0
-    assert ran.code == 0
+    # Every order step of the transfers section skipped, so the run fails, naming each reason.
+    assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}transfers: ")
+    assert ran.code == STOP_EXIT
 
 
 def test_linked_account_number_reads_the_number_in_an_account_url() -> None:
@@ -518,7 +523,8 @@ def test_the_deposit_line_follows_the_product_line_and_comes_before_the_xsp_buys
     final_gate_scenario: FinalGateScenarioFactory,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    ran = start(final_gate_setup, final_gate_scenario, monkeypatch)
+    sections = frozenset({GateSection.PRODUCTS, GateSection.TRANSFERS, GateSection.OPTION_ORDERS})
+    ran = start(final_gate_setup, final_gate_scenario, monkeypatch, sections=sections)
 
     assert ran.index_of(PRODUCT_NAME) < ran.index_of(STEP_NAME) < ran.index_of(XSP_NAME)
 

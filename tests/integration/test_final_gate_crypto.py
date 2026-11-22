@@ -28,7 +28,7 @@ from tests.integration.final_gate.output import (
     REASON_PREFIX,
 )
 from tests.integration.final_gate.picks import DEFAULT_CRYPTO_PAIR, PAIR_WHY
-from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
+from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import Session
 from tests.integration.final_gate.selection import EVERY_SECTION, selecting
 from tests.integration.final_gate.steps import STEPS, GateSection, Section
@@ -393,7 +393,9 @@ def test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_o
     assert ran.screens == []
     assert ran.setup.stdin.read() == APPROVE
     assert non_gets(http) == []
-    assert ran.code == 0
+    # Every order step of the crypto section skipped, so the run fails, naming each reason.
+    assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}crypto: ")
+    assert ran.code == STOP_EXIT
 
 
 def test_a_failed_crypto_account_read_skips_every_crypto_row_with_its_error_kind(
@@ -414,7 +416,9 @@ def test_a_failed_crypto_account_read_skips_every_crypto_row_with_its_error_kind
     assert ran.screens == []
     assert ran.setup.stdin.read() == APPROVE
     assert non_gets(http) == []
-    assert ran.code == 0
+    # Every order step of the crypto section skipped, so the run fails, naming each reason.
+    assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}crypto: ")
+    assert ran.code == STOP_EXIT
 
 
 def test_settled_cash_exactly_covering_90s_buy_lets_it_through(

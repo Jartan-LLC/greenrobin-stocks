@@ -377,6 +377,7 @@ class FinalGateScenarioFactory(Protocol):
         answers: Mapping[str, FinalGateAnswer] | None = None,
         rereads: Mapping[str, Sequence[Mapping[str, object]]] | None = None,
         cancels: Mapping[str, FinalGateAnswer] | None = None,
+        before_cancel: Mapping[str, Mapping[str, object]] | None = None,
         bank_links: Sequence[Mapping[str, object]] | FinalGateRefusal = (),
         deposit_reply: FinalGateDepositReply | None = None,
         withdrawal_reply: FinalGateDepositReply | None = None,
@@ -867,13 +868,14 @@ def _final_gate_crypto(
     return [*planted, *(value for value in (bid, ask) if value)]
 
 
-def _final_gate_orders(
+def _final_gate_orders(  # noqa: PLR0913 -- the order answers a scenario varies
     http: HttpMock,
     answers_by_key: dict[str, object],
     *,
     answers: Mapping[str, FinalGateAnswer],
     rereads: Mapping[str, Sequence[Mapping[str, object]]],
     cancels: Mapping[str, FinalGateAnswer],
+    before_cancel: Mapping[str, Mapping[str, object]],
 ) -> dict[str, str]:
     order_ids: dict[str, str] = {}
     answers_by_key.clear()
@@ -908,7 +910,10 @@ def _final_gate_orders(
         else:
             filled = _FINAL_GATE_FILLED[key.rsplit(" ", 1)[0]]
             default_reread = {"state": "filled", filled_field: filled}
-        for reread in rereads.get(key, [default_reread]):
+        # A resting order is read once before its cancel, open unless ``before_cancel`` says.
+        opened = {"state": "queued", filled_field: "0", **before_cancel.get(key, {})}
+        first = [opened] if resting else []
+        for reread in (*first, *rereads.get(key, [default_reread])):
             http.get(f"{orders_url}{order_id}/", json={"id": order_id, **reread})
         if resting:
             cancel = cancels.get(key, {})
@@ -925,7 +930,9 @@ def final_gate_scenario(
     The listing holds three accounts whose default isn't first, each with its own type,
     cash, day trades, position and lot; every symbol has its instrument and quote, both
     option contracts their instrument and market data, the market its hours by the fake
-    clock's start, and every order its answer, its re-reads and its cancel. Each order POST
+    clock's start, and every order its answer, its re-reads and its cancel. A resting
+    order's first re-read, the one before its cancel, answers it open, with
+    ``before_cancel``'s fields for its key; ``rereads`` answer the later ones. Each order POST
     is answered by the step its body names, so a test overrides one step's answer whatever
     the steps before it did; the request is still recorded in ``http.calls``. The linked-bank
     listing is ``bank_links``, empty by default, so a run skips the deposit unless a test
@@ -992,6 +999,7 @@ def final_gate_scenario(
         answers: Mapping[str, FinalGateAnswer] | None = None,
         rereads: Mapping[str, Sequence[Mapping[str, object]]] | None = None,
         cancels: Mapping[str, FinalGateAnswer] | None = None,
+        before_cancel: Mapping[str, Mapping[str, object]] | None = None,
         bank_links: Sequence[Mapping[str, object]] | FinalGateRefusal = (),
         deposit_reply: FinalGateDepositReply | None = None,
         withdrawal_reply: FinalGateDepositReply | None = None,
@@ -1034,6 +1042,7 @@ def final_gate_scenario(
             answers=answers or {},
             rereads=rereads or {},
             cancels=cancels or {},
+            before_cancel=before_cancel or {},
         )
         gate_number = next((account.number for account in listed if account.is_default is True), "")
         answers_by_direction, transfer_planted = _final_gate_transfers(

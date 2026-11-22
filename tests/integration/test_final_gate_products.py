@@ -34,9 +34,10 @@ from tests.integration.final_gate.products import (
     ProductStep,
     collect_product_steps,
 )
-from tests.integration.final_gate.run import STOP_EXIT, RunArguments, run
+from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import OrderState, order_state
-from tests.integration.final_gate.steps import STEPS, Section
+from tests.integration.final_gate.selection import selecting
+from tests.integration.final_gate.steps import STEPS, GateSection, Section
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_FRACTIONAL,
@@ -178,6 +179,7 @@ def start(
     arguments = replace(
         quiet_scenario(scenario_factory),
         product_contracts={PRODUCT: CONTRACT} if contracts is None else contracts,
+        selection=selecting({GateSection.PRODUCTS}, "--only"),
     )
     setup = setup_factory(typed, confirm=APPROVAL_WORD)
     code = run(
@@ -328,7 +330,9 @@ def test_a_product_the_account_doesnt_have_is_skipped_as_not_enabled(
     assert ran.outcome(LINE_NAME) == "skipped, product not enabled"
     assert ran.outcome(STEP_NAME) is None
     assert not non_gets(http)
-    assert ran.code == 0
+    # Every order step of the products section skipped, so the run fails, naming each reason.
+    assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}products: ")
+    assert ran.code == STOP_EXIT
 
 
 def test_a_product_with_no_contract_named_is_skipped(
@@ -380,9 +384,7 @@ def test_a_product_order_rests_at_half_the_bid_through_the_screen_and_is_cancell
         f"{ORDERS_URL}{ORDER_ID}/cancel/",
     ]
     assert ran.outcome(LINE_NAME) == "rested, cancel confirmed"
-    assert ran.outside.index(f"{LINE_NAME}: rested, cancel confirmed") < ran.outside.index(
-        next(line for line in ran.outside if line.startswith("XSP buy limit: "))
-    )
+    assert ran.outside[-1] == f"{LINE_NAME}: rested, cancel confirmed"
     assert ran.code == 0
 
 
@@ -417,7 +419,9 @@ def test_a_product_order_its_safeguards_refuse_is_skipped_with_nothing_sent(  # 
     assert ran.outcome(LINE_NAME) == outcome
     assert SCREEN_OPEN not in ran.lines
     assert not non_gets(http)
-    assert ran.code == 0
+    # Every order step of the products section skipped, so the run fails, naming each reason.
+    assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}products: ")
+    assert ran.code == STOP_EXIT
 
 
 def test_settled_cash_that_just_covers_the_product_order_lets_it_go_on(
@@ -448,7 +452,7 @@ def test_a_declined_product_order_sends_nothing_and_the_run_goes_on(
 
     assert ran.outcome(LINE_NAME) == "declined"
     assert not non_gets(http)
-    assert ran.outcome("XSP buy limit") is not None
+    assert not any(line.startswith("stopped at ") for line in ran.outside)
     assert ran.code == 0
 
 

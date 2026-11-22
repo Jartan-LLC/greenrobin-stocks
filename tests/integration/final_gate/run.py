@@ -14,8 +14,11 @@ A read-only option check places nothing: one that fails prints its failure and t
 Every read and order that takes an account number gets the gate account's, apart from the
 account-filter check's one read naming a second account of the login, a GET. Each order this
 run places is cancelled, or sold back, before the next step, and a cancel names only an id
-this run recorded. The run prints step lines, the approval screens (through the gate), the
-reason line after a rejection Robinhood answered, and the closing lists, by step name only.
+this run recorded; a resting order is re-read first, so a fill is a round trip to unwind. An
+order counts as possibly open from the moment its approval is typed. A step that fails, or a
+chosen section whose every order step was skipped, fails the run with a closing line. The run
+prints step lines, the approval screens (through the gate), the reason line after a rejection
+Robinhood answered, and the closing lists, by step name only.
 """
 
 import datetime
@@ -48,7 +51,7 @@ from tests.integration.final_gate.confirmation import (
     confirmation_screen,
     todays_transfers,
 )
-from tests.integration.final_gate.crypto import CryptoSection
+from tests.integration.final_gate.crypto import NOT_APPLICABLE, CryptoSection
 from tests.integration.final_gate.deposit import run_deposit
 from tests.integration.final_gate.gate import Armed, Declined, Gate
 from tests.integration.final_gate.option_reads import Contract, contract_of
@@ -57,6 +60,7 @@ from tests.integration.final_gate.output import (
     FILLED,
     HELD,
     NOT_SENT,
+    PARKED,
     RESTED,
     Screen,
     closing_lines,
@@ -107,7 +111,7 @@ from tests.integration.final_gate.safeguards import (
     stock_price,
     stock_round_trips_allowed,
 )
-from tests.integration.final_gate.selection import EVERY_SECTION, Selection
+from tests.integration.final_gate.selection import EVERY_SECTION, Selection, in_order
 from tests.integration.final_gate.steps import (
     ACCOUNT_READS,
     CONFIRMATION,
@@ -146,6 +150,10 @@ STOP_EXIT: Final = 1
 FAILED_STEP: Final = "failed: "
 """The start of the closing line naming a step that failed, which fails the run."""
 
+EVERY_STEP_SKIPPED: Final = "every order step skipped in "
+"""The start of the closing line naming a chosen section that placed nothing, with each
+step's reason; it fails the run."""
+
 POLL_SECONDS: Final = 2
 CANCEL_WAIT_SECONDS: Final = 60
 FILL_WAIT_SECONDS: Final = 120
@@ -162,6 +170,7 @@ NO_PRODUCT_STEP: Final = "no product step"
 NOT_ENABLED: Final = "product not enabled"
 NO_CONTRACT: Final = "no contract named"
 XSP_INCOMPLETE: Final = "XSP option's contract incomplete"
+REJECTED: Final = "rejected"
 NOT_PICKED: Final = "not picked"
 NO_XSP_OPTION: Final = "no XSP option"
 NOT_READ: Final = "not read"
@@ -174,6 +183,8 @@ SPREAD_ROLE: Final = "XSP spread option"
 PAIR_ROLE: Final = "crypto pair"
 
 _ONE: Final = Decimal(1)
+_NOT_RUN: Final = frozenset({HELD, PARKED, NOT_APPLICABLE})
+"""The outcomes, besides a skip, of a step that sent nothing for want of what it needs."""
 _ROUND_TRIPS: Final = (PENNY_ROUND_TRIP, FRACTIONAL_ROUND_TRIP)
 
 _T = TypeVar("_T")
@@ -306,6 +317,10 @@ def _same(state: OrderState) -> OrderState:
     return state
 
 
+def _not_run(outcome: str) -> bool:
+    return outcome.startswith(skipped("")) or outcome in _NOT_RUN
+
+
 class _Run:
     def __init__(
         self,
@@ -341,6 +356,7 @@ class _Run:
         self._still_open: list[str] = []
         self._unfinished: list[str] = []
         self._failures: list[str] = []
+        self._outcomes: list[tuple[Step, str]] = []
         self._stock_orders = _OrderKind(client.cancel_stock_order, client.get_stock_order_info)
         self._option_orders = _OrderKind(client.cancel_option_order, client.get_option_order_info)
         self._runners: dict[Step, Callable[[Step], str]] = {
@@ -395,8 +411,22 @@ class _Run:
                 )
             )
             raise
+        self._failures += self._sections_that_placed_nothing()
         self._write([*closing_lines(self._still_open, self._unfinished), *self._failures])
         return STOP_EXIT if self._unfinished or self._failures else 0
+
+    def _sections_that_placed_nothing(self) -> list[str]:
+        lines: list[str] = []
+        for section in in_order(self._arguments.selection.chosen):
+            found = [
+                (step, outcome)
+                for step, outcome in self._outcomes
+                if GATE_SECTIONS[step.section] is section
+            ]
+            if found and all(_not_run(outcome) for _, outcome in found):
+                reasons = "; ".join(f"{step.name}: {outcome}" for step, outcome in found)
+                lines.append(f"{EVERY_STEP_SKIPPED}{section.value}: {reasons}")
+        return lines
 
     def _run_steps(self) -> None:
         for step in STEPS:
@@ -422,7 +452,9 @@ class _Run:
         except _StepDeclined:
             outcome = DECLINED
         except _SectionEnd:
+            self._outcomes.append((step, REJECTED))
             return False
+        self._outcomes.append((step, outcome))
         self._write([step_line(step.name, outcome)])
         return True
 
@@ -659,7 +691,8 @@ class _Run:
         self.check_terminal(step)
         window: Armed | None = None
         try:
-            with self._gate.armed(screen) as window:
+            # From the typed approval on, the order may go out whatever happens next.
+            with self._gate.armed(screen, on_approve=lambda: self._mark_open(step)) as window:
                 answer = place()
         except Declined:
             raise _StepDeclined from None
@@ -667,15 +700,13 @@ class _Run:
             raise
         except Exception as exc:
             if rejection_is_result and _refused(exc):
+                self._mark_closed(step)
                 self._write_rejection(step, exc)
                 raise _SectionEnd from None
             raise self._record_failure(step, exc, possibly_open=not _placed_nothing(exc)) from None
         except BaseException:
             if window is None or window.approved is None:
                 self._write([step_line(step.name, NOT_SENT)])
-            else:
-                # Interrupted after its approval, the order may have gone out.
-                self._mark_open(step)
             raise
         self._mark_open(step)
         return answer
@@ -687,6 +718,8 @@ class _Run:
         self._write_rejection(step, exc)
         if possibly_open:
             self._mark_open(step)
+        else:
+            self._mark_closed(step)
         return _Stop(step.name, error_kind(exc))
 
     def _mark_open(self, step: Step) -> None:
@@ -732,13 +765,24 @@ class _Run:
         return self._cancel(
             step,
             order_id,
+            lambda: _state(kind.reread(order_id)),
             lambda: kind.cancel(order_id),
             lambda: self._wait_for(step, order_id, kind, OrderState.CANCELLED, CANCEL_WAIT_SECONDS),
         )
 
     def _cancel(
-        self, step: Step, order_id: str, cancel: Callable[[], object], confirm: Callable[[], object]
+        self,
+        step: Step,
+        order_id: str,
+        state: Callable[[], OrderState],
+        cancel: Callable[[], object],
+        confirm: Callable[[], object],
     ) -> str:
+        # Re-read first: an order that filled meanwhile is a position to unwind, not an
+        # order to cancel, and its cancel would fail as if the order were still open.
+        current = self._stopping(step.name, state)
+        if current is not OrderState.OPEN:
+            raise self._record_surprise(step, current)
         try:
             with self._gate.cancelling(order_id):
                 cancel()
@@ -1085,27 +1129,28 @@ class _Run:
         def reread() -> OrderState:
             return product.order_state(client, order_id)
 
-        state = self._stopping(step.name, reread)
-        if state is not OrderState.OPEN:
-            raise self._record_surprise(step, state)
         return self._cancel(
             step,
             order_id,
+            reread,
             lambda: product.cancel(client, order_id),
             lambda: self._await(step, reread, _same, OrderState.CANCELLED, CANCEL_WAIT_SECONDS),
         )
 
     def _run_deposit(self, step: Step) -> None:
-        self._write(
-            run_deposit(
-                step,
-                client=self._client,
-                gate=self._gate,
-                account_number=self._number,
-                account_type=self._type,
-                check_terminal=lambda: self.check_terminal(step),
-            )
+        lines = run_deposit(
+            step,
+            client=self._client,
+            gate=self._gate,
+            account_number=self._number,
+            account_type=self._type,
+            check_terminal=lambda: self.check_terminal(step),
         )
+        self._record_lines(step, lines)
+        self._write(lines)
+
+    def _record_lines(self, step: Step, lines: Sequence[str]) -> None:
+        self._outcomes.append((step, lines[0].removeprefix(f"{step.name}: ")))
 
     def _run_withdrawal(self, step: Step) -> None:
         withdrawn = run_withdrawal(
@@ -1116,6 +1161,7 @@ class _Run:
             account_type=self._type,
             check_terminal=lambda: self.check_terminal(step),
         )
+        self._record_lines(step, withdrawn.lines)
         self._write(withdrawn.lines)
         if withdrawn.stop is not None:
             raise _Stop(step.name, withdrawn.stop)

@@ -147,7 +147,9 @@ account, and that check sends no request.
 ## Steps
 
 Each resting order is placed at least 50% from the market and cancelled at once, and the cancel
-is confirmed before the next step. The read-only option checks place nothing and show no
+is confirmed before the next step. Before the cancel the tool re-reads the order: one that
+filled meanwhile stops the run as a round trip unfinished, to sell back, rather than as an
+order to cancel. The read-only option checks place nothing and show no
 approval screen. A step line reads `<step>: <outcome>`.
 
 - account reads — the gate account's type and recent day-trade count, read before any order.
@@ -428,18 +430,23 @@ safety stops. After a rejection or a failed request, it first prints the step li
 `<step>: rejected, <exception type>, status <n>` (`no status` when Robinhood didn't answer), then
 the reason line when Robinhood answered. It then prints `stopped at <step>: <cause>`, then
 `still open: <steps>` and `round trip unfinished: <steps>`, each only when it has a step.
-A run that ends with a round trip unfinished lists it the same way. An order whose send failed
-counts as still open, since Robinhood may have taken it, unless Robinhood answered with a 4xx
-status or the connection was never made: a 5xx answer, a timeout, a broken connection or an
-answer the tool can't read all leave it listed. A Ctrl-C, or an error in the
-tool itself, prints `stopped at <step>: <exception type>` and the same lists before its
-traceback, and an order it cut off while being sent counts as still open. An order whose step
+A run that ends with a round trip unfinished lists it the same way. An order counts as still
+open from the moment `approve` is typed for it, and stays listed after a failed send, since
+Robinhood may have taken it, unless Robinhood answered with a 4xx status or the connection was
+never made: a 5xx answer, a timeout, a broken connection, an answer the tool can't read, or a
+session that can't be renewed after the approval all leave it listed. A Ctrl-C, or an error in
+the tool itself, prints `stopped at <step>: <exception type>` and the same lists before its
+traceback. An order whose step
 a Ctrl-C stops before its approval isn't listed, since nothing was sent: its step line reads
 `<step>: not sent, interrupted before its approval`, except for the deposit and the no crypto
 account check, which never list their step and print only the stop line. A step that failed
 without stopping the run, such as the withdrawal whose account isn't shown, closes the run
-with `failed: <step>`. The exit is non-zero after a stop, with a round trip unfinished or with a
-failed step, and 0 otherwise, the XSP buy limit's rejection included.
+with `failed: <step>`. A chosen section whose every order step was skipped, held, parked or
+not applicable placed nothing, so it closes the run with
+`every order step skipped in <section>: <step>: <outcome>; ...`, each step with its reason; a
+declined step isn't a skip. The exit is non-zero after a stop, with a round trip unfinished, a
+failed step or a section that placed nothing, and 0 otherwise, the XSP buy limit's rejection
+included.
 
 - Unwind by hand in the app, from those lists: cancel each order still open, and sell the bought
   quantity of each unfinished round trip. Close at once any position a product order's fill left.
