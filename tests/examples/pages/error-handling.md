@@ -414,10 +414,11 @@ look for an order with the same symbol, side and amount
 ### CryptoApiOrderRefusedError
 
 Derives from `RequestRefusedError` and `CryptoApiOrderSentError`. Robinhood refused the order's
-POST with a 4xx other than 401, a 5xx or a redirect. `status` and `body` hold Robinhood's
-answer, as for any `RequestRefusedError`: for a rejected order, its reason. The order is not
-sent again. `client_order_id` holds the order's client order id: look for its `client_order_id`
-among the orders `get_all_crypto_api_orders()` returns before placing the order again
+POST with a 4xx other than 401 and 429, a 5xx other than 503, or a redirect. `status` and
+`body` hold Robinhood's answer, as for any `RequestRefusedError`: for a rejected order, its
+reason. The order is not sent again. `client_order_id` holds the order's client order id: look
+for its `client_order_id` among the orders `get_all_crypto_api_orders()` returns before placing
+the order again
 ([`CryptoApiOrderRefusedError`](project:#greenrobin_stocks.CryptoApiOrderRefusedError)).
 
 ### CryptoApiOrderRetryLaterError

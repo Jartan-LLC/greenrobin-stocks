@@ -89,8 +89,8 @@ def _keep_sent(
 class CryptoApiOrderRefusedError(RequestRefusedError, CryptoApiOrderSentError):
     """Robinhood refused an official-API crypto order once it was sent.
 
-    A ``RequestRefusedError`` (a 4xx other than 401, a 5xx, or a redirect) carrying the
-    client order id; ``status`` and ``body`` hold Robinhood's answer.
+    A ``RequestRefusedError`` (a 4xx other than 401 and 429, a 5xx other than 503, or a
+    redirect) carrying the client order id; ``status`` and ``body`` hold Robinhood's answer.
     """
 
     def __init__(self, sent: RequestRefusedError, *, client_order_id: str) -> None:
