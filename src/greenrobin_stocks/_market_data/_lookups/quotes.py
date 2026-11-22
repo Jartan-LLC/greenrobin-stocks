@@ -17,6 +17,7 @@ from greenrobin_stocks._market_data._lookups.models import Pricebook, StockQuote
 from greenrobin_stocks._market_data._lookups.urls import QUOTES, market_quote_url, pricebook_url
 from greenrobin_stocks._market_data._lookups.vocabulary import (
     InstrumentRef,
+    NoPrice,
     UnknownSymbol,
     UnknownSymbolError,
     normalize_symbol,
@@ -71,13 +72,30 @@ def _non_regular_trade_is_later(quote: StockQuote) -> bool:
     )
 
 
+def _picked_price(
+    quote: StockQuote, asked: PriceType | None, include_extended_hours: bool
+) -> tuple[str, Decimal | None]:
+    # The field the rule reads, and its value. The two non-regular branches are taken only
+    # when their price is present, so a missing price is always the asked or the last trade.
+    if asked is not None:
+        return asked, quote.ask_price if asked == "ask_price" else quote.bid_price
+    if include_extended_hours and _non_regular_trade_is_later(quote):
+        return "last_non_reg_trade_price", quote.last_non_reg_trade_price
+    if include_extended_hours and quote.last_extended_hours_trade_price is not None:
+        return "last_extended_hours_trade_price", quote.last_extended_hours_trade_price
+    return "last_trade_price", quote.last_trade_price
+
+
 def select_price(
     quote: StockQuote,
     *,
     price_type: PriceType | None = None,
     include_extended_hours: bool = True,
 ) -> Decimal:
-    """Pick a quote's latest price, by ``get_latest_price``'s rule.
+    """Pick a quote's latest price, by ``get_latest_price``'s rule, raising when it is missing.
+
+    ``get_latest_price`` marks a missing price with ``NoPrice`` instead; a caller that needs
+    the price calls this.
 
     With ``price_type``, that field, whatever ``include_extended_hours`` says. Without
     extended hours, ``last_trade_price``. With them, ``last_non_reg_trade_price`` when it is
@@ -122,19 +140,9 @@ def select_price(
         IncompleteResponseError: The quote has no such price, naming the asked field, or
             ``last_trade_price`` when no trade price is present.
     """
-    asked = _check_price_type(price_type)
-    if asked == "ask_price":
-        price = quote.ask_price
-    elif asked == "bid_price":
-        price = quote.bid_price
-    elif include_extended_hours and _non_regular_trade_is_later(quote):
-        price = quote.last_non_reg_trade_price
-    elif include_extended_hours and quote.last_extended_hours_trade_price is not None:
-        price = quote.last_extended_hours_trade_price
-    else:
-        price = quote.last_trade_price
+    field, price = _picked_price(quote, _check_price_type(price_type), include_extended_hours)
     if price is None:
-        raise IncompleteResponseError(asked or "last_trade_price", subject=quote.symbol)
+        raise IncompleteResponseError(field, subject=quote.symbol)
     return price
 
 
@@ -248,20 +256,30 @@ def latest_price_for_symbol(
     return select_price(quote, price_type=asked, include_extended_hours=include_extended_hours)
 
 
+def _latest_price(
+    quote: StockQuote, asked: PriceType | None, include_extended_hours: bool
+) -> Decimal | NoPrice:
+    field, price = _picked_price(quote, asked, include_extended_hours)
+    if price is None:
+        # The batched read matched the quote to a symbol sent, so its symbol is that str.
+        return NoPrice(symbol=cast("str", quote.symbol), field=field)
+    return price
+
+
 def latest_prices(
     state: ClientState,
     input_symbols: object,
     *,
     price_type: PriceType | None,
     include_extended_hours: bool,
-) -> Routine[list[Decimal | UnknownSymbol]]:
-    """``get_latest_price``: one quotes request; unknowns marked, a missing price raising."""
+) -> Routine[list[Decimal | UnknownSymbol | NoPrice]]:
+    """``get_latest_price``: one quotes request; unknowns and missing prices marked."""
     asked = _check_price_type(price_type)
     quotes = yield from quotes_for_symbols(state, input_symbols)
     return [
         entry
         if isinstance(entry, UnknownSymbol)
-        else select_price(entry, price_type=asked, include_extended_hours=include_extended_hours)
+        else _latest_price(entry, asked, include_extended_hours)
         for entry in quotes
     ]
 

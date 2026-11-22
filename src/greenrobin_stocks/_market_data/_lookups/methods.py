@@ -21,7 +21,7 @@ from greenrobin_stocks._market_data._lookups.quotes import (
     stock_quote_by_id,
     stock_quote_by_symbol,
 )
-from greenrobin_stocks._market_data._lookups.vocabulary import Symbols, UnknownSymbol
+from greenrobin_stocks._market_data._lookups.vocabulary import NoPrice, Symbols, UnknownSymbol
 
 
 class SyncMethods(SyncCore):
@@ -260,14 +260,15 @@ class SyncMethods(SyncCore):
         *,
         price_type: PriceType | None = None,
         include_extended_hours: bool = True,
-    ) -> list[Decimal | UnknownSymbol]:
+    ) -> list[Decimal | UnknownSymbol | NoPrice]:
         """Read the latest price of several symbols, with one quotes request.
 
         By default each price is a last trade price: ``last_non_reg_trade_price`` when the
         quote's times show it is later than ``last_trade_price`` (or there is no
         ``last_trade_price``), else ``last_extended_hours_trade_price`` when present, else
         ``last_trade_price``. With ``include_extended_hours=False`` it is
-        ``last_trade_price``; with ``price_type`` it is that price.
+        ``last_trade_price``; with ``price_type`` it is that price. A symbol whose quote has
+        no value for that price gets a ``NoPrice`` entry, and the others keep their prices.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -276,15 +277,14 @@ class SyncMethods(SyncCore):
             include_extended_hours: Whether a trade outside regular hours counts.
 
         Returns:
-            One entry per distinct symbol, in the order first asked: its price, or
-            ``UnknownSymbol`` when Robinhood has no quote for it. ``[]`` for no symbols.
+            One entry per distinct symbol, in the order first asked: its price,
+            ``UnknownSymbol`` when Robinhood has no quote for it, or ``NoPrice`` when its
+            quote has no value for the price read. ``[]`` for no symbols.
 
         Raises:
             ValueError: ``price_type`` isn't one of the values accepted, or a symbol is
                 empty after trimming or holds a comma; nothing is sent.
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-            IncompleteResponseError: A known symbol's quote has no such price, naming the
-                symbol and the field.
             UnexpectedResponseError: The quotes don't match the symbols one to one.
             RequestFailedError: The request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -523,7 +523,7 @@ class AsyncMethods(AsyncCore):
         *,
         price_type: PriceType | None = None,
         include_extended_hours: bool = True,
-    ) -> list[Decimal | UnknownSymbol]:
+    ) -> list[Decimal | UnknownSymbol | NoPrice]:
         """Read the latest price of several symbols, as ``Client.get_latest_price`` does.
 
         Args:
@@ -533,15 +533,14 @@ class AsyncMethods(AsyncCore):
             include_extended_hours: Whether a trade outside regular hours counts.
 
         Returns:
-            One entry per distinct symbol, in the order first asked: its price, or
-            ``UnknownSymbol`` when Robinhood has no quote for it. ``[]`` for no symbols.
+            One entry per distinct symbol, in the order first asked: its price,
+            ``UnknownSymbol`` when Robinhood has no quote for it, or ``NoPrice`` when its
+            quote has no value for the price read. ``[]`` for no symbols.
 
         Raises:
             ValueError: ``price_type`` isn't one of the values accepted, or a symbol is
                 empty after trimming or holds a comma; nothing is sent.
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
-            IncompleteResponseError: A known symbol's quote has no such price, naming the
-                symbol and the field.
             UnexpectedResponseError: The quotes don't match the symbols one to one.
             RequestFailedError: The request failed.
             UnreadableFieldError: Robinhood answered with a value a field can't read.

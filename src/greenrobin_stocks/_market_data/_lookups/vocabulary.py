@@ -1,7 +1,7 @@
 """The lookup vocabulary: markers, the unknown-symbol exception and the symbol input rules.
 
-The exported names are ``UnknownSymbol`` and ``UnknownSymbolError``; the rest serve this
-slot's sub-packages and other areas.
+The exported names are ``UnknownSymbol``, ``NoPrice`` and ``UnknownSymbolError``; the rest
+serve this slot's sub-packages and other areas.
 """
 
 from collections.abc import Iterable
@@ -34,6 +34,32 @@ class UnknownSymbol:
     """
 
     symbol: str
+
+
+@dataclass(frozen=True)
+class NoPrice:
+    """A known symbol whose quote has no value for the price read, in the place of that price.
+
+    ``get_latest_price`` returns one entry per distinct symbol asked, in the order asked; a
+    symbol whose quote has the price read empty or ``null`` gets this marker instead of a
+    price, and the other symbols keep theirs. Keep the prices with
+    ``isinstance(entry, Decimal)``.
+
+    Example:
+        >>> from greenrobin_stocks import NoPrice
+        >>> NoPrice("AAPL", "bid_price")
+        NoPrice(symbol='AAPL', field='bid_price')
+        >>> NoPrice("AAPL", "bid_price") == NoPrice("AAPL", "bid_price")
+        True
+
+    Attributes:
+        symbol: The symbol as it was sent: trimmed and upper-cased.
+        field: The quote field with no value: ``"ask_price"`` or ``"bid_price"`` when
+            ``price_type`` asks for it, else ``"last_trade_price"``.
+    """
+
+    symbol: str
+    field: str
 
 
 @dataclass(frozen=True)

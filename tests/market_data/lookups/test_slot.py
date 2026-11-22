@@ -51,6 +51,7 @@ EXPORTS = (
     "PricebookLevel",
     "PricebookPrice",
     "UnknownSymbol",
+    "NoPrice",
     "UnknownSymbolError",
 )
 

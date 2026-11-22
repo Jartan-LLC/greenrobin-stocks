@@ -1,8 +1,8 @@
 """Instrument and quote lookups, and the vocabulary the slot shares.
 
 This sub-package holds the lookup methods of ``SyncMethods`` and ``AsyncMethods``, their
-models, and the names every lookup shares: the markers ``UnknownSymbol``, ``NotFound`` and
-``InstrumentRef``, the exception ``UnknownSymbolError``, the symbol input rules, the URL
+models, and the names every lookup shares: the markers ``UnknownSymbol``, ``NoPrice``,
+``NotFound`` and ``InstrumentRef``, the exception ``UnknownSymbolError``, the symbol input rules, the URL
 and id checks, the batched assembly, and the operations other areas call. Only the
 classes in ``__all__`` are exported from the package; the slot root's docstring says which
 code imports the other names, and from where.
@@ -50,6 +50,7 @@ from greenrobin_stocks._market_data._lookups.quotes import (
 )
 from greenrobin_stocks._market_data._lookups.quotes import select_price as select_price
 from greenrobin_stocks._market_data._lookups.vocabulary import InstrumentRef as InstrumentRef
+from greenrobin_stocks._market_data._lookups.vocabulary import NoPrice as NoPrice
 from greenrobin_stocks._market_data._lookups.vocabulary import NotFound as NotFound
 from greenrobin_stocks._market_data._lookups.vocabulary import Symbols as Symbols
 from greenrobin_stocks._market_data._lookups.vocabulary import UnknownSymbol as UnknownSymbol
@@ -66,7 +67,7 @@ from greenrobin_stocks._market_data._lookups.vocabulary import (
 # The slot root's docstring says why this is re-imported.
 from greenrobin_stocks._request import IncompleteResponseError as IncompleteResponseError
 
-# Ordered, not sorted: the models, then the marker, then the exception.
+# Ordered, not sorted: the models, then the markers, then the exception.
 __all__: list[str] = [  # noqa: RUF022
     "StockInstrument",
     "StockQuote",
@@ -74,5 +75,6 @@ __all__: list[str] = [  # noqa: RUF022
     "PricebookLevel",
     "PricebookPrice",
     "UnknownSymbol",
+    "NoPrice",
     "UnknownSymbolError",
 ]

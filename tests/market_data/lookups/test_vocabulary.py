@@ -13,6 +13,7 @@ from greenrobin_stocks import GreenrobinStocksError, _request
 from greenrobin_stocks._market_data import (
     IncompleteResponseError,
     InstrumentRef,
+    NoPrice,
     NotFound,
     UnknownSymbol,
     UnknownSymbolError,
@@ -66,6 +67,25 @@ def test_an_unknown_symbol_is_a_frozen_value_naming_its_symbol():
     assert not hasattr(marker, "raw")
     with pytest.raises(dataclasses.FrozenInstanceError):
         marker.symbol = "YYYY"  # pyright: ignore[reportAttributeAccessIssue] -- proving it frozen
+
+
+def test_a_missing_price_is_a_frozen_value_naming_its_symbol_and_field():
+    marker = NoPrice("AAPL", "bid_price")
+
+    assert marker == NoPrice(symbol="AAPL", field="bid_price")
+    assert marker != NoPrice("AAPL", "ask_price")
+    assert marker != NoPrice("MSFT", "bid_price")
+    assert hash(marker) == hash(NoPrice("AAPL", "bid_price"))
+    assert repr(marker) == "NoPrice(symbol='AAPL', field='bid_price')"
+    assert not hasattr(marker, "raw")
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        marker.field = "ask_price"  # pyright: ignore[reportAttributeAccessIssue] -- proving it frozen
+
+
+def test_a_missing_price_survives_pickle():
+    marker = NoPrice("AAPL", "bid_price")
+
+    assert pickle.loads(pickle.dumps(marker)) == marker  # noqa: S301 -- our own bytes
 
 
 def test_not_found_and_instrument_ref_are_frozen_with_their_fields():

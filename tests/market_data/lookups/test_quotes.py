@@ -7,7 +7,7 @@ fixtures and synthetic variants of them, and asserts the exact requests sent.
 import datetime
 import inspect
 from decimal import Decimal
-from typing import Any
+from typing import Any, TypeAlias
 
 import httpx2
 import pytest
@@ -15,7 +15,7 @@ import pytest
 import greenrobin_stocks
 from greenrobin_stocks import (
     Client,
-    IncompleteResponseError,
+    NoPrice,
     Pricebook,
     PricebookLevel,
     PricebookPrice,
@@ -63,6 +63,7 @@ EXPORTS = (
     "PricebookLevel",
     "PricebookPrice",
     "UnknownSymbol",
+    "NoPrice",
     "UnknownSymbolError",
 )
 
@@ -579,39 +580,49 @@ def test_the_price_type_is_checked_before_the_symbols(client: Client, http: Http
     assert http.calls == []
 
 
-@pytest.mark.parametrize(
-    ("absent", "options", "field"),
-    [
-        (
-            {
-                "last_non_reg_trade_price": None,
-                "last_extended_hours_trade_price": None,
-                "last_trade_price": None,
-            },
-            {},
-            "last_trade_price",
-        ),
-        ({"last_trade_price": ""}, {"include_extended_hours": False}, "last_trade_price"),
-        ({"ask_price": None}, {"price_type": "ask_price"}, "ask_price"),
-        ({"bid_price": ""}, {"price_type": "bid_price"}, "bid_price"),
-    ],
-    ids=["no-trade-price", "no-last-trade", "no-ask", "no-bid"],
-)
-def test_a_missing_price_raises_for_the_whole_call_naming_the_symbol_and_field(
-    client: Client,
-    http: HttpMock,
-    absent: dict[str, Any],
-    options: dict[str, Any],
-    field: str,
+NO_TRADE_PRICE: dict[str, Any] = {
+    "last_non_reg_trade_price": None,
+    "last_extended_hours_trade_price": None,
+    "last_trade_price": None,
+}
+# A missing price, the options that read it, the field named, and MSFT's price by them.
+MissingPrice: TypeAlias = tuple[dict[str, Any], dict[str, Any], str, str]
+MISSING_PRICES: list[MissingPrice] = [
+    (NO_TRADE_PRICE, {}, "last_trade_price", "123.450000"),
+    ({"last_trade_price": ""}, {"include_extended_hours": False}, "last_trade_price", "121.000000"),
+    ({"ask_price": None}, {"price_type": "ask_price"}, "ask_price", "122.600000"),
+    ({"bid_price": ""}, {"price_type": "bid_price"}, "bid_price", "122.500000"),
+]
+MISSING_PRICE_IDS = ["no-trade-price", "no-last-trade", "no-ask", "no-bid"]
+
+
+@pytest.mark.parametrize("case", MISSING_PRICES, ids=MISSING_PRICE_IDS)
+def test_a_missing_price_is_marked_in_its_place_and_the_others_kept(
+    client: Client, http: HttpMock, case: MissingPrice
 ):
+    absent, options, field, other_price = case
     fixture = latest_quotes(**{**SESSION_PRICES, **absent})
-    fixture["results"].append(quote("MSFT", **SESSION_PRICES))
+    fixture["results"].extend([quote("MSFT", **SESSION_PRICES), None])
+    answer_quotes(http, "AAPL,MSFT,ZZZZ", json=fixture)
+
+    prices = call(client, "get_latest_price", ["AAPL", "MSFT", "ZZZZ"], **options)
+
+    assert prices == [NoPrice("AAPL", field), Decimal(other_price), UnknownSymbol("ZZZZ")]
+    assert sent(http) == [quotes_request("AAPL,MSFT,ZZZZ")]
+
+
+@pytest.mark.parametrize("case", MISSING_PRICES, ids=MISSING_PRICE_IDS)
+def test_every_symbol_missing_its_price_gives_every_marker(
+    client: Client, http: HttpMock, case: MissingPrice
+):
+    absent, options, field, _ = case
+    fixture = latest_quotes(**{**SESSION_PRICES, **absent})
+    fixture["results"].append(quote("MSFT", **{**SESSION_PRICES, **absent}))
     answer_quotes(http, "AAPL,MSFT", json=fixture)
 
-    with pytest.raises(IncompleteResponseError) as raised:
-        call(client, "get_latest_price", ["AAPL", "MSFT"], **options)
+    prices = call(client, "get_latest_price", ["AAPL", "MSFT"], **options)
 
-    assert (raised.value.field, raised.value.subject) == (field, "AAPL")
+    assert prices == [NoPrice("AAPL", field), NoPrice("MSFT", field)]
 
 
 @pytest.mark.parametrize("price_type", [None, "ask_price"], ids=["default", "ask"])
@@ -718,7 +729,7 @@ def test_a_price_option_passed_by_position_is_refused(client: Client, http: Http
     ("name", "annotation"),
     [
         ("get_quotes", list[StockQuote | UnknownSymbol]),
-        ("get_latest_price", list[Decimal | UnknownSymbol]),
+        ("get_latest_price", list[Decimal | UnknownSymbol | NoPrice]),
         ("get_stock_quote_by_id", StockQuote),
         ("get_stock_quote_by_symbol", StockQuote),
         ("get_pricebook_by_id", Pricebook),
