@@ -208,6 +208,15 @@ def test_a_start_date_that_isnt_a_string_is_refused_and_sends_nothing(
     assert http.calls == []
 
 
+def test_an_empty_start_date_is_refused_and_sends_nothing(client: Client, http: HttpMock):
+    with pytest.raises(
+        ValueError, match=r'^start_date must be a non-empty string, such as "2026-01-02"$'
+    ):
+        client.get_all_option_orders(start_date="")
+
+    assert http.calls == []
+
+
 # Exports and docstrings
 
 

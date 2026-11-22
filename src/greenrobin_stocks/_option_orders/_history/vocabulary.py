@@ -24,7 +24,9 @@ def filter_params(account_number: object, start_date: object) -> dict[str, str]:
     ``account_number`` is checked with the accounts slot's ``check_account_number``, as the
     stock history's is, so only ASCII letters and digits are sent. Robinhood may read an
     empty, blank or comma-separated ``account_numbers`` as no filter or as several accounts,
-    and a cancel-all meant for one account would then cancel other accounts' open orders.
+    and a cancel-all meant for one account would then cancel other accounts' open orders. An
+    empty ``start_date`` is refused too, as the stock history refuses it, rather than sent as
+    an empty filter whose reading is unknown.
 
     Example:
         >>> filter_params("900000001", None)
@@ -41,8 +43,8 @@ def filter_params(account_number: object, start_date: object) -> dict[str, str]:
 
     Raises:
         TypeError: ``account_number`` or ``start_date`` is neither ``None`` nor a ``str``.
-        ValueError: ``account_number`` isn't ASCII letters and digits. No message holds the
-            value.
+        ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is
+            empty. No message holds the account number.
     """
     params: dict[str, str] = {}
     if account_number is not None:
@@ -51,6 +53,9 @@ def filter_params(account_number: object, start_date: object) -> dict[str, str]:
         if not isinstance(start_date, str):
             msg = "start_date must be a string or None"
             raise TypeError(msg)
+        if not start_date:
+            msg = 'start_date must be a non-empty string, such as "2026-01-02"'
+            raise ValueError(msg)
         params["updated_at[gte]"] = start_date
     return params
 
@@ -123,14 +128,16 @@ def list_option_orders(
     Args:
         state: The client's state.
         account_number: Only this account's orders; every account's when ``None``.
-        start_date: Only orders updated at or after it, sent as given.
+        start_date: Only orders updated at or after it, sent as given once it is a
+            non-empty ``str``.
 
     Returns:
         Every order, in Robinhood's order; ``[]`` for none.
 
     Raises:
         TypeError: A filter is neither ``None`` nor a ``str``; nothing is sent.
-        ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is
+            empty; nothing is sent.
         RequestFailedError: A page's request failed; no partial list is returned.
         UnreadableFieldError: An order holds a field the model can't read.
     """

@@ -104,6 +104,12 @@ def test_the_list_reads_every_page_with_the_exact_query(
         pytest.param(
             {"start_date": 5}, TypeError, "start_date must be a string or None", id="date-not-str"
         ),
+        pytest.param(
+            {"start_date": ""},
+            ValueError,
+            'start_date must be a non-empty string, such as "2026-01-02"',
+            id="empty-date",
+        ),
     ],
 )
 def test_a_refused_filter_raises_naming_it_and_sends_nothing(

@@ -33,7 +33,7 @@ class SyncMethods(SyncCore):
         Args:
             account_number: Only this account's orders.
             start_date: Only the orders updated at or after it, sent as given, such as
-                ``"2026-01-02"``.
+                ``"2026-01-02"``; an empty one is refused.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there are none.
@@ -42,7 +42,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` or ``start_date`` isn't a ``str``; nothing is
                 sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date``
+                is empty; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status,
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or
@@ -200,7 +201,7 @@ class AsyncMethods(AsyncCore):
         Args:
             account_number: Only this account's orders.
             start_date: Only the orders updated at or after it, sent as given, such as
-                ``"2026-01-02"``.
+                ``"2026-01-02"``; an empty one is refused.
 
         Returns:
             Every order, in Robinhood's order; ``[]`` when there are none.
@@ -209,7 +210,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` or ``start_date`` isn't a ``str``; nothing is
                 sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date``
+                is empty; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status,
                 ``RequestTimeoutError``, ``ConnectionFailedError`` or
