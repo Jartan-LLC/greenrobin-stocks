@@ -55,7 +55,7 @@ OPEN = "get_all_open_crypto_api_orders"
 INFO = "get_crypto_api_order_info"
 READS = (LIST, OPEN, INFO)
 NO_ACCESS_ORDER_ID = "00000000-0000-0000-0000-000000000000"
-# Each read's fixed no-access inputs.
+# As ``FIXED`` in test_reads_live_cases.py, for the order reads.
 FIXED: dict[str, tuple[object, ...]] = {LIST: (), OPEN: (), INFO: (NO_ACCESS_ORDER_ID,)}
 REFUSED_TEXT = "An API credential matching the passed in api key was not found."
 ORDERS = [

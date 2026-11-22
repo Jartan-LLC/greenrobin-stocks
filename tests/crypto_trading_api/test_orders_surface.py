@@ -68,7 +68,7 @@ AMOUNT_IN = keyword("amount_in", "quantity")
 TIME_IN_FORCE = keyword("time_in_force", "gfd")
 CLIENT_ORDER_ID = ("client_order_id", KEYWORD, None, str | None)
 
-# The signatures: each parameter after self, and the return annotation.
+# The signatures, as ``METHODS`` in test_reads_surface.py, with each parameter's kind and default.
 PLACEMENTS: dict[str, tuple[list[tuple[str, inspect._ParameterKind, object, object]], object]] = {
     "order_crypto_api_market": (
         [
