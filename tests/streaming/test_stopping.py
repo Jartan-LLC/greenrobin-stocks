@@ -102,6 +102,7 @@ def test_a_stop_from_another_thread_ends_the_clients_wait_at_once(sync_subscribe
     stopper.join(LIMIT)
 
     # THEN the wait ended with no update, no message and no clock advance; it is closed
+    assert not stopper.is_alive()
     assert rendezvous == [True]
     assert update is None
     assert clock.now() == started
