@@ -192,6 +192,17 @@ def test_a_robinhood_cookie_in_the_jar_goes_on_an_unsigned_send_only(
     assert ("Cookie" in call.request.headers) is not is_signed
 
 
+def test_a_signed_answers_set_cookie_goes_into_the_cookie_jar(client: Client, http: HttpMock):
+    # The leak _request/signing.py states: httpx2's send stores every answer's cookies, so
+    # the unsigned requests after it to a host the cookie matches carry it.
+    set_cookie = "trade=cookie-Pz7Qn3; Domain=.robinhood.com; Path=/"
+    http.get(ACCOUNTS, json=DATA, headers={"Set-Cookie": set_cookie})
+
+    assert signed(client, "GET", ACCOUNTS, RecordingSigner()) == DATA
+
+    assert client._state.http.cookies.get("trade", domain=".robinhood.com") == "cookie-Pz7Qn3"
+
+
 # The signer: once per send, retries included, with the exact parts; its headers on that send
 
 
