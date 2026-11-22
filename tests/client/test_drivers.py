@@ -290,7 +290,7 @@ def test_two_sync_states_asking_one_name_exclude_each_other():
 
         # The second waits for the first's release; without the shared lock it acquires at
         # once. A thread lock shows no waiter, so this wait is timed, and a runner that
-        # stalls the started second for longer than it lets a broken lock pass.
+        # stalls the second thread for longer than this wait can let a broken lock pass.
         assert not second_acquired.wait(0.2)
         release_first.set()
         # Each result re-raises the thread's exception, or fails if the thread hasn't ended.
