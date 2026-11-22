@@ -13,9 +13,10 @@ of a withdrawn rule is never reused, so a reference to `A-2` always means the sa
 
 Each rule's **Mark** says how it is enforced:
 
-- `Checked — constrains <part>`: the project's signature checker judges a method against the
-  rule from its signature alone, as `inspect.signature` reports it without `self`, and a method
-  that breaks it fails the test suite. The part is what the rule reads: the method name, a
+- `Checked — constrains <part>`: the project's signature checker
+  (`assert_follows_convention` in `tests/convention.py`) judges a method against the rule from
+  its signature alone, as `inspect.signature` reports it without `self`, and a method that
+  breaks it fails the test suite. The part is what the rule reads: the method name, a
   parameter's name, kind, default or annotation, or the return annotation.
 - `Review`: a reviewer applies the rule when the change is reviewed.
 
@@ -77,9 +78,9 @@ ticker, `input_symbols` for one or more tickers, `account_number`, `expiration_d
 **Applies to:** the method names, parameter names and dictionary-argument keys of `Client` and
 `AsyncClient`.
 
-**Reason:** apart from the import, migrating takes one line, `rh = greenrobin_stocks.Client()`,
-plus the renames the migration guide and the API changes page list. Each rename costs every
-caller an edit, so it has to fix something a caller would otherwise get wrong.
+**Reason:** a call keeps its name and its parameters' names, apart from the renames the
+migration guide and the API changes page list. Each rename costs every caller an edit, so it has
+to fix something a caller would otherwise get wrong.
 
 **Mark:** Review
 
@@ -184,10 +185,10 @@ A method that places an option order takes the contract keyword-only instead: `e
 
 **Reason:** two methods that take the same kinds of argument take them in the same order, so a
 caller who knows one call knows the other. The order is the one the 3.4.16 stock order functions
-use (`symbol`, `quantity`, then prices), so they keep their signatures. On an option order, the
-strike and the limit price are both prices: passed by position, a slip between them places a
-different order, so the call names the contract. A read method keeps the required contract
-parameters positional, as 3.4.16 callers pass them.
+use (`symbol`, `quantity`, then prices), so their positional arguments stay as they are. On an
+option order, the strike and the limit price are both prices: passed by position, a slip between
+them places a different order, so the call names the contract. A read method keeps the required
+contract parameters positional, as 3.4.16 callers pass them.
 
 **Mark:** Review
 

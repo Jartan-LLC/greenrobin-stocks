@@ -103,7 +103,8 @@ def _is_login_credential(judged: _Judged, parameter: inspect.Parameter) -> bool:
 
 
 def _is_client_init(judged: _Judged) -> bool:
-    # _judge resolves a dotted qualname's owner to a class or fails, so a match is a method.
+    # A match is a method: a bound method is one, and a plain function's owner is resolved to a
+    # class or the judgment fails.
     return judged.qualname.split(".")[-2:] in (
         ["Client", "__init__"],
         ["AsyncClient", "__init__"],

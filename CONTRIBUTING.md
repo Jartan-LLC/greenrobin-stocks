@@ -55,11 +55,11 @@ Robinhood endpoints.
 - `>>>` examples in docstrings run as tests, so keep them executable and their
   expected output exact — the suite fails when one drifts from the code.
 - `_RULES` in `tests/convention.py` restates each rule
-  [docs/api-convention.md](docs/api-convention.md) marks Checked. Marking, retitling or
-  changing the parts a Checked rule constrains (the list after `constrains` on its Mark
-  line) means updating its entry, which the suite checks;
-  changing what the rule requires or its Applies to line means updating its check or
-  `applies` predicate, which nothing checks.
+  [docs/api-convention.md](docs/api-convention.md) marks Checked. Marking a rule Checked or
+  Review, retitling a Checked rule or changing the parts it constrains (the list after
+  `constrains` on its Mark line) means adding, removing or updating its `_RULES` entry, which
+  the suite checks; changing what the rule requires or its Applies to line means updating its
+  check or `applies` predicate, which nothing checks.
 - Tests and fixtures hold no real account data: make up every token, password, account
   number and ID, as `tests/conftest.py` does.
 - Report security issues privately via [SECURITY.md](.github/SECURITY.md), not a public issue.
