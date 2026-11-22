@@ -3,7 +3,7 @@
 ``TokenEndpoint`` answers the three requests a sharer of one session file sends: the refresh
 grant, the stored session's check and the guarded sample GET. A refresh with the current
 refresh token rotates the pair and is counted; any other refresh token (one already used) is
-refused with 400, as Robinhood's captured answers show it does. The check and the sample GET are
+refused with 400. The check and the sample GET are
 answered 200 for the current access token and 401 for any other. Anything else is recorded as
 unexpected and answered 404, so a login, verification or approval request shows up there.
 

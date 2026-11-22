@@ -1,10 +1,9 @@
 """The login from a stored session on both clients: one check, its refusal, its failure.
 
 Each case runs ``login`` through the harness on a client that has not logged in, on the
-suite mock, with the session file in a temporary directory: written by the test, with all
-seven keys or the four a token login stores, or by a full login on another client of the same
-kind. Every
-token is synthetic (``support``).
+suite mock, with the session file in a temporary directory: written by the test, with a
+full login's keys or the four a token login stores, or by a full login on another client of
+the same kind. Every token is synthetic (``support``).
 """
 
 import json

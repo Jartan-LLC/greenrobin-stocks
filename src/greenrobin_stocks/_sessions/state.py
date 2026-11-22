@@ -11,7 +11,7 @@ its answers with it too), ``lifetime`` for its ``expires_in``, and
 ``SessionRecord.authorization`` for the ``Authorization`` header it gives, which
 ``make_current`` sets. ``same_username`` is the one comparison of usernames, and ``may_use``
 the one rule for whose session a client may take, for the login and the renewal alike; the
-checks before a full login replaces the file are looser, as its docstring says.
+checks before a full login replaces the file are looser, as ``may_use``'s docstring says.
 """
 
 import itertools

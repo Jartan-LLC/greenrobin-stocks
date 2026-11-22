@@ -106,7 +106,7 @@ class LoginRequest:
     force_sms: bool
 
     def body(self) -> JSONValue:
-        """Return the login's JSON body, as 3.4.16 sends it, with no ``mfa_code``.
+        """Return the login's JSON body, as 3.4.16 sends it.
 
         >>> body = LoginRequest(username="u", password="p", device_token="d", request_id="r",
         ...     expires_in=60, scope="internal", gr_token=None, force_sms=True).body()

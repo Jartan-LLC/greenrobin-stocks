@@ -32,11 +32,11 @@ A pair marked dead stays the current one: the client stays logged in and its hea
 are left as they are, so each later renewal of it raises without sending, until a login
 replaces the session or the file holds a new pair (step 2).
 
-A login or logout doesn't take the lock, so one may replace the session while a renewal
-waits for the file or for Robinhood. The renewal then adopts and marks nothing (each change
-goes through ``replace_current``), so it never brings back a session the client has left;
-storing on, it still saves a pair Robinhood rotated to, since the file's pair no longer
-works.
+A logout takes no lock, and a login takes it only to read and to save the file, so either
+may replace the session while a renewal waits for the file or for Robinhood. The renewal then
+adopts and marks nothing (each change goes through ``replace_current``), so it never brings
+back a session the client has left; storing on, it still saves a pair Robinhood rotated to,
+since the file's pair no longer works.
 
 The refresh is sent unhooked: the session hook would call ``renew``, whose named lock isn't
 re-entrant.

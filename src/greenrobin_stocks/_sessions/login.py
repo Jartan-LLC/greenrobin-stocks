@@ -1,10 +1,11 @@
 """The login entries: the full, stored-session and token logins, their commit, logout and state.
 
-Every login first ends the client's current login, so a failure at any point leaves it
-logged out with nothing saved. A login that succeeds ends with one commit: save the session
-(storing on, unless it came from the file), make it current with its ``Authorization``, set
-the login flag and install the session hook. A stored session that ``renew`` renewed at the
-refused point is already current and saved, so only the last two steps remain.
+Every login that passes its argument checks first ends the client's current login, so a
+failure at any later point leaves it logged out with nothing saved. A login that succeeds ends
+with one commit: save the session (storing on, unless it came from the file), make it current
+with its ``Authorization``, set the login flag and install the session hook. A stored session
+that ``renew`` renewed at the refused point is already current and saved, so only the last two
+steps remain.
 
 With storing on, ``login`` first reads the session file. Given a username, ``login`` raises
 ``SessionUsernameMismatchError`` before anything is sent when the file records another

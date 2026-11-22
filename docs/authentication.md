@@ -123,11 +123,10 @@ an unattended job logs in without anyone approving it, once a person has logged 
 When Robinhood answers that request 401, or the file holds no access token, the login first
 refreshes the stored session, and goes on to a full login only when the stored session can't
 be refreshed, as [Refreshing a stored session at login](#refreshing-a-stored-session-at-login)
-describes. A file that isn't a usable session (not JSON, no token type, neither token, or an
-issue time that isn't a finite number) is logged at INFO without its content, and the login
-goes on to a full login. When the request fails in another way, such as a timeout, the login
-raises that exception and keeps the file, so a passing failure doesn't stop a job at a
-password prompt.
+describes. A file that isn't a usable session (such as one that isn't JSON, or has no token
+type or neither token) is logged at INFO without its content, and the login goes on to a full
+login. When the request fails in another way, such as a timeout, the login raises that
+exception and keeps the file, so a passing failure doesn't stop a job at a password prompt.
 
 **Another account's file.** The session file records the username of the full login that wrote
 it. A `login` given a username raises `SessionUsernameMismatchError` before it sends anything
@@ -148,10 +147,10 @@ records none, such as a `login_with_tokens` call's, the call that renews raises
 session as they were. A client logged in by `login_with_tokens` knows no username, and takes
 whatever pair the file holds.
 
-`login` ignores the `robinhood*.pickle` file robin_stocks 3.4.16 stored its session in, so the
-first login after upgrading is a fresh one: a full login, which may need your approval in the
-Robinhood app. Log in once yourself after upgrading, before an unattended job next runs. You
-can delete the old file.
+`login` ignores the `robinhood*.pickle` file greenrobin-stocks 3.4.16 stored its session in, so
+the first login after upgrading is a fresh one: a full login, which may need your approval in
+the Robinhood app. Log in once yourself after upgrading, before an unattended job next runs.
+You can delete the old file.
 
 **From tokens you hold.** `login_with_tokens` logs in from an access token, a refresh token or
 both, with the device token they were issued with when you have it. It sends nothing and asks
@@ -220,8 +219,8 @@ chmod 600 <directory>/robinhood.session.json
 ```
 
 A file `<session file>.lock` sits beside the session file. It holds nothing; clients and
-processes that share one session file lock it to take turns, and a login waits for its turn
-with no time limit.
+processes that share one session file lock it to take turns, and a login or renewal waits for
+its turn with no time limit.
 
 On Windows, the file modes don't apply: the file relies on your user profile being private to
 you, as your home directory is by default.
@@ -257,8 +256,8 @@ its new pair to the session file.
 
 ## Why mfa_code is gone
 
-robin_stocks 3.4.16 took `mfa_code`, a one-time code from an authenticator app (TOTP), to answer
-Robinhood's verification. Robinhood no longer offers TOTP login, so 4.0.0 removes the
+greenrobin-stocks 3.4.16 took `mfa_code`, a one-time code from an authenticator app (TOTP), to
+answer Robinhood's verification. Robinhood no longer offers TOTP login, so 4.0.0 removes the
 parameter: neither `login` nor `login_with_tokens` takes it, and a call that passes
 `mfa_code=` raises `TypeError` before sending anything. Approve the login in the app or enter
 the SMS code instead. The migration guide lists this removal with the library's other changes.

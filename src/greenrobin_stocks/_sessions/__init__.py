@@ -126,10 +126,11 @@ class SyncMethods(SyncCore):
         device token follows only when the stored session can't be refreshed. A full login posts
         the credentials. When Robinhood asks to verify the login, approve it in the Robinhood
         app; when no approval comes within 120 seconds, or with ``force_sms``, the login asks on
-        the terminal for the code Robinhood sends by SMS. Once the login succeeds, the client is
-        logged in, and with ``store_session`` on its session is written to the session file,
-        readable by its owner only. When the login raises, the client stays logged out and no
-        session file is written. With ``store_session`` off, any session file is left as it is.
+        the terminal for the code Robinhood sends by SMS or email. Once the login succeeds, the
+        client is logged in, and with ``store_session`` on its session is written to the session
+        file, readable by its owner only. When the login raises, the client stays logged out and
+        no session file is written. With ``store_session`` off, any session file is left as it
+        is.
 
         Args:
             username: The Robinhood username; asked for on the terminal when not given.
@@ -299,10 +300,11 @@ class AsyncMethods(AsyncCore):
         device token follows only when the stored session can't be refreshed. A full login posts
         the credentials. When Robinhood asks to verify the login, approve it in the Robinhood
         app; when no approval comes within 120 seconds, or with ``force_sms``, the login asks on
-        the terminal for the code Robinhood sends by SMS. Once the login succeeds, the client is
-        logged in, and with ``store_session`` on its session is written to the session file,
-        readable by its owner only. When the login raises, the client stays logged out and no
-        session file is written. With ``store_session`` off, any session file is left as it is.
+        the terminal for the code Robinhood sends by SMS or email. Once the login succeeds, the
+        client is logged in, and with ``store_session`` on its session is written to the session
+        file, readable by its owner only. When the login raises, the client stays logged out and
+        no session file is written. With ``store_session`` off, any session file is left as it
+        is.
 
         A terminal prompt (the username, the password or the code) waits in a worker
         thread, which can't be interrupted: cancelling the login while a prompt waits,
@@ -463,6 +465,7 @@ def construct(state: ClientState, **settings: Unpack[SessionConstructArgs]) -> N
             message names it.
         ValueError: ``expires_in`` is below 1, or ``keep_alive_age`` is zero, negative, NaN or
             infinite; the message names it.
+        RuntimeError: ``session_path`` is unset and there is no home directory.
     """
     resolved = resolve_settings(settings)
     keep_alive_age = check_keep_alive_age(settings["keep_alive_age"])
