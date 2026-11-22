@@ -39,7 +39,7 @@ WINDOW_PHRASES = (
     "365 days",
     "365 days and 12 hours",
     "US Eastern Time",
-    "last updated more than 365 days ago",
+    "last updated more than about 365 days ago",
     "90-day",
     "stop-loss, stop-limit or trailing-stop",
     "every account",
@@ -50,6 +50,7 @@ WINDOW_PHRASES = (
 CANCEL_ALL_PHRASES = (
     "whole order history",
     "last updated more than 365 days ago is cancelled too",
+    "A cancel answered 429 or 503 fails as ``RetryLaterError`` too, and the run goes on to the next.",
     "stop-loss, stop-limit or trailing-stop",
     "every account",
 )

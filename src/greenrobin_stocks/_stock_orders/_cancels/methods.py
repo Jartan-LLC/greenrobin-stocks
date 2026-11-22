@@ -20,10 +20,10 @@ class SyncMethods(SyncCore):
     def get_all_open_stock_orders(self, *, account_number: str | None = None) -> list[StockOrder]:
         """Read the stock orders still open: those Robinhood still lets you cancel.
 
-        An order is open when it has a ``cancel`` URL. Only the orders updated in the last
+        An order is open when it has a ``cancel`` URL. Only the orders updated in about the last
         365 days, counted in US Eastern Time, are read: the read starts 365 days and 12 hours
         before the call, so a daylight-saving change can't shorten the window. An open order
-        last updated more than 365 days ago is not returned. Robinhood documents a 90-day
+        last updated more than about 365 days ago is not returned. Robinhood documents a 90-day
         expiry for good-til-canceled limit orders, and none for stop-loss, stop-limit or
         trailing-stop orders, so such an order can be a good-til-canceled stop.
         ``cancel_all_stock_orders`` reads without this bound.
@@ -76,22 +76,23 @@ class SyncMethods(SyncCore):
     def cancel_all_stock_orders(self, *, account_number: str | None = None) -> list[StockOrder]:
         """Cancel every open stock order, one at a time, in the order read.
 
-        The open orders are those Robinhood still lets you cancel: an order is open when it
-        has a ``cancel`` URL. Unlike ``get_all_open_stock_orders``, which reads only the
-        orders updated in the last 365 days, this reads the whole order history, every page
-        of it, so an open order last updated more than 365 days ago is cancelled too.
-        Robinhood documents no expiry for good-til-canceled stop-loss, stop-limit or
-        trailing-stop orders, so such an order can still be open.
+        The open orders are those Robinhood still lets you cancel: an order is open when it has
+        a ``cancel`` URL. Unlike ``get_all_open_stock_orders``, which reads only the orders
+        updated in about the last 365 days, this reads the whole order history, every page of
+        it, so an open order last updated more than 365 days ago is cancelled too. Robinhood
+        documents no expiry for good-til-canceled stop-loss, stop-limit or trailing-stop orders,
+        so such an order can still be open.
 
-        With no ``account_number``, the open orders of every account are cancelled; with
-        one, only that account's. Every open order's id is checked before the first cancel.
-        Each order is cancelled by its id, with the POST ``cancel_stock_order`` sends, in the
-        order read, sent once and never resent, even after a timeout, and its answer is not
-        read. A failed cancel doesn't stop the rest: every open order read is tried, then
+        With no ``account_number``, the open orders of every account are cancelled; with one,
+        only that account's. Every open order's id is checked before the first cancel. Each
+        order is cancelled by its id, with the POST ``cancel_stock_order`` sends, in the order
+        read, sent once and never resent, even after a timeout, and its answer is not read. A
+        failed cancel doesn't stop the rest: every open order read is tried, then
         ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
-        that filled between the read and its cancel. Only a ``RequestFailedError`` counts as
-        a failed cancel: any other exception, such as a failed session renewal before a
-        cancel, stops the run at once, names no ids and sends none of the rest. The orders
+        that filled between the read and its cancel. A cancel answered 429 or 503 fails as
+        ``RetryLaterError`` too, and the run goes on to the next. Only a ``RequestFailedError``
+        counts as a failed cancel: any other exception, such as a failed session renewal before
+        a cancel, stops the run at once, names no ids and sends none of the rest. The orders
         cancelled stay cancelled; re-read the open orders to see what is left.
 
         Args:
@@ -125,10 +126,10 @@ class AsyncMethods(AsyncCore):
     ) -> list[StockOrder]:
         """Read the stock orders still open: those Robinhood still lets you cancel.
 
-        An order is open when it has a ``cancel`` URL. Only the orders updated in the last
+        An order is open when it has a ``cancel`` URL. Only the orders updated in about the last
         365 days, counted in US Eastern Time, are read: the read starts 365 days and 12 hours
         before the call, so a daylight-saving change can't shorten the window. An open order
-        last updated more than 365 days ago is not returned. Robinhood documents a 90-day
+        last updated more than about 365 days ago is not returned. Robinhood documents a 90-day
         expiry for good-til-canceled limit orders, and none for stop-loss, stop-limit or
         trailing-stop orders, so such an order can be a good-til-canceled stop.
         ``cancel_all_stock_orders`` reads without this bound.
@@ -183,22 +184,23 @@ class AsyncMethods(AsyncCore):
     ) -> list[StockOrder]:
         """Cancel every open stock order, one at a time, in the order read.
 
-        The open orders are those Robinhood still lets you cancel: an order is open when it
-        has a ``cancel`` URL. Unlike ``get_all_open_stock_orders``, which reads only the
-        orders updated in the last 365 days, this reads the whole order history, every page
-        of it, so an open order last updated more than 365 days ago is cancelled too.
-        Robinhood documents no expiry for good-til-canceled stop-loss, stop-limit or
-        trailing-stop orders, so such an order can still be open.
+        The open orders are those Robinhood still lets you cancel: an order is open when it has
+        a ``cancel`` URL. Unlike ``get_all_open_stock_orders``, which reads only the orders
+        updated in about the last 365 days, this reads the whole order history, every page of
+        it, so an open order last updated more than 365 days ago is cancelled too. Robinhood
+        documents no expiry for good-til-canceled stop-loss, stop-limit or trailing-stop orders,
+        so such an order can still be open.
 
-        With no ``account_number``, the open orders of every account are cancelled; with
-        one, only that account's. Every open order's id is checked before the first cancel.
-        Each order is cancelled by its id, with the POST ``cancel_stock_order`` sends, in the
-        order read, sent once and never resent, even after a timeout, and its answer is not
-        read. A failed cancel doesn't stop the rest: every open order read is tried, then
+        With no ``account_number``, the open orders of every account are cancelled; with one,
+        only that account's. Every open order's id is checked before the first cancel. Each
+        order is cancelled by its id, with the POST ``cancel_stock_order`` sends, in the order
+        read, sent once and never resent, even after a timeout, and its answer is not read. A
+        failed cancel doesn't stop the rest: every open order read is tried, then
         ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
-        that filled between the read and its cancel. Only a ``RequestFailedError`` counts as
-        a failed cancel: any other exception, such as a failed session renewal before a
-        cancel, stops the run at once, names no ids and sends none of the rest. The orders
+        that filled between the read and its cancel. A cancel answered 429 or 503 fails as
+        ``RetryLaterError`` too, and the run goes on to the next. Only a ``RequestFailedError``
+        counts as a failed cancel: any other exception, such as a failed session renewal before
+        a cancel, stops the run at once, names no ids and sends none of the rest. The orders
         cancelled stay cancelled; re-read the open orders to see what is left.
 
         Args:
