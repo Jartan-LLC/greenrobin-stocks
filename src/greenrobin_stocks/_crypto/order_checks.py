@@ -9,6 +9,7 @@ after it. None sends, logs or remembers anything.
 
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Final, Literal, TypeAlias
 
 from greenrobin_stocks._crypto.arithmetic import is_multiple, shortest
 from greenrobin_stocks._crypto.models import CryptoAccount, CryptoQuote, CurrencyPair
@@ -22,8 +23,11 @@ from greenrobin_stocks._crypto.order_errors import (
 from greenrobin_stocks._crypto.reads import checked_symbol
 from greenrobin_stocks._models.numeric_input import check_number, plain_decimal
 
-SIDES = ("buy", "sell")
-AMOUNT_KINDS = ("quantity", "price")
+Side: TypeAlias = Literal["buy", "sell"]
+AmountKind: TypeAlias = Literal["quantity", "price"]
+
+SIDES: Final[tuple[Side, ...]] = ("buy", "sell")
+AMOUNT_KINDS: Final[tuple[AmountKind, ...]] = ("quantity", "price")
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,8 +47,8 @@ class CheckedOrder:
     """
 
     symbol: str
-    side: str
-    amount_in: str
+    side: Side
+    amount_in: AmountKind
     amount: Decimal
     amount_name: str
     limit_price: Decimal | None
@@ -131,11 +135,10 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
         )
         raise ValueError(msg)
     return CheckedOrder(
-        # Each is one of its strs: checked_symbol refused anything but a str, and side and
-        # amount_in are in their lists.
+        # checked_symbol refused anything but a str.
         symbol=str(symbol),
-        side=str(side),
-        amount_in=str(amount_in),
+        side=side,
+        amount_in=amount_in,
         amount=checked_amount,
         amount_name=amount_name,
         limit_price=checked_limit,
@@ -231,7 +234,7 @@ def check_on_increment(value: Decimal, step: Decimal, *, name: str, label: str) 
         raise ValueError(msg)
 
 
-def quote_price(quote: CryptoQuote, *, side: str, symbol: str, pair_id: str) -> Decimal:
+def quote_price(quote: CryptoQuote, *, side: Side, symbol: str, pair_id: str) -> Decimal:
     """Return the quote price a market order uses: the ask for a buy, the bid for a sell.
 
     Raises:
