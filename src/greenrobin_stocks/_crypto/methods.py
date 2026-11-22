@@ -294,9 +294,8 @@ class SyncMethods(SyncCore):
         for the pair, then one POST of the order. With no crypto account it raises
         ``NoCryptoAccountError`` after the account read and sends nothing else.
 
-        A price or quantity you give is sent exactly as written; one off the pair's increment
-        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
-        ``ValueError``, never rounded.
+        The quantity you give is sent exactly as written; one off the pair's quantity increment
+        (``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
 
         The price sent is the ask rounded up to the pair's price increment, so the price sent never
         makes the order stricter than the quote; Robinhood sets the fill price.
@@ -319,9 +318,9 @@ class SyncMethods(SyncCore):
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
                 ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
                 nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
+                empty; nothing is sent. A quantity off the pair's increment raises it after the
+                account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -452,9 +451,9 @@ class SyncMethods(SyncCore):
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
                 a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
                 or an option is passed by position; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
+                empty; nothing is sent. A price or quantity off the pair's increment raises it
+                after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -525,9 +524,9 @@ class SyncMethods(SyncCore):
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
                 a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
                 or an option is passed by position; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
+                empty; nothing is sent. A price or quantity off the pair's increment raises it
+                after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -565,9 +564,8 @@ class SyncMethods(SyncCore):
         for the pair, then one POST of the order. With no crypto account it raises
         ``NoCryptoAccountError`` after the account read and sends nothing else.
 
-        A price or quantity you give is sent exactly as written; one off the pair's increment
-        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
-        ``ValueError``, never rounded.
+        The quantity you give is sent exactly as written; one off the pair's quantity increment
+        (``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
 
         The price sent is the bid rounded down to the pair's price increment, so the price sent
         never makes the order stricter than the quote; Robinhood sets the fill price.
@@ -590,9 +588,9 @@ class SyncMethods(SyncCore):
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
                 ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
                 nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
+                empty; nothing is sent. A quantity off the pair's increment raises it after the
+                account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -725,9 +723,9 @@ class SyncMethods(SyncCore):
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
                 a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
                 or an option is passed by position; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
+                empty; nothing is sent. A price or quantity off the pair's increment raises it
+                after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -800,9 +798,9 @@ class SyncMethods(SyncCore):
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
                 a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
                 or an option is passed by position; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
+                empty; nothing is sent. A price or quantity off the pair's increment raises it
+                after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -888,9 +886,9 @@ class SyncMethods(SyncCore):
                 ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
                 nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                ``side`` or ``amount_in`` outside its values, nothing sent; or a price or quantity
-                is off the pair's increment, raised after the account and pairs reads, no quote or
-                order sent.
+                or ``side`` or ``amount_in`` is outside its values; nothing is sent. A price or
+                quantity off the pair's increment raises it after the account and pairs reads; no
+                quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1295,9 +1293,8 @@ class AsyncMethods(AsyncCore):
         for the pair, then one POST of the order. With no crypto account it raises
         ``NoCryptoAccountError`` after the account read and sends nothing else.
 
-        A price or quantity you give is sent exactly as written; one off the pair's increment
-        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
-        ``ValueError``, never rounded.
+        The quantity you give is sent exactly as written; one off the pair's quantity increment
+        (``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
 
         The price sent is the ask rounded up to the pair's price increment, so the price sent never
         makes the order stricter than the quote; Robinhood sets the fill price.
@@ -1320,9 +1317,9 @@ class AsyncMethods(AsyncCore):
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
                 ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
                 nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
+                empty; nothing is sent. A quantity off the pair's increment raises it after the
+                account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1453,9 +1450,9 @@ class AsyncMethods(AsyncCore):
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
                 a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
                 or an option is passed by position; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
+                empty; nothing is sent. A price or quantity off the pair's increment raises it
+                after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1526,9 +1523,9 @@ class AsyncMethods(AsyncCore):
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
                 a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
                 or an option is passed by position; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
+                empty; nothing is sent. A price or quantity off the pair's increment raises it
+                after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1566,9 +1563,8 @@ class AsyncMethods(AsyncCore):
         for the pair, then one POST of the order. With no crypto account it raises
         ``NoCryptoAccountError`` after the account read and sends nothing else.
 
-        A price or quantity you give is sent exactly as written; one off the pair's increment
-        (``min_order_price_increment`` or ``min_order_quantity_increment``) is refused with
-        ``ValueError``, never rounded.
+        The quantity you give is sent exactly as written; one off the pair's quantity increment
+        (``min_order_quantity_increment``) is refused with ``ValueError``, never rounded.
 
         The price sent is the bid rounded down to the pair's price increment, so the price sent
         never makes the order stricter than the quote; Robinhood sets the fill price.
@@ -1591,9 +1587,9 @@ class AsyncMethods(AsyncCore):
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
                 ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
                 nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
+                empty; nothing is sent. A quantity off the pair's increment raises it after the
+                account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1726,9 +1722,9 @@ class AsyncMethods(AsyncCore):
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
                 a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
                 or an option is passed by position; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
+                empty; nothing is sent. A price or quantity off the pair's increment raises it
+                after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1801,9 +1797,9 @@ class AsyncMethods(AsyncCore):
             TypeError: A number is a ``float``, a ``bool`` or another type the numeric rule refuses,
                 a required limit price is ``None``, ``symbol`` or ``time_in_force`` isn't a ``str``,
                 or an option is passed by position; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                nothing sent; or a price or quantity is off the pair's increment, raised after the
-                account and pairs reads, no quote or order sent.
+            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
+                empty; nothing is sent. A price or quantity off the pair's increment raises it
+                after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1889,9 +1885,9 @@ class AsyncMethods(AsyncCore):
                 ``symbol`` or ``time_in_force`` isn't a ``str``, or an option is passed by position;
                 nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                ``side`` or ``amount_in`` outside its values, nothing sent; or a price or quantity
-                is off the pair's increment, raised after the account and pairs reads, no quote or
-                order sent.
+                or ``side`` or ``amount_in`` is outside its values; nothing is sent. A price or
+                quantity off the pair's increment raises it after the account and pairs reads; no
+                quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
