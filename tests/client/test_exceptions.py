@@ -5,11 +5,13 @@ package through ``pkgutil``, and the guard cases run on the clients against the 
 """
 
 import asyncio
+import copy
 import importlib
 import inspect
+import pickle
 import pkgutil
 import sys
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from types import ModuleType
 
 import httpx2
@@ -17,7 +19,7 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, GreenrobinStocksError, LoginRequiredError
-from greenrobin_stocks._core import ClientState, Routine, requires_login, send
+from greenrobin_stocks._core import ClientState, RemovedNameError, Routine, requires_login, send
 from tests.conftest import API, HttpMock
 
 pytestmark = pytest.mark.unit
@@ -90,6 +92,75 @@ def test_an_exception_class_off_the_base_is_found_and_named():
     assert exception_classes_not_on_base([this_module]) == [SampleOffBaseError]
     with pytest.raises(AssertionError, match=r"tests\.client\.test_exceptions\.SampleOffBaseError"):
         assert_on_base([this_module])
+
+
+# Every exception on the base pickles and copies whole, whatever its constructor takes
+
+
+class KeywordOnlyError(GreenrobinStocksError):
+    """Built from keyword-only arguments, which it keeps as attributes."""
+
+    def __init__(self, *, method: str, status: int) -> None:
+        self.method = method
+        self.status = status
+        super().__init__(f"{method} answered {status}")
+
+
+class OneArgumentError(GreenrobinStocksError):
+    """Builds its message from its one positional argument."""
+
+    def __init__(self, item: str) -> None:
+        self.item = item
+        super().__init__(f"{item} can't be used")
+
+
+class NoArgumentError(GreenrobinStocksError):
+    """Takes no argument and builds a fixed message."""
+
+    def __init__(self) -> None:
+        super().__init__("nothing can be used")
+
+
+def pickled(error: BaseException) -> BaseException:
+    return pickle.loads(pickle.dumps(error))  # noqa: S301 -- loads only what it dumped
+
+
+ROUND_TRIPS = [
+    pytest.param(pickled, id="pickle"),
+    pytest.param(copy.copy, id="copy"),
+    pytest.param(copy.deepcopy, id="deepcopy"),
+]
+
+ERRORS = [
+    pytest.param(GreenrobinStocksError("plain"), {}, id="base"),
+    pytest.param(LoginRequiredError("guarded can only be called"), {}, id="login-required"),
+    pytest.param(
+        RemovedNameError("login"), {"name": "greenrobin_stocks", "path": None}, id="removed-name"
+    ),
+    pytest.param(
+        KeywordOnlyError(method="GET", status=500),
+        {"method": "GET", "status": 500},
+        id="keyword-only",
+    ),
+    pytest.param(OneArgumentError("login"), {"item": "login"}, id="one-argument"),
+    pytest.param(NoArgumentError(), {}, id="no-argument"),
+]
+
+
+@pytest.mark.parametrize("round_trip", ROUND_TRIPS)
+@pytest.mark.parametrize(("error", "attributes"), ERRORS)
+def test_an_exception_on_the_base_comes_back_whole(
+    round_trip: Callable[[BaseException], BaseException],
+    error: GreenrobinStocksError,
+    attributes: dict[str, object],
+):
+    rebuilt = round_trip(error)
+
+    assert type(rebuilt) is type(error)
+    assert str(rebuilt) == str(error)
+    assert rebuilt.args == error.args
+    assert vars(rebuilt) == vars(error)
+    assert {name: getattr(rebuilt, name) for name in attributes} == attributes
 
 
 # The clients' guard raises an exception on the base, message and no-send unchanged
