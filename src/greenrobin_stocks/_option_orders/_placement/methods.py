@@ -1,8 +1,9 @@
 """Single-leg option orders on ``Client`` and ``AsyncClient``: guarded method pairs.
 
-Each method checks its arguments with ``single_leg_order`` when it is called, after the login
-guard and before any routine exists, so a refusal sends nothing on either client; then it runs
-``place_single_leg``. A method and its ``_by_id`` twin differ only in how they name the option.
+Each method checks its arguments with ``single_leg_order`` after the login guard and before
+any routine exists: on ``Client`` when it is called, on ``AsyncClient`` when its coroutine is
+awaited. A refusal sends nothing on either client. The method then runs ``place_single_leg``.
+A method and its ``_by_id`` twin differ only in how they name the option.
 The two mixins hold the same methods with the same docstrings, and nothing else.
 """
 
