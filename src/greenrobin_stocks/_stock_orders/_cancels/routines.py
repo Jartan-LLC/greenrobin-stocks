@@ -231,7 +231,8 @@ def _open_order_id(order: StockOrder) -> str:
 
     Raises:
         IncompleteResponseError: The order has no id.
-        ValueError: The id holds a character other than an ASCII letter, a digit or ``-``.
+        ValueError: The id is empty or holds a character other than an ASCII letter, a digit
+            or ``-``.
     """
     if order.id is None:
         raise IncompleteResponseError("id", subject=ORDERS_URL)

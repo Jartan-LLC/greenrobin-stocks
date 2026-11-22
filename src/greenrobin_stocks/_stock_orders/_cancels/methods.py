@@ -115,7 +115,9 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits, and nothing is sent;
+                or an open order's id is empty or holds a character other than an ASCII
+                letter, a digit or ``-``, and no cancel is sent.
             IncompleteResponseError: An open order has no ``id``; no cancel is sent.
             UnexpectedResponseError: Given an ``account_number``, an open order's ``account``
                 URL isn't that account's: Robinhood didn't keep to the account asked for. No
@@ -236,7 +238,9 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
+            ValueError: ``account_number`` isn't ASCII letters and digits, and nothing is sent;
+                or an open order's id is empty or holds a character other than an ASCII
+                letter, a digit or ``-``, and no cancel is sent.
             IncompleteResponseError: An open order has no ``id``; no cancel is sent.
             UnexpectedResponseError: Given an ``account_number``, an open order's ``account``
                 URL isn't that account's: Robinhood didn't keep to the account asked for. No
