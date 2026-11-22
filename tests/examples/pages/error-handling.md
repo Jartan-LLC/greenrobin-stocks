@@ -101,10 +101,13 @@ that isn't an order means the cancel may have been accepted: read the order back
 cancelling again, as [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says. An
 official-API cancel's answer that isn't JSON or `text/plain`, can't be read as an order, or is a
 non-empty object with no order id or another order's id raises it too. For
-`cancel_crypto_api_order`, or as the cause of `cancel_all_crypto_api_orders`'s `CancelAllError`, it
-means the cancel may have been accepted: read the order back with
+`cancel_crypto_api_order`, or as the cause of `cancel_all_crypto_api_orders`'s `CancelAllError`
+after a failed cancel, it means the cancel may have been accepted: read the order back with
 [`get_crypto_api_order_info`](project:#greenrobin_stocks.Client.get_crypto_api_order_info) before
-cancelling again.
+cancelling again. A `CancelAllError` raised with no failed cancel is for open orders it couldn't
+read or name, which weren't cancelled and which its `uncancelled` counts; its cause is then an
+`UnexpectedResponseError` for the open-order read, with no status or body. Cancel those orders in
+the Robinhood app.
 
 ### RequestTimeoutError
 
@@ -422,8 +425,9 @@ look for its `client_order_id` among the orders `get_all_crypto_api_orders()` re
 it again. An interrupted placement raises none of these and carries no id: a cancelled task, a
 timeout around an `AsyncClient` call or `KeyboardInterrupt` propagates as it is, after the POST may
 have gone out. To know the id then, give the placement your own `client_order_id` and keep it, and
-look for it the same way. Without one, read `get_all_crypto_api_orders(created_at_start=...)` from a
-time noted before the placement, and look for an order with the same symbol, side and amount
+look for it the same way. Without one, read `get_all_crypto_api_orders(created_at_start=...)` from
+an aware `datetime` noted before the placement, and look for an order with the same symbol, side
+and amount
 ([`CryptoApiOrderSentError`](project:#greenrobin_stocks.CryptoApiOrderSentError)).
 
 ### CryptoApiOrderRefusedError

@@ -196,10 +196,15 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - Official Crypto Trading API order list with filters, open orders, one order and cancels (one
   or all) on both clients (#86): `get_all_crypto_api_orders`, `get_all_open_crypto_api_orders`,
   `get_crypto_api_order_info`, `cancel_crypto_api_order` and `cancel_all_crypto_api_orders`.
+  The order list's `created_at_start`, `created_at_end`, `updated_at_start` and
+  `updated_at_end` take a string, sent stripped, an aware `datetime`, sent in UTC, or a
+  `datetime.date`, sent as midnight UTC; a naive `datetime` raises `TypeError` and a blank
+  string `ValueError`, before anything is sent.
   A cancel that raises `RequestFailedError` doesn't stop cancel-all: it tries every open order
   it can name, then raises `CancelAllError`, naming the ids cancelled and the ids that failed.
-  An open order it can't read, or with no usable id, isn't cancelled: the error's
-  `uncancelled` counts it. Any other exception stops the run at once.
+  An open order it can't read, or with no usable id, isn't cancelled, and the others still
+  are; `CancelAllError` is then raised even when no cancel failed, its `uncancelled` counting
+  such orders: cancel them in the Robinhood app. Any other exception stops the run at once.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,
