@@ -450,7 +450,7 @@ def test_a_type_leaving_dirpath_raises_before_any_download(
         UnexpectedResponseError,
         match=(
             rf"^Unexpected answer: GET {DOCUMENTS_URL}: a document's type gives a file name "
-            r"with a root, a drive or a '\.\.' part$"
+            r"with a '\.\.' part$"
         ),
     ) as raised:
         client.download_all_documents(doctype=None, dirpath=tmp_path / "d")

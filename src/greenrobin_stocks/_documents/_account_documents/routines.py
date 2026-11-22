@@ -18,7 +18,7 @@ from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._core import ClientState, Routine, blocking
 from greenrobin_stocks._documents._account_documents.files import (
     all_documents_name,
-    choose_directory,
+    directory_or_default,
     name_from_url,
     pdf_file,
     saver,
@@ -96,7 +96,7 @@ def download_one(
         file_name = pdf_file("the name taken from url", name_from_url(url))
     else:
         file_name = pdf_file("name", name)
-    file = choose_directory(dirpath) / file_name
+    file = directory_or_default(dirpath) / file_name
     content = yield from read_document(state, url)
     return (yield from blocking(saver(file, content)))
 
@@ -126,7 +126,7 @@ def download_all(
     _check_optional_text("doctype", doctype)
     _check_dirpath(dirpath)
     _check_account_number(account_number)
-    folder = choose_directory(dirpath)
+    folder = directory_or_default(dirpath)
     listed = yield from _account_items(state, account_number)
     saved: list[Path] = []
     for item in _saveable(listed, doctype):
@@ -175,9 +175,9 @@ def _checked(position: int, document: Document) -> _Saveable:
             absent; its subject is the document's id, or ``documents[<position>]``, its
             place in Robinhood's list, when the id is absent.
         UnexpectedResponseError: ``download_url`` isn't ``https`` on a Robinhood host, or
-            the file name built from ``type`` has a root, a drive or a ``..`` part; the
-            error's ``body`` is the document's record, and its message doesn't echo the
-            name.
+            the file name built from ``type`` has a ``..`` part; the error's ``body`` is the
+            document's record, and its message doesn't echo the name. The name starts with
+            the date, so a ``type`` can't give it a root or a drive.
     """
     if document.id is None:
         raise IncompleteResponseError("id", subject=f"documents[{position}]")
@@ -193,9 +193,7 @@ def _checked(position: int, document: Document) -> _Saveable:
         )
     name = Path(all_documents_name(document.created_at.date(), document.type, document.id))
     if not is_inside(name):
-        raise _bad_record(
-            document, "a document's type gives a file name with a root, a drive or a '..' part"
-        )
+        raise _bad_record(document, "a document's type gives a file name with a '..' part")
     return _Saveable(document.download_url, name)
 
 

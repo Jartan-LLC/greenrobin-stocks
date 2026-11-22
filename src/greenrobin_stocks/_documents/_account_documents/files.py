@@ -18,7 +18,7 @@ DEFAULT_DIRECTORY = "robin_documents"
 _SEPARATORS = tuple(separator for separator in (os.sep, os.altsep) if separator)
 
 
-def choose_directory(dirpath: str | os.PathLike[str] | None) -> Path:
+def directory_or_default(dirpath: str | os.PathLike[str] | None) -> Path:
     """Return the directory to save in: ``dirpath``, or ``robin_documents`` when it is ``None``.
 
     A trailing separator names the same directory; nothing is read from the disk.
