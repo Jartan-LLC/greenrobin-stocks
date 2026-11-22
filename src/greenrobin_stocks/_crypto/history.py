@@ -10,7 +10,8 @@ An order is open when its ``cancel_url`` is set, whatever its ``state``; the URL
 read, never requested. No routine reads the crypto account, logs, retries or remembers an
 answer. Every cancel reads its reply with ``order_of_reply``: one it can't read, or a
 non-empty object with no order id, is a request failure, since Robinhood may have cancelled
-the order. Cancel-all catches a failed cancel's exception, so it can try the rest.
+the order. Cancel-all catches a failed cancel's exception, so it can try the rest, and any
+other a cancel raises, to note which orders still stand before raising it again.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
@@ -115,7 +116,11 @@ def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
 
     Every open order's id is checked before the first POST, and an id read twice is
     cancelled once. Each cancel is ``send_cancel``'s, so a reply it refuses is a failed
-    cancel, as is a 2xx answer that isn't JSON.
+    cancel, as is a 2xx answer that isn't JSON. Any other exception stops the run at once and
+    propagates with a note naming the order whose cancel it stopped, which may have been
+    accepted, and the ids cancelled, failed and not attempted. Only an ``Exception`` is noted:
+    a ``KeyboardInterrupt`` or a task cancellation mostly arrives while a request is out, where
+    the driver sees it and closes the routine, so it carries no note.
 
     Returns:
         The open orders read before cancelling, each once, as first read, when every
@@ -132,13 +137,17 @@ def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
     cancelled: list[str] = []
     failed: list[str] = []
     first_failure: RequestFailedError | None = None
-    for order_id in unique:
+    order_ids = list(unique)
+    for position, order_id in enumerate(order_ids):
         try:
             yield from send_cancel(state, order_id)
         except RequestFailedError as error:
             failed.append(order_id)
             if first_failure is None:
                 first_failure = error
+        except Exception as error:
+            error.add_note(_stopped_note(order_id, cancelled, failed, order_ids[position + 1 :]))
+            raise
         else:
             cancelled.append(order_id)
     if first_failure is not None:
@@ -146,3 +155,18 @@ def cancel_open_orders(state: ClientState) -> Routine[list[CryptoOrder]]:
             cancelled_ids=cancelled, failed_ids=failed, first_failure=first_failure
         )
     return list(unique.values())
+
+
+def _stopped_note(
+    order_id: str, cancelled: list[str], failed: list[str], untried: list[str]
+) -> str:
+    """Name, for an error that stopped cancel-all at ``order_id``'s cancel, each order's outcome."""
+    return (
+        f"Cancel-all stopped during the cancel of {order_id}, which may have been accepted."
+        f" Cancelled: {_listed(cancelled)}. Failed: {_listed(failed)}."
+        f" Not attempted: {_listed(untried)}."
+    )
+
+
+def _listed(order_ids: list[str]) -> str:
+    return ", ".join(order_ids) or "none"

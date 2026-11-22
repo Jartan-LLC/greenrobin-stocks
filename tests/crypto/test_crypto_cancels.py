@@ -417,6 +417,42 @@ def test_an_exception_other_than_a_request_failure_stops_cancel_all_unwrapped(
     assert posts(http) == [order_cancel_url(ORDER_ID_A), order_cancel_url(ORDER_ID_B)]
 
 
+ORDER_ID_D = "d0de0000-0000-4000-8000-00000000000d"
+ORDER_ID_E = "e0de0000-0000-4000-8000-00000000000e"
+
+
+def test_an_exception_that_stops_cancel_all_notes_which_orders_still_stand(
+    client: Client, http: HttpMock
+):
+    ids = (ORDER_ID_A, ORDER_ID_B, ORDER_ID_C, ORDER_ID_D, ORDER_ID_E)
+    cancelled, failed, stopped, untried, last = ids
+    http.get(ORDERS_URL, query={}, json=page(*map(open_order, ids)))
+    http.post(order_cancel_url(cancelled), json={})
+    http.post(order_cancel_url(failed), status=400, json=REFUSAL)
+    http.post(order_cancel_url(stopped), body=SyntheticStopError("synthetic"))
+
+    with pytest.raises(SyntheticStopError) as caught:
+        client.cancel_all_crypto_orders()
+
+    assert caught.value.__notes__ == [
+        f"Cancel-all stopped during the cancel of {stopped}, which may have been accepted."
+        f" Cancelled: {cancelled}. Failed: {failed}. Not attempted: {untried}, {last}."
+    ]
+
+
+def test_an_exception_on_the_first_cancel_notes_none_cancelled(client: Client, http: HttpMock):
+    http.get(ORDERS_URL, query={}, json=page(open_order(ORDER_ID_A), open_order(ORDER_ID_B)))
+    http.post(order_cancel_url(ORDER_ID_A), body=SyntheticStopError("synthetic"))
+
+    with pytest.raises(SyntheticStopError) as caught:
+        client.cancel_all_crypto_orders()
+
+    assert caught.value.__notes__ == [
+        f"Cancel-all stopped during the cancel of {ORDER_ID_A}, which may have been accepted."
+        f" Cancelled: none. Failed: none. Not attempted: {ORDER_ID_B}."
+    ]
+
+
 def test_cancel_all_with_every_cancel_failed_names_none_cancelled(client: Client, http: HttpMock):
     http.get(ORDERS_URL, query={}, json=page(open_order(ORDER_ID_A), open_order(ORDER_ID_B)))
     http.post(order_cancel_url(ORDER_ID_A), status=400, json=REFUSAL)
