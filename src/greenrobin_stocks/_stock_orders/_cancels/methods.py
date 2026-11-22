@@ -44,7 +44,8 @@ class SyncMethods(SyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: An open order holds a value a field can't read. A closed
+                order is never read into a model, so one with such a value is left out.
         """
         return self._run(open_orders(self._state, account_number))
 
@@ -126,8 +127,9 @@ class SyncMethods(SyncCore):
                 first failure is its ``__cause__``.
             RequestFailedError: A page's request failed; no cancel is sent. Its kind, such
                 as ``RequestRefusedError`` for an error status, says how.
-            UnreadableFieldError: The history holds a value a field can't read; no cancel
-                is sent.
+            UnreadableFieldError: An open order holds a value a field can't read; no cancel
+                is sent. A closed order is never read into a model, so one with such a value
+                doesn't stop the run.
         """
         return self._run(cancel_all(self._state, account_number))
 
@@ -165,7 +167,8 @@ class AsyncMethods(AsyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             RequestFailedError: A page's request failed; no partial list is returned. Its
                 kind, such as ``RequestRefusedError`` for an error status, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: An open order holds a value a field can't read. A closed
+                order is never read into a model, so one with such a value is left out.
         """
         return await self._run(open_orders(self._state, account_number))
 
@@ -249,7 +252,8 @@ class AsyncMethods(AsyncCore):
                 first failure is its ``__cause__``.
             RequestFailedError: A page's request failed; no cancel is sent. Its kind, such
                 as ``RequestRefusedError`` for an error status, says how.
-            UnreadableFieldError: The history holds a value a field can't read; no cancel
-                is sent.
+            UnreadableFieldError: An open order holds a value a field can't read; no cancel
+                is sent. A closed order is never read into a model, so one with such a value
+                doesn't stop the run.
         """
         return await self._run(cancel_all(self._state, account_number))

@@ -26,6 +26,7 @@ from tests.stock_orders.history.fixtures import (
     LIST_REQUESTS,
     ORDERS_URL,
     PAGE_2_URL,
+    UNREADABLE_FIELDS,
     all_orders,
     first_order,
     first_page,
@@ -39,8 +40,9 @@ from tests.stock_orders.history.fixtures import (
 
 pytestmark = pytest.mark.unit
 
-ID_FIELDS = ("id", "ref_id", "instrument_id")
+ID_FIELDS = ("id", "instrument_id")
 TEXT_FIELDS = (
+    "ref_id",
     "url",
     "account",
     "instrument",
@@ -194,6 +196,31 @@ def test_an_unreadable_field_raises_naming_the_model_and_field(client: Client, h
 
     assert str(raised.value).startswith("StockOrder.average_price:")
     assert "not-a-number" not in str(raised.value)
+
+
+@pytest.mark.parametrize(("field", "value"), UNREADABLE_FIELDS)
+def test_a_closed_order_the_model_cant_read_raises_with_no_partial_list(
+    client: Client, http: HttpMock, field: str, value: object
+):
+    # Unlike the open-order reads, the history reads every order, so it doesn't skip one.
+    closed = unfilled_cancelled_order()
+    closed[field] = value
+    http.get(ORDERS_URL, query={}, json=page(first_order(), closed))
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.get_all_stock_orders()
+
+    assert str(raised.value).startswith(f"StockOrder.{field}:")
+
+
+def test_a_ref_id_that_isnt_a_uuid_reads_as_the_text_sent(client: Client, http: HttpMock):
+    order = first_order()
+    order["ref_id"] = "synthetic-ref"
+    http.get(ORDERS_URL, query={}, json=page(order))
+
+    (found,) = client.get_all_stock_orders()
+
+    assert found.ref_id == "synthetic-ref"
 
 
 @pytest.mark.parametrize(

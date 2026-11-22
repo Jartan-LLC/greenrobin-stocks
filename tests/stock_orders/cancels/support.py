@@ -12,8 +12,10 @@ from pathlib import Path
 from typing import Any
 
 import httpx2
+import pytest
 
 from tests.conftest import HttpMock
+from tests.stock_orders.history.fixtures import UNREADABLE_FIELDS
 
 FIXTURES = Path(__file__).parent / "fixtures"
 COPIES = {
@@ -95,6 +97,21 @@ def open_order_without_id() -> dict[str, Any]:
     order = made_open(first_page()["results"][5])
     order["id"] = None
     return order
+
+
+def with_value(order: dict[str, Any], field: str, value: object) -> dict[str, Any]:
+    """``order`` with its ``field`` set to ``value``."""
+    order[field] = value
+    return order
+
+
+# The fields the model can't read, a ref_id that isn't a UUID and an id the model refuses: the
+# open-order reads never build a closed order, so none of these stops them.
+UNREADABLE_CLOSED_FIELDS: list[Any] = [
+    *UNREADABLE_FIELDS,
+    pytest.param("ref_id", "synthetic-ref", id="ref-id"),
+    pytest.param("id", "synthetic-id", id="id"),
+]
 
 
 # Reading requests

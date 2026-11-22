@@ -1,6 +1,6 @@
 """The open-orders read, the cancel and cancel-all, as routines both clients run.
 
-Requests leave only through history's ``list_stock_orders`` and the request path's
+Requests leave only through history's ``list_order_items`` and the request path's
 ``exchange``. Every caller input is checked before the routine's first request. Both cancels
 send through :func:`send_cancel`, which reads a success reply with history's
 ``order_of_reply``: one that holds no order with an id raises ``UnexpectedResponseError``,
@@ -19,6 +19,7 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import IncompleteResponseError
 from greenrobin_stocks._request import (
     CancelAllError,
+    JSONValue,
     RequestFailedError,
     UnexpectedResponseError,
 )
@@ -27,8 +28,9 @@ from greenrobin_stocks._stock_orders._cancels.window import window_start
 from greenrobin_stocks._stock_orders._history import (
     ORDERS_URL,
     StockOrder,
+    build_stock_order,
     check_order_id,
-    list_stock_orders,
+    list_order_items,
     order_of_reply,
 )
 
@@ -49,20 +51,40 @@ def open_orders(state: ClientState, account_number: str | None) -> Routine[list[
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
         ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
         RequestFailedError: A page's request failed; no partial list is returned.
-        UnreadableFieldError: An order holds a field the model can't read.
+        UnreadableFieldError: An open order holds a field the model can't read.
     """
     start = window_start(state.clock.now())
-    orders = yield from list_stock_orders(state, account_number=account_number, start_date=start)
-    return [order for order in orders if is_open(order)]
+    return (yield from read_open_orders(state, account_number=account_number, start_date=start))
 
 
-def is_open(order: StockOrder) -> bool:
-    """Tell whether an order is open: Robinhood still gives it a ``cancel`` URL.
+def read_open_orders(
+    state: ClientState, *, account_number: str | None, start_date: str | None = None
+) -> Routine[list[StockOrder]]:
+    """Read every page of the orders list, then build only the open orders into models.
 
-    The open-orders read and cancel-all both filter with it, so they agree on which orders
-    are open.
+    The open-orders read and cancel-all both read with it, so they agree on which orders are
+    open, and a closed order the model can't read stops neither.
+
+    Raises:
+        TypeError: ``account_number`` or ``start_date`` isn't a ``str``; nothing is sent.
+        ValueError: ``account_number`` isn't ASCII letters and digits, or ``start_date`` is
+            empty; nothing is sent.
+        RequestFailedError: A page's request failed; no partial list is returned.
+        UnreadableFieldError: An open order holds a field the model can't read.
     """
-    return order.cancel is not None
+    items = yield from list_order_items(state, account_number=account_number, start_date=start_date)
+    return [build_stock_order(item) for item in items if is_open(item)]
+
+
+def is_open(item: JSONValue) -> bool:
+    """Tell whether a listed order is open: Robinhood still gives it a ``cancel`` URL.
+
+    Only an object whose ``cancel`` is absent, null or ``""`` is closed. Anything else counts as
+    open, so the model reads it and refuses one it can't read, such as an item that isn't an
+    object or a ``cancel`` that isn't a string: an open order skipped as closed would stay
+    working unseen.
+    """
+    return not isinstance(item, dict) or item.get("cancel") not in (None, "")
 
 
 def cancel_order(state: ClientState, order_id: str) -> Routine[StockOrder | None]:
@@ -114,11 +136,12 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[StockOrder | None]
 def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[StockOrder]]:
     """Cancel every open order by its id, in the order read, each once, whatever the others do.
 
-    The open orders are read from the whole history, with no open-order window, so an open order
-    last updated before the window starts is cancelled too. Every open order's id is checked
-    with ``check_order_id`` before the first cancel. Given an ``account_number``, every open
-    order's ``account`` URL must then name that account, or nothing is cancelled. An order the
-    history lists more than once is cancelled and returned once. Each cancel is sent with
+    The open orders are read with :func:`read_open_orders` from the whole history, every page
+    before the first cancel, with no open-order window, so an open order last updated before
+    the window starts is cancelled too. Every open order's id is checked with
+    ``check_order_id`` before the first cancel. Given an ``account_number``, every open order's
+    ``account`` URL must then name that account, or nothing is cancelled. An order the history
+    lists more than once is cancelled and returned once. Each cancel is sent with
     :func:`send_cancel`, so a failed request and a success reply that holds no order with an id
     both count as a failed cancel. Any other exception stops the run at once and propagates with
     a note saying the cancel it stopped may have been accepted and counting the orders
@@ -144,15 +167,15 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
             ``UnexpectedResponseError`` for a reply that holds no order with an id included;
             it is raised after the last cancel, chained to the first failure.
         RequestFailedError: A page's request failed; nothing is cancelled.
-        UnreadableFieldError: An order holds a value the model can't read.
+        UnreadableFieldError: An open order holds a value the model can't read; nothing is
+            cancelled.
     """
-    history = yield from list_stock_orders(state, account_number=account_number)
+    open_orders_read = yield from read_open_orders(state, account_number=account_number)
     # Paging over a history that changes during the read may list an order twice; a second
     # cancel would be refused and report a cancelled order as failed.
     open_by_id: dict[str, StockOrder] = {}
-    for order in history:
-        if is_open(order):
-            open_by_id.setdefault(_open_order_id(order), order)
+    for order in open_orders_read:
+        open_by_id.setdefault(_open_order_id(order), order)
     if account_number is not None:
         _refuse_other_accounts(open_by_id.values(), account_number)
     cancelled: list[str] = []

@@ -13,6 +13,7 @@ from greenrobin_stocks import (
     IncompleteResponseError,
     RequestRefusedError,
     UnknownSymbolError,
+    UnreadableFieldError,
 )
 from tests.conftest import HttpMock
 from tests.stock_orders.history.fixtures import (
@@ -22,6 +23,7 @@ from tests.stock_orders.history.fixtures import (
     LIST_REQUESTS,
     ORDERS_URL,
     PAGE_2_URL,
+    UNREADABLE_FIELDS,
     all_orders,
     cancellable_order,
     first_order,
@@ -240,6 +242,30 @@ def test_a_failed_page_raises(client: Client, http: HttpMock):
         client.find_stock_orders(state="filled")
 
     assert raised.value.status == 500
+
+
+@pytest.mark.parametrize(("field", "value"), UNREADABLE_FIELDS)
+def test_an_order_the_model_cant_read_raises_with_no_partial_list(
+    client: Client, http: HttpMock, field: str, value: object
+):
+    closed = first_page()["results"][1]
+    closed[field] = value
+    http.get(ORDERS_URL, query={}, json=page(first_order(), closed))
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.find_stock_orders(state="filled")
+
+    assert str(raised.value).startswith(f"StockOrder.{field}:")
+
+
+def test_a_ref_id_that_isnt_a_uuid_matches_as_text(client: Client, http: HttpMock):
+    order = first_order()
+    order["ref_id"] = "synthetic-ref"
+    http.get(ORDERS_URL, query={}, json=page(first_page()["results"][1], order))
+
+    found = client.find_stock_orders(ref_id="synthetic-ref")
+
+    assert [o.raw for o in found] == [order]
 
 
 # The check order: names first, then numbers, then the symbol

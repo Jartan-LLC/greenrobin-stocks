@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx2
+import pytest
 
 from tests.conftest import HttpMock
 
@@ -96,6 +97,13 @@ def unreadable_order() -> dict[str, Any]:
     order = first_order()
     order["average_price"] = "not-a-number"
     return order
+
+
+# A field and a value of it the model can't read.
+UNREADABLE_FIELDS: list[Any] = [
+    pytest.param("quantity", ["synthetic"], id="decimal"),
+    pytest.param("created_at", "2026-13-45T99:00:00Z", id="timestamp"),
+]
 
 
 def partly_filled_cancelled_order() -> dict[str, Any]:

@@ -17,6 +17,7 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     StockOrder,
     UnexpectedResponseError,
+    UnreadableFieldError,
 )
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request import install_session_hook
@@ -28,16 +29,24 @@ from tests.stock_orders.cancels.support import (
     ACCOUNT,
     FULL_QUERY,
     ORDERS_URL,
+    PAGE_2_URL,
     REFUSAL_BODY,
+    UNREADABLE_CLOSED_FIELDS,
+    UNREADABLE_FIELDS,
     cancel,
     cancel_answer,
     cancel_url,
+    first_page,
     full_read,
+    made_open,
     open_order_without_id,
     open_orders,
     orders,
     page,
+    page_2_read,
     requests,
+    second_page,
+    with_value,
 )
 
 pytestmark = pytest.mark.unit
@@ -65,6 +74,94 @@ def test_no_open_order_sends_no_cancel(client: Client, http: HttpMock):
     assert client.cancel_all_stock_orders() == []
 
     assert requests(http) == [full_read()]
+
+
+# Only the open orders are read into models: a closed one the model can't read doesn't stop
+# the run, an open one does, before any cancel
+
+
+@pytest.mark.parametrize(("field", "value"), UNREADABLE_CLOSED_FIELDS)
+def test_a_closed_order_the_model_cant_read_doesnt_stop_the_run(
+    client: Client, http: HttpMock, field: str, value: object
+):
+    first, second = open_orders(2)
+    closed = with_value(orders(3)[2], field, value)
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, closed, second))
+    http.post(cancel_url(first["id"]), json=cancel_answer())
+    http.post(cancel_url(second["id"]), json=cancel_answer())
+
+    cancelled = client.cancel_all_stock_orders()
+
+    assert [order.raw for order in cancelled] == [first, second]
+    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
+
+
+def test_an_order_whose_cancel_is_empty_counts_as_closed_and_isnt_read(
+    client: Client, http: HttpMock
+):
+    (first,) = open_orders(1)
+    closed = with_value(with_value(orders(2)[1], "cancel", ""), "quantity", ["synthetic"])
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, closed))
+    http.post(cancel_url(first["id"]), json=cancel_answer())
+
+    cancelled = client.cancel_all_stock_orders()
+
+    assert [order.raw for order in cancelled] == [first]
+    assert requests(http) == [full_read(), cancel(first["id"])]
+
+
+@pytest.mark.parametrize(("field", "value"), UNREADABLE_FIELDS)
+def test_an_open_order_the_model_cant_read_raises_after_every_page_and_before_any_cancel(
+    client: Client, http: HttpMock, field: str, value: object
+):
+    one = first_page()
+    made_open(one["results"][0])
+    two = second_page()
+    with_value(made_open(two["results"][0]), field, value)
+    http.get(ORDERS_URL, query=FULL_QUERY, json=one)
+    http.get(PAGE_2_URL, json=two)
+    http.post(cancel_url(one["results"][0]["id"]), json=cancel_answer())
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.cancel_all_stock_orders()
+
+    assert str(raised.value).startswith(f"StockOrder.{field}:")
+    assert requests(http) == [full_read(), page_2_read()]
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        pytest.param("synthetic", id="not-an-object"),
+        pytest.param(with_value(orders(1)[0], "cancel", 5), id="cancel-not-a-string"),
+    ],
+)
+def test_an_item_not_known_to_be_closed_is_read_and_refused_before_any_cancel(
+    client: Client, http: HttpMock, item: object
+):
+    # Only an object whose cancel is absent, null or "" is skipped as closed; skipping anything
+    # else could leave an open order working unseen.
+    (first,) = open_orders(1)
+    http.get(ORDERS_URL, query=FULL_QUERY, json={"next": None, "results": [first, item]})
+    http.post(cancel_url(first["id"]), json=cancel_answer())
+
+    with pytest.raises(UnreadableFieldError):
+        client.cancel_all_stock_orders()
+
+    assert requests(http) == [full_read()]
+
+
+def test_an_open_order_whose_ref_id_isnt_a_uuid_is_cancelled(client: Client, http: HttpMock):
+    first, second = open_orders(2)
+    with_value(first, "ref_id", "synthetic-ref")
+    http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
+    http.post(cancel_url(first["id"]), json=cancel_answer())
+    http.post(cancel_url(second["id"]), json=cancel_answer())
+
+    cancelled = client.cancel_all_stock_orders()
+
+    assert [order.ref_id for order in cancelled] == ["synthetic-ref", second["ref_id"]]
+    assert requests(http) == [full_read(), cancel(first["id"]), cancel(second["id"])]
 
 
 FAILURES: list[Any] = [
@@ -452,16 +549,16 @@ def test_an_open_order_id_the_order_id_check_refuses_stops_the_run_before_any_ca
 ):
     # The model reads only a UUID as an id; this case gives an order an id the model would
     # refuse, so the run's own check is what refuses it.
-    read = routines.list_stock_orders
+    read = routines.read_open_orders
 
     def read_with_an_unsafe_id(
-        state: ClientState, *, account_number: str | None = None
+        state: ClientState, *, account_number: str | None, start_date: str | None = None
     ) -> Routine[list[StockOrder]]:
-        history = yield from read(state, account_number=account_number)
-        object.__setattr__(history[1], "id", "%2e%2e")
-        return history
+        found = yield from read(state, account_number=account_number, start_date=start_date)
+        object.__setattr__(found[1], "id", "%2e%2e")
+        return found
 
-    monkeypatch.setattr(routines, "list_stock_orders", read_with_an_unsafe_id)
+    monkeypatch.setattr(routines, "read_open_orders", read_with_an_unsafe_id)
     first, second = open_orders(2)
     http.get(ORDERS_URL, query=FULL_QUERY, json=page(first, second))
     http.post(cancel_url(first["id"]), json=cancel_answer())

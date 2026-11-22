@@ -2,7 +2,7 @@
 
 import pytest
 
-from greenrobin_stocks import Client, RequestRefusedError, StockOrder
+from greenrobin_stocks import Client, RequestRefusedError, StockOrder, UnreadableFieldError
 from tests.conftest import HttpMock
 from tests.stock_orders.cancels.support import (
     ACCOUNT,
@@ -10,6 +10,8 @@ from tests.stock_orders.cancels.support import (
     FULL_QUERY,
     ORDERS_URL,
     PAGE_2_URL,
+    UNREADABLE_CLOSED_FIELDS,
+    UNREADABLE_FIELDS,
     bounded_read,
     first_page,
     made_open,
@@ -18,6 +20,7 @@ from tests.stock_orders.cancels.support import (
     page_2_read,
     requests,
     second_page,
+    with_value,
 )
 
 pytestmark = pytest.mark.unit
@@ -71,6 +74,65 @@ def test_open_orders_on_both_pages_are_kept_across_the_page_boundary(
 
     assert [order.id for order in found] == [one["results"][3]["id"], two["results"][1]["id"]]
     assert requests(http) == [bounded_read(), page_2_read()]
+
+
+@pytest.mark.parametrize(("field", "value"), UNREADABLE_CLOSED_FIELDS)
+def test_a_closed_order_the_model_cant_read_is_left_out_and_the_open_ones_returned(
+    client: Client, http: HttpMock, field: str, value: object
+):
+    first, closed, third = orders(3)
+    with_value(closed, field, value)
+    http.get(ORDERS_URL, query=BOUNDED_QUERY, json=page(made_open(first), closed, made_open(third)))
+
+    found = client.get_all_open_stock_orders()
+
+    assert [order.raw for order in found] == [first, third]
+    assert requests(http) == [bounded_read()]
+
+
+def test_an_order_whose_cancel_is_empty_counts_as_closed_and_isnt_read(
+    client: Client, http: HttpMock
+):
+    first, closed = orders(2)
+    with_value(with_value(closed, "cancel", ""), "quantity", ["synthetic"])
+    http.get(ORDERS_URL, query=BOUNDED_QUERY, json=page(made_open(first), closed))
+
+    found = client.get_all_open_stock_orders()
+
+    assert [order.raw for order in found] == [first]
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        pytest.param("synthetic", id="not-an-object"),
+        pytest.param(with_value(orders(1)[0], "cancel", 5), id="cancel-not-a-string"),
+    ],
+)
+def test_an_item_not_known_to_be_closed_is_read_and_refused(
+    client: Client, http: HttpMock, item: object
+):
+    (first,) = orders(1)
+    http.get(
+        ORDERS_URL, query=BOUNDED_QUERY, json={"next": None, "results": [made_open(first), item]}
+    )
+
+    with pytest.raises(UnreadableFieldError):
+        client.get_all_open_stock_orders()
+
+
+@pytest.mark.parametrize(("field", "value"), UNREADABLE_FIELDS)
+def test_an_open_order_the_model_cant_read_raises(
+    client: Client, http: HttpMock, field: str, value: object
+):
+    first, second = orders(2)
+    with_value(made_open(second), field, value)
+    http.get(ORDERS_URL, query=BOUNDED_QUERY, json=page(made_open(first), second))
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.get_all_open_stock_orders()
+
+    assert str(raised.value).startswith(f"StockOrder.{field}:")
 
 
 @pytest.mark.parametrize("status", [500, 404])

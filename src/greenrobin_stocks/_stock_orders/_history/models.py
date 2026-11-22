@@ -112,7 +112,7 @@ class StockOrder(Model):
     """
 
     id: str | None = id_field()
-    ref_id: str | None = id_field()
+    ref_id: str | None = text_field()
     instrument_id: str | None = id_field()
     url: str | None = text_field()
     account: str | None = text_field()
