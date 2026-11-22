@@ -293,6 +293,7 @@ NOT_OURS: dict[str, bytes] = {
     "utf-8-bom": b"\xef\xbb\xbf" + json.dumps(file_of(FAKE_API_KEY, FAKE_PRIVATE_KEY)).encode(),
     "empty": b"",
     "a-list": b"[]",
+    "nested-too-deep": b"[" * 100_000 + b"]" * 100_000,
     "no-marker": json.dumps(
         {"version": 1, "api_key": FAKE_API_KEY, "private_key": FAKE_PRIVATE_KEY}
     ).encode(),

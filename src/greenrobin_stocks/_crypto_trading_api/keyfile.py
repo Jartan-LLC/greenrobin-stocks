@@ -122,7 +122,9 @@ def _key_texts(data: bytes) -> tuple[str, str] | None:
     """The file's two key texts, or ``None`` for a file this library didn't write."""
     try:
         content: object = json.loads(data.decode("utf-8"))
-    except ValueError:  # UnicodeDecodeError or json.JSONDecodeError, which holds the text
+    except (ValueError, RecursionError):
+        # UnicodeDecodeError, json.JSONDecodeError (which holds the text), or JSON nested
+        # too deep for the decoder.
         return None
     if not isinstance(content, dict):
         return None
