@@ -23,7 +23,7 @@ Each name in 3.4.16's `__all__`. A kept name is a method of both `Client` and `A
 | `export_completed_crypto_orders` | kept |  |  |  |
 | `export_completed_option_orders` | kept |  |  |  |
 | `export_completed_stock_orders` | kept |  |  |  |
-| `filter_data` | removed |  | now private: it implemented `info=`, which 4.0.0 drops; read a model's attributes instead | #60, convention N-7 and R-4 |
+| `filter_data` | removed |  | it implemented `info=`, which 4.0.0 drops; read a model's attributes instead | #60, convention N-7 and R-4 |
 | `find_instrument_data` | kept |  |  |  |
 | `find_options_by_expiration` | kept |  |  |  |
 | `find_options_by_expiration_and_strike` | kept |  |  |  |
@@ -150,12 +150,12 @@ Each name in 3.4.16's `__all__`. A kept name is a method of both `Client` and `A
 | `order_sell_stop_loss` | kept |  |  |  |
 | `order_sell_trailing_stop` | kept |  |  |  |
 | `post_symbols_to_watchlist` | kept |  |  |  |
-| `request_delete` | removed |  | now private: a failed request raises with Robinhood's status and body | #60, convention N-7 |
-| `request_document` | removed |  | now private: it returned an HTTP library's response type; the document methods download documents | #60, convention N-7 |
-| `request_get` | removed |  | now private: a failed request raises with Robinhood's status and body, so the method a caller already calls shows the failure | #60, convention N-7 |
-| `request_post` | removed |  | now private: a rejected order or transfer raises with Robinhood's status and body | #60, convention N-7 |
+| `request_delete` | removed |  | a failed request raises with Robinhood's status and body | #60, convention N-7 |
+| `request_document` | removed |  | it returned an HTTP library's response type; the document methods download documents | #60, convention N-7 |
+| `request_get` | removed |  | a failed request raises with Robinhood's status and body, so the method a caller already calls shows the failure | #60, convention N-7 |
+| `request_post` | removed |  | a rejected order or transfer raises with Robinhood's status and body | #60, convention N-7 |
 | `unlink_bank_account` | kept |  |  |  |
-| `update_session` | removed |  | now private: each client holds its own session, and `http_client=` gives a caller its own headers, proxies and hooks | #60, convention N-7 |
+| `update_session` | removed |  | each client holds its own session, and `http_client=` gives a caller its own headers, proxies and hooks | #60, convention N-7 |
 | `withdrawl_funds_to_bank_account` | renamed | `withdraw_funds_to_bank_account` | the 3.4.16 name is misspelled; no alias | #60, convention N-3 |
 
 ## 4.0.0 exports

@@ -36,8 +36,9 @@ once instead of warning first. The [deprecation rule](support.md#deprecations) a
 on.
 
 The [changelog](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/CHANGELOG.md) lists every
-change in 4.0.0, new methods included. [API changes](api-diff.md) gives the reason and the issue for
-each name the private 3.4.16 build exported, and the signature of every 4.0.0 method.
+change in 4.0.0, new methods included. [API changes](api-diff.md) gives what became of each name the
+private 3.4.16 build exported, with the reason and the issue for each one removed or renamed, and
+the signature of every 4.0.0 method.
 
 In the snippets, `rh` is `robin_stocks.robinhood` in 3.4.0 code, and in 4.0.0 code a logged-in
 `greenrobin_stocks.Client`, created as the first rule shows. Every username, password, account
@@ -515,8 +516,10 @@ An order, transfer, cancel or other request that changes something is sent once,
 timeout, a dropped connection or an error status. The one resend is after a 401 that renewed the
 session. After `RequestTimeoutError` or `ConnectionFailedError`, the order or transfer may have been
 made: read the open orders, or the bank transfers, before placing it again. The same holds for an
-order whose reply can't be read: it raises `UnexpectedResponseError`, whose message says the order
-may have been placed.
+order whose POST went through but whose reply can't be read. A crypto or option order then raises
+`UnexpectedResponseError`, whose message says the order may have been placed. A stock order raises
+`UnreadableFieldError`, or `UnexpectedResponseError` when the reply isn't JSON, without that
+message: after either one from a stock order method, read the open orders before placing it again.
 
 Find:
 

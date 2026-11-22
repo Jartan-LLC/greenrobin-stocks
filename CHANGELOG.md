@@ -118,8 +118,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - Breaking: the API is methods of `Client` and `AsyncClient`. Replace
   `import robin_stocks.robinhood as rh` with `import greenrobin_stocks` and
   `rh = greenrobin_stocks.Client()`, then call the same names on `rh`, with the renames and
-  removals below; on an `AsyncClient`, await each call. A 3.4.x function name used on the
-  package (`greenrobin_stocks.login`, `from greenrobin_stocks import get_quotes`) raises an
+  removals below; on an `AsyncClient`, await each call. The
+  [migration guide](https://jartan-llc.github.io/greenrobin-stocks/migrating.html) gives each
+  change as code to find and code to write. A 3.4.x function name used on the package
+  (`greenrobin_stocks.login`, `from greenrobin_stocks import get_quotes`) raises an
   `ImportError`, also a `GreenrobinStocksError`, that names `Client` and the migration guide.
 - Breaking: Python 3.11 or later is required.
 - Breaking: requests go through httpx2. The package installs one dependency, `httpx2`;
@@ -139,13 +141,16 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   with Robinhood's `status` and `body`; `UnexpectedResponseError` for a 2xx answer the call
   can't use, such as one that isn't JSON or is a page without its `results` list;
   `RequestTimeoutError` for a timeout; `ConnectionFailedError` for any other transport failure.
-  A read over several pages returns every page or raises. An order whose POST went through but
-  whose reply can't be read raises `UnexpectedResponseError`, whose message says the order may
-  have been placed: read the open orders before placing it again. `IncompleteResponseError` (a
-  record lacks a field the call needs) and `UnreadableFieldError` (a field holds a value the
-  library can't read, or an answer that should be one record isn't a JSON object) mean
-  Robinhood's data changed shape: retrying won't help, so report it. Neither is a
-  `RequestFailedError`. Catch `GreenrobinStocksError` for every error the library defines.
+  A read over several pages returns every page or raises. A crypto or option order whose POST
+  went through but whose reply can't be read raises `UnexpectedResponseError`, whose message
+  says the order may have been placed. A stock order's unreadable reply raises
+  `UnreadableFieldError`, or `UnexpectedResponseError` when it isn't JSON, without that message.
+  After any of these from an order method, read the open orders before placing the order again.
+  Otherwise, `IncompleteResponseError` (a record lacks a field the call needs) and
+  `UnreadableFieldError` (a field holds a value the library can't read, or an answer that should
+  be one record isn't a JSON object) mean Robinhood's data changed shape: retrying won't help,
+  so report it. Neither is a `RequestFailedError`. Catch `GreenrobinStocksError` for every
+  error the library defines.
 - Breaking: a call that looks up what you name raises when nothing matches:
   `UnknownSymbolError` for a symbol, `OptionNotFoundError` or `AmbiguousOptionError` for an
   option, `NoTradableChainError` for a symbol without an option chain,
@@ -413,10 +418,12 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 ### Removed
 
 - Breaking: functions removed, with what to use instead:
-  - `filter_data`, `request_delete`, `request_document`, `request_get`, `request_post` and
-    `update_session`: now private. Read a model's attributes where you used `filter_data`; a
-    failed request raises with Robinhood's status and body; each client holds its own session,
-    and `http_client=` takes your own headers, proxies and hooks.
+  - `filter_data`: read the attribute of the model a method returns, since `info=` is gone too.
+  - `request_delete`, `request_get` and `request_post`: call the client method for what you
+    deleted, read or sent; a failed request raises with Robinhood's status and body.
+  - `request_document`: use `download_document`, which saves the document and returns its path.
+  - `update_session`: each client holds its own session; pass your own `httpx2.Client` as
+    `http_client=` for your own headers, proxies and hooks.
   - `get_all_stocks_from_market_tag`, `get_top_100` and `get_top_movers`: Robinhood's
     midlands/tags endpoint answers 404, and nothing replaces them (#61).
   - `get_currency_pairs`: use `get_crypto_currency_pairs`, which reads the same pairs.
@@ -543,6 +550,6 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   polling (#91)
 - `order_buy_trailing_stop` and `order_sell_trailing_stop` set the stop price from the last
   regular-hours trade. Before, they used the extended-hours price whenever there was one
-  (pull request #29)
+  (#29)
 
 [Unreleased]: https://github.com/Jartan-LLC/greenrobin-stocks/commits/main

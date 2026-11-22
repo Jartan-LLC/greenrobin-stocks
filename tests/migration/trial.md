@@ -7,9 +7,10 @@ archives under `runs/` are how the trial can be checked and rerun.
 
 The trial checks that the guide alone is enough to migrate the sample: every call the sample
 makes reaches the mocks as the sample meant, and a call whose rule leaves the decision to the
-caller sends nothing. A run checks the guide its prompt held, recorded as the run's guide blob.
-`git diff <guide blob> HEAD:docs/migrating.md` shows what the guide has changed since; those
-changes are unchecked until the next run.
+caller sends nothing. A run checks the guide its prompt held: the lines between `<guide>` and
+`</guide>` in the run archive's `prompt.txt`. Comparing them with `docs/migrating.md`, as "Reading
+an archive" shows, gives what the guide has changed since; those changes are unchecked until the
+next run.
 
 The agent started with no context: it received the guide and the sample as text in one prompt,
 and nothing else. It could not reach the repository, an installed package or the web. Means A,
@@ -108,6 +109,7 @@ unzip -l tests/migration/runs/run-<N>.zip
 unzip -p tests/migration/runs/run-<N>.zip __main__.py
 unzip -p tests/migration/runs/run-<N>.zip prompt.txt
 unzip -p tests/migration/runs/run-<N>.zip transcript.jsonl
+unzip -p tests/migration/runs/run-<N>.zip prompt.txt | sed '1,/^<guide>$/d;/^<\/guide>$/,$d' | diff - docs/migrating.md
 ```
 
 ## Rule map
