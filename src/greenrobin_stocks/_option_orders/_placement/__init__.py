@@ -4,12 +4,11 @@ It imports the option-order vocabulary from
 ``greenrobin_stocks._option_orders._history``, never from ``greenrobin_stocks._option_orders``,
 which imports this package.
 
-Every stage name of an option order is package-private: defined in its module, re-imported
-here, and exported from no package. The single-leg order methods on both clients are the
-mixins of ``methods``.
+Every name below is package-private: defined in its module, re-imported here, and exported
+from no package. The single-leg order methods on both clients are the mixins of ``methods``.
 """
 
-# Each stage name is re-imported with a redundant alias, the form type checkers and ruff's
+# Each name is re-imported with a redundant alias, the form type checkers and ruff's
 # F401 read as an explicit re-export.
 from greenrobin_stocks._option_orders._placement.bodies import OrderLeg as OrderLeg
 from greenrobin_stocks._option_orders._placement.bodies import build_order_body as build_order_body

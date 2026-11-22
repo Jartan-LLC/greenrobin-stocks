@@ -99,8 +99,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -214,8 +214,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -333,8 +333,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -453,8 +453,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -560,8 +560,7 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent.
+            ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -665,8 +664,7 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent.
+            ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -769,8 +767,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
@@ -871,8 +869,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
@@ -977,8 +975,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
@@ -1084,8 +1082,8 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
@@ -1177,8 +1175,7 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent.
+            ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
@@ -1268,8 +1265,7 @@ class SyncMethods(SyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent.
+            ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
@@ -1383,8 +1379,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -1498,8 +1494,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -1617,8 +1613,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -1737,8 +1733,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -1844,8 +1840,7 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent.
+            ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -1949,8 +1944,7 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent.
+            ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option matches the contract; no order is sent.
             AmbiguousOptionError: Several options match the contract; no order is sent.
             NoTradableChainError: The symbol has no tradable option chain; no order is sent.
@@ -2053,8 +2047,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
@@ -2155,8 +2149,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
@@ -2261,8 +2255,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
@@ -2368,8 +2362,8 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent; a price off the option's tick, before the order is sent.
+            ValueError: A value an argument check above refuses, before anything is sent; a
+                price off the option's tick, before the order is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
@@ -2461,8 +2455,7 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent.
+            ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
@@ -2552,8 +2545,7 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number is ``None``, a ``float``, a ``bool`` or another refused type, or a
                 choice or ``account_number`` isn't a ``str``; nothing is sent.
-            ValueError: A value its rule refuses, as listed above, is raised before anything is
-                sent.
+            ValueError: A value an argument check above refuses, before anything is sent.
             OptionNotFoundError: No option has that id; no order is sent.
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
