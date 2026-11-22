@@ -63,8 +63,8 @@ def _instrument_ref(item: Mapping[str, Any]) -> InstrumentRef:
         raise IncompleteResponseError("instrument_id", subject=symbol)
     if quote.instrument is None:
         raise IncompleteResponseError("instrument", subject=symbol)
-    instrument_id = check_instrument_id(quote.instrument_id, argument="instrument_id")
-    return InstrumentRef(symbol=symbol, id=instrument_id, url=quote.instrument)
+    # The model reads only a hyphenated UUID into ``instrument_id``, so it is safe in a URL path.
+    return InstrumentRef(symbol=symbol, id=quote.instrument_id.lower(), url=quote.instrument)
 
 
 def select_price(

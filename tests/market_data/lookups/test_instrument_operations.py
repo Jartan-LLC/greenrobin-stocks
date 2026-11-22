@@ -23,6 +23,7 @@ from greenrobin_stocks._market_data import (
     instruments_for_ids,
     instruments_for_urls,
 )
+from greenrobin_stocks._models.base import UnreadableFieldError
 from tests.conftest import HttpMock
 from tests.market_data.lookups.fixtures import (
     AAPL_ID,
@@ -116,6 +117,15 @@ def test_an_instrument_without_an_id_raises_naming_the_symbol(client: Client, ht
         client._run(instrument_id_for_symbol(client._state, "AAPL"))
 
     assert (raised.value.field, raised.value.subject) == ("id", "AAPL")
+
+
+def test_an_instrument_id_that_isnt_a_uuid_is_unreadable(client: Client, http: HttpMock):
+    record = aapl()
+    record["id"] = "../accounts"
+    http.get(INSTRUMENTS, query={"symbol": "AAPL"}, json=page(record))
+
+    with pytest.raises(UnreadableFieldError, match=r"^StockInstrument\.id: "):
+        client._run(instrument_id_for_symbol(client._state, "AAPL"))
 
 
 # instruments_for_urls

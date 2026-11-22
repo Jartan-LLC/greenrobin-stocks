@@ -106,7 +106,8 @@ def instrument_id_for_symbol(state: ClientState, symbol: str) -> Routine[str]:
     instrument = yield from instrument_for_symbol(state, sent)
     if instrument.id is None:
         raise IncompleteResponseError("id", subject=sent)
-    return check_instrument_id(instrument.id, argument="id")
+    # The model reads only a hyphenated UUID into ``id``, so it is safe in a URL path.
+    return instrument.id.lower()
 
 
 def instruments_for_urls(

@@ -30,7 +30,7 @@ from greenrobin_stocks._market_data import (
     read_by_symbols,
     select_price,
 )
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.base import UnreadableFieldError, build
 from tests.conftest import HttpMock
 from tests.market_data.lookups.fixtures import (
     AAPL_ID,
@@ -222,6 +222,13 @@ def test_a_quote_without_its_instrument_raises_naming_the_symbol(
         client._run(instrument_refs_for_symbols(client._state, ["MSFT", "AAPL"]))
 
     assert (raised.value.field, raised.value.subject) == (field, "MSFT")
+
+
+def test_a_quote_instrument_id_that_isnt_a_uuid_is_unreadable(client: Client, http: HttpMock):
+    answer_quotes(http, "AAPL", json=quotes(quote(instrument_id="../accounts")))
+
+    with pytest.raises(UnreadableFieldError, match=r"^StockQuote\.instrument_id: "):
+        client._run(instrument_refs_for_symbols(client._state, ["AAPL"]))
 
 
 def test_instrument_refs_read_the_inactive_400_as_unknown_symbols(client: Client, http: HttpMock):
