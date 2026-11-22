@@ -19,7 +19,6 @@ from greenrobin_stocks import (
     ConnectionFailedError,
     RequestRefusedError,
     RequestTimeoutError,
-    RetryLaterError,
     UnexpectedResponseError,
 )
 from greenrobin_stocks._banking._transfers.routines import TRANSFER_OUTCOME
@@ -37,9 +36,11 @@ from tests.banking.transfers.support import (
     NOT_POSITIVE,
     PLACES_MESSAGE,
     RELATIONSHIP_URL,
+    SENT_FAILURES,
     TOO_PRECISE,
     TRANSFER_NAMES,
     TRANSFERS_URL,
+    UNNOTED_FAILURES,
     ZERO_MESSAGE,
     assert_no_banking_record,
     assert_not_sent_again,
@@ -121,29 +122,17 @@ def test_the_amount_checks_answer_the_same_under_a_small_caller_context_with_an_
 
 
 # A failed POST raises after exactly one POST, after the listing. A failure once the POST
-# reached Robinhood carries the transfer note, a 4xx refusal none; a success reply that
-# can't be read as a transfer says it in its message
+# reached Robinhood carries the transfer note, a 4xx refusal or a failure before connecting
+# none; a success reply that can't be read as a transfer says it in its message
 
 POST_FAILURES = [
-    ("400", {"status": 400, "json": {"detail": "synthetic refusal"}}, RequestRefusedError),
+    *SENT_FAILURES,
+    *UNNOTED_FAILURES,
     ("403", {"status": 403, "json": {"detail": "synthetic refusal"}}, RequestRefusedError),
-    ("500", {"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError),
-    (
-        "503",
-        {"status": 503, "json": {"detail": "synthetic"}, "headers": {"Retry-After": "1"}},
-        RetryLaterError,
-    ),
-    (
-        "429",
-        {"status": 429, "json": {"detail": "synthetic"}, "headers": {"Retry-After": "1"}},
-        RetryLaterError,
-    ),
-    ("dropped", {"body": httpx2.RemoteProtocolError("synthetic")}, ConnectionFailedError),
-    ("text-201", {"status": 201, "body": "not json"}, UnexpectedResponseError),
     ("list-201", {"status": 201, "json": [1]}, UnexpectedResponseError),
 ]
 WARNED = {"list-201"}
-NOTED = {"500", "503", "dropped", "text-201"}
+NOTED = {i for i, _, _ in SENT_FAILURES}
 TRANSFER_NOTE = "The transfer may have been made: read the bank transfers before trying again."
 
 
@@ -174,7 +163,8 @@ def test_a_failed_post_raises_after_the_listing_and_one_post(  # noqa: PLR0913, 
     assert type(raised.value) is error
     if isinstance(raised.value, RequestRefusedError):
         assert raised.value.status == reply["status"]
-        assert raised.value.body == reply["json"]
+        if "json" in reply:
+            assert raised.value.body == reply["json"]
     assert (TRANSFER_OUTCOME in str(raised.value)) is warned
     assert getattr(raised.value, "__notes__", []) == ([TRANSFER_NOTE] if noted else [])
     assert harness_run.clock.waits == []

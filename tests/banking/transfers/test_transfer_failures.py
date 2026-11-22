@@ -4,7 +4,8 @@ Every failure raises the request path's exception after exactly one POST, withou
 and the transfer is never sent again. A failure once the POST reached Robinhood, other than a
 4xx refusal, carries a note saying the transfer may have been made, and a reply that can't be
 read as a transfer with an id says so in its message. A 401 gets one resend of the same form
-once the session is renewed. Nothing is logged in place of raising.
+once the session is renewed. Nothing is logged in place of raising. An ``AsyncClient``
+transfer cancelled once its POST was sent raises ``CancelledError`` with no note.
 """
 
 import httpx2
@@ -13,7 +14,6 @@ import pytest
 from greenrobin_stocks import (
     BankTransfer,
     Client,
-    ConnectionFailedError,
     RequestFailedError,
     RequestRefusedError,
     RequestTimeoutError,
@@ -32,6 +32,7 @@ from tests.banking.transfers.support import (
     UNNOTED_FAILURES,
     assert_no_banking_record,
     assert_not_sent_again,
+    cancel_once_sent,
     form,
     notes,
     only_call,
@@ -206,33 +207,11 @@ def test_a_session_renewal_failing_before_the_post_carries_no_note(
 
 
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
-def test_a_dropped_connection_raises_after_one_post(
-    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str
-):
-    watch_logs(caplog)
-    http.post(TRANSFERS_URL, body=httpx2.RemoteProtocolError("synthetic"))
+def test_an_async_transfer_cancelled_once_its_post_was_sent_raises_with_no_note(name: str):
+    error, received = cancel_once_sent(lambda c: getattr(c, name)(RELATIONSHIP_URL, "100"))
 
-    with pytest.raises(ConnectionFailedError):
-        transfer(client, name, RELATIONSHIP_URL, "100")
-
-    assert_one_post(http)
-    assert_no_banking_record(caplog)
-    assert_not_sent_again(client, http)
-
-
-@pytest.mark.parametrize("name", TRANSFER_NAMES)
-def test_a_reply_that_is_not_json_raises_after_one_post(
-    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, name: str
-):
-    watch_logs(caplog)
-    http.post(TRANSFERS_URL, status=201, body="not json")
-
-    with pytest.raises(UnexpectedResponseError):
-        transfer(client, name, RELATIONSHIP_URL, "100")
-
-    assert_one_post(http)
-    assert_no_banking_record(caplog)
-    assert_not_sent_again(client, http)
+    assert notes(error) == []
+    assert [(r.method, str(r.url)) for r in received] == [("POST", TRANSFERS_URL)]
 
 
 # A reply that can't be read as a transfer with an id is a request failure: the transfer

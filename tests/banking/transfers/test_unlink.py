@@ -5,7 +5,8 @@ record Robinhood sends back as a ``BankAccount``, or ``None``. A bank id that co
 the request's path is refused before anything is sent, and every failure raises after the
 one POST. A failure once the POST reached Robinhood, other than a 4xx refusal, carries a note
 saying the account may have been unlinked, and a reply that can't be read as a bank account
-with an id says so in its message.
+with an id says so in its message. An ``AsyncClient`` unlink cancelled once its POST was
+sent raises ``CancelledError`` with no note.
 """
 
 from datetime import UTC, datetime
@@ -33,12 +34,15 @@ from tests.banking.transfers.support import (
     SENT_FAILURES,
     UNNOTED_FAILURES,
     assert_no_banking_record,
+    assert_not_sent_again,
+    cancel_once_sent,
     notes,
     only_call,
     relationship,
     unlink_url,
 )
 from tests.conftest import HttpMock
+from tests.harness import HarnessRun
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
 
 pytestmark = pytest.mark.unit
@@ -251,9 +255,10 @@ SENT_UNLINK_FAILURES = [
     [(r, k) for _, r, k in SENT_UNLINK_FAILURES],
     ids=[i for i, _, _ in SENT_UNLINK_FAILURES],
 )
-def test_a_failure_after_the_unlink_post_was_sent_says_it_may_have_been_unlinked(
+def test_a_failure_after_the_unlink_post_was_sent_says_it_may_have_been_unlinked(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     client: Client,
     http: HttpMock,
+    harness_run: HarnessRun,
     caplog: pytest.LogCaptureFixture,
     reply: dict[str, object],
     kind: type[RequestFailedError],
@@ -267,8 +272,10 @@ def test_a_failure_after_the_unlink_post_was_sent_says_it_may_have_been_unlinked
     assert type(raised.value) is kind
     assert notes(raised.value) == [UNLINKED_NOTE]
     assert "may have been" not in str(raised.value)
+    assert harness_run.clock.waits == []
     assert_one_unlink_post(http)
     assert_no_banking_record(caplog)
+    assert_not_sent_again(client, http)
 
 
 @pytest.mark.parametrize(
@@ -276,9 +283,10 @@ def test_a_failure_after_the_unlink_post_was_sent_says_it_may_have_been_unlinked
     [(r, k) for _, r, k in UNNOTED_FAILURES],
     ids=[i for i, _, _ in UNNOTED_FAILURES],
 )
-def test_an_unlink_refused_with_a_4xx_or_never_connected_carries_no_note(
+def test_an_unlink_refused_with_a_4xx_or_never_connected_carries_no_note(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     client: Client,
     http: HttpMock,
+    harness_run: HarnessRun,
     caplog: pytest.LogCaptureFixture,
     reply: dict[str, object],
     kind: type[RequestFailedError],
@@ -291,8 +299,17 @@ def test_an_unlink_refused_with_a_4xx_or_never_connected_carries_no_note(
 
     assert type(raised.value) is kind
     assert notes(raised.value) == []
+    assert harness_run.clock.waits == []
     assert_one_unlink_post(http)
     assert_no_banking_record(caplog)
+    assert_not_sent_again(client, http)
+
+
+def test_an_async_unlink_cancelled_once_its_post_was_sent_raises_with_no_note():
+    error, received = cancel_once_sent(lambda c: c.unlink_bank_account(RELATIONSHIP_ID))
+
+    assert notes(error) == []
+    assert [(r.method, str(r.url)) for r in received] == [("POST", unlink_url(RELATIONSHIP_ID))]
 
 
 def test_an_unlink_answered_401_is_resent_once_with_no_body(client: Client, http: HttpMock):

@@ -63,6 +63,8 @@ TRANSFER_PHRASES = [
     "has no ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``",
     "every failure of it except a 4xx refusal carries a note saying the transfer may have been made",
     "a 5xx, a read or write timeout and a dropped connection among them",
+    "an ``AsyncClient`` call cancelled once its request was sent",
+    "the ``CancelledError`` carries no note",
 ]
 UNLINK_PHRASES = [
     "the record Robinhood sends back",
@@ -71,6 +73,8 @@ UNLINK_PHRASES = [
     "may have been unlinked",
     "every failure of it except a 4xx refusal carries a note saying the account may have been unlinked",
     "a 5xx, a read or write timeout and a dropped connection among them",
+    "an ``AsyncClient`` call cancelled once its request was sent",
+    "the ``CancelledError`` carries no note",
 ]
 
 

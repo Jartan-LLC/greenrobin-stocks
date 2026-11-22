@@ -6,8 +6,10 @@ URLs are written out apart from the library's own, so a test pins the URL a call
 and the messages are copied as literals, so a test pins their text.
 """
 
+import asyncio
 import json
 import logging
+from collections.abc import Callable, Coroutine
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
@@ -16,6 +18,7 @@ import httpx2
 import pytest
 
 from greenrobin_stocks import (
+    AsyncClient,
     BankTransfer,
     Client,
     ConnectionFailedError,
@@ -24,10 +27,12 @@ from greenrobin_stocks import (
     RetryLaterError,
     UnexpectedResponseError,
 )
+from greenrobin_stocks._core import set_logged_in
 from greenrobin_stocks._request import request
 from tests.banking.bank_reads.support import FIXTURES as BANK_READS_FIXTURES
 from tests.banking.support import package_records
 from tests.conftest import API, Call, HttpMock, sent
+from tests.harness import SYNTHETIC_AUTHORIZATION
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -164,3 +169,39 @@ def assert_not_sent_again(client: Client, http: HttpMock) -> None:
 def notes(error: BaseException) -> list[str]:
     """The notes added to ``error``, ``[]`` when none."""
     return getattr(error, "__notes__", [])
+
+
+def cancel_once_sent(
+    call: Callable[[AsyncClient], Coroutine[Any, Any, object]],
+) -> tuple[asyncio.CancelledError, list[httpx2.Request]]:
+    """Cancel ``call`` on a logged-in ``AsyncClient`` once its first request is sent.
+
+    The request is never answered. Returns the ``CancelledError`` the call raised and
+    every request it sent.
+    """
+    received: list[httpx2.Request] = []
+
+    async def main() -> asyncio.CancelledError:
+        sending = asyncio.Event()
+
+        async def handler(request: httpx2.Request) -> httpx2.Response:
+            received.append(request)
+            sending.set()
+            await asyncio.Event().wait()
+            raise AssertionError("the request is never answered")
+
+        http = httpx2.AsyncClient(transport=httpx2.MockTransport(handler))
+        client = AsyncClient(http_client=http)
+        set_logged_in(client._state, True)
+        client._state.set_header("Authorization", SYNTHETIC_AUTHORIZATION)
+        try:
+            task = asyncio.create_task(call(client))
+            await sending.wait()
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError) as raised:
+                await task
+        finally:
+            await http.aclose()
+        return raised.value
+
+    return asyncio.run(main()), received
