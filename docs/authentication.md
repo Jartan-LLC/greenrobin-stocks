@@ -422,10 +422,14 @@ or no device token can't be renewed, so the keep-alive leaves it alone.
 
 When Robinhood answers a keep-alive refresh 429 or 503, or the refresh can't connect, Robinhood
 didn't act on it and the session is unchanged. If its access token is not within 60 seconds of
-expiry, the call goes ahead with that token: the client logs a WARNING naming the status or the
-connection failure, and the next call tries the renewal again. A token at or past that margin
-raises instead, as [Renewal during use](#renewal-during-use) says, and the call's own request
-isn't sent: `RetryLaterError`, or `ConnectionFailedError` or `RequestTimeoutError` when the
-refresh can't connect. Any other failure raises `FullLoginRequiredError`, as any renewal does,
-and the request isn't sent. With the default, the first call of a run on a session older than
-24 hours is where any of this can happen.
+expiry, the call goes ahead with that token, and the client logs a WARNING naming the status or
+the connection failure. The client then waits before it tries the keep-alive again, as long as
+the answer's Retry-After header asks, or 60 seconds when it gives none. Calls during the wait go
+out with the same token and send no refresh. The wait ends early when the session changes, for
+example when the client picks up a pair that another client sharing its session file saved, and
+it never delays a renewal near expiry or on a 401. A token at or past that margin raises
+instead, as [Renewal during use](#renewal-during-use) says, and the call's own request isn't
+sent: `RetryLaterError`, or `ConnectionFailedError` or `RequestTimeoutError` when the refresh
+can't connect. Any other failure raises `FullLoginRequiredError`, as any renewal does, and the
+request isn't sent. With the default, the first call of a run on a session older than 24 hours
+is where any of this can happen.

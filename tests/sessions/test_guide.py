@@ -16,7 +16,7 @@ import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, LoginKind, LoginState
-from greenrobin_stocks._sessions import login, state, verification
+from greenrobin_stocks._sessions import login, renewal, state, verification
 from greenrobin_stocks._sessions.store import LOCK_RETRY_SECONDS
 from tests.sessions import support
 
@@ -292,6 +292,7 @@ def seconds(value: float) -> str:
         f"after {seconds(login.RELOGIN_WAITS[0])}",
         f"after {login.RELOGIN_WAITS[1]:g} and {seconds(login.RELOGIN_WAITS[2])}",
         f"every {seconds(LOCK_RETRY_SECONDS)}",
+        f"or {seconds(renewal.KEEP_ALIVE_RETRY_SECONDS)} when it gives none",
     ],
 )
 def test_the_page_states_the_codes_waits_and_messages(stated: str):

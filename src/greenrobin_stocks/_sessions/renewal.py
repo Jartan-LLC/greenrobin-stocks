@@ -67,6 +67,7 @@ from greenrobin_stocks._sessions.errors import FULL_LOGIN_MESSAGE, FullLoginRequ
 from greenrobin_stocks._sessions.keepalive import keep_alive_due
 from greenrobin_stocks._sessions.state import (
     AUTHORIZATION,
+    KeepAliveHold,
     Session,
     SessionRecord,
     SessionState,
@@ -80,6 +81,11 @@ logger = logging.getLogger(__name__)
 
 # How long before the end of its ``expires_in`` a token counts as expired, in seconds.
 RENEW_MARGIN_SECONDS: Final = 60
+# How long the keep-alive waits before trying again a renewal that failed leaving the pair,
+# when the ``RetryLaterError`` gave no ``retry_after`` or the connection was never made. A
+# minute is little beside a keep-alive age of hours, yet a client calling in a loop then sends
+# the failing endpoint one refresh a minute rather than one before every call.
+KEEP_ALIVE_RETRY_SECONDS: Final = 60
 # The trigger the keep-alive's renewals name in the records.
 KEEP_ALIVE_TRIGGER: Final = "keep_alive"
 
@@ -91,7 +97,7 @@ SAVE_FAILED: Final = (
 )
 KEEP_ALIVE_FAILED: Final = (
     "The keep-alive renewal failed (%s); the request goes ahead with the current access token, "
-    "and a later call tries the renewal again"
+    "and the keep-alive tries the renewal again in %g seconds"
 )
 
 
@@ -110,9 +116,11 @@ def before_request(state: ClientState) -> Routine[None]:
 
     A keep-alive renewal whose refresh Robinhood answered 429 or 503, or whose connection was
     never made, left the pair as it was. When the current session is then not stale, the
-    request goes ahead with its access token: a WARNING names the status or the connection
-    failure, and the next call that finds the session due tries the renewal again. A stale
-    session raises the failure instead.
+    request goes ahead with its access token, and the keep-alive holds that pair off for the
+    ``RetryLaterError``'s ``retry_after``, or ``KEEP_ALIVE_RETRY_SECONDS`` without one: a
+    WARNING names the status or the connection failure and the wait, and no call in the wait
+    sends the keep-alive's refresh. The hold ends when the pair changes, and doesn't hold off a
+    renewal of a stale session or on a 401. A stale session raises the failure instead.
 
     Args:
         state: The state of the client whose request it is.
@@ -131,22 +139,23 @@ def before_request(state: ClientState) -> Routine[None]:
     if _stale(state, current):
         yield from renew(state, current.record, "before_request")
         return
-    age = sessions.keep_alive_age
     now = state.clock.now()
-    if not keep_alive_due(current.record, age, now):
+    if not _keep_alive_due(sessions, current.record, now):
         return
     try:
         yield from renew(state, current.record, KEEP_ALIVE_TRIGGER)
         adopted = sessions.current
-        if adopted is not None and keep_alive_due(adopted.record, age, now):
+        if adopted is not None and _keep_alive_due(sessions, adopted.record, now):
             yield from renew(state, adopted.record, KEEP_ALIVE_TRIGGER)
     except RequestFailedError as error:
-        kind = _pair_kept(error)
+        kept = _pair_kept(error)
         # Judged again now: the failed renewal took time, and may have adopted another pair.
         latest = sessions.current
-        if kind is None or latest is None or _stale(state, latest):
+        if kept is None or latest is None or _stale(state, latest):
             raise
-        logger.warning(KEEP_ALIVE_FAILED, kind)
+        kind, wait = kept
+        sessions.keep_alive_hold = KeepAliveHold(latest.record, state.clock.now() + wait)
+        logger.warning(KEEP_ALIVE_FAILED, kind, wait)
 
 
 def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[None]:
@@ -171,12 +180,25 @@ def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[N
         yield from renew(state, current.record, "after_unauthorized")
 
 
-def _pair_kept(error: RequestFailedError) -> str | None:
-    """The kind of a refresh failure that left the pair as it was, for the record; else ``None``."""
+def _keep_alive_due(sessions: SessionState, record: SessionRecord, now: float) -> bool:
+    hold = sessions.keep_alive_hold
+    if hold is not None and hold.pair.same_pair(record) and now < hold.until:
+        return False
+    return keep_alive_due(record, sessions.keep_alive_age, now)
+
+
+def _pair_kept(error: RequestFailedError) -> tuple[str, float] | None:
+    """For a refresh failure that left the pair as it was, its kind and the keep-alive's wait.
+
+    Returns:
+        The kind, for the record, and the seconds to wait before trying again; ``None`` for
+        any other failure.
+    """
     if isinstance(error, RetryLaterError):
-        return f"status {error.status}"
+        wait = KEEP_ALIVE_RETRY_SECONDS if error.retry_after is None else error.retry_after
+        return f"status {error.status}", wait
     if unsent(error):
-        return "connection failure"
+        return "connection failure", KEEP_ALIVE_RETRY_SECONDS
     return None
 
 

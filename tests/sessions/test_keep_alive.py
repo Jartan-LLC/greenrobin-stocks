@@ -30,6 +30,7 @@ from greenrobin_stocks import (
     RetryLaterError,
 )
 from greenrobin_stocks._sessions import CLIENT_DOC
+from greenrobin_stocks._sessions.renewal import KEEP_ALIVE_RETRY_SECONDS, RENEW_MARGIN_SECONDS
 from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
 from tests.conftest import HttpMock, sent
 from tests.convention import assert_follows_convention
@@ -646,8 +647,32 @@ PAIR_KEPT_IDS = ("429", "503", *NOT_CONNECTED_IDS)
 RENEWAL_LOGGER = "greenrobin_stocks._sessions.renewal"
 
 
+def warnings_logged(caplog: pytest.LogCaptureFixture) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+
+
+def assert_held_call_sends_no_refresh(client: GuardedClient, http: HttpMock) -> None:
+    """A call while the keep-alive waits: the call alone, with the old token."""
+    http.reset()
+    answer_sample(http)
+    assert client.fetch_sample() == SAMPLE_ANSWER
+    assert requests_sent(http) == [SAMPLE_GET]
+    assert authorizations(http) == [OLD_AUTHORIZATION]
+
+
+def assert_call_renews_the_pair(client: GuardedClient, http: HttpMock, refresh_token: str) -> None:
+    """A call that renews ``refresh_token``'s pair first, then goes out with the new token."""
+    http.reset()
+    http.post(TOKEN_URL, json=refresh_answer())
+    answer_sample(http)
+    assert client.fetch_sample() == SAMPLE_ANSWER
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
+    assert sent(http.calls[0])[2]["refresh_token"] == refresh_token
+    assert authorizations(http) == [NEW_AUTHORIZATION]
+
+
 @pytest.mark.parametrize(("reply", "kind", "raised"), PAIR_KEPT, ids=PAIR_KEPT_IDS)
-def test_a_keep_alive_renewal_that_left_the_pair_sends_the_call_and_the_next_call_renews(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+def test_a_keep_alive_renewal_that_left_the_pair_sends_the_call_and_waits_to_try_again(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     harness_run: HarnessRun,
     logged_out_client: GuardedClient,
     http: HttpMock,
@@ -676,20 +701,109 @@ def test_a_keep_alive_renewal_that_left_the_pair_sends_the_call_and_the_next_cal
     assert session_file.read_bytes() == file_bytes
 
     # AND one WARNING names the failure's kind and no token
-    messages = [r.getMessage() for r in caplog.records if r.levelno == logging.WARNING]
+    messages = warnings_logged(caplog)
     assert len(messages) == 1
     assert f"({kind})" in messages[0]
     for token in (PLANTED_ACCESS_TOKEN, PLANTED_REFRESH_TOKEN, PLANTED_DEVICE_TOKEN):
         assert token not in messages[0]
 
-    # AND the next call renews the same pair, then goes out with the new token
-    http.reset()
-    http.post(TOKEN_URL, json=refresh_answer())
+    # AND a call within the fixed wait sends no refresh and logs nothing more
+    harness_run.clock.sleep(KEEP_ALIVE_RETRY_SECONDS - 1)
+    with caplog.at_level(logging.WARNING, logger=RENEWAL_LOGGER):
+        assert_held_call_sends_no_refresh(logged_out_client, http)
+    assert len(warnings_logged(caplog)) == 1
+
+    # AND the first call after it renews the same pair, then goes out with the new token
+    harness_run.clock.sleep(1)
+    assert_call_renews_the_pair(logged_out_client, http, PLANTED_REFRESH_TOKEN)
+
+
+# Robinhood's Retry-After, when given, sets the wait instead
+
+
+@pytest.mark.parametrize("status", [429, 503])
+def test_a_keep_alive_renewal_answered_retry_after_waits_that_long_to_try_again(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    status: int,
+) -> None:
+    # GIVEN a session past the age whose refresh is answered with a Retry-After longer than
+    # the fixed wait
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
+    harness_run.clock.sleep(AGE + 1)
+    asked = 5 * KEEP_ALIVE_RETRY_SECONDS
+    http.post(TOKEN_URL, status=status, headers={"Retry-After": str(asked)}, json=REFUSED)
     answer_sample(http)
     assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
     assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
-    assert sent(http.calls[0])[2]["refresh_token"] == PLANTED_REFRESH_TOKEN
-    assert authorizations(http) == [NEW_AUTHORIZATION]
+
+    # WHEN calls are made before the wait Robinhood asked for has passed, THEN none renews
+    harness_run.clock.sleep(asked - 1)
+    assert_held_call_sends_no_refresh(logged_out_client, http)
+
+    # AND the first call after it renews
+    harness_run.clock.sleep(1)
+    assert_call_renews_the_pair(logged_out_client, http, PLANTED_REFRESH_TOKEN)
+
+
+# The wait holds off the keep-alive only: a token near expiry renews within it
+
+
+def test_a_token_that_nears_expiry_within_the_wait_renews(
+    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # GIVEN a keep-alive renewal answered 429, its token 30 seconds outside renewal's margin
+    lifetime = AGE + 1 + RENEW_MARGIN_SECONDS + 30
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now(), lifetime))
+    harness_run.clock.sleep(AGE + 1)
+    http.post(TOKEN_URL, status=429, json=REFUSED)
+    answer_sample(http)
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+    assert requests_sent(http) == [TOKEN_POST, SAMPLE_GET]
+
+    # WHEN a call is made within the wait, once the token is within the margin
+    assert KEEP_ALIVE_RETRY_SECONDS > 30
+    harness_run.clock.sleep(30)
+
+    # THEN it renews the pair first
+    assert_call_renews_the_pair(logged_out_client, http, PLANTED_REFRESH_TOKEN)
+
+
+# A sharer's pair the client adopts ends the wait, which held only the pair that failed
+
+
+def test_a_sharers_pair_adopted_within_the_wait_gets_the_keep_alive(
+    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # GIVEN a keep-alive renewal answered 429 with a Retry-After longer than twice the age
+    log_in_from_file(logged_out_client, http, session_file, aged(harness_run.clock.now()))
+    harness_run.clock.sleep(AGE + 1)
+    http.post(TOKEN_URL, status=429, headers={"Retry-After": str(3 * AGE)}, json=REFUSED)
+    answer_sample(http)
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+
+    # AND a sharer's pair saved to the file, which the client adopts on a 401 within the wait
+    shared = replace(
+        aged(harness_run.clock.now()),
+        access_token=OTHER_ACCESS_TOKEN,
+        refresh_token=OTHER_REFRESH_TOKEN,
+    )
+    support.write_session_file(session_file, shared)
+    http.reset()
+    http.get(SAMPLE_URL, status=401, json=REFUSED)
+    answer_sample(http)
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+    assert requests_sent(http) == [SAMPLE_GET, SAMPLE_GET]
+    assert authorizations(http) == [OLD_AUTHORIZATION, OTHER_AUTHORIZATION]
+    assert current(harness_run).record == shared
+
+    # WHEN the adopted pair is past the age, still within the wait
+    harness_run.clock.sleep(AGE + 1)
+
+    # THEN the keep-alive renews it
+    assert_call_renews_the_pair(logged_out_client, http, OTHER_REFRESH_TOKEN)
 
 
 # The same failures raise when the token is near expiry, the call not sent

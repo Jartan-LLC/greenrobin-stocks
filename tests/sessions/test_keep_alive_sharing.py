@@ -19,6 +19,7 @@ import pytest
 from greenrobin_stocks import AsyncClient, Client
 from greenrobin_stocks._core import set_clock
 from greenrobin_stocks._sessions import store
+from greenrobin_stocks._sessions.renewal import KEEP_ALIVE_RETRY_SECONDS
 from tests.harness import FakeClock, Handler, build_client
 from tests.sessions import support
 from tests.sessions.cross_process import (
@@ -240,7 +241,7 @@ def test_a_sharer_adopting_a_pair_itself_older_than_its_age_refreshes_once_from_
 
 
 def test_a_keep_alive_refresh_answered_503_leaves_the_sharers_one_rotation(
-    make_client: MakeClient, session_file: Path
+    make_client: MakeClient, session_file: Path, clock: FakeClock
 ) -> None:
     # GIVEN two sharers of the old pair, and an endpoint whose first refresh is answered 503
     endpoint = TokenEndpoint()
@@ -254,8 +255,10 @@ def test_a_keep_alive_refresh_answered_503_leaves_the_sharers_one_rotation(
 
     first, second = make_client(handler), make_client(handler)
 
-    # WHEN A's call meets the 503, then B calls, then A calls again
-    results = [support.call(client, "fetch_sample") for client in (first, second, first)]
+    # WHEN A's call meets the 503, then B calls, then A calls again once A's wait has passed
+    results = [support.call(first, "fetch_sample"), support.call(second, "fetch_sample")]
+    clock.sleep(KEEP_ALIVE_RETRY_SECONDS)
+    results.append(support.call(first, "fetch_sample"))
 
     # THEN A's first request went out with the old pair, B renewed it once, and A took B's pair
     counts = endpoint.counts()

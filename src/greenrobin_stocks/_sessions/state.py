@@ -128,6 +128,22 @@ class Session:
     synced: SessionRecord | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class KeepAliveHold:
+    """A keep-alive renewal that failed leaving its pair: no keep-alive of that pair until a time.
+
+    It holds only while ``pair`` is the client's current pair, compared with
+    ``SessionRecord.same_pair``, so any renewal, login or logout that changes the pair ends it.
+
+    Attributes:
+        pair: The record whose refresh failed.
+        until: When the keep-alive may renew that pair again, on the client's clock.
+    """
+
+    pair: SessionRecord
+    until: float
+
+
 def text(value: object, *path: str) -> str | None:
     """Return the non-empty ``str`` at ``path`` through nested JSON objects, or ``None``.
 
@@ -229,6 +245,8 @@ class SessionState:
         # its session is still current and its change are one step against a logout.
         self.guard = threading.Lock()
         self._current: Session | None = None
+        # Set by ``renewal.before_request``; one assignment, so a reader sees a whole hold.
+        self.keep_alive_hold: KeepAliveHold | None = None
 
     @property
     def current(self) -> Session | None:
