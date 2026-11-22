@@ -1,7 +1,7 @@
 # Authentication
 
-A `Client` or an `AsyncClient` logs in by itself: each holds its own login, so two clients in
-one process can log in as different users, or one can stay logged out.
+Each `Client` or `AsyncClient` holds its own login: two clients in one process can log in as
+different users, or one can stay logged out.
 
 The examples use placeholders: replace `<username>`, `<password>` and the paths with your
 own.
@@ -17,8 +17,10 @@ rh = greenrobin_stocks.Client()
 rh.login("<username>", "<password>")
 ```
 
-On an `AsyncClient`, `login` is a coroutine with the same parameters. While it waits for your
-approval or your code, it never blocks the event loop:
+On an `AsyncClient`, `login`, `login_with_tokens`, `logout`, `get_login_state` and
+`refresh_token` are coroutines with the same parameters, so await each one; the other examples
+on this page show the `Client` calls. While `login` waits for your approval or your code, it
+never blocks the event loop:
 
 ```python
 import asyncio
