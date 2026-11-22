@@ -214,7 +214,9 @@ class CancelAllError(RequestFailedError):
     first failed cancel is the ``__cause__``, and ``method``, ``url``, ``status`` and
     ``body`` are its own. A cancel that timed out or got an answer the call can't read may
     still have gone through: read the open orders to see what is left. The message names
-    the first failed cancel and how many failed, never an order id.
+    the first failed cancel and how many failed, never an order id. A pickled or copied
+    ``CancelAllError`` keeps its message and attributes but, like any exception, not its
+    ``__cause__``.
 
     Attributes:
         cancelled_ids: The ids of the orders whose cancel Robinhood accepted, in the order

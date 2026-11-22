@@ -121,7 +121,8 @@ def test_the_url_loses_its_user_name_and_password():
     assert_no_secret(exc, "user", "pw")
 
 
-# Every request exception survives pickle and copy, as a process pool needs
+# Every request exception's message and attributes survive pickle and copy, as a process
+# pool needs; its __cause__, as any exception's, doesn't
 
 COPIES: dict[str, Callable[[RequestFailedError], object]] = {
     "pickle": lambda exc: pickle.loads(pickle.dumps(exc)),  # noqa: S301 -- our own bytes
