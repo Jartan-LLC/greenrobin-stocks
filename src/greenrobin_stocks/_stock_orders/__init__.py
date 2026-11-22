@@ -20,9 +20,8 @@ sub-packages', and ``__all__`` and ``CLIENT_DOC`` merge theirs, in one order. At
 member two sub-packages define, or one defines beside the core base, and a class two of them
 export, fail naming it.
 
-A slot that needs the stock-order vocabulary imports it from here, where it is re-imported
-from ``_history``. The sub-packages import it from ``greenrobin_stocks._stock_orders._history``
-instead, since this module imports them.
+The sub-packages import the stock-order vocabulary from
+``greenrobin_stocks._stock_orders._history``, not from here, since this module imports them.
 """
 
 from greenrobin_stocks._core import (
@@ -38,12 +37,6 @@ from greenrobin_stocks._stock_orders import _cancels, _history, _placement, _tax
 # type checker can follow.
 from greenrobin_stocks._stock_orders._cancels import *  # noqa: F403
 from greenrobin_stocks._stock_orders._history import *  # noqa: F403
-
-# The package-private name is re-imported with a redundant alias, the form type checkers
-# and ruff's F401 read as an explicit re-export.
-from greenrobin_stocks._stock_orders._history import (
-    list_stock_orders as list_stock_orders,
-)
 from greenrobin_stocks._stock_orders._placement import *  # noqa: F403
 from greenrobin_stocks._stock_orders._tax_lots import *  # noqa: F403
 
