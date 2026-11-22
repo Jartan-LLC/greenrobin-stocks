@@ -1,10 +1,10 @@
 """The markets' fixtures, copied from scrubbed captures of Robinhood's answers, and variants.
 
-Seven files are byte copies. The three markets-list copies differ in one edit only: the
-captured list writes every ``mic`` as ``xxxx`` and every link with the same ``xxxx`` path,
-so each record gets a distinct synthetic MIC (``MICS``, in order) in ``mic`` and in place of
-that path segment of ``url`` and ``todays_hours``, which makes a lookup and the link it
-follows testable. Each ``load`` parses the file afresh, so a case that edits its copy into
+The markets-list copies differ in one edit only: the captured list writes every ``mic`` as
+``xxxx`` and every link with the same ``xxxx`` path, so each record gets a distinct synthetic
+MIC (``MICS``, in order) in ``mic`` and in place of that path segment of ``url`` and
+``todays_hours``, which makes a lookup and the link it follows testable. The other files are
+byte copies. Each ``load`` parses the file afresh, so a case that edits its copy into
 a synthetic variant never changes another case's.
 """
 
@@ -29,7 +29,7 @@ Request = tuple[str, str, dict[str, str]]
 
 # The synthetic MICs of the copied markets list, in Robinhood's order.
 MICS = ("XNYS", "XNAS", "XASE", "ARCX", "BATS", "IEXG", "XCBO", "OTCM")
-# The committed date every hours link names.
+# The recorded date every hours link names.
 DATE = "2026-01-02"
 
 
@@ -44,7 +44,7 @@ def hours_url(market: str, date: str = DATE) -> str:
 
 
 def markets_page() -> dict[str, Any]:
-    """The copied markets list: one page of eight markets."""
+    """The copied markets list, one page."""
     return load("get_markets")
 
 
@@ -68,7 +68,7 @@ def movers_page() -> dict[str, Any]:
 
 
 def page(*records: dict[str, Any], link: str | None = None) -> dict[str, Any]:
-    """A page of ``records`` in the committed page shape, linking to ``link``."""
+    """A page of ``records`` in the recorded page shape, linking to ``link``."""
     return {"next": link, "previous": None, "results": list(records)}
 
 

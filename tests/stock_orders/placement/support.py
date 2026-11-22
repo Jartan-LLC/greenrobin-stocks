@@ -1,12 +1,13 @@
 """The placement tests' fixtures, synthetic variants, replies and one valid call per method.
 
-``fixtures/accounts.json`` is the committed ``load_account_profile`` listing with the
-scrubbed account number replaced by ``900000001``, ``900000002`` and ``900000003`` in listed
-order, in every string it appears in; its first account is the marked default.
-``instruments.json``, ``quotes.json`` and ``order.json`` are ``002.json``, ``003.json`` and
-``005.json`` of the baseline's ``1 limit buy, penny, 50% below/``, byte for byte. Each loader
-parses the file afresh, so a case that edits its copy never changes another case's; every
-variant keeps the committed shape and takes synthetic values.
+The files under ``fixtures/`` are recorded answers of Robinhood's with synthetic values.
+``accounts.json`` is a recorded ``load_account_profile`` listing with the account number
+replaced by ``900000001``, ``900000002`` and ``900000003`` in listed order, in every string
+it appears in; its first account is the marked default. ``instruments.json`` and
+``quotes.json`` are the instrument and quote reads of a limit buy, and ``order.json`` the
+answer to that buy, left resting. Each loader parses the file afresh, so a case that edits
+its copy never changes another case's; every variant keeps the recorded shape and takes
+synthetic values.
 """
 
 import datetime
@@ -24,7 +25,7 @@ from tests.harness import FakeClock
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
-# The listing's numbers, in the committed order; the first is the marked default.
+# The listing's numbers, in listed order; the first is the marked default.
 DEFAULT, SECOND, THIRD = NUMBERS = ("900000001", "900000002", "900000003")
 URLS = tuple(f"{ACCOUNTS_URL}{number}/" for number in NUMBERS)
 DEFAULT_URL, SECOND_URL, THIRD_URL = URLS
@@ -66,12 +67,12 @@ def marked(*markers: bool) -> list[dict[str, Any]]:
 
 
 def page(*items: dict[str, Any]) -> dict[str, Any]:
-    """One page of ``items`` in the committed listing's shape."""
+    """One page of ``items`` in the recorded listing's shape."""
     return {"next": None, "previous": None, "results": list(items)}
 
 
 def instrument(symbol: str = SYMBOL, *, tick: str | None = None) -> dict[str, Any]:
-    """The committed instrument record for ``symbol``, its ``min_tick_size`` set to ``tick``."""
+    """The recorded instrument record for ``symbol``, its ``min_tick_size`` set to ``tick``."""
     record = load("instruments")["results"][0]
     record["symbol"] = symbol
     record["min_tick_size"] = tick
@@ -84,23 +85,23 @@ INSTRUMENT_URL: str = instrument()["url"]
 def quote(
     symbol: str = SYMBOL, *, ask: str | None = ASK, bid: str | None = BID, last: str | None = LAST
 ) -> dict[str, Any]:
-    """The committed quote for ``symbol`` with the given ask, bid and last trade price."""
+    """The recorded quote for ``symbol`` with the given ask, bid and last trade price."""
     record = load("quotes")["results"][0]
     record.update(symbol=symbol, ask_price=ask, bid_price=bid, last_trade_price=last)
     return record
 
 
 def order_answer() -> dict[str, Any]:
-    """The baseline's answer to an accepted order, as Robinhood sent it."""
+    """The recorded answer to an accepted order, ``fixtures/order.json``."""
     return load("order")
 
 
 def rejection(shape: str, text: str) -> dict[str, list[str]]:
-    """A committed rejection body, ``"price"`` or ``"non-field"``, carrying ``text`` instead.
+    """A recorded rejection body, ``"price"`` or ``"non-field"``, carrying ``text`` instead.
 
-    ``rejection-price.json`` is ``005.json`` of the baseline's ``2 limit buy, penny,
-    off-tick 0.37733/`` and ``rejection-non-field.json`` that of ``3 stop-limit buy, penny,
-    stop 50% above/``, byte for byte; each holds one field naming one reason.
+    ``fixtures/rejection-price.json`` is Robinhood's refusal of a limit buy priced off the
+    tick, and ``fixtures/rejection-non-field.json`` its refusal of a stop-limit buy; each holds
+    one field naming one reason.
     """
     [field] = load(f"rejection-{shape}")
     return {field: [text]}
@@ -132,7 +133,7 @@ def answer_quote(http: HttpMock, **prices: str | None) -> None:
 
 
 def answer_post(http: HttpMock, **reply: Any) -> None:
-    """Answer the order POST: the baseline's accepted order, unless ``reply`` says otherwise."""
+    """Answer the order POST: the recorded accepted order, unless ``reply`` says otherwise."""
     http.post(ORDERS_URL, **(reply or {"json": order_answer()}))
 
 

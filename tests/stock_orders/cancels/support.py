@@ -1,11 +1,10 @@
-"""The cancels' fixtures, copied byte for byte from scrubbed captures of Robinhood's answers.
+"""The cancels' fixtures, recorded answers with synthetic values, and their variants.
 
-The module also builds their variants.
-
-The baseline's ``1 limit buy, penny, 50% below/005.json`` and ``008.json`` are copied as
-``limit_buy_resting/005.json`` and ``008.json``, so the tree holds no spaces or commas. Each
-``load`` parses the file afresh, so a case that edits its copy into a synthetic variant never
-changes another case's. Every variant keeps the captured shape and takes synthetic values only.
+``fixtures/get_all_open_stock_orders/001.json`` and ``002.json`` are the two pages of a
+recorded open-orders read. ``fixtures/limit_buy_resting/005.json`` is the recorded answer to a
+resting limit buy, and ``008.json`` the answer to its cancel. Each ``load`` parses the file
+afresh, so a case that edits its copy into a synthetic variant never changes another case's.
+Every variant keeps the recorded shape and takes synthetic values only.
 """
 
 import json
@@ -17,12 +16,11 @@ import httpx2
 from tests.conftest import HttpMock
 
 FIXTURES = Path(__file__).parent / "fixtures"
-# Each copy and the capture it was copied from.
 COPIES = {
-    "get_all_open_stock_orders/001.json": "get_all_open_stock_orders/001.json",
-    "get_all_open_stock_orders/002.json": "get_all_open_stock_orders/002.json",
-    "limit_buy_resting/005.json": "1 limit buy, penny, 50% below/005.json",
-    "limit_buy_resting/008.json": "1 limit buy, penny, 50% below/008.json",
+    "get_all_open_stock_orders/001.json",
+    "get_all_open_stock_orders/002.json",
+    "limit_buy_resting/005.json",
+    "limit_buy_resting/008.json",
 }
 
 ORDERS_URL = "https://api.robinhood.com/orders/"
@@ -44,22 +42,22 @@ def load(name: str, n: int = 1) -> Any:
 
 
 def first_page() -> dict[str, Any]:
-    """The committed first page of the open-orders read, every order's ``cancel`` null."""
+    """The recorded first page of the open-orders read, every order's ``cancel`` null."""
     return load("get_all_open_stock_orders", 1)
 
 
 def second_page() -> dict[str, Any]:
-    """The committed second, last page."""
+    """The recorded second, last page."""
     return load("get_all_open_stock_orders", 2)
 
 
 def resting_order() -> dict[str, Any]:
-    """The baseline's resting limit buy, its ``cancel`` set."""
+    """The recorded answer to a resting limit buy, its ``cancel`` set."""
     return load("limit_buy_resting", 5)
 
 
 def cancel_answer() -> Any:
-    """The baseline's answer to that order's cancel: ``{}``."""
+    """The recorded answer to that order's cancel: ``{}``."""
     return load("limit_buy_resting", 8)
 
 
@@ -78,22 +76,22 @@ def made_open(order: dict[str, Any]) -> dict[str, Any]:
 
 
 def page(*orders: dict[str, Any], link: str | None = None) -> dict[str, Any]:
-    """A page of ``orders`` in the committed page shape."""
+    """A page of ``orders`` in the recorded page shape."""
     return {"next": link, "previous": None, "results": list(orders)}
 
 
 def orders(count: int) -> list[dict[str, Any]]:
-    """The first ``count`` committed orders of page 1, each still closed."""
+    """The first ``count`` recorded orders of page 1, each still closed."""
     return first_page()["results"][:count]
 
 
 def open_orders(count: int) -> list[dict[str, Any]]:
-    """The first ``count`` committed orders of page 1, each made open."""
+    """The first ``count`` recorded orders of page 1, each made open."""
     return [made_open(order) for order in orders(count)]
 
 
 def open_order_without_id() -> dict[str, Any]:
-    """A committed order made open, then given a null ``id``."""
+    """A recorded order made open, then given a null ``id``."""
     order = made_open(first_page()["results"][5])
     order["id"] = None
     return order

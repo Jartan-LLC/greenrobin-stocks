@@ -49,7 +49,7 @@ def test_no_open_order_reads_as_an_empty_list(client: Client, http: HttpMock):
     assert client.get_all_open_stock_orders() == []
 
 
-def test_the_committed_pages_have_no_open_order(client: Client, http: HttpMock):
+def test_the_recorded_pages_have_no_open_order(client: Client, http: HttpMock):
     http.get(ORDERS_URL, query=BOUNDED_QUERY, json=first_page())
     http.get(PAGE_2_URL, json=second_page())
 

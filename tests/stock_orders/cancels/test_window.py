@@ -167,7 +167,7 @@ def test_cancel_all_reads_with_no_bound(client: Client, http: HttpMock):
 
 
 def old_open_stop() -> dict[str, Any]:
-    """A committed order made an open good-til-canceled stop, last updated 2021-06-01."""
+    """A recorded order made an open good-til-canceled stop, last updated 2021-06-01."""
     order = made_open(orders(1)[0])
     order.update(
         type="market",
@@ -204,4 +204,4 @@ def test_an_open_stop_older_than_the_window_is_cancelled_by_cancel_all_and_not_l
 def test_the_tree_holds_only_the_copies():
     found = {p.relative_to(FIXTURES).as_posix() for p in FIXTURES.rglob("*") if p.is_file()}
 
-    assert found == set(COPIES)
+    assert found == COPIES

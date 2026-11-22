@@ -71,7 +71,7 @@ def test_a_none_value_matches_an_absent_field(client: Client, http: HttpMock):
     assert [o.id for o in found] == [other["id"]]
 
 
-def test_a_none_value_keeps_every_committed_order(client: Client, http: HttpMock):
+def test_a_none_value_keeps_every_recorded_order(client: Client, http: HttpMock):
     register_list(http)
 
     assert len(client.find_stock_orders(cancel=None)) == 17
@@ -123,7 +123,7 @@ def test_a_value_of_another_type_than_its_field_is_refused_before_sending(
 
 def test_a_time_field_matches_an_aware_datetime_by_its_instant(client: Client, http: HttpMock):
     register_list(http)
-    # The committed orders were all created at 2026-01-02T03:04:05Z.
+    # The recorded orders were all created at 2026-01-02T03:04:05Z.
     same_instant = datetime(2026, 1, 1, 22, 4, 5, tzinfo=timezone(timedelta(hours=-5)))
 
     found = client.find_stock_orders(created_at=same_instant)

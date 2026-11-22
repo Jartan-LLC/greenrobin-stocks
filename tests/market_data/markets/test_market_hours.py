@@ -90,8 +90,8 @@ REFUSED_LINKS = [
         f"https://api.robinhood.com@example.com/markets/XNYS/hours/{NEXT_DATE}/",
         id="userinfo-host",
     ),
-    # httpx2.URL refuses a port that isn't digits (InvalidURL), probed on httpx2 at this
-    # change; the host is Robinhood's, so only the parse check refuses it.
+    # httpx2.URL refuses a port that isn't digits (InvalidURL); the host is Robinhood's, so
+    # only the parse check refuses it.
     pytest.param(f"https://api.robinhood.com:abc/markets/XNYS/hours/{NEXT_DATE}/", id="unparsable"),
 ]
 MISSING_LINKS = [

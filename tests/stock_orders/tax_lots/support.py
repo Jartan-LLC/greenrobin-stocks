@@ -1,13 +1,13 @@
 """The tax-lot sell tests' constants, fixtures, synthetic variants and replies.
 
-``fixtures/accounts.json`` is the committed ``load_account_profile/001.json`` listing with
-each entry's scrubbed account number replaced by ``900000001``, ``900000002`` and
-``900000003`` in listed order, in every string it appears in; its first account is the
-marked default. ``instrument.json``, ``quote.json`` and ``order.json`` are ``002.json``,
-``003.json`` and ``005.json`` of the baseline's ``1 limit buy, penny, 50% below/``, and
-``rejection.json`` is ``005.json`` of ``3 stop-limit buy, penny, stop 50% above/``, byte for
-byte. No tax-lot fixture is committed, so the lot ids are synthetic. Each loader parses its
-file afresh, so a case that edits its copy never changes another case's.
+The files under ``fixtures/`` are recorded answers of Robinhood's with synthetic values.
+``accounts.json`` is a recorded ``load_account_profile`` listing with each entry's account
+number replaced by ``900000001``, ``900000002`` and ``900000003`` in listed order, in every
+string it appears in; its first account is the marked default. ``instrument.json`` and
+``quote.json`` are the instrument and quote reads of a limit buy, ``order.json`` the answer
+to that buy, left resting, and ``rejection.json`` Robinhood's refusal of a stop-limit buy. No
+fixture holds a tax lot, so the lot ids are synthetic. Each loader parses its file afresh, so
+a case that edits its copy never changes another case's.
 """
 
 import datetime
@@ -23,7 +23,7 @@ from tests.harness import FakeClock
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
-# The listing's numbers, in the committed order; the first is the marked default.
+# The listing's numbers, in listed order; the first is the marked default.
 DEFAULT, SECOND, THIRD = NUMBERS = ("900000001", "900000002", "900000003")
 URLS = tuple(f"{ACCOUNTS_URL}{number}/" for number in NUMBERS)
 DEFAULT_URL, SECOND_URL, THIRD_URL = URLS
@@ -89,12 +89,12 @@ def marked(*markers: bool) -> list[dict[str, Any]]:
 
 
 def page(*items: dict[str, Any]) -> dict[str, Any]:
-    """One page of ``items`` in the committed listing's shape."""
+    """One page of ``items`` in the recorded listing's shape."""
     return {"next": None, "previous": None, "results": list(items)}
 
 
 def instrument(*, tick: str | None = None) -> dict[str, Any]:
-    """The committed instrument record for ``SYMBOL``, its ``min_tick_size`` set to ``tick``."""
+    """The recorded instrument record for ``SYMBOL``, its ``min_tick_size`` set to ``tick``."""
     record = load("instrument")["results"][0]
     record["symbol"] = SYMBOL
     record["min_tick_size"] = tick
@@ -105,19 +105,19 @@ INSTRUMENT_URL: str = instrument()["url"]
 
 
 def quote(*, ask: str | None = ASK, bid: str | None = BID) -> dict[str, Any]:
-    """The committed quote for ``SYMBOL`` with the given ask and bid."""
+    """The recorded quote for ``SYMBOL`` with the given ask and bid."""
     record = load("quote")["results"][0]
     record.update(symbol=SYMBOL, ask_price=ask, bid_price=bid)
     return record
 
 
 def order_answer() -> dict[str, Any]:
-    """The baseline's answer to an accepted order, as Robinhood sent it."""
+    """The recorded answer to an accepted order, ``fixtures/order.json``."""
     return load("order")
 
 
 def rejection(text: str) -> dict[str, list[str]]:
-    """The committed rejection body's shape, carrying ``text`` as its one reason."""
+    """The recorded rejection body's shape, carrying ``text`` as its one reason."""
     [field] = load("rejection")
     return {field: [text]}
 
@@ -141,7 +141,7 @@ def answer_sale(
     """Answer every read and the POST of one sale of ``SYMBOL``.
 
     The account read is the listing, the default listed last, or ``account``'s record; the
-    POST answers with ``post`` (``HttpMock`` reply words) or the baseline's accepted order.
+    POST answers with ``post`` (``HttpMock`` reply words) or the recorded accepted order.
     """
     if account is None:
         answer_listing(http)

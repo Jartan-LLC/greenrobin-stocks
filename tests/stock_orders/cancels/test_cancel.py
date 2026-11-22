@@ -44,7 +44,7 @@ REFUSED_VALUES = [
 REFUSED_TYPES = [pytest.param(1, id="int"), pytest.param(None, id="None")]
 
 
-def test_the_baseline_cancel_sends_one_body_less_post_and_returns_none(
+def test_an_accepted_cancel_sends_one_body_less_post_and_returns_none(
     client: Client, http: HttpMock
 ):
     http.post(cancel_url(ORDER_ID), json=cancel_answer())

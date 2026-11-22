@@ -1,9 +1,12 @@
-"""The history's fixtures, copied byte for byte from scrubbed captures of Robinhood's answers.
+"""The history's fixtures, recorded answers with synthetic values, and their variants.
 
-The baseline's ``1 limit buy, penny, 50% below/005.json`` is copied as
-``placement_answer/001.json``, so the tree holds no spaces or commas. Each ``load`` parses
-the file afresh, so a case that edits its copy into a synthetic variant never changes
-another case's. Every variant keeps the captured shape and takes synthetic values only.
+``fixtures/get_all_stock_orders/001.json`` and ``002.json`` are the two pages of a recorded
+orders list, ``fixtures/get_stock_order_info/001.json`` a recorded one-order read,
+``fixtures/get_instruments_by_symbols/001.json`` the recorded ``instruments/?symbol=AAPL``
+page, and ``fixtures/placement_answer/001.json`` the recorded answer to a resting limit buy.
+Each ``load`` parses the file afresh, so a case that edits its copy into a synthetic variant
+never changes another case's. Every variant keeps the recorded shape and takes synthetic
+values only.
 """
 
 import json
@@ -32,12 +35,12 @@ def load(name: str, n: int = 1) -> Any:
 
 
 def first_page() -> dict[str, Any]:
-    """The committed first page of the orders list."""
+    """The recorded first page of the orders list."""
     return load("get_all_stock_orders", 1)
 
 
 def second_page() -> dict[str, Any]:
-    """The committed second, last page of the orders list."""
+    """The recorded second, last page of the orders list."""
     return load("get_all_stock_orders", 2)
 
 
@@ -47,22 +50,22 @@ def all_orders() -> list[dict[str, Any]]:
 
 
 def first_order() -> dict[str, Any]:
-    """The committed first order of the list: filled, with one execution."""
+    """The recorded first order of the list: filled, with one execution."""
     return first_page()["results"][0]
 
 
 def one_order() -> dict[str, Any]:
-    """The committed one-order read."""
+    """The recorded one-order read."""
     return load("get_stock_order_info")
 
 
 def instrument_page() -> dict[str, Any]:
-    """The committed ``instruments/?symbol=AAPL`` page."""
+    """The recorded ``instruments/?symbol=AAPL`` page."""
     return load("get_instruments_by_symbols")
 
 
 def placement_answer() -> dict[str, Any]:
-    """The baseline's answer to a resting limit buy: ``unconfirmed``, ``cancel`` set."""
+    """The recorded answer to a resting limit buy: ``unconfirmed``, ``cancel`` set."""
     return load("placement_answer")
 
 
@@ -74,7 +77,7 @@ ONE_ORDER_URL = f"{ORDERS_URL}{one_order()['id']}/"
 
 
 def page(*orders: dict[str, Any], link: str | None = None) -> dict[str, Any]:
-    """A page of ``orders`` in the committed page shape."""
+    """A page of ``orders`` in the recorded page shape."""
     return {"next": link, "previous": None, "results": list(orders)}
 
 
@@ -96,7 +99,7 @@ def unreadable_order() -> dict[str, Any]:
 
 
 def partly_filled_cancelled_order() -> dict[str, Any]:
-    """A committed cancelled order, given one fill before it was cancelled."""
+    """A recorded cancelled order, given one fill before it was cancelled."""
     order = next(o for o in second_page()["results"] if o["state"] == "cancelled")
     execution = first_order()["executions"][0]
     order["cumulative_quantity"] = execution["quantity"]
@@ -105,7 +108,7 @@ def partly_filled_cancelled_order() -> dict[str, Any]:
 
 
 def unfilled_cancelled_order() -> dict[str, Any]:
-    """A committed cancelled order, with nothing filled."""
+    """A recorded cancelled order, with nothing filled."""
     return next(o for o in first_page()["results"] if o["state"] == "cancelled")
 
 
@@ -135,7 +138,7 @@ def googl_page() -> dict[str, Any]:
 
 
 def instrument_page_without_id() -> dict[str, Any]:
-    """The committed instrument page, its record without an ``id``."""
+    """The recorded instrument page, its record without an ``id``."""
     found = instrument_page()
     del found["results"][0]["id"]
     return found
@@ -145,7 +148,7 @@ def instrument_page_without_id() -> dict[str, Any]:
 
 
 def register_list(http: HttpMock, query: dict[str, str] | None = None) -> None:
-    """Answer the committed two-page list: page 1 at ``query`` (none by default), then page 2."""
+    """Answer the recorded two-page list: page 1 at ``query`` (none by default), then page 2."""
     http.get(ORDERS_URL, query=query or {}, json=first_page())
     http.get(PAGE_2_URL, json=second_page())
 
@@ -159,7 +162,7 @@ def _request(method: str, url: httpx2.URL) -> tuple[str, str, dict[str, str]]:
     return method, f"{url.scheme}://{url.host}{url.path}", dict(url.params)
 
 
-# The two page requests of the committed list, with no filter.
+# The two page requests of the recorded list, with no filter.
 LIST_REQUESTS: list[tuple[str, str, dict[str, str]]] = [
     ("GET", ORDERS_URL, {}),
     _request("GET", httpx2.URL(PAGE_2_URL)),
