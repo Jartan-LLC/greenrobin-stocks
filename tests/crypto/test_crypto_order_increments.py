@@ -353,7 +353,7 @@ CHECKED_MARKET_BUY = CheckedOrder(
     amount=Decimal(1),
     amount_name="amount_in_dollars",
     limit_price=None,
-    time_in_force="gtc",
+    time_in_force="gfd",
 )
 TERMS = PairTerms(DOGE_PAIR_ID, Decimal("0.000001"), Decimal("0.1"))
 

@@ -37,7 +37,7 @@ class CheckedOrder:
         amount_name: The amount's argument name, as the caller wrote it.
         limit_price: The limit price, an exact ``Decimal`` greater than zero, or ``None``
             for a market order.
-        time_in_force: The time in force, sent as given.
+        time_in_force: The time in force, sent as given; never ``"gtc"`` on a market order.
     """
 
     symbol: str
@@ -78,7 +78,8 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
     """Check an order's arguments, before any request, in the order the refusals name.
 
     ``check_number`` on the amount, then on the limit price when one is given or required;
-    each number greater than zero; ``side``; ``amount_in``; ``symbol``; ``time_in_force``.
+    each number greater than zero; ``side``; ``amount_in``; ``symbol``; ``time_in_force``, then
+    a market order's ``time_in_force``.
 
     Args:
         symbol: The symbol, as the caller gave it.
@@ -97,7 +98,8 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
         TypeError: A number ``check_number`` refuses by type, ``None`` for a required limit
             price included; a ``symbol`` or ``time_in_force`` that isn't a ``str``.
         ValueError: A malformed or non-finite number, a number zero or below, a ``side``
-            or ``amount_in`` outside its values, or an empty ``symbol``.
+            or ``amount_in`` outside its values, an empty ``symbol``, or a market order's
+            ``time_in_force`` ``"gtc"``.
     """
     checked_amount = check_number(amount, amount_name)
     checked_limit = None
@@ -116,6 +118,12 @@ def check_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
     if not isinstance(time_in_force, str):
         msg = f"time_in_force must be a str, not {type(time_in_force).__name__}"
         raise TypeError(msg)
+    if checked_limit is None and time_in_force == "gtc":
+        msg = (
+            "time_in_force 'gtc' is refused for a market order, which is good-for-day: "
+            'pass time_in_force="gfd"'
+        )
+        raise ValueError(msg)
     return CheckedOrder(
         # Each is one of its strs: checked_symbol refused anything but a str, and side and
         # amount_in are in their lists.

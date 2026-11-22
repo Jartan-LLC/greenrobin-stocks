@@ -288,7 +288,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def order_buy_crypto_by_quantity(
-        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
+        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gfd"
     ) -> CryptoOrder | None:
         """Place a market order to buy a quantity of a crypto asset.
 
@@ -312,7 +312,8 @@ class SyncMethods(SyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             quantity: The quantity to buy, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's quantity step.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
+                refused: a market order is good-for-day.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -325,9 +326,9 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
-                empty; nothing is sent. A quantity off the pair's increment raises it after the
-                account and pairs reads; no quote or order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                or ``time_in_force`` is ``"gtc"``; nothing is sent. A quantity off the pair's
+                increment raises it after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -358,7 +359,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def order_buy_crypto_by_price(
-        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
+        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gfd"
     ) -> CryptoOrder | None:
         """Place a market order to buy a dollar amount of a crypto asset.
 
@@ -383,7 +384,8 @@ class SyncMethods(SyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             amount_in_dollars: The dollar amount to buy, a ``Decimal``, a ``str`` or an ``int``,
                 greater than zero.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
+                refused: a market order is good-for-day.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -396,8 +398,8 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is empty;
-                nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                or ``time_in_force`` is ``"gtc"``; nothing is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -433,7 +435,7 @@ class SyncMethods(SyncCore):
         quantity: Decimal | str | int,
         limit_price: Decimal | str | int,
         *,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> CryptoOrder | None:
         """Place a limit order to buy a quantity of a crypto asset.
 
@@ -457,7 +459,8 @@ class SyncMethods(SyncCore):
                 and a whole multiple of the pair's quantity step.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, or another value such as
+                ``"gtc"``, sent as given.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -509,7 +512,7 @@ class SyncMethods(SyncCore):
         amount_in_dollars: Decimal | str | int,
         limit_price: Decimal | str | int,
         *,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> CryptoOrder | None:
         """Place a limit order to buy a dollar amount of a crypto asset.
 
@@ -536,7 +539,8 @@ class SyncMethods(SyncCore):
                 greater than zero.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, or another value such as
+                ``"gtc"``, sent as given.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -583,7 +587,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def order_sell_crypto_by_quantity(
-        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
+        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gfd"
     ) -> CryptoOrder | None:
         """Place a market order to sell a quantity of a crypto asset.
 
@@ -607,7 +611,8 @@ class SyncMethods(SyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             quantity: The quantity to sell, a ``Decimal``, a ``str`` or an ``int``, greater than
                 zero and a whole multiple of the pair's quantity step.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
+                refused: a market order is good-for-day.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -620,9 +625,9 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
-                empty; nothing is sent. A quantity off the pair's increment raises it after the
-                account and pairs reads; no quote or order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                or ``time_in_force`` is ``"gtc"``; nothing is sent. A quantity off the pair's
+                increment raises it after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -653,7 +658,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def order_sell_crypto_by_price(
-        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
+        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gfd"
     ) -> CryptoOrder | None:
         """Place a market order to sell a dollar amount of a crypto asset.
 
@@ -680,7 +685,8 @@ class SyncMethods(SyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             amount_in_dollars: The dollar amount to sell, a ``Decimal``, a ``str`` or an ``int``,
                 greater than zero.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
+                refused: a market order is good-for-day.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -693,8 +699,8 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is empty;
-                nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                or ``time_in_force`` is ``"gtc"``; nothing is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -730,7 +736,7 @@ class SyncMethods(SyncCore):
         quantity: Decimal | str | int,
         limit_price: Decimal | str | int,
         *,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> CryptoOrder | None:
         """Place a limit order to sell a quantity of a crypto asset.
 
@@ -754,7 +760,8 @@ class SyncMethods(SyncCore):
                 zero and a whole multiple of the pair's quantity step.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, or another value such as
+                ``"gtc"``, sent as given.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -806,7 +813,7 @@ class SyncMethods(SyncCore):
         amount_in_dollars: Decimal | str | int,
         limit_price: Decimal | str | int,
         *,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> CryptoOrder | None:
         """Place a limit order to sell a dollar amount of a crypto asset.
 
@@ -835,7 +842,8 @@ class SyncMethods(SyncCore):
                 greater than zero.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, or another value such as
+                ``"gtc"``, sent as given.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -889,7 +897,7 @@ class SyncMethods(SyncCore):
         *,
         amount_in: str = "quantity",
         limit_price: Decimal | str | int | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> CryptoOrder | None:
         """Place a crypto order: market or limit, by quantity or by dollar amount.
 
@@ -929,7 +937,8 @@ class SyncMethods(SyncCore):
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment; ``None``, the default, places a
                 market order. Zero is refused, never read as a market order.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, or another value such as
+                ``"gtc"``, sent as given. A market order refuses ``"gtc"``: it is good-for-day.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -943,9 +952,9 @@ class SyncMethods(SyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                or ``side`` or ``amount_in`` is outside its values; nothing is sent. A price or
-                quantity off the pair's increment raises it after the account and pairs reads; no
-                quote or order is sent.
+                ``side`` or ``amount_in`` is outside its values, or a market order's
+                ``time_in_force`` is ``"gtc"``; nothing is sent. A price or quantity off the pair's
+                increment raises it after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1357,7 +1366,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def order_buy_crypto_by_quantity(
-        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
+        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gfd"
     ) -> CryptoOrder | None:
         """Place a market order to buy a quantity of a crypto asset.
 
@@ -1381,7 +1390,8 @@ class AsyncMethods(AsyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             quantity: The quantity to buy, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's quantity step.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
+                refused: a market order is good-for-day.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1394,9 +1404,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
-                empty; nothing is sent. A quantity off the pair's increment raises it after the
-                account and pairs reads; no quote or order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                or ``time_in_force`` is ``"gtc"``; nothing is sent. A quantity off the pair's
+                increment raises it after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1427,7 +1437,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def order_buy_crypto_by_price(
-        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
+        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gfd"
     ) -> CryptoOrder | None:
         """Place a market order to buy a dollar amount of a crypto asset.
 
@@ -1452,7 +1462,8 @@ class AsyncMethods(AsyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             amount_in_dollars: The dollar amount to buy, a ``Decimal``, a ``str`` or an ``int``,
                 greater than zero.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
+                refused: a market order is good-for-day.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1465,8 +1476,8 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is empty;
-                nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                or ``time_in_force`` is ``"gtc"``; nothing is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1502,7 +1513,7 @@ class AsyncMethods(AsyncCore):
         quantity: Decimal | str | int,
         limit_price: Decimal | str | int,
         *,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> CryptoOrder | None:
         """Place a limit order to buy a quantity of a crypto asset.
 
@@ -1526,7 +1537,8 @@ class AsyncMethods(AsyncCore):
                 and a whole multiple of the pair's quantity step.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, or another value such as
+                ``"gtc"``, sent as given.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1578,7 +1590,7 @@ class AsyncMethods(AsyncCore):
         amount_in_dollars: Decimal | str | int,
         limit_price: Decimal | str | int,
         *,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> CryptoOrder | None:
         """Place a limit order to buy a dollar amount of a crypto asset.
 
@@ -1605,7 +1617,8 @@ class AsyncMethods(AsyncCore):
                 greater than zero.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, or another value such as
+                ``"gtc"``, sent as given.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1652,7 +1665,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def order_sell_crypto_by_quantity(
-        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gtc"
+        self, symbol: str, quantity: Decimal | str | int, *, time_in_force: str = "gfd"
     ) -> CryptoOrder | None:
         """Place a market order to sell a quantity of a crypto asset.
 
@@ -1676,7 +1689,8 @@ class AsyncMethods(AsyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             quantity: The quantity to sell, a ``Decimal``, a ``str`` or an ``int``, greater than
                 zero and a whole multiple of the pair's quantity step.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
+                refused: a market order is good-for-day.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1689,9 +1703,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is
-                empty; nothing is sent. A quantity off the pair's increment raises it after the
-                account and pairs reads; no quote or order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                or ``time_in_force`` is ``"gtc"``; nothing is sent. A quantity off the pair's
+                increment raises it after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1722,7 +1736,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def order_sell_crypto_by_price(
-        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gtc"
+        self, symbol: str, amount_in_dollars: Decimal | str | int, *, time_in_force: str = "gfd"
     ) -> CryptoOrder | None:
         """Place a market order to sell a dollar amount of a crypto asset.
 
@@ -1749,7 +1763,8 @@ class AsyncMethods(AsyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             amount_in_dollars: The dollar amount to sell, a ``Decimal``, a ``str`` or an ``int``,
                 greater than zero.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
+                refused: a market order is good-for-day.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1762,8 +1777,8 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` is empty;
-                nothing is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
+                or ``time_in_force`` is ``"gtc"``; nothing is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1799,7 +1814,7 @@ class AsyncMethods(AsyncCore):
         quantity: Decimal | str | int,
         limit_price: Decimal | str | int,
         *,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> CryptoOrder | None:
         """Place a limit order to sell a quantity of a crypto asset.
 
@@ -1823,7 +1838,8 @@ class AsyncMethods(AsyncCore):
                 zero and a whole multiple of the pair's quantity step.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, or another value such as
+                ``"gtc"``, sent as given.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1875,7 +1891,7 @@ class AsyncMethods(AsyncCore):
         amount_in_dollars: Decimal | str | int,
         limit_price: Decimal | str | int,
         *,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> CryptoOrder | None:
         """Place a limit order to sell a dollar amount of a crypto asset.
 
@@ -1904,7 +1920,8 @@ class AsyncMethods(AsyncCore):
                 greater than zero.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, or another value such as
+                ``"gtc"``, sent as given.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1958,7 +1975,7 @@ class AsyncMethods(AsyncCore):
         *,
         amount_in: str = "quantity",
         limit_price: Decimal | str | int | None = None,
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
     ) -> CryptoOrder | None:
         """Place a crypto order: market or limit, by quantity or by dollar amount.
 
@@ -1998,7 +2015,8 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment; ``None``, the default, places a
                 market order. Zero is refused, never read as a market order.
-            time_in_force: The time in force, such as ``"gtc"``, sent as given.
+            time_in_force: The time in force, ``"gfd"`` by default, or another value such as
+                ``"gtc"``, sent as given. A market order refuses ``"gtc"``: it is good-for-day.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -2012,9 +2030,9 @@ class AsyncMethods(AsyncCore):
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
             ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty,
-                or ``side`` or ``amount_in`` is outside its values; nothing is sent. A price or
-                quantity off the pair's increment raises it after the account and pairs reads; no
-                quote or order is sent.
+                ``side`` or ``amount_in`` is outside its values, or a market order's
+                ``time_in_force`` is ``"gtc"``; nothing is sent. A price or quantity off the pair's
+                increment raises it after the account and pairs reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.

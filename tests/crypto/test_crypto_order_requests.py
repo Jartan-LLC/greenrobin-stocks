@@ -82,7 +82,7 @@ def test_each_branch_sends_its_exact_request(client: Client, http: HttpMock, bra
         "price": branch.price,
         "quantity": branch.quantity,
         "side": branch.side,
-        "time_in_force": "gtc",
+        "time_in_force": "gfd",
         "type": "market" if branch.market else "limit",
     }
     assert Decimal(branch.price) < 1
@@ -105,7 +105,7 @@ def test_each_call_sends_a_fresh_ref_id(client: Client, http: HttpMock, branch: 
     assert ref_ids[0] != ref_ids[1]
 
 
-@pytest.mark.parametrize("time_in_force", ["ioc", "GTC", "anything"])
+@pytest.mark.parametrize("time_in_force", ["gtc", "ioc", "GTC", "anything"])
 def test_a_string_time_in_force_is_sent_as_given(
     client: Client, http: HttpMock, time_in_force: str
 ):
