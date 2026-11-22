@@ -121,7 +121,6 @@ def options_by_profitability(
             state,
             symbols,
             filters,
-            same_expiration=filters.expiration_date is not None,
             keep=rule.keeps,
         )
     )

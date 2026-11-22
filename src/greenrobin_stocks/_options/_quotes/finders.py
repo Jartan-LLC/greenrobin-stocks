@@ -1,8 +1,8 @@
 """The option finders: each searches every ticker, then reads all market data in batches.
 
-The four finders differ only in the filters they search with, whether they keep only the
-expiration date asked, and, for the profitability finder, which results they keep; one
-assembly runs them all, so their request counts and failure rules are the same.
+The finders differ only in the filters they search with and, for the profitability
+finder, which results they keep; one assembly runs them all, so their request counts and
+failure rules are the same.
 """
 
 from collections.abc import Callable
@@ -50,7 +50,6 @@ def find_quoted(
     symbols: list[str],
     filters: OptionFilters,
     *,
-    same_expiration: bool,
     keep: Callable[[QuotedOption], bool] | None = None,
 ) -> Routine[list[QuotedOption | UnknownSymbol]]:
     """Search each symbol's tradable options, then read their market data in batches.
@@ -59,8 +58,8 @@ def find_quoted(
         state: The client's state.
         symbols: The symbols, already normalized.
         filters: The search's filters, already checked; one left ``None`` is not sent.
-        same_expiration: Keep only options whose expiration date is the filters'; the
-            others are not sent for market data.
+            With an expiration date, only options of that date are kept; the others are
+            not sent for market data.
         keep: Keep only the results it accepts; every result when ``None``.
 
     Returns:
@@ -78,7 +77,7 @@ def find_quoted(
     """
     searched: list[list[OptionInstrument] | UnknownSymbol] = []
     for symbol in symbols:
-        found = yield from _search(state, symbol, filters, same_expiration=same_expiration)
+        found = yield from _search(state, symbol, filters)
         searched.append(found)
     options = [option for entry in searched if isinstance(entry, list) for option in entry]
     # _search returns only options that have their id.
@@ -94,7 +93,7 @@ def find_quoted(
 
 
 def _search(
-    state: ClientState, symbol: str, filters: OptionFilters, *, same_expiration: bool
+    state: ClientState, symbol: str, filters: OptionFilters
 ) -> Routine[list[OptionInstrument] | UnknownSymbol]:
     """One symbol's options to read market data for, or its marker when it is unknown."""
     options: list[OptionInstrument] | None = None
@@ -103,7 +102,7 @@ def _search(
     # Built outside the handler, so no later exception carries the lookup's as context.
     if options is None:
         return UnknownSymbol(symbol)
-    if same_expiration:
+    if filters.expiration_date is not None:
         options = [o for o in options if o.expiration_date == filters.expiration_date]
     if any(option.id is None for option in options):
         raise IncompleteResponseError("id", subject=symbol)
@@ -137,7 +136,7 @@ def options_by_expiration(
     filters = check_filters(
         expiration_date=required(expiration_date, "expiration_date"), option_type=option_type
     )
-    return (yield from find_quoted(state, symbols, filters, same_expiration=True))
+    return (yield from find_quoted(state, symbols, filters))
 
 
 def options_by_strike(
@@ -167,7 +166,7 @@ def options_by_strike(
     filters = check_filters(
         strike_price=required(strike_price, "strike_price"), option_type=option_type
     )
-    return (yield from find_quoted(state, symbols, filters, same_expiration=False))
+    return (yield from find_quoted(state, symbols, filters))
 
 
 def options_by_expiration_and_strike(
@@ -204,4 +203,4 @@ def options_by_expiration_and_strike(
         strike_price=required(strike_price, "strike_price"),
         option_type=option_type,
     )
-    return (yield from find_quoted(state, symbols, filters, same_expiration=True))
+    return (yield from find_quoted(state, symbols, filters))
