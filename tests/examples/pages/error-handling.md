@@ -303,8 +303,8 @@ lists every unknown symbol. Remove them and edit again
 Derives from `GreenrobinStocksError`. No futures or event contract has the symbol or the id a
 contract lookup or a single-contract quote read asked for: Robinhood answered 404, or with no
 contract or quote for it. A read by symbol sets `symbol`, and a read by id sets
-`contract_id`. `product` is `"futures"` or `"event contracts"`. A read of several quotes reports such a contract as an `UnknownContract`
-instead. Check the symbol or id
+`contract_id`. `product` is `"futures"` or `"event contracts"`. A read of several quotes
+reports such a contract as an `UnknownContract` instead. Check the symbol or id
 ([`UnknownContractError`](project:#greenrobin_stocks.UnknownContractError)).
 
 ### NoContractAccountError
