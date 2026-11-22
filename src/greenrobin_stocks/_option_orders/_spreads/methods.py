@@ -74,8 +74,9 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
-                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
-                not iterable, or a leg that isn't a mapping; nothing is sent.
+                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``,
+                ``bytes``, a mapping or not iterable, or a leg that isn't a mapping; nothing is
+                sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
                 outside its values; a ``quantity`` or ``ratio_quantity`` that isn't a positive whole
@@ -98,8 +99,8 @@ class SyncMethods(SyncCore):
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
                 as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. Only a 401 resends the order POST, once, with the same body
-                and ``ref_id``, after the session is renewed.
+                and the reply as ``body``. Only a 401 resends the order POST, once, with the same
+                body and ``ref_id``, after the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -175,8 +176,9 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
-                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
-                not iterable, or a leg that isn't a mapping; nothing is sent.
+                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``,
+                ``bytes``, a mapping or not iterable, or a leg that isn't a mapping; nothing is
+                sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
                 outside its values; a ``quantity`` or ``ratio_quantity`` that isn't a positive whole
@@ -199,8 +201,8 @@ class SyncMethods(SyncCore):
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
                 as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. Only a 401 resends the order POST, once, with the same body
-                and ``ref_id``, after the session is renewed.
+                and the reply as ``body``. Only a 401 resends the order POST, once, with the same
+                body and ``ref_id``, after the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -276,8 +278,9 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
-                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
-                not iterable, or a leg that isn't a mapping; nothing is sent.
+                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``,
+                ``bytes``, a mapping or not iterable, or a leg that isn't a mapping; nothing is
+                sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
                 outside its values; a ``quantity`` or ``ratio_quantity`` that isn't a positive whole
@@ -300,8 +303,8 @@ class SyncMethods(SyncCore):
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
                 as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. Only a 401 resends the order POST, once, with the same body
-                and ``ref_id``, after the session is renewed.
+                and the reply as ``body``. Only a 401 resends the order POST, once, with the same
+                body and ``ref_id``, after the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -381,8 +384,9 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
-                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
-                not iterable, or a leg that isn't a mapping; nothing is sent.
+                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``,
+                ``bytes``, a mapping or not iterable, or a leg that isn't a mapping; nothing is
+                sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
                 outside its values; a ``quantity`` or ``ratio_quantity`` that isn't a positive whole
@@ -405,8 +409,8 @@ class AsyncMethods(AsyncCore):
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
                 as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. Only a 401 resends the order POST, once, with the same body
-                and ``ref_id``, after the session is renewed.
+                and the reply as ``body``. Only a 401 resends the order POST, once, with the same
+                body and ``ref_id``, after the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -482,8 +486,9 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
-                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
-                not iterable, or a leg that isn't a mapping; nothing is sent.
+                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``,
+                ``bytes``, a mapping or not iterable, or a leg that isn't a mapping; nothing is
+                sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
                 outside its values; a ``quantity`` or ``ratio_quantity`` that isn't a positive whole
@@ -506,8 +511,8 @@ class AsyncMethods(AsyncCore):
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
                 as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. Only a 401 resends the order POST, once, with the same body
-                and ``ref_id``, after the session is renewed.
+                and the reply as ``body``. Only a 401 resends the order POST, once, with the same
+                body and ``ref_id``, after the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """
@@ -583,8 +588,9 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A number of a type the numeric-input rule refuses (``None``, ``bool``,
-                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``, ``bytes``, a mapping or
-                not iterable, or a leg that isn't a mapping; nothing is sent.
+                ``float``), a choice that isn't a ``str``, a ``spread`` that is a ``str``,
+                ``bytes``, a mapping or not iterable, or a leg that isn't a mapping; nothing is
+                sent.
             ValueError: Before any request: fewer than two legs; a renamed or unknown leg key; a
                 leg giving both ``option_id`` and its contract, or neither; a missing key; a choice
                 outside its values; a ``quantity`` or ``ratio_quantity`` that isn't a positive whole
@@ -607,8 +613,8 @@ class AsyncMethods(AsyncCore):
                 error status with Robinhood's answer, ``RequestTimeoutError`` or
                 ``ConnectionFailedError``, says how. A success reply to the POST that can't be read
                 as an order, or has no order id, raises ``UnexpectedResponseError`` with the status
-                and the reply as ``body``. Only a 401 resends the order POST, once, with the same body
-                and ``ref_id``, after the session is renewed.
+                and the reply as ``body``. Only a 401 resends the order POST, once, with the same
+                body and ``ref_id``, after the session is renewed.
             UnreadableFieldError: A read before the order's POST answered with a value a field
                 can't read; no order is sent.
         """

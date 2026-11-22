@@ -1,7 +1,7 @@
-"""The option order history and cancel methods of ``Client`` and ``AsyncClient``: each guarded, over one routine.
+"""The option order history and cancel methods of ``Client`` and ``AsyncClient``, each guarded.
 
-The two mixins hold the same methods with the same docstrings, and nothing else, so the
-clients' member check finds no helper to clash with.
+Each method runs one routine. The two mixins hold the same methods with the same docstrings,
+and nothing else, so the clients' member check finds no helper to clash with.
 """
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login

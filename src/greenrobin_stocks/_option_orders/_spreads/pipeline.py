@@ -2,10 +2,9 @@
 
 A spread sends, in this order, each leg's lookup requests in leg order, for an index
 spread with a leg by id one ``indexes/`` read, the account read and one POST, and nothing
-else. The account, the body and the send step are placement's.
-No exception is caught here: any raised after the POST, an unreadable reply included, may
-follow an order Robinhood accepted, so a caller reads the open orders and the recent order
-history before trying again.
+else. The account, the body and the send step are placement's. No exception is caught here:
+any raised after the POST, an unreadable reply included, may follow an order Robinhood
+accepted, so a caller reads the open orders and the recent order history before trying again.
 """
 
 from greenrobin_stocks._accounts import resolve_account

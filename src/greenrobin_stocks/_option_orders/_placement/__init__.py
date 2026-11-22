@@ -5,7 +5,7 @@ It imports the option-order vocabulary from
 which imports this package.
 
 Every stage name of an option order is package-private, defined in its module and
-re-imported here: the choices and stage-1 checks (``checks``), the tick rule (``ticks``),
+re-imported here: the choices and argument checks (``checks``), the tick rule (``ticks``),
 the request body (``bodies``) and the lookup, send and placement routines (``pipeline``).
 ``_spreads`` imports the ones it uses from here; none is exported from the package. The
 single-leg order methods on both clients are the mixins of ``methods``.

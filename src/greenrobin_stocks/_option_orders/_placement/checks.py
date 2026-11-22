@@ -1,4 +1,4 @@
-"""Stage 1 of an option order: the choices, the per-argument checks and the checked order.
+"""An option order's argument checks: the choices, each argument's check and the checked order.
 
 Every check is pure and raises before any request, so a refusal sends nothing. Each takes
 ``name``, the caller's label for the value, and shows it verbatim: ``"quantity"`` for a

@@ -1,4 +1,4 @@
-"""Stage 1 of a spread: the leg keys, each leg's checks and the checked spread.
+"""A spread's argument checks: the leg keys, each leg's checks and the checked spread.
 
 Every function here is pure and raises before any request, so a refusal sends nothing.
 :func:`spread_order` checks one spread call's arguments in ``order_option_spread``'s

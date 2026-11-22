@@ -1,14 +1,13 @@
 """Option spread placement.
 
-It imports from
-``greenrobin_stocks._option_orders._placement`` and
+It imports from ``greenrobin_stocks._option_orders._placement`` and
 ``greenrobin_stocks._option_orders._history``, never from ``greenrobin_stocks._option_orders``,
 which imports this package.
 
-A spread runs in stages: the leg keys and stage-1 checks (``legs``), the legs' lookups,
-every leg checked before any leg's request, and the found-option checks (``resolution``), the leg-underlying rule
-(``underlying``) and placement (``pipeline``), whose account, body and send step are
-placement's. Nothing is exported from the package.
+A spread runs in stages: the leg keys and argument checks (``legs``), the legs' lookups,
+every leg checked before any leg's request, and the found-option checks (``resolution``), the
+leg-underlying rule (``underlying``) and placement (``pipeline``), whose account, body and
+send step are placement's. Nothing is exported from the package.
 """
 
 # Re-imported with a redundant alias, the form type checkers and ruff's F401 read as an
