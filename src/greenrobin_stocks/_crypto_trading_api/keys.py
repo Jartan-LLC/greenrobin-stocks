@@ -57,7 +57,8 @@ _API_KEY_FAULT = KeyFault(
 _PRIVATE_KEY_FAULT = KeyFault(
     "private_key", "it must be the standard base64 text of a 32-byte Ed25519 private key"
 )
-_WHAT = {"api_key": "an API key", "private_key": "a private key"}
+# Each key's article and label, so the TypeError and the ValueError name it alike.
+_LABELS = {"api_key": ("an", "API key"), "private_key": ("a", "private key")}
 
 
 class CryptoTradingApiState:
@@ -125,16 +126,15 @@ def build_keys(api_key: str, private_key: str) -> CryptoApiKeys:
         TypeError: ``api_key`` or ``private_key`` isn't a ``str``.
         ValueError: ``api_key`` or ``private_key`` isn't a usable key.
     """
-    for name, value, label in (
-        ("api_key", api_key, "API key"),
-        ("private_key", private_key, "private key"),
-    ):
+    for name, value in (("api_key", api_key), ("private_key", private_key)):
         if not isinstance(value, str):  # pyright: ignore[reportUnnecessaryIsInstance] -- callers' values are unchecked
+            label = _LABELS[name][1]
             msg = f"{name} must be a str: pass the {label} as a string, not {type(value).__name__}"
             raise TypeError(msg)
     result = check_keys(api_key, private_key)
     if isinstance(result, KeyFault):
-        msg = f"{result.name} is not {_WHAT[result.name]}: {result.reason}"
+        article, label = _LABELS[result.name]
+        msg = f"{result.name} is not {article} {label}: {result.reason}"
         raise ValueError(msg)
     return result
 
