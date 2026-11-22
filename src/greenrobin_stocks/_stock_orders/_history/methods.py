@@ -78,9 +78,10 @@ class SyncMethods(SyncCore):
         the value (``cancel=None`` keeps the orders with no cancel URL), or ``symbol``,
         matched when the order is for that stock's instrument. A number field's value, such
         as ``quantity``, is compared as a number: ``1``, ``"1"`` and ``Decimal("1.0")`` all
-        match ``"1.00000000"``, and a ``float`` raises ``TypeError``. A keyword that is
-        neither a field nor ``symbol``, such as one only in ``.raw``, raises ``ValueError``.
-        Both are checked before anything is sent. A ``symbol`` costs one instrument request,
+        match ``"1.00000000"``, and a ``float`` raises ``TypeError``. Any other field's value
+        is ``None`` or of the field's type, such as a ``datetime`` for ``created_at``; another
+        type raises ``TypeError``. A keyword that is neither a field nor ``symbol``, such as
+        one only in ``.raw``, raises ``ValueError``. Each is checked before anything is sent. A ``symbol`` costs one instrument request,
         sent before the history's pages; with no keyword, every order matches.
 
         Args:
@@ -94,7 +95,8 @@ class SyncMethods(SyncCore):
             ValueError: A keyword is neither a ``StockOrder`` field nor ``symbol``, or the
                 symbol is empty; nothing is sent.
             TypeError: A number field's value is a ``float``, a ``bool`` or another type
-                that can't be read exactly, or ``symbol`` isn't a ``str``; nothing is sent.
+                that can't be read exactly, another field's value is neither ``None`` nor of
+                the field's type, or ``symbol`` isn't a ``str``; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The symbol's instrument has no id.
             RequestFailedError: A request failed; no partial list is returned. Its kind,
@@ -169,9 +171,10 @@ class AsyncMethods(AsyncCore):
         the value (``cancel=None`` keeps the orders with no cancel URL), or ``symbol``,
         matched when the order is for that stock's instrument. A number field's value, such
         as ``quantity``, is compared as a number: ``1``, ``"1"`` and ``Decimal("1.0")`` all
-        match ``"1.00000000"``, and a ``float`` raises ``TypeError``. A keyword that is
-        neither a field nor ``symbol``, such as one only in ``.raw``, raises ``ValueError``.
-        Both are checked before anything is sent. A ``symbol`` costs one instrument request,
+        match ``"1.00000000"``, and a ``float`` raises ``TypeError``. Any other field's value
+        is ``None`` or of the field's type, such as a ``datetime`` for ``created_at``; another
+        type raises ``TypeError``. A keyword that is neither a field nor ``symbol``, such as
+        one only in ``.raw``, raises ``ValueError``. Each is checked before anything is sent. A ``symbol`` costs one instrument request,
         sent before the history's pages; with no keyword, every order matches.
 
         Args:
@@ -185,7 +188,8 @@ class AsyncMethods(AsyncCore):
             ValueError: A keyword is neither a ``StockOrder`` field nor ``symbol``, or the
                 symbol is empty; nothing is sent.
             TypeError: A number field's value is a ``float``, a ``bool`` or another type
-                that can't be read exactly, or ``symbol`` isn't a ``str``; nothing is sent.
+                that can't be read exactly, another field's value is neither ``None`` nor of
+                the field's type, or ``symbol`` isn't a ``str``; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
             IncompleteResponseError: The symbol's instrument has no id.
             RequestFailedError: A request failed; no partial list is returned. Its kind,

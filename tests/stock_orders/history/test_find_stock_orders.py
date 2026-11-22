@@ -97,6 +97,29 @@ def test_a_number_field_refuses_a_float_or_bool_before_sending(
     assert http.calls == []
 
 
+@pytest.mark.parametrize(
+    ("keyword", "value", "message"),
+    [
+        pytest.param(
+            "created_at", "2024-01-01", "created_at must be a datetime or None, not str", id="date"
+        ),
+        pytest.param("state", 1, "state must be a str or None, not int", id="text"),
+        pytest.param(
+            "extended_hours", 0, "extended_hours must be a bool or None, not int", id="bool"
+        ),
+        pytest.param("executions", (), "executions must be a list or None, not tuple", id="list"),
+    ],
+)
+def test_a_value_of_another_type_than_its_field_is_refused_before_sending(
+    client: Client, http: HttpMock, keyword: str, value: object, message: str
+):
+    with pytest.raises(TypeError) as raised:
+        client.find_stock_orders(**{keyword: value})
+
+    assert str(raised.value) == message
+    assert http.calls == []
+
+
 @pytest.mark.parametrize("keyword", ["stat", "order_form_type"])
 def test_a_keyword_that_isnt_a_field_is_refused_before_sending(
     client: Client, http: HttpMock, keyword: str

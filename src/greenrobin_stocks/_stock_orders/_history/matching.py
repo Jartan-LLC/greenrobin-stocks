@@ -14,12 +14,20 @@ from greenrobin_stocks._stock_orders._history.vocabulary import list_stock_order
 
 _DECLARED: Final = frozenset(declared_fields(StockOrder))
 MATCHABLE: Final = _DECLARED | {"symbol"}
-# Read from the declaration, so the set can't drift from it.
-NUMBER_FIELDS: Final = frozenset(
-    name
-    for name, hint in typing.get_type_hints(StockOrder).items()
-    if name in _DECLARED and hint == (Decimal | None)
-)
+# Read from the declaration, so the set and the types can't drift from it.
+_HINTS: Final = {
+    name: hint for name, hint in typing.get_type_hints(StockOrder).items() if name in _DECLARED
+}
+NUMBER_FIELDS: Final = frozenset(name for name, hint in _HINTS.items() if hint == (Decimal | None))
+
+
+def _value_type(hint: object) -> type:
+    (declared,) = [arg for arg in typing.get_args(hint) if arg is not type(None)]
+    return typing.get_origin(declared) or declared
+
+
+# A value of another type never equals the field, so a match on it would read as "none".
+_VALUE_TYPES: Final[dict[str, type]] = {name: _value_type(hint) for name, hint in _HINTS.items()}
 
 
 def find_orders(state: ClientState, filters: Mapping[str, object]) -> Routine[list[StockOrder]]:
@@ -38,7 +46,8 @@ def find_orders(state: ClientState, filters: Mapping[str, object]) -> Routine[li
     Raises:
         ValueError: A name is neither a ``StockOrder`` field nor ``symbol``; nothing is sent.
         TypeError: A number field's value is a ``float``, a ``bool`` or another type the
-            numeric-input rule refuses; nothing is sent.
+            numeric-input rule refuses, or another field's value is neither ``None`` nor of
+            the field's declared type; nothing is sent.
         UnknownSymbolError: Robinhood doesn't know the symbol.
         IncompleteResponseError: The symbol's instrument has no id.
     """
@@ -50,8 +59,14 @@ def find_orders(state: ClientState, filters: Mapping[str, object]) -> Routine[li
         raise ValueError(msg)
     wanted: dict[str, object] = dict(filters)
     for name, value in filters.items():
-        if name in NUMBER_FIELDS and value is not None:
+        if value is None or name not in _DECLARED:
+            continue
+        if name in NUMBER_FIELDS:
             wanted[name] = check_number(value, name)
+        elif not isinstance(value, _VALUE_TYPES[name]):
+            expected = _VALUE_TYPES[name].__name__
+            msg = f"{name} must be a {expected} or None, not {type(value).__name__}"
+            raise TypeError(msg)
     instrument_id = None
     if "symbol" in wanted:
         symbol = typing.cast("str", wanted.pop("symbol"))
