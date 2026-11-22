@@ -110,7 +110,8 @@ walks through a first program.
 ## Quick start
 
 The program below logs in, prints a stock's latest price and places a limit order. The order is
-real: it buys one share in your account if it fills.
+real: it buys one share in your account if it fills. Replace `"username"` and `"password"` with
+your Robinhood login.
 
 ```python
 import logging

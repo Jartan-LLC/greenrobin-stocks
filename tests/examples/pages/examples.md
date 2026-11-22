@@ -120,7 +120,8 @@ asyncio.run(main())
 `get_stock_order_info` reads one order by its id, such as the `id` of the order placed above.
 Its `state` says where it is, such as `"unconfirmed"`, `"filled"` or `"cancelled"`, and
 `cumulative_quantity` how many shares have filled so far
-([`get_stock_order_info`](project:#greenrobin_stocks.Client.get_stock_order_info)).
+([`get_stock_order_info`](project:#greenrobin_stocks.Client.get_stock_order_info)). Replace the
+placeholder id with your order's `id`.
 
 ```python
 from greenrobin_stocks import Client
