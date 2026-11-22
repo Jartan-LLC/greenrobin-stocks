@@ -183,10 +183,11 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   and a bad symbol, quantity or side is refused before anything is sent.
 - Official Crypto Trading API crypto orders on both clients (#86): `order_crypto_api_market`,
   `order_crypto_api_limit`, `order_crypto_api_stop_loss` and `order_crypto_api_stop_limit`,
-  returning `CryptoApiOrder`, by quantity or dollar amount; every quantity, amount and price
-  is sent as given or refused before the order is sent (the pair is read first, for its
-  increments; `CryptoApiPairUnusableError` when they can't be used), the order is sent once,
-  and a failure after sending raises a `CryptoApiOrderSentError` naming the client order id.
+  returning `CryptoApiOrder`, market orders by quantity and the others by quantity or dollar
+  amount; every quantity, amount and price is sent as given or refused before the order is
+  sent (the pair is read first, for its increments; `CryptoApiPairUnusableError` when they
+  can't be used), the order is sent once, and a failure after sending raises a
+  `CryptoApiOrderSentError` naming the client order id.
   The keyword-only `client_order_id` sends an id of your own, so you know it whatever
   interrupts the call; without it a fresh UUID4 is sent.
 - Official Crypto Trading API order list with filters, open orders, one order and cancels (one
