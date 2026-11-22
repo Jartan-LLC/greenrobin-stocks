@@ -22,8 +22,10 @@ from greenrobin_stocks._market_data._lookups import (
 from greenrobin_stocks._models.base import build
 
 # The most symbols one historicals request carries. Robinhood caps the count, not the URL's
-# length: measured 2026-11-22 (interval=day, span=week), 75 accepted, 81 refused (400), a URL
-# of only 0.6 KB.
+# length or the answer's size: measured 2026-11-22 with interval=day, span=week (75
+# accepted, 81 refused with a 400, a URL of only 0.6 KB) and with interval=5minute,
+# span=day, bounds=extended (75 accepted, 76 refused with a 400, though each answer is far
+# larger). Other spans, such as 5year, are untested.
 HISTORICALS_BATCH = 75
 
 
