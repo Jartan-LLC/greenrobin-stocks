@@ -86,6 +86,13 @@ class UnknownSymbolError(GreenrobinStocksError):
         self.symbol = symbol
         super().__init__(f"Robinhood doesn't know the symbol {symbol!r}")
 
+    def __reduce__(self) -> tuple[object, ...]:
+        """Rebuild from the symbol, so the exception pickles and copies.
+
+        The default rebuilds with ``cls(*args)``, which would take the message for the symbol.
+        """
+        return (type(self), (self.symbol,), self.__dict__)
+
 
 def _trimmed(symbol: str, argument: str) -> str:
     trimmed = symbol.strip().upper()

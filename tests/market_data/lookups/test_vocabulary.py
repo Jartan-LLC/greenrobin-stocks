@@ -1,7 +1,9 @@
 """The shared lookup vocabulary: markers, exceptions, input rules, URL and id checks, assembly."""
 
+import copy
 import dataclasses
-from collections.abc import Iterator, Mapping
+import pickle
+from collections.abc import Callable, Iterator, Mapping
 from typing import Any
 
 import httpx2
@@ -98,6 +100,35 @@ def test_incomplete_response_error_without_a_subject_names_the_whole_answer():
 
     assert (error.field, error.subject) == ("id", None)
     assert error.args == ("Robinhood's answer has no id",)
+
+
+COPIES: dict[str, Callable[[GreenrobinStocksError], object]] = {
+    "pickle": lambda exc: pickle.loads(pickle.dumps(exc)),  # noqa: S301 -- our own bytes
+    "copy": copy.copy,
+    "deepcopy": copy.deepcopy,
+}
+
+
+@pytest.mark.parametrize("copier", COPIES.values(), ids=list(COPIES))
+@pytest.mark.parametrize(
+    "exc",
+    [
+        UnknownSymbolError("ZZZZ"),
+        IncompleteResponseError("ask_price", subject="AAPL"),
+        IncompleteResponseError("id"),
+        MismatchError("no results list"),
+    ],
+    ids=["unknown-symbol", "incomplete-with-subject", "incomplete-without-subject", "mismatch"],
+)
+def test_the_exception_survives_pickle_and_copy(
+    exc: GreenrobinStocksError, copier: Callable[[GreenrobinStocksError], object]
+):
+    copied = copier(exc)
+
+    assert type(copied) is type(exc)
+    assert isinstance(copied, GreenrobinStocksError)
+    assert copied.args == exc.args
+    assert vars(copied) == vars(exc)
 
 
 # Input rules

@@ -69,7 +69,7 @@ class RequestFailedError(GreenrobinStocksError):
         return (_rebuilt, (type(self), self.args), self.__dict__)
 
 
-def _rebuilt(cls: type[RequestFailedError], args: tuple[object, ...]) -> RequestFailedError:
+def _rebuilt(cls: type[GreenrobinStocksError], args: tuple[object, ...]) -> GreenrobinStocksError:
     # Skips ``__init__``: the message in ``args`` is already built and redacted, and the
     # attributes come back from the state ``__reduce__`` passes beside it.
     return cls.__new__(cls, *args)
@@ -163,6 +163,13 @@ class IncompleteResponseError(GreenrobinStocksError):
         self.subject = subject
         about = "" if subject is None else f" for {subject!r}"
         super().__init__(f"Robinhood's answer{about} has no {field}")
+
+    def __reduce__(self) -> tuple[object, ...]:
+        """Rebuild from the message and attributes, so the exception pickles and copies.
+
+        The default rebuilds with ``cls(*args)``, which would take the message for ``field``.
+        """
+        return (_rebuilt, (type(self), self.args), self.__dict__)
 
 
 class RequestTimeoutError(RequestFailedError):
