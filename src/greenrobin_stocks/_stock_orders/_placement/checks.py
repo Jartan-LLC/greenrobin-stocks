@@ -311,14 +311,14 @@ def quantity_order(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, 
     stop_price: object = None,
     time_in_force: object,
     market_hours: object,
-    kind: OrderKind | None = None,
+    named_kind: OrderKind | None = None,
 ) -> OrderSpec:
     """Check a share-quantity order: market, limit, stop-loss or stop-limit.
 
     The kind follows from the prices given: both, stop-limit; the limit only, limit; the
-    stop only, stop-loss; neither, market. Without ``kind``, a price left as ``None`` is not
-    checked. With ``kind``, each price that kind sends is required, so a ``None`` for it
-    raises ``TypeError`` instead of turning the order into another kind.
+    stop only, stop-loss; neither, market. Without ``named_kind``, a price left as ``None`` is
+    not checked. With ``named_kind``, each price that kind sends is required, so a ``None``
+    for it raises ``TypeError`` instead of turning the order into another kind.
 
     Args:
         symbol: The caller's symbol.
@@ -328,20 +328,25 @@ def quantity_order(  # noqa: PLR0913 -- arguments fixed by the convention (A-1, 
         stop_price: The stop price, or ``None``.
         time_in_force: ``"gtc"`` or ``"gfd"``.
         market_hours: ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``.
-        kind: The kind a named order method places, or ``None`` for the generic ``order``.
+        named_kind: The kind a named order method places, or ``None`` for the generic
+            ``order``.
 
     Returns:
         The checked order.
 
     Raises:
-        TypeError: The symbol or a number is of a refused type, or a price ``kind`` sends is
-            ``None``.
+        TypeError: The symbol or a number is of a refused type, or a price ``named_kind``
+            sends is ``None``.
         ValueError: Any other refusal, the first in the module's order.
     """
     checked_symbol = check_symbol(symbol)
     checked_quantity = check_positive(quantity, "quantity")
-    checked_limit = _price(limit_price, "limit_price", required=kind in {"limit", "stop_limit"})
-    checked_stop = _price(stop_price, "stop_price", required=kind in {"stop_loss", "stop_limit"})
+    checked_limit = _price(
+        limit_price, "limit_price", required=named_kind in {"limit", "stop_limit"}
+    )
+    checked_stop = _price(
+        stop_price, "stop_price", required=named_kind in {"stop_loss", "stop_limit"}
+    )
     checked_side: Side = check_choice(side, "side", SIDES)
     checked_time: TimeInForce = check_choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
     checked_hours: Session = check_choice(market_hours, "market_hours", SESSIONS)

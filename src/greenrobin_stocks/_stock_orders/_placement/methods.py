@@ -299,7 +299,7 @@ class SyncMethods(SyncCore):
             limit_price=limit_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
-            kind="limit",
+            named_kind="limit",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -378,7 +378,7 @@ class SyncMethods(SyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
-            kind="stop_loss",
+            named_kind="stop_loss",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -460,7 +460,7 @@ class SyncMethods(SyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
-            kind="stop_limit",
+            named_kind="stop_limit",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -832,7 +832,7 @@ class SyncMethods(SyncCore):
             limit_price=limit_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
-            kind="limit",
+            named_kind="limit",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -911,7 +911,7 @@ class SyncMethods(SyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
-            kind="stop_loss",
+            named_kind="stop_loss",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -993,7 +993,7 @@ class SyncMethods(SyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
-            kind="stop_limit",
+            named_kind="stop_limit",
         )
         return self._run(place_order(self._state, spec, account_number))
 
@@ -1552,7 +1552,7 @@ class AsyncMethods(AsyncCore):
             limit_price=limit_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
-            kind="limit",
+            named_kind="limit",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
@@ -1631,7 +1631,7 @@ class AsyncMethods(AsyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
-            kind="stop_loss",
+            named_kind="stop_loss",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
@@ -1713,7 +1713,7 @@ class AsyncMethods(AsyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
-            kind="stop_limit",
+            named_kind="stop_limit",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
@@ -2085,7 +2085,7 @@ class AsyncMethods(AsyncCore):
             limit_price=limit_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
-            kind="limit",
+            named_kind="limit",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
@@ -2164,7 +2164,7 @@ class AsyncMethods(AsyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
-            kind="stop_loss",
+            named_kind="stop_loss",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
@@ -2246,7 +2246,7 @@ class AsyncMethods(AsyncCore):
             stop_price=stop_price,
             time_in_force=time_in_force,
             market_hours=market_hours,
-            kind="stop_limit",
+            named_kind="stop_limit",
         )
         return await self._run(place_order(self._state, spec, account_number))
 
