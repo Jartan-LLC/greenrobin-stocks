@@ -4,11 +4,14 @@ The floor (#68) is ``COVERAGE_FLOOR`` in the Makefile. ``make test`` applies it 
 ``--cov-fail-under=$(COVERAGE_FLOOR)``, and CI's ``test`` job runs ``make test`` on its
 Python 3.11 and 3.14 legs. A second definition, a literal value beside it or a leg that
 skips ``make test`` would let the suite pass below the floor. The 3.14 leg also syncs the
-docs group, without which the tests that build pages with Sphinx skip. The planted cases
+docs group, without which the tests that build pages with Sphinx skip. ``make test-versions``
+runs the Pythons ``PYTHON_VERSIONS`` lists, which must be the classifiers' in
+``pyproject.toml``, so a version added there isn't skipped without a word. The planted cases
 edit a copy of the real files, so they keep holding as later changes extend them.
 """
 
 import re
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
@@ -19,6 +22,8 @@ from workflow_text import job_block, workflow_lines
 pytestmark = pytest.mark.unit
 
 MAKEFILE = Path(__file__).resolve().parents[2] / "Makefile"
+PYPROJECT = MAKEFILE.parent / "pyproject.toml"
+VERSIONS = "PYTHON_VERSIONS"
 FLOOR = "COVERAGE_FLOOR"
 FLOOR_REF = f"$({FLOOR})"
 FLOOR_ARG = f"--cov-fail-under={FLOOR_REF}"
@@ -37,6 +42,7 @@ _ASSIGNMENT = re.compile(
 _REFERENCE = re.compile(r"\$[({]([A-Za-z_][\w.-]*)[)}]")
 _STRAY_FLOOR = re.compile(rf"--cov-fail-under(?!={re.escape(FLOOR_REF)})")
 _MATRIX = re.compile(r"^ +python-version: \[(?P<legs>.*)\]$")
+_CLASSIFIER = re.compile(r"^Programming Language :: Python :: (3\.\d+)$")
 # A step's condition, as its first key (`      - if:`) or a later one (`        if:`).
 _STEP_CONDITION = re.compile(r"^(?: {6}- | {8})if:")
 
@@ -174,6 +180,19 @@ def test_ci_runs_make_test_on_both_legs() -> None:
 
 def test_ci_syncs_the_docs_group_on_the_314_leg() -> None:
     assert docs_group_problems() == []
+
+
+def test_make_test_versions_runs_each_supported_python(makefile: str) -> None:
+    project = tomllib.loads(PYPROJECT.read_text(encoding="utf-8"))["project"]
+    supported = [
+        match[1]
+        for classifier in project["classifiers"]
+        if (match := _CLASSIFIER.match(classifier))
+    ]
+    (versions,) = (match["value"] for match in assignments(makefile) if match["name"] == VERSIONS)
+
+    assert supported
+    assert versions.split() == supported
 
 
 def replaced(text: str, old: str, new: str) -> str:

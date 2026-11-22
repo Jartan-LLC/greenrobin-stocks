@@ -44,12 +44,13 @@ test:  ## Run the unit suite (matches CI: excludes integration-marked tests) and
 	pytest -m "not integration" $(COVERAGE_ARGS)
 
 # Each version gets its own environment outside the checkout and runs through it: the
-# exported VIRTUAL_ENV and PATH point at .venv, which must stay as it is.
-test-versions:  ## Run the unit suite, coverage floor included, under Python 3.11, 3.12, 3.13 and 3.14 (uv fetches a missing one)
+# exported VIRTUAL_ENV and PATH point at .venv, which must stay as it is. The docs group,
+# which the tests that build pages with Sphinx need, needs Python 3.12 or later.
+test-versions:  ## Run the unit suite, coverage floor included, under each supported Python (uv fetches a missing one)
 	@tmp=$$(mktemp -d) || exit 1; trap 'rm -rf "$$tmp"' EXIT; trap 'exit 130' INT TERM; failed=; \
 	for v in $(PYTHON_VERSIONS); do \
 	  env="$$tmp/$$v"; echo "=== Python $$v"; \
-	  if UV_PROJECT_ENVIRONMENT="$$env" uv sync --locked --python "$$v" --quiet \
+	  if UV_PROJECT_ENVIRONMENT="$$env" uv sync --locked --python "$$v" $$([ "$$v" = 3.11 ] || echo --group docs) --quiet \
 	    && "$$env/bin/python" -VV \
 	    && VIRTUAL_ENV="$$env" PATH="$$env/bin:$$PATH" COVERAGE_FILE="$$tmp/$$v.coverage" \
 	       "$$env/bin/python" -m pytest -m "not integration" $(COVERAGE_ARGS); \
