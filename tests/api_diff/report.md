@@ -325,7 +325,7 @@ Each public method of `Client`, its constructor included.
 - `Client.get_all_stock_orders(*, account_number: str | None = None, start_date: str | None = None) -> list[StockOrder]`
 - `Client.get_all_watchlists() -> list[Watchlist]`
 - `Client.get_bank_account_info(bank_id: str) -> BankAccount`
-- `Client.get_bank_transfers(*, direction: str | None = None) -> list[BankTransfer]`
+- `Client.get_bank_transfers(*, direction: Literal['received'] | None = None) -> list[BankTransfer]`
 - `Client.get_card_transactions() -> list[CardTransaction]`
 - `Client.get_chains(symbol: str) -> OptionChain`
 - `Client.get_closed_tax_lots(order_id: str, *, account_number: str | None = None) -> list[ClosedTaxLot]`
@@ -492,7 +492,7 @@ Each public method of `AsyncClient`, its constructor included. Each one is a cor
 - `async AsyncClient.get_all_stock_orders(*, account_number: str | None = None, start_date: str | None = None) -> list[StockOrder]`
 - `async AsyncClient.get_all_watchlists() -> list[Watchlist]`
 - `async AsyncClient.get_bank_account_info(bank_id: str) -> BankAccount`
-- `async AsyncClient.get_bank_transfers(*, direction: str | None = None) -> list[BankTransfer]`
+- `async AsyncClient.get_bank_transfers(*, direction: Literal['received'] | None = None) -> list[BankTransfer]`
 - `async AsyncClient.get_card_transactions() -> list[CardTransaction]`
 - `async AsyncClient.get_chains(symbol: str) -> OptionChain`
 - `async AsyncClient.get_closed_tax_lots(order_id: str, *, account_number: str | None = None) -> list[ClosedTaxLot]`
