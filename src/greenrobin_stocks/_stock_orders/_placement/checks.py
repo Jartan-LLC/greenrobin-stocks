@@ -203,12 +203,12 @@ def check_prices(prices: Mapping[str, Decimal]) -> None:
     failures: list[str] = []
     for name, price in prices.items():
         if not on_band(price):
-            band = (
-                "prices below $1 take at most 4 decimal places"
-                if band_places(price) == BELOW_ONE_PLACES
-                else "prices from $1 up take at most 2 decimal places"
+            allowed = band_places(price)
+            band = "below $1" if allowed == BELOW_ONE_PLACES else "from $1 up"
+            failures.append(
+                f"{name} is {plain_decimal(price)}, but prices {band} take at most {allowed} "
+                "decimal places"
             )
-            failures.append(f"{name} is {plain_decimal(price)}, but {band}")
     if failures:
         raise ValueError("; ".join(failures))
 
