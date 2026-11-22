@@ -219,6 +219,22 @@ def test_a_tag_whose_source_can_t_be_extracted_fails_naming_the_tag_and_reason(
     assert not (temporary.parent / "escape.txt").exists()
 
 
+def test_a_python_without_tarfile_filters_fails_saying_which_python_has_them(
+    tmp_path: Path, temporary: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delattr(tarfile, "data_filter")
+    launcher = FakeLauncher()
+
+    with pytest.raises(
+        ReadFailure,
+        match=r"^can't read the release v4\.0\.0: can't extract its src/: .*Python 3\.11\.4 or later",
+    ):
+        find_and_read_release(full_history(b"v4.0.0\n", released_tar(tmp_path)), launcher, ci=True)
+
+    assert launcher.seen == []
+    assert list(temporary.iterdir()) == []
+
+
 @pytest.mark.parametrize("ci", [False, True])
 def test_a_tag_without_the_package_source_fails(tmp_path: Path, temporary: Path, ci: bool) -> None:
     (tmp_path / "other").mkdir()

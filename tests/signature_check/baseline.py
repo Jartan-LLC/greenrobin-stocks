@@ -176,6 +176,11 @@ def _read_tag(git: GitRunner, launch: Launcher, tag: str) -> Surface:
         raise ReadFailure(f"git was not found ({error})") from error
     if archive.returncode != 0:
         raise ReadFailure(f"git archive exited with status {archive.returncode}: {archive.stderr}")
+    if not hasattr(tarfile, "data_filter"):
+        raise ReadFailure(
+            "can't extract its src/: this Python's tarfile has no extraction filters"
+            " (PEP 706); Python 3.11.4 or later has them"
+        )
     with tempfile.TemporaryDirectory(prefix="signature-check-") as temporary:
         try:
             with tarfile.open(fileobj=io.BytesIO(archive.stdout)) as tar:
