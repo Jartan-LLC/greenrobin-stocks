@@ -4,8 +4,7 @@
 and every public method of ``Client`` and ``AsyncClient`` with its parameters, return
 annotation and coroutine flag, as text. :func:`render` turns one record into its line in
 ``tests/api_diff/report.md``. The API diff report's check compares those lines with the
-report; the signature check (``tests/signature_check``) compares two surfaces' records field
-by field.
+report.
 
 Text is built from resolved objects by fixed rules, never from ``str(inspect.signature())``,
 whose output names private module paths and differs between interpreters. A package class
