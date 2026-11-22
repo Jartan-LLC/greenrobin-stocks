@@ -134,8 +134,6 @@ For contributors, each message the library logs:
   string, so no argument's `str` or `repr` carries more than the message shows;
 - goes to the module's own logger, `logger = logging.getLogger(__name__)`.
 
-Each area aligns its own messages, and its exceptions' messages, to this page.
-
 ## Proving a path clean
 
 For contributors, the leak check proves that a path logs and raises no credential. Plant

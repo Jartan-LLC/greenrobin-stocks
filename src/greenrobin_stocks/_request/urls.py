@@ -1,4 +1,4 @@
-"""The URL builders more than one area calls."""
+"""URL builders for more than one area to share."""
 
 
 def user_profile_url() -> str:

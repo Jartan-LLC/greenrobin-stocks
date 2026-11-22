@@ -1,4 +1,4 @@
-"""What the request path adds to the public surface: six exported exceptions, nothing else."""
+"""What the request path adds to the public surface: the exported exceptions, nothing else."""
 
 import importlib.util
 import inspect
@@ -26,10 +26,10 @@ EXCEPTIONS = (
 REQUEST_SOURCES = sorted((ROOT / "src" / "greenrobin_stocks" / "_request").rglob("*.py"))
 
 
-# The six classes are exported and documented on the reference page
+# The exceptions are exported and documented on the reference page
 
 
-def test_the_six_exceptions_are_exported_from_the_package():
+def test_the_exceptions_are_exported_from_the_package():
     assert sorted(_request.__all__) == sorted(EXCEPTIONS)
     for name in EXCEPTIONS:
         assert name in greenrobin_stocks.__all__
@@ -72,7 +72,7 @@ def test_neither_client_has_a_public_request_method(cls: type[object]):
         assert not hasattr(cls, name), name
 
 
-# The user/ URL builder two areas call is the slot's, importable from it, exported nowhere
+# The user/ URL builder is the slot's, importable from it, exported nowhere
 
 
 def test_the_user_profile_url_is_the_slots_and_exported_nowhere():

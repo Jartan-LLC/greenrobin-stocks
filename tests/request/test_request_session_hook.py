@@ -285,7 +285,8 @@ def test_a_request_sent_while_the_hook_waits_still_calls_the_hook(
         )
 
     assert results == ({"request": "A"}, {"request": "B"})
-    # While A's hook waited: B's pre-request call, its 401 call, its resend's pre-request call.
+    # A's own pre-request call, then, while it waited: B's pre-request call, its 401 call, its
+    # resend's pre-request call.
     assert during == (
         [("before", 0), ("before", 0), ("401", SYNTHETIC_AUTHORIZATION), ("before", 1)],
         [url_b, url_b],

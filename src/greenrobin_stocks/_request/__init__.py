@@ -48,7 +48,7 @@ from greenrobin_stocks._request.settings import RequestSettings as RequestSettin
 from greenrobin_stocks._request.settings import construct as construct
 from greenrobin_stocks._request.settings import install_session_hook as install_session_hook
 
-# A URL builder more than one area calls, imported from here; not exported.
+# A URL builder for the areas to share, imported from here; not exported.
 from greenrobin_stocks._request.urls import user_profile_url as user_profile_url
 from greenrobin_stocks._request.values import JSONValue as JSONValue
 

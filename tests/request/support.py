@@ -213,7 +213,10 @@ def register_every_kind(http: HttpMock) -> None:
 
 
 def every_kind(state: ClientState) -> Routine[list[object]]:
-    """Send one request of each kind, ``KIND_COUNT`` in all, and return their results."""
+    """Make one call of each kind and return their results; they send ``KIND_COUNT`` requests.
+
+    The kinds are a GET, a POST, a DELETE, a document and a paginated read.
+    """
     return [
         (yield from request(state, "GET", URL)),
         (yield from request(state, "POST", URL, json=JSON_PAYLOAD)),
