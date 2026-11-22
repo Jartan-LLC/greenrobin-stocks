@@ -169,18 +169,27 @@ CHANGELOG = Path(__file__).parents[2] / "CHANGELOG.md"
 
 
 def changelog_item_naming(name: str) -> str:
-    """The one ``[Unreleased]`` item naming #86 and ``name`` in backticks, its lines joined.
+    """The one item naming #86 and ``name`` in backticks, its lines joined.
 
-    Only items naming #86 are read, so other writers' lines never affect a check.
+    It is read from the newest changelog section with an item naming #86: ``[Unreleased]``
+    until a release moves its entries under ``## [X.Y.Z]`` (``RELEASING.md``), that section
+    from then on, whatever later entries ``[Unreleased]`` gains. Only items naming #86 are
+    read, so other writers' lines never affect a check.
 
     Raises:
-        ValueError: No such item, or more than one.
+        ValueError: No section names #86, or it has no such item, or more than one.
     """
     text = CHANGELOG.read_text(encoding="utf-8")
-    section = text.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
-    # Each top-level list item, its wrapped lines joined.
-    items = [
-        " ".join(item.split()) for item in re.split(r"\n(?=- )", section) if item.startswith("- ")
-    ]
-    (item,) = [item for item in items if "(#86)" in item and f"`{name}`" in item]
-    return item
+    for section in text.split("\n## [")[1:]:
+        # Each top-level list item, its wrapped lines joined.
+        items = [
+            " ".join(item.split())
+            for item in re.split(r"\n(?=- )", section)
+            if item.startswith("- ")
+        ]
+        ours = [item for item in items if "(#86)" in item]
+        if ours:
+            (item,) = [item for item in ours if f"`{name}`" in item]
+            return item
+    msg = "no CHANGELOG section has an item naming #86"
+    raise ValueError(msg)
