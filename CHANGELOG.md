@@ -262,12 +262,14 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   Any other exception, such as a session that can't be renewed, stops the run at once. Either
   way, the orders cancelled stay cancelled. A single cancel, such as
   `cancel_stock_order`, returns `None` for an empty answer, else the order Robinhood sends back.
-- Breaking: every stock, option and crypto order method defaults to `time_in_force="gfd"` (good
-  for the day) instead of `"gtc"` (good till cancelled). A stock or option order placed without
+- Breaking: every stock and option order method defaults to `time_in_force="gfd"` (good for the
+  day) instead of `"gtc"` (good till cancelled). A stock or option order placed without
   `time_in_force` expires at the close: a stop-loss, stop-limit or trailing stop, or a limit
   order, that stayed in place across days in 3.4.0 is gone the next morning. To keep an order
-  open until it fills or you cancel it, pass `time_in_force="gtc"` to its method. A market order
-  given `"gtc"` raises `ValueError` before anything is sent (#48).
+  open until it fills or you cancel it, pass `time_in_force="gtc"` to its method. A stock or
+  option market order given `"gtc"` raises `ValueError` before anything is sent (#48). Crypto
+  orders keep `"gtc"` as their default, as in 3.4.0, and a crypto market order accepts it, so a
+  crypto order call needs no change for this.
 - Breaking: stock orders. `market_hours` is the one argument for the session (#46): pass
   `market_hours="extended_hours"` where you passed `extendedHours=True`; only a limit order
   may run outside regular hours. A fractional quantity is accepted only on a market order in

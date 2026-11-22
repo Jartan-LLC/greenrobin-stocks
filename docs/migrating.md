@@ -706,7 +706,7 @@ rh.order_option_debit_spread("AAPL", 1, "3.10", spread=legs)
 ### Pass side after the amount to order_crypto
 
 `order_crypto(symbol, quantity_or_price, side, *, amount_in="quantity", limit_price=None,
-time_in_force="gfd")` takes `side` after the amount, so a 3.4.0 positional call fails instead of
+time_in_force="gtc")` takes `side` after the amount, so a 3.4.0 positional call fails instead of
 placing another order. A login with no crypto account raises `NoCryptoAccountError` on a crypto
 order, and sends no order; `load_crypto_profile` returns `None` for it. A pair or quote that can't
 place the order raises `UnusableCryptoDataError` before any order is sent. A market order's price
@@ -915,12 +915,14 @@ logging.getLogger("greenrobin_stocks").setLevel(logging.WARNING)
 
 ### Pass gtc to keep an order open after the close
 
-Every stock, option and crypto order method defaults to `time_in_force="gfd"` (good for the day),
-where 3.4.0 defaulted to `"gtc"` (good till cancelled). A stock or option order placed without
+Every stock and option order method defaults to `time_in_force="gfd"` (good for the day), where
+3.4.0 defaulted to `"gtc"` (good till cancelled). A stock or option order placed without
 `time_in_force` expires at the close: a stop-loss, stop-limit or trailing stop, or a limit order,
 that stayed in place across days in 3.4.0 is gone the next morning. To keep an order open until it
-fills or you cancel it, pass `time_in_force="gtc"` to its method. A market order given `"gtc"`
-raises `ValueError` before anything is sent.
+fills or you cancel it, pass `time_in_force="gtc"` to its method. A stock or option market order
+given `"gtc"` raises `ValueError` before anything is sent. Crypto orders keep `"gtc"` as their
+default, as in 3.4.0, and a crypto market order accepts it, so a crypto order call needs no change
+for this.
 
 Find:
 
