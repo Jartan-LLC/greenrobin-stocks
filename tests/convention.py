@@ -44,8 +44,8 @@ class _Judged:
     ``parameters`` exclude the receiver and hold resolved annotations. A parameter whose
     annotation didn't resolve keeps its place, so positional rules see the real positions, and
     ``unresolved`` maps its part spelling to the message line that says why. Only the lines of
-    rules that read an annotation are withheld for such a part. ``is_coroutine`` is what the
-    parity check reads: whether the callable itself is a coroutine function.
+    rules that read an annotation are withheld for such a part. ``is_coroutine`` is what R-7
+    reads: whether the callable itself is a coroutine function.
     """
 
     qualname: str
