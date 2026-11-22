@@ -55,11 +55,12 @@ class SyncMethods(SyncCore):
         span: Span = "week",
         bounds: Bounds = "regular",
     ) -> list[StockHistoricalSeries | UnknownSymbol]:
-        """Read the price history of several symbols, with one request.
+        """Read the price history of several symbols, with one request per 75 symbols.
 
-        A symbol whose entry has no bars costs one more request, shared by every such
-        symbol, to tell a symbol Robinhood doesn't know from a stock with no trade in the
-        span. Each symbol is trimmed and upper-cased, and asked once.
+        The requests go out one after another, the number growing by one per batch of 75.
+        After the last batch, the symbols whose entries have no bars cost one more request,
+        shared by up to 500 of them, to tell a symbol Robinhood doesn't know from a stock
+        with no trade in the span. Each symbol is trimmed and upper-cased, and asked once.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
@@ -78,8 +79,9 @@ class SyncMethods(SyncCore):
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming or holds a comma, an option isn't one
                 of its values, or ``bounds`` needs ``span="day"``; nothing is sent.
-            UnexpectedResponseError: An answer doesn't match the symbols one to one.
-            RequestFailedError: A request failed, for the whole call.
+            UnexpectedResponseError: An answer doesn't match its request's symbols one to one.
+            RequestFailedError: A request failed, for the whole call; no request follows it
+                and no partial list is returned.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(
@@ -257,8 +259,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
             ValueError: A symbol is empty after trimming or holds a comma, an option isn't one
                 of its values, or ``bounds`` needs ``span="day"``; nothing is sent.
-            UnexpectedResponseError: An answer doesn't match the symbols one to one.
-            RequestFailedError: A request failed, for the whole call.
+            UnexpectedResponseError: An answer doesn't match its request's symbols one to one.
+            RequestFailedError: A request failed, for the whole call; no request follows it
+                and no partial list is returned.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(

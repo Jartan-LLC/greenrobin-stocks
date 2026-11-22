@@ -1,4 +1,4 @@
-"""Stock historicals for several symbols: one batched read, keyed by each entry's ``symbol``."""
+"""Stock historicals for several symbols: a batched read, keyed by each entry's ``symbol``."""
 
 from collections.abc import Mapping
 from typing import Any
@@ -21,6 +21,11 @@ from greenrobin_stocks._market_data._lookups import (
 )
 from greenrobin_stocks._models.base import build
 
+# The most symbols one historicals request carries. Robinhood caps the count, not the URL's
+# length: measured 2026-11-22 (interval=day, span=week), 75 accepted, 81 refused (400), a URL
+# of only 0.6 KB.
+HISTORICALS_BATCH = 75
+
 
 def _build_series(entry: Mapping[str, Any]) -> StockHistoricalSeries:
     return build(StockHistoricalSeries, entry)
@@ -36,9 +41,11 @@ def stock_historicals(
 ) -> Routine[list[StockHistoricalSeries | UnknownSymbol]]:
     """Read several symbols' price history: ``get_stock_historicals``'s routine.
 
-    One request carries every symbol and the options. Robinhood answers an entry with no
-    bars both for a symbol it doesn't know and for a stock with no trade in the span, so
-    the symbols of such entries are looked up together with one quotes request.
+    Requests of ``HISTORICALS_BATCH`` symbols, each with the options, go out one after
+    another. Robinhood answers an entry with no bars both for a symbol it doesn't know and
+    for a stock with no trade in the span, so after the last batch the symbols of such
+    entries, from every batch, are looked up together with quotes requests of
+    ``QUOTES_BATCH``.
 
     Args:
         state: The client's state.
@@ -55,8 +62,9 @@ def stock_historicals(
         TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
         ValueError: A symbol is empty after trimming or holds a comma, or an option is
             refused; nothing is sent.
-        UnexpectedResponseError: An answer doesn't match the symbols one to one.
-        RequestFailedError: Any other request failure, for the whole call.
+        UnexpectedResponseError: An answer doesn't match its request's symbols one to one.
+        RequestFailedError: Any other request failure, for the whole call; no request
+            follows a failed one.
     """
     symbols = normalize_symbols(input_symbols)
     check_historicals_arguments(interval, span, bounds)
@@ -64,8 +72,7 @@ def stock_historicals(
         state,
         HISTORICALS,
         symbols,
-        # No limit on this endpoint's symbols has been measured, so all go in one request.
-        batch=None,
+        batch=HISTORICALS_BATCH,
         key=record_symbol,
         build=_build_series,
         params={"interval": interval, "span": span, "bounds": bounds},

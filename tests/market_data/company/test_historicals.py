@@ -1,8 +1,8 @@
 """``get_stock_historicals`` on both clients.
 
 Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the copied
-fixture and synthetic variants of it, and asserts the exact requests sent: one batched
-request, plus one quotes lookup when an entry has no bars.
+fixture and synthetic variants of it, and asserts the exact requests sent: one historicals
+request per batch of 75 symbols, plus one quotes lookup when an entry has no bars.
 """
 
 import datetime
@@ -93,10 +93,10 @@ def test_one_symbol_reads_one_series_with_its_bars(client: Client, http: HttpMoc
     assert sent(http) == [historicals_request("AAPL")]
 
 
-# One request for N, entries in the order sent, null in place
+# One request up to 75 symbols, entries in the order sent, null in place
 
 
-def test_several_symbols_are_one_request_and_entries_follow_the_order_sent(
+def test_a_few_symbols_are_one_request_and_entries_follow_the_order_sent(
     client: Client, http: HttpMock
 ):
     answer_historicals(
@@ -173,6 +173,96 @@ def test_the_lookup_of_an_entry_without_bars_needs_no_instrument(client: Client,
 
     assert isinstance(entry, StockHistoricalSeries)
     assert entry.historicals == []
+
+
+# Many symbols: one historicals request per batch of 75
+
+
+def tickers(count: int) -> list[str]:
+    """``count`` synthetic tickers, ``S0000`` upward."""
+    return [f"S{n:04}" for n in range(count)]
+
+
+def answer_batch(http: HttpMock, batch: list[str], *, bare: tuple[str, ...] = ()) -> None:
+    """Answer the historicals request for ``batch``, entries reversed so only symbols match.
+
+    Each symbol in ``bare`` gets an entry with no bars.
+    """
+    answer_historicals(
+        http,
+        ",".join(batch),
+        json=results(
+            *(
+                {**(series(historicals=[]) if symbol in bare else series()), "symbol": symbol}
+                for symbol in reversed(batch)
+            )
+        ),
+    )
+
+
+def test_75_symbols_are_one_historicals_request(client: Client, http: HttpMock):
+    asked = tickers(75)
+    answer_batch(http, asked)
+
+    entries = client.get_stock_historicals(asked)
+
+    assert [entry.symbol for entry in entries] == asked
+    assert sent(http) == [historicals_request(",".join(asked))]
+
+
+def test_76_symbols_are_two_historicals_requests_joined_in_the_order_asked(
+    client: Client, http: HttpMock
+):
+    asked = tickers(76)
+    answer_batch(http, asked[:75])
+    answer_batch(http, asked[75:])
+
+    entries = client.get_stock_historicals(asked)
+
+    assert [entry.symbol for entry in entries] == asked
+    assert all(isinstance(entry, StockHistoricalSeries) and entry.historicals for entry in entries)
+    assert sent(http) == [
+        historicals_request(",".join(asked[:75])),
+        historicals_request(asked[75]),
+    ]
+
+
+def test_entries_without_bars_from_every_batch_share_one_lookup_after_the_last(
+    client: Client, http: HttpMock
+):
+    asked = tickers(76)
+    answer_batch(http, asked[:75], bare=(asked[0],))
+    answer_batch(http, asked[75:], bare=(asked[75],))
+    answer_quotes(
+        http, f"{asked[0]},{asked[75]}", json=results({**quote(), "symbol": asked[0]}, None)
+    )
+
+    entries = client.get_stock_historicals(asked)
+
+    assert [entry.symbol for entry in entries] == asked
+    assert isinstance(entries[0], StockHistoricalSeries)
+    assert entries[0].historicals == []
+    assert entries[75] == UnknownSymbol(asked[75])
+    assert sent(http) == [
+        historicals_request(",".join(asked[:75])),
+        historicals_request(asked[75]),
+        quotes_request(f"{asked[0]},{asked[75]}"),
+    ]
+
+
+def test_a_failed_second_historicals_batch_fails_the_whole_call(client: Client, http: HttpMock):
+    asked = tickers(76)
+    answer_batch(http, asked[:75], bare=(asked[0],))
+    answer_historicals(http, asked[75], status=500, json={"detail": "x"})
+
+    with pytest.raises(RequestRefusedError) as raised:
+        client.get_stock_historicals(asked)
+
+    assert raised.value.status == 500
+    assert sent(http) == [
+        historicals_request(",".join(asked[:75])),
+        historicals_request(asked[75]),
+    ]
 
 
 # The input and answer-length rules of get_fundamentals
