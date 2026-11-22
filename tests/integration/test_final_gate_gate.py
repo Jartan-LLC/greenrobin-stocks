@@ -369,7 +369,7 @@ def test_a_token_request_that_is_not_a_refresh_is_refused_unshown_in_every_windo
         "armed": lambda: gate.armed(screen()),
         # The token URL's path holds "token" as a whole segment.
         "cancelling": lambda: gate.cancelling("token"),
-        "refusing": lambda: gate.refusing("no crypto account check"),
+        "refusing": gate.refusing,
     }
 
     with windows[window](), pytest.raises(Refused):
@@ -450,7 +450,7 @@ def test_refusing_refuses_any_order_request_with_reads_still_passing(
     stock_reads(http)
     http.post(cancel_url(ORDER_ID), json={})
 
-    with setup.gate.refusing("no crypto account check"):
+    with setup.gate.refusing():
         with pytest.raises(Refused):
             limit_buy(setup)
         with pytest.raises(Refused):
@@ -467,7 +467,7 @@ def test_a_window_inside_another_raises(inner: str) -> None:
     windows = {
         "armed": lambda: gate.armed(screen()),
         "cancelling": lambda: gate.cancelling(ORDER_ID),
-        "refusing": lambda: gate.refusing("no crypto account check"),
+        "refusing": gate.refusing,
     }
 
     with gate.armed(screen()), pytest.raises(RuntimeError), windows[inner]():
@@ -484,7 +484,7 @@ def test_leaving_a_window_disarms_the_gate(
         pass
     with pytest.raises(Refused):
         setup.client.cancel_stock_order(ORDER_ID)
-    with setup.gate.refusing("no crypto account check"):
+    with setup.gate.refusing():
         pass
 
     assert non_gets(http) == []

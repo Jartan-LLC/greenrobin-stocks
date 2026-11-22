@@ -66,9 +66,8 @@ class _Cancelling:
     order_id: str
 
 
-@dataclass(frozen=True)
 class _Refusing:
-    step: str
+    """Holds the gate's one window open, so no order or cancel window opens inside it."""
 
 
 _TOKEN: Final = httpx2.URL(TOKEN_URL)
@@ -200,16 +199,13 @@ class Gate:
             yield
 
     @contextmanager
-    def refusing(self, step: str) -> Generator[None, None, None]:
-        """Refuse every order request during ``step``, as when the gate is disarmed.
-
-        Args:
-            step: The step's name (the no crypto account check, #90's).
+    def refusing(self) -> Generator[None, None, None]:
+        """Refuse every order request until the window closes, as when the gate is disarmed.
 
         Yields:
             Nothing; the window closes on exit.
         """
-        with self._open(_Refusing(step)):
+        with self._open(_Refusing()):
             yield
 
     @contextmanager

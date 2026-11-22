@@ -8,8 +8,8 @@ library raising its no-crypto-account error before sending is the proof, and any
 stops the run. The crypto orders then read ``parked``. With a crypto account, the crypto limit
 buy rests far from the market and is cancelled at once, and the $1 buy is sold back by the
 quantity it filled. When the account read fails, all three rows skip with its error kind: the
-read proved neither, and ``parked`` would say there is no account. Crypto orders take no account number; their settled-cash check reads the
-gate account.
+read proved neither, and ``parked`` would say there is no account. Crypto orders take no
+account number; their settled-cash check reads the gate account.
 """
 
 from collections.abc import Callable
@@ -202,7 +202,7 @@ class CryptoSection:
         if not self._gate.ask(call_screen(call, screen)):
             return DECLINED
         try:
-            with self._gate.refusing(step.name):
+            with self._gate.refusing():
                 self._client.order_buy_crypto_limit(self._pair, terms.smallest, price)
         except NoCryptoAccountError:
             return RAISED_BEFORE_SENDING
