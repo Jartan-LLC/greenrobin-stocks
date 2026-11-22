@@ -17,9 +17,9 @@ from urllib.parse import urlsplit
 from greenrobin_stocks._core import ClientState, Routine, blocking
 from greenrobin_stocks._documents._account_documents.files import (
     all_documents_name,
-    directory,
+    choose_directory,
     name_from_url,
-    pdf_name,
+    pdf_file,
     saver,
 )
 from greenrobin_stocks._documents._account_documents.models import Document
@@ -49,23 +49,25 @@ def list_documents(state: ClientState, *, account_number: str | None) -> Routine
     """
     _check_optional_text("account_number", account_number)
     items = yield from _account_items(state, account_number)
-    return [build(Document, item) for item in items]
+    return [build(Document, item) for _, item in items]
 
 
-def _account_items(state: ClientState, account_number: str | None) -> Routine[list[JSONValue]]:
+def _account_items(
+    state: ClientState, account_number: str | None
+) -> Routine[list[tuple[int, JSONValue]]]:
     """Read every document's record, or those whose ``account`` ends in ``account_number``.
 
-    Each record's ``account`` is read by ``Document``'s rule before the record is kept, so a
-    record of another account is never built, and one whose ``account`` can't be read
-    raises rather than drop out.
+    Each record comes with its position in Robinhood's list, counted over every page before
+    any record is left out. Each record's ``account`` is read by ``Document``'s rule before
+    the record is kept, so a record of another account is never built, and one whose
+    ``account`` can't be read raises rather than drop out.
     """
     items = yield from paginate(state, DOCUMENTS_URL)
-    if account_number is None:
-        return items
     return [
-        item
-        for item in items
-        if _account_of(read_keys(Document, item, "account")) == account_number
+        (position, item)
+        for position, item in enumerate(items)
+        if account_number is None
+        or _account_of(read_keys(Document, item, "account")) == account_number
     ]
 
 
@@ -81,16 +83,18 @@ def download_one(
     Raises:
         TypeError: An input of the wrong type; nothing is sent.
         ValueError: An empty input, a ``url`` that isn't ``https`` on a Robinhood host, no
-            ``name`` and nothing in ``url`` to name the file from, or a name with a root, a
-            drive or a ``..`` part; nothing is sent.
+            ``name`` and nothing in ``url`` to name the file from, or a name ending in a
+            separator or with a root, a drive or a ``..`` part; nothing is sent.
     """
     _check_text("url", url)
     _check_robinhood_url(url)
     _check_name(name)
     _check_dirpath(dirpath)
-    file_name = Path(pdf_name(name if name is not None else name_from_url(url)))
-    check_inside("name" if name is not None else "the name taken from url", file_name)
-    file = directory(dirpath) / file_name
+    if name is None:
+        file_name = pdf_file("the name taken from url", name_from_url(url))
+    else:
+        file_name = pdf_file("name", name)
+    file = choose_directory(dirpath) / file_name
     content = yield from read_document(state, url)
     return (yield from blocking(saver(file, content)))
 
@@ -119,7 +123,7 @@ def download_all(
     _check_optional_text("doctype", doctype)
     _check_dirpath(dirpath)
     _check_optional_text("account_number", account_number)
-    folder = directory(dirpath)
+    folder = choose_directory(dirpath)
     listed = yield from _account_items(state, account_number)
     saved: list[Path] = []
     for item in _saveable(listed, doctype):
@@ -136,12 +140,14 @@ class _Saveable:
     name: Path
 
 
-def _saveable(listed: list[JSONValue], doctype: str | None) -> list[_Saveable]:
+def _saveable(listed: list[tuple[int, JSONValue]], doctype: str | None) -> list[_Saveable]:
     """Build and check every kept document before the first download, and return them in order.
 
     Given ``doctype``, each record's ``type`` is read by ``Document``'s rule and only the
     records of that type are built, so a record of another type stops nothing; one whose
     ``type`` can't be read raises. Every kept record is built before the first is checked.
+    Each record comes with its position in Robinhood's list, which names it when its id is
+    absent.
 
     Raises:
         UnreadableFieldError: A record's ``type`` can't be read, or a kept record holds a
@@ -153,7 +159,7 @@ def _saveable(listed: list[JSONValue], doctype: str | None) -> list[_Saveable]:
     """
     kept = [
         (position, build(Document, item))
-        for position, item in enumerate(listed)
+        for position, item in listed
         if doctype is None or read_keys(Document, item, "type").type == doctype
     ]
     return [_checked(position, document) for position, document in kept]
@@ -164,8 +170,8 @@ def _checked(position: int, document: Document) -> _Saveable:
 
     Raises:
         IncompleteResponseError: ``id``, ``type``, ``created_at`` or ``download_url`` is
-            absent; its subject is the document's id, or ``documents[<position>]`` when the
-            id is absent.
+            absent; its subject is the document's id, or ``documents[<position>]``, its
+            place in Robinhood's list, when the id is absent.
         UnexpectedResponseError: ``download_url`` isn't ``https`` on a Robinhood host; the
             error's ``body`` is the document's record.
         ValueError: The file name built from ``type`` has a root, a drive or a ``..`` part.

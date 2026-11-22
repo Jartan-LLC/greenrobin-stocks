@@ -255,6 +255,19 @@ def test_a_name_leaving_dirpath_raises_before_any_request(
     assert files_under(tmp_path) == ["target", "target/2026"]
 
 
+@pytest.mark.parametrize("name", ["2026/", "/"], ids=["folder", "separator-only"])
+def test_a_name_ending_in_a_separator_raises_before_any_request(
+    client: Client, http: HttpMock, tmp_path: Path, name: str
+):
+    http.get(URL, body=CONTENT)
+
+    with pytest.raises(ValueError, match=r"^name must end in a file name, not a separator$"):
+        client.download_document(URL, name=name, dirpath=tmp_path / "d")
+
+    assert http.calls == []
+    assert files_under(tmp_path) == []
+
+
 @pytest.mark.parametrize("off_host", OFF_HOST_URLS)
 def test_a_url_off_robinhoods_hosts_raises_before_any_request(
     client: Client, http: HttpMock, tmp_path: Path, off_host: str

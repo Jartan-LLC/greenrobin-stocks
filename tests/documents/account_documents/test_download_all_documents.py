@@ -375,7 +375,7 @@ def test_a_missing_id_is_named_with_the_documents_position(
     assert files_under(tmp_path) == []
 
 
-def test_the_position_is_in_the_accounts_list(client: Client, http: HttpMock, tmp_path: Path):
+def test_the_position_is_in_robinhoods_list(client: Client, http: HttpMock, tmp_path: Path):
     documents = [
         document(ID_1, account=ACCOUNT_B),
         document(ID_2, account=ACCOUNT_A),
@@ -383,7 +383,7 @@ def test_the_position_is_in_the_accounts_list(client: Client, http: HttpMock, tm
     ]
     register_pages(http, documents)
 
-    with pytest.raises(IncompleteResponseError, match=r"for 'documents\[1\]' has no id$"):
+    with pytest.raises(IncompleteResponseError, match=r"for 'documents\[2\]' has no id$"):
         client.download_all_documents(dirpath=tmp_path, account_number=ACCOUNT_A)
 
 

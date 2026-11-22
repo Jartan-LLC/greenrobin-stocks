@@ -1,12 +1,12 @@
 """The export routines: one per kind of order, each ending in the CSV's one write.
 
 Each is a routine over a client's ``ClientState``, in this order: the input checks and the
-file name, before any effect; the check that the CSV's folder exists, before any request;
-the order history, every page, as Robinhood sent it; the
-orders it writes, the only ones built; the lookups those orders need, only when one is
-written; the rows, as text in memory; then one ``blocking`` write. Every read precedes the
-write, so a failed read raises with no file created and an existing one untouched. No
-routine catches, logs or remembers anything.
+file name, before any effect; the CSV's location, with the check that its folder exists,
+before any request; the order history, every page, as Robinhood sent it; the orders it
+writes, the only ones built; the lookups those orders need, only when one is written; the
+rows, as text in memory; then one ``blocking`` write. Every read precedes the write, so a
+failed read raises with no file created and an existing one untouched. No routine
+catches, logs or remembers anything.
 
 Which orders are written is decided on each record's ``state`` and cancel link, read by the
 order model's rules (``read_keys``), so an order left out is never built, and one whose
@@ -21,9 +21,9 @@ from greenrobin_stocks._crypto.placement import ORDERS_URL as CRYPTO_ORDERS_URL
 from greenrobin_stocks._crypto.reads import CURRENCY_PAIRS_URL
 from greenrobin_stocks._documents._export.files import (
     check_file_name,
+    csv_locator,
     csv_name,
     csv_saver,
-    folder_checker,
 )
 from greenrobin_stocks._documents._export.rows import (
     CRYPTO_COLUMNS,
@@ -73,7 +73,7 @@ def stock_export(
     directory = check_directory("dir_path", dir_path)
     name = csv_name("stock", check_file_name(file_name), state.clock.now())
     account = _check_account_number(account_number)
-    yield from blocking(folder_checker(directory, name))
+    target = yield from blocking(csv_locator(directory, name))
     items = yield from list_order_items(state, account_number=account)
     kept: list[tuple[StockOrder, StockKind]] = [
         (build(StockOrder, item), kind)
@@ -87,7 +87,7 @@ def stock_export(
         for (_, order_rows), symbol in zip(written, symbols, strict=True)
         for row in order_rows
     ]
-    return (yield from blocking(csv_saver(directory, name, STOCK_COLUMNS, rows)))
+    return (yield from blocking(csv_saver(target, STOCK_COLUMNS, rows)))
 
 
 def option_export(
@@ -109,7 +109,7 @@ def option_export(
     directory = check_directory("dir_path", dir_path)
     name = csv_name("option", check_file_name(file_name), state.clock.now())
     account = _check_account_number(account_number)
-    yield from blocking(folder_checker(directory, name))
+    target = yield from blocking(csv_locator(directory, name))
     items = yield from list_option_order_items(state, account_number=account)
     orders = [
         build(OptionOrder, item)
@@ -117,7 +117,7 @@ def option_export(
         if is_written_option(read_keys(OptionOrder, item, *OPTION_KEYS))
     ]
     rows = [row for order in orders for row in option_rows(order)]
-    return (yield from blocking(csv_saver(directory, name, OPTION_COLUMNS, rows)))
+    return (yield from blocking(csv_saver(target, OPTION_COLUMNS, rows)))
 
 
 def crypto_export(state: ClientState, dir_path: object, *, file_name: object) -> Routine[Path]:
@@ -131,7 +131,7 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("crypto", check_file_name(file_name), state.clock.now())
-    yield from blocking(folder_checker(directory, name))
+    target = yield from blocking(csv_locator(directory, name))
     items = yield from paginate(state, CRYPTO_ORDERS_URL)
     written = [
         build(CryptoOrder, item)
@@ -140,7 +140,7 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
     ]
     symbols = yield from _pair_symbols(state, written)
     rows = [crypto_row(order, symbol) for order, symbol in zip(written, symbols, strict=True)]
-    return (yield from blocking(csv_saver(directory, name, CRYPTO_COLUMNS, rows)))
+    return (yield from blocking(csv_saver(target, CRYPTO_COLUMNS, rows)))
 
 
 def _stock_symbols(state: ClientState, orders: list[StockOrder]) -> Routine[list[str]]:

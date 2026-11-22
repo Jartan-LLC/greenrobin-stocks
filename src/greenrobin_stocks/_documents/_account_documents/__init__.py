@@ -68,8 +68,9 @@ class SyncMethods(SyncCore):
             name: The file's name; ``.pdf`` is added unless it already ends in ``.pdf``,
                 in any letter case. ``None`` names it from the path segment after
                 ``documents/`` in ``url``, the document's id. A name holding folders lands in
-                them under ``dirpath``; one with a root, a drive or a ``..`` part is refused,
-                so the file never lands outside ``dirpath``.
+                them under ``dirpath``. One with a root, a drive or a part that is ``..`` is
+                refused, so the file never lands outside ``dirpath``, and so is one ending in
+                a separator.
             dirpath: The directory to save in, with or without a trailing separator.
                 ``None`` saves in ``robin_documents`` in the current directory.
 
@@ -81,7 +82,8 @@ class SyncMethods(SyncCore):
             ValueError: ``url``, ``name`` or ``dirpath`` is empty, ``url`` isn't ``https``
                 on ``robinhood.com`` or a subdomain, ``name`` is ``None`` and ``url`` has no
                 path segment after ``documents/``, or the file's name, given or taken from
-                ``url``, has a root, a drive or a ``..`` part; nothing is sent.
+                ``url``, ends in a separator or has a root, a drive or a part that is ``..``;
+                nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: The download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
@@ -126,12 +128,12 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dirpath`` is empty, before any request; or, before any
-                download, the file name a matching document's ``type`` gives has a ``..``
-                part, which would place the file outside the directory.
+                download, the file name a matching document's ``type`` gives has a part
+                that is ``..``.
             IncompleteResponseError: Before any download, a matching document has no
                 ``id``, ``type``, ``created_at`` or ``download_url``. The message names the
-                field and the document: its id, or its position in the list when the id is
-                missing.
+                field and the document: its id, or its position in Robinhood's list when
+                the id is missing.
             UnexpectedResponseError: Before any download, a matching document's
                 ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain;
                 ``body`` holds the document's record, and ``status`` is ``None``.
@@ -200,8 +202,9 @@ class AsyncMethods(AsyncCore):
             name: The file's name; ``.pdf`` is added unless it already ends in ``.pdf``,
                 in any letter case. ``None`` names it from the path segment after
                 ``documents/`` in ``url``, the document's id. A name holding folders lands in
-                them under ``dirpath``; one with a root, a drive or a ``..`` part is refused,
-                so the file never lands outside ``dirpath``.
+                them under ``dirpath``. One with a root, a drive or a part that is ``..`` is
+                refused, so the file never lands outside ``dirpath``, and so is one ending in
+                a separator.
             dirpath: The directory to save in, with or without a trailing separator.
                 ``None`` saves in ``robin_documents`` in the current directory.
 
@@ -213,7 +216,8 @@ class AsyncMethods(AsyncCore):
             ValueError: ``url``, ``name`` or ``dirpath`` is empty, ``url`` isn't ``https``
                 on ``robinhood.com`` or a subdomain, ``name`` is ``None`` and ``url`` has no
                 path segment after ``documents/``, or the file's name, given or taken from
-                ``url``, has a root, a drive or a ``..`` part; nothing is sent.
+                ``url``, ends in a separator or has a root, a drive or a part that is ``..``;
+                nothing is sent.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: The download failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError`` or
@@ -258,12 +262,12 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dirpath`` is empty, before any request; or, before any
-                download, the file name a matching document's ``type`` gives has a ``..``
-                part, which would place the file outside the directory.
+                download, the file name a matching document's ``type`` gives has a part
+                that is ``..``.
             IncompleteResponseError: Before any download, a matching document has no
                 ``id``, ``type``, ``created_at`` or ``download_url``. The message names the
-                field and the document: its id, or its position in the list when the id is
-                missing.
+                field and the document: its id, or its position in Robinhood's list when
+                the id is missing.
             UnexpectedResponseError: Before any download, a matching document's
                 ``download_url`` isn't ``https`` on ``robinhood.com`` or a subdomain;
                 ``body`` holds the document's record, and ``status`` is ``None``.

@@ -12,10 +12,13 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from greenrobin_stocks._documents._paths import check_inside
+
 DEFAULT_DIRECTORY = "robin_documents"
+_SEPARATORS = tuple(separator for separator in (os.sep, os.altsep) if separator)
 
 
-def directory(dirpath: str | os.PathLike[str] | None) -> Path:
+def choose_directory(dirpath: str | os.PathLike[str] | None) -> Path:
     """Return the directory to save in: ``dirpath``, or ``robin_documents`` when it is ``None``.
 
     A trailing separator names the same directory; nothing is read from the disk.
@@ -23,9 +26,22 @@ def directory(dirpath: str | os.PathLike[str] | None) -> Path:
     return Path(DEFAULT_DIRECTORY if dirpath is None else dirpath)
 
 
-def pdf_name(name: str) -> str:
-    """Return ``name`` as a PDF file name: as given when it ends in ``.pdf`` in any case."""
-    return name if name[-4:].lower() == ".pdf" else f"{name}.pdf"
+def pdf_file(parameter: str, name: str) -> Path:
+    """Return the path, below the directory, that ``name`` saves its PDF at.
+
+    ``name`` is kept as given when it ends in ``.pdf`` in any case, and gains ``.pdf``
+    otherwise. The message names ``parameter`` and doesn't echo the name.
+
+    Raises:
+        ValueError: ``name`` ends in a separator, which would save a file named ``.pdf`` in
+            a folder, or has a root, a drive or a ``..`` part (``check_inside``).
+    """
+    if name.endswith(_SEPARATORS):
+        msg = f"{parameter} must end in a file name, not a separator"
+        raise ValueError(msg)
+    path = Path(name if name[-4:].lower() == ".pdf" else f"{name}.pdf")
+    check_inside(parameter, path)
+    return path
 
 
 def name_from_url(url: str) -> str:

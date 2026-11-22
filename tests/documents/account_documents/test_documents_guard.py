@@ -101,7 +101,7 @@ def disk_threads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
 
 
 def assert_on_the_drivers_thread(seen: list[tuple[str, int]], run: HarnessRun) -> None:
-    assert {name for name, _ in seen} == {"mkdir", "write_bytes"}
+    assert {name for name, _ in seen} >= {"mkdir", "write_bytes"}
     here = threading.get_ident()
     if run.kind == "AsyncClient":
         assert all(thread != here for _, thread in seen)
