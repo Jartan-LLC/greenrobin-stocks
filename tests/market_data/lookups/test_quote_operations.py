@@ -52,6 +52,8 @@ pytestmark = pytest.mark.unit
 # A batched endpoint answering in the quotes shape, keyed by another field, as the company
 # reads are (synthetic).
 SAMPLE_URL = f"{API}/sample/"
+# More symbols than any single-request case here sends, so each sends one request.
+ONE_REQUEST = 10
 
 
 def ticker(item: Mapping[str, Any]) -> str | None:
@@ -70,9 +72,7 @@ def entries_of(found: list[StockQuote | UnknownSymbol]) -> list[object]:
 # read_by_symbols
 
 
-def test_read_by_symbols_without_a_batch_sends_one_request_matched_by_its_key(
-    client: Client, http: HttpMock
-):
+def test_read_by_symbols_sends_one_request_matched_by_its_key(client: Client, http: HttpMock):
     http.get(
         SAMPLE_URL,
         query={"symbols": "AAPL,ZZZZ,MSFT"},
@@ -86,7 +86,7 @@ def test_read_by_symbols_without_a_batch_sends_one_request_matched_by_its_key(
             client._state,
             SAMPLE_URL,
             ["AAPL", "ZZZZ", "MSFT"],
-            batch=None,
+            batch=ONE_REQUEST,
             key=ticker,
             build=amount,
             field="ticker",
@@ -113,7 +113,7 @@ def test_read_by_symbols_names_its_field_for_an_item_that_doesnt_match(
                 client._state,
                 SAMPLE_URL,
                 ["AAPL"],
-                batch=None,
+                batch=ONE_REQUEST,
                 key=ticker,
                 build=amount,
                 field="ticker",
@@ -131,7 +131,7 @@ def test_read_by_symbols_carries_its_params_beside_the_symbols(client: Client, h
             client._state,
             SAMPLE_URL,
             ["AAPL"],
-            batch=None,
+            batch=ONE_REQUEST,
             key=ticker,
             build=amount,
             params={"interval": "day", "span": "year"},
@@ -147,7 +147,9 @@ def test_read_by_symbols_without_params_sends_only_the_symbols(client: Client, h
     http.get(SAMPLE_URL, json={"results": [{"ticker": "AAPL", "amount": "1"}]})
 
     client._run(
-        read_by_symbols(client._state, SAMPLE_URL, ["AAPL"], batch=None, key=ticker, build=amount)
+        read_by_symbols(
+            client._state, SAMPLE_URL, ["AAPL"], batch=ONE_REQUEST, key=ticker, build=amount
+        )
     )
 
     assert sent(http) == [("GET", SAMPLE_URL, {"symbols": "AAPL"})]
@@ -160,7 +162,7 @@ def test_read_by_symbols_reads_the_inactive_400_as_every_symbol_unknown(
 
     found = client._run(
         read_by_symbols(
-            client._state, SAMPLE_URL, ["AAPL", "MSFT"], batch=None, key=ticker, build=amount
+            client._state, SAMPLE_URL, ["AAPL", "MSFT"], batch=ONE_REQUEST, key=ticker, build=amount
         )
     )
 
@@ -181,7 +183,7 @@ def test_read_by_symbols_lets_any_other_failure_through_unchanged(
     with pytest.raises(RequestRefusedError) as raised:
         client._run(
             read_by_symbols(
-                client._state, SAMPLE_URL, ["AAPL"], batch=None, key=ticker, build=amount
+                client._state, SAMPLE_URL, ["AAPL"], batch=ONE_REQUEST, key=ticker, build=amount
             )
         )
 
@@ -199,7 +201,7 @@ def test_read_by_symbols_refuses_an_answer_that_isnt_an_object(
     with pytest.raises(UnexpectedResponseError, match=r": no results list$") as raised:
         client._run(
             read_by_symbols(
-                client._state, SAMPLE_URL, ["AAPL"], batch=None, key=ticker, build=amount
+                client._state, SAMPLE_URL, ["AAPL"], batch=ONE_REQUEST, key=ticker, build=amount
             )
         )
 
@@ -209,7 +211,9 @@ def test_read_by_symbols_refuses_an_answer_that_isnt_an_object(
 def test_read_by_symbols_sends_nothing_for_no_symbols(client: Client, http: HttpMock):
     assert (
         client._run(
-            read_by_symbols(client._state, SAMPLE_URL, [], batch=None, key=ticker, build=amount)
+            read_by_symbols(
+                client._state, SAMPLE_URL, [], batch=ONE_REQUEST, key=ticker, build=amount
+            )
         )
         == []
     )

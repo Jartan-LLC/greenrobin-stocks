@@ -80,7 +80,7 @@ def read_by_symbols(  # noqa: PLR0913 -- the read, its batch, assemble's callbac
     url: str,
     symbols: list[str],
     *,
-    batch: int | None,
+    batch: int,
     key: Callable[[Mapping[str, Any]], str | None],
     build: Callable[[Mapping[str, Any]], _T],
     field: str = "symbol",
@@ -98,7 +98,7 @@ def read_by_symbols(  # noqa: PLR0913 -- the read, its batch, assemble's callbac
         state: The client's state.
         url: The batched endpoint.
         symbols: The distinct symbols to send, normalized.
-        batch: The most symbols one request carries; ``None`` sends them all in one.
+        batch: The most symbols one request carries.
         key: Maps a result item to the symbol it answers, or ``None`` when it names none.
         build: Turns a matched item into its record.
         field: The item field ``key`` reads, named when an item doesn't match.
@@ -117,13 +117,12 @@ def read_by_symbols(  # noqa: PLR0913 -- the read, its batch, assemble's callbac
     """
     if not symbols:
         return []
-    size = len(symbols) if batch is None else batch
     entries: list[_T | UnknownSymbol] = []
-    for start in range(0, len(symbols), size):
+    for start in range(0, len(symbols), batch):
         found = yield from _read_batch(
             state,
             url,
-            symbols[start : start + size],
+            symbols[start : start + batch],
             key=key,
             build=build,
             field=field,
