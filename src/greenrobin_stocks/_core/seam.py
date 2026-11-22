@@ -20,8 +20,8 @@ and its ``tests/<slot>/`` tree. A slot fills the same five names, which the comp
   session settings ``_sessions.SessionConstructArgs`` lists, by keyword, every other
   slot's with the state alone), every slot's in slot order. A hook validates the settings
   it owns, raising ``TypeError`` or ``ValueError`` naming the parameter, and registers its
-  slot's state class with its defaults (``state.register``). It touches only its own slot's state and sends nothing. A slot with nothing to set leaves
-  the body empty.
+  slot's state class with its defaults (``state.register``). It touches only its own
+  slot's state and sends nothing. A slot with nothing to set leaves the body empty.
 - ``CLIENT_DOC``: a section added to both clients' docstrings, the slots' sections in slot
   order, or ``""``. ``_request`` also fills ``TIMEOUT_DOC``, the detail of the
   constructors' ``timeout`` entry.
