@@ -146,12 +146,19 @@ def test_an_id_twice_names_every_position_of_it_and_not_the_id():
     )
 
 
-def test_ids_are_compared_and_kept_as_given():
-    spaced = f" {LOT_A} "
+def test_ids_are_kept_trimmed():
+    checked = sale([lot("1", f" {LOT_A} "), lot("2", f"{LOT_B}\t")])
 
-    checked = sale([lot("1", spaced), lot("2")])
+    assert checked.lots == ((LOT_A, Decimal(1)), (LOT_B, Decimal(2)))
 
-    assert checked.lots == ((spaced, Decimal(1)), (LOT_A, Decimal(2)))
+
+def test_ids_are_compared_trimmed():
+    with pytest.raises(ValueError, match=r"have the same open_lot_id") as raised:
+        sale([lot("1", f" {LOT_A} "), lot("2")])
+
+    assert str(raised.value) == (
+        "lots[0], lots[1] have the same open_lot_id: each lot can appear once"
+    )
 
 
 # Each lot's quantity as a number

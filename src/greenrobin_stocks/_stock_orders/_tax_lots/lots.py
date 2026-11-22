@@ -6,8 +6,8 @@ placement's order, with the lot list in the number step, and raises the built-in
 
 1. the symbol;
 2. ``lots``: a ``list`` or ``tuple``, not empty; each entry in order a mapping with exactly the
-   keys ``open_lot_id`` and ``quantity``, its id a non-blank ``str`` kept as given and its
-   quantity a number greater than zero; then no id in two entries;
+   keys ``open_lot_id`` and ``quantity``, its id a non-blank ``str``, trimmed, and its quantity
+   a number greater than zero; then no trimmed id in two entries;
 3. ``limit_price``, when given;
 4. ``time_in_force``, then ``market_hours``;
 5. each lot's quantity against the whole-share rule and the 6-place step, by order kind and
@@ -65,7 +65,7 @@ class TaxLotSale:
 
     Attributes:
         spec: The matching sell's order, its quantity the lots' exact total.
-        lots: Each lot's ``open_lot_id`` as given and its checked quantity, in the caller's
+        lots: Each lot's trimmed ``open_lot_id`` and its checked quantity, in the caller's
             order.
     """
 
@@ -104,13 +104,13 @@ def check_lots(lots: object) -> list[tuple[str, Decimal]]:
         lots: The caller's ``lots``.
 
     Returns:
-        Each entry's ``open_lot_id`` as given and its quantity checked greater than zero.
+        Each entry's trimmed ``open_lot_id`` and its quantity checked greater than zero.
 
     Raises:
         TypeError: ``lots`` isn't a ``list`` or ``tuple``, an entry isn't a mapping, an id
             isn't a ``str``, or a quantity is of a refused type.
         ValueError: ``lots`` is empty, an entry lacks a key or has another, an id is blank, a
-            quantity isn't a finite number greater than zero, or an id appears twice.
+            quantity isn't a finite number greater than zero, or a trimmed id appears twice.
     """
     if not isinstance(lots, list | tuple):
         msg = f"lots must be a list or tuple of mappings, not {type(lots).__name__}"
@@ -139,10 +139,11 @@ def _check_entry(i: int, entry: object) -> tuple[str, Decimal]:
     if not isinstance(lot_id, str):
         msg = f'{label}["open_lot_id"] must be a str, not {type(lot_id).__name__}'
         raise TypeError(msg)
-    if not lot_id.strip():
+    trimmed = lot_id.strip()
+    if not trimmed:
         msg = f'{label}["open_lot_id"] is empty after trimming'
         raise ValueError(msg)
-    return lot_id, check_positive(fields["quantity"], quantity_label(i))
+    return trimmed, check_positive(fields["quantity"], quantity_label(i))
 
 
 def _check_unique(ids: list[str]) -> None:
@@ -249,7 +250,7 @@ def lot_fields(sale: TaxLotSale) -> dict[str, JSONValue]:
         sale: The checked sale.
 
     Returns:
-        A new dict for each call: the custom lot selection, each lot's id as given and its
+        A new dict for each call: the custom lot selection, each lot's trimmed id and its
         quantity as the caller wrote it, in the caller's order, the closing position effect,
         and upstream's order form version and fee fields.
     """

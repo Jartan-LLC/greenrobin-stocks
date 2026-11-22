@@ -150,6 +150,17 @@ def test_lot_quantities_and_the_total_are_sent_exactly_as_written(
     assert body["quantity"] == total
 
 
+# Each lot's id, trimmed
+
+
+def test_each_lot_id_is_sent_trimmed(client: Client, http: HttpMock):
+    answer_sale(http)
+
+    client.order_sell_tax_lot(SYMBOL, [lot("10", f" {LOT_A} "), lot("0.5", f"{LOT_B}\t")])
+
+    assert [entry["open_lot_id"] for entry in posted(http)["tax_lots"]] == [LOT_A, LOT_B]
+
+
 # The account, on the selection's operations
 
 
@@ -226,6 +237,12 @@ REFUSALS: list[Any] = [
     pytest.param({"lots": [lot("1", " ")]}, ValueError, r"is empty after trimming$", id="blank-id"),
     pytest.param(
         {"lots": [lot("1"), lot("2")]}, ValueError, r"^lots\[0\], lots\[1\] have", id="duplicate"
+    ),
+    pytest.param(
+        {"lots": [lot("1"), lot("2", f" {LOT_A} ")]},
+        ValueError,
+        r"^lots\[0\], lots\[1\] have",
+        id="duplicate-after-trimming",
     ),
     *(
         pytest.param(

@@ -67,7 +67,8 @@ class SyncMethods(SyncCore):
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
-            lots: The lots to sell, each ``{"open_lot_id": ..., "quantity": ...}``.
+            lots: The lots to sell, each ``{"open_lot_id": ..., "quantity": ...}``; each id is
+                sent trimmed.
             limit_price: The limit price; a market sell when ``None``.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
@@ -164,7 +165,8 @@ class AsyncMethods(AsyncCore):
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
-            lots: The lots to sell, each ``{"open_lot_id": ..., "quantity": ...}``.
+            lots: The lots to sell, each ``{"open_lot_id": ..., "quantity": ...}``; each id is
+                sent trimmed.
             limit_price: The limit price; a market sell when ``None``.
             account_number: The account to place the order in; the marked default when ``None``.
             time_in_force: ``"gtc"`` or ``"gfd"``.
