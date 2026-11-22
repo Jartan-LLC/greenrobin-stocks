@@ -61,11 +61,14 @@ def paginate(
 
 
 def _page(url: httpx2.URL) -> httpx2.URL:
-    """Return ``url`` with its query sorted by name, so a reordered query names the same page.
+    """Return ``url`` with its query sorted by name and no fragment, as the page it names.
 
-    The sort is stable: values given under one name keep their order, which may matter.
+    A reordered query or a fragment, which is never sent, leaves the page the same. The sort is
+    stable: values given under one name keep their order, which may matter.
     """
-    return url.copy_with(params=sorted(url.params.multi_items(), key=lambda item: item[0]))
+    return url.copy_with(
+        params=sorted(url.params.multi_items(), key=lambda item: item[0]), fragment=None
+    )
 
 
 def _read_page(answer: Answer, url: str) -> tuple[list[JSONValue], str | None]:

@@ -236,6 +236,18 @@ def test_a_next_link_back_with_its_query_reordered_is_refused(client: Client, ht
     assert len(http.calls) == 2
 
 
+@pytest.mark.parametrize("fragment", ["#top", "#"])
+def test_a_next_link_back_with_a_fragment_is_refused(client: Client, http: HttpMock, fragment: str):
+    http.get(FIRST, json=page([1], SECOND))
+    http.get(SECOND, json=page([2], f"{SECOND}{fragment}"))
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        read(client)
+
+    assert str(raised.value).endswith("next link repeats a page")
+    assert len(http.calls) == 2
+
+
 def test_a_next_link_to_the_first_url_without_its_params_is_followed(
     client: Client, http: HttpMock
 ):
