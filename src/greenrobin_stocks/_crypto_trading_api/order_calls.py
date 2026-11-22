@@ -355,6 +355,8 @@ def _filtered_orders(
 
 
 def _open_orders(state: ClientState) -> Routine[list[CryptoApiOrder]]:
+    # The whole list rather than v1's state filter, which takes one state a read, isn't
+    # confirmed against Robinhood, and would miss an order in a state it doesn't publish.
     orders = yield from _orders(state, {})
     # An absent or unlisted state counts as open, so no resting order is left unseen.
     return [order for order in orders if order.state not in ENDED_STATES]
