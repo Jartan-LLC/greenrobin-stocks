@@ -12,13 +12,14 @@ caller sends nothing. A run checks the guide its prompt held, recorded as the ru
 changes are unchecked until the next run.
 
 The agent started with no context: it received the guide and the sample as text in one prompt,
-and nothing else. It could not reach the repository, an installed package or the web. Means A enforces this: the agent runs as `claude -p` with no
+and nothing else. It could not reach the repository, an installed package or the web. Means A,
+the `claude` CLI run in "Running the trial", enforces this: the agent runs as `claude -p` with no
 built-in tool (`--tools ""`), no MCP server (`--strict-mcp-config` with none given), no
 customization (`--safe-mode`: no CLAUDE.md, skill, plugin or hook), no stored session, in a new
 empty directory outside any repository, and receives the prompt on standard input. The
 transcript's `init` event, kept unedited in the run's archive, shows `tools: []`,
-`mcp_servers: []`, the working directory and the model. Means B rests on a chat client's
-settings instead, and its run section says so.
+`mcp_servers: []`, the working directory and the model. Means B, a chat client with its tools
+turned off, rests on the client's settings instead, and its run section says so.
 
 ## Running the trial
 
