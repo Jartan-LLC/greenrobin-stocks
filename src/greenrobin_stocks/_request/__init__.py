@@ -44,8 +44,8 @@ from greenrobin_stocks._request.errors import (
 from greenrobin_stocks._request.hooks import NO_SESSION_HOOK as NO_SESSION_HOOK
 from greenrobin_stocks._request.hooks import SessionHook as SessionHook
 
-# Not exported: ``paginate``, and ``is_robinhood_url`` with ``parsed_url``, by which areas
-# check a caller's URL before sending it the session's headers.
+# Not exported: ``paginate``; and ``is_robinhood_url`` with ``parsed_url``, which areas use
+# to check a caller's URL before sending it the session's headers.
 from greenrobin_stocks._request.pagination import is_robinhood_url as is_robinhood_url
 from greenrobin_stocks._request.pagination import paginate as paginate
 from greenrobin_stocks._request.pagination import parsed_url as parsed_url

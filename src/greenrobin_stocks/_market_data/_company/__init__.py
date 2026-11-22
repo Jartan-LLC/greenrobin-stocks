@@ -4,9 +4,9 @@ It imports the shared lookup names as the slot root's docstring says.
 
 ``methods`` holds the two mixins, each method a thin pair over one routine of
 ``fundamentals``, ``historicals`` or ``reads``; ``models`` holds the models, ``arguments``
-the historicals options and their check, and ``urls`` the endpoints. The fundamentals
-routines ``fundamentals_for_refs`` and ``fundamentals_for_symbols`` serve other areas and
-are in no ``__all__``.
+the historicals options and their check, and ``urls`` the endpoints.
+``fundamentals_for_symbols`` is the routine behind ``get_fundamentals``;
+``fundamentals_for_refs`` serves other areas. Neither is in an ``__all__``.
 """
 
 from greenrobin_stocks._market_data._company.fundamentals import (

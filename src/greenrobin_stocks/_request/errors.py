@@ -122,9 +122,9 @@ class UnexpectedResponseError(RequestFailedError):
     or back to a page already read, and a reply to an order's or a cancel's POST that can't
     be read as an order, which Robinhood may have acted on; ``status`` and ``body`` hold that
     answer. Raised also, with no status or body, for an answer whose content encoding can't
-    be decoded. A call that reads an answer and finds it isn't the shape it reads, such as a
-    batched answer whose results don't match the values sent, raises it with no status;
-    ``body`` holds the answer, or the records read from it.
+    be decoded. Raised also, with no status, when an answer isn't the shape the call reads,
+    such as a batched answer whose results don't match the values sent; ``body`` holds the
+    answer, or the records read from it.
     """
 
     _phrase: ClassVar[str] = "Unexpected answer"
@@ -133,9 +133,10 @@ class UnexpectedResponseError(RequestFailedError):
 class IncompleteResponseError(GreenrobinStocksError):
     """A record in Robinhood's answer lacks a field the call needs.
 
-    Raised for a missing name, symbol, id or price in an answer that otherwise has the
-    shape the call reads; an answer of another shape, such as one without its ``results``
-    list or a list that doesn't match the values sent, raises ``UnexpectedResponseError``.
+    Raised for a missing field the call needs, such as a name, symbol, id, instrument or
+    price, in an answer that otherwise has the shape the call reads; an answer of another
+    shape, such as one without its ``results`` list or a list that doesn't match the values
+    sent, raises ``UnexpectedResponseError``.
     It isn't a ``RequestFailedError``: the request succeeded, and the exception has no
     method, URL, status or body. The message names the field and what was asked about,
     never a value from the answer.

@@ -19,8 +19,8 @@ _S = TypeVar("_S", bound=enum.Enum)
 _T = TypeVar("_T")
 
 _HEX = "[0-9a-fA-F]"
-# The one id form: callers put an id read into an id field, or one checked against this
-# form, in a URL path, so a looser form would let a path segment such as ".." through.
+# The one id form. An id read into an id field, or checked against this form, goes into a
+# URL path, so a looser form would let a path segment such as ".." through.
 ID_REGEX = f"{_HEX}{{8}}-{_HEX}{{4}}-{_HEX}{{4}}-{_HEX}{{4}}-{_HEX}{{12}}"
 _ID_PATTERN = re.compile(ID_REGEX)
 _TIMESTAMP_PATTERN = re.compile(
