@@ -41,7 +41,16 @@ def open_orders(state: ClientState, account_number: str | None) -> Routine[list[
     """
     start = window_start(state.clock.now())
     orders = yield from list_stock_orders(state, account_number=account_number, start_date=start)
-    return [order for order in orders if order.cancel is not None]
+    return [order for order in orders if is_open(order)]
+
+
+def is_open(order: StockOrder) -> bool:
+    """Tell whether an order is open: Robinhood still gives it a ``cancel`` URL.
+
+    The open-orders read and cancel-all both filter with it, so they agree on which orders
+    are open.
+    """
+    return order.cancel is not None
 
 
 def cancel_order(state: ClientState, order_id: str) -> Routine[StockOrder | None]:
@@ -59,8 +68,8 @@ def cancel_order(state: ClientState, order_id: str) -> Routine[StockOrder | None
         ValueError: ``order_id`` is empty, holds ``/``, ``?`` or ``#``, or is ``.`` or ``..``;
             nothing is sent.
         RequestFailedError: The cancel failed; it isn't resent.
-        UnreadableFieldError: The answer isn't an object, or holds a field the model can't
-            read.
+        UnreadableFieldError: The cancel was accepted, but the answer isn't an object, or
+            holds a field the model can't read.
     """
     checked = check_order_id(order_id)
     value = yield from request(state, "POST", _cancel_url(checked))
@@ -70,12 +79,13 @@ def cancel_order(state: ClientState, order_id: str) -> Routine[StockOrder | None
 
 
 def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[StockOrder]]:
-    """Cancel every open order by its id, in the order read, each once, whatever the others' outcome.
+    """Cancel every open order by its id, in the order read, each once, whatever the others do.
 
     The open orders are read from the whole history, with no open-order window, so an open
     order last updated before the window starts is cancelled too. Every open order's id is
     checked before the first cancel. A cancel's answer is not read, so only a failed request
-    counts as a failed cancel.
+    counts as a failed cancel. Any other exception propagates at once, without the ids
+    cancelled so far.
 
     Args:
         state: The client's state.
@@ -94,7 +104,7 @@ def cancel_all(state: ClientState, account_number: str | None) -> Routine[list[S
         UnreadableFieldError: An order holds a value the model can't read.
     """
     history = yield from list_stock_orders(state, account_number=account_number)
-    orders = [order for order in history if order.cancel is not None]
+    orders = [order for order in history if is_open(order)]
     ids = [_open_order_id(order) for order in orders]
     cancelled: list[str] = []
     failed: list[str] = []

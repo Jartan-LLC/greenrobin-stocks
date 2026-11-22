@@ -1,7 +1,7 @@
-"""The stock open-order and cancel methods of ``Client`` and ``AsyncClient``: each guarded, over one routine.
+"""The stock open-order and cancel methods of ``Client`` and ``AsyncClient``, each guarded.
 
-The two mixins hold the same methods with the same docstrings, and nothing else, so the
-clients' member check finds no helper to clash with.
+Each method runs one routine. The two mixins hold the same methods with the same
+docstrings, and nothing else, so the clients' member check finds no helper to clash with.
 """
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
@@ -66,7 +66,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: The cancel failed, and isn't resent: a refusal or a server
                 error as ``RequestRefusedError`` with Robinhood's status and body (a 429 or
                 503 as ``RetryLaterError``), a timeout as ``RequestTimeoutError``.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: Robinhood accepted the cancel, but its answer holds a
+                value a field can't read; the cancel was sent, so re-read the order rather
+                than cancel it again.
         """
         return self._run(cancel_order(self._state, order_id))
 
@@ -88,7 +90,9 @@ class SyncMethods(SyncCore):
         read. A failed cancel doesn't stop the rest: every open order read is tried, then
         ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
         that filled between the read and its cancel. The orders cancelled stay cancelled;
-        re-read the open orders to see what is left.
+        re-read the open orders to see what is left. Any other error raised partway, such as
+        a failed session renewal before a cancel, stops the run at once and names no ids:
+        the cancels already sent stand and the rest aren't sent.
 
         Args:
             account_number: Only this account's open orders.
@@ -167,7 +171,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: The cancel failed, and isn't resent: a refusal or a server
                 error as ``RequestRefusedError`` with Robinhood's status and body (a 429 or
                 503 as ``RetryLaterError``), a timeout as ``RequestTimeoutError``.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+            UnreadableFieldError: Robinhood accepted the cancel, but its answer holds a
+                value a field can't read; the cancel was sent, so re-read the order rather
+                than cancel it again.
         """
         return await self._run(cancel_order(self._state, order_id))
 
@@ -191,7 +197,9 @@ class AsyncMethods(AsyncCore):
         read. A failed cancel doesn't stop the rest: every open order read is tried, then
         ``CancelAllError`` names the ids cancelled and the ids that failed, such as an order
         that filled between the read and its cancel. The orders cancelled stay cancelled;
-        re-read the open orders to see what is left.
+        re-read the open orders to see what is left. Any other error raised partway, such as
+        a failed session renewal before a cancel, stops the run at once and names no ids:
+        the cancels already sent stand and the rest aren't sent.
 
         Args:
             account_number: Only this account's open orders.
