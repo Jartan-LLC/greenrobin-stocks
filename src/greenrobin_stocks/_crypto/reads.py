@@ -5,8 +5,10 @@ crypto order and history routines, compose them with ``yield from``: a call's re
 out in the order of its ``yield from`` lines, on either driver. The checks are plain
 functions. ``checked_crypto_id`` runs in ``get_crypto_quote_from_id``, before
 ``read_quote_by_id``, because order placement passes that routine the id Robinhood sent;
-the other checks run at the top of their routines, before the first request. No routine
-catches a request's exception, logs, retries or remembers an answer.
+the other checks run at the top of their routines, before the first request. A pair id
+Robinhood sent goes unchecked: it reaches only the path of a GET to Robinhood's host and an
+order's JSON body, while the order id cancel-all checks names the URL its cancel POSTs to.
+No routine catches a request's exception, logs, retries or remembers an answer.
 """
 
 import re
