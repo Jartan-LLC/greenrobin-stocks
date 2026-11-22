@@ -152,7 +152,7 @@ def _check(
         copies = (workspace / "first-copy", workspace / "second-copy")
         outputs = (workspace / "first-output", workspace / "second-output")
         with _step("copy"):
-            _copy_twice(root, workspace, paths, copies)
+            _make_shifted_copies(root, workspace, paths, copies)
             for output in outputs:
                 output.mkdir()
         started = clock()
@@ -175,14 +175,16 @@ def _check(
         return names
 
 
-def _copy_twice(root: Path, workspace: Path, paths: list[str], copies: tuple[Path, Path]) -> None:
+def _make_shifted_copies(
+    root: Path, workspace: Path, paths: list[str], copies: tuple[Path, Path]
+) -> None:
     if workspace.resolve().is_relative_to(root.resolve()):
         raise CheckStepError(
             f"the temporary directory {workspace} is inside the checkout; point TMPDIR outside it"
         )
-    copied = [rel for rel in paths if _copy_one(root, copies[0], rel)]
+    copied = [rel for rel in paths if _copy_if_present(root, copies[0], rel)]
     for rel in copied:
-        _copy_one(copies[0], copies[1], rel)
+        _copy_if_present(copies[0], copies[1], rel)
     links = {rel for rel in copied if _at(copies[1], rel).is_symlink()}
     if links and os.utime not in os.supports_follow_symlinks:
         raise CheckStepError(
@@ -208,7 +210,7 @@ def _at(base: Path, rel: str) -> Path:
     return base.joinpath(*rel.split("/")) if rel else base
 
 
-def _copy_one(source_root: Path, target_root: Path, rel: str) -> bool:
+def _copy_if_present(source_root: Path, target_root: Path, rel: str) -> bool:
     source = _at(source_root, rel)
     if not source.is_symlink() and not source.exists():
         return False

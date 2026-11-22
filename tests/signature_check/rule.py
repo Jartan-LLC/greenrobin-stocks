@@ -121,7 +121,7 @@ def _callable_changes(
     signatures = {signature.label: signature for signature in current}
     for signature in release:
         if signature.label in signatures:
-            yield from _signature_changes(signature, signatures[signature.label])
+            yield from _Comparison(signature, signatures[signature.label]).changes()
         else:
             yield f"{signature.label} removed"
 
@@ -139,15 +139,11 @@ def _constructor_changes(release: Surface, current: Surface) -> Iterator[str]:
     present = {c.owner: c for c in current.constructors if c.owner in compared}
     for name in sorted(compared, key=list(kinds[0]).index):
         if name in released and name in present:
-            yield from _signature_changes(released[name], present[name])
+            yield from _Comparison(released[name], present[name]).changes()
         elif name in released:
             yield f"{name}.__init__: the release defines a constructor, the current package doesn't"
         elif name in present:
             yield f"{name}.__init__: the current package defines a constructor, the release doesn't"
-
-
-def _signature_changes(release: Signature, current: Signature) -> Iterator[str]:
-    return _Comparison(release, current).changes()
 
 
 class _Comparison:
