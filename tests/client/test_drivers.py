@@ -262,6 +262,7 @@ def test_two_sync_states_asking_one_name_exclude_each_other():
     order: list[str] = []
     first_holds = threading.Event()
     release_first = threading.Event()
+    second_started = threading.Event()
     second_acquired = threading.Event()
 
     def first() -> Routine[None]:
@@ -275,6 +276,7 @@ def test_two_sync_states_asking_one_name_exclude_each_other():
             handle.release()
 
     def second() -> Routine[None]:
+        second_started.set()
         handle = yield from lock(name)
         order.append("second acquired")
         second_acquired.set()
@@ -284,10 +286,11 @@ def test_two_sync_states_asking_one_name_exclude_each_other():
         one = pool.submit(run_sync, state_for("sync", ok), first())
         assert first_holds.wait(5)
         two = pool.submit(run_sync, state_for("sync", ok), second())
+        assert second_started.wait(5)
 
         # The second waits for the first's release; without the shared lock it acquires at
-        # once. A thread lock shows no waiter, so this wait is timed, and a runner too slow
-        # to start the second within it lets a broken lock pass.
+        # once. A thread lock shows no waiter, so this wait is timed, and a runner that
+        # stalls the started second for longer than it lets a broken lock pass.
         assert not second_acquired.wait(0.2)
         release_first.set()
         # Each result re-raises the thread's exception, or fails if the thread hasn't ended.
