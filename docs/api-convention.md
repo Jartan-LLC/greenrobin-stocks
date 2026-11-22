@@ -185,10 +185,13 @@ A method that places an option order takes the contract keyword-only instead: `e
 
 **Reason:** two methods that take the same kinds of argument take them in the same order, so a
 caller who knows one call knows the other. The order is the one the 3.4.16 stock order functions
-use (`symbol`, `quantity`, then prices), so their positional arguments stay as they are. On an
-option order, the strike and the limit price are both prices: passed by position, a slip between
-them places a different order, so the call names the contract. A read method keeps the required
-contract parameters positional, as 3.4.16 callers pass them.
+use (`symbol`, `quantity`, then prices), so their positional arguments stay as they are.
+3.4.16's `order_crypto` takes `side` before `quantity_or_price`; the method takes the amount
+first, as `order` does, so a 3.4.16 call that passes them by position passes the side as the
+amount, which is refused before anything is sent (R-6). On an option order, the strike and the
+limit price are both prices: passed by position, a slip between them places a different order, so
+the call names the contract. A read method keeps the required contract parameters positional, as
+3.4.16 callers pass them.
 
 **Mark:** Review
 
@@ -355,7 +358,8 @@ returns, and `Any` would hide it.
 ### R-3 Several tickers give a list
 
 A method with a parameter named `input_symbols` returns a `list`: its return annotation is
-`list[...]`.
+`list[...]`. Where the list holds one entry per symbol (R-6), the entry type includes
+`UnknownSymbol`, as in `get_quotes`'s `list[StockQuote | UnknownSymbol]`.
 
 **Applies to:** every public method with a parameter named `input_symbols`.
 
@@ -405,10 +409,9 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   raises when one of them matches nothing. A method that takes `input_symbols` (instruments,
   quotes, fundamentals and the like) is the exception: it returns one entry per symbol, in the
   order asked, even when passed one ticker, and for a symbol Robinhood doesn't know that entry
-  names the symbol instead of holding a result, so none goes missing silently. The API reference
-  documents the entry's class. `get_latest_price` likewise puts a `NoPrice` entry, which names the
-  symbol and the field, in place of a symbol Robinhood knows whose quote has no value for the
-  price it reads. A request failure (an HTTP error or a malformed response) still raises for the
+  is an `UnknownSymbol` naming the symbol instead of a result, so none goes missing silently.
+  `get_latest_price` likewise puts a `NoPrice` entry, which names the symbol and the field, in
+  place of a symbol Robinhood knows whose quote has no value for the price it reads. A request failure (an HTTP error or a malformed response) still raises for the
   whole call. A method that takes a single `symbol` raises for one Robinhood doesn't know, naming
   it.
 - A call that filters a collection by criteria, such as `find_options_by_expiration_and_strike`,
@@ -417,7 +420,7 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
 - A response value the library can't convert raises an exception that names the field.
 - The reply to a POST that places or cancels an order is the exception, since Robinhood may
   have acted on the POST:
-  - A reply that can't be read as an order, or has no order ID, raises
+  - A reply with a body that can't be read as an order, or has no order ID, raises
     `UnexpectedResponseError`, a `RequestFailedError`, never `UnreadableFieldError`. Its `body`
     is the reply, and its message says the order may have been placed, or the cancel accepted.
   - Where the method's return type includes `None`, a reply with no body returns `None`, and so
