@@ -346,8 +346,7 @@ The method, not its arguments, fixes what a call returns:
   returned a dictionary keyed by symbol (`build_holdings`), the call returns a `dict` of models
   keyed the same way.
 - A call whose results arrive over time, such as a subscription to updates, returns a stream that
-  gives one model at a time (R-7), for one ticker as for several. It is the one call taking
-  several tickers that doesn't return a list.
+  gives one model at a time (R-7), for one ticker as for several.
 - A call whose result is one value, such as an ID, a name or a total, returns that value bare, and
   its name says which value (`get_crypto_id`, `get_name_by_symbol`, `get_total_dividends`).
 - A call that places, changes or cancels something returns the model of the record Robinhood sends
