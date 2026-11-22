@@ -13,7 +13,8 @@ class RequestFailedError(GreenrobinStocksError):
 
     A failed request raises one of its kinds: ``RequestRefusedError``,
     ``UnexpectedResponseError``, ``RequestTimeoutError`` or ``ConnectionFailedError``; a
-    cancel-all with a failed cancel raises ``CancelAllError``. The message names the kind,
+    cancel-all with a failed cancel, or with an open order it couldn't cancel, raises
+    ``CancelAllError``. The message names the kind,
     the method, the redacted URL, the status when Robinhood answered, and a short reason.
     It never holds the response body, a header value or a query value, so it is safe to
     log; read the body from ``body``.
