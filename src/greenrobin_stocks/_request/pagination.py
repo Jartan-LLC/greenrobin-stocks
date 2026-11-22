@@ -15,8 +15,9 @@ def paginate(
     """Read every page from ``url`` on, following each page's ``next`` link.
 
     The first request carries ``params``; each later one goes to its link as given. A link
-    is followed only to ``https`` on ``robinhood.com`` or one of its subdomains. A link that
-    repeats a page is not detected.
+    is followed only to ``https`` on ``robinhood.com`` or one of its subdomains, and never
+    back to a page already read: the first page is ``url`` with ``params`` merged into its
+    query, so a link to ``url`` alone is a different page.
 
     Args:
         state: The client's state.
@@ -29,20 +30,31 @@ def paginate(
 
     Raises:
         UnexpectedResponseError: A page isn't an object with a ``results`` list, or its
-            ``next`` link is refused; also as ``request`` raises it.
+            ``next`` link is refused or repeats a page; also as ``request`` raises it.
         RequestRefusedError: As ``request`` raises it, for any page.
         RequestTimeoutError: As ``request`` raises it, for any page.
         ConnectionFailedError: As ``request`` raises it, for any page.
     """
     items: list[JSONValue] = []
+    read: set[httpx2.URL] = set()
     page_url: str | None = url
     page_params = params
     while page_url is not None:
         answer = yield from exchange(
             state, "GET", page_url, params=page_params, json=None, data=None, hooked=hooked
         )
-        results, page_url = _read_page(answer, page_url)
+        read.add(httpx2.URL(page_url).copy_merge_params(page_params or {}))
+        results, link = _read_page(answer, page_url)
+        if link is not None and httpx2.URL(link) in read:
+            raise UnexpectedResponseError(
+                method="GET",
+                url=page_url,
+                status=answer.status,
+                body=answer.value,
+                detail="next link repeats a page",
+            )
         items.extend(results)
+        page_url = link
         page_params = None
     return items
 

@@ -196,6 +196,44 @@ def test_an_unparsable_schemeless_or_hostless_link_is_refused_without_an_origin(
     assert len(http.calls) == 1
 
 
+# A next link to a page already read is refused, so a read can't loop
+
+
+def test_a_next_link_to_the_page_just_read_is_refused(client: Client, http: HttpMock):
+    http.get(FIRST, json=page([1], SECOND))
+    http.get(SECOND, json=page([2], SECOND))
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        read(client)
+
+    assert str(raised.value) == (
+        f"Unexpected answer: GET {SECOND_REDACTED}, status 200: next link repeats a page"
+    )
+    assert raised.value.body == page([2], SECOND)
+    assert_unchained(raised.value)
+    assert len(http.calls) == 2
+
+
+def test_a_next_link_back_to_an_earlier_page_is_refused(client: Client, http: HttpMock):
+    http.get(FIRST, query={"symbol": "AAPL"}, json=page([1], SECOND))
+    http.get(SECOND, json=page([2], f"{FIRST}?symbol=AAPL"))
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        read(client, symbol="AAPL")
+
+    assert str(raised.value).endswith("next link repeats a page")
+    assert len(http.calls) == 2
+
+
+def test_a_next_link_to_the_first_url_without_its_params_is_followed(
+    client: Client, http: HttpMock
+):
+    http.get(FIRST, query={"symbol": "AAPL"}, json=page([1], FIRST))
+    http.get(FIRST, query={}, json=page([2], None))
+
+    assert read(client, symbol="AAPL") == [1, 2]
+
+
 # Links on robinhood.com and its subdomains are followed
 
 
