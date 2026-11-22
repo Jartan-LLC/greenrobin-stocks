@@ -313,7 +313,7 @@ class SyncMethods(SyncCore):
             quantity: The quantity to buy, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's quantity step.
             time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
-                refused: a market order is good-for-day.
+                refused in any case, surrounding spaces ignored: a market order isn't kept open.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -385,7 +385,7 @@ class SyncMethods(SyncCore):
             amount_in_dollars: The dollar amount to buy, a ``Decimal``, a ``str`` or an ``int``,
                 greater than zero.
             time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
-                refused: a market order is good-for-day.
+                refused in any case, surrounding spaces ignored: a market order isn't kept open.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -612,7 +612,7 @@ class SyncMethods(SyncCore):
             quantity: The quantity to sell, a ``Decimal``, a ``str`` or an ``int``, greater than
                 zero and a whole multiple of the pair's quantity step.
             time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
-                refused: a market order is good-for-day.
+                refused in any case, surrounding spaces ignored: a market order isn't kept open.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -686,7 +686,7 @@ class SyncMethods(SyncCore):
             amount_in_dollars: The dollar amount to sell, a ``Decimal``, a ``str`` or an ``int``,
                 greater than zero.
             time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
-                refused: a market order is good-for-day.
+                refused in any case, surrounding spaces ignored: a market order isn't kept open.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -938,7 +938,8 @@ class SyncMethods(SyncCore):
                 and a whole multiple of the pair's price increment; ``None``, the default, places a
                 market order. Zero is refused, never read as a market order.
             time_in_force: The time in force, ``"gfd"`` by default, or another value such as
-                ``"gtc"``, sent as given. A market order refuses ``"gtc"``: it is good-for-day.
+                ``"gtc"``, sent as given. On a market order, ``"gtc"`` is refused in any case,
+                surrounding spaces ignored: a market order isn't kept open.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1391,7 +1392,7 @@ class AsyncMethods(AsyncCore):
             quantity: The quantity to buy, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's quantity step.
             time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
-                refused: a market order is good-for-day.
+                refused in any case, surrounding spaces ignored: a market order isn't kept open.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1463,7 +1464,7 @@ class AsyncMethods(AsyncCore):
             amount_in_dollars: The dollar amount to buy, a ``Decimal``, a ``str`` or an ``int``,
                 greater than zero.
             time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
-                refused: a market order is good-for-day.
+                refused in any case, surrounding spaces ignored: a market order isn't kept open.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1690,7 +1691,7 @@ class AsyncMethods(AsyncCore):
             quantity: The quantity to sell, a ``Decimal``, a ``str`` or an ``int``, greater than
                 zero and a whole multiple of the pair's quantity step.
             time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
-                refused: a market order is good-for-day.
+                refused in any case, surrounding spaces ignored: a market order isn't kept open.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1764,7 +1765,7 @@ class AsyncMethods(AsyncCore):
             amount_in_dollars: The dollar amount to sell, a ``Decimal``, a ``str`` or an ``int``,
                 greater than zero.
             time_in_force: The time in force, ``"gfd"`` by default, sent as given. ``"gtc"`` is
-                refused: a market order is good-for-day.
+                refused in any case, surrounding spaces ignored: a market order isn't kept open.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -2016,7 +2017,8 @@ class AsyncMethods(AsyncCore):
                 and a whole multiple of the pair's price increment; ``None``, the default, places a
                 market order. Zero is refused, never read as a market order.
             time_in_force: The time in force, ``"gfd"`` by default, or another value such as
-                ``"gtc"``, sent as given. A market order refuses ``"gtc"``: it is good-for-day.
+                ``"gtc"``, sent as given. On a market order, ``"gtc"`` is refused in any case,
+                surrounding spaces ignored: a market order isn't kept open.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood

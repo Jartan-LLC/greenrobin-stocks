@@ -199,7 +199,8 @@ def test_only_a_docstring_that_can_place_a_market_order_refuses_gtc(cls: type, n
     raises = doc.split(" Raises: ", maxsplit=1)[1]
 
     assert 'time_in_force: The time in force, ``"gfd"`` by default' in args
-    assert ("is good-for-day" in args) == (name not in LIMIT)
+    assert ("is refused in any case, surrounding spaces ignored" in args) == (name not in LIMIT)
+    assert ("isn't kept open" in args) == (name not in LIMIT)
     assert ('``time_in_force`` is ``"gtc"``' in raises) == (name not in LIMIT)
 
 

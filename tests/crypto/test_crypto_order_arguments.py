@@ -383,30 +383,31 @@ def test_a_time_in_force_that_is_not_a_str_is_refused(
     )
 
 
+@pytest.mark.parametrize("given", ["gtc", "GTC", " gtc"])
 @pytest.mark.parametrize(
     "call",
     [
         pytest.param(
-            on_any(lambda c: c.order_buy_crypto_by_quantity("DOGE", "10", time_in_force="gtc")),
+            slot(lambda c, v: c.order_buy_crypto_by_quantity("DOGE", "10", time_in_force=v)),
             id="order_buy_crypto_by_quantity",
         ),
         pytest.param(
-            on_any(lambda c: c.order_sell_crypto_by_quantity("DOGE", "10", time_in_force="gtc")),
+            slot(lambda c, v: c.order_sell_crypto_by_quantity("DOGE", "10", time_in_force=v)),
             id="order_sell_crypto_by_quantity",
         ),
         pytest.param(
-            on_any(lambda c: c.order_buy_crypto_by_price("DOGE", "1", time_in_force="gtc")),
+            slot(lambda c, v: c.order_buy_crypto_by_price("DOGE", "1", time_in_force=v)),
             id="order_buy_crypto_by_price",
         ),
         pytest.param(
-            on_any(lambda c: c.order_sell_crypto_by_price("DOGE", "1", time_in_force="gtc")),
+            slot(lambda c, v: c.order_sell_crypto_by_price("DOGE", "1", time_in_force=v)),
             id="order_sell_crypto_by_price",
         ),
         *(
             pytest.param(
-                on_any(
-                    lambda c, s=side, a=amount_in: c.order_crypto(
-                        "DOGE", "1", s, amount_in=a, time_in_force="gtc"
+                slot(
+                    lambda c, v, s=side, a=amount_in: c.order_crypto(
+                        "DOGE", "1", s, amount_in=a, time_in_force=v
                     )
                 ),
                 id=f"order_crypto-{side}-{amount_in}",
@@ -420,15 +421,16 @@ def test_a_market_order_given_gtc_is_refused(
     client: Client,
     http: HttpMock,
     caplog: pytest.LogCaptureFixture,
-    call: Callable[[Any], object],
+    call: Slot,
+    given: str,
 ):
     refused(
         http,
         caplog,
-        lambda: call(client),
+        lambda: call(client, given),
         ValueError,
-        r"^time_in_force 'gtc' is refused for a market order, which is good-for-day: "
-        r'pass time_in_force="gfd"$',
+        rf"^time_in_force {re.escape(repr(given))} is refused for a market order, which isn't kept "
+        r'open: pass time_in_force="gfd"$',
     )
 
 
