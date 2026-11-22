@@ -272,7 +272,8 @@ class SyncMethods(SyncCore):
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close; pass ``"gtc"``
+        to keep it open.
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
         ``"extended_hours"`` or ``"all_day_hours"``, each accepted here, since a limit order trades
@@ -356,7 +357,8 @@ class SyncMethods(SyncCore):
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -442,7 +444,8 @@ class SyncMethods(SyncCore):
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -535,7 +538,8 @@ class SyncMethods(SyncCore):
         ``"amount"``, for a trail of ``trail_amount`` dollars.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -844,7 +848,8 @@ class SyncMethods(SyncCore):
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close; pass ``"gtc"``
+        to keep it open.
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
         ``"extended_hours"`` or ``"all_day_hours"``, each accepted here, since a limit order trades
@@ -928,7 +933,8 @@ class SyncMethods(SyncCore):
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1014,7 +1020,8 @@ class SyncMethods(SyncCore):
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1107,7 +1114,8 @@ class SyncMethods(SyncCore):
         ``"amount"``, for a trail of ``trail_amount`` dollars.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1203,7 +1211,8 @@ class SyncMethods(SyncCore):
         ``"amount"``, for a trail of ``trail_amount`` dollars.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1300,8 +1309,9 @@ class SyncMethods(SyncCore):
         ``side`` is ``"buy"`` or ``"sell"``.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled). ``"gtc"`` is refused for a market order, buy or sell, so one that hasn't
-        filled expires at the close instead of resting and filling on a later day.
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place. ``"gtc"`` is refused for a market
+        order, buy or sell, so one can't rest and fill on a later day.
 
         ``market_hours`` picks the session the order trades in: a limit order accepts
         ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``, and every other kind of
@@ -1621,7 +1631,8 @@ class AsyncMethods(AsyncCore):
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close; pass ``"gtc"``
+        to keep it open.
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
         ``"extended_hours"`` or ``"all_day_hours"``, each accepted here, since a limit order trades
@@ -1705,7 +1716,8 @@ class AsyncMethods(AsyncCore):
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1791,7 +1803,8 @@ class AsyncMethods(AsyncCore):
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -1884,7 +1897,8 @@ class AsyncMethods(AsyncCore):
         ``"amount"``, for a trail of ``trail_amount`` dollars.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -2193,7 +2207,8 @@ class AsyncMethods(AsyncCore):
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close; pass ``"gtc"``
+        to keep it open.
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
         ``"extended_hours"`` or ``"all_day_hours"``, each accepted here, since a limit order trades
@@ -2277,7 +2292,8 @@ class AsyncMethods(AsyncCore):
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -2363,7 +2379,8 @@ class AsyncMethods(AsyncCore):
         A ``None`` price raises ``TypeError``; only ``order`` reads a ``None`` price as none given.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -2456,7 +2473,8 @@ class AsyncMethods(AsyncCore):
         ``"amount"``, for a trail of ``trail_amount`` dollars.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -2552,7 +2570,8 @@ class AsyncMethods(AsyncCore):
         ``"amount"``, for a trail of ``trail_amount`` dollars.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled).
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place.
 
         ``market_hours`` picks the session the order trades in; this method accepts only
         ``"regular_hours"``, since every kind of order but a limit order is refused outside regular
@@ -2649,8 +2668,9 @@ class AsyncMethods(AsyncCore):
         ``side`` is ``"buy"`` or ``"sell"``.
 
         ``time_in_force`` is ``"gfd"`` (good for the day), the default, or ``"gtc"`` (good till
-        cancelled). ``"gtc"`` is refused for a market order, buy or sell, so one that hasn't
-        filled expires at the close instead of resting and filling on a later day.
+        cancelled). With ``"gfd"`` an order that hasn't filled expires at the close, so a
+        protective stop must pass ``"gtc"`` to stay in place. ``"gtc"`` is refused for a market
+        order, buy or sell, so one can't rest and fill on a later day.
 
         ``market_hours`` picks the session the order trades in: a limit order accepts
         ``"regular_hours"``, ``"extended_hours"`` or ``"all_day_hours"``, and every other kind of

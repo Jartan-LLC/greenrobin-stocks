@@ -43,7 +43,8 @@ class SyncMethods(SyncCore):
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day). A
         market sell takes ``"gfd"``, the default, and ``"gtc"`` is refused for it; a limit sell
-        takes either.
+        takes either. With ``"gfd"`` a limit sell that hasn't filled expires at the close; pass
+        ``"gtc"`` to keep it open.
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
         ``"extended_hours"`` or ``"all_day_hours"``. Only a limit sell trades outside regular
@@ -147,7 +148,8 @@ class AsyncMethods(AsyncCore):
 
         ``time_in_force`` is ``"gtc"`` (good till cancelled) or ``"gfd"`` (good for the day). A
         market sell takes ``"gfd"``, the default, and ``"gtc"`` is refused for it; a limit sell
-        takes either.
+        takes either. With ``"gfd"`` a limit sell that hasn't filled expires at the close; pass
+        ``"gtc"`` to keep it open.
 
         ``market_hours`` picks the session the order trades in: ``"regular_hours"``,
         ``"extended_hours"`` or ``"all_day_hours"``. Only a limit sell trades outside regular

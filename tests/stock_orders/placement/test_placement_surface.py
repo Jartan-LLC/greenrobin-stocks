@@ -64,6 +64,13 @@ EVERY_SESSION = [
     "trades in every session."
 ]
 GFD_OR_GTC = ["time_in_force is gfd (good for the day), the default, or gtc (good till cancelled)."]
+LIMIT_EXPIRY = [
+    "With gfd an order that hasn't filled expires at the close; pass gtc to keep it open."
+]
+STOP_EXPIRY = [
+    "With gfd an order that hasn't filled expires at the close, so a protective stop must pass gtc "
+    "to stay in place."
+]
 GFD_ONLY = [
     "time_in_force is gfd (good for the day); this method refuses gtc (good till cancelled), so a "
     "market order that hasn't filled expires at the close instead of resting and filling on a "
@@ -112,30 +119,38 @@ RULES: dict[str, list[str]] = {
         "The rounded-up quantity can exceed the shares held, in which case Robinhood refuses "
         "the order.",
     ],
-    "order_buy_limit": [*EVERY_SESSION, *GFD_OR_GTC, *PRICE_RULE, *NONE_PRICE],
-    "order_sell_limit": [*EVERY_SESSION, *GFD_OR_GTC, *PRICE_RULE, *NONE_PRICE],
-    "order_buy_stop_loss": [*REGULAR_ONLY, *GFD_OR_GTC, *PRICE_RULE, *NONE_PRICE],
-    "order_sell_stop_loss": [*REGULAR_ONLY, *GFD_OR_GTC, *PRICE_RULE, *NONE_PRICE],
-    "order_buy_stop_limit": [*REGULAR_ONLY, *GFD_OR_GTC, *PRICE_RULE, *NONE_PRICE],
-    "order_sell_stop_limit": [*REGULAR_ONLY, *GFD_OR_GTC, *PRICE_RULE, *NONE_PRICE],
-    "order_buy_trailing_stop": [*REGULAR_ONLY, *GFD_OR_GTC, *TRAILING, *NONE_NUMBER],
+    "order_buy_limit": [*EVERY_SESSION, *GFD_OR_GTC, *LIMIT_EXPIRY, *PRICE_RULE, *NONE_PRICE],
+    "order_sell_limit": [*EVERY_SESSION, *GFD_OR_GTC, *LIMIT_EXPIRY, *PRICE_RULE, *NONE_PRICE],
+    "order_buy_stop_loss": [*REGULAR_ONLY, *GFD_OR_GTC, *STOP_EXPIRY, *PRICE_RULE, *NONE_PRICE],
+    "order_sell_stop_loss": [*REGULAR_ONLY, *GFD_OR_GTC, *STOP_EXPIRY, *PRICE_RULE, *NONE_PRICE],
+    "order_buy_stop_limit": [*REGULAR_ONLY, *GFD_OR_GTC, *STOP_EXPIRY, *PRICE_RULE, *NONE_PRICE],
+    "order_sell_stop_limit": [*REGULAR_ONLY, *GFD_OR_GTC, *STOP_EXPIRY, *PRICE_RULE, *NONE_PRICE],
+    "order_buy_trailing_stop": [*REGULAR_ONLY, *GFD_OR_GTC, *STOP_EXPIRY, *TRAILING, *NONE_NUMBER],
     "order_sell_trailing_stop": [
         *REGULAR_ONLY,
         *GFD_OR_GTC,
+        *STOP_EXPIRY,
         *TRAILING,
         *NONE_NUMBER,
         "the stop price would be at or below zero",
     ],
-    "order_trailing_stop": [*REGULAR_ONLY, *GFD_OR_GTC, *TRAILING, *SIDE, *NONE_NUMBER],
+    "order_trailing_stop": [
+        *REGULAR_ONLY,
+        *GFD_OR_GTC,
+        *STOP_EXPIRY,
+        *TRAILING,
+        *SIDE,
+        *NONE_NUMBER,
+    ],
     "order": [
         *GFD_OR_GTC,
+        *STOP_EXPIRY,
         *PRICE_RULE,
         *COLLAR,
         *SIDE,
         "a limit order accepts regular_hours, extended_hours or all_day_hours, and every other "
         "kind of order is refused outside regular hours.",
-        "gtc is refused for a market order, buy or sell, so one that hasn't filled expires at the "
-        "close instead of resting and filling on a later day.",
+        "gtc is refused for a market order, buy or sell, so one can't rest and fill on a later day.",
         "The kind follows from the prices given",
     ],
 }

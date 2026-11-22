@@ -131,6 +131,7 @@ PROSE = [
     "Without limit_price the order is a market sell; with it, a limit sell at that price or "
     "better.",
     "A market sell takes gfd, the default, and gtc is refused for it; a limit sell takes either.",
+    "With gfd a limit sell that hasn't filled expires at the close; pass gtc to keep it open.",
     "Only a limit sell trades outside regular hours; a market sell is refused in any other "
     "session.",
     "A limit sell, or a sell outside regular hours, takes whole shares in each lot: a fractional "
