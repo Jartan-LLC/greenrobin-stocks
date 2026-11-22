@@ -50,9 +50,6 @@ from greenrobin_stocks._accounts._selection import (
     choose_account as choose_account,
 )
 from greenrobin_stocks._accounts._selection import (
-    default_account as default_account,
-)
-from greenrobin_stocks._accounts._selection import (
     list_account_entries as list_account_entries,
 )
 from greenrobin_stocks._accounts._selection import (

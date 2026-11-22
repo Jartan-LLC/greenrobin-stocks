@@ -1,4 +1,7 @@
-"""The account-selection methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine."""
+"""The account-selection methods of ``Client`` and ``AsyncClient``.
+
+Each is a thin pair over one routine.
+"""
 
 from greenrobin_stocks._accounts._selection.models import Account, Portfolio
 from greenrobin_stocks._accounts._selection.operations import (
@@ -56,8 +59,8 @@ class SyncMethods(SyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
             UnreadableFieldError: The account returned holds a value its model can't read
-                or, without ``account_number``, a listed account's ``is_default`` isn't
-                ``true`` or ``false``.
+                or, without ``account_number``, a listed entry isn't a JSON object or its
+                ``is_default`` is neither ``true``, ``false``, null, ``""`` nor absent.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -85,8 +88,9 @@ class SyncMethods(SyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
             UnreadableFieldError: The portfolio or, without ``account_number``, the default
-                account holds a value its model can't read, or a listed account's
-                ``is_default`` isn't ``true`` or ``false``.
+                account holds a value its model can't read, or a listed entry isn't a JSON
+                object or its ``is_default`` is neither ``true``, ``false``, null, ``""``
+                nor absent.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -140,8 +144,8 @@ class AsyncMethods(AsyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
             UnreadableFieldError: The account returned holds a value its model can't read
-                or, without ``account_number``, a listed account's ``is_default`` isn't
-                ``true`` or ``false``.
+                or, without ``account_number``, a listed entry isn't a JSON object or its
+                ``is_default`` is neither ``true``, ``false``, null, ``""`` nor absent.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -169,8 +173,9 @@ class AsyncMethods(AsyncCore):
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
             UnreadableFieldError: The portfolio or, without ``account_number``, the default
-                account holds a value its model can't read, or a listed account's
-                ``is_default`` isn't ``true`` or ``false``.
+                account holds a value its model can't read, or a listed entry isn't a JSON
+                object or its ``is_default`` is neither ``true``, ``false``, null, ``""``
+                nor absent.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """

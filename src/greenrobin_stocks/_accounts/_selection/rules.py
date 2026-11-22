@@ -49,9 +49,9 @@ def default_account(entries: Sequence[JSONValue]) -> Account:
 
     Raises:
         DefaultAccountError: None or several are marked, the listing empty included.
-        UnreadableFieldError: An entry isn't a JSON object, or its ``is_default`` isn't
-            ``true`` or ``false``, whichever account it is; or the chosen entry holds a
-            value its model can't read.
+        UnreadableFieldError: An entry isn't a JSON object, or its ``is_default`` is
+            neither ``true``, ``false``, null, ``""`` nor absent, whichever account it is;
+            or the chosen entry holds a value its model can't read.
     """
     marked = [entry for entry in entries if _is_marked(entry)]
     if len(marked) != 1:

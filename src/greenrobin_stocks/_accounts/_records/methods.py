@@ -1,4 +1,7 @@
-"""The account-record methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine."""
+"""The account-record methods of ``Client`` and ``AsyncClient``.
+
+Each is a thin pair over one routine.
+"""
 
 from collections.abc import Iterable
 from decimal import Decimal
