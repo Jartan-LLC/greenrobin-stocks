@@ -6,6 +6,10 @@ futures order routines compose them with ``yield from``. Every futures request c
 its first request. No routine logs, retries or remembers an answer.
 """
 
+from collections.abc import Mapping
+from types import MappingProxyType
+from typing import Final
+
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._futures._reads.accounts import ACCOUNTS_URL, account_url, product_account
 from greenrobin_stocks._futures._reads.checks import (
@@ -34,7 +38,7 @@ from greenrobin_stocks._request import (
 )
 
 PRODUCT: Product = "futures"
-HEADERS = {"Rh-Contract-Protected": "true"}
+HEADERS: Final[Mapping[str, str]] = MappingProxyType({"Rh-Contract-Protected": "true"})
 CONTRACTS_URL = "https://api.robinhood.com/arsenal/v1/futures/contracts"
 QUOTES_URL = "https://api.robinhood.com/marketdata/futures/quotes/v1/"
 
