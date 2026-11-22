@@ -326,12 +326,13 @@ A call that looks up what you name raises when nothing matches: `UnknownSymbolEr
 symbol without an option chain, `UnknownCryptoPairError` for a crypto pair, `UnknownMarketError`
 for a market, and `UnknownWatchlistError` or `AmbiguousWatchlistError` for a watchlist.
 `get_ratings`, `get_events`, `get_splits`, `get_earnings` and `get_news` raise
-`UnknownSymbolError` instead of returning `""`, `None` or an empty list. `get_latest_price` raises
-`IncompleteResponseError` for a quote without the price asked for.
+`UnknownSymbolError` instead of returning `""`, `None` or an empty list.
 
 A read for several symbols keeps going: each symbol Robinhood doesn't know is an `UnknownSymbol`
-entry, with its `symbol`, in its place in the order asked, instead of being dropped. A search that
-filters, such as the `find_options_*` methods, returns `[]` when nothing matches.
+entry, with its `symbol`, in its place in the order asked, instead of being dropped.
+`get_latest_price` returns `list[Decimal | UnknownSymbol | NoPrice]`: a symbol whose quote lacks the
+price read gets `NoPrice(symbol, field)` in its place, where 3.4.0 returned `None` there. A search
+that filters, such as the `find_options_*` methods, returns `[]` when nothing matches.
 
 Find:
 
@@ -345,14 +346,14 @@ prices = rh.get_latest_price(["AAPL", "ZZZZ"])
 Write:
 
 ```python
-from greenrobin_stocks import UnknownSymbol, UnknownSymbolError
+from greenrobin_stocks import NoPrice, UnknownSymbol, UnknownSymbolError
 
 try:
     quote = rh.get_stock_quote_by_symbol("ZZZZ")
 except UnknownSymbolError:
     print("unknown symbol")
 prices = rh.get_latest_price(["AAPL", "ZZZZ"])
-known = [price for price in prices if not isinstance(price, UnknownSymbol)]
+known = [price for price in prices if not isinstance(price, (UnknownSymbol, NoPrice))]
 ```
 
 ### Pass numbers as str, Decimal or int

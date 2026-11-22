@@ -368,9 +368,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - Breaking: `get_ratings`, `get_events`, `get_splits`, `get_earnings` and `get_news` raise
   `UnknownSymbolError` for an unknown symbol instead of returning `""`, `None` or an empty
   list. News, splits, events, margin calls, the markets list and the S&P 500 movers read every
-  page instead of the first. `get_latest_price` raises `IncompleteResponseError` for a quote
-  without the price asked for, and a `price_type` other than `"ask_price"`, `"bid_price"` or
-  `None` raises `ValueError`.
+  page instead of the first. `get_latest_price` returns `list[Decimal | UnknownSymbol |
+  NoPrice]`: a symbol whose quote lacks the price read gets `NoPrice(symbol, field)` in its
+  place, where 3.4.0 returned `None` there, and a `price_type` other than `"ask_price"`,
+  `"bid_price"` or `None` raises `ValueError`.
 - Breaking: messages go to the `greenrobin_stocks` logger (Python's `logging`), or a child
   named after its module, instead of being printed, and the library attaches no handler, sets
   no level and configures no root logger. Unconfigured, Python writes WARNING and above, such
@@ -487,8 +488,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   subdomain, and refuse any other URL: `download_document` with `ValueError`, and
   `download_all_documents` with `UnexpectedResponseError` before any download when a document's
   `download_url` is elsewhere.
-- Batched reads: option market data goes out for up to 17 options per request (#71), quotes
-  and historicals for any number of symbols cost one request, and fundamentals two.
+- Batched reads split at the limits Robinhood accepts, so their requests grow by one per
+  batch: 17 options per option market data request (#71), 75 ids per instruments request, 100
+  symbols per fundamentals request, 500 per quotes request and 75 per historicals request.
 - `find_tradable_options` returns only the options of the expiration date, strike and type you
   give, and drops any other option Robinhood's answer holds, as the `find_options_*` methods do.
 - `get_latest_price` returns the last non-regular-hours trade only when it is later than the
