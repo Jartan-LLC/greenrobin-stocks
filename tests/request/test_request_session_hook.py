@@ -144,6 +144,19 @@ def test_a_second_401_is_refused_without_another_hook_call(client: Client, http:
     assert [name for name, _ in hook.records].count("401") == 1
 
 
+# A call that can't be sent never reaches the hook
+
+
+def test_json_and_data_together_raise_before_the_hook_runs(client: Client, http: HttpMock):
+    hook = hooked(client, http)
+
+    with pytest.raises(ValueError, match=r"json= and data="):
+        client._run(request(client._state, "POST", URL, json={"a": "1"}, data={"a": "1"}))
+
+    assert hook.records == []
+    assert http.calls == []
+
+
 # A hook's exception propagates unchanged, and nothing more is sent
 
 

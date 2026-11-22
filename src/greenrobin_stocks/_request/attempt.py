@@ -74,13 +74,7 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
     their ``Content-Type``, so httpx2 sets the one matching ``json`` or ``data``, and with
     the library's ``User-Agent``, which replaces the httpx2 client's own. The request carries
     its bound (``request_timeout``), so a redirect hop keeps it.
-
-    Raises:
-        ValueError: Both ``json`` and ``data`` are given.
     """
-    if json is not None and data is not None:
-        msg = "pass the body as json= or as data=, not both: json= and data= were given"
-        raise ValueError(msg)
     headers = state.headers()
     headers.pop("Content-Type", None)
     headers["User-Agent"] = USER_AGENT
@@ -174,7 +168,11 @@ def attempt(  # noqa: PLR0913 -- the entries' parameters, passed through
         RequestTimeoutError: httpx2 timed out.
         ConnectionFailedError: Any other transport error, or too many redirects.
         UnexpectedResponseError: httpx2 couldn't decode the answer's content encoding.
+        ValueError: Both ``json`` and ``data`` are given; neither the hook nor a send runs.
     """
+    if json is not None and data is not None:
+        msg = "pass the body as json= or as data=, not both: json= and data= were given"
+        raise ValueError(msg)
     hook = state.get(RequestSettings).session_hook if hooked else None
     retries, waited, resent, sends = 0, 0.0, False, 0
     while True:
