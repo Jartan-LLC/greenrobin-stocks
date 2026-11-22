@@ -56,7 +56,8 @@ class SyncMethods(SyncCore):
 
         Returns:
             ``None`` when Robinhood answers with no body or ``{}``, as it does for an accepted
-            cancel; the order as a ``StockOrder`` when it sends one back.
+            cancel; the order as a ``StockOrder`` when it sends one back. Either means the
+            cancel was accepted; ``get_stock_order_info`` reads the order's state after it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -168,7 +169,8 @@ class AsyncMethods(AsyncCore):
 
         Returns:
             ``None`` when Robinhood answers with no body or ``{}``, as it does for an accepted
-            cancel; the order as a ``StockOrder`` when it sends one back.
+            cancel; the order as a ``StockOrder`` when it sends one back. Either means the
+            cancel was accepted; ``get_stock_order_info`` reads the order's state after it.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
