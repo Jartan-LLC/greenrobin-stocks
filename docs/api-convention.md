@@ -278,6 +278,38 @@ order history's start date, which is still sent as given.
 
 **Mark:** Review
 
+### A-6 Stock and option orders default to gfd, crypto orders to gtc
+
+An order method that takes `time_in_force` checks it before anything is sent: a value the method
+doesn't take raises `ValueError` (R-6).
+
+- A stock or option order method defaults to `"gfd"` (good for the day): an order that hasn't
+  filled by the close expires instead of resting and filling on a later day. A caller who wants an
+  order to rest passes `"gtc"` (good till cancelled). A stock or option market order refuses
+  `"gtc"`.
+- A crypto order method defaults to `"gtc"`, a market order included. The values it takes depend
+  on the API it goes through:
+  - `order_crypto` and the `order_buy_crypto_` and `order_sell_crypto_` methods go through the
+    API the Robinhood app uses, and take only `"gtc"`.
+  - The `order_crypto_api_` methods go through Robinhood's official Crypto Trading API. Its stop
+    orders, `order_crypto_api_stop_loss` and `order_crypto_api_stop_limit`, take the four values
+    that API's published schema lists: `"gtc"`, `"gfd"`, `"gfw"` and `"gfm"`. Its market and
+    limit orders, `order_crypto_api_market` and `order_crypto_api_limit`, take no
+    `time_in_force`.
+
+  A crypto order's value is matched without regard to letter case, with spaces around it
+  trimmed, and sent lower-cased.
+
+**Applies to:** every public method that places an order.
+
+**Reason:** the stock and option default is the one Robinhood Legend's order ticket uses. A stock
+or option market order refuses `"gtc"` because, left to rest, it fills at whatever price a later
+session opens at. Crypto trades around the clock, so a crypto order has no close to expire at and
+no later session to open into; 3.4.16's crypto orders default to `"gtc"` too. 3.4.16 defaulted
+its stock and option orders to `"gtc"`, and sent a crypto order's value as given.
+
+**Mark:** Review
+
 ## Returns and errors
 
 ### R-1 A call returns a model, a list of models or a value
@@ -444,28 +476,12 @@ Every other function the 3.4.16 reference documents outside the exports is priva
 | `order_buy_trailing_stop` and `order_sell_trailing_stop` take no `account_number`, though `order_trailing_stop` does | Every stock and option order method takes keyword-only `account_number`, these two included. Crypto order methods take none | A-4 | A caller with several accounts places every kind of stock and option order in any of them. Crypto orders go to the login's one crypto account |
 | Spread legs take the camelCase keys `expirationDate` and `optionType` | Spread legs take `expiration_date` and `option_type`. Their other keys stay: `strike`, `effect`, `action`, `ratio_quantity` | N-3 | The two keys break the snake_case every other name uses; renamed, they match the parameters of a single-leg option order. The other keys already follow it, so renaming them would cost callers an edit and fix nothing |
 
-Every stock and option order method defaults to `time_in_force="gfd"` (good for the day), as
-Robinhood Legend's order ticket does: an order that hasn't filled by the close expires instead of
-resting and filling on a later day. A caller who wants an order to rest passes
-`time_in_force="gtc"` (good till cancelled). A stock or option market order refuses `"gtc"`: the
-call raises before anything is sent (R-6), because a market order left to rest fills at whatever
-price a later session opens at.
-
-Crypto orders default to `time_in_force="gtc"`, as 3.4.16's crypto orders do, and a crypto
-market order takes it like any other crypto order. Crypto trades around the clock, so it has no
-close for an order to expire at and no later session for it to open into. The values a crypto
-order takes depend on the API it goes through:
-
-- An order through the API the Robinhood app uses takes only `"gtc"`.
-- A stop order through Robinhood's official Crypto Trading API takes the four values that API's
-  published schema lists: `"gtc"`, `"gfd"`, `"gfw"` and `"gfm"`.
-
-A value is taken in any case, with spaces around it trimmed. Any other value, such as `"gfd"` on
-an order through the app's API, raises `ValueError` before anything is sent (R-6).
+Stock and option orders default to `time_in_force="gfd"` rather than 3.4.16's `"gtc"`, crypto
+orders keep `"gtc"`, and each order method refuses the values it doesn't take (A-6).
 
 The leading-argument order applied to the three functions #59 names, as `Client` methods (`self`
-and annotations left out; `time_in_force` defaults to `"gfd"` as above, and the other defaults are
-as in 3.4.16, which each area may change within these rules):
+and annotations left out; `time_in_force` defaults to `"gfd"` as A-6 says, and the other
+defaults are as in 3.4.16, which each area may change within these rules):
 
 ```python
 def order(
