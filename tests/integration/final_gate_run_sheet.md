@@ -298,10 +298,11 @@ approval screen. A step line reads `<step>: <outcome>`.
     multiplier included, a few dollars at most; settled cash covers it; cancelled at once. It is
     placed only when no order of the run is still open and every round trip is sold back.
   - Session: regular hours.
-  - Expected answer: `XSP buy limit: rested, cancel confirmed`. A rejection, such as index
-    options not being enabled on the account, is the result:
+  - Expected answer: `XSP buy limit: rested, cancel confirmed`. A rejection with a 4xx
+    status, such as index options not being enabled on the account, is the result:
     `XSP buy limit: rejected, <exception type>, status <n>` and its reason line end the
     order section, so no later XSP order is placed, nothing is retried, and the run exits 0.
+    Any other failure, a 5xx answer included, stops the run with the order still open.
     With an order open or a round trip unfinished,
     `XSP buy limit: skipped, round trip unfinished or order open`.
 - XSP buy limit by contract — one contract of the `--xsp-option-id` contract, named by its
@@ -342,7 +343,10 @@ safety stops. After a rejection or a failed request, it first prints the step li
 `<step>: rejected, <exception type>, status <n>` (`no status` when Robinhood didn't answer), then
 the reason line when Robinhood answered. It then prints `stopped at <step>: <cause>`, then
 `still open: <steps>` and `round trip unfinished: <steps>`, each only when it has a step.
-A run that ends with a round trip unfinished lists it the same way. A Ctrl-C, or an error in the
+A run that ends with a round trip unfinished lists it the same way. An order whose send failed
+counts as still open, since Robinhood may have taken it, unless Robinhood answered with a 4xx
+status or the connection was never made: a 5xx answer, a timeout, a broken connection or an
+answer the tool can't read all leave it listed. A Ctrl-C, or an error in the
 tool itself, prints `stopped at <step>: <exception type>` and the same lists before its
 traceback, and an order it cut off while being sent counts as still open. The exit is non-zero
 after a stop or with a round trip unfinished, and 0 otherwise, the XSP buy limit's rejection

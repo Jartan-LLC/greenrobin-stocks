@@ -34,6 +34,7 @@ from tests.integration.final_gate.steps import STEPS, Section
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_LINK,
+    FINAL_GATE_CRYPTO_KEYS,
     FINAL_GATE_CRYPTO_ORDERS,
     FINAL_GATE_CRYPTO_PAIR,
     FINAL_GATE_CRYPTO_QUOTE,
@@ -513,6 +514,34 @@ def test_a_rejected_crypto_limit_buy_stops_with_its_reason_line(
     assert ran.outside[at + 2] == f"stopped at {LIMIT}: RequestRefusedError, status 400"
     assert len(placed(http, LIMIT)) == 1
     assert ran.outcome(TRIP) is None
+    assert ran.code == STOP_EXIT
+
+
+@pytest.mark.parametrize("status", [502, 504])
+@pytest.mark.parametrize("key", FINAL_GATE_CRYPTO_KEYS)
+def test_a_gateway_error_on_a_crypto_order_stops_with_the_order_listed_still_open(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    key: str,
+    status: int,
+) -> None:
+    # GIVEN a 5xx answer to one crypto order's POST, which may come after Robinhood took it
+    ran = start(
+        final_gate_setup, final_gate_scenario, crypto_account=True, answers={key: refusal(status)}
+    )
+
+    # THEN the run stops there with the step still open
+    step = LIMIT if key == LIMIT else TRIP
+    kind = f"RequestRefusedError, status {status}"
+    at = ran.outside.index(f"{step}: rejected, {kind}")
+    assert ran.outside[at + 1 : at + 4] == [
+        masked_reason(),
+        f"stopped at {step}: {kind}",
+        f"still open: {step}",
+    ]
+    assert len(placed(http, key)) == 1
+    assert str(non_gets(http)[-1].url) == FINAL_GATE_CRYPTO_ORDERS
     assert ran.code == STOP_EXIT
 
 

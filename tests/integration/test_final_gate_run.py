@@ -48,6 +48,7 @@ from tests.integration.final_gate_offline import (
     FinalGateScenarioFactory,
     FinalGateSetup,
     final_gate_order_key,
+    final_gate_order_keys,
 )
 from tests.integration.live_login import SETUP_MESSAGE
 
@@ -882,7 +883,7 @@ def test_a_rejection_prints_its_step_line_then_its_reason_line_and_sends_nothing
     "error",
     [
         pytest.param(httpx2.ReadTimeout("planted"), id="timeout"),
-        pytest.param(httpx2.ConnectError("planted"), id="connection"),
+        pytest.param(httpx2.RemoteProtocolError("planted"), id="connection-broken"),
     ],
 )
 def test_a_failure_without_an_answer_has_no_reason_line_and_lists_the_order_possibly_open(
@@ -900,6 +901,56 @@ def test_a_failure_without_an_answer_has_no_reason_line_and_lists_the_order_poss
     assert ran.outside[-1] == "still open: limit buy"
     assert not any(line.startswith(REASON_PREFIX) for line in ran.lines)
     assert len(non_gets(http)) == 1
+    assert ran.code == STOP_EXIT
+
+
+def test_a_send_that_never_connected_stops_with_nothing_listed_open(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    ran = start(
+        final_gate_setup, final_gate_scenario, answers={"limit buy": httpx2.ConnectError("planted")}
+    )
+
+    assert ran.outside[-2:] == [
+        "limit buy: rejected, ConnectionFailedError, no status",
+        "stopped at limit buy: ConnectionFailedError, no status",
+    ]
+    assert len(non_gets(http)) == 1
+    assert ran.code == STOP_EXIT
+
+
+def _order_step(key: str) -> str:
+    """The step an order key belongs to: a round trip's buy and sell share their step."""
+    return key.rsplit(" ", 1)[0] if key in FINAL_GATE_TRIP_KEYS else key
+
+
+@pytest.mark.parametrize("status", [502, 504])
+@pytest.mark.parametrize("key", OWN_ORDER_KEYS)
+def test_a_gateway_error_on_an_order_stops_with_the_order_listed_still_open(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    key: str,
+    status: int,
+) -> None:
+    # GIVEN a 5xx answer to one order's POST, which may come after Robinhood took the order
+    ran = start(final_gate_setup, final_gate_scenario, answers={key: refusal(status)})
+
+    # THEN the run stops there with the step still open, the XSP buy limit's included
+    step = _order_step(key)
+    kind = f"RequestRefusedError, status {status}"
+    at = ran.index(f"{step}: rejected, {kind}")
+    assert ran.outside[at + 1 : at + 4] == [
+        masked_reason(),
+        f"stopped at {step}: {kind}",
+        f"still open: {step}",
+    ]
+    # AND that order was sent once, the run's last order request, and nothing after it
+    sent = final_gate_order_keys(non_gets(http))
+    assert (sent.count(key), sent[-1]) == (1, key)
+    assert str(non_gets(http)[-1].url).split("?", 1)[0] in {ORDERS_URL, OPTION_ORDERS_URL}
     assert ran.code == STOP_EXIT
 
 

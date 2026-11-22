@@ -19,6 +19,7 @@ reason line after a rejection Robinhood answered, and the closing lists, by step
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
+from http import HTTPStatus
 from typing import Final, NoReturn, TypeVar
 
 from greenrobin_stocks import (
@@ -36,6 +37,7 @@ from greenrobin_stocks import (
     TaxLot,
 )
 from greenrobin_stocks._core.clock import Clock
+from greenrobin_stocks._request.errors import unsent
 from tests.integration.final_gate import option_reads
 from tests.integration.final_gate.crypto import CryptoSection
 from tests.integration.final_gate.deposit import run_deposit
@@ -190,7 +192,7 @@ def run(
         product_steps: The product steps to run; the run never collects them itself.
 
     Returns:
-        0 when the run went through, the XSP buy limit's rejection included; :data:`STOP_EXIT`
+        0 when the run went through, the XSP buy limit's 4xx rejection included; :data:`STOP_EXIT`
         when it stopped, or ended with a round trip unfinished.
 
     Raises:
@@ -237,9 +239,18 @@ def _cause(exc: BaseException) -> str:
     return rejected(exc).removeprefix("rejected, ")
 
 
-def _no_answer(exc: BaseException) -> bool:
-    # A request failure without a usable answer may have placed the order.
-    return isinstance(exc, RequestFailedError) and not isinstance(exc, RequestRefusedError)
+def _refused(exc: BaseException) -> bool:
+    status = exc.status if isinstance(exc, RequestRefusedError) else None
+    return (
+        status is not None and HTTPStatus.BAD_REQUEST <= status < HTTPStatus.INTERNAL_SERVER_ERROR
+    )
+
+
+def _placed_nothing(exc: BaseException) -> bool:
+    # Only a 4xx answer or a send that never connected is known to place nothing. A 5xx, 503
+    # included, can come from a gateway after Robinhood took the order, and a timeout, a
+    # broken connection or an unreadable answer may follow a placed one.
+    return _refused(exc) or (isinstance(exc, RequestFailedError) and unsent(exc))
 
 
 def _filled_quantity(order: _Order) -> Decimal | None:
@@ -550,13 +561,11 @@ class _Run:
             raise _StepDeclined from None
         except FullLoginRequiredError:
             raise
-        except RequestRefusedError as exc:
-            if rejection_is_result:
+        except Exception as exc:
+            if rejection_is_result and _refused(exc):
                 self._write_rejection(step, exc)
                 raise _SectionEnd from None
-            raise self._record_failure(step, exc, possibly_open=False) from None
-        except Exception as exc:
-            raise self._record_failure(step, exc, possibly_open=_no_answer(exc)) from None
+            raise self._record_failure(step, exc, possibly_open=not _placed_nothing(exc)) from None
         except BaseException:
             # Interrupted mid-send, the order may have gone out.
             self._mark_open(step)
