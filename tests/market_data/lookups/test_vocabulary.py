@@ -22,12 +22,11 @@ from greenrobin_stocks._market_data import (
     normalize_symbols,
 )
 from greenrobin_stocks._market_data._lookups import (
-    MismatchError,
     assemble,
     check_instrument_url,
     checks,
 )
-from greenrobin_stocks._request import is_robinhood_url, pagination
+from greenrobin_stocks._request import UnexpectedResponseError, is_robinhood_url, pagination
 from tests.market_data.lookups.fixtures import AAPL_ID, AAPL_URL, API, INSTRUMENTS
 
 pytestmark = pytest.mark.unit
@@ -139,9 +138,8 @@ COPIES: dict[str, Callable[[GreenrobinStocksError], object]] = {
         UnknownSymbolError("ZZZZ"),
         IncompleteResponseError("ask_price", subject="AAPL"),
         IncompleteResponseError("id"),
-        MismatchError("no results list"),
     ],
-    ids=["unknown-symbol", "incomplete-with-subject", "incomplete-without-subject", "mismatch"],
+    ids=["unknown-symbol", "incomplete-with-subject", "incomplete-without-subject"],
 )
 def test_the_exception_survives_pickle_and_copy(
     exc: GreenrobinStocksError, copier: Callable[[GreenrobinStocksError], object]
@@ -335,6 +333,9 @@ def test_a_bad_instrument_id_is_refused_naming_the_argument(value: object, error
 
 # Batched assembly
 
+# What a refused assembly's error carries as its body.
+ANSWER = {"results": "as sent"}
+
 
 def by_symbol(item: Mapping[str, Any]) -> str | None:
     value = item.get("symbol")
@@ -352,8 +353,16 @@ def run(results: object, sent: list[str] | None = None, field: str = "symbol") -
         key=by_symbol,
         build=built,
         missing=UnknownSymbol,
+        url=INSTRUMENTS,
+        body=ANSWER,
         field=field,
     )
+
+
+def assert_refused_with(raised: pytest.ExceptionInfo[UnexpectedResponseError], reason: str):
+    assert str(raised.value) == f"Unexpected answer: GET {INSTRUMENTS}: {reason}"
+    assert raised.value.body is ANSWER
+    assert raised.value.status is None
 
 
 def test_items_are_matched_by_key_not_position_and_a_null_item_gives_the_marker():
@@ -374,9 +383,9 @@ def test_items_are_matched_by_key_not_position_and_a_null_item_gives_the_marker(
 def test_a_results_value_that_is_not_a_list_as_long_as_sent_is_refused(
     results: object, reason: str
 ):
-    with pytest.raises(MismatchError) as raised:
+    with pytest.raises(UnexpectedResponseError) as raised:
         run(results)
-    assert raised.value.args == (reason,)
+    assert_refused_with(raised, reason)
 
 
 @pytest.mark.parametrize(
@@ -392,9 +401,9 @@ def test_a_results_value_that_is_not_a_list_as_long_as_sent_is_refused(
 def test_an_item_that_does_not_match_one_value_sent_is_refused_with_the_field(
     results: object, reason: str
 ):
-    with pytest.raises(MismatchError) as raised:
+    with pytest.raises(UnexpectedResponseError) as raised:
         run(results, field="id")
-    assert raised.value.args == (reason,)
+    assert_refused_with(raised, reason)
 
 
 def test_a_build_error_propagates():
@@ -405,4 +414,6 @@ def test_a_build_error_propagates():
             key=by_symbol,
             build=lambda item: item["x"],
             missing=UnknownSymbol,
+            url=INSTRUMENTS,
+            body=ANSWER,
         )

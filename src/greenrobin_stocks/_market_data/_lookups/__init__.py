@@ -8,7 +8,6 @@ Only the classes in ``__all__`` are exported from the package; the slot root's d
 says which code imports the other names, and from where.
 """
 
-from greenrobin_stocks._market_data._lookups.assembly import MismatchError as MismatchError
 from greenrobin_stocks._market_data._lookups.assembly import assemble as assemble
 from greenrobin_stocks._market_data._lookups.assembly import read_by_symbols as read_by_symbols
 from greenrobin_stocks._market_data._lookups.assembly import record_symbol as record_symbol

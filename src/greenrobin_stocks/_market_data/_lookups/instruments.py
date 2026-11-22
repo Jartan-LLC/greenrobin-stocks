@@ -8,7 +8,7 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data._lookups.assembly import MismatchError, assemble
+from greenrobin_stocks._market_data._lookups.assembly import assemble
 from greenrobin_stocks._market_data._lookups.checks import (
     check_instrument_id,
     check_instrument_url,
@@ -151,14 +151,16 @@ def instruments_for_ids(
     for start in range(0, len(distinct), INSTRUMENTS_BATCH):
         chunk = distinct[start : start + INSTRUMENTS_BATCH]
         items = yield from paginate(state, INSTRUMENTS, params={"ids": ",".join(chunk)})
-        try:
-            entries = assemble(
-                chunk, items, key=_record_id, build=_build_instrument, missing=NotFound, field="id"
-            )
-        except MismatchError as mismatch:
-            raise UnexpectedResponseError(
-                method="GET", url=INSTRUMENTS, body=items, detail=str(mismatch)
-            ) from None
+        entries = assemble(
+            chunk,
+            items,
+            key=_record_id,
+            build=_build_instrument,
+            missing=NotFound,
+            url=INSTRUMENTS,
+            body=items,
+            field="id",
+        )
         found.update(zip(chunk, entries, strict=True))
     return [found[value] for value in given]
 

@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping
 from types import MappingProxyType
 from typing import Any, TypeVar, cast
 
-from greenrobin_stocks._core import ClientState, GreenrobinStocksError, Routine
+from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data._lookups.vocabulary import UnknownSymbol
 from greenrobin_stocks._request import RequestRefusedError, UnexpectedResponseError, request
 
@@ -19,21 +19,15 @@ _BAD_REQUEST = 400
 _NO_PARAMS: Mapping[str, str] = MappingProxyType({})
 
 
-class MismatchError(GreenrobinStocksError):
-    """``assemble``'s refusal of a list answer that doesn't match the values sent.
-
-    ``assemble`` holds no URL, so each caller raises ``UnexpectedResponseError`` in its
-    place, with the message as the reason; the message holds no value from the answer.
-    """
-
-
-def assemble(  # noqa: PLR0913 -- what to match, how to key, build and mark it, and the field
+def assemble(  # noqa: PLR0913 -- what to match, how to key, build and mark it, the error, the field
     sent: list[str],
     results: object,
     *,
     key: Callable[[Mapping[str, Any]], str | None],
     build: Callable[[Mapping[str, Any]], _T],
     missing: Callable[[str], _M],
+    url: str,
+    body: object,
     field: str = "symbol",
 ) -> list[_T | _M]:
     """Match ``results`` to the distinct values sent, by key, never by position.
@@ -45,32 +39,36 @@ def assemble(  # noqa: PLR0913 -- what to match, how to key, build and mark it, 
         key: Maps an item to the value it answers, or ``None`` when it names none.
         build: Turns a matched item into its record.
         missing: Makes the marker for a value no item matches.
+        url: The URL ``results`` was read from with a GET, for the error.
+        body: What the error's ``body`` holds: the answer, or the records read from it.
         field: The item field ``key`` reads, named when an item doesn't match.
 
     Returns:
         One entry per value sent, in order: its record, or its marker.
 
     Raises:
-        MismatchError: ``results`` isn't a list as long as ``sent``; or an item isn't an
-            object, or its ``field`` names no value, a value not sent or one already matched.
+        UnexpectedResponseError: ``results`` isn't a list as long as ``sent``; or an item
+            isn't an object, or its ``field`` names no value, a value not sent or one
+            already matched. Its ``body`` is ``body`` and its ``status`` ``None``; its
+            message holds no value from the answer.
     """
     if not isinstance(results, list):
-        raise MismatchError("no results list")
+        raise _mismatch(url, body, "no results list")
     if len(cast("list[object]", results)) != len(sent):
-        raise MismatchError("results don't match the values sent one to one")
+        raise _mismatch(url, body, "results don't match the values sent one to one")
     wanted = set(sent)
     matched: dict[str, Mapping[str, Any]] = {}
     for item in cast("list[object]", results):
         if item is None:
             continue
         if not isinstance(item, Mapping):
-            raise MismatchError("a result isn't an object")
+            raise _mismatch(url, body, "a result isn't an object")
         record = cast("Mapping[str, Any]", item)
         value = key(record)
         if value is None or value not in wanted:
-            raise MismatchError(f"a result's {field} matches no value sent")
+            raise _mismatch(url, body, f"a result's {field} matches no value sent")
         if value in matched:
-            raise MismatchError(f"two results have the same {field}")
+            raise _mismatch(url, body, f"two results have the same {field}")
         matched[value] = record
     return [build(matched[value]) if value in matched else missing(value) for value in sent]
 
@@ -151,12 +149,20 @@ def _read_batch(  # noqa: PLR0913 -- read_by_symbols' arguments, for one batch
             raise
         return [UnknownSymbol(symbol) for symbol in symbols]
     results = answer.get("results") if isinstance(answer, dict) else None
-    try:
-        return assemble(symbols, results, key=key, build=build, missing=UnknownSymbol, field=field)
-    except MismatchError as mismatch:
-        raise UnexpectedResponseError(
-            method="GET", url=url, body=answer, detail=str(mismatch)
-        ) from None
+    return assemble(
+        symbols,
+        results,
+        key=key,
+        build=build,
+        missing=UnknownSymbol,
+        url=url,
+        body=answer,
+        field=field,
+    )
+
+
+def _mismatch(url: str, body: object, reason: str) -> UnexpectedResponseError:
+    return UnexpectedResponseError(method="GET", url=url, body=body, detail=reason)
 
 
 def record_symbol(item: Mapping[str, Any]) -> str | None:
