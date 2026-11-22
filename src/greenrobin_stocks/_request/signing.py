@@ -5,6 +5,8 @@ A routine of the official Crypto Trading API passes ``signer=`` to ``request`` o
 
 - builds each send without ``Authorization``, neither the session's nor one the httpx2
   client adds as a default header, and sends it with the httpx2 client's own ``auth`` off;
+- builds each send without ``Cookie``, whatever the httpx2 client's cookie jar or default
+  headers hold;
 - calls no session hook, so a 401 is final and not resent;
 - sends with redirects off, so a redirect is refused with its 3XX status and no hop is sent;
 - calls the signer once per send, retries and pages included, adding the headers it

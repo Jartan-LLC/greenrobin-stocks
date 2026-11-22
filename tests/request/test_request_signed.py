@@ -176,6 +176,22 @@ def test_a_caller_built_clients_auth_still_applies_to_an_unsigned_send(
     assert call.request.headers["Authorization"].startswith("Basic ")
 
 
+@pytest.mark.parametrize("is_signed", [True, False], ids=["signed", "unsigned"])
+def test_a_robinhood_cookie_in_the_jar_goes_on_an_unsigned_send_only(
+    client: Client, http: HttpMock, *, is_signed: bool
+):
+    http.get(ACCOUNTS, json=DATA)
+    client._state.http.cookies.set("session", "cookie-Tg4Rm8", domain=".robinhood.com")
+
+    if is_signed:
+        assert signed(client, "GET", ACCOUNTS, RecordingSigner()) == DATA
+    else:
+        assert client._run(request(client._state, "GET", ACCOUNTS, hooked=False)) == DATA
+
+    (call,) = http.calls
+    assert ("Cookie" in call.request.headers) is not is_signed
+
+
 # (2) the signer: once per send, retries included, with the exact parts; its headers on that send
 
 

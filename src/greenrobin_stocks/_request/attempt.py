@@ -97,11 +97,12 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
     keeps it.
 
     A signed request carries no ``Authorization``: neither the package's, set at login, nor
-    one the httpx2 client adds as a default header. Once it is built, ``signer`` is called
-    with its ``SigningInput``: its method, its URL's ``raw_path`` (the path and query as
-    sent), its content (the body bytes httpx2 serialized, ``b""`` when none) and
-    ``state.clock.now()``. The headers it returns are added to this request only, over the
-    others.
+    one the httpx2 client adds as a default header. It carries no ``Cookie`` either, neither
+    from the httpx2 client's cookie jar nor from its default headers. Once it is built,
+    ``signer`` is called with its ``SigningInput``: its method, its URL's ``raw_path`` (the
+    path and query as sent), its content (the body bytes httpx2 serialized, ``b""`` when
+    none) and ``state.clock.now()``. The headers it returns are added to this request only,
+    over the others.
 
     Args:
         state: The client's state.
@@ -131,6 +132,7 @@ def build_request(  # noqa: PLR0913 -- the request's parts, each a keyword the e
     )
     if signer is not None:
         built.headers.pop("Authorization", None)
+        built.headers.pop("Cookie", None)
         signing = SigningInput(
             method=built.method,
             path=built.url.raw_path.decode("ascii"),
