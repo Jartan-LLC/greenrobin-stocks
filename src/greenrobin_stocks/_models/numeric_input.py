@@ -54,10 +54,11 @@ from decimal import (
     localcontext,
 )
 
-# Every decimal step runs in a copy of this context (``localcontext`` copies it), never
-# in the caller's: the caller's precision, rounding and traps would otherwise change the
-# result or let a malformed string read as NaN, and its flags would change. Every field
-# is set, so the module default context can't change it either.
+# Reading a string, the one step here whose result depends on the context, runs in a copy
+# of this context (``localcontext`` copies it), never in the caller's: a caller's context
+# that doesn't trap InvalidOperation would let a malformed string read as NaN, and the
+# read would set its flags. Every field is set, so the module default context can't
+# change it either.
 _CONTEXT = Context(
     prec=28,
     rounding=ROUND_HALF_EVEN,
@@ -108,8 +109,7 @@ def check_number(value: object, name: str) -> Decimal:
     except Exception:
         # A registered type that can't give its ``int`` is refused like any other type.
         raise _type_error(name, value) from None
-    with localcontext(_CONTEXT):
-        return _check_size(Decimal(integer), name)
+    return _check_size(Decimal(integer), name)
 
 
 def plain_decimal(value: Decimal) -> str:
@@ -138,8 +138,7 @@ def plain_decimal(value: Decimal) -> str:
     # Before _check_size, which raises InvalidOperation on a NaN and calls an infinity too long.
     if not value.is_finite():
         raise _value_error(name, value)
-    with localcontext(_CONTEXT):
-        return format(_check_size(value, name), "f")
+    return format(_check_size(value, name), "f")
 
 
 def _type_error(name: str, value: object) -> TypeError:
