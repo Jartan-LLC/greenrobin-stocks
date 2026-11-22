@@ -598,7 +598,7 @@ class SyncMethods(SyncCore):
         amount_in: str = "quantity",
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
-        """Place a limit order for a crypto pair, by quantity or dollar amount, through the official API.
+        """Place a limit order by quantity or dollar amount through the official API.
 
         The pair is read first, for its increments, then the order is POSTed once and never
         again: after a failure, look for the exception's ``client_order_id`` in
@@ -665,7 +665,7 @@ class SyncMethods(SyncCore):
         time_in_force: str = "gtc",
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
-        """Place a stop-loss order for a crypto pair, by quantity or dollar amount, through the official API.
+        """Place a stop-loss order by quantity or dollar amount through the official API.
 
         The pair is read first, for its increments, then the order is POSTed once and never
         again: after a failure, look for the exception's ``client_order_id`` in
@@ -735,7 +735,7 @@ class SyncMethods(SyncCore):
         time_in_force: str = "gtc",
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
-        """Place a stop-limit order for a crypto pair, by quantity or dollar amount, through the official API.
+        """Place a stop-limit order by quantity or dollar amount through the official API.
 
         The pair is read first, for its increments, then the order is POSTed once and never
         again: after a failure, look for the exception's ``client_order_id`` in
@@ -1252,7 +1252,7 @@ class AsyncMethods(AsyncCore):
         order_type: str | None = None,
         state: str | None = None,
     ) -> list[CryptoApiOrder]:
-        """Read every official-API crypto order, or those matching the filters, as ``Client``'s does.
+        """Read every official-API crypto order, or those the filters match, as ``Client``'s does.
 
         Every page is read; each filter is sent only when given.
 
