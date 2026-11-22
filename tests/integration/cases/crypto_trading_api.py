@@ -1,7 +1,7 @@
 """Read cases and never-call entries of the official Crypto Trading API area (#86).
 
 ``set_crypto_api_keys`` and ``save_crypto_api_keys`` are never called: they set or store
-the official API's credentials, the session kind. The four official-API placements, the
+the official API's credentials, the session kind. The official-API placements, the
 cancel and cancel-all are never called either: they place or cancel orders, the order kind.
 Every case first loads the owner's key file from its default place, beside the stored
 session; how that load ends sets the case's mode for the call:

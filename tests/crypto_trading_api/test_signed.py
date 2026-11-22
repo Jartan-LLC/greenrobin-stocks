@@ -48,7 +48,7 @@ HOLDINGS = OFFICIAL_HOST + HOLDINGS_PATH
 ORDERS = OFFICIAL_HOST + ORDERS_PATH
 ORDER: dict[str, JSONValue] = {"symbol": "BTC-USD", "side": "buy", "quantity": "0.0001"}
 DATA: dict[str, JSONValue] = {"account_number": "synthetic-1", "status": "active"}
-# Robinhood answers a refused key 401 with a text/plain body.
+# A synthetic text/plain body for a refused key's 401; no live answer confirms its form.
 REFUSED_TEXT = "An API credential matching the passed in api key was not found."
 REFUSED_JSON: dict[str, JSONValue] = {"type": "client_error", "errors": [{"detail": "refused"}]}
 PHRASE = "Robinhood refused the API key or the signature"

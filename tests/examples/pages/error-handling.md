@@ -84,23 +84,23 @@ says which requests are retried
 
 Derives from `RequestFailedError`. Robinhood answered with a success status and a body the call
 can't use: not JSON where JSON is expected, a page without a `results` list, a `next` link off
-Robinhood's HTTPS hosts, a `next` link or cursor that would ask again for a page already read, a
-`next` cursor that is empty or not a string, or entries that don't match what was asked one to
-one, such as a batched answer whose results don't match the values sent. `status` and `body` hold
-that answer; when the call finds the wrong shape after the request returned, `status` is `None`
-and `body` holds the answer or the records read from it. An answer whose content encoding can't be
-decoded raises it with no status or body. It points to a change on Robinhood's side: report it
-with the method and URL from the message
+Robinhood's HTTPS hosts (for an official Crypto Trading API read, off `trading.robinhood.com`), a
+`next` link or cursor that would ask again for a page already read, a `next` cursor that is empty or
+not a string, or entries that don't match what was asked one to one, such as a batched answer whose
+results don't match the values sent. `status` and `body` hold that answer; when the call finds the
+wrong shape after the request returned, `status` is `None` and `body` holds the answer or the
+records read from it. An answer whose content encoding can't be decoded raises it with no status or
+body. It points to a change on Robinhood's side: report it with the method and URL from the message
 ([`UnexpectedResponseError`](project:#greenrobin_stocks.UnexpectedResponseError)).
 
 From [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), an answer
 that isn't an order means the cancel may have been accepted: read the order back with
 [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
 cancelling again, as [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says. An
-official-API cancel's answer that isn't JSON or `text/plain`, can't be read as an order, or has no
-order id or another order's id raises it too. For `cancel_crypto_api_order`, or as the cause of
-`cancel_all_crypto_api_orders`'s `CancelAllError`, it means the cancel may have been accepted: read
-the order back with
+official-API cancel's answer that isn't JSON or `text/plain`, can't be read as an order, or is a
+non-empty object with no order id or another order's id raises it too. For
+`cancel_crypto_api_order`, or as the cause of `cancel_all_crypto_api_orders`'s `CancelAllError`, it
+means the cancel may have been accepted: read the order back with
 [`get_crypto_api_order_info`](project:#greenrobin_stocks.Client.get_crypto_api_order_info) before
 cancelling again.
 
@@ -410,14 +410,14 @@ leaves it out, as
 [Never logged](project:logging.md#never-logged) asks of a request exception's message. Every
 exception raised after the POST is one of the kinds below: each is also the kind the library
 raises for that failure, so `except RequestTimeoutError` still catches a timeout, and one
-`except CryptoApiOrderSentError` catches them all. The order is never sent again: unless it
-wasn't placed, look for its `client_order_id` among the orders `get_all_crypto_api_orders()`
-returns before placing the order again. An interrupted placement raises none of these and carries no id: a cancelled
-task, a timeout around an `AsyncClient` call or `KeyboardInterrupt` propagates as it is, after
-the POST may have gone out. To know the id then, give the placement your own `client_order_id`
-and keep it, and look for it the same way. Without one, read
-`get_all_crypto_api_orders(created_at_start=...)` from a time noted before the placement, and
-look for an order with the same symbol, side and amount
+`except CryptoApiOrderSentError` catches them all. The order is never sent again. Unless the
+entry for its kind says it wasn't placed, look for its `client_order_id` among the orders
+`get_all_crypto_api_orders()` returns before placing it again. An interrupted placement raises
+none of these and carries no id: a cancelled task, a timeout around an `AsyncClient` call or
+`KeyboardInterrupt` propagates as it is, after the POST may have gone out. To know the id then,
+give the placement your own `client_order_id` and keep it, and look for it the same way. Without
+one, read `get_all_crypto_api_orders(created_at_start=...)` from a time noted before the
+placement, and look for an order with the same symbol, side and amount
 ([`CryptoApiOrderSentError`](project:#greenrobin_stocks.CryptoApiOrderSentError)).
 
 ### CryptoApiOrderRefusedError

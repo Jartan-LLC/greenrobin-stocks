@@ -52,7 +52,7 @@ def parameters(method: object) -> list[tuple[str, inspect._ParameterKind, object
     return [(p.name, p.kind, p.default, p.annotation) for p in signature.parameters.values()]
 
 
-# The three methods on both clients
+# The key methods on both clients
 
 
 def test_set_takes_the_two_keys_by_position_or_keyword():

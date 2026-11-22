@@ -1,4 +1,4 @@
-"""Failures of the five order calls on both clients.
+"""Failures of the order calls on both clients.
 
 Each case runs over the order list (with and without a filter), the open orders, one order,
 a cancel and cancel-all: no keys, a 401, the request path's other failures, a field the model

@@ -963,8 +963,9 @@ class SyncMethods(SyncCore):
         Every order in the account's history is read with the full model, so one order
         holding a value the model can't read raises ``UnreadableFieldError`` before any
         cancel. To cancel the open orders then, list them with
-        ``get_all_crypto_api_orders(state="open")``, whose filter isn't yet confirmed
-        against Robinhood, and cancel each with ``cancel_crypto_api_order``.
+        ``get_all_crypto_api_orders(state="open")`` and again with
+        ``state="partially_filled"``, a filter not yet confirmed against Robinhood, and cancel
+        each with ``cancel_crypto_api_order``.
 
         Returns:
             The open orders as read before cancelling, when every cancel succeeded; ``[]``,
@@ -1391,8 +1392,9 @@ class AsyncMethods(AsyncCore):
         Every order in the account's history is read with the full model, so one order
         holding a value the model can't read raises ``UnreadableFieldError`` before any
         cancel. To cancel the open orders then, list them with
-        ``get_all_crypto_api_orders(state="open")``, whose filter isn't yet confirmed
-        against Robinhood, and cancel each with ``cancel_crypto_api_order``.
+        ``get_all_crypto_api_orders(state="open")`` and again with
+        ``state="partially_filled"``, a filter not yet confirmed against Robinhood, and cancel
+        each with ``cancel_crypto_api_order``.
 
         Returns:
             The open orders as read before cancelling, when every cancel succeeded.

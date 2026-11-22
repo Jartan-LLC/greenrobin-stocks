@@ -1,4 +1,4 @@
-"""The changelog names #86, the key methods and each exception they raise.
+"""The changelog names #86 and the methods and exceptions it adds.
 
 The check reads only the items naming #86, so other writers' lines never affect it, and
 finds them before and after a release moves them out of ``[Unreleased]``.
@@ -39,7 +39,7 @@ def test_the_items_are_found_after_a_release_moves_them_and_later_entries_arrive
     )
     unreleased = [changelog_item_naming(name) for name in names]
     released = tmp_path / "CHANGELOG.md"
-    # RELEASING.md step 2 puts a version heading above the entries; a later change then
+    # RELEASING.md has a release move the entries under a version heading; a later change then
     # adds its own entry to the emptied [Unreleased].
     released.write_text(
         support.CHANGELOG.read_text(encoding="utf-8").replace(

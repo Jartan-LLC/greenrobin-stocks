@@ -1,4 +1,4 @@
-"""The five read models: the v1 field names, their kinds, ``None`` and ``.raw``.
+"""The read models: the v1 field names, their kinds, ``None`` and ``.raw``.
 
 The models are read here with the model base's ``build``, from synthetic payloads in the
 v1 shapes; the read tests check each method returns them. Every assertion is about
