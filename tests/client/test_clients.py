@@ -545,8 +545,17 @@ def test_both_constructors_take_the_same_parameters():
         return [(p.name, p.kind, p.default) for p in parameters]
 
     assert shape(Client) == shape(AsyncClient)
-    names = [name for name, _, _ in shape(Client)]
-    assert names[names.index("timeout") + 1] == "max_retries"
+    assert [name for name, _, _ in shape(Client)] == [
+        "http_client",
+        "timeout",
+        "max_retries",
+        "session_path",
+        "session_name",
+        "store_session",
+        "expires_in",
+        "scope",
+        "keep_alive_age",
+    ]
     assert "timeout: float = <default>," in str(inspect.signature(Client))
     assert "max_retries: int = 3," in str(inspect.signature(Client))
 

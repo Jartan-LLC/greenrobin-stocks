@@ -71,7 +71,7 @@ def close(client: greenrobin_stocks.Client | greenrobin_stocks.AsyncClient) -> N
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
-def test_both_constructors_take_the_eight_keyword_only_settings(cls: ClientClass):
+def test_both_constructors_take_their_settings_keyword_only(cls: ClientClass):
     own = ["http_client", *[n for n, _, _ in AFTER_HTTP_CLIENT]]
     every = list(inspect.signature(cls.__init__, eval_str=True).parameters.values())[1:]
     parameters = [p for p in every if p.name in own]
