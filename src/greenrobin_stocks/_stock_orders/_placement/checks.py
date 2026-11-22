@@ -10,7 +10,8 @@ order, so a call with several mistakes is refused for the first:
    zero;
 3. each choice, in signature order: ``side``, ``trail_type``, ``time_in_force``,
    ``market_hours``;
-4. the whole-share rule on the quantity, by order kind and session, then its 6 places;
+4. the whole-share rule on the quantity, by order kind and session, then its places against
+   ``QUANTITY_PLACES``;
 5. each caller price's band places, every failing price named together; the by-dollar $1
    minimum;
 6. the market-sell time-in-force rule;

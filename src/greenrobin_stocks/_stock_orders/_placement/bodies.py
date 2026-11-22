@@ -5,9 +5,9 @@ writes ``bid_ask_timestamp`` in the host's local zone. A caller number is sent a
 numeric-input rule writes the checked value, never rounded. A number the library computes is
 put on its increment by ``increments``: the market-buy collar is the ask rounded up; a
 trailing sell's stop is rounded up and a trailing buy's down, toward the market, and a
-trailing buy's limit is its stop times 1.05 rounded up; the informational ``ask_price`` and
-``bid_price`` are rounded to the nearest, half up, on their band alone; a by-dollar quantity
-is rounded up to 6 places.
+trailing buy's limit is :func:`trailing_buy_limit` of its stop; the informational ``ask_price``
+and ``bid_price`` are rounded to the nearest, half up, on their band alone; a by-dollar
+quantity is rounded up to ``increments.QUANTITY_PLACES`` places.
 
 Fields, per kind (``—`` absent; every kind also sends the account, instrument, symbol,
 quantity, ``ref_id``, ``time_in_force``, ``side``, ``market_hours`` and ``extended_hours``):
@@ -25,11 +25,11 @@ trailing sell             market     stop         —               computed
 trailing buy              market     stop         computed        computed
 ========================  =========  ===========  ==============  ===========
 
-A market buy also sends ``preset_percent_limit`` ``"0.05"``. Every kind but the trailing
-stops sends ``ask_price``, ``bid_price``, ``bid_ask_timestamp`` and ``order_form_version``
-``4``; the trailing stops send ``trailing_peg`` instead. A tax-lot sell has its market or limit
-sell body built here with ``order_form_version`` :data:`TAX_LOT_ORDER_FORM_VERSION`, then adds
-its lot and fee fields.
+A market buy also sends ``preset_percent_limit`` :data:`MARKET_BUY_COLLAR`. Every kind but
+the trailing stops sends ``ask_price``, ``bid_price``, ``bid_ask_timestamp`` and
+``order_form_version`` :data:`ORDER_FORM_VERSION`; the trailing stops send ``trailing_peg``
+instead. A tax-lot sell has its market or limit sell body built here with
+``order_form_version`` :data:`TAX_LOT_ORDER_FORM_VERSION`, then adds its lot and fee fields.
 """
 
 import datetime

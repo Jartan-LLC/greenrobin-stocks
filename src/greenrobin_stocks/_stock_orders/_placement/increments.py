@@ -6,11 +6,11 @@ computes itself (the market-buy collar, a trailing stop's prices, the quote fiel
 by-dollar quantity) are put on an increment by :func:`shape_price` and
 :func:`dollar_quantity`, in the direction each order states.
 
-A price below $1 takes at most 4 decimal places, a price from $1 up at most 2, and, when the
-instrument has a ``min_tick_size``, a trading price is a whole multiple of it. The 4-place
-rule is applied at or below $0.01 too; no live order has checked a price that low. A
-quantity takes at most :data:`QUANTITY_PLACES` decimal places. Places are counted on the
-value, so ``0.38000`` has 2.
+A price below $1 takes at most :data:`BELOW_ONE_PLACES` decimal places, a price from $1 up at
+most :data:`FROM_ONE_PLACES`, and, when the instrument has a ``min_tick_size``, a trading price
+is a whole multiple of it. The below-$1 rule is applied at or below $0.01 too; no live order
+has checked a price that low. A quantity takes at most :data:`QUANTITY_PLACES` decimal places.
+Places are counted on the value, so ``0.38000`` has 2.
 
 Every step runs in a decimal context of its own, sized from its operands so that products,
 sums and remainders are exact, and trapping ``Inexact``: the caller's precision, rounding,
@@ -96,7 +96,7 @@ def band_places(value: Decimal) -> int:
         value: A finite price.
 
     Returns:
-        4 below $1, 2 from $1 up.
+        :data:`BELOW_ONE_PLACES` below $1, :data:`FROM_ONE_PLACES` from $1 up.
     """
     return BELOW_ONE_PLACES if value < 1 else FROM_ONE_PLACES
 
@@ -183,10 +183,11 @@ def dollar_quantity(amount: Decimal, price: Decimal) -> Decimal:
         price: The quote price the quantity is measured at.
 
     Returns:
-        The smallest multiple of the 6-place quantity step whose value at ``price`` is
-        ``amount`` or more, written with exactly 6 decimal places. It is never under the
-        amount, and over it by less than one step times ``price``; both bounds are
-        checked by exact multiplication before it is returned.
+        The smallest multiple of the quantity step, one unit in the last of
+        :data:`QUANTITY_PLACES` places, whose value at ``price`` is ``amount`` or more,
+        written with exactly that many places. It is never under the amount, and over it by
+        less than one step times ``price``; both bounds are checked by exact multiplication
+        before it is returned.
 
     Raises:
         ValueError: ``price`` isn't greater than zero.
@@ -237,7 +238,7 @@ def trailing_buy_limit(stop: Decimal, *, tick: Decimal | None) -> Decimal:
         tick: The instrument's ``min_tick_size``, or ``None``.
 
     Returns:
-        ``stop`` times 1.05, shaped up.
+        ``stop`` times ``_BUY_LIMIT_FACTOR``, shaped up.
 
     Raises:
         ValueError: ``tick`` is given and isn't greater than zero.
@@ -251,8 +252,8 @@ def trailing_buy_limit(stop: Decimal, *, tick: Decimal | None) -> Decimal:
 
 
 def _check_tick(tick: Decimal) -> None:
-    # Ceiling: Robinhood has sent no zero or negative tick; one would fail every price rather
-    # than let an order through unchecked.
+    # Robinhood has sent no zero or negative tick. Refusing one fails every price on that
+    # instrument rather than letting an order through without its tick check.
     if not tick.is_finite() or not tick > 0:
         msg = f"tick must be greater than zero, not {tick}"
         raise ValueError(msg)
