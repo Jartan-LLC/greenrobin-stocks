@@ -1,13 +1,15 @@
 """Where an export's CSV goes, and the one callable that writes it.
 
-Every function here is pure except the callable ``csv_saver`` returns, which is the only
-code of the export that touches the disk. Each routine passes it to ``blocking`` once, after
-every read and every row, so a failed read writes nothing and the write runs off
-``AsyncClient``'s event loop.
+Every function here is pure except the callables ``folder_checker`` and ``csv_saver``
+return, the only code of the export that touches the disk. Each routine passes each to
+``blocking`` once: the folder's check before its first read, so a missing folder raises
+before anything is sent, and the write after every read and every row, so a failed read
+writes nothing. Both run off ``AsyncClient``'s event loop.
 """
 
 import csv
 import datetime
+import errno
 import os
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -50,6 +52,24 @@ def csv_name(kind: str, file_name: str | os.PathLike[str] | None, now: float) ->
     name = Path(file_name)
     check_inside("file_name", name)
     return name.with_suffix(".csv")
+
+
+def folder_checker(directory: str | os.PathLike[str], name: Path) -> Callable[[], None]:
+    """Return a callable that raises when the folder the CSV goes in isn't a directory.
+
+    The folder is ``directory`` joined with ``name``'s folders, the folder ``csv_saver``
+    writes in. The write still raises if the folder goes away after the check.
+
+    The callable raises:
+        FileNotFoundError: The folder doesn't exist or isn't a directory.
+    """
+
+    def check() -> None:
+        folder = (Path(directory) / name).parent
+        if not folder.is_dir():
+            raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(folder))
+
+    return check
 
 
 def csv_saver(

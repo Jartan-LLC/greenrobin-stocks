@@ -236,18 +236,33 @@ def test_an_existing_file_is_replaced(client: Client, tmp_path: Path, kind: Expo
     assert result.read_bytes() == (",".join(kind[3]) + "\r\n").encode()
 
 
-# A missing dir_path raises, and nothing is created
+# A missing folder raises before any request, and nothing is created
 
 
 @pytest.mark.parametrize("kind", EXPORTS)
+@pytest.mark.parametrize(
+    ("dir_name", "file_name"),
+    [("missing", "out"), ("target", "missing/out"), ("a-file", "out")],
+    ids=["dir_path", "folder-in-file_name", "dir_path-is-a-file"],
+)
 @pytest.mark.usefixtures("empty_history")
-def test_a_missing_dir_path_raises_and_creates_nothing(
-    client: Client, tmp_path: Path, kind: Export
+def test_a_missing_folder_raises_before_any_request(  # noqa: PLR0913, PLR0917 -- pytest fixtures
+    client: Client,
+    http: HttpMock,
+    tmp_path: Path,
+    kind: Export,
+    dir_name: str,
+    file_name: str,
 ):
-    with pytest.raises(FileNotFoundError):
-        export(client, kind, tmp_path / "missing", file_name="out")
+    (tmp_path / "target").mkdir()
+    (tmp_path / "a-file").write_text("")
 
-    assert files_under(tmp_path) == []
+    with pytest.raises(FileNotFoundError) as raised:
+        export(client, kind, tmp_path / dir_name, file_name=file_name)
+
+    assert raised.value.filename == str((tmp_path / dir_name / file_name).parent)
+    assert http.calls == []
+    assert files_under(tmp_path) == ["a-file", "target"]
 
 
 # Refused inputs raise before any request

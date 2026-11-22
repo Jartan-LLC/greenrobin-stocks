@@ -85,14 +85,14 @@ def test_the_login_is_checked_before_the_inputs(
         export(logged_out_client, 5)
 
 
-# The file is resolved and written off the event loop's thread
+# The folder is checked, and the file resolved and written, off the event loop's thread
 
 
 @pytest.fixture
 def disk_threads(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, int]]:
-    """Each ``Path.open`` and ``Path.resolve`` call's name and thread, in order."""
+    """Each ``Path.is_dir``, ``Path.open`` and ``Path.resolve`` call's name and thread, in order."""
     seen: list[tuple[str, int]] = []
-    for name in ("open", "resolve"):
+    for name in ("is_dir", "open", "resolve"):
         original = getattr(pathlib.Path, name)
 
         def recorded(
@@ -121,7 +121,7 @@ def test_the_write_runs_off_the_event_loop(  # noqa: PLR0913, PLR0917 -- pytest 
 
     assert path.exists()
     assert [name for name, _ in disk_threads].count("open") == 1
-    assert {name for name, _ in disk_threads} == {"open", "resolve"}
+    assert {name for name, _ in disk_threads} == {"is_dir", "open", "resolve"}
     here = threading.get_ident()
     if harness_run.kind == "AsyncClient":
         assert all(thread != here for _, thread in disk_threads)

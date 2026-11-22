@@ -1,7 +1,8 @@
 """The export routines: one per kind of order, each ending in the CSV's one write.
 
 Each is a routine over a client's ``ClientState``, in this order: the input checks and the
-file name, before any effect; the order history, every page, as Robinhood sent it; the
+file name, before any effect; the check that the CSV's folder exists, before any request;
+the order history, every page, as Robinhood sent it; the
 orders it writes, the only ones built; the lookups those orders need, only when one is
 written; the rows, as text in memory; then one ``blocking`` write. Every read precedes the
 write, so a failed read raises with no file created and an existing one untouched. No
@@ -18,7 +19,12 @@ from greenrobin_stocks._core import ClientState, Routine, blocking
 from greenrobin_stocks._crypto import CryptoOrder, CurrencyPair, UnknownCryptoPairError
 from greenrobin_stocks._crypto.placement import ORDERS_URL as CRYPTO_ORDERS_URL
 from greenrobin_stocks._crypto.reads import CURRENCY_PAIRS_URL
-from greenrobin_stocks._documents._export.files import check_file_name, csv_name, csv_saver
+from greenrobin_stocks._documents._export.files import (
+    check_file_name,
+    csv_name,
+    csv_saver,
+    folder_checker,
+)
 from greenrobin_stocks._documents._export.rows import (
     CRYPTO_COLUMNS,
     CRYPTO_KEYS,
@@ -62,10 +68,12 @@ def stock_export(
         ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds anything but
             ASCII letters and digits, or ``file_name`` would place the file outside it or has
             no name to put ``.csv`` on; nothing is sent.
+        FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("stock", check_file_name(file_name), state.clock.now())
     account = _check_account_number(account_number)
+    yield from blocking(folder_checker(directory, name))
     items = yield from list_order_items(state, account_number=account)
     kept: list[tuple[StockOrder, StockKind]] = [
         (build(StockOrder, item), kind)
@@ -96,10 +104,12 @@ def option_export(
         ValueError: ``dir_path`` is empty, ``account_number`` is empty or holds anything but
             ASCII letters and digits, or ``file_name`` would place the file outside it or has
             no name to put ``.csv`` on; nothing is sent.
+        FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("option", check_file_name(file_name), state.clock.now())
     account = _check_account_number(account_number)
+    yield from blocking(folder_checker(directory, name))
     items = yield from list_option_order_items(state, account_number=account)
     orders = [
         build(OptionOrder, item)
@@ -117,9 +127,11 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
         TypeError: An input of the wrong type; nothing is sent.
         ValueError: ``dir_path`` is empty, or ``file_name`` would place the file outside it or
             has no name to put ``.csv`` on; nothing is sent.
+        FileNotFoundError: The CSV's folder doesn't exist; nothing is sent.
     """
     directory = check_directory("dir_path", dir_path)
     name = csv_name("crypto", check_file_name(file_name), state.clock.now())
+    yield from blocking(folder_checker(directory, name))
     items = yield from paginate(state, CRYPTO_ORDERS_URL)
     written = [
         build(CryptoOrder, item)

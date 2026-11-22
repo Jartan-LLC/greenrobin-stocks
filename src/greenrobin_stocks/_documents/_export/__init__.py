@@ -35,10 +35,10 @@ class SyncMethods(SyncCore):
         The file is ``dir_path`` joined with the name: ``file_name`` with its last suffix
         replaced by ``.csv`` (``.csv`` added when it has none), or, when ``file_name`` is
         ``None`` or ``""``, ``stock_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
-        ``file_name`` holding folders lands in those folders under ``dir_path``; one with a
-        root, a drive or a ``..`` part is refused, so the file never lands outside
-        ``dir_path``. A file already there is replaced, and a write that fails part-way, on a
-        full disk say, leaves it partial.
+        ``file_name`` holding folders lands in those folders under ``dir_path``, and they must
+        exist; one with a root, a drive or a ``..`` part is refused, so the file never lands
+        outside ``dir_path``. A file already there is replaced, and a write that fails
+        part-way, on a full disk say, leaves it partial.
 
         The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``,
         ``quantity`` and ``average_price``. In history order, a ``filled`` order with no
@@ -67,7 +67,8 @@ class SyncMethods(SyncCore):
                 anything but ASCII letters and digits, or ``file_name`` has a root, a drive
                 or a ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is
                 sent.
-            FileNotFoundError: ``dir_path`` doesn't exist; nothing is created.
+            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
+                nothing is sent and nothing is created.
             OSError: The file couldn't be written.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
@@ -96,10 +97,10 @@ class SyncMethods(SyncCore):
         The file is ``dir_path`` joined with the name: ``file_name`` with its last suffix
         replaced by ``.csv`` (``.csv`` added when it has none), or, when ``file_name`` is
         ``None`` or ``""``, ``option_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
-        ``file_name`` holding folders lands in those folders under ``dir_path``; one with a
-        root, a drive or a ``..`` part is refused, so the file never lands outside
-        ``dir_path``. A file already there is replaced, and a write that fails part-way, on a
-        full disk say, leaves it partial.
+        ``file_name`` holding folders lands in those folders under ``dir_path``, and they must
+        exist; one with a root, a drive or a ``..`` part is refused, so the file never lands
+        outside ``dir_path``. A file already there is replaced, and a write that fails
+        part-way, on a full disk say, leaves it partial.
 
         The columns are ``chain_symbol``, ``expiration_date``, ``strike_price``,
         ``option_type``, ``side``, ``order_created_at``, ``direction``,
@@ -128,7 +129,8 @@ class SyncMethods(SyncCore):
                 anything but ASCII letters and digits, or ``file_name`` has a root, a drive
                 or a ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is
                 sent.
-            FileNotFoundError: ``dir_path`` doesn't exist; nothing is created.
+            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
+                nothing is sent and nothing is created.
             OSError: The file couldn't be written.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
@@ -153,11 +155,11 @@ class SyncMethods(SyncCore):
         The file is ``dir_path`` joined with the name: ``file_name`` with its last suffix
         replaced by ``.csv`` (``.csv`` added when it has none), or, when ``file_name`` is
         ``None`` or ``""``, ``crypto_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
-        ``file_name`` holding folders lands in those folders under ``dir_path``; one with a
-        root, a drive or a ``..`` part is refused, so the file never lands outside
-        ``dir_path``. A file already there is replaced, and a write that fails part-way, on a
-        full disk say, leaves it partial. The login's one
-        crypto account is exported.
+        ``file_name`` holding folders lands in those folders under ``dir_path``, and they must
+        exist; one with a root, a drive or a ``..`` part is refused, so the file never lands
+        outside ``dir_path``. A file already there is replaced, and a write that fails
+        part-way, on a full disk say, leaves it partial. The login's one crypto account is
+        exported.
 
         The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``,
         ``quantity`` and ``average_price``. Each ``filled`` order with no ``cancel_url``,
@@ -181,7 +183,8 @@ class SyncMethods(SyncCore):
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dir_path`` is empty, or ``file_name`` has a root, a drive or a
                 ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is sent.
-            FileNotFoundError: ``dir_path`` doesn't exist; nothing is created.
+            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
+                nothing is sent and nothing is created.
             OSError: The file couldn't be written.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
@@ -213,10 +216,10 @@ class AsyncMethods(AsyncCore):
         The file is ``dir_path`` joined with the name: ``file_name`` with its last suffix
         replaced by ``.csv`` (``.csv`` added when it has none), or, when ``file_name`` is
         ``None`` or ``""``, ``stock_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
-        ``file_name`` holding folders lands in those folders under ``dir_path``; one with a
-        root, a drive or a ``..`` part is refused, so the file never lands outside
-        ``dir_path``. A file already there is replaced, and a write that fails part-way, on a
-        full disk say, leaves it partial.
+        ``file_name`` holding folders lands in those folders under ``dir_path``, and they must
+        exist; one with a root, a drive or a ``..`` part is refused, so the file never lands
+        outside ``dir_path``. A file already there is replaced, and a write that fails
+        part-way, on a full disk say, leaves it partial.
 
         The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``,
         ``quantity`` and ``average_price``. In history order, a ``filled`` order with no
@@ -245,7 +248,8 @@ class AsyncMethods(AsyncCore):
                 anything but ASCII letters and digits, or ``file_name`` has a root, a drive
                 or a ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is
                 sent.
-            FileNotFoundError: ``dir_path`` doesn't exist; nothing is created.
+            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
+                nothing is sent and nothing is created.
             OSError: The file couldn't be written.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
@@ -274,10 +278,10 @@ class AsyncMethods(AsyncCore):
         The file is ``dir_path`` joined with the name: ``file_name`` with its last suffix
         replaced by ``.csv`` (``.csv`` added when it has none), or, when ``file_name`` is
         ``None`` or ``""``, ``option_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
-        ``file_name`` holding folders lands in those folders under ``dir_path``; one with a
-        root, a drive or a ``..`` part is refused, so the file never lands outside
-        ``dir_path``. A file already there is replaced, and a write that fails part-way, on a
-        full disk say, leaves it partial.
+        ``file_name`` holding folders lands in those folders under ``dir_path``, and they must
+        exist; one with a root, a drive or a ``..`` part is refused, so the file never lands
+        outside ``dir_path``. A file already there is replaced, and a write that fails
+        part-way, on a full disk say, leaves it partial.
 
         The columns are ``chain_symbol``, ``expiration_date``, ``strike_price``,
         ``option_type``, ``side``, ``order_created_at``, ``direction``,
@@ -306,7 +310,8 @@ class AsyncMethods(AsyncCore):
                 anything but ASCII letters and digits, or ``file_name`` has a root, a drive
                 or a ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is
                 sent.
-            FileNotFoundError: ``dir_path`` doesn't exist; nothing is created.
+            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
+                nothing is sent and nothing is created.
             OSError: The file couldn't be written.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
@@ -331,11 +336,11 @@ class AsyncMethods(AsyncCore):
         The file is ``dir_path`` joined with the name: ``file_name`` with its last suffix
         replaced by ``.csv`` (``.csv`` added when it has none), or, when ``file_name`` is
         ``None`` or ``""``, ``crypto_orders_<Mon-DD-YYYY>.csv`` from today's local date. A
-        ``file_name`` holding folders lands in those folders under ``dir_path``; one with a
-        root, a drive or a ``..`` part is refused, so the file never lands outside
-        ``dir_path``. A file already there is replaced, and a write that fails part-way, on a
-        full disk say, leaves it partial. The login's one
-        crypto account is exported.
+        ``file_name`` holding folders lands in those folders under ``dir_path``, and they must
+        exist; one with a root, a drive or a ``..`` part is refused, so the file never lands
+        outside ``dir_path``. A file already there is replaced, and a write that fails
+        part-way, on a full disk say, leaves it partial. The login's one crypto account is
+        exported.
 
         The columns are ``symbol``, ``date``, ``order_type``, ``side``, ``fees``,
         ``quantity`` and ``average_price``. Each ``filled`` order with no ``cancel_url``,
@@ -359,7 +364,8 @@ class AsyncMethods(AsyncCore):
             TypeError: An argument of the wrong type; nothing is sent.
             ValueError: ``dir_path`` is empty, or ``file_name`` has a root, a drive or a
                 ``..`` part, or no name to put ``.csv`` on, such as ``"."``; nothing is sent.
-            FileNotFoundError: ``dir_path`` doesn't exist; nothing is created.
+            FileNotFoundError: ``dir_path``, or a folder ``file_name`` holds, doesn't exist;
+                nothing is sent and nothing is created.
             OSError: The file couldn't be written.
             LoginRequiredError: The client isn't logged in; nothing is sent.
             RequestFailedError: A read failed: its kind, such as ``RequestRefusedError``
