@@ -502,8 +502,10 @@ orders. Its methods are the ones whose names hold `crypto_api`, such as
 They need no login: each request is signed with an API key and an Ed25519 private key that you
 create. The other crypto methods, such as `order_crypto`, use the login session instead.
 
-First create a key pair. Robinhood's own instructions do it with PyNaCl, which this library
-installs. The private key this prints is a secret: anyone who has it can trade crypto on your
+First create a key pair. The private key must be the base64 of a 32-byte Ed25519 seed; a
+64-byte private key, which some libraries export as the seed and the public key together, is
+refused. PyNaCl, which this library installs, makes one with the snippet below. The private
+key this prints is a secret: anyone who has it can trade crypto on your
 account, so don't paste it anywhere others can read it, such as a shared log, a chat or a
 repository.
 
