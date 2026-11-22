@@ -16,6 +16,7 @@ from greenrobin_stocks import (
     Client,
     DefaultAccountError,
     RequestRefusedError,
+    UnreadableFieldError,
 )
 from tests.accounts.selection.support import (
     ABSENT,
@@ -30,6 +31,7 @@ from tests.accounts.selection.support import (
     account_request,
     answer_listing,
     default_last,
+    edited,
     entries,
     marked,
     sent,
@@ -52,6 +54,17 @@ UNDETERMINABLE = [
     pytest.param(marked(ABSENT, ABSENT, ABSENT), 3, 0, id="none-absent"),
     pytest.param(marked(True, False, True), 3, 2, id="two"),
     pytest.param([], 0, 0, id="empty"),
+]
+
+
+UNREADABLE = [
+    pytest.param("cash", "abc", "Account.cash: expected a decimal number", id="decimal"),
+    pytest.param(
+        "created_at",
+        "yesterday",
+        "Account.created_at: expected a timestamp with a time zone",
+        id="timestamp",
+    ),
 ]
 
 
@@ -115,6 +128,61 @@ def test_no_single_marked_account_raises_with_the_counts_and_sends_nothing_more(
     assert str(raised.value) == message(count_listed, count_marked)
     assert raised.value.args == (message(count_listed, count_marked),)
     assert sent(http) == [LISTING_REQUEST]
+
+
+# One account's value its model can't read
+
+
+@pytest.mark.parametrize(("field", "value", "_"), UNREADABLE)
+def test_another_accounts_unreadable_value_doesnt_stop_the_default(
+    client: Client, http: HttpMock, field: str, value: str, _: str
+):
+    first, second, third = entries()
+    answer_listing(http, [edited(second, **{field: value}), third, first])
+
+    account = client.load_account_profile()
+
+    assert (account.account_number, account.url) == (DEFAULT, URLS[0])
+    assert sent(http) == [LISTING_REQUEST]
+
+
+@pytest.mark.parametrize(("field", "value", "expected"), UNREADABLE)
+def test_the_defaults_unreadable_value_raises_naming_the_field(
+    client: Client, http: HttpMock, field: str, value: str, expected: str
+):
+    first, second, third = entries()
+    answer_listing(http, [second, edited(first, **{field: value}), third])
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.load_account_profile()
+
+    assert str(raised.value) == expected
+
+
+@pytest.mark.parametrize("index", [0, 2], ids=["default", "other"])
+@pytest.mark.parametrize("marker", ["true", 1], ids=["string", "number"])
+def test_an_is_default_that_isnt_a_boolean_raises_on_any_account(
+    client: Client, http: HttpMock, index: int, marker: object
+):
+    listed = entries()
+    edited(listed[index], is_default=marker)
+    answer_listing(http, listed)
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.load_account_profile()
+
+    assert str(raised.value) == "Account.is_default: expected true or false"
+    assert sent(http) == [LISTING_REQUEST]
+
+
+def test_a_listing_entry_that_isnt_an_object_raises(client: Client, http: HttpMock):
+    listed: list[Any] = [*entries(), "account"]
+    answer_listing(http, listed)
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.load_account_profile()
+
+    assert str(raised.value) == "Account: expected a JSON object"
 
 
 # Neither the message nor any record carries a listed number or URL

@@ -24,7 +24,7 @@ from greenrobin_stocks._accounts._holdings.models import Holding
 from greenrobin_stocks._accounts._records import (
     Dividend,
     dividends_of_account,
-    read_dividends,
+    read_dividends_of,
     read_open_positions,
 )
 from greenrobin_stocks._accounts._selection import (
@@ -154,9 +154,9 @@ def _assembled(
         fundamentals = dict(zip(symbols, answered, strict=True))
     dividends: dict[str, list[Dividend]] | None = None
     if with_dividends:
-        every = yield from read_dividends(state)
         numbers = dict.fromkeys(one.records.number for one in placed)
-        dividends = {number: dividends_of_account(every, number) for number in numbers}
+        kept = yield from read_dividends_of(state, numbers)
+        dividends = {number: dividends_of_account(kept, number) for number in numbers}
     return [
         (held, holding(held, quotes=quotes, fundamentals=fundamentals, dividends=dividends))
         for held in helds

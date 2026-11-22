@@ -31,6 +31,9 @@ from greenrobin_stocks._accounts._selection.operations import (
     account_number_of as account_number_of,
 )
 from greenrobin_stocks._accounts._selection.operations import choose_account as choose_account
+from greenrobin_stocks._accounts._selection.operations import (
+    list_account_entries as list_account_entries,
+)
 from greenrobin_stocks._accounts._selection.operations import list_accounts as list_accounts
 from greenrobin_stocks._accounts._selection.operations import read_account as read_account
 from greenrobin_stocks._accounts._selection.operations import read_portfolio as read_portfolio

@@ -28,6 +28,7 @@ PRIVATE_NAMES = (
     "check_account_number",
     "default_account",
     "list_accounts",
+    "list_account_entries",
     "read_account",
     "choose_account",
     "resolve_account",

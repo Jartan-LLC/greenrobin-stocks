@@ -2,11 +2,7 @@
 
 from decimal import Decimal
 
-from greenrobin_stocks._accounts._records.dividends import (
-    dividends_of_account,
-    read_dividends,
-    total_dividends,
-)
+from greenrobin_stocks._accounts._records.dividends import read_dividends_of, total_dividends
 from greenrobin_stocks._accounts._records.figures import written
 from greenrobin_stocks._accounts._selection import (
     account_number_of,
@@ -61,12 +57,12 @@ def account_summary(state: ClientState, account_number: str | None) -> Routine[A
     account = yield from choose_account(state, account_number)
     number = account_number_of(account)
     portfolio = yield from read_portfolio(state, number)
-    dividends = yield from read_dividends(state)
+    dividends = yield from read_dividends_of(state, {number})
     values = {
         "equity": portfolio.equity,
         "extended_hours_equity": portfolio.extended_hours_equity,
         "cash": account.portfolio_cash,
-        "dividend_total": total_dividends(dividends_of_account(dividends, number)),
+        "dividend_total": total_dividends(dividends),
     }
     return build(
         AccountSummary,

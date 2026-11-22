@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import pytest
 
-from greenrobin_stocks import Client, Dividend, Holding
+from greenrobin_stocks import Client, Dividend, Holding, UnreadableFieldError
 from greenrobin_stocks._accounts._records import summarize_dividends
 from greenrobin_stocks._models.base import build
 from tests.accounts.holdings.support import (
@@ -105,6 +105,41 @@ def test_each_holding_carries_its_accounts_dividend_figures(client: Client, http
     )
     assert figures_of(result[second["symbol"]]) == (None, None, None)
     assert figures_of(result[third["symbol"]]) == (None, None, None)
+
+
+def test_another_accounts_unreadable_dividend_is_left_out(client: Client, http: HttpMock):
+    record = by_state("active")[0]
+    own = [dividend(record, A, amount="0.10", rate="0.05")]
+    answer_listing(http, accounts())
+    answer_account(http, A, [record])
+    answer_dividends(http, [dividend(record, B, amount="abc"), *own])
+
+    result = client.build_holdings(with_dividends=True)
+
+    assert figures_of(result[record["symbol"]]) == summary_of(record, own)
+
+
+@pytest.mark.parametrize(
+    ("owner", "fields", "expected"),
+    [
+        pytest.param(A, {"amount": "abc"}, "Dividend.amount: expected a decimal number", id="own"),
+        pytest.param(
+            B, {"account": None}, "Dividend.account: expected an account URL", id="unattributable"
+        ),
+    ],
+)
+def test_an_own_or_unattributable_unreadable_dividend_raises(
+    client: Client, http: HttpMock, owner: str, fields: dict[str, object], expected: str
+):
+    record = by_state("active")[0]
+    answer_listing(http, accounts())
+    answer_account(http, A, [record])
+    answer_dividends(http, [{**dividend(record, owner), **fields}])
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.build_holdings(with_dividends=True)
+
+    assert str(raised.value) == expected
 
 
 def test_without_with_dividends_no_holding_carries_dividend_figures(client: Client, http: HttpMock):

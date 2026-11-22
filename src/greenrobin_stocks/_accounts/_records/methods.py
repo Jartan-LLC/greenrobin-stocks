@@ -160,8 +160,9 @@ class SyncMethods(SyncCore):
 
         With no ``account_number``, it covers the dividends of every account Robinhood
         returns them for, and with one, that account only, told by each dividend's own
-        account. Every state is returned; only paid and reinvested dividends count toward a
-        total, and nothing is rounded.
+        account: another account's dividend holding a value its model can't read doesn't
+        fail the call, but one whose account can't be told does. Every state is returned;
+        only paid and reinvested dividends count toward a total, and nothing is rounded.
 
         Args:
             account_number: The account to keep, or ``None`` for every account.
@@ -173,8 +174,8 @@ class SyncMethods(SyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: A dividend holds a value its model can't read or, with
-                ``account_number``, names no account.
+            UnreadableFieldError: A dividend returned holds a value its model can't read
+                or, with ``account_number``, any dividend names no account.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A page's request failed; no partial list is returned.
@@ -189,7 +190,8 @@ class SyncMethods(SyncCore):
         With no ``account_number``, it covers the dividends of every account Robinhood
         returns them for, and with one, that account only. Only paid and reinvested
         dividends count, and nothing is rounded: the total is the exact sum of their
-        amounts.
+        amounts. With one, another account's dividend holding a value its model can't read
+        doesn't fail the call, but one whose account can't be told does.
 
         Args:
             account_number: The account to total, or ``None`` for every account.
@@ -201,9 +203,9 @@ class SyncMethods(SyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: A dividend holds a value its model can't read, a paid or
-                reinvested one has no amount or, with ``account_number``, one names no
-                account.
+            UnreadableFieldError: A dividend totalled holds a value its model can't read, a
+                paid or reinvested one has no amount or, with ``account_number``, any
+                dividend names no account.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A page's request failed; no partial list is returned.
@@ -541,8 +543,9 @@ class AsyncMethods(AsyncCore):
 
         With no ``account_number``, it covers the dividends of every account Robinhood
         returns them for, and with one, that account only, told by each dividend's own
-        account. Every state is returned; only paid and reinvested dividends count toward a
-        total, and nothing is rounded.
+        account: another account's dividend holding a value its model can't read doesn't
+        fail the call, but one whose account can't be told does. Every state is returned;
+        only paid and reinvested dividends count toward a total, and nothing is rounded.
 
         Args:
             account_number: The account to keep, or ``None`` for every account.
@@ -554,8 +557,8 @@ class AsyncMethods(AsyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: A dividend holds a value its model can't read or, with
-                ``account_number``, names no account.
+            UnreadableFieldError: A dividend returned holds a value its model can't read
+                or, with ``account_number``, any dividend names no account.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A page's request failed; no partial list is returned.
@@ -570,7 +573,8 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, it covers the dividends of every account Robinhood
         returns them for, and with one, that account only. Only paid and reinvested
         dividends count, and nothing is rounded: the total is the exact sum of their
-        amounts.
+        amounts. With one, another account's dividend holding a value its model can't read
+        doesn't fail the call, but one whose account can't be told does.
 
         Args:
             account_number: The account to total, or ``None`` for every account.
@@ -582,9 +586,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: A dividend holds a value its model can't read, a paid or
-                reinvested one has no amount or, with ``account_number``, one names no
-                account.
+            UnreadableFieldError: A dividend totalled holds a value its model can't read, a
+                paid or reinvested one has no amount or, with ``account_number``, any
+                dividend names no account.
             UnexpectedResponseError: A page isn't a page of results, or links off
                 Robinhood's hosts; no partial list is returned.
             RequestFailedError: A page's request failed; no partial list is returned.

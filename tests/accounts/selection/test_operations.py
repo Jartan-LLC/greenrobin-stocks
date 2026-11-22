@@ -17,6 +17,7 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._accounts import (
+    list_account_entries,
     list_accounts,
     read_account,
     read_portfolio,
@@ -82,6 +83,22 @@ def test_list_accounts_raises_on_a_failing_page_with_no_list(client: Client, htt
     with pytest.raises(RequestRefusedError):
         client._run(list_accounts(client._state))
 
+    assert sent(http) == [LISTING_REQUEST, PAGE_2_REQUEST]
+
+
+# list_account_entries
+
+
+def test_list_account_entries_gives_every_page_as_received_building_nothing(
+    client: Client, http: HttpMock
+):
+    first, second, third = entries()
+    unreadable = edited(second, cash="abc", is_default="yes")
+    answer_listing(http, [first, unreadable], [third])
+
+    listed = client._run(list_account_entries(client._state))
+
+    assert listed == [first, unreadable, third]
     assert sent(http) == [LISTING_REQUEST, PAGE_2_REQUEST]
 
 
@@ -213,6 +230,16 @@ def test_resolve_account_number_refuses_a_default_without_its_number(
         client._run(resolve_account_number(client._state))
 
     assert str(raised.value) == "Account.account_number: expected a string"
+
+
+def test_resolve_account_number_reads_past_another_accounts_unreadable_value(
+    client: Client, http: HttpMock
+):
+    first, second, third = entries()
+    answer_listing(http, [first, edited(second, cash="abc"), edited(third, created_at="x")])
+
+    assert client._run(resolve_account_number(client._state)) == DEFAULT
+    assert sent(http) == [LISTING_REQUEST]
 
 
 def test_resolve_account_number_needs_no_url(client: Client, http: HttpMock):

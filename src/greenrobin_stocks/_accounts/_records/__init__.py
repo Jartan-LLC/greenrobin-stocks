@@ -22,7 +22,9 @@ from greenrobin_stocks._accounts._records.dividends import DividendSummary as Di
 from greenrobin_stocks._accounts._records.dividends import (
     dividends_of_account as dividends_of_account,
 )
-from greenrobin_stocks._accounts._records.dividends import read_dividends as read_dividends
+from greenrobin_stocks._accounts._records.dividends import (
+    read_dividends_of as read_dividends_of,
+)
 from greenrobin_stocks._accounts._records.dividends import (
     summarize_dividends as summarize_dividends,
 )

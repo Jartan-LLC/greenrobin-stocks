@@ -1,11 +1,11 @@
 """Dividends as response models, and the rules that narrow, total and summarize them.
 
-The dividends are read once, every page; narrowing to one account, the total and the
+The dividends are read once, every page; narrowing to accounts, the total and the
 per-instrument summary send no request.
 """
 
 import datetime
-from collections.abc import Iterable, Sequence
+from collections.abc import Container, Iterable, Sequence
 from decimal import Decimal
 
 import httpx2
@@ -26,7 +26,7 @@ from greenrobin_stocks._models.base import (
     text_field,
     timestamp_field,
 )
-from greenrobin_stocks._request import paginate
+from greenrobin_stocks._request import JSONValue, paginate
 
 # The states whose amounts count toward a total.
 COUNTED_STATES = frozenset({"paid", "reinvested"})
@@ -124,6 +124,30 @@ def read_dividends(state: ClientState) -> Routine[list[Dividend]]:
     return [build(Dividend, entry) for entry in entries]
 
 
+def read_dividends_of(state: ClientState, numbers: Container[str]) -> Routine[list[Dividend]]:
+    """Read every page once, and build only the dividends of the accounts numbered ``numbers``.
+
+    Each dividend is told by its own ``account`` URL, read on every item before anything
+    else of it, as ``dividends_of_account`` reads it. A dividend of another account is never
+    built, so a value it holds that its model can't read doesn't fail the read.
+
+    Args:
+        state: The client's state.
+        numbers: The numbers of the accounts to keep.
+
+    Returns:
+        Those accounts' dividends, in order; no partial list on a failure.
+
+    Raises:
+        UnreadableFieldError: A dividend isn't a JSON object, or its ``account`` is absent
+            or isn't an account URL, whichever account it is; it is never dropped, which
+            would under-report a total. Or a dividend kept holds a value its model can't
+            read.
+    """
+    entries = yield from paginate(state, DIVIDENDS)
+    return [build(Dividend, entry) for entry in entries if _entry_account_number(entry) in numbers]
+
+
 def dividends_of_account(dividends: Iterable[Dividend], account_number: str) -> list[Dividend]:
     """Keep the dividends of one account, by each dividend's own ``account`` URL.
 
@@ -141,7 +165,7 @@ def dividends_of_account(dividends: Iterable[Dividend], account_number: str) -> 
         UnreadableFieldError: A dividend's ``account`` is absent or isn't an account URL;
             it is never dropped, which would under-report a total.
     """
-    return [dividend for dividend in dividends if _account_number(dividend) == account_number]
+    return [dividend for dividend in dividends if _number_in(dividend.account) == account_number]
 
 
 def total_dividends(dividends: Iterable[Dividend]) -> Decimal:
@@ -230,12 +254,13 @@ def account_dividends(state: ClientState, account_number: str | None) -> Routine
     Raises:
         TypeError: ``account_number`` isn't a ``str``; nothing is sent.
         ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
-        UnreadableFieldError: A dividend can't be read, or, when narrowing, can't be
-            attributed to an account.
+        UnreadableFieldError: A dividend returned can't be read, or, when narrowing, any
+            dividend can't be attributed to an account.
     """
-    number = None if account_number is None else check_account_number(account_number)
-    dividends = yield from read_dividends(state)
-    return dividends if number is None else dividends_of_account(dividends, number)
+    if account_number is None:
+        return (yield from read_dividends(state))
+    number = check_account_number(account_number)
+    return (yield from read_dividends_of(state, {number}))
 
 
 def account_dividend_total(state: ClientState, account_number: str | None) -> Routine[Decimal]:
@@ -281,10 +306,22 @@ def instrument_summary(instrument: str, dividend_data: object) -> Routine[Divide
     return summarize_dividends(instrument, dividends)
 
 
-def _account_number(dividend: Dividend) -> str:
+def _entry_account_number(entry: JSONValue) -> str:
+    """Read the account number of a dividend as received, raising as ``Dividend`` would."""
+    if not isinstance(entry, dict):
+        msg = "Dividend: expected a JSON object"
+        raise UnreadableFieldError(msg)
+    url = entry.get("account")
+    if url is not None and not isinstance(url, str):
+        msg = "Dividend.account: expected a string"
+        raise UnreadableFieldError(msg)
+    return _number_in(url)
+
+
+def _number_in(url: str | None) -> str:
     """The number in a dividend's ``account`` URL, whose path must be ``/accounts/<n>/``."""
     try:
-        path = "" if dividend.account is None else httpx2.URL(dividend.account).path
+        path = "" if url is None else httpx2.URL(url).path
     except httpx2.InvalidURL:
         path = ""
     segments = [segment for segment in path.split("/") if segment]

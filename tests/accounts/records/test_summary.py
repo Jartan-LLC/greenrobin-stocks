@@ -14,6 +14,7 @@ from greenrobin_stocks import (
     Client,
     DefaultAccountError,
     RequestRefusedError,
+    UnreadableFieldError,
 )
 from tests.accounts.records.support import (
     ACCOUNTS,
@@ -65,6 +66,46 @@ def test_the_default_listed_last_is_summarized_from_its_own_figures(client: Clie
     assert summary.extended_hours_equity == Decimal("121.25")
     assert summary.cash == Decimal(account(FIRST)["portfolio_cash"])
     assert summary.dividend_total == Decimal("0.11")
+
+
+def test_another_accounts_unreadable_dividend_and_account_dont_stop_the_summary(
+    client: Client, http: HttpMock
+):
+    first, second, third = two_account_dividends()
+    listed = default_last()
+    edited(listed[0], cash="abc")
+    answer_listing(http, listed)
+    answer_portfolio(http, FIRST, json=portfolio(FIRST))
+    answer_pages(http, DIVIDENDS, [first, second, edited(third, amount="abc")])
+
+    summary = client.build_user_profile()
+
+    assert summary.dividend_total == Decimal("0.11")
+    assert sent(http) == [LISTING_REQUEST, portfolio_request(FIRST), DIVIDENDS_REQUEST]
+
+
+def test_the_accounts_own_unreadable_dividend_raises(client: Client, http: HttpMock):
+    first, second, third = two_account_dividends()
+    answer_listing(http, default_last())
+    answer_portfolio(http, FIRST, json=portfolio(FIRST))
+    answer_pages(http, DIVIDENDS, [first, edited(second, paid_at="yesterday"), third])
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.build_user_profile()
+
+    assert str(raised.value) == "Dividend.paid_at: expected a timestamp with a time zone"
+
+
+def test_an_unattributable_dividend_raises_in_the_summary(client: Client, http: HttpMock):
+    first, second, third = two_account_dividends()
+    answer_listing(http, default_last())
+    answer_portfolio(http, FIRST, json=portfolio(FIRST))
+    answer_pages(http, DIVIDENDS, [first, second, edited(third, account=None)])
+
+    with pytest.raises(UnreadableFieldError) as raised:
+        client.build_user_profile()
+
+    assert str(raised.value) == "Dividend.account: expected an account URL"
 
 
 def test_the_cash_is_unrounded_and_every_figure_a_decimal(client: Client, http: HttpMock):

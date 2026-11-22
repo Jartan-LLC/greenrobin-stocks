@@ -9,7 +9,7 @@ from greenrobin_stocks._accounts._selection.models import Account, Portfolio
 from greenrobin_stocks._accounts._selection.rules import check_account_number, default_account
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._models.base import UnreadableFieldError, build
-from greenrobin_stocks._request import paginate, request
+from greenrobin_stocks._request import JSONValue, paginate, request
 
 API = "https://api.robinhood.com"
 ACCOUNTS_URL = f"{API}/accounts/"
@@ -30,8 +30,22 @@ def list_accounts(state: ClientState) -> Routine[list[Account]]:
     Raises:
         UnreadableFieldError: An entry holds a value its model can't read.
     """
-    entries = yield from paginate(state, ACCOUNTS_URL, params=LISTING_PARAMS)
+    entries = yield from list_account_entries(state)
     return [build(Account, entry) for entry in entries]
+
+
+def list_account_entries(state: ClientState) -> Routine[list[JSONValue]]:
+    """Read every page of the account listing, with ``list_accounts``' query, building nothing.
+
+    For a read that picks or checks accounts on each entry and builds only those it keeps.
+
+    Args:
+        state: The client's state.
+
+    Returns:
+        Every listed entry as received, in Robinhood's order; ``[]`` for none.
+    """
+    return (yield from paginate(state, ACCOUNTS_URL, params=LISTING_PARAMS))
 
 
 def read_account(state: ClientState, account_number: str) -> Routine[Account]:
@@ -71,7 +85,7 @@ def choose_account(state: ClientState, account_number: str | None = None) -> Rou
         UnreadableFieldError: A value can't be read.
     """
     if account_number is None:
-        return default_account((yield from list_accounts(state)))
+        return default_account((yield from list_account_entries(state)))
     return (yield from read_account(state, account_number))
 
 
@@ -112,7 +126,7 @@ def resolve_account_number(state: ClientState, account_number: str | None = None
     """
     if account_number is not None:
         return check_account_number(account_number)
-    account = default_account((yield from list_accounts(state)))
+    account = default_account((yield from list_account_entries(state)))
     return account_number_of(account)
 
 

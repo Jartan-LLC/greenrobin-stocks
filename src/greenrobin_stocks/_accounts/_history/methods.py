@@ -55,8 +55,9 @@ class SyncMethods(SyncCore):
                 ``RequestRefusedError`` for an error status (a 404 from a retired endpoint
                 included, with Robinhood's status), ``RequestTimeoutError`` or
                 ``UnexpectedResponseError`` for a body that can't be read, says how.
-            UnreadableFieldError: An account or the history holds a value its model can't
-                read.
+            UnreadableFieldError: The history or, without ``account_number``, the default
+                account holds a value its model can't read, or a listed account's
+                ``is_default`` isn't ``true`` or ``false``.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
         return self._run(
@@ -112,8 +113,9 @@ class AsyncMethods(AsyncCore):
                 ``RequestRefusedError`` for an error status (a 404 from a retired endpoint
                 included, with Robinhood's status), ``RequestTimeoutError`` or
                 ``UnexpectedResponseError`` for a body that can't be read, says how.
-            UnreadableFieldError: An account or the history holds a value its model can't
-                read.
+            UnreadableFieldError: The history or, without ``account_number``, the default
+                account holds a value its model can't read, or a listed account's
+                ``is_default`` isn't ``true`` or ``false``.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
         return await self._run(

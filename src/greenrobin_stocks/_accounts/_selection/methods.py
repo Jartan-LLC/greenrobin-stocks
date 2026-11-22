@@ -38,8 +38,10 @@ class SyncMethods(SyncCore):
 
         With no ``account_number``, the call returns the account Robinhood marks as the
         default, wherever it is listed, and raises ``DefaultAccountError`` when none or
-        several are marked. With one, it returns that account. The listing is read again on
-        every call: nothing is remembered.
+        several are marked. With one, it returns that account. Without one, only each listed
+        account's ``is_default`` and the default account are read, so another account
+        holding a value its model can't read doesn't fail the call. The listing is read
+        again on every call: nothing is remembered.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -53,7 +55,9 @@ class SyncMethods(SyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: An account holds a value its model can't read.
+            UnreadableFieldError: The account returned holds a value its model can't read
+                or, without ``account_number``, a listed account's ``is_default`` isn't
+                ``true`` or ``false``.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -80,8 +84,9 @@ class SyncMethods(SyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: An account or the portfolio holds a value its model can't
-                read.
+            UnreadableFieldError: The portfolio or, without ``account_number``, the default
+                account holds a value its model can't read, or a listed account's
+                ``is_default`` isn't ``true`` or ``false``.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -117,8 +122,10 @@ class AsyncMethods(AsyncCore):
 
         With no ``account_number``, the call returns the account Robinhood marks as the
         default, wherever it is listed, and raises ``DefaultAccountError`` when none or
-        several are marked. With one, it returns that account. The listing is read again on
-        every call: nothing is remembered.
+        several are marked. With one, it returns that account. Without one, only each listed
+        account's ``is_default`` and the default account are read, so another account
+        holding a value its model can't read doesn't fail the call. The listing is read
+        again on every call: nothing is remembered.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -132,7 +139,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: An account holds a value its model can't read.
+            UnreadableFieldError: The account returned holds a value its model can't read
+                or, without ``account_number``, a listed account's ``is_default`` isn't
+                ``true`` or ``false``.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
@@ -159,8 +168,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits only; nothing is
                 sent.
-            UnreadableFieldError: An account or the portfolio holds a value its model can't
-                read.
+            UnreadableFieldError: The portfolio or, without ``account_number``, the default
+                account holds a value its model can't read, or a listed account's
+                ``is_default`` isn't ``true`` or ``false``.
             RequestFailedError: A request failed, a 404 for an unknown number included.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
