@@ -81,19 +81,20 @@ says which requests are retried
 ### UnexpectedResponseError
 
 Derives from `RequestFailedError`. Robinhood answered with a success status and a body the call
-can't use: not JSON where JSON is expected, a page without a `results` list, a `next` link
-off Robinhood's HTTPS hosts, a `next` cursor that is empty, not a string, or asks again for a
-page already read, or entries that don't match what was asked one to one, such as a batched
-answer whose results don't match the values sent. `status` and `body` hold that answer; when the call finds the
-wrong shape after the request returned, `status` is `None` and `body` holds the answer or the
-records read from it. An answer whose content encoding can't be decoded raises it with no
-status or body. It points to a change on Robinhood's side: report it with the method and URL
-from the message. From
-[`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), an answer
+can't use: not JSON where JSON is expected, a page without a `results` list, a `next` link off
+Robinhood's HTTPS hosts or back to a page already read, a `next` cursor that is empty, not a
+string, or asks again for a page already read, or entries that don't match what was asked one to
+one, such as a batched answer whose results don't match the values sent. `status` and `body` hold
+that answer; when the call finds the wrong shape after the request returned, `status` is `None`
+and `body` holds the answer or the records read from it. An answer whose content encoding can't be
+decoded raises it with no status or body. It points to a change on Robinhood's side: report it
+with the method and URL from the message
+([`UnexpectedResponseError`](project:#greenrobin_stocks.UnexpectedResponseError)).
+
+From [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), an answer
 that isn't an order means the cancel may have been accepted: read the order back with
 [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
-cancelling again, as [Limitations](project:limitations.md#not-yet-proven-against-robinhood)
-says ([`UnexpectedResponseError`](project:#greenrobin_stocks.UnexpectedResponseError)).
+cancelling again, as [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says.
 
 ### RequestTimeoutError
 
