@@ -627,7 +627,8 @@ def test_no_key_or_signature_leaks_from_a_failure_after_the_post(
 # The mapping itself
 
 
-# EVERY_FAILURE maps each kind to its subclass through a placement.
+# The EVERY_FAILURE tests above check each kind's subclass through a placement; this
+# checks which kinds a placement catches.
 def test_a_placement_catches_every_kind_a_sent_failure_has():
     kinds = {kind.__name__ for kind in SENT_KINDS}
 
