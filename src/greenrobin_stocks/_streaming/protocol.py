@@ -182,7 +182,8 @@ def read_message(text: str) -> Mapping[str, Any] | None:
     """
     try:
         message: object = json.loads(text, parse_float=Decimal, parse_constant=str)
-    except ValueError:
+    except (ValueError, RecursionError):
+        # RecursionError: nested deeper than the decoder goes.
         return None
     if not isinstance(message, dict):
         return None
@@ -218,7 +219,7 @@ def quote_updates(message: Mapping[str, Any], symbols: frozenset[str]) -> list[S
         The updates; every other event is dropped and logged at DEBUG.
 
     Raises:
-        UnreadableFieldError: An update's field can't be read.
+        UnreadableFieldError: An update's field can't be read, its symbol included.
     """
     updates: list[StockQuoteUpdate] = []
     for item in cast("list[object]", message["data"]):
@@ -226,11 +227,13 @@ def quote_updates(message: Mapping[str, Any], symbols: frozenset[str]) -> list[S
             logger.debug(DROPPED_ITEM)
             continue
         event = cast("dict[str, Any]", item)
+        symbol = event.get("eventSymbol")
         if event.get("eventType") != "Quote":
             logger.debug(DROPPED_EVENT, event.get("eventType"))
-        elif event.get("eventSymbol") not in symbols:
-            logger.debug(DROPPED_SYMBOL, event.get("eventSymbol"))
+        elif isinstance(symbol, str | None) and symbol not in symbols:
+            logger.debug(DROPPED_SYMBOL, symbol)
         else:
+            # A symbol that isn't text reaches the model, which raises for it.
             updates.append(update_from_event(event))
     return updates
 

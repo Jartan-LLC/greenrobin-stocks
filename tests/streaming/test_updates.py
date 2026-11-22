@@ -264,6 +264,16 @@ def test_the_fields_shared_with_stock_quote_have_its_names_and_number_types():
             id="time-text",
         ),
         pytest.param({"bidTime": True}, "StockQuoteUpdate.bid_time", id="time-bool"),
+        pytest.param(
+            {"eventSymbol": {"s": "AAPL"}},
+            "StockQuoteUpdate.symbol: expected a string",
+            id="symbol-object",
+        ),
+        pytest.param(
+            {"eventSymbol": ["AAPL"]},
+            "StockQuoteUpdate.symbol: expected a string",
+            id="symbol-list",
+        ),
     ],
 )
 def test_a_field_that_cannot_convert_raises_naming_it_and_closes_the_connection(

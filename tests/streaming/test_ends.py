@@ -21,6 +21,16 @@ pytestmark = pytest.mark.unit
 ACCESS_TOKEN = SYNTHETIC_AUTHORIZATION.removeprefix("Bearer ")
 H = 60
 SILENT = 150
+# Nested past the decoder's depth on Python 3.11 to 3.13, under httpx2's 64 KiB message bound.
+DEEP = '{"type": "FEED_DATA", "channel": 1, "data": ' + "[" * 20_000 + "]" * 20_000 + "}"
+
+
+def decodes(text: str) -> bool:
+    try:
+        json.loads(text)
+    except RecursionError:
+        return False
+    return True
 
 
 def opened(subscriber: Subscriber, *after: str) -> float:
@@ -137,6 +147,11 @@ def test_a_refused_message_raises_ended_refused_with_its_error_type(
         pytest.param("[1, 2]", id="not-an-object"),
         pytest.param('{"channel": 1}', id="no-type"),
         pytest.param('{"type": "FEED_DATA", "channel": 1, "data": {}}', id="data-not-a-list"),
+        pytest.param(
+            DEEP,
+            id="nested-too-deep",
+            marks=pytest.mark.skipif(decodes(DEEP), reason="this Python's decoder goes this deep"),
+        ),
     ],
 )
 def test_text_the_library_cant_read_raises_ended_unreadable(subscriber: Subscriber, message: str):
