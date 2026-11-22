@@ -307,8 +307,8 @@ def open_subscription(
         ValueError: A symbol is empty after trimming, or the set is empty; nothing is sent.
         UnknownQuoteSymbolsError: Robinhood doesn't know a symbol; nothing is opened.
         IncompleteResponseError: An answer lacks what the opening needs.
-        UnreadableFieldError: The token read's answer, or its token, isn't of the kind
-            expected.
+        UnreadableFieldError: The token read's answer, its ``data`` or its ``data.data``
+            isn't a JSON object, or its token isn't a string.
         UnexpectedResponseError: The lookup's answer has no ``results`` list, or doesn't
             match the symbols one to one.
         RequestFailedError: A request, the upgrade or the handshake failed.

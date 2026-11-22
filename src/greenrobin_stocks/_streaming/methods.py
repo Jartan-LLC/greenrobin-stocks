@@ -45,8 +45,9 @@ class SyncMethods(SyncCore):
         Stop the stream with ``close()``, from any thread, or by leaving the ``with`` block
         that holds it, also when the block raises: the loop then ends with no exception and
         no further update. A bare ``for`` loop left early, with ``break`` or an exception,
-        doesn't close the stream: call ``close()``, or use ``with``. The library never
-        reconnects or resubscribes: after a stream ends, subscribe again.
+        doesn't close the stream: call ``close()``, or use ``with``. An open stream keeps
+        the process from exiting. The library never reconnects or resubscribes: after a
+        stream ends, subscribe again.
 
         Example:
             Subscribe, act on each update, and close the stream when the block ends::
@@ -69,8 +70,8 @@ class SyncMethods(SyncCore):
             UnknownQuoteSymbolsError: Robinhood doesn't know one or more of the symbols;
                 nothing is subscribed, not even the known ones.
             IncompleteResponseError: The lookup or the stream token read lacks a field.
-            UnreadableFieldError: The stream token read's answer isn't a JSON object, or its
-                token isn't a string.
+            UnreadableFieldError: The stream token read's answer, its ``data`` or its
+                ``data.data`` isn't a JSON object, or its token isn't a string.
             UnexpectedResponseError: The lookup's answer has no ``results`` list, or doesn't
                 match the symbols one to one.
             RequestFailedError: A request or the stream's opening failed, timed out or was
@@ -129,8 +130,8 @@ class AsyncMethods(AsyncCore):
             UnknownQuoteSymbolsError: Robinhood doesn't know one or more of the symbols;
                 nothing is subscribed, not even the known ones.
             IncompleteResponseError: The lookup or the stream token read lacks a field.
-            UnreadableFieldError: The stream token read's answer isn't a JSON object, or its
-                token isn't a string.
+            UnreadableFieldError: The stream token read's answer, its ``data`` or its
+                ``data.data`` isn't a JSON object, or its token isn't a string.
             UnexpectedResponseError: The lookup's answer has no ``results`` list, or doesn't
                 match the symbols one to one.
             RequestFailedError: A request or the stream's opening failed, timed out or was
