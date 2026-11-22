@@ -183,8 +183,9 @@ def signed_pages(
     """Read every page from ``OFFICIAL_HOST + path`` on, signed, following ``next`` links.
 
     Each page's request is signed over its own path and query; a ``next`` link is followed
-    only to the official host on its default port, and any other is refused before another
-    request is sent. The keys are read once, before anything is sent.
+    only to the official host on its default port, with no userinfo, and any other is
+    refused before another request is sent. The keys are read once, before anything is
+    sent.
 
     Args:
         state: The client's state.

@@ -35,8 +35,8 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
 
     A signed read (``signer`` given) sends each page as ``request`` sends a signed request,
     each signed over its own path and query; its ``next`` link is followed only to
-    ``SIGNED_PAGE_HOST`` over https on the default port, and any other is refused before
-    another request is sent.
+    ``SIGNED_PAGE_HOST`` over https on the default port, with no userinfo, and any other is
+    refused before another request is sent.
 
     Args:
         state: The client's state.
@@ -208,6 +208,8 @@ def _is_signed_page_host(link: str) -> bool:
         and parsed.scheme == "https"
         and parsed.host == SIGNED_PAGE_HOST
         and parsed.port is None
+        # httpx2 turns a URL's userinfo into an Authorization header when auth is off.
+        and not parsed.userinfo
     )
 
 

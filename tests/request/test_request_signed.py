@@ -305,6 +305,8 @@ REFUSED_LINKS = [
     "https://trading.robinhood.com:8443/api/v2/crypto/trading/holdings/?cursor=c2",
     "https://trading.robinhood.com.example.com/api/v2/crypto/trading/holdings/?cursor=c2",
     "/api/v2/crypto/trading/holdings/?cursor=c2",
+    "https://synthetic-user:synthetic-pass@trading.robinhood.com/api/v2/crypto/trading/holdings/",
+    "https://synthetic-user@trading.robinhood.com/api/v2/crypto/trading/holdings/",
 ]
 
 
@@ -319,6 +321,7 @@ def test_a_signed_reads_next_off_the_official_host_is_refused_before_another_req
         client._run(paginate(client._state, HOLDINGS, signer=signer))
 
     assert "next link" in str(raised.value)
+    assert "synthetic-" not in str(raised.value)
     assert (len(http.calls), len(signer.calls)) == (1, 1)
 
 

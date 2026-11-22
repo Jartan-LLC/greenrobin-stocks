@@ -9,7 +9,7 @@ A routine of the official Crypto Trading API passes ``signer=`` to ``request`` o
 - sends with redirects off, so a redirect is refused with its 3XX status and no hop is sent;
 - calls the signer once per send, retries and pages included, adding the headers it
   returns to that send only;
-- follows a paged read's ``next`` link only to ``SIGNED_PAGE_HOST``.
+- follows a paged read's ``next`` link only to ``SIGNED_PAGE_HOST``, with no userinfo.
 
 Everything else is as for any request: the bound, the GET retry on 429 and 503, no POST
 resend, the ``User-Agent``.
@@ -19,7 +19,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TypeAlias
 
-# The only host a signed read's ``next`` link is followed to, over https on its default port.
+# The only host a signed read's ``next`` link is followed to, over https on its default port
+# and with no userinfo.
 SIGNED_PAGE_HOST = "trading.robinhood.com"
 
 
