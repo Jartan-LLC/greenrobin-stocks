@@ -32,6 +32,14 @@ class DateTimeSub(datetime.datetime):
     pass
 
 
+class OwnReplace(datetime.datetime):
+    """A datetime subclass whose own ``replace`` the checks must not call."""
+
+    def replace(self, *args: typing.Any, **kwargs: typing.Any) -> typing.Self:
+        msg = "the subclass's replace was called"
+        raise AssertionError(msg)
+
+
 class StrSub(str):
     __slots__ = ()
 
@@ -246,6 +254,11 @@ def test_day_round_trip(text: str) -> None:
             DateTimeSub(2026, 11, 20, 9, 30, tzinfo=EASTERN),
             "2026-11-20T14:30:00Z",
             id="datetime-subclass",
+        ),
+        pytest.param(
+            OwnReplace(2026, 11, 20, 9, 30, tzinfo=EASTERN),
+            "2026-11-20T14:30:00Z",
+            id="datetime-subclass-own-replace",
         ),
         pytest.param(
             datetime.datetime(5, 1, 2, 3, 4, 5, tzinfo=UTC),
