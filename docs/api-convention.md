@@ -362,7 +362,8 @@ returns, and `Any` would hide it.
 A method with a parameter named `input_symbols` returns a `list`: its return annotation is
 `list[...]`. Where the list holds one entry per symbol (R-6), the entry type includes
 `UnknownSymbol`, as in `get_quotes`'s `list[StockQuote | UnknownSymbol]`, and for
-`get_latest_price` also `NoPrice`: `list[Decimal | UnknownSymbol | NoPrice]`.
+`get_latest_price` also `NoPrice`: `list[Decimal | UnknownSymbol | NoPrice]`. The checker confirms
+only that the return annotation is a `list[...]`; a reviewer checks the entry type.
 
 **Applies to:** every public method with a parameter named `input_symbols`.
 
@@ -462,7 +463,7 @@ the caller would lose tokens Robinhood issued or retry an order it already place
 | `order_trailing_stop` | Public method | N-7, A-4 | The trailing-stop order that takes `side`, as `order` does for the other stock orders |
 | `get_crypto_id` | Public method | N-7 | Returns the ID that `get_crypto_quote_from_id` takes |
 | `get_unified_transfers` | Public method | N-7 | A transfer read like `get_bank_transfers`, which 3.4.16 exports |
-| `request_get` | Private | N-7 | It takes a raw URL and returns raw payloads, so publishing it would freeze the request path under semantic versioning. Callers use it in 3.4.16 to see failed requests; in 4.0.0 every failed request raises an exception with Robinhood's status and body (R-6), so the method a caller already calls shows the failure |
+| `request_get` | Private | N-7 | It takes a raw URL and returns raw payloads, so publishing it would freeze the request path under semantic versioning. Callers use it in 3.4.16 to see failed requests; in 4.0.0 every failed request raises an exception with Robinhood's status and body (R-6), so a caller no longer needs the helper to see a failure |
 | `request_post` | Private | N-7 | As `request_get`. A rejected order or transfer raises with the status and body (R-6) instead of needing the raw response |
 | `request_delete` | Private | N-7 | As `request_get` |
 | `request_document` | Private | N-7 | As `request_get`; it also returns an HTTP library's response type, which the public API never exposes. Downloading a document is the document methods' job |
@@ -470,7 +471,7 @@ the caller would lose tokens Robinhood issued or retry an order it already place
 | `filter_data` | Private | N-7, R-4 | It implements `info=`, which 4.0.0 drops (#27 below) |
 | the `jsonify_data` parameter | Private, with the request helpers | N-7, R-5 | It switches a request helper's result to the raw response; failures raise instead (R-6) |
 | `login_required` | Private | N-7 | A decorator for module-level functions, which 4.0.0 doesn't have; client methods check their own login state |
-| `round_price` | Private | N-7 | The library never rounds a caller's price: a price off the increment Robinhood accepts is rejected (R-6). A public rounding helper would publish a rule the library doesn't apply |
+| `round_price` | Private | N-7 | 3.4.16's `order` rounded a caller's limit and stop prices; 4.0.0 refuses a caller's price off the increment Robinhood accepts (R-6) and rounds only the prices it computes. A public rounding helper would publish a rule the library doesn't apply |
 | `generate_device_token` | Private | N-7 | A step of the login flow. The device token is a credential, which callers don't handle |
 
 Every other function the 3.4.16 reference documents outside the exports is private (N-7).
