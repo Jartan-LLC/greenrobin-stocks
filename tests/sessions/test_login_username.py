@@ -1,7 +1,8 @@
 """The username a session file records, and the login that refuses a file not its username's.
 
 A login given a username refuses a file that records another username or none; a login given
-no username uses any file.
+no username uses any file. A full login's save leaves a file another username's session was
+saved to since the login read it.
 
 Each case runs on both clients through the harness, logged out, on the suite mock, with the
 session file in a temporary directory. Every token and username is synthetic (``support``).
@@ -310,3 +311,63 @@ def test_a_prompted_username_the_file_allows_goes_on_to_the_full_login(  # noqa:
 
     assert logged_out_client.get_login_state().kind is LoginKind.FULL
     assert stored(session_file)["username"] == typed
+
+
+# A full login's save reads the file again: another username's session written since stays
+
+
+def plant_during_the_password_prompt(
+    monkeypatch: pytest.MonkeyPatch, session_file: Path, recorded: str | None
+) -> None:
+    """Write a session recording ``recorded`` while the full login asks for the password.
+
+    The prompt comes after the login read the file and before it saves, as another login's
+    save would while this one waits for its verification.
+    """
+
+    def fake_getpass(prompt: str = "Password: ") -> str:
+        support.write_session_file(session_file, support.saved_record(username=recorded))
+        return PLANTED_PASSWORD
+
+    monkeypatch.setattr("getpass.getpass", fake_getpass)
+
+
+def test_a_full_login_leaves_another_username_s_session_saved_meanwhile(
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # GIVEN no session file, and another account's login saving one during this full login
+    plant_during_the_password_prompt(monkeypatch, session_file, OTHER_USERNAME)
+    http.post(TOKEN_URL, json=token_answer(access_token=NEW_ACCESS_TOKEN))
+
+    # WHEN the full login of USERNAME comes to save its session
+    with pytest.raises(SessionUsernameMismatchError) as raised:
+        logged_out_client.login(USERNAME)
+
+    # THEN the other account's file is as it was written, and the client is logged out
+    assert stored(session_file)["username"] == OTHER_USERNAME
+    assert stored(session_file)["access_token"] == PLANTED_ACCESS_TOKEN
+    assert logged_out_client.get_login_state() == LOGGED_OUT
+    assert raised.value.session_file == session_file
+
+
+@pytest.mark.parametrize(
+    "recorded", [f" {USERNAME.upper()}", None], ids=["same-username", "file-without-one"]
+)
+def test_a_full_login_replaces_a_session_saved_meanwhile_that_isn_t_another_username_s(
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    recorded: str | None,
+) -> None:
+    plant_during_the_password_prompt(monkeypatch, session_file, recorded)
+    http.post(TOKEN_URL, json=token_answer(access_token=NEW_ACCESS_TOKEN))
+
+    logged_out_client.login(USERNAME)
+
+    assert logged_out_client.get_login_state().kind is LoginKind.FULL
+    assert stored(session_file)["username"] == USERNAME
+    assert stored(session_file)["access_token"] == NEW_ACCESS_TOKEN

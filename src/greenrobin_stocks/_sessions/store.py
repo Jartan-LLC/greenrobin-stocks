@@ -355,21 +355,23 @@ def _read(path: Path) -> bytes | None:
         return None
 
 
-def load(path: Path) -> Routine[SessionRecord | None]:
+def load(path: Path, *, quiet: bool = False) -> Routine[SessionRecord | None]:
     """Read the session file, under ``locked``.
 
     Args:
         path: The session file.
+        quiet: Whether to leave an unusable file unlogged, for a read before a save that
+            replaces it.
 
     Returns:
         Its record; ``None`` when it is absent, or unusable, which one INFO record says,
-        naming the file and none of its content.
+        naming the file and none of its content, unless ``quiet``.
     """
     data = yield from blocking(functools.partial(_read, path))
     if data is None:
         return None
     record = decode(data)
-    if record is None:
+    if record is None and not quiet:
         _logger.info("The stored session in %s can't be used", path)
     return record
 

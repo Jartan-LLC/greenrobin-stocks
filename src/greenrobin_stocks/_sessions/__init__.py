@@ -142,8 +142,10 @@ class SyncMethods(SyncCore):
             SessionUsernameMismatchError: With ``store_session`` on, ``username`` is given
                 and the session file records another username, compared ignoring case and
                 leading or trailing spaces, or none, and nothing is sent; or a username typed
-                at the prompt differs from the one the file records, and no login is posted.
-                The file is left as it is; use a different ``session_name`` or
+                at the prompt differs from the one the file records, and no login is posted;
+                or the file records another username when the full login comes to save, saved
+                by another account's login since this one read it, and the new session is
+                dropped. The file is left as it is; use a different ``session_name`` or
                 ``session_path`` for this account.
             RequestRefusedError: Robinhood refused the login, such as for wrong
                 credentials; ``status`` and ``body`` hold its answer.
@@ -317,8 +319,10 @@ class AsyncMethods(AsyncCore):
             SessionUsernameMismatchError: With ``store_session`` on, ``username`` is given
                 and the session file records another username, compared ignoring case and
                 leading or trailing spaces, or none, and nothing is sent; or a username typed
-                at the prompt differs from the one the file records, and no login is posted.
-                The file is left as it is; use a different ``session_name`` or
+                at the prompt differs from the one the file records, and no login is posted;
+                or the file records another username when the full login comes to save, saved
+                by another account's login since this one read it, and the new session is
+                dropped. The file is left as it is; use a different ``session_name`` or
                 ``session_path`` for this account.
             RequestRefusedError: Robinhood refused the login, such as for wrong
                 credentials; ``status`` and ``body`` hold its answer.

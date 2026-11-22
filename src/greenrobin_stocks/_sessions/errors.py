@@ -67,6 +67,9 @@ class SessionUsernameMismatchError(GreenrobinStocksError):
     wrote: the client stays logged out and the file is left as it is. ``login()`` given no
     username uses any session file, but raises this when the username typed at its prompt, on
     the way to a full login, differs from one the file records, before that login is posted.
+    A full login whose file, by the time it saves, records another username, saved by another
+    account's login meanwhile, raises it too: the file is left as it is, and the client stays
+    logged out.
 
     A client whose session records a username raises it too when, renewing its session, it
     finds in the file a pair another sharer saved for another username or for none, such as

@@ -136,7 +136,10 @@ records none, such as a file `login_with_tokens` wrote: nothing says whose sessi
 client stays logged out and the file is left as it is. Give that account's client, or the
 client that calls `login_with_tokens`, a different `session_name` or `session_path`. A `login`
 given no username uses any file. When it goes on to a full login, the username you type at the
-prompt is checked the same way against a file that records one, before the login is sent.
+prompt is checked the same way against a file that records one, before the login is sent. A
+full login reads the file again before it saves: when another account's login has saved its
+session there in the meantime, the login raises `SessionUsernameMismatchError`, leaves that
+file as it is, and the client stays logged out.
 
 A client logged in with a username also checks the file when it renews its session. When
 another client sharing the file has saved there a pair for another username, or one that
