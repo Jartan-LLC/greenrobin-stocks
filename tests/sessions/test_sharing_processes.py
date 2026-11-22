@@ -11,7 +11,7 @@ joins and the endpoint's hold are bounded, so a deadlock fails the case instead 
 One more case kills a process while it holds the session file's lock, and the parent then
 takes the lock within a bound.
 
-``make test`` runs these cases; CI's macOS and Windows legs run them too.
+``make test`` runs these cases.
 """
 
 import multiprocessing

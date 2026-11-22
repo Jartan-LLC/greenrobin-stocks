@@ -143,8 +143,9 @@ rh.login_with_tokens(
 Given only a refresh token, the client is logged in with no access token yet. `token_type`,
 `"Bearer"` by default, is sent before the access token in the `Authorization` header. Given
 neither token, `login_with_tokens` raises `ValueError` naming both; a token that isn't a
-`str` raises `TypeError`. The client's `kind` is then `LoginKind.TOKEN`, and with storing on
-the tokens are written to the session file, so a later `login` can reuse them.
+`str` raises `TypeError`. After a successful call, the client's `kind` is `LoginKind.TOKEN`,
+and with storing on the tokens are written to the session file, so a later `login` can reuse
+them.
 
 ## The session file
 
