@@ -44,6 +44,8 @@ PHRASES = [
     "the numeric-input rule refuses (``None``, ``bool``,",
     "``OptionOrder``",
     '``"gfd"`` by default',
+    'With the default ``"gfd"`` (good for the day), an order that hasn\'t filled expires at the '
+    'close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).',
 ]
 
 
@@ -55,7 +57,7 @@ def test_each_docstring_is_the_same_on_both_clients(name: str):
 @pytest.mark.parametrize("phrase", PHRASES)
 @pytest.mark.parametrize("name", METHOD_NAMES)
 def test_each_docstring_states_its_required_phrases(name: str, phrase: str):
-    assert phrase in (inspect.getdoc(getattr(Client, name)) or "")
+    assert phrase in " ".join((inspect.getdoc(getattr(Client, name)) or "").split())
 
 
 @pytest.mark.parametrize("name", ["order_option_credit_spread", "order_option_debit_spread"])

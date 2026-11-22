@@ -61,8 +61,15 @@ PRICE_RULES = [
     '``time_in_force`` must be ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``',
     *PRICE_ARGS,
 ]
+LIMIT_RULES = [
+    'With the default ``"gfd"`` (good for the day), an order that hasn\'t filled expires at the '
+    'close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).',
+]
 STOP_LIMIT_RULES = [
     "The limit price and the stop price are each checked against the tick of their own band.",
+    'With the default ``"gfd"`` (good for the day), an order that hasn\'t filled expires at the '
+    "close, so an order meant to rest, a protective stop-limit included, must pass "
+    '``time_in_force="gtc"`` (good till cancelled).',
 ]
 MARKET_RULES = [
     "The order is sent as a market order with no price of the library's own",
@@ -86,7 +93,10 @@ ID_RULES = [
 def rules(name: str) -> list[str]:
     found = list(EVERY_METHOD)
     found += PRICE_RULES if name in PRICE_METHODS else MARKET_RULES
-    found += STOP_LIMIT_RULES if name in STOP_LIMIT_METHODS else []
+    if name in STOP_LIMIT_METHODS:
+        found += STOP_LIMIT_RULES
+    elif name in PRICE_METHODS:
+        found += LIMIT_RULES
     found += CONTRACT_RULES if name in CONTRACT_METHODS else ID_RULES
     return found
 

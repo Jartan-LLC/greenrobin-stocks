@@ -50,6 +50,9 @@ class SyncMethods(SyncCore):
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
 
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
+
         Every refusal below comes before any request, the legs' lookups and the account read
         included, except the two that need the legs' options, which come after the lookups and
         before the account read.
@@ -153,6 +156,9 @@ class SyncMethods(SyncCore):
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
 
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
+
         Every refusal below comes before any request, the legs' lookups and the account read
         included, except the two that need the legs' options, which come after the lookups and
         before the account read.
@@ -254,6 +260,9 @@ class SyncMethods(SyncCore):
 
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
+
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
 
         Every refusal below comes before any request, the legs' lookups and the account read
         included, except the two that need the legs' options, which come after the lookups and
@@ -360,6 +369,9 @@ class AsyncMethods(AsyncCore):
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
 
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
+
         Every refusal below comes before any request, the legs' lookups and the account read
         included, except the two that need the legs' options, which come after the lookups and
         before the account read.
@@ -463,6 +475,9 @@ class AsyncMethods(AsyncCore):
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
 
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
+
         Every refusal below comes before any request, the legs' lookups and the account read
         included, except the two that need the legs' options, which come after the lookups and
         before the account read.
@@ -564,6 +579,9 @@ class AsyncMethods(AsyncCore):
 
         The price is the spread's net price: a positive whole number of cents, with no leg tick
         applied. The library never rounds a price; it sends the one given.
+
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
 
         Every refusal below comes before any request, the legs' lookups and the account read
         included, except the two that need the legs' options, which come after the lookups and

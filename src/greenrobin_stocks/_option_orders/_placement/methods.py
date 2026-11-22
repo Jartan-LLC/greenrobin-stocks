@@ -58,6 +58,9 @@ class SyncMethods(SyncCore):
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given.
 
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
+
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
@@ -169,6 +172,9 @@ class SyncMethods(SyncCore):
         above it. Where the option gives no tick for the price, a whole number of cents is the whole
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given.
+
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -283,6 +289,10 @@ class SyncMethods(SyncCore):
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given. The limit price and the stop price are each checked against the tick of
         their own band.
+
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest, a protective stop-limit included, must pass
+        ``time_in_force="gtc"`` (good till cancelled).
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -399,6 +409,10 @@ class SyncMethods(SyncCore):
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given. The limit price and the stop price are each checked against the tick of
         their own band.
+
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest, a protective stop-limit included, must pass
+        ``time_in_force="gtc"`` (good till cancelled).
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -717,6 +731,9 @@ class SyncMethods(SyncCore):
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given.
 
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
+
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
@@ -815,6 +832,9 @@ class SyncMethods(SyncCore):
         above it. Where the option gives no tick for the price, a whole number of cents is the whole
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given.
+
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -916,6 +936,10 @@ class SyncMethods(SyncCore):
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given. The limit price and the stop price are each checked against the tick of
         their own band.
+
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest, a protective stop-limit included, must pass
+        ``time_in_force="gtc"`` (good till cancelled).
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1019,6 +1043,10 @@ class SyncMethods(SyncCore):
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given. The limit price and the stop price are each checked against the tick of
         their own band.
+
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest, a protective stop-limit included, must pass
+        ``time_in_force="gtc"`` (good till cancelled).
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1314,6 +1342,9 @@ class AsyncMethods(AsyncCore):
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given.
 
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
+
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
@@ -1425,6 +1456,9 @@ class AsyncMethods(AsyncCore):
         above it. Where the option gives no tick for the price, a whole number of cents is the whole
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given.
+
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1539,6 +1573,10 @@ class AsyncMethods(AsyncCore):
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given. The limit price and the stop price are each checked against the tick of
         their own band.
+
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest, a protective stop-limit included, must pass
+        ``time_in_force="gtc"`` (good till cancelled).
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1655,6 +1693,10 @@ class AsyncMethods(AsyncCore):
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given. The limit price and the stop price are each checked against the tick of
         their own band.
+
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest, a protective stop-limit included, must pass
+        ``time_in_force="gtc"`` (good till cancelled).
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -1973,6 +2015,9 @@ class AsyncMethods(AsyncCore):
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given.
 
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
+
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
@@ -2071,6 +2116,9 @@ class AsyncMethods(AsyncCore):
         above it. Where the option gives no tick for the price, a whole number of cents is the whole
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given.
+
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -2172,6 +2220,10 @@ class AsyncMethods(AsyncCore):
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given. The limit price and the stop price are each checked against the tick of
         their own band.
+
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest, a protective stop-limit included, must pass
+        ``time_in_force="gtc"`` (good till cancelled).
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
@@ -2275,6 +2327,10 @@ class AsyncMethods(AsyncCore):
         rule. The library never rounds a price: one off its tick is refused, and each price is sent
         exactly as given. The limit price and the stop price are each checked against the tick of
         their own band.
+
+        With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
+        close, so an order meant to rest, a protective stop-limit included, must pass
+        ``time_in_force="gtc"`` (good till cancelled).
 
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
