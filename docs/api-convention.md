@@ -566,8 +566,7 @@ def order_buy_option_limit(
 `order` keeps its 3.4.16 signature without `jsonify` and `extended_hours`, with `"gfd"` in place of
 3.4.16's `"gtc"` default; `market_hours` picks the session. `order_option_spread` moves `symbol`
 first, `direction` after `quantity`, and `spread` to keyword-only. `order_buy_option_limit` moves
-`symbol` first and `quantity` into the leading arguments, and keeps the contract keyword-only. Its
-`option_type` is required and takes `"call"` or `"put"`, since one order buys one option.
+`symbol` first and `quantity` into the leading arguments, and keeps the contract keyword-only.
 
 ### Single-field returns (#27)
 
