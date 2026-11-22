@@ -6,9 +6,11 @@ out in the order of its ``yield from`` lines, on either driver. The checks are p
 functions. ``checked_crypto_id`` runs in ``get_crypto_quote_from_id``, before
 ``read_quote_by_id``, because order placement passes that routine the id Robinhood sent;
 the other checks run at the top of their routines, before the first request. A pair id
-Robinhood sent goes unchecked: it reaches only the path of a GET to Robinhood's host and an
-order's JSON body, while the order id cancel-all checks names the URL its cancel POSTs to.
-No routine catches a request's exception, logs, retries or remembers an answer.
+Robinhood sent is checked when the pair is built: ``CurrencyPair.id`` is an ``id_field``, so
+the pairs read raises ``UnreadableFieldError`` for a pair whose id isn't a hyphenated UUID,
+before that id can reach a URL. ``checked_crypto_id`` guards only the id a caller passes, and
+reading ``CurrencyPair.id`` as plain text would leave the quote and historicals URLs open to
+whatever id Robinhood sent. No routine catches a request's exception, logs, retries or remembers an answer.
 """
 
 import re
