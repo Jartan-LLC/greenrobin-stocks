@@ -8,7 +8,6 @@ attributes kept and the id added.
 """
 
 from collections.abc import Callable
-from typing import TypeAlias, overload
 
 from greenrobin_stocks._core import GreenrobinStocksError
 from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysRefusedError
@@ -221,13 +220,6 @@ def _rebuilt(
 
 
 # The kinds a POST or reading its answer raises, each with its subclass above.
-SentKind: TypeAlias = (
-    RequestRefusedError
-    | RequestTimeoutError
-    | ConnectionFailedError
-    | UnexpectedResponseError
-    | UnreadableFieldError
-)
 SENT_KINDS = (
     RequestRefusedError,
     RequestTimeoutError,
@@ -248,26 +240,22 @@ _SUBCLASSES: tuple[tuple[type[Exception], Callable[..., CryptoApiOrderSentError]
 )
 
 
-@overload
-def sent_error(error: SentKind, client_order_id: str) -> CryptoApiOrderSentError: ...
-
-
-@overload
-def sent_error(error: Exception, client_order_id: str) -> CryptoApiOrderSentError | None: ...
-
-
-def sent_error(error: Exception, client_order_id: str) -> CryptoApiOrderSentError | None:
-    """Return the subclass of ``error``'s kind carrying ``client_order_id``, or ``None``.
+def sent_error(error: Exception, client_order_id: str) -> CryptoApiOrderSentError:
+    """Return the subclass of ``error``'s kind carrying ``client_order_id``.
 
     Args:
-        error: An exception the order's POST, or reading its answer, raised.
+        error: An exception the order's POST, or reading its answer, raised: one of
+            ``SENT_KINDS``.
         client_order_id: The client order id the POST carried.
 
     Returns:
-        The matching exported subclass, the most specific kind first; ``None`` for any
-        exception outside ``SENT_KINDS``.
+        The matching exported subclass, the most specific kind first.
+
+    Raises:
+        AssertionError: ``error`` is of no kind in the mapping, a bug in this module: the
+            placement would otherwise lose the real error and its id after the POST.
     """
     for kind, subclass in _SUBCLASSES:
         if isinstance(error, kind):
             return subclass(error, client_order_id=client_order_id)
-    return None
+    raise AssertionError(f"no sent-error subclass for {type(error).__name__}")

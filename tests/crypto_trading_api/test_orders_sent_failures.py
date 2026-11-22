@@ -9,7 +9,7 @@ import base64
 import copy
 import pickle
 from collections.abc import Callable
-from typing import Any, get_args
+from typing import Any
 
 import httpx2
 import pytest
@@ -35,12 +35,11 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._crypto_trading_api import order_calls
+from greenrobin_stocks._crypto_trading_api import order_calls, order_errors
 from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
 from greenrobin_stocks._crypto_trading_api.order_errors import (
     _SUBCLASSES,
     SENT_KINDS,
-    SentKind,
     sent_error,
 )
 from greenrobin_stocks._request import install_session_hook
@@ -259,7 +258,7 @@ def test_a_failure_after_the_post_keeps_every_attribute_of_the_kind_raised(
     http.post(ORDERS_URL, **reply)
     mapped: list[Exception] = []
 
-    def recording(error: Exception, client_order_id: str) -> CryptoApiOrderSentError | None:
+    def recording(error: Exception, client_order_id: str) -> CryptoApiOrderSentError:
         mapped.append(error)
         return sent_error(error, client_order_id)
 
@@ -575,20 +574,29 @@ def test_every_sent_kind_maps_to_a_subclass_of_itself():
         "UnexpectedResponseError",
         "UnreadableFieldError",
     }
-    # A kind caught but missing from the mapping would make sent_error return None, and
-    # the placement would raise None instead of an error carrying the id.
+    # A kind caught but missing from the mapping would make sent_error raise
+    # AssertionError after the POST, in place of an error carrying the id.
     assert set(SENT_KINDS) <= {kind for kind, _ in _SUBCLASSES}
 
 
-def test_the_sent_kind_alias_names_the_kinds_caught():
-    # The alias types sent_error's overload; a kind added to SENT_KINDS alone would leave
-    # the placement's mapped error typed as possibly None.
-    assert set(get_args(SentKind)) == set(SENT_KINDS)
-
-
 @pytest.mark.parametrize("error", [ValueError("synthetic"), GreenrobinStocksError("synthetic")])
-def test_an_exception_of_no_kind_maps_to_none(error: Exception):
-    assert sent_error(error, CLIENT_ORDER_ID) is None
+def test_an_exception_of_no_kind_is_a_bug_not_a_none(error: Exception):
+    with pytest.raises(
+        AssertionError, match=rf"^no sent-error subclass for {type(error).__name__}$"
+    ):
+        sent_error(error, CLIENT_ORDER_ID)
+
+
+def test_a_placement_whose_sent_kind_has_no_subclass_raises_the_bug_not_none(
+    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+):
+    unmapped = tuple(pair for pair in _SUBCLASSES if pair[0] is not RequestTimeoutError)
+    monkeypatch.setattr(order_errors, "_SUBCLASSES", unmapped)
+    serve_pair(http)
+    http.post(ORDERS_URL, body=httpx2.ReadTimeout("synthetic"))
+
+    with pytest.raises(AssertionError, match=r"^no sent-error subclass for RequestTimeoutError$"):
+        place(keyed(client))
 
 
 def test_the_subclass_order_puts_its_kind_before_the_sent_base():
