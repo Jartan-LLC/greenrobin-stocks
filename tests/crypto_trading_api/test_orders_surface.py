@@ -66,7 +66,7 @@ def keyword(name: str, default: object) -> tuple[str, inspect._ParameterKind, ob
 
 
 AMOUNT_IN = keyword("amount_in", "quantity")
-TIME_IN_FORCE = keyword("time_in_force", "gfd")
+TIME_IN_FORCE = keyword("time_in_force", "gtc")
 CLIENT_ORDER_ID = ("client_order_id", KEYWORD, None, str | None)
 
 # The signatures, as ``METHODS`` in test_reads_surface.py, with each parameter's kind and default.

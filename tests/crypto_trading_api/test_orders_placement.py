@@ -75,10 +75,10 @@ def stop_loss(side: str, form: str) -> tuple[Place, str, dict[str, Any]]:
         )
     return (
         lambda c: c.order_crypto_api_stop_loss(
-            " doge-usd ", "12.340000", side, "0.120000", amount_in="price", time_in_force="gfd"
+            " doge-usd ", "12.340000", side, "0.120000", amount_in="price", time_in_force="GTC"
         ),
         "stop_loss",
-        {"quote_amount": "12.340000", "stop_price": "0.120000", "time_in_force": "gfd"},
+        {"quote_amount": "12.340000", "stop_price": "0.120000", "time_in_force": "gtc"},
     )
 
 
@@ -86,14 +86,14 @@ def stop_limit(side: str, form: str) -> tuple[Place, str, dict[str, Any]]:
     if form == "quantity":
         return (
             lambda c: c.order_crypto_api_stop_limit(
-                " doge-usd ", "100", side, "0.123400", "0.120000", time_in_force="gfw"
+                " doge-usd ", "100", side, "0.123400", "0.120000", time_in_force=" gtc "
             ),
             "stop_limit",
             {
                 "asset_quantity": "100",
                 "limit_price": "0.123400",
                 "stop_price": "0.120000",
-                "time_in_force": "gfw",
+                "time_in_force": "gtc",
             },
         )
     return (
@@ -104,14 +104,14 @@ def stop_limit(side: str, form: str) -> tuple[Place, str, dict[str, Any]]:
             "0.123400",
             "0.120000",
             amount_in="price",
-            time_in_force="gfm",
+            time_in_force="Gtc\t",
         ),
         "stop_limit",
         {
             "quote_amount": "12.340000",
             "limit_price": "0.123400",
             "stop_price": "0.120000",
-            "time_in_force": "gfm",
+            "time_in_force": "gtc",
         },
     )
 
@@ -198,7 +198,7 @@ def test_a_dollar_amount_is_sent_as_given_and_no_quantity_is_computed(
     assert "asset_quantity" not in config
 
 
-# A stop order given no time in force is good for the day
+# A stop order given no time in force is good till cancelled
 
 NO_TIME_IN_FORCE: list[Place] = [
     lambda c: c.order_crypto_api_stop_loss(SYMBOL, "100", "buy", "0.120000"),
@@ -207,7 +207,7 @@ NO_TIME_IN_FORCE: list[Place] = [
 
 
 @pytest.mark.parametrize("place", NO_TIME_IN_FORCE, ids=["stop_loss", "stop_limit"])
-def test_a_stop_order_given_no_time_in_force_is_sent_good_for_the_day(
+def test_a_stop_order_given_no_time_in_force_is_sent_good_till_cancelled(
     client: Client, http: HttpMock, place: Place
 ):
     serve_pair(http)
@@ -217,7 +217,7 @@ def test_a_stop_order_given_no_time_in_force_is_sent_good_for_the_day(
 
     body = json.loads(http.calls[-1].request.content)
     (config,) = [value for key, value in body.items() if key.endswith("_order_config")]
-    assert config["time_in_force"] == "gfd"
+    assert config["time_in_force"] == "gtc"
 
 
 # A client order id the caller gives is sent as given, and none is made

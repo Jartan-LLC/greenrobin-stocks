@@ -147,9 +147,9 @@ CHOICES = {
         "dollars",
     ),
     "time_in_force": (
-        "time_in_force must be a str, one of 'gtc', 'gfd', 'gfw' or 'gfm', not int",
-        "time_in_force must be one of 'gtc', 'gfd', 'gfw' or 'gfm', not 'ioc'",
-        "ioc",
+        "time_in_force must be the str 'gtc', not int",
+        "time_in_force must be 'gtc', not 'gfd'",
+        "gfd",
     ),
 }
 
@@ -183,8 +183,25 @@ def test_a_choice_outside_its_values_raises_value_error_naming_them(
 def test_none_for_an_option_is_refused_not_taken_as_its_default(
     client: Client, http: HttpMock, method: str, name: str
 ):
-    with pytest.raises(TypeError, match=rf"^{name} must be a str, one of .*, not NoneType$"):
+    type_message, _, _ = CHOICES[name]
+    message = type_message.removesuffix("int") + "NoneType"
+
+    with pytest.raises(TypeError, match=f"^{re.escape(message)}$"):
         placer(method, **{name: None})(keyed(client))
+
+    assert http.calls == []
+
+
+# A crypto order takes only good till cancelled, though Robinhood's v1 schema lists more.
+@pytest.mark.parametrize("value", ["gfd", "gfw", "gfm", "ioc", "", " "])
+@pytest.mark.parametrize(("method", "name"), cases(("time_in_force",)))
+def test_a_time_in_force_other_than_gtc_raises_and_sends_nothing(
+    client: Client, http: HttpMock, method: str, name: str, value: str
+):
+    message = f"time_in_force must be 'gtc', not {value!r}"
+
+    with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+        placer(method, **{name: value})(keyed(client))
 
     assert http.calls == []
 

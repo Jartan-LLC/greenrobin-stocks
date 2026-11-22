@@ -52,7 +52,6 @@ from greenrobin_stocks._request.errors import uncancelled_text
 ORDERS_PATH = "/api/v1/crypto/trading/orders/"
 SIDES = ("buy", "sell")
 AMOUNT_FORMS = ("quantity", "price")
-TIMES_IN_FORCE = ("gtc", "gfd", "gfw", "gfm")
 ORDER_TYPES = ("limit", "market", "stop_limit", "stop_loss")
 ORDER_STATES = ("open", "canceled", "partially_filled", "filled", "failed")
 ENDED_STATES = ("canceled", "filled", "failed")
@@ -82,6 +81,25 @@ def new_client_order_id() -> str:
     The one point a test replaces to fix the id an exact body carries.
     """
     return str(uuid.uuid4())
+
+
+def _checked_time_in_force(value: object) -> str:
+    """Return ``"gtc"`` for ``value`` given as ``"gtc"`` in any case, with or without spaces.
+
+    Crypto trades around the clock, so a crypto order has no close to expire at: the library
+    takes only good till cancelled, though Robinhood's v1 schema lists more for a stop order.
+
+    Raises:
+        TypeError: ``value`` isn't a ``str``.
+        ValueError: ``value`` is anything but ``"gtc"``.
+    """
+    if not isinstance(value, str):
+        msg = f"time_in_force must be the str 'gtc', not {type(value).__name__}"
+        raise TypeError(msg)
+    if value.strip().casefold() != "gtc":
+        msg = f"time_in_force must be 'gtc', not {value!r}"
+        raise ValueError(msg)
+    return "gtc"
 
 
 def _checked_client_order_id(value: object) -> str:
@@ -203,9 +221,7 @@ def _place(  # noqa: PLR0913 -- one argument per part of the order, in the metho
         "quantity" if amount_in is _NOT_TAKEN else choice(amount_in, "amount_in", AMOUNT_FORMS)
     )
     checked_time_in_force = (
-        None
-        if time_in_force is _NOT_TAKEN
-        else choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
+        None if time_in_force is _NOT_TAKEN else _checked_time_in_force(time_in_force)
     )
     checked_client_order_id = _checked_client_order_id(client_order_id)
     by_quantity = checked_amount_in == "quantity"
@@ -696,7 +712,7 @@ class SyncMethods(SyncCore):
         stop_price: Decimal | str | int,
         *,
         amount_in: str = "quantity",
-        time_in_force: str = "gfd",
+        time_in_force: str = "gtc",
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a stop-loss order by quantity or dollar amount through the official API.
@@ -719,8 +735,9 @@ class SyncMethods(SyncCore):
             stop_price: The stop price, greater than zero, as a ``Decimal``, a ``str`` or an
                 ``int``.
             amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``; ``"gfd"`` (good for the
-                day) by default.
+            time_in_force: ``"gtc"`` (good till cancelled), the default and the only value
+                taken, in any case and with or without spaces around it; it is sent as
+                ``"gtc"``.
             client_order_id: The order's client order id, a non-empty ``str``, sent as given;
                 ``None``, the default, sends a fresh UUID4.
 
@@ -769,7 +786,7 @@ class SyncMethods(SyncCore):
         stop_price: Decimal | str | int,
         *,
         amount_in: str = "quantity",
-        time_in_force: str = "gfd",
+        time_in_force: str = "gtc",
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a stop-limit order by quantity or dollar amount through the official API.
@@ -794,8 +811,9 @@ class SyncMethods(SyncCore):
             stop_price: The stop price, greater than zero, as a ``Decimal``, a ``str`` or an
                 ``int``.
             amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``; ``"gfd"`` (good for the
-                day) by default.
+            time_in_force: ``"gtc"`` (good till cancelled), the default and the only value
+                taken, in any case and with or without spaces around it; it is sent as
+                ``"gtc"``.
             client_order_id: The order's client order id, a non-empty ``str``, sent as given;
                 ``None``, the default, sends a fresh UUID4.
 
@@ -1172,7 +1190,7 @@ class AsyncMethods(AsyncCore):
         stop_price: Decimal | str | int,
         *,
         amount_in: str = "quantity",
-        time_in_force: str = "gfd",
+        time_in_force: str = "gtc",
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a stop-loss order through the official API, as ``Client``'s does.
@@ -1192,8 +1210,9 @@ class AsyncMethods(AsyncCore):
             side: ``"buy"`` or ``"sell"``.
             stop_price: The stop price, greater than zero.
             amount_in: ``"quantity"`` or ``"price"``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``; ``"gfd"`` (good for the
-                day) by default.
+            time_in_force: ``"gtc"`` (good till cancelled), the default and the only value
+                taken, in any case and with or without spaces around it; it is sent as
+                ``"gtc"``.
             client_order_id: The order's client order id, a non-empty ``str``; ``None`` sends
                 a fresh UUID4.
 
@@ -1242,7 +1261,7 @@ class AsyncMethods(AsyncCore):
         stop_price: Decimal | str | int,
         *,
         amount_in: str = "quantity",
-        time_in_force: str = "gfd",
+        time_in_force: str = "gtc",
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a stop-limit order through the official API, as ``Client``'s does.
@@ -1263,8 +1282,9 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price, greater than zero.
             stop_price: The stop price, greater than zero.
             amount_in: ``"quantity"`` or ``"price"``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``; ``"gfd"`` (good for the
-                day) by default.
+            time_in_force: ``"gtc"`` (good till cancelled), the default and the only value
+                taken, in any case and with or without spaces around it; it is sent as
+                ``"gtc"``.
             client_order_id: The order's client order id, a non-empty ``str``; ``None`` sends
                 a fresh UUID4.
 

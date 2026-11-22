@@ -62,9 +62,9 @@ meanwhile.
     section describes, and that the v1 endpoints are still served.
   - Orders: that v1 takes an order's numbers as the decimal strings the library sends, where its
     schema shows JSON numbers; that a limit order is placed without a time in force, which v1's
-    schema leaves out; that stop orders take each of `gtc`, `gfd`, `gfw` and `gfm`; that v1
-    takes a `client_order_id` that isn't a UUID (if it doesn't, such an id is refused only once
-    the order is sent); that v1 refuses a second order with a `client_order_id` already
+    schema leaves out; that stop orders take `gtc`, the one time in force the library sends;
+    that v1 takes a `client_order_id` that isn't a UUID (if it doesn't, such an id is refused
+    only once the order is sent); that v1 refuses a second order with a `client_order_id` already
     used; and that a 401 or 4xx answer to an order's POST always means Robinhood refused the order
     and didn't place it, as [Error handling](project:error-handling.md#cryptoapiordersenterror)
     takes it. Until then, after any failure, look for the order's `client_order_id` before placing

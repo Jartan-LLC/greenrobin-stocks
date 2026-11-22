@@ -186,11 +186,11 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - Official Crypto Trading API crypto orders on both clients (#86): `order_crypto_api_market`,
   `order_crypto_api_limit`, `order_crypto_api_stop_loss` and `order_crypto_api_stop_limit`,
   returning `CryptoApiOrder`, market orders by quantity and the others by quantity or dollar
-  amount, the stop orders good for the day by default; every quantity, amount and price is
-  sent as given or refused before the order is sent (the pair is read first, for its
-  increments; `CryptoApiPairUnusableError` when they can't be used), the order is sent once,
-  and a failure after sending raises a `CryptoApiOrderSentError` carrying the client order id
-  as `client_order_id`.
+  amount, the stop orders good till cancelled (`time_in_force="gtc"`, the only value they take,
+  in any case); every quantity, amount and price is sent as given or refused before the order
+  is sent (the pair is read first, for its increments; `CryptoApiPairUnusableError` when they
+  can't be used), the order is sent once, and a failure after sending raises a
+  `CryptoApiOrderSentError` carrying the client order id as `client_order_id`.
   The keyword-only `client_order_id` sends an id of your own, so you know it whatever
   interrupts the call; without it a fresh UUID4 is sent.
 - Official Crypto Trading API order list with filters, open orders, one order and cancels (one
