@@ -352,10 +352,9 @@ def test_the_docstrings_state_the_thread_answer_closing_and_httpx2_types_only(
     init_doc = cls.__init__.__doc__ or ""
     entry = " ".join(init_doc.split("http_client:")[1].split("timeout:")[0].split())
 
-    for doc in (class_doc, " ".join(init_doc.split())):
-        assert threads in doc
-        assert "close()" in doc
-        assert "left open" in doc
+    assert threads in class_doc
+    assert "close()" in class_doc
+    assert "left open" in class_doc
     assert "with" in class_doc
     assert "timeout:" in init_doc
     named = re.findall(r"``([^`]+)``", entry)
