@@ -132,6 +132,10 @@ The gates run in this order:
 3. Then the full final gate runs, once the crypto account exists. Its crypto section finds the
    account and places the crypto orders.
 
+A run goes through the crypto section only when its changes reach it or `--only` names it.
+`--only` replaces the changes' choice, so a gate that needs the crypto section beside others
+names each, as in `--only crypto --only stock-orders`.
+
 Only if the owner decides that waiting for the account isn't possible does the full final gate
 run without it. Its crypto section then runs the no crypto account check and records the crypto
 orders as `parked`, and a later crypto-section-alone run places them once the account exists.

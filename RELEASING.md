@@ -49,10 +49,16 @@ Before the first public release, the owner works through
    live tests place no order and change nothing on the account, but `test_refresh` renews the
    stored session and rewrites its file.
 
-   The live orders and the $1 deposit are the final-gate tool's, and whether a release runs
-   the tool is the owner's call, made for each release. The tool places real orders on the
-   account and moves real money: run it only with the owner present, following
-   [the final-gate run sheet](tests/integration/final_gate_run_sheet.md).
+   Run the read-only drift check, `make drift-check`, for every release; the run sheet's
+   [Drift check](tests/integration/final_gate_run_sheet.md#drift-check) says how to read it.
+
+   The live orders and the $1 transfers are the final-gate tool's. Run it for a release that
+   changes order placement or cancels, transfers, login or session renewal, or the request
+   path. The tool places real orders on the account and moves real money: run it only with
+   the owner present, following
+   [the final-gate run sheet](tests/integration/final_gate_run_sheet.md). It places orders
+   only in the sections the changes since its last passing run reach, and its confirmation
+   screen lists them before any order.
 7. Tag that commit and push the tag, with git, from an account that has the repository's admin
    role: the `v*` tag ruleset lets only that role create release tags.
 
