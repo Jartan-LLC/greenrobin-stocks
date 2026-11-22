@@ -173,7 +173,8 @@ class SyncMethods(SyncCore):
         Returns:
             The dividends, in Robinhood's order; ``[]`` when there is none. A well-formed
             ``account_number`` that no dividend names, a mistyped one included, also gives
-            ``[]``: the number isn't checked against the account listing.
+            ``[]``: the number isn't checked against the account listing. It is matched
+            exactly, so one in another letter case than Robinhood writes it names no dividend.
 
         Raises:
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
@@ -204,7 +205,8 @@ class SyncMethods(SyncCore):
         Returns:
             The exact total; ``Decimal(0)`` when no dividend counts. A well-formed
             ``account_number`` that no dividend names, a mistyped one included, also gives
-            ``Decimal(0)``: the number isn't checked against the account listing.
+            ``Decimal(0)``: the number isn't checked against the account listing. It is matched
+            exactly, so one in another letter case than Robinhood writes it names no dividend.
 
         Raises:
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
@@ -570,7 +572,8 @@ class AsyncMethods(AsyncCore):
         Returns:
             The dividends, in Robinhood's order; ``[]`` when there is none. A well-formed
             ``account_number`` that no dividend names, a mistyped one included, also gives
-            ``[]``: the number isn't checked against the account listing.
+            ``[]``: the number isn't checked against the account listing. It is matched
+            exactly, so one in another letter case than Robinhood writes it names no dividend.
 
         Raises:
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
@@ -601,7 +604,8 @@ class AsyncMethods(AsyncCore):
         Returns:
             The exact total; ``Decimal(0)`` when no dividend counts. A well-formed
             ``account_number`` that no dividend names, a mistyped one included, also gives
-            ``Decimal(0)``: the number isn't checked against the account listing.
+            ``Decimal(0)``: the number isn't checked against the account listing. It is matched
+            exactly, so one in another letter case than Robinhood writes it names no dividend.
 
         Raises:
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.

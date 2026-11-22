@@ -21,8 +21,10 @@ class SyncMethods(SyncCore):
         the default, wherever it is listed, and raises ``DefaultAccountError`` when none or several
         are marked. With one, it builds that account's holdings. The holdings are those of one
         account, each measured against that account's own portfolio and cash: the account is
-        resolved once, then its positions, its portfolio, their instruments, one quotes and one
-        fundamentals request are read, and its dividends when asked.
+        resolved once, then its positions, its portfolio and their instruments are read. A
+        quotes request follows when a holding that isn't inactive has a symbol, then a
+        fundamentals request unless every quote names an instrument no holding has, and the
+        dividends when asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
         ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
@@ -66,8 +68,10 @@ class SyncMethods(SyncCore):
         Every account the listing returns is covered, deactivated ones included. Each holding names
         its account in ``account_number`` and is measured against that account's own portfolio and
         cash. No total across accounts is computed. The listing is read, then each account's
-        positions and, for each account holding a position, its portfolio; then their instruments,
-        one quotes and one fundamentals request, and the dividends once when asked.
+        positions and, for each account holding a position, its portfolio; then their
+        instruments. A quotes request follows when a holding that isn't inactive has a symbol,
+        then a fundamentals request unless every quote names an instrument no holding has, and
+        the dividends once when asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
         ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
@@ -110,8 +114,10 @@ class AsyncMethods(AsyncCore):
         the default, wherever it is listed, and raises ``DefaultAccountError`` when none or several
         are marked. With one, it builds that account's holdings. The holdings are those of one
         account, each measured against that account's own portfolio and cash: the account is
-        resolved once, then its positions, its portfolio, their instruments, one quotes and one
-        fundamentals request are read, and its dividends when asked.
+        resolved once, then its positions, its portfolio and their instruments are read. A
+        quotes request follows when a holding that isn't inactive has a symbol, then a
+        fundamentals request unless every quote names an instrument no holding has, and the
+        dividends when asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
         ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
@@ -155,8 +161,10 @@ class AsyncMethods(AsyncCore):
         Every account the listing returns is covered, deactivated ones included. Each holding names
         its account in ``account_number`` and is measured against that account's own portfolio and
         cash. No total across accounts is computed. The listing is read, then each account's
-        positions and, for each account holding a position, its portfolio; then their instruments,
-        one quotes and one fundamentals request, and the dividends once when asked.
+        positions and, for each account holding a position, its portfolio; then their
+        instruments. A quotes request follows when a holding that isn't inactive has a symbol,
+        then a fundamentals request unless every quote names an instrument no holding has, and
+        the dividends once when asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
         ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose

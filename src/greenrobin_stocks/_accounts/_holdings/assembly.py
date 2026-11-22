@@ -109,8 +109,6 @@ def keyed(assembled: Iterable[tuple[HeldPosition, Holding]]) -> dict[str, Holdin
     holdings: dict[str, Holding] = {}
     for held, one in assembled:
         key = key_of(held)
-        # A delisted stock's ticker can be reused, so two positions can share a symbol;
-        # keying the later one by its instrument id keeps both.
         if key in holdings:
             key = held.instrument_id
         if key in holdings:

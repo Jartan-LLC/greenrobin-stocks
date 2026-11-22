@@ -41,8 +41,9 @@ class TaxLot(Model):
     every other key is in ``.raw``. Every field may be ``None`` when Robinhood leaves it out,
     sends it null or sends an empty string. Quantities and amounts are exact ``Decimal``
     values, as Robinhood wrote them; the lot id, the term and the date are text, as sent.
-    The field names are those GitHub issue 73 reports; no answer from this endpoint has been
-    seen, so a field Robinhood names otherwise reads as ``None``.
+    The field names are those reported in upstream robin_stocks PR 1648. This project has
+    recorded no answer from this endpoint, so a field Robinhood names otherwise reads as
+    ``None``.
 
     Attributes:
         open_lot_id: The lot's id, which a sell of specific lots names.
@@ -57,7 +58,7 @@ class TaxLot(Model):
         book_proceeds: The lot's book proceeds.
         cost_per_share: The lot's cost per share.
         open_date: When the lot was opened, as Robinhood wrote it.
-        term: The lot's holding term, such as short or long.
+        term: The lot's holding term.
         is_selectable: Whether the lot can be chosen when selling.
     """
 
@@ -84,8 +85,9 @@ class SelectedTaxLot(Model):
     them; every other key is in ``.raw``. Every field may be ``None`` when Robinhood leaves
     it out, sends it null or sends an empty string. Quantities and amounts are exact
     ``Decimal`` values, as Robinhood wrote them; the selection and lot ids, the term and
-    the date are text, as sent. The field names are those GitHub issue 73 reports; no answer
-    from this endpoint has been seen, so a field Robinhood names otherwise reads as ``None``.
+    the date are text, as sent. The field names are those reported in upstream robin_stocks
+    PR 1648. This project has recorded no answer from this endpoint, so a field Robinhood
+    names otherwise reads as ``None``.
 
     Attributes:
         id: The selection's id.
@@ -96,7 +98,7 @@ class SelectedTaxLot(Model):
         original_quantity: The shares the lot held when it was selected.
         active_quantity: The shares of the lot the order sells.
         tax_cost_basis_per_share: The lot's tax cost basis per share.
-        term: The lot's holding term, such as short or long.
+        term: The lot's holding term.
         tax_lot_open_date: When the lot was opened, as Robinhood wrote it.
     """
 
@@ -121,7 +123,6 @@ class ClosedTaxLot(Model):
 
 
 _Lot = TypeVar("_Lot", SelectedTaxLot, ClosedTaxLot)
-# The last segment of each order-lot model's path.
 _ORDER_LOT_KINDS: dict[type[SelectedTaxLot] | type[ClosedTaxLot], OrderLotKind] = {
     SelectedTaxLot: "selected",
     ClosedTaxLot: "closed",

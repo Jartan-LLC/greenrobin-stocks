@@ -3,9 +3,10 @@
 The instrument and quote answers are the captured ones, copied once and reduced to one
 synthetic symbol, ``ABCD``, and one synthetic instrument id; the quote's two extended-hours
 prices are null, so the latest price is its ``last_trade_price``, which each case sets.
-No tax-lot payload was captured, so the lots are synthetic, with the keys GitHub issue 73's
-description names (never seen in an answer) and the captured pages' encodings: decimal strings for amounts and quantities, JSON booleans,
-UUIDs for the instrument and order ids, and the lot ids and dates as strings.
+No tax-lot payload was captured, so the lots are synthetic, with the keys reported in
+upstream robin_stocks PR 1648 (never seen in an answer here) and the captured pages'
+encodings: decimal strings for amounts and quantities, JSON booleans, UUIDs for the
+instrument and order ids, and the lot ids and dates as strings.
 """
 
 from typing import Any
@@ -72,7 +73,7 @@ def lot_uuid(n: int) -> str:
 
 
 def open_lot(n: int, number: str = FIRST) -> dict[str, Any]:
-    """The ``n``-th synthetic open lot of ``ABCD`` in ``number``'s account, with issue 73's keys."""
+    """The ``n``-th synthetic open lot of ``ABCD`` in ``number``'s account, with the keys PR 1648 reports."""
     return {
         "account_number": number,
         "instrument_id": INSTRUMENT_ID,
@@ -92,7 +93,7 @@ def open_lot(n: int, number: str = FIRST) -> dict[str, Any]:
 
 
 def selected_lot(n: int, number: str = FIRST) -> dict[str, Any]:
-    """The ``n``-th synthetic lot ``ORDER_ID`` selected, with issue 73's keys."""
+    """The ``n``-th synthetic lot ``ORDER_ID`` selected, with the keys PR 1648 reports."""
     return {
         "id": f"SL-{n:04d}",
         "original_quantity": f"{n}.50000000",
