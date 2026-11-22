@@ -4,33 +4,15 @@ The check reads only the items naming #86 and naming one of these methods, so ot
 writers' lines never affect it.
 """
 
-import re
-from pathlib import Path
-
 import pytest
+
+from tests.crypto_trading_api.support import changelog_item_naming
 
 pytestmark = pytest.mark.unit
 
-CHANGELOG = Path(__file__).parents[2] / "CHANGELOG.md"
-
-
-def _items_naming_86() -> list[str]:
-    text = CHANGELOG.read_text(encoding="utf-8")
-    section = text.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
-    # Each top-level list item, its wrapped lines joined.
-    items = [
-        " ".join(item.split()) for item in re.split(r"\n(?=- )", section) if item.startswith("- ")
-    ]
-    return [item for item in items if "(#86)" in item]
-
-
-def _item_naming(name: str) -> str:
-    (item,) = [item for item in _items_naming_86() if f"`{name}`" in item]
-    return item
-
 
 def test_one_line_names_the_four_placements_through_the_official_api():
-    item = _item_naming("order_crypto_api_market")
+    item = changelog_item_naming("order_crypto_api_market")
 
     assert item.startswith("- Official Crypto Trading API crypto orders on both clients")
     for name in (
@@ -47,7 +29,7 @@ def test_one_line_names_the_four_placements_through_the_official_api():
 
 
 def test_one_line_names_the_five_order_calls():
-    item = _item_naming("get_all_crypto_api_orders")
+    item = changelog_item_naming("get_all_crypto_api_orders")
 
     assert item.startswith("- Official Crypto Trading API order list with filters")
     assert "both clients" in item

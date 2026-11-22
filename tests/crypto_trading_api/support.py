@@ -9,6 +9,7 @@ and ``/``, so plant its ``signature_segments``.
 
 ``build_keyed_client`` builds a harness client holding the fake keys, and ``assert_signed``
 checks one request the mock received against the official API's signing rule.
+``changelog_item_naming`` gives the release-pack tests the changelog item they check.
 """
 
 import asyncio
@@ -162,3 +163,24 @@ def assert_signed(
     except BadSignatureError:
         msg = f"x-signature doesn't verify over {request.method} {path} and its body"
         raise AssertionError(msg) from None
+
+
+CHANGELOG = Path(__file__).parents[2] / "CHANGELOG.md"
+
+
+def changelog_item_naming(name: str) -> str:
+    """The one ``[Unreleased]`` item naming #86 and ``name`` in backticks, its lines joined.
+
+    Only items naming #86 are read, so other writers' lines never affect a check.
+
+    Raises:
+        ValueError: No such item, or more than one.
+    """
+    text = CHANGELOG.read_text(encoding="utf-8")
+    section = text.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    # Each top-level list item, its wrapped lines joined.
+    items = [
+        " ".join(item.split()) for item in re.split(r"\n(?=- )", section) if item.startswith("- ")
+    ]
+    (item,) = [item for item in items if "(#86)" in item and f"`{name}`" in item]
+    return item
