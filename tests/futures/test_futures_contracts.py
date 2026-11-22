@@ -195,8 +195,17 @@ REFUSED: list[Any] = [
     pytest.param(None, TypeError, r"^symbol must be a str, not NoneType$", id="none"),
     pytest.param("  ", ValueError, r"^symbol is empty after trimming$", id="blank"),
     *(
-        pytest.param(f"ES{c}Z26", ValueError, r"^symbol must not hold any of / \? # , %$", id=c)
-        for c in "/?#,%"
+        pytest.param(f"ES{c}Z26", ValueError, r"^symbol must not hold any of / \? # , % \\$", id=c)
+        for c in "/?#,%\\"
+    ),
+    *(
+        pytest.param(
+            f"ES{c}Z26",
+            ValueError,
+            r"^symbol must not hold whitespace or a control character$",
+            id=name,
+        )
+        for c, name in (("\n", "newline"), ("\t", "tab"), (" ", "space"), ("\0", "nul"))
     ),
     *(
         pytest.param(dots, ValueError, r"^symbol must not be \. or \.\.$", id=dots)
@@ -223,8 +232,24 @@ def test_a_bad_symbol_is_refused_before_sending(
         (f"{CONTRACT_ID}/x", ValueError),
         ("..", ValueError),
         ("%2e%2e", ValueError),
+        ("a\\b", ValueError),
+        ("a\nb", ValueError),
+        ("a\tb", ValueError),
+        ("a b", ValueError),
+        ("a\0b", ValueError),
     ],
-    ids=["int", "empty", "slash", "dot-dot", "encoded-dot-dot"],
+    ids=[
+        "int",
+        "empty",
+        "slash",
+        "dot-dot",
+        "encoded-dot-dot",
+        "backslash",
+        "newline",
+        "tab",
+        "space",
+        "nul",
+    ],
 )
 def test_a_bad_id_is_refused_before_sending(
     client: Client, http: HttpMock, value: Any, error: type[Exception]

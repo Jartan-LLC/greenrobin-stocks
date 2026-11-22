@@ -10,9 +10,9 @@ from typing import TypeAlias, cast
 ContractIds: TypeAlias = str | Iterable[str]
 
 # A symbol or id never holds these. Each of ``/ ? # ,`` would change the URL or the
-# comma-separated list, and a server that decodes ``%`` before resolving the path would read
-# ``%2e%2e`` as ``..``.
-_REFUSED = ("/", "?", "#", ",", "%")
+# comma-separated list, a server that decodes ``%`` before resolving the path would read
+# ``%2e%2e`` as ``..``, and one that takes ``\`` for ``/`` would read ``a\..\b`` as ``b``.
+_REFUSED = ("/", "?", "#", ",", "%", "\\")
 # httpx2 resolves these as path segments, so the URL would name the parent resource.
 _DOT_SEGMENTS = (".", "..")
 
@@ -37,8 +37,9 @@ def checked_identifier(value: object, argument: str) -> str:
 
     Raises:
         TypeError: ``value`` isn't a ``str``.
-        ValueError: ``value`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or
-            is ``.`` or ``..``. No message holds the value.
+        ValueError: ``value`` is empty once trimmed, holds whitespace, a control character, a
+            backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``. No message
+            holds the value.
     """
     if not isinstance(value, str):
         msg = f"{argument} must be a str, not {type(value).__name__}"
@@ -49,6 +50,10 @@ def checked_identifier(value: object, argument: str) -> str:
         raise ValueError(msg)
     if any(character in trimmed for character in _REFUSED):
         msg = f"{argument} must not hold any of {' '.join(_REFUSED)}"
+        raise ValueError(msg)
+    # httpx2 refuses a control character in a URL path with its own InvalidURL, not a ValueError.
+    if any(character.isspace() or not character.isprintable() for character in trimmed):
+        msg = f"{argument} must not hold whitespace or a control character"
         raise ValueError(msg)
     if trimmed in _DOT_SEGMENTS:
         msg = f"{argument} must not be . or .."

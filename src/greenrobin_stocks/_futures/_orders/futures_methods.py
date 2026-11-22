@@ -35,8 +35,9 @@ class SyncMethods(SyncCore):
             NoContractAccountError: The login has no futures account; nothing is sent after
                 the accounts read.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or
-                ``%``, or is ``.`` or ``..``; nothing is sent.
+            ValueError: ``order_id`` is empty once trimmed, holds whitespace, a control character, a
+                backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``; nothing is
+                sent.
             RequestFailedError: A request failed: its kind, such as ``RequestRefusedError``
                 for a refusal with Robinhood's status and body, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
@@ -77,8 +78,9 @@ class AsyncMethods(AsyncCore):
             NoContractAccountError: The login has no futures account; nothing is sent after
                 the accounts read.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or
-                ``%``, or is ``.`` or ``..``; nothing is sent.
+            ValueError: ``order_id`` is empty once trimmed, holds whitespace, a control character, a
+                backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``; nothing is
+                sent.
             RequestFailedError: A request failed: its kind, such as ``RequestRefusedError``
                 for a refusal with Robinhood's status and body, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that

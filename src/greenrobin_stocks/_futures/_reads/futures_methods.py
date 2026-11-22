@@ -56,8 +56,9 @@ class SyncMethods(SyncCore):
             UnknownContractError: No futures contract has the symbol: Robinhood answers
                 404, or with no contract.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``,
-                or is ``.`` or ``..``; nothing is sent.
+            ValueError: ``symbol`` is empty once trimmed, holds whitespace, a control character, a
+                backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``; nothing is
+                sent.
         """
         return self._run(read_futures_contract(self._state, symbol))
 
@@ -83,8 +84,9 @@ class SyncMethods(SyncCore):
             UnknownContractError: No futures contract has the id: Robinhood answers 404,
                 or with no contract.
             TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``contract_id`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or
-                ``%``, or is ``.`` or ``..``; nothing is sent.
+            ValueError: ``contract_id`` is empty once trimmed, holds whitespace, a control
+                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
+                nothing is sent.
         """
         return self._run(read_futures_contract_by_id(self._state, contract_id))
 
@@ -117,8 +119,9 @@ class SyncMethods(SyncCore):
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             TypeError: Neither criterion is given, or one isn't a ``str`` or an iterable of
                 ``str``; nothing is sent.
-            ValueError: An id is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or
-                is ``.`` or ``..``; nothing is sent.
+            ValueError: An id is empty once trimmed, holds whitespace, a control character, a
+                backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``; nothing is
+                sent.
         """
         return self._run(
             read_futures_contracts(self._state, contract_ids=contract_ids, product_ids=product_ids)
@@ -148,8 +151,9 @@ class SyncMethods(SyncCore):
                 set; or Robinhood has no quote for the contract found, and ``contract_id`` is
                 set to its id, with ``symbol`` ``None``.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``,
-                or is ``.`` or ``..``; nothing is sent.
+            ValueError: ``symbol`` is empty once trimmed, holds whitespace, a control character, a
+                backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``; nothing is
+                sent.
         """
         return self._run(read_futures_quote_by_symbol(self._state, symbol))
 
@@ -176,8 +180,9 @@ class SyncMethods(SyncCore):
                 asked, or two quotes for one id.
             UnknownContractError: Robinhood answers 404, or with no quote for the id.
             TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``contract_id`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or
-                ``%``, or is ``.`` or ``..``; nothing is sent.
+            ValueError: ``contract_id`` is empty once trimmed, holds whitespace, a control
+                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
+                nothing is sent.
         """
         return self._run(read_futures_quote_by_id(self._state, contract_id))
 
@@ -209,8 +214,9 @@ class SyncMethods(SyncCore):
                 asked, or two quotes for one id.
             TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing
                 is sent.
-            ValueError: An id is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or
-                is ``.`` or ``..``; nothing is sent.
+            ValueError: An id is empty once trimmed, holds whitespace, a control character, a
+                backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``; nothing is
+                sent.
         """
         return self._run(read_futures_quotes_by_id(self._state, contract_ids))
 
@@ -333,8 +339,9 @@ class AsyncMethods(AsyncCore):
             UnknownContractError: No futures contract has the symbol: Robinhood answers
                 404, or with no contract.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``,
-                or is ``.`` or ``..``; nothing is sent.
+            ValueError: ``symbol`` is empty once trimmed, holds whitespace, a control character, a
+                backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``; nothing is
+                sent.
         """
         return await self._run(read_futures_contract(self._state, symbol))
 
@@ -360,8 +367,9 @@ class AsyncMethods(AsyncCore):
             UnknownContractError: No futures contract has the id: Robinhood answers 404,
                 or with no contract.
             TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``contract_id`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or
-                ``%``, or is ``.`` or ``..``; nothing is sent.
+            ValueError: ``contract_id`` is empty once trimmed, holds whitespace, a control
+                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
+                nothing is sent.
         """
         return await self._run(read_futures_contract_by_id(self._state, contract_id))
 
@@ -394,8 +402,9 @@ class AsyncMethods(AsyncCore):
             UnreadableFieldError: Robinhood answered with a value a field can't read.
             TypeError: Neither criterion is given, or one isn't a ``str`` or an iterable of
                 ``str``; nothing is sent.
-            ValueError: An id is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or
-                is ``.`` or ``..``; nothing is sent.
+            ValueError: An id is empty once trimmed, holds whitespace, a control character, a
+                backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``; nothing is
+                sent.
         """
         return await self._run(
             read_futures_contracts(self._state, contract_ids=contract_ids, product_ids=product_ids)
@@ -425,8 +434,9 @@ class AsyncMethods(AsyncCore):
                 set; or Robinhood has no quote for the contract found, and ``contract_id`` is
                 set to its id, with ``symbol`` ``None``.
             TypeError: ``symbol`` isn't a ``str``; nothing is sent.
-            ValueError: ``symbol`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``,
-                or is ``.`` or ``..``; nothing is sent.
+            ValueError: ``symbol`` is empty once trimmed, holds whitespace, a control character, a
+                backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``; nothing is
+                sent.
         """
         return await self._run(read_futures_quote_by_symbol(self._state, symbol))
 
@@ -453,8 +463,9 @@ class AsyncMethods(AsyncCore):
                 asked, or two quotes for one id.
             UnknownContractError: Robinhood answers 404, or with no quote for the id.
             TypeError: ``contract_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``contract_id`` is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or
-                ``%``, or is ``.`` or ``..``; nothing is sent.
+            ValueError: ``contract_id`` is empty once trimmed, holds whitespace, a control
+                character, a backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``;
+                nothing is sent.
         """
         return await self._run(read_futures_quote_by_id(self._state, contract_id))
 
@@ -486,8 +497,9 @@ class AsyncMethods(AsyncCore):
                 asked, or two quotes for one id.
             TypeError: ``contract_ids`` isn't a ``str`` or an iterable of ``str``; nothing
                 is sent.
-            ValueError: An id is empty once trimmed, holds ``/``, ``?``, ``#``, ``,`` or ``%``, or
-                is ``.`` or ``..``; nothing is sent.
+            ValueError: An id is empty once trimmed, holds whitespace, a control character, a
+                backslash, ``/``, ``?``, ``#``, ``,`` or ``%``, or is ``.`` or ``..``; nothing is
+                sent.
         """
         return await self._run(read_futures_quotes_by_id(self._state, contract_ids))
 
