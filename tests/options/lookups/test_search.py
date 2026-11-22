@@ -4,6 +4,7 @@ Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the co
 fixtures and synthetic variants of them, and asserts the exact requests sent.
 """
 
+import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -78,10 +79,11 @@ def test_every_page_is_read_in_page_order(client: Client, http: HttpMock):
 # Each filter, the field it checks, and a value of that field it doesn't accept.
 FILTERS = [
     ({"expiration_date": "2026-01-02"}, "expiration_date", "2026-01-09"),
+    ({"expiration_date": datetime.date(2026, 1, 2)}, "expiration_date", "2026-01-09"),
     ({"strike_price": "122.5555"}, "strike_price", "125.0000"),
     ({"option_type": "call"}, "type", "put"),
 ]
-FILTER_IDS = ["date", "strike", "type"]
+FILTER_IDS = ["date", "date-object", "strike", "type"]
 
 
 @pytest.mark.parametrize(("arguments", "field", "other_value"), FILTERS, ids=FILTER_IDS)
@@ -149,10 +151,11 @@ def test_a_strike_is_sent_as_its_plain_decimal_string(
     ("arguments", "key", "value"),
     [
         ({"expiration_date": "2026-01-02"}, "expiration_dates", "2026-01-02"),
+        ({"expiration_date": datetime.date(2026, 1, 2)}, "expiration_dates", "2026-01-02"),
         ({"strike_price": "1.50"}, "strike_price", "1.50"),
         ({"option_type": " PUT "}, "type", "put"),
     ],
-    ids=["date", "strike", "type"],
+    ids=["date", "date-object", "strike", "type"],
 )
 def test_each_filter_alone_sends_only_its_key(
     client: Client, http: HttpMock, arguments: dict[str, Any], key: str, value: str
@@ -201,8 +204,13 @@ def test_a_failing_later_page_raises_and_returns_no_list(
         ({"strike_price": "abc"}, ValueError, r"^strike_price"),
         ({"option_type": "both"}, ValueError, r"^option_type"),
         ({"expiration_date": "2026-1-2"}, ValueError, r"^expiration_date"),
+        (
+            {"expiration_date": datetime.datetime(2026, 1, 2, 9, 30, tzinfo=datetime.UTC)},
+            TypeError,
+            r"^expiration_date must be a datetime\.date or a str .*not datetime",
+        ),
     ],
-    ids=["float", "bool", "abc", "type", "date"],
+    ids=["float", "bool", "abc", "type", "date", "datetime"],
 )
 def test_a_refused_filter_raises_before_any_request(
     client: Client, http: HttpMock, arguments: dict[str, Any], error: type[Exception], message: str

@@ -1,5 +1,6 @@
 """The market-data and finder methods' surface on both clients."""
 
+import datetime
 import inspect
 import re
 from decimal import Decimal
@@ -26,7 +27,7 @@ METHODS: dict[str, tuple[list[tuple[str, object, object, object]], object]] = {
     "get_option_market_data": (
         [
             ("input_symbols", POSITIONAL, REQUIRED, Symbols),
-            ("expiration_date", POSITIONAL, REQUIRED, str),
+            ("expiration_date", POSITIONAL, REQUIRED, str | datetime.date),
             ("strike_price", POSITIONAL, REQUIRED, STRIKE),
             ("option_type", POSITIONAL, REQUIRED, str),
         ],
@@ -35,7 +36,7 @@ METHODS: dict[str, tuple[list[tuple[str, object, object, object]], object]] = {
     "find_options_by_expiration": (
         [
             ("input_symbols", POSITIONAL, REQUIRED, Symbols),
-            ("expiration_date", POSITIONAL, REQUIRED, str),
+            ("expiration_date", POSITIONAL, REQUIRED, str | datetime.date),
             ("option_type", KEYWORD, None, str | None),
         ],
         FINDS,
@@ -51,7 +52,7 @@ METHODS: dict[str, tuple[list[tuple[str, object, object, object]], object]] = {
     "find_options_by_expiration_and_strike": (
         [
             ("input_symbols", POSITIONAL, REQUIRED, Symbols),
-            ("expiration_date", POSITIONAL, REQUIRED, str),
+            ("expiration_date", POSITIONAL, REQUIRED, str | datetime.date),
             ("strike_price", POSITIONAL, REQUIRED, STRIKE),
             ("option_type", KEYWORD, None, str | None),
         ],

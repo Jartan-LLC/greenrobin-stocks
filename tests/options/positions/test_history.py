@@ -1,5 +1,6 @@
 """The historicals path on both clients: the lookup, then one history request."""
 
+import datetime
 from typing import Any
 
 import httpx2
@@ -40,12 +41,18 @@ def assert_no_history_request(http: HttpMock) -> None:
         assert "None" not in url
 
 
-def test_the_lookup_then_one_history_request_with_the_defaults(client: Client, http: HttpMock):
+@pytest.mark.parametrize(
+    "expiration", ["2026-01-02", datetime.date(2026, 1, 2)], ids=["str", "date"]
+)
+def test_the_lookup_then_one_history_request_with_the_defaults(
+    client: Client, http: HttpMock, expiration: str | datetime.date
+):
     answer_history(http)
 
-    client.get_option_historicals("aapl", "2026-01-02", "122.5555", "call")
+    client.get_option_historicals("aapl", expiration, "122.5555", "call")
 
     assert urls(http) == [INSTRUMENTS, OPTION_INSTRUMENTS, HISTORY_URL]
+    assert sent(http)[1][2]["expiration_dates"] == "2026-01-02"
     assert sent(http)[2] == ("GET", HISTORY_URL, DEFAULT_HISTORY_QUERY)
 
 
@@ -125,9 +132,21 @@ def test_a_lookup_failure_reaches_the_caller_with_no_history_request(
         (("AAPL", "2026-01-02", "abc", "call"), ValueError),
         (("AAPL", "2026-01-02", "122.5555", "both"), ValueError),
         (("AAPL", "2026-1-2", "122.5555", "call"), ValueError),
+        (
+            ("AAPL", datetime.datetime(2026, 1, 2, 9, 30, tzinfo=datetime.UTC), "122.5555", "call"),
+            TypeError,
+        ),
         (("  ", "2026-01-02", "122.5555", "call"), ValueError),
     ],
-    ids=["float strike", "bool strike", "unreadable strike", "type", "date", "blank symbol"],
+    ids=[
+        "float strike",
+        "bool strike",
+        "unreadable strike",
+        "type",
+        "date",
+        "datetime",
+        "blank symbol",
+    ],
 )
 def test_a_lookup_input_refusal_reaches_the_caller_before_any_request(
     arguments: tuple[Any, ...], error: type[Exception], client: Client, http: HttpMock

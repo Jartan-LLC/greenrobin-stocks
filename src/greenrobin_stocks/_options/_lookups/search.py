@@ -12,6 +12,7 @@ from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import IncompleteResponseError, normalize_symbol
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._models.numeric_input import plain_decimal
+from greenrobin_stocks._models.time_input import day_text
 from greenrobin_stocks._options._lookups.chains import resolve_chains
 from greenrobin_stocks._options._lookups.checks import (
     CheckedContract,
@@ -47,7 +48,7 @@ def search_options(
     """
     params: dict[str, str] = {"chain_id": chain.id, "chain_symbol": chain.symbol, "state": _ACTIVE}
     if filters.expiration_date is not None:
-        params["expiration_dates"] = filters.expiration_date.isoformat()
+        params["expiration_dates"] = day_text(filters.expiration_date)
     if filters.strike_price is not None:
         params["strike_price"] = plain_decimal(filters.strike_price)
     if filters.option_type is not None:
@@ -111,7 +112,7 @@ def tradable_options(
     Args:
         state: The client's state.
         symbol: The symbol; trimmed and upper-cased before it is sent.
-        expiration_date: A ``YYYY-MM-DD`` date, or ``None``.
+        expiration_date: A ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``, or ``None``.
         strike_price: A ``Decimal``, ``str`` or integral strike, or ``None``.
         option_type: ``"call"`` or ``"put"``, or ``None``.
 
@@ -182,7 +183,7 @@ def option_for_contract(
     Args:
         state: The client's state.
         symbol: The symbol; trimmed and upper-cased before it is sent.
-        expiration_date: A ``YYYY-MM-DD`` date.
+        expiration_date: A ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``.
         strike_price: A ``Decimal``, ``str`` or integral strike.
         option_type: ``"call"`` or ``"put"``.
 
@@ -242,7 +243,7 @@ def find_contract(
         for field in ("id", "url"):
             if getattr(option, field) is None:
                 raise IncompleteResponseError(field, subject=symbol)
-    date = contract.expiration_date.isoformat()
+    date = day_text(contract.expiration_date)
     if not found:
         raise OptionNotFoundError(
             symbol=symbol,

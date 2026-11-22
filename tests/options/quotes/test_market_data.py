@@ -4,6 +4,7 @@ Every case runs on ``Client`` and ``AsyncClient`` through the harness, on the co
 fixtures and synthetic variants of them, and asserts the exact requests sent.
 """
 
+import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -152,13 +153,16 @@ def test_nothing_is_remembered(client: Client, http: HttpMock):
     assert len(http.calls) == 2
 
 
+@pytest.mark.parametrize(
+    "expiration", ["2026-01-02", datetime.date(2026, 1, 2)], ids=["str", "date"]
+)
 def test_market_data_by_contract_looks_the_option_up_then_reads_its_market_data(
-    client: Client, http: HttpMock
+    client: Client, http: HttpMock, expiration: str | datetime.date
 ):
     answer_aapl(http)
     answer_market_data(http, [OPTION_ID], json=load("get_option_market_data", 4))
 
-    result = client.get_option_market_data("aapl", "2026-01-02", "122.5555", "call")
+    result = client.get_option_market_data("aapl", expiration, "122.5555", "call")
 
     assert len(result) == 1
     assert isinstance(result[0], OptionQuote)
@@ -285,9 +289,14 @@ def test_a_ticker_without_a_tradable_chain_raises_for_the_whole_call(
         (("AAPL", "2026-01-02", "abc", "call"), ValueError, "strike_price"),
         (("AAPL", "2026-01-02", "122.5555", "both"), ValueError, "option_type"),
         (("AAPL", "2026-1-2", "122.5555", "call"), ValueError, "expiration_date"),
+        (
+            ("AAPL", datetime.datetime(2026, 1, 2, 9, 30, tzinfo=datetime.UTC), "122.5555", "call"),
+            TypeError,
+            r"^expiration_date must be a datetime\.date or a str .*not datetime",
+        ),
         (("  ", *CONTRACT), ValueError, "input_symbols"),
     ],
-    ids=["float", "bool", "abc", "both", "short-date", "blank"],
+    ids=["float", "bool", "abc", "both", "short-date", "datetime", "blank"],
 )
 def test_a_refused_input_raises_before_any_request(
     client: Client, http: HttpMock, args: tuple[Any, ...], error: type[Exception], argument: str

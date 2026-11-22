@@ -1,5 +1,6 @@
 """The option lookup methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine."""
 
+import datetime
 from decimal import Decimal
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
@@ -57,7 +58,7 @@ class SyncMethods(SyncCore):
         self,
         symbol: str,
         *,
-        expiration_date: str | None = None,
+        expiration_date: str | datetime.date | None = None,
         strike_price: Decimal | str | int | None = None,
         option_type: str | None = None,
     ) -> list[OptionInstrument]:
@@ -76,7 +77,8 @@ class SyncMethods(SyncCore):
 
         Args:
             symbol: The ticker.
-            expiration_date: Only options expiring on this ``YYYY-MM-DD`` date.
+            expiration_date: Only options expiring on this day, a ``datetime.date`` or a
+                ``str`` written ``YYYY-MM-DD``.
             strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int``.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
@@ -86,8 +88,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
-                included; nothing is sent.
+            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
+                ``float`` or ``bool`` strike included; nothing is sent.
             ValueError: A blank symbol, a malformed date, a strike that isn't a finite
                 number, or a type other than call or put; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
@@ -112,7 +114,7 @@ class SyncMethods(SyncCore):
     def get_option_instrument_data(
         self,
         symbol: str,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
         option_type: str,
     ) -> OptionInstrument:
@@ -129,7 +131,8 @@ class SyncMethods(SyncCore):
 
         Args:
             symbol: The ticker.
-            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
+                ``YYYY-MM-DD``.
             strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
             option_type: ``"call"`` or ``"put"``, in any case.
 
@@ -137,8 +140,8 @@ class SyncMethods(SyncCore):
             The option, with its ``id`` and ``url``.
 
         Raises:
-            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
-                included; nothing is sent.
+            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
+                ``float`` or ``bool`` strike included; nothing is sent.
             ValueError: A blank symbol, a malformed date, a strike that isn't a finite
                 number, or a type other than call or put; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
@@ -222,7 +225,7 @@ class AsyncMethods(AsyncCore):
         self,
         symbol: str,
         *,
-        expiration_date: str | None = None,
+        expiration_date: str | datetime.date | None = None,
         strike_price: Decimal | str | int | None = None,
         option_type: str | None = None,
     ) -> list[OptionInstrument]:
@@ -235,7 +238,8 @@ class AsyncMethods(AsyncCore):
 
         Args:
             symbol: The ticker.
-            expiration_date: Only options expiring on this ``YYYY-MM-DD`` date.
+            expiration_date: Only options expiring on this day, a ``datetime.date`` or a
+                ``str`` written ``YYYY-MM-DD``.
             strike_price: Only options of this strike, a ``Decimal``, ``str`` or ``int``.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
@@ -245,8 +249,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
-                included; nothing is sent.
+            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
+                ``float`` or ``bool`` strike included; nothing is sent.
             ValueError: A blank symbol, a malformed date, a strike that isn't a finite
                 number, or a type other than call or put; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.
@@ -271,7 +275,7 @@ class AsyncMethods(AsyncCore):
     async def get_option_instrument_data(
         self,
         symbol: str,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
         option_type: str,
     ) -> OptionInstrument:
@@ -283,7 +287,8 @@ class AsyncMethods(AsyncCore):
 
         Args:
             symbol: The ticker.
-            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
+                ``YYYY-MM-DD``.
             strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
             option_type: ``"call"`` or ``"put"``, in any case.
 
@@ -291,8 +296,8 @@ class AsyncMethods(AsyncCore):
             The option, with its ``id`` and ``url``.
 
         Raises:
-            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
-                included; nothing is sent.
+            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
+                ``float`` or ``bool`` strike included; nothing is sent.
             ValueError: A blank symbol, a malformed date, a strike that isn't a finite
                 number, or a type other than call or put; nothing is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol.

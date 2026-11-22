@@ -74,7 +74,7 @@ def market_data_for_contract(
     Args:
         state: The client's state.
         input_symbols: One ticker or several.
-        expiration_date: A ``YYYY-MM-DD`` date.
+        expiration_date: A ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``.
         strike_price: A ``Decimal``, ``str`` or integral strike.
         option_type: ``"call"`` or ``"put"``.
 

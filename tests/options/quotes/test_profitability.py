@@ -4,6 +4,7 @@ Every case runs on ``Client`` and ``AsyncClient`` through the harness. The bound
 chosen chance of profit compare as ``Decimal``s, both bounds included.
 """
 
+import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -76,6 +77,15 @@ def test_both_bounds_are_included_and_compared_exactly(
     assert len(results) == (1 if kept else 0)
     assert sent(http)[:2] == [instrument_request(), search_request(**DATE)]
     assert len(market_data_requests(http)) == 1
+
+
+def test_a_date_expiration_is_searched_as_its_text_and_matched(client: Client, http: HttpMock):
+    answer_committed(http, committed_entry(chance_of_profit_short="0.5"))
+
+    results = profitable(client, expiration_date=datetime.date(2026, 1, 2))
+
+    assert ids_of(results) == [OPTION_ID]
+    assert sent(http)[:2] == [instrument_request(), search_request(**DATE)]
 
 
 @pytest.mark.parametrize(

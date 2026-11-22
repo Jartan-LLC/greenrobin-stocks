@@ -109,7 +109,7 @@ def history_bars(answer: object, symbol: str) -> list[OptionHistoricalBar]:
 def option_history(
     state: ClientState,
     symbol: str,
-    expiration_date: str,
+    expiration_date: object,
     strike_price: object,
     option_type: str,
     **options: Unpack[OptionHistoricalsKeywords],
@@ -119,7 +119,8 @@ def option_history(
     Args:
         state: The client's state.
         symbol: The ticker; trimmed and upper-cased before it is sent.
-        expiration_date: The ``YYYY-MM-DD`` expiration date.
+        expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
+            ``YYYY-MM-DD``.
         strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
         option_type: ``"call"`` or ``"put"``.
         **options: ``interval``, ``span`` and ``bounds``, as ``OptionHistoricalsKeywords``.

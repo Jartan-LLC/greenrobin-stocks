@@ -21,7 +21,6 @@ from greenrobin_stocks._options._lookups.checks import CheckedContract as Checke
 from greenrobin_stocks._options._lookups.checks import OptionFilters as OptionFilters
 from greenrobin_stocks._options._lookups.checks import check_contract as check_contract
 from greenrobin_stocks._options._lookups.checks import check_filters as check_filters
-from greenrobin_stocks._options._lookups.checks import read_date as read_date
 from greenrobin_stocks._options._lookups.errors import (
     AmbiguousOptionError as AmbiguousOptionError,
 )

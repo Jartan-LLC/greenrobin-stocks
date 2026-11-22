@@ -4,6 +4,7 @@ Each is a thin pair over one routine, so the two clients can't differ, and each 
 logged-in client.
 """
 
+import datetime
 from decimal import Decimal
 
 from greenrobin_stocks._core import AsyncCore, SyncCore, requires_login
@@ -53,7 +54,7 @@ class SyncMethods(SyncCore):
     def get_option_market_data(
         self,
         input_symbols: Symbols,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
         option_type: str,
     ) -> list[OptionQuote | UnknownSymbol]:
@@ -70,7 +71,8 @@ class SyncMethods(SyncCore):
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
-            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
+                ``YYYY-MM-DD``.
             strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
             option_type: ``"call"`` or ``"put"``, in any case.
 
@@ -80,8 +82,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
-                included; nothing is sent.
+            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
+                ``float`` or ``bool`` strike included; nothing is sent.
             ValueError: A blank ticker, a malformed date, a strike that isn't a finite
                 number, or a type other than call or put; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
@@ -105,7 +107,7 @@ class SyncMethods(SyncCore):
     def find_options_by_expiration(
         self,
         input_symbols: Symbols,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         *,
         option_type: str | None = None,
     ) -> list[QuotedOption | UnknownSymbol]:
@@ -123,7 +125,8 @@ class SyncMethods(SyncCore):
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
-            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
+                ``YYYY-MM-DD``.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
@@ -133,7 +136,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument of the wrong type; nothing is sent.
+            TypeError: An argument of the wrong type, a ``datetime`` expiration date
+                included; nothing is sent.
             ValueError: A blank ticker, a malformed date or a type other than call or
                 put; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
@@ -200,7 +204,7 @@ class SyncMethods(SyncCore):
     def find_options_by_expiration_and_strike(
         self,
         input_symbols: Symbols,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
         *,
         option_type: str | None = None,
@@ -219,7 +223,8 @@ class SyncMethods(SyncCore):
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
-            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
+                ``YYYY-MM-DD``.
             strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
@@ -230,8 +235,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
-                included; nothing is sent.
+            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
+                ``float`` or ``bool`` strike included; nothing is sent.
             ValueError: A blank ticker, a malformed date, a strike that isn't a finite
                 number or a type other than call or put; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
@@ -273,7 +278,8 @@ class SyncMethods(SyncCore):
             **options: Only these keywords, each optional; any other raises
                 ``TypeError``:
 
-                - ``expiration_date``: only options expiring on this ``YYYY-MM-DD`` date.
+                - ``expiration_date``: only options expiring on this day, a
+                  ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``.
                 - ``strike_price``: only options of this strike, a ``Decimal``, ``str`` or
                   ``int``.
                 - ``option_type``: only ``"call"`` or only ``"put"`` options.
@@ -292,7 +298,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A keyword the finder doesn't take, or an argument of the wrong
-                type, a ``float`` or ``bool`` strike or bound included; nothing is sent.
+                type, a ``datetime`` expiration date or a ``float`` or ``bool`` strike or
+                bound included; nothing is sent.
             ValueError: A blank ticker, a malformed date, a strike or bound that isn't a
                 finite number, a floor above the ceiling, a type other than call or put, or
                 another ``type_profit``; nothing is sent.
@@ -337,7 +344,7 @@ class AsyncMethods(AsyncCore):
     async def get_option_market_data(
         self,
         input_symbols: Symbols,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
         option_type: str,
     ) -> list[OptionQuote | UnknownSymbol]:
@@ -349,7 +356,8 @@ class AsyncMethods(AsyncCore):
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
-            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
+                ``YYYY-MM-DD``.
             strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
             option_type: ``"call"`` or ``"put"``, in any case.
 
@@ -359,8 +367,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
-                included; nothing is sent.
+            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
+                ``float`` or ``bool`` strike included; nothing is sent.
             ValueError: A blank ticker, a malformed date, a strike that isn't a finite
                 number, or a type other than call or put; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
@@ -384,7 +392,7 @@ class AsyncMethods(AsyncCore):
     async def find_options_by_expiration(
         self,
         input_symbols: Symbols,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         *,
         option_type: str | None = None,
     ) -> list[QuotedOption | UnknownSymbol]:
@@ -396,7 +404,8 @@ class AsyncMethods(AsyncCore):
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
-            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
+                ``YYYY-MM-DD``.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
         Returns:
@@ -406,7 +415,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument of the wrong type; nothing is sent.
+            TypeError: An argument of the wrong type, a ``datetime`` expiration date
+                included; nothing is sent.
             ValueError: A blank ticker, a malformed date or a type other than call or
                 put; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
@@ -469,7 +479,7 @@ class AsyncMethods(AsyncCore):
     async def find_options_by_expiration_and_strike(
         self,
         input_symbols: Symbols,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
         *,
         option_type: str | None = None,
@@ -482,7 +492,8 @@ class AsyncMethods(AsyncCore):
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
-            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
+                ``YYYY-MM-DD``.
             strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
             option_type: Only ``"call"`` or only ``"put"`` options, in any case.
 
@@ -493,8 +504,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
-            TypeError: An argument of the wrong type, a ``float`` or ``bool`` strike
-                included; nothing is sent.
+            TypeError: An argument of the wrong type, a ``datetime`` expiration date or a
+                ``float`` or ``bool`` strike included; nothing is sent.
             ValueError: A blank ticker, a malformed date, a strike that isn't a finite
                 number or a type other than call or put; nothing is sent.
             NoTradableChainError: A ticker has no tradable chain; no market data is read.
@@ -527,7 +538,8 @@ class AsyncMethods(AsyncCore):
             **options: Only these keywords, each optional; any other raises
                 ``TypeError``:
 
-                - ``expiration_date``: only options expiring on this ``YYYY-MM-DD`` date.
+                - ``expiration_date``: only options expiring on this day, a
+                  ``datetime.date`` or a ``str`` written ``YYYY-MM-DD``.
                 - ``strike_price``: only options of this strike, a ``Decimal``, ``str`` or
                   ``int``.
                 - ``option_type``: only ``"call"`` or only ``"put"`` options.
@@ -546,7 +558,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: A keyword the finder doesn't take, or an argument of the wrong
-                type, a ``float`` or ``bool`` strike or bound included; nothing is sent.
+                type, a ``datetime`` expiration date or a ``float`` or ``bool`` strike or
+                bound included; nothing is sent.
             ValueError: A blank ticker, a malformed date, a strike or bound that isn't a
                 finite number, a floor above the ceiling, a type other than call or put, or
                 another ``type_profit``; nothing is sent.

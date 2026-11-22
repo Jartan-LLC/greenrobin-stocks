@@ -1,5 +1,6 @@
 """The position and history methods' surface on both clients."""
 
+import datetime
 import inspect
 import re
 from decimal import Decimal
@@ -39,7 +40,7 @@ METHODS: dict[str, tuple[list[tuple[str, object, object, object]], object]] = {
     "get_option_historicals": (
         [
             ("symbol", POSITIONAL, REQUIRED, str),
-            ("expiration_date", POSITIONAL, REQUIRED, str),
+            ("expiration_date", POSITIONAL, REQUIRED, str | datetime.date),
             ("strike_price", POSITIONAL, REQUIRED, Decimal | str | int),
             ("option_type", POSITIONAL, REQUIRED, str),
             ("options", Parameter.VAR_KEYWORD, REQUIRED, Unpack[OptionHistoricalsKeywords]),

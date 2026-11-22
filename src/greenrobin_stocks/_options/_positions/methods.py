@@ -4,6 +4,7 @@ Each is a thin pair over one routine, so the two clients can't differ. The posit
 need a logged-in client; the price history doesn't.
 """
 
+import datetime
 from decimal import Decimal
 from typing import Unpack
 
@@ -161,7 +162,7 @@ class SyncMethods(SyncCore):
     def get_option_historicals(
         self,
         symbol: str,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
         option_type: str,
         **options: Unpack[OptionHistoricalsKeywords],
@@ -179,7 +180,8 @@ class SyncMethods(SyncCore):
 
         Args:
             symbol: The ticker.
-            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
+                ``YYYY-MM-DD``.
             strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
             option_type: ``"call"`` or ``"put"``, in any case.
             **options: Only these keywords, each optional and compared exactly; any other
@@ -197,8 +199,8 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: A keyword other than ``interval``, ``span`` or ``bounds``, or an
-                argument of the wrong type, a ``float`` or ``bool`` strike included;
-                nothing is sent.
+                argument of the wrong type, a ``datetime`` expiration date or a ``float``
+                or ``bool`` strike included; nothing is sent.
             ValueError: An ``interval``, ``span`` or ``bounds`` outside its list, a blank
                 symbol, a malformed date, a strike that isn't a finite number, or a type
                 other than call or put; nothing is sent.
@@ -361,7 +363,7 @@ class AsyncMethods(AsyncCore):
     async def get_option_historicals(
         self,
         symbol: str,
-        expiration_date: str,
+        expiration_date: str | datetime.date,
         strike_price: Decimal | str | int,
         option_type: str,
         **options: Unpack[OptionHistoricalsKeywords],
@@ -374,7 +376,8 @@ class AsyncMethods(AsyncCore):
 
         Args:
             symbol: The ticker.
-            expiration_date: The ``YYYY-MM-DD`` expiration date.
+            expiration_date: The expiration date, a ``datetime.date`` or a ``str`` written
+                ``YYYY-MM-DD``.
             strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
             option_type: ``"call"`` or ``"put"``, in any case.
             **options: Only these keywords, each optional and compared exactly; any other
@@ -392,8 +395,8 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: A keyword other than ``interval``, ``span`` or ``bounds``, or an
-                argument of the wrong type, a ``float`` or ``bool`` strike included;
-                nothing is sent.
+                argument of the wrong type, a ``datetime`` expiration date or a ``float``
+                or ``bool`` strike included; nothing is sent.
             ValueError: An ``interval``, ``span`` or ``bounds`` outside its list, a blank
                 symbol, a malformed date, a strike that isn't a finite number, or a type
                 other than call or put; nothing is sent.

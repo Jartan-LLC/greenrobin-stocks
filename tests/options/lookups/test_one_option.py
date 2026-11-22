@@ -58,11 +58,16 @@ def assert_no_list_url(http: HttpMock) -> None:
         assert not (str(url.copy_with(query=None)) == OPTION_INSTRUMENTS and not url.query)
 
 
-def test_the_matching_option_is_returned_after_two_requests(client: Client, http: HttpMock):
+@pytest.mark.parametrize(
+    "expiration", ["2026-01-02", datetime.date(2026, 1, 2)], ids=["str", "date"]
+)
+def test_the_matching_option_is_returned_after_two_requests(
+    client: Client, http: HttpMock, expiration: str | datetime.date
+):
     answer_instrument(http)
     answer_search(http, option_page())
 
-    found = client.get_option_instrument_data("aapl", "2026-01-02", "122.5555", "call")
+    found = client.get_option_instrument_data("aapl", expiration, "122.5555", "call")
 
     assert isinstance(found, OptionInstrument)
     assert found.raw == option_page()["results"][0]
@@ -221,6 +226,11 @@ def test_no_chain_or_an_unknown_symbol_raises_after_one_request(
         ((5, *CONTRACT), (TypeError, r"^symbol")),
         (("AAPL", "2026-02-30", "1", "call"), (ValueError, r"^expiration_date")),
         (("AAPL", None, "1", "call"), (TypeError, r"^expiration_date")),
+        (("AAPL", "2026-1-2", "1", "call"), (ValueError, r"^expiration_date")),
+        (
+            ("AAPL", datetime.datetime(2026, 1, 2, 9, 30, tzinfo=datetime.UTC), "1", "call"),
+            (TypeError, r"^expiration_date must be a datetime\.date or a str .*not datetime"),
+        ),
         (("AAPL", "2026-01-02", "1", "both"), (ValueError, r"^option_type")),
         (("AAPL", "2026-01-02", "1", None), (TypeError, r"^option_type")),
     ],
@@ -233,6 +243,8 @@ def test_no_chain_or_an_unknown_symbol_raises_after_one_request(
         "int-symbol",
         "no-such-day",
         "no-date",
+        "short-date",
+        "datetime",
         "both",
         "no-type",
     ],

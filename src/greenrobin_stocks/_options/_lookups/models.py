@@ -18,15 +18,19 @@ from greenrobin_stocks._models.base import (
     text_field,
     timestamp_field,
 )
-from greenrobin_stocks._options._lookups.checks import read_date
+from greenrobin_stocks._models.time_input import check_day
 
 
 def read_date_list(value: Any) -> list[datetime.date]:
-    """Read a list of ``YYYY-MM-DD`` strings, by the same rule as a caller's date."""
+    """Read a list of ``YYYY-MM-DD`` strings, each by ``check_day``'s rule for a string."""
     if not isinstance(value, list):
         msg = "expected a list of dates"
         raise TypeError(msg)
-    return [read_date(item, argument="expiration_dates") for item in cast("list[object]", value)]
+    items = cast("list[object]", value)
+    if not all(isinstance(item, str) for item in items):
+        msg = "expected a list of strings"
+        raise TypeError(msg)
+    return [check_day(item, "expiration_dates") for item in items]
 
 
 class OptionTickSchedule(Model):

@@ -49,7 +49,6 @@ OPERATIONS = (
 # The vocabulary, importable from _lookups only.
 VOCABULARY = (
     "check_filters",
-    "read_date",
     "ChainRef",
     "pick_chain",
     "fits",

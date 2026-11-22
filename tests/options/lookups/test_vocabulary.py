@@ -29,7 +29,6 @@ from greenrobin_stocks._options._lookups import (
     matches,
     option_instrument_url,
     pick_chain,
-    read_date,
 )
 from tests.options.lookups.fixtures import CHAIN_ID, OPTION_ID, OTHER_CHAIN_ID, option
 
@@ -39,22 +38,34 @@ FLOAT_HINT = r"^strike_price must be a Decimal, a str or an int, not float; to p
 TWO_IDS = ("11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222")
 
 
-# read_date
-
-
-@pytest.mark.parametrize("value", ["2026-01-02", type("Text", (str,), {})("2026-01-02")])
-def test_a_date_string_reads_as_the_date(value: str):
-    assert read_date(value, argument="expiration_date") == datetime.date(2026, 1, 2)
+# The expiration date
 
 
 @pytest.mark.parametrize(
     "value",
-    [datetime.date(2026, 1, 2), None, 20260102],
-    ids=["date", "None", "int"],
+    ["2026-01-02", type("Text", (str,), {})("2026-01-02"), datetime.date(2026, 1, 2)],
+    ids=["str", "str-subclass", "date"],
 )
-def test_a_date_that_isnt_a_str_is_a_type_error_naming_the_argument(value: object):
-    with pytest.raises(TypeError, match=r"^expiration_date must be a str in YYYY-MM-DD form"):
-        read_date(value, argument="expiration_date")
+def test_an_expiration_date_reads_as_its_day(value: object):
+    assert check_filters(expiration_date=value).expiration_date == datetime.date(2026, 1, 2)
+    assert check_contract(value, "1", "call").expiration_date == datetime.date(2026, 1, 2)
+
+
+@pytest.mark.parametrize(
+    ("value", "type_name"),
+    [(datetime.datetime(2026, 1, 2, 9, 30, tzinfo=datetime.UTC), "datetime"), (20260102, "int")],
+    ids=["datetime", "int"],
+)
+def test_an_expiration_date_of_another_type_is_a_type_error_naming_it(
+    value: object, type_name: str
+):
+    message = (
+        rf"^expiration_date must be a datetime\.date or a str written YYYY-MM-DD, not {type_name}"
+    )
+    with pytest.raises(TypeError, match=message):
+        check_filters(expiration_date=value)
+    with pytest.raises(TypeError, match=message):
+        check_contract(value, "1", "call")
 
 
 @pytest.mark.parametrize(
@@ -62,10 +73,13 @@ def test_a_date_that_isnt_a_str_is_a_type_error_naming_the_argument(value: objec
     ["2026-1-2", "2026-02-30", " 2026-01-02", "2026-01-02\n", "\uff12\uff10\uff12\uff16-01-02"],
     ids=["short", "no-such-day", "space", "newline", "non-ascii"],
 )
-def test_a_malformed_date_is_a_value_error_naming_the_argument(value: str):
-    with pytest.raises(ValueError, match=r"^expiration_date must") as raised:
-        read_date(value, argument="expiration_date")
+def test_a_malformed_expiration_date_is_a_value_error_naming_it(value: str):
+    message = r"^expiration_date must be a calendar day written YYYY-MM-DD"
+    with pytest.raises(ValueError, match=message) as raised:
+        check_filters(expiration_date=value)
     assert raised.value.__context__ is None
+    with pytest.raises(ValueError, match=message):
+        check_contract(value, "1", "call")
 
 
 # check_filters and check_contract
@@ -106,10 +120,18 @@ def test_a_strike_reads_as_its_exact_decimal(given: object, read: str):
         ({"strike_price": "nan"}, ValueError, r"^strike_price must be a finite decimal number"),
         ({"option_type": "both"}, ValueError, r"^option_type must be 'call' or 'put'$"),
         ({"option_type": 1}, TypeError, r"^option_type must be a str, 'call' or 'put', not int$"),
-        ({"expiration_date": "2026-1-2"}, ValueError, r"^expiration_date must be in YYYY-MM-DD"),
-        ({"expiration_date": datetime.date(2026, 1, 2)}, TypeError, r"^expiration_date must be"),
+        (
+            {"expiration_date": "2026-1-2"},
+            ValueError,
+            r"^expiration_date must be a calendar day written YYYY-MM-DD",
+        ),
+        (
+            {"expiration_date": datetime.datetime(2026, 1, 2, 9, 30, tzinfo=datetime.UTC)},
+            TypeError,
+            r"^expiration_date must be a datetime\.date or a str .*not datetime",
+        ),
     ],
-    ids=["float", "bool", "abc", "nan", "type-both", "type-int", "date-short", "date-object"],
+    ids=["float", "bool", "abc", "nan", "type-both", "type-int", "date-short", "date-datetime"],
 )
 def test_a_refused_filter_raises_naming_it(
     arguments: dict[str, Any], error: type[Exception], message: str

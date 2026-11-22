@@ -6,6 +6,7 @@ instrument lookup and one search per ticker, then the market data of every optio
 batches of ``MARKET_DATA_BATCH``.
 """
 
+import datetime
 from typing import Any
 
 import pytest
@@ -58,6 +59,7 @@ FINDERS: dict[str, tuple[tuple[Any, ...], dict[str, Any], dict[str, str]]] = {
     "find_options_by_specific_profitability": ((), {"expiration_date": "2026-01-02"}, DATE),
 }
 TYPED_FINDERS = [name for name in FINDERS if name != "find_options_by_specific_profitability"]
+AT_NINE_THIRTY = datetime.datetime(2026, 1, 2, 9, 30, tzinfo=datetime.UTC)
 
 
 def find(client: Client, name: str, symbols: Any, **extra: Any) -> list[Any]:
@@ -132,8 +134,11 @@ def test_twenty_options_over_two_tickers_take_two_market_data_requests(
     ],
     ids=["expiration", "expiration-and-strike"],
 )
+@pytest.mark.parametrize(
+    "expiration", ["2026-01-02", datetime.date(2026, 1, 2)], ids=["str", "date"]
+)
 def test_expiration_finders_search_the_date_on_the_committed_fixtures(
-    client: Client, http: HttpMock, name: str, option_id: str
+    client: Client, http: HttpMock, name: str, option_id: str, expiration: str | datetime.date
 ):
     # Each finder's captured fixtures are named after it.
     fixture = name
@@ -142,7 +147,7 @@ def test_expiration_finders_search_the_date_on_the_committed_fixtures(
     answer_search(http, load(fixture, 3), **filters)
     answer_market_data(http, [option_id], json=load(fixture, 5))
 
-    results = getattr(client, name)("AAPL", *args)
+    results = getattr(client, name)("AAPL", expiration, *args[1:])
 
     assert ids_of(results) == [option_id]
     assert results[0].quote.raw == load(fixture, 5)["results"][0]
@@ -409,13 +414,47 @@ REFUSALS: list[tuple[tuple[str, tuple[Any, ...], dict[str, Any]], tuple[type[Exc
         ("find_options_by_expiration_and_strike", ("2026-01-02", 122.5), {}),
         (TypeError, "strike_price"),
     ),
+    (
+        ("find_options_by_expiration", (AT_NINE_THIRTY,), {}),
+        (TypeError, r"^expiration_date must be a datetime\.date or a str .*not datetime"),
+    ),
+    (
+        ("find_options_by_expiration_and_strike", ("2026-1-2", "122.5555"), {}),
+        (ValueError, "expiration_date"),
+    ),
+    (
+        ("find_options_by_expiration_and_strike", (AT_NINE_THIRTY, "122.5555"), {}),
+        (TypeError, r"^expiration_date must be a datetime\.date or a str .*not datetime"),
+    ),
+    (
+        ("find_options_by_specific_profitability", (), {"expiration_date": "2026-1-2"}),
+        (ValueError, "expiration_date"),
+    ),
+    (
+        ("find_options_by_specific_profitability", (), {"expiration_date": AT_NINE_THIRTY}),
+        (TypeError, r"^expiration_date must be a datetime\.date or a str .*not datetime"),
+    ),
 ]
 
 
 @pytest.mark.parametrize(
     ("call", "refusal"),
     REFUSALS,
-    ids=["float", "bool", "abc", "both", "short-date", "none-date", "none-strike", "float-both"],
+    ids=[
+        "float",
+        "bool",
+        "abc",
+        "both",
+        "short-date",
+        "none-date",
+        "none-strike",
+        "float-both",
+        "datetime",
+        "and-strike-short-date",
+        "and-strike-datetime",
+        "profitability-short-date",
+        "profitability-datetime",
+    ],
 )
 def test_a_refused_input_raises_before_any_request(
     client: Client,
