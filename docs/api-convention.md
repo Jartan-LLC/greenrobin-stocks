@@ -25,7 +25,10 @@ name.
 Other documents cover what this page leaves out:
 
 - the deprecation rule, and which changes count under semantic versioning: the support contract;
-- every 3.4.16 name these rules rename or remove, and how to update a call: the migration guide;
+- what became of each name greenrobin-stocks 3.4.16 exported, the private build this page
+  compares 4.0.0 with: the API changes page;
+- how to move code written for robin_stocks 3.4.0, the public release, to 4.0.0: the migration
+  guide;
 - how models convert fields, the number types in responses, and the number types inputs accept:
   the documentation of the models and of numeric inputs;
 - the exception classes and which one a failure raises: the error-handling documentation;
@@ -74,9 +77,9 @@ ticker, `input_symbols` for one or more tickers, `account_number`, `expiration_d
 **Applies to:** the method names, parameter names and dictionary-argument keys of `Client` and
 `AsyncClient`.
 
-**Reason:** migrating from 3.4.16 is one line, `rh = greenrobin_stocks.Client()`, plus the renames
-the migration guide lists. Each rename costs every caller an edit, so it has to fix something a
-caller would otherwise get wrong.
+**Reason:** apart from the import, migrating takes one line, `rh = greenrobin_stocks.Client()`,
+plus the renames the migration guide and the API changes page list. Each rename costs every
+caller an edit, so it has to fix something a caller would otherwise get wrong.
 
 **Mark:** Review
 
