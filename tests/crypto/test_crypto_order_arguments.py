@@ -354,16 +354,23 @@ def test_a_bad_symbol_is_refused(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     refused(http, caplog, lambda: call(Renamed()), error, detail)
 
 
+ONLY_GTC = r"^time_in_force must be 'gtc', the only time in force crypto orders accept; got "
+
+
 @pytest.mark.parametrize(
     ("time_in_force", "error", "detail"),
     [
         (1, TypeError, r"^time_in_force must be a str, not int$"),
         (None, TypeError, r"^time_in_force must be a str, not NoneType$"),
         (b"gtc", TypeError, r"^time_in_force must be a str, not bytes$"),
-        ("", ValueError, r"^time_in_force must name a time in force, got ''$"),
-        ("   ", ValueError, r"^time_in_force must name a time in force, got '   '$"),
+        ("", ValueError, rf"{ONLY_GTC}''$"),
+        ("   ", ValueError, rf"{ONLY_GTC}'   '$"),
+        ("gfd", ValueError, rf"{ONLY_GTC}'gfd'$"),
+        ("ioc", ValueError, rf"{ONLY_GTC}'ioc'$"),
+        ("day", ValueError, rf"{ONLY_GTC}'day'$"),
+        ("g tc", ValueError, rf"{ONLY_GTC}'g tc'$"),
     ],
-    ids=["int", "none", "bytes", "empty", "blank"],
+    ids=["int", "none", "bytes", "empty", "blank", "gfd", "ioc", "day", "inner-space"],
 )
 @pytest.mark.parametrize("call", CALLS)
 def test_a_bad_time_in_force_is_refused(  # noqa: PLR0913, PLR0917 -- pytest fixtures

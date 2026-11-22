@@ -105,8 +105,11 @@ def test_each_call_sends_a_fresh_ref_id(client: Client, http: HttpMock, branch: 
     assert ref_ids[0] != ref_ids[1]
 
 
-@pytest.mark.parametrize("time_in_force", ["gtc", "ioc", "GTC", "anything"])
-def test_a_string_time_in_force_is_sent_as_given(
+GTC_VARIANTS = ["gtc", "GTC", " gtc", "Gtc\t"]
+
+
+@pytest.mark.parametrize("time_in_force", GTC_VARIANTS)
+def test_a_limit_order_sends_gtc_in_any_case_or_spacing_as_gtc(
     client: Client, http: HttpMock, time_in_force: str
 ):
     register_order_reads(http)
@@ -114,7 +117,7 @@ def test_a_string_time_in_force_is_sent_as_given(
 
     client.order_sell_crypto_limit("DOGE", "10", "0.01", time_in_force=time_in_force)
 
-    assert posted_body(http)["time_in_force"] == time_in_force
+    assert posted_body(http)["time_in_force"] == "gtc"
 
 
 def with_time_in_force(call: Callable[[Client, str], object]) -> Callable[[Client, str], object]:
@@ -122,7 +125,7 @@ def with_time_in_force(call: Callable[[Client, str], object]) -> Callable[[Clien
     return call
 
 
-@pytest.mark.parametrize("time_in_force", ["gtc", "GTC", " gtc"])
+@pytest.mark.parametrize("time_in_force", GTC_VARIANTS)
 @pytest.mark.parametrize(
     "call",
     [
@@ -164,7 +167,7 @@ def with_time_in_force(call: Callable[[Client, str], object]) -> Callable[[Clien
         ),
     ],
 )
-def test_a_market_order_sends_gtc_as_given(
+def test_a_market_order_sends_gtc_in_any_case_or_spacing_as_gtc(
     client: Client, http: HttpMock, call: Callable[[Client, str], object], time_in_force: str
 ):
     register_order_reads(http, quote=order_quote())
@@ -173,7 +176,7 @@ def test_a_market_order_sends_gtc_as_given(
     call(client, time_in_force)
 
     body = posted_body(http)
-    assert (body["type"], body["time_in_force"]) == ("market", time_in_force)
+    assert (body["type"], body["time_in_force"]) == ("market", "gtc")
 
 
 # By-dollar quantities, rounded up at the reference price, buys and sells alike

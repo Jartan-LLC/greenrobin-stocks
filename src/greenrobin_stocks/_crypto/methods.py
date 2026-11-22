@@ -323,8 +323,9 @@ class SyncMethods(SyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             quantity: The quantity to buy, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's quantity step.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -337,9 +338,10 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. A quantity off the pair's
-                increment raises it after the account and pairs reads; no quote or order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                quantity off the pair's increment raises it after the account and pairs reads; no
+                quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -395,8 +397,9 @@ class SyncMethods(SyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             amount_in_dollars: The dollar amount to buy, a ``Decimal``, a ``str`` or an ``int``,
                 greater than zero.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -409,10 +412,10 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. An ``amount_in_dollars``
-                too large for the price, whose quantity is too long to send, raises it after the
-                account, pairs and quote reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. An
+                ``amount_in_dollars`` too large for the price, whose quantity is too long to send,
+                raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -472,8 +475,9 @@ class SyncMethods(SyncCore):
                 and a whole multiple of the pair's quantity step.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -487,10 +491,10 @@ class SyncMethods(SyncCore):
                 ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. A price or quantity off
-                the pair's increment raises it after the account and pairs reads; no quote or order
-                is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                price or quantity off the pair's increment raises it after the account and pairs
+                reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -553,8 +557,9 @@ class SyncMethods(SyncCore):
                 greater than zero.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -568,11 +573,12 @@ class SyncMethods(SyncCore):
                 ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. A limit price off the
-                pair's increment raises it after the account and pairs reads; no quote or order is
-                sent. An ``amount_in_dollars`` too large for the limit price, whose quantity is too
-                long to send, raises it after those reads; no quote or order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                limit price off the pair's increment raises it after the account and pairs reads; no
+                quote or order is sent. An ``amount_in_dollars`` too large for the limit price,
+                whose quantity is too long to send, raises it after those reads; no quote or order
+                is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -627,8 +633,9 @@ class SyncMethods(SyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             quantity: The quantity to sell, a ``Decimal``, a ``str`` or an ``int``, greater than
                 zero and a whole multiple of the pair's quantity step.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -641,9 +648,10 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. A quantity off the pair's
-                increment raises it after the account and pairs reads; no quote or order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                quantity off the pair's increment raises it after the account and pairs reads; no
+                quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -701,8 +709,9 @@ class SyncMethods(SyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             amount_in_dollars: The dollar amount to sell, a ``Decimal``, a ``str`` or an ``int``,
                 greater than zero.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -715,10 +724,10 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. An ``amount_in_dollars``
-                too large for the price, whose quantity is too long to send, raises it after the
-                account, pairs and quote reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. An
+                ``amount_in_dollars`` too large for the price, whose quantity is too long to send,
+                raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -778,8 +787,9 @@ class SyncMethods(SyncCore):
                 zero and a whole multiple of the pair's quantity step.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -793,10 +803,10 @@ class SyncMethods(SyncCore):
                 ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. A price or quantity off
-                the pair's increment raises it after the account and pairs reads; no quote or order
-                is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                price or quantity off the pair's increment raises it after the account and pairs
+                reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -861,8 +871,9 @@ class SyncMethods(SyncCore):
                 greater than zero.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -876,11 +887,12 @@ class SyncMethods(SyncCore):
                 ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. A limit price off the
-                pair's increment raises it after the account and pairs reads; no quote or order is
-                sent. An ``amount_in_dollars`` too large for the limit price, whose quantity is too
-                long to send, raises it after those reads; no quote or order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                limit price off the pair's increment raises it after the account and pairs reads; no
+                quote or order is sent. An ``amount_in_dollars`` too large for the limit price,
+                whose quantity is too long to send, raises it after those reads; no quote or order
+                is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -959,8 +971,9 @@ class SyncMethods(SyncCore):
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment; ``None``, the default, places a
                 market order. Zero is refused, never read as a market order.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -973,13 +986,13 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` or
-                ``time_in_force`` is empty once trimmed, or ``side`` or ``amount_in`` is outside its
-                values; nothing is sent. A price or quantity off the pair's increment raises it
-                after the account and pairs reads; no quote or order is sent. A dollar
-                ``quantity_or_price`` too large for the price, whose quantity is too long to send,
-                raises it after the account and pairs reads, and the quote read for a market order;
-                no order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, ``time_in_force`` is anything but ``"gtc"``, or ``side`` or
+                ``amount_in`` is outside its values; nothing is sent. A price or quantity off the
+                pair's increment raises it after the account and pairs reads; no quote or order is
+                sent. A dollar ``quantity_or_price`` too large for the price, whose quantity is too
+                long to send, raises it after the account and pairs reads, and the quote read for a
+                market order; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1430,8 +1443,9 @@ class AsyncMethods(AsyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             quantity: The quantity to buy, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's quantity step.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1444,9 +1458,10 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. A quantity off the pair's
-                increment raises it after the account and pairs reads; no quote or order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                quantity off the pair's increment raises it after the account and pairs reads; no
+                quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1502,8 +1517,9 @@ class AsyncMethods(AsyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             amount_in_dollars: The dollar amount to buy, a ``Decimal``, a ``str`` or an ``int``,
                 greater than zero.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1516,10 +1532,10 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. An ``amount_in_dollars``
-                too large for the price, whose quantity is too long to send, raises it after the
-                account, pairs and quote reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. An
+                ``amount_in_dollars`` too large for the price, whose quantity is too long to send,
+                raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1579,8 +1595,9 @@ class AsyncMethods(AsyncCore):
                 and a whole multiple of the pair's quantity step.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1594,10 +1611,10 @@ class AsyncMethods(AsyncCore):
                 ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. A price or quantity off
-                the pair's increment raises it after the account and pairs reads; no quote or order
-                is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                price or quantity off the pair's increment raises it after the account and pairs
+                reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1660,8 +1677,9 @@ class AsyncMethods(AsyncCore):
                 greater than zero.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1675,11 +1693,12 @@ class AsyncMethods(AsyncCore):
                 ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. A limit price off the
-                pair's increment raises it after the account and pairs reads; no quote or order is
-                sent. An ``amount_in_dollars`` too large for the limit price, whose quantity is too
-                long to send, raises it after those reads; no quote or order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                limit price off the pair's increment raises it after the account and pairs reads; no
+                quote or order is sent. An ``amount_in_dollars`` too large for the limit price,
+                whose quantity is too long to send, raises it after those reads; no quote or order
+                is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1734,8 +1753,9 @@ class AsyncMethods(AsyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             quantity: The quantity to sell, a ``Decimal``, a ``str`` or an ``int``, greater than
                 zero and a whole multiple of the pair's quantity step.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1748,9 +1768,10 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. A quantity off the pair's
-                increment raises it after the account and pairs reads; no quote or order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                quantity off the pair's increment raises it after the account and pairs reads; no
+                quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1808,8 +1829,9 @@ class AsyncMethods(AsyncCore):
             symbol: The asset's code, such as ``"DOGE"``, in any case, surrounding spaces ignored.
             amount_in_dollars: The dollar amount to sell, a ``Decimal``, a ``str`` or an ``int``,
                 greater than zero.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1822,10 +1844,10 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. An ``amount_in_dollars``
-                too large for the price, whose quantity is too long to send, raises it after the
-                account, pairs and quote reads; no order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. An
+                ``amount_in_dollars`` too large for the price, whose quantity is too long to send,
+                raises it after the account, pairs and quote reads; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1885,8 +1907,9 @@ class AsyncMethods(AsyncCore):
                 zero and a whole multiple of the pair's quantity step.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1900,10 +1923,10 @@ class AsyncMethods(AsyncCore):
                 ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. A price or quantity off
-                the pair's increment raises it after the account and pairs reads; no quote or order
-                is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                price or quantity off the pair's increment raises it after the account and pairs
+                reads; no quote or order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -1968,8 +1991,9 @@ class AsyncMethods(AsyncCore):
                 greater than zero.
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -1983,11 +2007,12 @@ class AsyncMethods(AsyncCore):
                 ``None``, an option is passed by position, or a number is a ``bool``, a ``float``
                 or any type other than ``Decimal``, ``str`` or an integral type such as ``int``;
                 nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, or ``symbol`` or
-                ``time_in_force`` is empty once trimmed; nothing is sent. A limit price off the
-                pair's increment raises it after the account and pairs reads; no quote or order is
-                sent. An ``amount_in_dollars`` too large for the limit price, whose quantity is too
-                long to send, raises it after those reads; no quote or order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, or ``time_in_force`` is anything but ``"gtc"``; nothing is sent. A
+                limit price off the pair's increment raises it after the account and pairs reads; no
+                quote or order is sent. An ``amount_in_dollars`` too large for the limit price,
+                whose quantity is too long to send, raises it after those reads; no quote or order
+                is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.
@@ -2066,8 +2091,9 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price, a ``Decimal``, a ``str`` or an ``int``, greater than zero
                 and a whole multiple of the pair's price increment; ``None``, the default, places a
                 market order. Zero is refused, never read as a market order.
-            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default, sent
-                as given.
+            time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default and the
+                only value crypto orders accept, in any case, surrounding spaces ignored; it is
+                sent as ``"gtc"``.
 
         Returns:
             The order as Robinhood answered it, a ``CryptoOrder``, or ``None`` when Robinhood
@@ -2080,13 +2106,13 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``time_in_force`` isn't a ``str``, an option is passed by
                 position, or a number is a ``bool``, a ``float`` or any type other than
                 ``Decimal``, ``str`` or an integral type such as ``int``; nothing is sent.
-            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` or
-                ``time_in_force`` is empty once trimmed, or ``side`` or ``amount_in`` is outside its
-                values; nothing is sent. A price or quantity off the pair's increment raises it
-                after the account and pairs reads; no quote or order is sent. A dollar
-                ``quantity_or_price`` too large for the price, whose quantity is too long to send,
-                raises it after the account and pairs reads, and the quote read for a market order;
-                no order is sent.
+            ValueError: A number is malformed, not finite, zero or negative, ``symbol`` is empty
+                once trimmed, ``time_in_force`` is anything but ``"gtc"``, or ``side`` or
+                ``amount_in`` is outside its values; nothing is sent. A price or quantity off the
+                pair's increment raises it after the account and pairs reads; no quote or order is
+                sent. A dollar ``quantity_or_price`` too large for the price, whose quantity is too
+                long to send, raises it after the account and pairs reads, and the quote read for a
+                market order; no order is sent.
             NoCryptoAccountError: The login has no crypto account, raised after the account read;
                 nothing else is sent.
             UnknownCryptoPairError: No pair has the symbol as its asset code; no order is sent.

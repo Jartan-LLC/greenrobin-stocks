@@ -223,10 +223,11 @@ def test_a_docstring_gives_a_pair_increment_too_long_to_write_to_the_data_error(
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
-def test_a_docstring_refuses_a_symbol_or_time_in_force_empty_once_trimmed(cls: type, name: str):
+def test_a_docstring_refuses_an_empty_symbol_and_any_time_in_force_but_gtc(cls: type, name: str):
     value_error = doc_of(cls, name).split(" ValueError: ", maxsplit=1)[1]
 
-    assert "``symbol`` or ``time_in_force`` is empty once trimmed" in value_error
+    assert "``symbol`` is empty once trimmed" in value_error
+    assert '``time_in_force`` is anything but ``"gtc"``' in value_error
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
@@ -239,14 +240,15 @@ def test_only_a_limit_docstring_refuses_a_none_limit_price(cls: type, name: str)
 
 @pytest.mark.parametrize("cls", CLIENTS)
 @pytest.mark.parametrize("name", METHODS)
-def test_each_docstring_states_the_gtc_default_and_refuses_no_gtc(cls: type, name: str):
+def test_each_docstring_states_gtc_as_the_default_and_only_value(cls: type, name: str):
     doc = doc_of(cls, name)
     args = doc.split(" Args: ", maxsplit=1)[1].split(" Returns: ", maxsplit=1)[0]
-    raises = doc.split(" Raises: ", maxsplit=1)[1]
+    time_in_force = args.split(" time_in_force: ", maxsplit=1)[1]
 
-    assert 'time_in_force: The time in force, ``"gtc"`` (good till cancelled) by default' in args
-    assert "refused" not in args.split("time_in_force: ", maxsplit=1)[1]
-    assert '``"gtc"``' not in raises
+    assert time_in_force.startswith(
+        'The time in force, ``"gtc"`` (good till cancelled) by default and the only value crypto'
+        ' orders accept, in any case, surrounding spaces ignored; it is sent as ``"gtc"``.'
+    )
 
 
 @pytest.mark.parametrize("cls", CLIENTS)
