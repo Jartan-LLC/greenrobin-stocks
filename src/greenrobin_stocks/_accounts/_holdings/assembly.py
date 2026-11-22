@@ -3,7 +3,9 @@
 Each position is held with its own account's records and its instrument's entry, so every
 value of a holding comes from that one account. A ``NotFound`` entry, or an instrument
 whose ``state`` is ``"inactive"``, is an inactive instrument: its symbol is asked for no
-quote and no fundamentals, and its holding has no market values.
+quote and no fundamentals, and its holding has no market values. Quotes and fundamentals
+are asked by symbol, and a delisted stock's ticker can be reused, so a holding takes a
+quote or fundamentals record only when it names the holding's own instrument.
 """
 
 from collections.abc import Iterable, Mapping, Sequence
@@ -126,18 +128,45 @@ def _asked_symbol(held: HeldPosition) -> str | None:
     return normalize_symbol(symbol)
 
 
-def refs_for(helds: Iterable[HeldPosition]) -> list[InstrumentRef]:
-    """One instrument ref per distinct normalized symbol of the non-inactive holdings.
+def asked_symbols(helds: Iterable[HeldPosition]) -> list[str]:
+    """The distinct normalized symbols of the non-inactive holdings, first seen first.
 
-    Each ref is the first holding's asked with its symbol, in the order the symbols are
-    first seen; the quotes and fundamentals are asked for these symbols, in this order.
+    The quotes are asked for these symbols, in this order.
     """
-    first: dict[str, HeldPosition] = {}
+    symbols: dict[str, None] = {}
     for held in helds:
         symbol = _asked_symbol(held)
         if symbol is not None:
-            first.setdefault(symbol, held)
-    return [_ref(symbol, held) for symbol, held in first.items()]
+            symbols.setdefault(symbol)
+    return list(symbols)
+
+
+def _quoted_id(quote: StockQuote | UnknownSymbol | None) -> str | None:
+    """The instrument id a quote names, lower-cased; ``None`` with no quote or no id."""
+    if not isinstance(quote, StockQuote) or quote.instrument_id is None:
+        return None
+    return quote.instrument_id.lower()
+
+
+def fundamentals_refs(
+    helds: Iterable[HeldPosition], quotes: Mapping[str, StockQuote | UnknownSymbol]
+) -> list[InstrumentRef]:
+    """One instrument ref per quoted symbol whose fundamentals a holding of it can take.
+
+    The ref is the first holding's whose instrument the symbol's quote names, or, when the
+    quote names none (unknown, or without an id), the symbol's first holding's. A symbol
+    whose quote names an instrument none of its holdings has is left out: the fundamentals
+    answered for it would be that other instrument's, and would match no ref.
+    """
+    chosen: dict[str, HeldPosition] = {}
+    for held in helds:
+        symbol = _asked_symbol(held)
+        if symbol is None:
+            continue
+        quoted = _quoted_id(quotes.get(symbol))
+        if quoted is None or quoted == held.instrument_id:
+            chosen.setdefault(symbol, held)
+    return [_ref(symbol, held) for symbol, held in chosen.items()]
 
 
 def _instrument_url(held: HeldPosition) -> str | None:
@@ -151,8 +180,8 @@ def _ref(symbol: str, held: HeldPosition) -> InstrumentRef:
     return InstrumentRef(symbol=symbol, id=held.instrument_id, url=_instrument_url(held) or "")
 
 
-def _price(quote: StockQuote | UnknownSymbol | None) -> Decimal | None:
-    if not isinstance(quote, StockQuote):
+def _price(quote: StockQuote | UnknownSymbol | None, held: HeldPosition) -> Decimal | None:
+    if not isinstance(quote, StockQuote) or _quoted_id(quote) != held.instrument_id:
         return None
     try:
         return select_price(quote)
@@ -174,7 +203,8 @@ def holding(
     Args:
         held: The position, its account's records and its instrument's entry.
         quotes: The quotes answer's entries, by the normalized symbol sent.
-        fundamentals: The fundamentals answer's entries, by the same symbols.
+        fundamentals: The fundamentals answer's entries, by the instrument id of the ref
+            each was asked with.
         dividends: Each account's dividends, by its number; ``None`` without
             ``with_dividends``.
 
@@ -183,11 +213,11 @@ def holding(
     """
     asked = _asked_symbol(held)
     quote = None if asked is None else quotes.get(asked)
-    answer = None if asked is None else fundamentals.get(asked)
+    answer = None if asked is None else fundamentals.get(held.instrument_id)
     account_dividends = None if dividends is None else dividends[held.records.number]
     position, account, portfolio = held.position, held.records.account, held.records.portfolio
     record = _record(held)
-    price = _price(quote)
+    price = _price(quote, held)
     quantity = position.quantity
     total = figures.total_equity(portfolio.equity, portfolio.extended_hours_equity)
     cash = figures.account_cash(account.cash, account.uncleared_deposits)
@@ -197,7 +227,7 @@ def holding(
         "instrument_state": INACTIVE if record is None else record.state,
         "name": None if record is None else record.simple_name or record.name,
         "type": None if record is None else record.type,
-        "id": position.instrument_id,
+        "id": held.instrument_id,
     }
     numbers: dict[str, Decimal | None] = {
         "quantity": quantity,

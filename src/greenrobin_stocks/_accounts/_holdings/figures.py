@@ -1,10 +1,10 @@
-"""A holding's computed values: exact, unrounded, in contexts of their own.
+"""A holding's computed values, in contexts of their own: exact, quotients to 28 digits.
 
 A caller's ``decimal`` context (``decimal.getcontext().prec = 2``, say) must not change a
 figure the library computes. Products, sums and differences run in ``EXACT``, whose rule
-``_records.figures`` states; each quotient runs in ``QUOTIENT``, the full precision of
-``Decimal`` division. Each formula returns ``None`` when an input it
-needs is ``None``, and never raises for an absent input.
+``_records.figures`` states; each quotient runs in ``QUOTIENT``, rounded half to even to
+28 significant digits. Each formula returns ``None`` when an input it needs is ``None``,
+and never raises for an absent input.
 """
 
 import decimal

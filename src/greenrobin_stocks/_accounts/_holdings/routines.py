@@ -3,7 +3,8 @@
 Every request comes from an operation another sub-package or slot owns, run with
 ``yield from``, each step starting only after the one before has returned: the account
 step, each account's positions, each portfolio, the instruments by id, one quotes and one
-fundamentals request, then the dividends when asked. None of them grows in number with the
+fundamentals request, then the dividends when asked. The fundamentals request is left out
+when every quote names an instrument no holding has. None of them grows in number with the
 positions, except at a page boundary; the instruments, quotes and fundamentals requests grow
 in length instead, each carrying every id or symbol in its URL. Every failure raises for the
 whole call; nothing is remembered between calls.
@@ -16,9 +17,10 @@ from greenrobin_stocks._accounts._holdings.assembly import (
     AccountRecords,
     HeldPosition,
     OpenPosition,
+    asked_symbols,
+    fundamentals_refs,
     holding,
     keyed,
-    refs_for,
 )
 from greenrobin_stocks._accounts._holdings.models import Holding
 from greenrobin_stocks._accounts._records import (
@@ -148,15 +150,15 @@ def _assembled(
         )
         for one, entry in zip(placed, entries, strict=True)
     ]
-    refs = refs_for(helds)
-    symbols = [ref.symbol for ref in refs]
+    symbols = asked_symbols(helds)
     quotes: dict[str, StockQuote | UnknownSymbol] = {}
     fundamentals: dict[str, Fundamentals | UnknownSymbol] = {}
     if symbols:
         quoted = yield from quotes_for_symbols(state, symbols)
         quotes = dict(zip(symbols, quoted, strict=True))
+        refs = fundamentals_refs(helds, quotes)
         answered = yield from fundamentals_for_refs(state, refs)
-        fundamentals = dict(zip(symbols, answered, strict=True))
+        fundamentals = dict(zip((ref.id for ref in refs), answered, strict=True))
     dividends: dict[str, list[Dividend]] | None = None
     if with_dividends:
         numbers = dict.fromkeys(one.records.number for one in placed)

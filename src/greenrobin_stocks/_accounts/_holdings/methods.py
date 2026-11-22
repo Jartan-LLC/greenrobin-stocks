@@ -25,9 +25,12 @@ class SyncMethods(SyncCore):
         fundamentals request are read, and its dividends when asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
-        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``. A holding whose quote has no
-        trade price, or whose quote Robinhood reports unknown, lacks the same values but
-        ``pe_ratio``. No value is rounded.
+        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
+        quote names another instrument, as when another stock takes a delisted stock's ticker.
+        A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
+        reports unknown, lacks the same values but ``pe_ratio``. Sums, differences and products
+        are exact; ``percent_change``, ``intraday_percent_change`` and ``percentage`` are
+        rounded to 28 significant digits.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -48,9 +51,10 @@ class SyncMethods(SyncCore):
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed, a 404 for an unknown number included; no
                 holding is returned.
-            UnreadableFieldError: A value can't be read, the account's number isn't ASCII
-                letters and digits (nothing more is sent), a position has no instrument id,
-                or two positions in one instrument would be keyed alike.
+            UnreadableFieldError: A value can't be read, the account's record has no number
+                or one that isn't ASCII letters and digits, even with ``account_number`` given
+                (nothing more is sent), a position has no instrument id, or two positions in
+                one instrument would be keyed alike.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
         return self._run(holdings_of_account(self._state, account_number, with_dividends))
@@ -66,9 +70,12 @@ class SyncMethods(SyncCore):
         one quotes and one fundamentals request, and the dividends once when asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
-        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``. A holding whose quote has no
-        trade price, or whose quote Robinhood reports unknown, lacks the same values but
-        ``pe_ratio``. No value is rounded.
+        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
+        quote names another instrument, as when another stock takes a delisted stock's ticker.
+        A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
+        reports unknown, lacks the same values but ``pe_ratio``. Sums, differences and products
+        are exact; ``percent_change``, ``intraday_percent_change`` and ``percentage`` are
+        rounded to 28 significant digits.
 
         Args:
             with_dividends: Whether to read the dividends, for each holding's ``dividend_rate``,
@@ -107,9 +114,12 @@ class AsyncMethods(AsyncCore):
         fundamentals request are read, and its dividends when asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
-        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``. A holding whose quote has no
-        trade price, or whose quote Robinhood reports unknown, lacks the same values but
-        ``pe_ratio``. No value is rounded.
+        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
+        quote names another instrument, as when another stock takes a delisted stock's ticker.
+        A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
+        reports unknown, lacks the same values but ``pe_ratio``. Sums, differences and products
+        are exact; ``percent_change``, ``intraday_percent_change`` and ``percentage`` are
+        rounded to 28 significant digits.
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -130,9 +140,10 @@ class AsyncMethods(AsyncCore):
             UnexpectedResponseError: An answer doesn't match what was asked one to one.
             RequestFailedError: A request failed, a 404 for an unknown number included; no
                 holding is returned.
-            UnreadableFieldError: A value can't be read, the account's number isn't ASCII
-                letters and digits (nothing more is sent), a position has no instrument id,
-                or two positions in one instrument would be keyed alike.
+            UnreadableFieldError: A value can't be read, the account's record has no number
+                or one that isn't ASCII letters and digits, even with ``account_number`` given
+                (nothing more is sent), a position has no instrument id, or two positions in
+                one instrument would be keyed alike.
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
         return await self._run(holdings_of_account(self._state, account_number, with_dividends))
@@ -148,9 +159,12 @@ class AsyncMethods(AsyncCore):
         one quotes and one fundamentals request, and the dividends once when asked.
 
         An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
-        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``. A holding whose quote has no
-        trade price, or whose quote Robinhood reports unknown, lacks the same values but
-        ``pe_ratio``. No value is rounded.
+        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one whose
+        quote names another instrument, as when another stock takes a delisted stock's ticker.
+        A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
+        reports unknown, lacks the same values but ``pe_ratio``. Sums, differences and products
+        are exact; ``percent_change``, ``intraday_percent_change`` and ``percentage`` are
+        rounded to 28 significant digits.
 
         Args:
             with_dividends: Whether to read the dividends, for each holding's ``dividend_rate``,

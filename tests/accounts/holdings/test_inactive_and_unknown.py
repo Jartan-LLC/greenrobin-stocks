@@ -38,6 +38,7 @@ from tests.accounts.holdings.support import (
     sent,
     symbols_of,
     symbols_query,
+    synthetic_record,
 )
 from tests.conftest import HttpMock
 
@@ -193,6 +194,19 @@ def test_a_symbol_less_holding_is_keyed_by_its_instrument_id(client: Client, htt
         assert symbols_asked(http, url) == [active["symbol"]]
 
 
+def test_a_holding_s_id_is_its_key_lower_cased(client: Client, http: HttpMock):
+    active, nameless = by_state("active")[0], edited(by_state("active")[1], symbol=None)
+    held = [
+        position(active),
+        position(nameless, symbol=ABSENT, instrument_id=nameless["id"].upper()),
+    ]
+    answer_one(http, [active, nameless], held=held)
+
+    result = client.build_holdings()
+
+    assert result[nameless["id"]].id == nameless["id"]
+
+
 # A symbol blank once trimmed is read as no symbol
 
 BLANKS = pytest.mark.parametrize("blank", [" ", "\t \n"], ids=["space", "whitespace"])
@@ -290,6 +304,46 @@ def test_a_holding_whose_symbol_an_earlier_one_has_is_keyed_by_its_instrument_id
     assert result[active["symbol"]].instrument_state == "active"
     assert result[delisted["id"]].symbol == active["symbol"]
     assert result[delisted["id"]].instrument_state == "inactive"
+
+
+# A quote or fundamentals record of another instrument is never a holding's
+
+
+def test_a_quote_naming_another_instrument_leaves_the_holding_unpriced(
+    client: Client, http: HttpMock
+):
+    unlisted = by_state("unlisted")[0]
+    # Another stock took the ticker: its quote answers the holding's symbol.
+    taker = edited(synthetic_record(1), symbol=unlisted["symbol"])
+    answer_one(http, [unlisted], quotes=[quote_for(taker)])
+
+    holding = client.build_holdings()[unlisted["symbol"]]
+
+    assert holding.instrument_state == "unlisted"
+    assert holding.quantity is not None
+    for name in (*MARKET_VALUES, "pe_ratio"):
+        assert getattr(holding, name) is None, name
+    assert FUNDAMENTALS not in [url for _, url, _ in sent(http)]
+
+
+@pytest.mark.parametrize("older_first", [True, False], ids=["older-first", "older-second"])
+def test_holdings_sharing_a_ticker_take_only_their_own_instrument_s_values(
+    client: Client, http: HttpMock, older_first: bool
+):
+    active = by_state("active")[0]
+    older = edited(by_state("unlisted")[0], symbol=active["symbol"])
+    records = [older, active] if older_first else [active, older]
+    priced = edited(fundamentals_for(active), pe_ratio="8.25")
+    answer_one(http, records, quotes=[quote_for(active)], fundamentals=[priced])
+
+    by_id = {holding.id: holding for holding in client.build_holdings().values()}
+
+    assert_priced(by_id[active["id"]])
+    assert by_id[active["id"]].pe_ratio == Decimal("8.25")
+    assert by_id[older["id"]].instrument_state == "unlisted"
+    for name in (*MARKET_VALUES, "pe_ratio"):
+        assert getattr(by_id[older["id"]], name) is None, name
+    assert symbols_asked(http, FUNDAMENTALS) == [active["symbol"]]
 
 
 def test_positions_in_one_instrument_keyed_alike_raise(client: Client, http: HttpMock):

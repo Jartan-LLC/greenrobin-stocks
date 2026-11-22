@@ -43,10 +43,15 @@ METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
 INACTIVE_RULE = (
     "An inactive holding has no price, equity, equity_change, percent_change, "
-    "intraday_percent_change, percentage or pe_ratio. A holding whose quote has no trade "
-    "price, or whose quote Robinhood reports unknown, lacks the same values but pe_ratio."
+    "intraday_percent_change, percentage or pe_ratio, and neither has one whose quote names "
+    "another instrument, as when another stock takes a delisted stock's ticker. A holding "
+    "whose quote has no trade price or no instrument id, or whose quote Robinhood reports "
+    "unknown, lacks the same values but pe_ratio."
 )
-ROUNDING_RULE = "No value is rounded."
+ROUNDING_RULE = (
+    "Sums, differences and products are exact; percent_change, intraday_percent_change and "
+    "percentage are rounded to 28 significant digits."
+)
 RULES = {
     "build_holdings": [
         "With no account_number, the call builds the holdings of the account Robinhood marks "

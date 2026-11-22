@@ -1,4 +1,4 @@
-"""Each holding's computed values, exact, unrounded and independent of the caller's context.
+"""Each holding's computed values: exact, quotients to 28 digits, whatever the caller's context.
 
 The public cases run on both clients through the harness. The hostile-context cases set the
 caller's decimal precision to 2 and prove, with a control routine run through each client's
