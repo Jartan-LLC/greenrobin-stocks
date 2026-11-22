@@ -14,10 +14,11 @@ from release_step import SDIST, SHA, WHEEL, WRONG_FILES, Given, run_step
 pytestmark = pytest.mark.unit
 
 JQ = r'.[] | "\(.databaseId) \(.status) \(.conclusion)"'
-NOT_PUBLISHED = (
-    "::error::The distributions for {tag} weren't published, so no Release was created. "
-    "Re-run this run's failed jobs once the tag's publish-pypi.yml run has succeeded; "
-    "that creates the Release."
+NO_RELEASE = (
+    "::error::No successful publish-pypi.yml push run was found for {tag}, "
+    "so no Release was created. Once the tag's publish-pypi.yml run has succeeded, "
+    "re-run this run's failed jobs; if it had already succeeded, "
+    "follow RELEASING.md's If a run fails."
 )
 
 
@@ -107,7 +108,7 @@ def test_a_publish_that_didnt_succeed_creates_no_release(tmp_path: Path, conclus
     step = run_step(tmp_path, [f"9 completed {conclusion}", "9 completed success"])
     assert step.returncode == 1
     assert f"publish-pypi.yml run 9 concluded {conclusion}" in step.output
-    assert step.output[-1] == NOT_PUBLISHED.format(tag="v4.0.0")
+    assert step.output[-1] == NO_RELEASE.format(tag="v4.0.0")
     assert step.commands() == ["release view", "run list"]
     assert step.sleeps == []
     assert step.created is None
@@ -131,7 +132,7 @@ def test_gives_up_after_the_bound_and_creates_no_release(
     assert (
         f"no completed publish-pypi.yml push run for v4.0.0 at {SHA} after 6 checks" in step.output
     )
-    assert step.output[-1] == NOT_PUBLISHED.format(tag="v4.0.0")
+    assert step.output[-1] == NO_RELEASE.format(tag="v4.0.0")
     assert step.created is None
 
 

@@ -93,9 +93,10 @@ files can differ in bytes from the ones already uploaded.
   skips files PyPI already holds with the same bytes, so a re-run finishes a partial upload.
   If PyPI rejects a file because one with that name and different bytes is already there,
   release a new patch version, and never move or reuse a tag: PyPI never replaces a file.
-- A `release.yml` run that failed because the tag's distributions weren't published, a `pypi`
-  approval given after its 45-minute wait included, gets a re-run of its failed jobs once the
-  tag's `publish-pypi.yml` run has succeeded. That creates the Release.
+- A `release.yml` run that found no successful publish run for the tag: check the tag's
+  `publish-pypi.yml` run first. If it hasn't succeeded yet, as when the `pypi` approval came
+  after the 45-minute wait, re-run the release run's failed jobs once it has; that creates the
+  Release. If it had already succeeded, a re-run fails the same way: follow the next item.
 - A `release.yml` run that still fails once the publish run has succeeded leaves the files on
   PyPI with no Release. Create it by hand from that run's files, the ones PyPI holds, never
   from a new build. In a checkout of the tag:

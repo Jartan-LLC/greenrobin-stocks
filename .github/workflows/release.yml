@@ -119,7 +119,7 @@ jobs:
           done
           if [ -n "$failure" ]; then
             echo "$failure"
-            echo "::error::The distributions for $GITHUB_REF_NAME weren't published, so no Release was created. Re-run this run's failed jobs once the tag's publish-pypi.yml run has succeeded; that creates the Release."
+            echo "::error::No successful publish-pypi.yml push run was found for $GITHUB_REF_NAME, so no Release was created. Once the tag's publish-pypi.yml run has succeeded, re-run this run's failed jobs; if it had already succeeded, follow RELEASING.md's If a run fails."
             exit 1
           fi
           # A single named artifact extracts straight into the directory.
