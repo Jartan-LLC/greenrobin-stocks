@@ -315,7 +315,7 @@ CALL_STATEMENTS: dict[str, tuple[str, ...]] = {
         "one at a time",
         "in the order read",
         "sent once and never resent",
-        "every open order read is tried",
+        "every open order it can name is tried",
         "``CancelAllError`` names the ids cancelled and the ids that failed",
         "The orders cancelled stay cancelled",
         "``get_all_open_crypto_api_orders`` to see what is left",
