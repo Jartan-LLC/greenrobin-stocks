@@ -377,6 +377,21 @@ def test_a_price_off_the_instruments_tick_raises_after_its_read_with_no_post(
     assert posts(http) == []
 
 
+@pytest.mark.parametrize("arguments", [{}, {"limit_price": "0.3900"}], ids=["market", "limit"])
+@pytest.mark.parametrize("tick", ["0.00", "-0.01"])
+def test_a_zero_or_negative_tick_raises_the_absent_field_error_after_its_read_with_no_post(
+    client: Client, http: HttpMock, tick: str, arguments: dict[str, Any]
+):
+    answer_sale(http, tick=tick)
+
+    with pytest.raises(IncompleteResponseError) as raised:
+        client.order_sell_tax_lot(SYMBOL, WHOLE_LOTS, **arguments)
+
+    assert (raised.value.field, raised.value.subject) == ("min_tick_size", SYMBOL)
+    assert requests(http) == [LISTING_REQUEST, INSTRUMENT_REQUEST]
+    assert posts(http) == []
+
+
 def test_a_price_on_the_instruments_tick_is_sent_as_written(client: Client, http: HttpMock):
     answer_sale(http, tick="0.05")
 

@@ -77,8 +77,9 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its ask is zero or negative; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its ask is zero or negative; no
+                order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -152,8 +153,9 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its ask is zero or negative; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its ask is zero or negative; no
+                order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -229,8 +231,9 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its ask is zero or negative; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its ask is zero or negative; no
+                order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -308,8 +311,8 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -394,8 +397,8 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -482,8 +485,8 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -576,8 +579,9 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its last trade price isn't above zero; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its last trade price isn't
+                above zero; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -654,8 +658,8 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -726,8 +730,8 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -801,8 +805,9 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its bid is zero or negative; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its bid is zero or negative; no
+                order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -884,8 +889,8 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -970,8 +975,8 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1058,8 +1063,8 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1152,8 +1157,9 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its last trade price isn't above zero; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its last trade price isn't
+                above zero; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1250,8 +1256,9 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its last trade price isn't above zero; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its last trade price isn't
+                above zero; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1349,8 +1356,9 @@ class SyncMethods(SyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its ask is zero or negative on a market buy; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its ask is zero or negative on
+                a market buy; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1434,8 +1442,9 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its ask is zero or negative; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its ask is zero or negative; no
+                order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1509,8 +1518,9 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its ask is zero or negative; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its ask is zero or negative; no
+                order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1586,8 +1596,9 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its ask is zero or negative; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its ask is zero or negative; no
+                order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1665,8 +1676,8 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1751,8 +1762,8 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1839,8 +1850,8 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -1933,8 +1944,9 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its last trade price isn't above zero; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its last trade price isn't
+                above zero; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -2011,8 +2023,8 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -2083,8 +2095,8 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -2158,8 +2170,9 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its bid is zero or negative; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its bid is zero or negative; no
+                order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -2241,8 +2254,8 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -2327,8 +2340,8 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -2415,8 +2428,8 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -2509,8 +2522,9 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its last trade price isn't above zero; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its last trade price isn't
+                above zero; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -2607,8 +2621,9 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its last trade price isn't above zero; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its last trade price isn't
+                above zero; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
@@ -2706,8 +2721,9 @@ class AsyncMethods(AsyncCore):
             DefaultAccountError: Without ``account_number``, the listing marks none or several
                 accounts as the default; no order is sent.
             UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.
-            IncompleteResponseError: The instrument has no URL, or the quote lacks a price the order
-                needs, or its ask is zero or negative on a market buy; no order is sent.
+            IncompleteResponseError: The instrument has no URL or has a ``min_tick_size`` not above
+                zero, or the quote lacks a price the order needs, or its ask is zero or negative on
+                a market buy; no order is sent.
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises

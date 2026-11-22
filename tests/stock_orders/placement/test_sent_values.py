@@ -244,6 +244,22 @@ def test_a_price_off_the_tick_is_refused_after_the_instrument_read_and_before_th
     assert posts(http) == []
 
 
+@pytest.mark.parametrize("name", [name for name, _, _ in CALLS])
+@pytest.mark.parametrize("tick", ["0.00", "-0.01"])
+def test_a_zero_or_negative_tick_raises_the_absent_field_error_before_the_quote(
+    client: Client, http: HttpMock, name: str, tick: str
+):
+    answer_listing(http)
+    answer_instrument(http, tick=tick)
+
+    with pytest.raises(IncompleteResponseError) as raised:
+        place(client, name)
+
+    assert (raised.value.field, raised.value.subject) == ("min_tick_size", SYMBOL)
+    assert requests(http) == [LISTING_REQUEST, instrument_request()]
+    assert posts(http) == []
+
+
 @pytest.mark.parametrize("name", taking("limit_price"))
 def test_a_sub_dollar_price_on_a_one_cent_tick_is_sent(client: Client, http: HttpMock, name: str):
     answer_placement(http, tick="0.01")

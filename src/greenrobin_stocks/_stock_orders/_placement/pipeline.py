@@ -67,8 +67,9 @@ def prepare_order(
             a caller price isn't a multiple of the instrument's tick.
         DefaultAccountError: Without a number, none or several accounts are marked.
         UnknownSymbolError: Robinhood doesn't know the symbol.
-        IncompleteResponseError: The instrument has no ``url``, or the quote lacks a price
-            the order needs or holds a zero or negative one the order is computed from.
+        IncompleteResponseError: The instrument has no ``url`` or has a ``min_tick_size``
+            not above zero, or the quote lacks a price the order needs or holds a zero or
+            negative one the order is computed from.
         UnreadableFieldError: A record holds a value its model can't read.
         RequestFailedError: A read failed.
     """
@@ -78,6 +79,10 @@ def prepare_order(
         raise IncompleteResponseError("url", subject=spec.symbol)
     tick = instrument.min_tick_size
     if tick is not None:
+        # The tick is Robinhood's data, so one not above zero is refused as an absent one
+        # would be, not with the ValueError a caller's price off the tick raises.
+        if not tick > 0:
+            raise IncompleteResponseError("min_tick_size", subject=spec.symbol)
         check_ticks(caller_prices(spec), tick)
     quote = yield from quote_for_symbol(state, spec.symbol)
     if account.url is None:
