@@ -118,7 +118,8 @@ afterwards.
 reads, writes nor deletes it, so every login is a full one.
 
 3.4.0 reused a stored session whatever username `login` was given. In 4.0.0 the session file records
-the username of the full login that wrote it, and `login` given a username raises
+the username of the full login that wrote it, compared without regard to case or surrounding
+spaces, and `login` given a username raises
 `SessionUsernameMismatchError` when the file records another username or none, such as a file
 `login_with_tokens` wrote, before it sends anything and leaving the client logged out and the file
 as it is.
@@ -195,7 +196,8 @@ client's state with `rh.get_login_state()`: its `logged_in`, its `kind` (a `Logi
 written: `RequestRefusedError` when Robinhood refuses it (its `status` and `body` hold
 Robinhood's answer), another `RequestFailedError`, such as `RequestTimeoutError`, when a request
 of the login fails, or `VerificationTimeoutError` when the verification isn't completed in time
-(its `step` names the step). `VerificationTimeoutError` is not a `RequestFailedError`: catch both,
+(its `step` names the step that ran out, such as `"app approval"` or `"verification code"`).
+`VerificationTimeoutError` is not a `RequestFailedError`: catch both,
 or `GreenrobinStocksError` for any of them. `logout()` sends nothing, keeps the session file, and
 raises `LoginRequiredError` on a client that isn't logged in.
 
@@ -284,7 +286,8 @@ rejection body. The exceptions come in three levels:
   outside 200 to 299 raises `RequestRefusedError`, with Robinhood's `status` and `body`; a 2xx
   answer the call can't use, such as one that isn't JSON or is a page without its `results` list,
   raises `UnexpectedResponseError`; a timeout `RequestTimeoutError`; any other transport failure
-  `ConnectionFailedError`. A cancel-all with a failed cancel raises `CancelAllError`. A read over
+  `ConnectionFailedError`. A cancel-all with a failed cancel, or an open order it couldn't
+  cancel, raises `CancelAllError`. A read over
   several pages returns every page or raises.
 - `IncompleteResponseError`, for a record that lacks a field the call needs, and
   `UnreadableFieldError`, for a field whose value the library can't read or an answer that should
@@ -417,6 +420,14 @@ or a subdomain. `find_stock_orders` refuses a keyword that isn't a field of `Sto
 `ValueError`, and compares number fields as numbers, so `quantity="1"` matches a quantity Robinhood
 sends as `"1.00000000"`.
 
+A calendar day, the `date` of `get_market_hours` and `get_market_next_open_hours_after_date` and
+every option `expiration_date`, a spread leg's included, takes a `"YYYY-MM-DD"` string or a
+`datetime.date`; a `datetime.datetime` raises `TypeError`, so pass its `.date()`. The `start_date`
+of `get_all_stock_orders` and `get_all_option_orders` takes a string, sent with surrounding spaces
+removed, an aware `datetime.datetime`, sent in UTC, or a `datetime.date`, meaning midnight UTC that
+day. A naive `datetime` raises `TypeError`: give it a `tzinfo`. An empty or blank `start_date`
+raises `ValueError`: to read the whole history, as `start_date=""` did in 3.4.0, leave it out.
+
 Find:
 
 ```python
@@ -510,12 +521,15 @@ buying_power = rh.load_account_profile().buying_power
 last 365 days, instead of every order the account ever placed: an open order last updated before
 that isn't listed. `cancel_all_stock_orders`, `cancel_all_option_orders` and
 `cancel_all_crypto_orders` read the whole order history and cancel each open order by its id. A
-cancel that raises `RequestFailedError` doesn't stop the rest: every open order is tried, then
-`CancelAllError` (a `RequestFailedError`) names the ids cancelled in `cancelled_ids` and the ids
-that failed in `failed_ids`, such as an order that filled before its cancel; the first failure is
-its `__cause__`. Any other exception, such as a session that can't be renewed, stops the run at
-once, and the orders cancelled before it stay cancelled: read the open orders to see what is
-left. Cancel-all raises before any cancel when an open order has no id. Given an
+cancel that raises `RequestFailedError` doesn't stop the rest, and an open order with no id, an id
+that can't name an order or a record the library can't read is counted, not cancelled: every
+other open order is tried, then `CancelAllError` (a `RequestFailedError`) names the ids cancelled
+in `cancelled_ids` and the ids that failed in `failed_ids`, such as an order that filled before
+its cancel, and gives in `uncancelled` how many open orders it couldn't cancel; cancel those in
+the Robinhood app. When a cancel failed, the first failure is its `__cause__`; when none did,
+`cancel_all_stock_orders`' `CancelAllError` holds the records of the orders it couldn't cancel in
+`body`. Any other exception, such as a session that can't be renewed, stops the run at once, and
+the orders cancelled before it stay cancelled: read the open orders to see what is left. Given an
 `account_number`, `cancel_all_stock_orders` and `cancel_all_option_orders` raise
 `UnexpectedResponseError` before any cancel when an open order they read is in another account or
 names no account. A single cancel, such as `cancel_stock_order`, returns `None` for an empty
@@ -536,6 +550,7 @@ try:
     cancelled = rh.cancel_all_stock_orders()
 except CancelAllError as error:
     print("cancelled:", error.cancelled_ids, "failed:", error.failed_ids)
+    print("left open, to cancel in the app:", error.uncancelled)
 ```
 
 ### Look before placing an order again after a timeout
@@ -782,10 +797,13 @@ closes = [bar.close_price for bar in bars]
 `get_option_market_data` returns a flat list of `OptionQuote`, instead of a list of lists, and
 `get_option_market_data_by_id` one `OptionQuote`. The `find_options_*` methods return a
 `QuotedOption` for each option found, with `.option` (the `OptionInstrument`), `.quote` (its
-`OptionQuote`) and `.raw`, the option record updated with its market data, and an
-`UnknownSymbol` in the place of a ticker Robinhood doesn't know. `find_options_by_specific_profitability`
-raises `ValueError` for an unknown `type_profit` and `TypeError` for an unknown keyword. The
-`find_options_*` methods draw no spinner on the terminal.
+`OptionQuote`, or `None` when Robinhood has no market data for the option yet, such as one listed
+ahead of its issue date) and `.raw`, the option record updated with its market data, and an
+`UnknownSymbol` in the place of a ticker Robinhood doesn't know. Check `.quote` for `None` before
+reading its prices. `find_options_by_specific_profitability` leaves such an option out, and
+`get_option_market_data` and `get_option_market_data_by_id` raise `OptionNotFoundError` for it.
+`find_options_by_specific_profitability` raises `ValueError` for an unknown `type_profit` and
+`TypeError` for an unknown keyword. The `find_options_*` methods draw no spinner on the terminal.
 
 Find:
 

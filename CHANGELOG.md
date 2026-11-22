@@ -113,12 +113,13 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,
-  keyword-only options, return types and errors); the support contract (what counts under
-  semantic versioning, supported Python versions, which versions get fixes, the deprecation
-  rule); the logging standard; an authentication guide covering login, the CAPTCHA token,
-  stored-session and token logins, the session file, renewal, a scheduled `refresh_token()`,
-  `keep_alive_age`, logout and why `mfa_code` is gone (#62); and a page listing what became of
-  each name the private 3.4.16 build exported, with every 4.0.0 method's signature.
+  keyword-only options, date and time arguments, return types and errors); the support contract
+  (what counts under semantic versioning, supported Python versions, which versions get fixes,
+  the deprecation rule); the logging standard; an authentication guide covering login, the
+  CAPTCHA token, stored-session and token logins, the session file, renewal, a scheduled
+  `refresh_token()`, `keep_alive_age`, logout and why `mfa_code` is gone (#62); and a page
+  listing what became of each name the private 3.4.16 build exported, with every 4.0.0 method's
+  signature.
 - `SECURITY.md` states a first response to a private report within 7 days, and which versions
   get security fixes.
 
@@ -188,6 +189,15 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `get_symbol_by_url` take only an https instrument URL on a Robinhood host, and
   `download_document` only an https URL on `robinhood.com` or a subdomain, so the session's
   token never reaches another host.
+- Breaking: a date argument is a calendar day or a point in time. A calendar day, the `date` of
+  `get_market_hours` and `get_market_next_open_hours_after_date` and every option
+  `expiration_date`, a spread leg's included, takes a `"YYYY-MM-DD"` string or a
+  `datetime.date`; a `datetime.datetime` raises `TypeError`, so pass its `.date()`. The
+  `start_date` of `get_all_stock_orders` and `get_all_option_orders` takes a string, sent with
+  surrounding spaces removed, an aware `datetime.datetime`, sent in UTC, or a `datetime.date`,
+  meaning midnight UTC that day. A naive `datetime` raises `TypeError`: give it a `tzinfo`. An
+  empty or blank `start_date` raises `ValueError`: to read the whole history, as
+  `start_date=""` did in 3.4.0, leave it out.
 - Breaking: an order, transfer, cancel or other POST, PATCH or DELETE is sent once, never again
   after a timeout, a dropped connection or an error status; the one resend is after a 401
   that renewed the session (#45). After a timeout, read the bank transfers, or the open orders
@@ -195,8 +205,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - Breaking: `login(username=None, password=None, *, gr_token=None, force_sms=False)` is a
   method of the client and returns `None`; read the state with `get_login_state()`. It
   raises on failure, leaving the client logged out with no session file written:
-  `RequestRefusedError` when Robinhood refuses it, `VerificationTimeoutError` (naming the step)
-  when the verification isn't completed in time, or another `RequestFailedError`. The
+  `RequestRefusedError` when Robinhood refuses it, `VerificationTimeoutError` when the
+  verification isn't completed in time, its `step` naming the step that ran out, such as
+  `"app approval"` or `"verification code"`, or another `RequestFailedError`. The
   verification is an approval in the Robinhood app, checked every 15 seconds and no longer
   once approved, then an SMS code when no approval comes within 120 seconds; `force_sms=True`
   asks for the code from the start. A rejected code is asked for again while 60 seconds last.
@@ -207,7 +218,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   ignored, so the first login after upgrading is a full one; you can delete the old file.
   `login()` reuses a stored session without approval when Robinhood accepts its token. When
   that check fails other than by a 401, the login raises instead of asking for your password.
-  The file records the username of the full login that wrote it. `login()` given a username
+  The file records the username of the full login that wrote it, and usernames are compared
+  without regard to case or surrounding spaces. `login()` given a username
   raises `SessionUsernameMismatchError` when the file records another username or none, such
   as a file `login_with_tokens` wrote, before sending anything and leaving the file as it is;
   3.4.0 reused the stored session whatever the username. A username typed at `login()`'s
@@ -238,14 +250,17 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
 - Breaking: `get_all_open_stock_orders` and `get_all_open_option_orders` read only the orders
   updated in the last 365 days instead of every order the account ever placed (#72). The
   cancel-alls (`cancel_all_stock_orders`, `cancel_all_option_orders` and
-  `cancel_all_crypto_orders`) read the whole order history, cancel each open order by its id
-  and raise before any cancel when an open order has no id. Given an `account_number`,
-  `cancel_all_stock_orders` and `cancel_all_option_orders` raise `UnexpectedResponseError`
-  before any cancel when an open order they read is in another account or names no account. A
-  cancel that raises `RequestFailedError` doesn't stop the rest: every open order is tried, then
-  `CancelAllError` names the ids cancelled (`cancelled_ids`) and the ids that failed
-  (`failed_ids`). Any other exception, such as a session that can't be renewed, stops the run at
-  once. Either way, the orders cancelled stay cancelled. A single cancel, such as
+  `cancel_all_crypto_orders`) read the whole order history and cancel each open order by its id.
+  Given an `account_number`, `cancel_all_stock_orders` and `cancel_all_option_orders` raise
+  `UnexpectedResponseError` before any cancel when an open order they read is in another account
+  or names no account. A cancel that raises `RequestFailedError` doesn't stop the rest, and an
+  open order with no id, an id that can't name an order or a record the library can't read is
+  counted, not cancelled: every other open order is tried, then `CancelAllError` names the ids
+  cancelled (`cancelled_ids`) and the ids that failed (`failed_ids`), and gives in `uncancelled`
+  how many open orders it couldn't cancel; cancel those in the Robinhood app. When no cancel
+  failed, `cancel_all_stock_orders`' `CancelAllError` holds those orders' records in `body`.
+  Any other exception, such as a session that can't be renewed, stops the run at once. Either
+  way, the orders cancelled stay cancelled. A single cancel, such as
   `cancel_stock_order`, returns `None` for an empty answer, else the order Robinhood sends back.
 - Breaking: every stock, option and crypto order method defaults to `time_in_force="gfd"` (good
   for the day) instead of `"gtc"` (good till cancelled). A stock or option order placed without
@@ -284,7 +299,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   down (sell) to the pair's price increment, and a by-dollar quantity is rounded up to the
   pair's quantity step, on sells too, so a by-dollar sell may ask for a little more than you
   hold. A pair or quote that can't place the order raises `UnusableCryptoDataError` before any
-  order is sent. An empty or blank `time_in_force` raises `ValueError` before any request.
+  order is sent, its `reason` saying why, such as `"is too long to write"` for a pair's price or
+  quantity increment with more than 100 digits before or after the decimal point. An empty or
+  blank `time_in_force` raises `ValueError` before any request.
   `load_crypto_profile` returns `None` for a login with no crypto account. Crypto symbols match
   without regard to case or surrounding spaces, and crypto volumes are `Decimal`.
 - Breaking: deposits and withdrawals take an amount greater than zero with at most two decimal
@@ -313,8 +330,12 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   lists, and `get_option_market_data_by_id` one `OptionQuote`. The `find_options_*` methods
   return a `QuotedOption` for each option found, with `.option`, `.quote`, and `.raw`, the
   option record updated with its market data, and an `UnknownSymbol` in the place of a ticker
-  Robinhood doesn't know. `find_options_by_specific_profitability` raises `ValueError` for an unknown
-  `type_profit` and `TypeError` for an unknown keyword.
+  Robinhood doesn't know. `.quote` is an `OptionQuote`, or `None` for an option Robinhood has no
+  market data for yet, such as one listed ahead of its issue date;
+  `find_options_by_specific_profitability` leaves such an option out, and
+  `get_option_market_data` and `get_option_market_data_by_id` raise `OptionNotFoundError` for it.
+  `find_options_by_specific_profitability` raises `ValueError` for an unknown `type_profit` and
+  `TypeError` for an unknown keyword.
 - Breaking: `find_stock_orders` refuses a keyword that isn't a field of `StockOrder` with
   `ValueError` before sending, compares number fields as numbers, and resolves `symbol` with
   one instrument request.
@@ -458,6 +479,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   time, after a failure too.
 - Every request carries the User-Agent `greenrobin-stocks/<version>`, and a Content-Type only
   when it has a body, the type of that body (#52, #58).
+- Document downloads send the session's token only to https URLs on `robinhood.com` or a
+  subdomain, and refuse any other URL: `download_document` with `ValueError`, and
+  `download_all_documents` with `UnexpectedResponseError` before any download when a document's
+  `download_url` is elsewhere.
 - Batched reads: option market data goes out for up to 17 options per request (#71), quotes
   and historicals for any number of symbols cost one request, and fundamentals two.
 - `find_tradable_options` returns only the options of the expiration date, strike and type you
@@ -555,11 +580,6 @@ in 3.4.0, and the Breaking entry says what to change.
   (#13)
 - `login` raises `RequestRefusedError` with Robinhood's status and body when Robinhood refuses
   the login with a reply that isn't JSON. Before, it raised `UnboundLocalError` (#16)
-- `download_document` and `download_all_documents` send the session's token only to
-  `robinhood.com` and its subdomains, over https: `download_document` refuses another URL with
-  `ValueError`, and `download_all_documents` raises `UnexpectedResponseError` before any
-  download when a document's `download_url` is elsewhere. Before, they sent the token to any URL
-  they were given
 - `download_document` and `download_all_documents` save `<name>.pdf` inside `dirpath`. Before,
   a statement was saved as `<name> .pdf`, and a `dirpath` without a trailing separator became
   part of the file name (#17, #92)
