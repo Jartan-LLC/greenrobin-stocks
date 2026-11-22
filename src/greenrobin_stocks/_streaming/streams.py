@@ -180,6 +180,9 @@ class QuoteStream(Iterator[StockQuoteUpdate]):
             updates = run_sync(feed.state, feed.step())
         except BaseException:
             feed.closed = True
+            # An interrupt raised in the step's own code, between two effects, skips
+            # ``closing``; closing an already closed connection does nothing.
+            run_sync(feed.state, close_connection(feed.subscription.connection))
             raise
         update = feed.take(updates)
         if update is None:

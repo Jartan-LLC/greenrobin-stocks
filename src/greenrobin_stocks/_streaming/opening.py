@@ -270,8 +270,9 @@ def _await_kind(
 def closing(connection: Connection, routine: Routine[_T]) -> Routine[_T]:
     """Run ``routine``; if it raises, close ``connection`` first, then raise the same exception.
 
-    Only an ``Exception`` is caught: on a cancellation the connection closes itself, and
-    the routine is closed without another effect.
+    Only an ``Exception`` is caught, so the routine is closed without another effect: a
+    cancellation or interrupt during a wait or a send closes the connection itself, and
+    ``QuoteStream`` closes it after one raised between effects.
     """
     try:
         return (yield from routine)

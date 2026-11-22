@@ -11,6 +11,7 @@ from decimal import Decimal
 import pytest
 
 from greenrobin_stocks import AsyncQuoteStream, StockQuoteUpdate
+from greenrobin_stocks._streaming import protocol
 from tests.streaming import messages
 from tests.streaming.conftest import LIMIT, Subscriber
 
@@ -141,6 +142,33 @@ def test_cancelling_the_awaiting_task_closes_and_propagates(async_subscriber: Su
 
     assert async_subscriber.stream.client_close == (1000, "")
     assert async_subscriber.next_update() is None
+
+
+def test_an_interrupt_between_effects_closes_the_clients_connection(
+    sync_subscriber: Subscriber, monkeypatch: pytest.MonkeyPatch
+):
+    # GIVEN a Client stream with an update waiting, and its connection's pump thread
+    before = set(threading.enumerate())
+    opened(sync_subscriber, messages.feed_data(messages.quote("AAPL", bidPrice=1)))
+    (pump,) = [
+        thread
+        for thread in threading.enumerate()
+        if thread not in before and thread.name == "greenrobin-stocks-pump"
+    ]
+
+    def interrupted(*_: object) -> list[StockQuoteUpdate]:
+        raise KeyboardInterrupt
+
+    # WHEN Ctrl-C lands in the stream's own code, as it reads the update's message
+    monkeypatch.setattr(protocol, "quote_updates", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        sync_subscriber.next_update()
+    pump.join(LIMIT)
+
+    # THEN the connection is closed, its pump thread has ended, and the iteration is over
+    assert sync_subscriber.stream.client_close == (1000, "")
+    assert not pump.is_alive()
+    assert sync_subscriber.next_update() is None
 
 
 # The caller's own exception, or leaving the block, closes the stream
