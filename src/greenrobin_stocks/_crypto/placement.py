@@ -5,9 +5,9 @@ crypto account read, the currency pairs read, the quote read for the pair (marke
 only) and one POST of the order. Every part is its own function: the checks in
 ``order_checks``, the price and quantity computation, the body and the POST. None logs,
 retries or remembers. The request path resends the POST only after a 401, once the session
-is renewed, with the same body and so the same ``ref_id``. Only :func:`order_of_reply`
-catches: a reply it can't read, or one with no order id, raises a request failure, because
-Robinhood may have acted on the POST.
+is renewed, with the same body and so the same ``ref_id``. No part catches a request's
+exception. :func:`order_of_reply` turns a reply it can't read, or one with no order id, into
+a request failure, because Robinhood may have acted on the POST.
 """
 
 import uuid
@@ -256,8 +256,8 @@ def place_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
     body = order_body(
         account_id=account_id,
         pair_id=terms.pair_id,
-        price=_written(price, computed=checked.limit_price is None),
-        quantity=_written_quantity(quantity, checked),
+        price=_written_price(price, checked),
+        quantity=_written_quantity(quantity, checked, terms.quantity_step),
         side=checked.side,
         time_in_force=checked.time_in_force,
         order_type="market" if checked.limit_price is None else "limit",
@@ -265,22 +265,33 @@ def place_order(  # noqa: PLR0913 -- the order's arguments and its method's fixe
     return (yield from post_order(state, body))
 
 
-def _written_quantity(quantity: Decimal, checked: CheckedOrder) -> str:
+def _written_price(price: Decimal, checked: CheckedOrder) -> str:
+    # A caller's price or quantity keeps its digits, trailing zeros included; a computed one,
+    # which carries the increments' places, goes in its shortest form, the same number.
+    if checked.limit_price is not None:
+        return plain_decimal(price)
+    return plain_decimal(shortest(price))
+
+
+def _written_quantity(quantity: Decimal, checked: CheckedOrder, step: Decimal) -> str:
     if checked.amount_in != "price":
-        return _written(quantity, computed=False)
+        return plain_decimal(quantity)
     try:
-        return _written(quantity, computed=True)
+        return plain_decimal(shortest(quantity))
     except ValueError as error:
-        # A by-dollar quantity is finite, so it is refused only for its length: the amount
-        # passed its own check, but at this price it buys more digits than can be sent.
-        msg = (
-            f"{checked.amount_name} is too large for this price: the quantity it buys is too "
-            "long to send"
+        raise _unwritable_quantity(checked.amount_name, step) from error
+
+
+def _unwritable_quantity(amount_name: str, step: Decimal) -> ValueError:
+    # A by-dollar quantity is a whole number of steps, so it has no more decimal places than
+    # the step: if the step can be written, the quantity's whole part is what is too long.
+    try:
+        plain_decimal(shortest(step))
+    except ValueError:
+        return ValueError(
+            f"the pair's quantity step is too long to write, so the quantity {amount_name} "
+            "buys can't be sent"
         )
-        raise ValueError(msg) from error
-
-
-def _written(value: Decimal, *, computed: bool) -> str:
-    # A caller's value keeps its digits, trailing zeros included; a computed one, which
-    # carries the increments' places, goes in its shortest form, the same number.
-    return plain_decimal(shortest(value) if computed else value)
+    return ValueError(
+        f"{amount_name} is too large for this price: the quantity it buys is too long to send"
+    )

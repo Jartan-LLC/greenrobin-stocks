@@ -354,14 +354,26 @@ def test_a_bad_symbol_is_refused(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     refused(http, caplog, lambda: call(Renamed()), error, detail)
 
 
-@pytest.mark.parametrize("time_in_force", [1, None, b"gtc"], ids=["int", "none", "bytes"])
+@pytest.mark.parametrize(
+    ("time_in_force", "error", "detail"),
+    [
+        (1, TypeError, r"^time_in_force must be a str, not int$"),
+        (None, TypeError, r"^time_in_force must be a str, not NoneType$"),
+        (b"gtc", TypeError, r"^time_in_force must be a str, not bytes$"),
+        ("", ValueError, r"^time_in_force must name a time in force, got ''$"),
+        ("   ", ValueError, r"^time_in_force must name a time in force, got '   '$"),
+    ],
+    ids=["int", "none", "bytes", "empty", "blank"],
+)
 @pytest.mark.parametrize("call", CALLS)
-def test_a_time_in_force_that_is_not_a_str_is_refused(
+def test_a_bad_time_in_force_is_refused(  # noqa: PLR0913, PLR0917 -- pytest fixtures
     client: Client,
     http: HttpMock,
     caplog: pytest.LogCaptureFixture,
     call: Callable[[Any], object],
     time_in_force: Any,
+    error: type[Exception],
+    detail: str,
 ):
     class WithOption:
         """The client, with ``time_in_force`` added to each call."""
@@ -374,13 +386,7 @@ def test_a_time_in_force_that_is_not_a_str_is_refused(
 
             return with_option
 
-    refused(
-        http,
-        caplog,
-        lambda: call(WithOption()),
-        TypeError,
-        rf"^time_in_force must be a str, not {type(time_in_force).__name__}$",
-    )
+    refused(http, caplog, lambda: call(WithOption()), error, detail)
 
 
 @pytest.mark.parametrize("given", ["gtc", "GTC", " gtc"])

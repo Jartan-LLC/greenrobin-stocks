@@ -223,6 +223,20 @@ def test_a_dollar_amount_too_large_to_size_is_refused_by_name(  # noqa: PLR0913,
     assert_not_logged_instead(caplog)
 
 
+def test_a_quantity_step_too_long_to_write_is_named_not_the_amount(client: Client, http: HttpMock):
+    # One dollar at 0.03 buys a quantity with as many places as the step: 101.
+    register_order_reads(http, pairs=pairs_page(order_pair(min_order_quantity_increment="1E-101")))
+
+    with pytest.raises(
+        ValueError,
+        match=r"^the pair's quantity step is too long to write, so the quantity "
+        r"amount_in_dollars buys can't be sent$",
+    ):
+        client.order_buy_crypto_limit_by_price("DOGE", "1", "0.03")
+
+    assert sent_requests(http) == READS
+
+
 # A pair whose id or increments can't be used is refused before any quote
 
 
