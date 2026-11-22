@@ -62,8 +62,8 @@ class SyncMethods(SyncCore):
         asked: that refusal comes after the order's one POST and raises ``RequestRefusedError``
         with Robinhood's status and body.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The check that needs the
+        instrument's tick runs after that read and before the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -162,8 +162,8 @@ class AsyncMethods(AsyncCore):
         asked: that refusal comes after the order's one POST and raises ``RequestRefusedError``
         with Robinhood's status and body.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The check that needs the
+        instrument's tick runs after that read and before the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.

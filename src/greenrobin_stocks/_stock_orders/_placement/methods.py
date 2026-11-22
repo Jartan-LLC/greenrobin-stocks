@@ -48,8 +48,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -116,8 +117,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -186,8 +188,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -257,8 +260,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -335,8 +339,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -415,8 +420,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -502,8 +508,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -577,8 +584,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -644,8 +652,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -714,8 +723,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -790,8 +800,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -868,8 +879,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -948,8 +960,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -1035,8 +1048,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -1125,8 +1139,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -1218,8 +1233,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -1301,8 +1317,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -1369,8 +1386,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -1439,8 +1457,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -1510,8 +1529,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -1588,8 +1608,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -1668,8 +1689,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -1755,8 +1777,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -1830,8 +1853,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -1897,8 +1921,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -1967,8 +1992,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -2043,8 +2069,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -2121,8 +2148,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -2201,8 +2229,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -2288,8 +2317,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -2378,8 +2408,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.
@@ -2471,8 +2502,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. A check that needs Robinhood's records,
-        the instrument's tick or the quote, runs after that read and before the order is sent.
+        Each argument is checked on its own before anything is sent. The checks that need
+        Robinhood's records, the instrument's tick or the quote, run after those reads and before
+        the order is sent.
 
         Args:
             symbol: The stock's symbol; trimmed and upper-cased.

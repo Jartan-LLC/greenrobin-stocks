@@ -34,8 +34,8 @@ _VALUE_TYPES: Final[dict[str, type]] = {name: _value_type(hint) for name, hint i
 def find_orders(state: ClientState, filters: Mapping[str, object]) -> Routine[list[StockOrder]]:
     """Read every account's orders and keep, in order, those matching every filter.
 
-    The names and number values are checked before the first request, so a refusal sends
-    nothing; a ``symbol`` is resolved with one request before the list is read.
+    Every filter's name, and every value but ``symbol``'s, is checked before the first request,
+    so a refusal sends nothing; a ``symbol`` is resolved with one request before the list is read.
 
     Args:
         state: The client's state.

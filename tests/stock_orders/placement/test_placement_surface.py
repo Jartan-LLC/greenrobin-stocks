@@ -27,6 +27,9 @@ METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 EVERY_METHOD = [
     "With no account_number, the order goes to the account Robinhood marks as the default; "
     "DefaultAccountError is raised when the listing marks none or several.",
+    "Each argument is checked on its own before anything is sent. The checks that need "
+    "Robinhood's records, the instrument's tick or the quote, run after those reads and before "
+    "the order is sent.",
     "market_hours picks the session the order trades in",
     "time_in_force is gtc (good till cancelled) or gfd (good for the day).",
     "Each number is a Decimal, a str or an int, sent exactly as given, and must be greater "

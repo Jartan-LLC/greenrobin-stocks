@@ -140,6 +140,8 @@ PROSE = [
     "A price off its increment is refused with ValueError and never rounded.",
     "With no account_number, the order goes to the account Robinhood marks as the default; "
     "DefaultAccountError is raised when the listing marks none or several.",
+    "Each argument is checked on its own before anything is sent. The check that needs "
+    "the instrument's tick runs after that read and before the order is sent.",
     "Robinhood, not the library, refuses a lot that isn't open, is another stock's, or lacks "
     "the quantity asked",
     "The order Robinhood accepted, as a StockOrder.",

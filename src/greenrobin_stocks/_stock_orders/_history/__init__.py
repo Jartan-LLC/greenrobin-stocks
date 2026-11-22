@@ -6,8 +6,8 @@ shares: ``ORDERS_URL``, ``check_order_id``, ``build_stock_order``, ``list_stock_
 ``read_stock_order``. ``check_order_id`` is the accounts slot's tax-lot order-id check,
 re-imported, so both slots refuse an order id by one rule.
 
-``_cancels``, ``_placement`` and ``_tax_lots`` import the vocabulary from here; other slots
-import ``list_stock_orders`` from ``greenrobin_stocks._stock_orders``, which re-imports it.
+``_cancels``, ``_placement`` and ``_tax_lots`` import the vocabulary from here;
+``greenrobin_stocks._stock_orders`` re-imports ``list_stock_orders`` for other slots to import.
 Only the classes in ``__all__`` are exported from the package.
 """
 

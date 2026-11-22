@@ -24,8 +24,8 @@ or one defines beside the core base, and a class two of them export, fail naming
 
 Nothing is remembered: the construction hook is empty and the slot has no state.
 
-Other slots import ``list_stock_orders`` from here, where it is re-imported from
-``_history``. The sub-packages import the stock-order vocabulary from
+``list_stock_orders`` is re-imported here, from ``_history``, for other slots to import.
+The sub-packages import the stock-order vocabulary from
 ``greenrobin_stocks._stock_orders._history`` instead, since this module imports them.
 """
 

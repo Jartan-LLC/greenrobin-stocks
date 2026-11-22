@@ -222,7 +222,8 @@ def check_ticks(prices: Mapping[str, Decimal], tick: Decimal) -> None:
 
     Raises:
         ValueError: A price isn't a multiple of ``tick``; the message names every such
-            price and the tick. Also raised when ``tick`` isn't greater than zero.
+            price and the tick. Also raised when a price is given and ``tick`` isn't greater
+            than zero.
     """
     shown_tick = plain_decimal(tick)
     failures = [

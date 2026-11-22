@@ -108,9 +108,11 @@ def build_body(spec: OrderSpec, reads: Reads) -> dict[str, JSONValue]:
 
     Raises:
         IncompleteResponseError: The quote lacks a price the order needs.
-        ValueError: The quote price a by-dollar order is sized at, or a market buy's collar
-            is set from, is zero or negative; a trailing sell's stop price would be at or
-            below zero; or ``spec`` lacks a price its kind sends.
+        ValueError: The quote price a by-dollar order is sized at, a market buy's collar is
+            set from, or a trailing stop is computed from, is zero or negative; a trailing
+            sell's stop price would be at or below zero; a trailing stop's rounded stop price
+            isn't below the last trade price for a sell or above it for a buy; or ``spec``
+            lacks a price its kind sends.
     """
     body: dict[str, JSONValue] = {
         "account": reads.account_url,
