@@ -137,8 +137,8 @@ with `_`. Every other name is private. Callers import public names from `greenro
   functions. A function defined at the top level of a module is private.
 - The functions 3.4.16 exported become public methods of `Client` and `AsyncClient`, except those
   the migration guide lists as renamed or removed and those a decision below makes private. A
-  3.4.16 function outside the exports becomes private, whether or not the 3.4.16 reference
-  documented it, unless a decision below makes it public.
+  3.4.16 function outside the exports is removed, or private where 4.0.0 keeps it, whether or not
+  the 3.4.16 reference documented it, unless a decision below makes it public.
 - A private name starts with `_`. Every submodule of the package is private, and its name starts
   with `_`; the names inside a private module need no further mark. A private method or attribute
   of a public class starts with `_`.
@@ -500,7 +500,8 @@ the caller would lose tokens Robinhood issued or retry an order it already place
 | `round_price` | Removed | N-7 | 3.4.16's `order` rounded a caller's limit and stop prices; 4.0.0 refuses a caller's price off the increment Robinhood accepts (R-6) and rounds only the prices it computes. A public rounding helper would publish a rule the library doesn't apply |
 | `generate_device_token` | Removed | N-7 | A step of the login flow. The device token is a credential, which callers don't handle |
 
-Every other function the 3.4.16 reference documents outside the exports is private (N-7).
+Every other function the 3.4.16 reference documents outside the exports is removed, or private
+where 4.0.0 keeps it (N-7).
 
 ### Order arguments (#59)
 
