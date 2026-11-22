@@ -153,8 +153,9 @@ def post_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[Crypto
 
     Raises:
         UnexpectedResponseError: The reply can't be read as an order. Robinhood may have
-            placed it, so this is a ``RequestFailedError``, the failure the order methods
-            tell a caller to check the open orders after, and ``body`` holds the reply.
+            placed it, so this is a ``RequestFailedError``, after which the order methods tell
+            a caller to read the open orders and the recent order history before placing it
+            again, and ``body`` holds the reply.
     """
     answer = yield from exchange(
         state, "POST", ORDERS_URL, params=None, json=body, data=None, hooked=True

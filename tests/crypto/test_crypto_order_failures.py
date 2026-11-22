@@ -153,7 +153,8 @@ def test_a_503_with_retry_after_is_still_sent_once(client: Client, http: HttpMoc
 
 
 # A reply to the POST that can't be read as an order is a request failure: the order may
-# have been placed, and a caller checks the open orders after a RequestFailedError
+# have been placed, and after a RequestFailedError a caller reads the open orders and the
+# recent order history
 
 
 @pytest.mark.parametrize(

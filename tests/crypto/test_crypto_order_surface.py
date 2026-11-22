@@ -149,7 +149,10 @@ def test_each_docstring_states_the_no_account_and_send_once_rules(cls: type, nam
         "but a 401, which gets one resend, with the same ``ref_id``, once the session is "
         "renewed." in doc
     )
-    assert "check the open orders before placing it again" in doc
+    assert (
+        "read the open orders and the recent order history (``get_all_crypto_orders``) before "
+        "placing it again, because an order that filled meanwhile is no longer open." in doc
+    )
     returns = doc.split(" Returns: ", maxsplit=1)[1].split(" Raises: ", maxsplit=1)[0]
     assert "``None`` when Robinhood accepted the order" in returns
     assert "the order is placed" in returns
