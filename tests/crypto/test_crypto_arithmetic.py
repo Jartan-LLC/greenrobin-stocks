@@ -223,7 +223,8 @@ def test_default_context_is_unchanged() -> None:
 
 
 def test_undersized_precision_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    # A precision too small for the operands raises; it never rounds.
+    # A precision too small for the operands raises; it never rounds. No public input gets
+    # an undersized precision, so the test patches the private _precision on purpose.
     def undersized(*operands: Decimal) -> int:
         return 3
 

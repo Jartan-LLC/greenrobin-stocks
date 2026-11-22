@@ -6,12 +6,9 @@ out in the order of its ``yield from`` lines, on either driver. The checks are p
 functions. ``checked_crypto_id`` runs in ``get_crypto_quote_from_id``, before
 ``read_quote_by_id``, because order placement passes that routine the id Robinhood sent;
 the other checks run at the top of their routines, before the first request. A pair id
-Robinhood sent is checked when the pair is built: ``CurrencyPair.id`` is an ``id_field``, so
-building a pair whose id isn't a hyphenated UUID raises ``UnreadableFieldError``. The pairs
-read builds every pair and a lookup builds the pair it finds, so no such id can reach a URL.
-``checked_crypto_id`` guards only the id a caller passes, and reading ``CurrencyPair.id`` as
-plain text would leave the quote and historicals URLs open to whatever id Robinhood sent. No
-routine catches a request's exception, logs, retries or remembers an answer.
+Robinhood sent is checked when the pair is built (``CurrencyPair.id`` is an ``id_field``), so
+only a hyphenated UUID reaches the quote or historicals URL. No routine catches a request's
+exception, logs, retries or remembers an answer.
 """
 
 import re
@@ -118,7 +115,7 @@ def check_historical_arguments(interval: object, span: object, bounds: object) -
 
 
 def read_account(state: ClientState) -> Routine[CryptoAccount | None]:
-    """Read the login's crypto account: the first of the accounts page, or ``None``."""
+    """Read the login's crypto account: the first account listed, or ``None``."""
     accounts = yield from paginate(state, ACCOUNTS_URL)
     return build(CryptoAccount, accounts[0]) if accounts else None
 
@@ -257,7 +254,7 @@ def read_historicals(
 
 
 def _with_series_symbol(series: CryptoHistoricalSeries) -> list[CryptoHistoricalBar]:
-    """Return the series' bars as a new list, each carrying the series' symbol."""
+    """Set the series' symbol on each of its bars, in place, and return them as a new list."""
     bars = list(series.data_points or ())
     for bar in bars:
         # A bar's .raw stays the data point as received, so the symbol is set past the

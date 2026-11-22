@@ -24,6 +24,7 @@ from greenrobin_stocks import (
     _crypto,
 )
 from greenrobin_stocks._core import ClientState
+from greenrobin_stocks._crypto.order_errors import ABSENT_OR_NOT_POSITIVE, NO_ID, ROUNDS_TO_ZERO
 from tests.conftest import HttpMock
 from tests.crypto.support import DOGE_PAIR_ID, on_client
 
@@ -337,6 +338,14 @@ def test_the_data_error_carries_its_four_attributes(pair_id: str | None, message
     assert error.args == (message,)
     assert UnusableCryptoDataError.__bases__ == (GreenrobinStocksError,)
     assert not isinstance(error, ValueError | RequestFailedError)
+
+
+@pytest.mark.parametrize("reason", [NO_ID, ABSENT_OR_NOT_POSITIVE, ROUNDS_TO_ZERO])
+def test_the_data_error_documents_each_reason_it_gives(reason: str):
+    # The constants are private, so the docstring is where a caller learns the values.
+    doc = " ".join((inspect.getdoc(UnusableCryptoDataError) or "").split())
+
+    assert f'``"{reason}"``' in doc
 
 
 def test_the_data_error_takes_keywords_only():
