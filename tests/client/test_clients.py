@@ -7,8 +7,10 @@ interim module.
 """
 
 import asyncio
+import copy
 import importlib.util
 import inspect
+import pickle
 import re
 import threading
 from collections.abc import Callable
@@ -515,6 +517,12 @@ def test_the_omitted_marker_reads_as_a_default_and_equals_only_itself():
     for other in (0, 0.0, 5, -1.5, None, float("inf"), "<default>"):
         assert other != OMITTED
         assert other != OMITTED
+
+
+def test_the_omitted_marker_stays_itself_through_copy_and_pickle():
+    assert copy.copy(OMITTED) is OMITTED
+    assert copy.deepcopy(OMITTED) is OMITTED
+    assert pickle.loads(pickle.dumps(OMITTED)) is OMITTED  # noqa: S301 -- loads only what it dumped
 
 
 # The constructors follow the convention, alike on both clients

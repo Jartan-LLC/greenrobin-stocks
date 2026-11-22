@@ -11,6 +11,10 @@ class _Omitted:
     def __repr__(self) -> str:
         return "<default>"
 
+    def __reduce__(self) -> str:
+        # Copied or unpickled, it is the module's ``OMITTED`` again, so ``is OMITTED`` holds.
+        return "OMITTED"
+
 
 # Typed as the setting's type, so a signature reads ``timeout: float = <default>``.
 OMITTED: Final[float] = cast("float", _Omitted())
