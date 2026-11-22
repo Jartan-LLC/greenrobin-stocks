@@ -548,10 +548,18 @@ class _Run:
         if step.name in self._still_open:
             self._still_open.remove(step.name)
 
+    def _mark_unfinished(self, step: Step) -> None:
+        if step.name not in self._unfinished:
+            self._unfinished.append(step.name)
+
+    def _mark_finished(self, step: Step) -> None:
+        if step.name in self._unfinished:
+            self._unfinished.remove(step.name)
+
     def _record_surprise(self, step: Step, state: OrderState, *, waited: bool = False) -> _Stop:
         filled = state in {OrderState.FILLED, OrderState.PARTLY_FILLED}
-        if filled and step.name not in self._unfinished:
-            self._unfinished.append(step.name)
+        if filled:
+            self._mark_unfinished(step)
         if state in {OrderState.FILLED, OrderState.CANCELLED, OrderState.ENDED}:
             self._mark_closed(step)
         cause = f"{state.value} when its wait ended" if waited else state.value
@@ -894,14 +902,14 @@ class _Run:
         quantity = _filled_quantity(bought)
         if quantity is None or quantity <= 0:
             raise _Stop(step.name, "filled with no quantity")
-        self._unfinished.append(step.name)
+        self._mark_unfinished(step)
         try:
             self._check_session(step)
         except _Skip as skip:
             raise _Stop(step.name, skip.reason) from None
         sell_screen = self._screen(step, None, cancel_at_once=False)
         self._filled(step, self._place(step, sell_screen, lambda: sell(quantity)), reread)
-        self._unfinished.remove(step.name)
+        self._mark_finished(step)
         return FILLED
 
     def _filled(self, step: Step, placed: _Order, reread: Callable[[str], _Order]) -> _Order:
