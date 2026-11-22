@@ -56,7 +56,8 @@ Robinhood endpoints.
   expected output exact — the suite fails when one drifts from the code.
 - `_RULES` in `tests/convention.py` restates each rule
   [docs/api-convention.md](docs/api-convention.md) marks Checked. Marking, retitling or
-  changing the parts of a Checked rule means updating its entry, which the suite checks;
+  changing the parts a Checked rule constrains (the list after `constrains` on its Mark
+  line) means updating its entry, which the suite checks;
   changing what the rule requires or its Applies to line means updating its check or
   `applies` predicate, which nothing checks.
 - Tests and fixtures hold no real account data: make up every token, password, account
