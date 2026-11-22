@@ -78,7 +78,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -144,7 +146,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -211,7 +215,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = dollar_order(
@@ -281,7 +287,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -358,7 +366,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -437,7 +447,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -522,7 +534,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = trailing_order(
@@ -593,7 +607,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -658,7 +674,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -726,7 +744,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = dollar_order(
@@ -800,7 +820,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -877,7 +899,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -956,7 +980,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1042,7 +1068,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = trailing_order(
@@ -1131,7 +1159,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = trailing_order(
@@ -1223,7 +1253,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1299,7 +1331,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1365,7 +1399,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1432,7 +1468,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = dollar_order(
@@ -1502,7 +1540,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1579,7 +1619,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1658,7 +1700,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1743,7 +1787,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = trailing_order(
@@ -1814,7 +1860,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1879,7 +1927,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -1947,7 +1997,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = dollar_order(
@@ -2021,7 +2073,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -2098,7 +2152,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -2177,7 +2233,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(
@@ -2263,7 +2321,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = trailing_order(
@@ -2352,7 +2412,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = trailing_order(
@@ -2444,7 +2506,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. The order is sent once
                 and never resent: after a timeout or a dropped connection on its POST it may have
-                been placed, so check the open orders before placing it again.
+                been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again: an order that filled is no
+                longer open.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         spec = quantity_order(

@@ -39,7 +39,8 @@ EVERY_METHOD = [
     "ValueError: The symbol is empty; a number isn't a finite number greater than zero; a "
     "choice isn't one of its accepted values; account_number isn't ASCII letters and digits",
     "The order is sent once and never resent: after a timeout or a dropped connection on its "
-    "POST it may have been placed, so check the open orders before placing it again.",
+    "POST it may have been placed, so check the open orders and the recent order history "
+    "(get_all_stock_orders) before placing it again: an order that filled is no longer open.",
 ]
 PRICE_RULE = [
     "A price below $1 takes at most 4 decimal places and a price from $1 up at most 2; when "
