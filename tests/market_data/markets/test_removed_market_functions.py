@@ -43,6 +43,7 @@ def test_a_removed_function_is_not_an_attribute_of_a_client(http: HttpMock, name
             getattr(client, name)
     finally:
         client._state.http.close()  # pyright: ignore[reportAttributeAccessIssue,reportUnknownMemberType] -- a sync client's httpx2 client
+    assert http.calls == []
 
 
 @pytest.mark.parametrize("name", REMOVED)
