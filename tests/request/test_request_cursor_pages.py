@@ -1,8 +1,8 @@
 """Paginated reads in cursor mode: each page's ``next`` sent back as a query parameter.
 
 Every later page is requested at the first page's URL, with the first page's params and
-the cursor; no link is followed. A ``next`` that is not a non-empty string, or that
-repeats the cursor just sent, is refused before anything more is sent.
+the cursor; no link is followed. A ``next`` that is not a non-empty string, or that would
+ask again for a page already read, is refused before anything more is sent.
 """
 
 import pytest
@@ -185,9 +185,26 @@ def test_a_next_cursor_repeating_the_one_sent_is_refused(client: Client, http: H
 
     assert (raised.value.status, raised.value.body) == (200, body)
     assert str(raised.value) == (
-        f"Unexpected answer: GET {ORDERS}, status 200: next cursor repeats the one sent"
+        f"Unexpected answer: GET {ORDERS}, status 200: next cursor repeats a page"
     )
     assert len(http.calls) == 2
+
+
+def test_a_next_cursor_back_to_an_earlier_page_is_refused(client: Client, http: HttpMock):
+    http.get(ORDERS, query=FILTER, json=page([1], "c2"))
+    http.get(ORDERS, query={**FILTER, "cursor": "c2"}, json=page([2], "c3"))
+    body = page([3], "c2")
+    http.get(ORDERS, query={**FILTER, "cursor": "c3"}, json=body)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        read(client)
+
+    assert_unchained(raised.value)
+    assert (raised.value.status, raised.value.body) == (200, body)
+    assert str(raised.value) == (
+        f"Unexpected answer: GET {ORDERS}, status 200: next cursor repeats a page"
+    )
+    assert len(http.calls) == 3
 
 
 # A later page that fails, or has no results list, raises as in link mode

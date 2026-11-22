@@ -28,8 +28,7 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
     first page is ``url`` with ``params`` merged into its query, so a link to ``url`` alone
     is a different page. In cursor mode no link is followed: each later request goes to
     ``url`` again, with ``params`` and ``cursor_param`` set to the previous page's ``next``,
-    and a ``next`` equal to the cursor just sent is refused. A cursor that repeats one sent
-    before the last is not detected.
+    and a ``next`` that would ask again for a page already read is refused.
 
     Args:
         state: The client's state.
@@ -45,9 +44,9 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
 
     Raises:
         UnexpectedResponseError: A page isn't an object with a ``results`` list, its
-            ``next`` link is refused or repeats a page, or in cursor mode its ``next`` is
-            neither ``None`` nor a non-empty string, or is the cursor just sent; also as
-            ``request`` raises it.
+            ``next`` link is refused, its ``next`` link or cursor would ask again for a page
+            already read, or in cursor mode its ``next`` is neither ``None`` nor a non-empty
+            string; also as ``request`` raises it.
         RetryLaterError: As ``request`` raises it, for any page.
         RequestRefusedError: As ``request`` raises it, for any page.
         RequestTimeoutError: As ``request`` raises it, for any page.
@@ -59,7 +58,6 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
     read: set[httpx2.URL] = set()
     page_url: str | None = url
     page_params = params
-    sent_cursor: str | None = None
     while page_url is not None:
         answer = yield from exchange(
             state,
@@ -71,39 +69,41 @@ def paginate(  # noqa: PLR0913 -- the read's parts, each a keyword an area may p
             hooked=hooked,
             headers=headers,
         )
-        read.add(_page(httpx2.URL(page_url).copy_merge_params(page_params or {})))
+        read.add(_page(page_url, page_params))
         results, after = _read_page(answer, page_url)
         items.extend(results)
         if cursor_param is None:
-            link = _next_link(after, answer, page_url)
-            if link is not None and _page(httpx2.URL(link)) in read:
-                raise UnexpectedResponseError(
-                    method="GET",
-                    url=page_url,
-                    status=answer.status,
-                    body=answer.value,
-                    detail="next link repeats a page",
-                )
-            page_url = link
-            page_params = None
+            kind = "link"
+            following = _next_link(after, answer, page_url)
+            following_params = None
         else:
-            cursor = _next_cursor(after, answer, page_url, sent=sent_cursor)
-            if cursor is None:
-                page_url = None
-            else:
-                sent_cursor = cursor
-                page_params = {**(params or {}), cursor_param: cursor}
+            kind = "cursor"
+            cursor = _next_cursor(after, answer, page_url)
+            following = None if cursor is None else url
+            following_params = None if cursor is None else {**(params or {}), cursor_param: cursor}
+        if following is not None and _page(following, following_params) in read:
+            raise UnexpectedResponseError(
+                method="GET",
+                url=page_url,
+                status=answer.status,
+                body=answer.value,
+                detail=f"next {kind} repeats a page",
+            )
+        page_url = following
+        page_params = following_params
     return items
 
 
-def _page(url: httpx2.URL) -> httpx2.URL:
-    """Return ``url`` with its query sorted by name and no fragment, as the page it names.
+def _page(url: str, params: QueryParams | None) -> httpx2.URL:
+    """Return ``url`` with ``params`` merged, its query sorted by name and no fragment.
 
-    A reordered query or a fragment, which is never sent, leaves the page the same. The sort is
-    stable: values given under one name keep their order, which may matter.
+    That is the page a request to ``url`` with ``params`` names: a reordered query or a
+    fragment, which is never sent, leaves the page the same. The sort is stable: values given
+    under one name keep their order, which may matter.
     """
-    return url.copy_with(
-        params=sorted(url.params.multi_items(), key=lambda item: item[0]), fragment=None
+    merged = httpx2.URL(url).copy_merge_params(params or {})
+    return merged.copy_with(
+        params=sorted(merged.params.multi_items(), key=lambda item: item[0]), fragment=None
     )
 
 
@@ -132,17 +132,12 @@ def _next_link(link: JSONValue, answer: Answer, url: str) -> str | None:
     )
 
 
-def _next_cursor(cursor: JSONValue, answer: Answer, url: str, *, sent: str | None) -> str | None:
-    """Return the ``next`` cursor, if any, refusing one that isn't a non-empty string.
-
-    A cursor equal to ``sent``, the one that asked for this page, would ask for it again
-    without end, so it is refused too.
-    """
-    if cursor is None or (isinstance(cursor, str) and cursor and cursor != sent):
+def _next_cursor(cursor: JSONValue, answer: Answer, url: str) -> str | None:
+    """Return the ``next`` cursor, if any, refusing one that isn't a non-empty string."""
+    if cursor is None or (isinstance(cursor, str) and cursor):
         return cursor
-    detail = "next cursor repeats the one sent" if cursor == sent else "next cursor refused"
     raise UnexpectedResponseError(
-        method="GET", url=url, status=answer.status, body=answer.value, detail=detail
+        method="GET", url=url, status=answer.status, body=answer.value, detail="next cursor refused"
     )
 
 
