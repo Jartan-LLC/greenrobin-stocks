@@ -1,7 +1,7 @@
 """The reads the official API's orders build on, run through each client's driver.
 
-``trading_pairs_for_symbols`` takes symbols already normalized and sends them as given;
-``_account`` is the account read. Both are v1 and package-private.
+``trading_pairs_for_normalized_symbols`` takes symbols already normalized and sends them as
+given; ``_account`` is the account read. Both are v1 and package-private.
 """
 
 from decimal import Decimal
@@ -22,7 +22,10 @@ from greenrobin_stocks import (
     _crypto_trading_api,
 )
 from greenrobin_stocks._crypto_trading_api import reads
-from greenrobin_stocks._crypto_trading_api.reads import _account, trading_pairs_for_symbols
+from greenrobin_stocks._crypto_trading_api.reads import (
+    _account,
+    trading_pairs_for_normalized_symbols,
+)
 from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY
@@ -58,7 +61,7 @@ def keyed(client: Client) -> Client:
 def pairs_for(
     client: Client, symbols: tuple[str, ...]
 ) -> list[CryptoApiTradingPair | UnknownSymbol]:
-    return client._run(trading_pairs_for_symbols(client._state, symbols))
+    return client._run(trading_pairs_for_normalized_symbols(client._state, symbols))
 
 
 def test_the_pairs_of_normalized_symbols_in_their_order_over_every_page(
@@ -140,7 +143,7 @@ def test_both_routines_raise_as_the_public_reads_do(client: Client, http: HttpMo
         pairs_for(client, ("BTC-USD",))
 
 
-@pytest.mark.parametrize("name", ["trading_pairs_for_symbols", "_account"])
+@pytest.mark.parametrize("name", ["trading_pairs_for_normalized_symbols", "_account"])
 def test_the_routines_are_in_no_all(name: str):
     assert callable(getattr(reads, name))
     assert name not in greenrobin_stocks.__all__

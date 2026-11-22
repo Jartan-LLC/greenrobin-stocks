@@ -13,7 +13,7 @@ one that isn't an object or holds a value it can't read, and reads a missing fie
 Only the estimated price checks its fields, raising ``IncompleteResponseError`` for an estimate
 with no ``symbol``, ``side`` or ``quantity``.
 
-``trading_pairs_for_symbols``, the read the orders build on, is in no ``__all__``.
+``trading_pairs_for_normalized_symbols``, the read the orders build on, is in no ``__all__``.
 """
 
 from collections.abc import Iterable, Sequence
@@ -102,7 +102,7 @@ def _by_symbol(
     return [found[symbol] if symbol in found else UnknownSymbol(symbol) for symbol in symbols]
 
 
-def trading_pairs_for_symbols(
+def trading_pairs_for_normalized_symbols(
     state: ClientState, symbols: Sequence[str]
 ) -> Routine[list[CryptoApiTradingPair | UnknownSymbol]]:
     """Read the v1 trading pairs of symbols already normalized, matched in their order.
@@ -164,7 +164,7 @@ def _trading_pairs_by_symbols(
     state: ClientState, input_symbols: object
 ) -> Routine[list[CryptoApiTradingPair | UnknownSymbol]]:
     symbols = normalize_symbols(input_symbols)
-    return (yield from trading_pairs_for_symbols(state, symbols))
+    return (yield from trading_pairs_for_normalized_symbols(state, symbols))
 
 
 def _holdings(state: ClientState) -> Routine[list[CryptoApiHolding]]:

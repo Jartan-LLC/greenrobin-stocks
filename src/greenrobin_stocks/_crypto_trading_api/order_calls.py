@@ -35,7 +35,7 @@ from greenrobin_stocks._crypto_trading_api.order_errors import (
 )
 from greenrobin_stocks._crypto_trading_api.order_models import CryptoApiOrder
 from greenrobin_stocks._crypto_trading_api.read_models import CryptoApiTradingPair
-from greenrobin_stocks._crypto_trading_api.reads import trading_pairs_for_symbols
+from greenrobin_stocks._crypto_trading_api.reads import trading_pairs_for_normalized_symbols
 from greenrobin_stocks._crypto_trading_api.signed import (
     OFFICIAL_HOST,
     signed_exchange,
@@ -128,7 +128,7 @@ def _check_increment(
 
 
 def _read_pair(state: ClientState, symbol: str) -> Routine[CryptoApiTradingPair]:
-    (pair,) = yield from trading_pairs_for_symbols(state, [symbol])
+    (pair,) = yield from trading_pairs_for_normalized_symbols(state, [symbol])
     if isinstance(pair, UnknownSymbol):
         raise UnknownSymbolError(symbol)
     return pair

@@ -32,7 +32,7 @@ two define fails naming it.
 send through, ``signed_exchange``, ``signed_request`` and ``signed_pages``, each refusing
 before any effect when the client holds no keys, and raising ``CryptoApiKeysRefusedError``
 on a 401. ``reads`` holds the read the orders build on, also in no ``__all__``:
-``trading_pairs_for_symbols``.
+``trading_pairs_for_normalized_symbols``.
 """
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore, check_members
