@@ -47,7 +47,9 @@ and password, and run `python -m tests.integration.setup_session` from the check
 then approve the login in the Robinhood app. `.gitignore` keeps `.env` out of commits. A run
 of `make test-integration` also renews the stored session and rewrites its file.
 `make drift-check` runs only the read cases, as a read-only check of Robinhood's answers
-against the library's models.
+against the library's models; the run sheet's
+[Drift check](tests/integration/final_gate_run_sheet.md#drift-check) section gives its
+output and exit codes.
 
 Don't run them, or any call that places, changes or cancels an order or moves money,
 against a live account unless a maintainer asks you to: those calls act on the account you

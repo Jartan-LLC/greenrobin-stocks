@@ -221,8 +221,8 @@ is confirmed before the next step. A step line reads `<step>: <outcome>`.
     most it can cost; cancelled at once. If it fills, the tool stops and lists the step, and the
     owner closes the position at once.
   - Session: none.
-  - Expected answer: `product order: skipped, no product step` while no product module
-    exists; per product, `product order (<product>): rested, cancel confirmed`, or
+  - Expected answer: `product order: skipped, no product step` when no module exists for the
+    product; per product, `product order (<product>): rested, cancel confirmed`, or
     `skipped, product not enabled` or `skipped, no contract named`.
 - $1 deposit — one $1 deposit into the gate account, through
   `deposit_funds_to_robinhood_account` with `account_number`.

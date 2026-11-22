@@ -318,8 +318,8 @@ def stock_round_trips_allowed(account_type: str, count: int) -> int:
         count: The recent day-trade count.
 
     Returns:
-        2 for a cash account; for a margin account, as many as keep the count below four:
-        2 at a count of 0 or 1, 1 at 2, 0 from 3 up.
+        Both round trips for a cash account; for a margin account, as many of them as keep
+        the count, their day trades added, below the four-day-trade limit.
     """
     if account_type == "cash":
         return _STOCK_ROUND_TRIPS
