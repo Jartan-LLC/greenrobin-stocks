@@ -134,8 +134,7 @@ def check_order_id(value: object) -> str:
     """Check an order id before it goes into a request's path.
 
     The id must be one or more ASCII letters, digits or ``-``, which keeps it one path
-    segment; the order ids Robinhood has been seen to send are UUIDs, which fit. Neither
-    message holds the value.
+    segment. Neither message holds the value.
 
     Args:
         value: The caller's order id.

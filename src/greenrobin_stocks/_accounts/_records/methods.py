@@ -393,8 +393,8 @@ class SyncMethods(SyncCore):
                 marked as the default; no tax-lot request is sent.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
-                letter, a digit or ``-``, or ``account_number`` isn't
-                ASCII letters and digits only; nothing is sent.
+                letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and digits only;
+                nothing is sent.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
                 letters and digits; no tax-lot request is sent for that.
@@ -429,8 +429,8 @@ class SyncMethods(SyncCore):
                 marked as the default; no tax-lot request is sent.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
-                letter, a digit or ``-``, or ``account_number`` isn't
-                ASCII letters and digits only; nothing is sent.
+                letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and digits only;
+                nothing is sent.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
                 letters and digits; no tax-lot request is sent for that.
@@ -793,8 +793,8 @@ class AsyncMethods(AsyncCore):
                 marked as the default; no tax-lot request is sent.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
-                letter, a digit or ``-``, or ``account_number`` isn't
-                ASCII letters and digits only; nothing is sent.
+                letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and digits only;
+                nothing is sent.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
                 letters and digits; no tax-lot request is sent for that.
@@ -831,8 +831,8 @@ class AsyncMethods(AsyncCore):
                 marked as the default; no tax-lot request is sent.
             TypeError: ``order_id`` or ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
-                letter, a digit or ``-``, or ``account_number`` isn't
-                ASCII letters and digits only; nothing is sent.
+                letter, a digit or ``-``, or ``account_number`` isn't ASCII letters and digits only;
+                nothing is sent.
             UnreadableFieldError: A lot holds a value its model can't read, or, without
                 ``account_number``, the default account has no number or one that isn't ASCII
                 letters and digits; no tax-lot request is sent for that.
