@@ -269,7 +269,7 @@ class CancelAllError(RequestFailedError):
             url=first_failure.url,
             status=first_failure.status,
             body=first_failure.body,
-            detail="; ".join(parts),
+            detail="; ".join(parts) or None,
         )
         self.__cause__ = first_failure
 

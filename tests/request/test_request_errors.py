@@ -303,6 +303,16 @@ def test_cancel_all_with_only_uncancelled_orders_gives_their_count_alone():
     assert "cancels failed" not in str(exc)
 
 
+def test_cancel_all_with_nothing_failed_or_uncancelled_ends_its_message_at_the_url():
+    exc = CancelAllError(
+        cancelled_ids=["id-cancelled"],
+        failed_ids=[],
+        first_failure=UnexpectedResponseError(method="GET", url=URL),
+    )
+
+    assert str(exc) == f"Cancel-all failed: GET {URL}"
+
+
 def test_cancel_all_counts_none_uncancelled_by_default():
     exc = CancelAllError(cancelled_ids=[], failed_ids=["b"], first_failure=first_failure())
 
