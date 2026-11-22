@@ -17,13 +17,9 @@ from greenrobin_stocks._market_data._lookups import (
     normalize_symbols,
     quotes_for_symbols,
     read_by_symbols,
+    record_symbol,
 )
 from greenrobin_stocks._models.base import build
-
-
-def _entry_symbol(entry: Mapping[str, Any]) -> str | None:
-    value = entry.get("symbol")
-    return value if isinstance(value, str) else None
 
 
 def _build_series(entry: Mapping[str, Any]) -> StockHistoricalSeries:
@@ -68,7 +64,7 @@ def stock_historicals(
         state,
         HISTORICALS,
         symbols,
-        key=_entry_symbol,
+        key=record_symbol,
         build=_build_series,
         params={"interval": interval, "span": span, "bounds": bounds},
     )

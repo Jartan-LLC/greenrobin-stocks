@@ -11,9 +11,12 @@ from decimal import Decimal
 from typing import Any, Literal, TypeAlias, cast, get_args
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._market_data._lookups.assembly import read_by_symbols
+from greenrobin_stocks._market_data._lookups.assembly import read_by_symbols, record_symbol
 from greenrobin_stocks._market_data._lookups.checks import check_instrument_id
-from greenrobin_stocks._market_data._lookups.instruments import instrument_id_for_symbol
+from greenrobin_stocks._market_data._lookups.instruments import (
+    instrument_id_for_symbol,
+    read_or_not_found,
+)
 from greenrobin_stocks._market_data._lookups.models import Pricebook, StockQuote
 from greenrobin_stocks._market_data._lookups.urls import QUOTES, market_quote_url, pricebook_url
 from greenrobin_stocks._market_data._lookups.vocabulary import (
@@ -26,14 +29,12 @@ from greenrobin_stocks._market_data._lookups.vocabulary import (
     normalize_symbols,
 )
 from greenrobin_stocks._models.base import build
-from greenrobin_stocks._request import RequestRefusedError, request
+from greenrobin_stocks._request import request
 
 # The quote prices a caller may ask for instead of the latest trade. A module-level name, so
 # a method annotation that names it resolves at run time.
 PriceType: TypeAlias = Literal["ask_price", "bid_price"]
 PRICE_TYPES: tuple[str, ...] = get_args(PriceType)
-
-_NOT_FOUND = 404
 
 
 def _check_price_type(price_type: object) -> PriceType | None:
@@ -44,11 +45,6 @@ def _check_price_type(price_type: object) -> PriceType | None:
     listed = ", ".join(repr(value) for value in PRICE_TYPES)
     msg = f"price_type must be {listed} or None"
     raise ValueError(msg)
-
-
-def _quote_symbol(item: Mapping[str, Any]) -> str | None:
-    value = item.get("symbol")
-    return value if isinstance(value, str) else None
 
 
 def _build_quote(item: Mapping[str, Any]) -> StockQuote:
@@ -161,7 +157,7 @@ def instrument_refs_for_symbols(
     """
     symbols = normalize_symbols(input_symbols)
     return (
-        yield from read_by_symbols(state, QUOTES, symbols, key=_quote_symbol, build=_instrument_ref)
+        yield from read_by_symbols(state, QUOTES, symbols, key=record_symbol, build=_instrument_ref)
     )
 
 
@@ -186,7 +182,7 @@ def quotes_for_symbols(
     """
     symbols = normalize_symbols(input_symbols)
     return (
-        yield from read_by_symbols(state, QUOTES, symbols, key=_quote_symbol, build=_build_quote)
+        yield from read_by_symbols(state, QUOTES, symbols, key=record_symbol, build=_build_quote)
     )
 
 
@@ -209,7 +205,7 @@ def quote_for_symbol(state: ClientState, symbol: str) -> Routine[StockQuote]:
     """
     sent = normalize_symbol(symbol)
     [entry] = yield from read_by_symbols(
-        state, QUOTES, [sent], key=_quote_symbol, build=_build_quote
+        state, QUOTES, [sent], key=record_symbol, build=_build_quote
     )
     if isinstance(entry, UnknownSymbol):
         raise UnknownSymbolError(sent)
@@ -237,18 +233,10 @@ def quotes_for_ids(state: ClientState, ids: Iterable[str]) -> Routine[list[Stock
     ]
     found: dict[str, StockQuote | NotFound] = {}
     for instrument_id in dict.fromkeys(given):
-        found[instrument_id] = yield from _quote_or_not_found(state, instrument_id)
+        found[instrument_id] = yield from read_or_not_found(
+            state, market_quote_url(instrument_id), StockQuote, missing=instrument_id
+        )
     return [found[instrument_id] for instrument_id in given]
-
-
-def _quote_or_not_found(state: ClientState, instrument_id: str) -> Routine[StockQuote | NotFound]:
-    try:
-        answer = yield from request(state, "GET", market_quote_url(instrument_id))
-    except RequestRefusedError as error:
-        if error.status != _NOT_FOUND:
-            raise
-        return NotFound(instrument_id)
-    return build(StockQuote, answer)
 
 
 def latest_price_for_symbol(

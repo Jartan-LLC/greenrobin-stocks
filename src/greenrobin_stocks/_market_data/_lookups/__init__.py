@@ -14,6 +14,7 @@ from ``greenrobin_stocks._market_data``, which re-imports them. Only the classes
 from greenrobin_stocks._market_data._lookups.assembly import MismatchError as MismatchError
 from greenrobin_stocks._market_data._lookups.assembly import assemble as assemble
 from greenrobin_stocks._market_data._lookups.assembly import read_by_symbols as read_by_symbols
+from greenrobin_stocks._market_data._lookups.assembly import record_symbol as record_symbol
 from greenrobin_stocks._market_data._lookups.checks import (
     check_instrument_id as check_instrument_id,
 )

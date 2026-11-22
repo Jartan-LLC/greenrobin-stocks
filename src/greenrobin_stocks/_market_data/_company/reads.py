@@ -33,24 +33,21 @@ from greenrobin_stocks._request import paginate, request
 
 def ratings(state: ClientState, symbol: str) -> Routine[RatingOverview]:
     """``get_ratings``: the instrument id, then its ratings."""
-    sent = normalize_symbol(symbol)
-    instrument_id = yield from instrument_id_for_symbol(state, sent)
+    instrument_id = yield from instrument_id_for_symbol(state, symbol)
     answer = yield from request(state, "GET", ratings_url(instrument_id))
     return build(RatingOverview, answer)
 
 
 def events(state: ClientState, symbol: str) -> Routine[list[OptionEvent]]:
     """``get_events``: the instrument id, then every page of its option events."""
-    sent = normalize_symbol(symbol)
-    instrument_id = yield from instrument_id_for_symbol(state, sent)
+    instrument_id = yield from instrument_id_for_symbol(state, symbol)
     items = yield from paginate(state, EVENTS, params={"equity_instrument_id": instrument_id})
     return [build(OptionEvent, item) for item in items]
 
 
 def splits(state: ClientState, symbol: str) -> Routine[list[Split]]:
     """``get_splits``: the instrument id, then every page of its splits."""
-    sent = normalize_symbol(symbol)
-    instrument_id = yield from instrument_id_for_symbol(state, sent)
+    instrument_id = yield from instrument_id_for_symbol(state, symbol)
     items = yield from paginate(state, splits_url(instrument_id))
     return [build(Split, item) for item in items]
 

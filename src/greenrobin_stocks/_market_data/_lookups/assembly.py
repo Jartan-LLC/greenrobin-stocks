@@ -127,6 +127,12 @@ def read_by_symbols(  # noqa: PLR0913 -- the batched read, assemble's callbacks 
         ) from None
 
 
+def record_symbol(item: Mapping[str, Any]) -> str | None:
+    """Read a result item's ``symbol``: the ``key`` of a batched read answered by symbol."""
+    value = item.get("symbol")
+    return value if isinstance(value, str) else None
+
+
 def _reports_inactive(error: RequestRefusedError) -> bool:
     body = error.body
     if error.status != _BAD_REQUEST or not isinstance(body, dict):

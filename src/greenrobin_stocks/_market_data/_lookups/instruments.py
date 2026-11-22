@@ -6,7 +6,7 @@ operation marks a 404 as ``NotFound``.
 """
 
 from collections.abc import Iterable, Mapping
-from typing import Any
+from typing import Any, TypeVar
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data._lookups.assembly import MismatchError, assemble
@@ -24,13 +24,15 @@ from greenrobin_stocks._market_data._lookups.vocabulary import (
     normalize_symbol,
     normalize_symbols,
 )
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.base import Model, build
 from greenrobin_stocks._request import (
     RequestRefusedError,
     UnexpectedResponseError,
     paginate,
     request,
 )
+
+_M = TypeVar("_M", bound=Model)
 
 _NOT_FOUND = 404
 
@@ -140,18 +142,21 @@ def instruments_for_urls(
     given = [check_instrument_url(url, argument=f"urls[{index}]") for index, url in enumerate(urls)]
     found: dict[str, StockInstrument | NotFound] = {}
     for url in dict.fromkeys(given):
-        found[url] = yield from _instrument_or_not_found(state, url)
+        found[url] = yield from read_or_not_found(state, url, StockInstrument, missing=url)
     return [found[url] for url in given]
 
 
-def _instrument_or_not_found(state: ClientState, url: str) -> Routine[StockInstrument | NotFound]:
+def read_or_not_found(
+    state: ClientState, url: str, model: type[_M], *, missing: str
+) -> Routine[_M | NotFound]:
+    """Read the one record at ``url`` as ``model``; ``NotFound(missing)`` for a 404."""
     try:
         answer = yield from request(state, "GET", url)
     except RequestRefusedError as error:
         if error.status != _NOT_FOUND:
             raise
-        return NotFound(url)
-    return build(StockInstrument, answer)
+        return NotFound(missing)
+    return build(model, answer)
 
 
 def instruments_for_ids(
