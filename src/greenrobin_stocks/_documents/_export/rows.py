@@ -3,8 +3,8 @@
 Every cell is read from a model's ``.raw``, the payload as Robinhood sent it, so a value is
 written as the text received (``0.00000000``, never ``0E-8``) and a field that is absent or
 ``null`` is an empty cell, as ``csv.writer`` writes ``None``. Which orders are written is
-decided before an order is built, on a model holding only its ``state`` and its cancel
-link, so an order the export leaves out is never built. Every function is pure.
+decided on an order's ``state`` and cancel link alone, read before the order is built, so an
+order the export leaves out is never built. Every function is pure.
 """
 
 from collections.abc import Mapping
@@ -45,7 +45,8 @@ def _cells(raw: Mapping[str, Any], *keys: str) -> list[str]:
     return [cell(raw.get(key)) for key in keys]
 
 
-# The fields each export decides on, read before an order is built.
+# The fields each export decides on, read before an order is built: each names a parameter
+# of the export's rule, which receives them as keywords.
 STOCK_KEYS = ("state", "cancel")
 OPTION_KEYS = ("state",)
 CRYPTO_KEYS = ("state", "cancel_url")
@@ -55,27 +56,27 @@ CRYPTO_KEYS = ("state", "cancel_url")
 StockKind = Literal["filled", "cancelled"]
 
 
-def stock_kind(order: StockOrder) -> StockKind | None:
-    """How the stock export writes ``order``, or ``None`` when it doesn't build it.
+def stock_kind(state: str | None, cancel: str | None) -> StockKind | None:
+    """How the stock export writes an order, or ``None`` when it doesn't build it.
 
     ``"filled"`` for a ``filled`` order with no ``cancel``; ``"cancelled"`` for a
     ``cancelled`` order whatever its fills, since its rows are its fills.
     """
-    if order.state == "cancelled":
+    if state == "cancelled":
         return "cancelled"
-    if order.state == "filled" and order.cancel is None:
+    if state == "filled" and cancel is None:
         return "filled"
     return None
 
 
-def is_written_option(order: OptionOrder) -> bool:
-    """Whether the option export writes ``order``: its state is ``filled``."""
-    return order.state == "filled"
+def is_written_option(state: str | None) -> bool:
+    """Whether the option export writes an order: its state is ``filled``."""
+    return state == "filled"
 
 
-def is_written_crypto(order: CryptoOrder) -> bool:
-    """Whether the crypto export writes ``order``: filled and not cancellable."""
-    return order.state == "filled" and order.cancel_url is None
+def is_written_crypto(state: str | None, cancel_url: str | None) -> bool:
+    """Whether the crypto export writes an order: filled and not cancellable."""
+    return state == "filled" and cancel_url is None
 
 
 def stock_rows(order: StockOrder, kind: StockKind) -> list[list[str]]:

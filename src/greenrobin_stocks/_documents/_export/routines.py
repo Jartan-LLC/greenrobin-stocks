@@ -78,7 +78,7 @@ def stock_export(
     kept: list[tuple[StockOrder, StockKind]] = [
         (build(StockOrder, item), kind)
         for item in items
-        if (kind := stock_kind(read_keys(StockOrder, item, *STOCK_KEYS))) is not None
+        if (kind := stock_kind(**read_keys(StockOrder, item, *STOCK_KEYS))) is not None
     ]
     written = [(order, rows) for order, kind in kept if (rows := stock_rows(order, kind))]
     symbols = yield from _stock_symbols(state, [order for order, _ in written])
@@ -114,7 +114,7 @@ def option_export(
     orders = [
         build(OptionOrder, item)
         for item in items
-        if is_written_option(read_keys(OptionOrder, item, *OPTION_KEYS))
+        if is_written_option(**read_keys(OptionOrder, item, *OPTION_KEYS))
     ]
     rows = [row for order in orders for row in option_rows(order)]
     return (yield from blocking(csv_saver(target, OPTION_COLUMNS, rows)))
@@ -136,7 +136,7 @@ def crypto_export(state: ClientState, dir_path: object, *, file_name: object) ->
     written = [
         build(CryptoOrder, item)
         for item in items
-        if is_written_crypto(read_keys(CryptoOrder, item, *CRYPTO_KEYS))
+        if is_written_crypto(**read_keys(CryptoOrder, item, *CRYPTO_KEYS))
     ]
     symbols = yield from _pair_symbols(state, written)
     rows = [crypto_row(order, symbol) for order, symbol in zip(written, symbols, strict=True)]
@@ -196,7 +196,7 @@ def _pair_symbols(state: ClientState, orders: list[CryptoOrder]) -> Routine[list
     items = yield from paginate(state, CURRENCY_PAIRS_URL)
     by_id: dict[str, CurrencyPair] = {}
     for item in items:
-        pair_id = read_keys(CurrencyPair, item, "id").id
+        pair_id = read_keys(CurrencyPair, item, "id")["id"]
         if pair_id is not None and pair_id in named and pair_id not in by_id:
             by_id[pair_id] = build(CurrencyPair, item)
     symbols: list[str] = []

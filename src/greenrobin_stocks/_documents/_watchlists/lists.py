@@ -62,7 +62,7 @@ def resolve_list_id(state: ClientState, name: str) -> Routine[str]:
     """
     items = yield from paginate(state, LISTS_URL)
     matches = [
-        item for item in items if read_keys(Watchlist, item, "display_name").display_name == name
+        item for item in items if read_keys(Watchlist, item, "display_name")["display_name"] == name
     ]
     if not matches:
         raise UnknownWatchlistError(name)

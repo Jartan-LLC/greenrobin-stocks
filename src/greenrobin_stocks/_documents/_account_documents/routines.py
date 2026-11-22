@@ -67,7 +67,7 @@ def _account_items(
         (position, item)
         for position, item in enumerate(items)
         if account_number is None
-        or _account_of(read_keys(Document, item, "account")) == account_number
+        or _account_of(read_keys(Document, item, "account")["account"]) == account_number
     ]
 
 
@@ -159,7 +159,7 @@ def _saveable(listed: list[tuple[int, JSONValue]], doctype: str | None) -> list[
     kept = [
         (position, build(Document, item))
         for position, item in listed
-        if doctype is None or read_keys(Document, item, "type").type == doctype
+        if doctype is None or read_keys(Document, item, "type")["type"] == doctype
     ]
     return [_checked(position, document) for position, document in kept]
 
@@ -203,11 +203,11 @@ def _bad_record(document: Document, detail: str) -> UnexpectedResponseError:
     )
 
 
-def _account_of(document: Document) -> str | None:
+def _account_of(account: str | None) -> str | None:
     """The account number a document's ``account`` URL ends in, or ``None``."""
-    if document.account is None:
+    if account is None:
         return None
-    segments = [segment for segment in urlsplit(document.account).path.split("/") if segment]
+    segments = [segment for segment in urlsplit(account).path.split("/") if segment]
     return segments[-1] if segments else None
 
 
