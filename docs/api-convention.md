@@ -100,12 +100,12 @@ reads one description for both.
 
 ### N-5 Model classes are named for one record
 
-A model class has a CapWords name: a singular noun for the one record an instance holds (a quote
-model is `Quote`, not `Quotes`). A call that returns several records returns a list of the model
-(R-1). Where two areas return the same kind of record, the name starts with the asset class, for
-example `StockOrder`, `OptionOrder` and `CryptoOrder`. A name has no `Model`, `Data`, `Info` or
-`Response` suffix. A public type that a model field's annotation names, such as an enumeration of
-states, follows the same rule.
+A model class has a CapWords name: a singular noun for the one record an instance holds (a stock
+quote model is `StockQuote`, not `StockQuotes`). A call that returns several records returns a
+list of the model (R-1). Where two areas return the same kind of record, the name starts with the
+asset class, for example `StockOrder`, `OptionOrder` and `CryptoOrder`. A name has no `Model`,
+`Data`, `Info` or `Response` suffix. A public type that a model field's annotation names, such as
+an enumeration of states, follows the same rule.
 
 **Applies to:** every model class, and every class a model field's annotation names.
 
@@ -290,8 +290,8 @@ doesn't take raises `ValueError` (R-6).
   filled by the close expires instead of resting and filling on a later day. A caller who wants an
   order to rest passes `"gtc"` (good till cancelled). A stock or option market order refuses
   `"gtc"`.
-- A crypto order method defaults to `"gtc"`, a market order included. The values it takes depend
-  on the API it goes through:
+- A crypto order method that takes `time_in_force` defaults to `"gtc"`, a market order included.
+  The values it takes depend on the API it goes through:
   - `order_crypto` and the `order_buy_crypto_` and `order_sell_crypto_` methods go through the
     API the Robinhood app uses, and take only `"gtc"`.
   - The `order_crypto_api_` methods go through Robinhood's official Crypto Trading API. Its stop
@@ -361,7 +361,8 @@ returns, and `Any` would hide it.
 
 A method with a parameter named `input_symbols` returns a `list`: its return annotation is
 `list[...]`. Where the list holds one entry per symbol (R-6), the entry type includes
-`UnknownSymbol`, as in `get_quotes`'s `list[StockQuote | UnknownSymbol]`.
+`UnknownSymbol`, as in `get_quotes`'s `list[StockQuote | UnknownSymbol]`, and for
+`get_latest_price` also `NoPrice`: `list[Decimal | UnknownSymbol | NoPrice]`.
 
 **Applies to:** every public method with a parameter named `input_symbols`.
 
@@ -418,9 +419,6 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
     place of a symbol Robinhood knows whose quote has no value for the price it reads.
   - Either entry stands for one symbol only: a request failure (an HTTP error or a malformed
     response) still raises for the whole call.
-- A call that filters a collection by criteria, such as `find_options_by_expiration_and_strike`,
-  which lists the options matching an expiration date and a strike, returns `[]` when nothing
-  matches.
 - A response value the library can't convert raises an exception that names the field.
 - The reply to a POST that places or cancels an order is the exception, since Robinhood may
   have acted on the POST:
@@ -433,6 +431,9 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   - The POST is sent once, and sent again only after a 401 that renews the session.
   - After a timeout or one of these failures, a caller reads the open orders and the recent
     order history before placing the order again.
+- A call that filters a collection by criteria, such as `find_options_by_expiration_and_strike`,
+  which lists the options matching an expiration date and a strike, returns `[]` when nothing
+  matches.
 - A collection read that finds no record, such as the positions of an empty account, returns `[]`.
 - A call for one record the caller doesn't name, such as the latest notification, returns `None`
   when there is none, and its return annotation includes `None`.
@@ -488,7 +489,7 @@ orders keep `"gtc"`, and each order method refuses the values it doesn't take (A
 
 The leading-argument order applied to the three functions #59 names, as `Client` methods (`self`
 and annotations left out; `time_in_force` defaults to `"gfd"` as A-6 says, and the other
-defaults are as in 3.4.16, which each area may change within these rules):
+defaults are shown as in 3.4.16: a method's reference entry gives its 4.0.0 defaults):
 
 ```python
 def order(
