@@ -16,6 +16,9 @@ sorted() orders the function name, then the argument name. Use one of these form
     - `old_name`: removed; use `rh.replacement(...)` instead, with the reason.
     - `old_name`: removed; nothing replaces it.
     - `function`, argument `old`: renamed to `new`.
+    - `function`, argument `old`: renamed to `new`, keyword-only.
+    - `function`, argument `old`: renamed to `new` and now required: what to pass.
+    - `function`, argument `old`: renamed to `new`, keyword-only and now required: what to pass.
     - `function`, argument `old`: removed; what to use instead.
     - `function`, argument `old`: now required; what to pass.
 
