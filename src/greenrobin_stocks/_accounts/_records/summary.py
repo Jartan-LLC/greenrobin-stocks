@@ -21,9 +21,8 @@ class AccountSummary(Model):
     """The summary of one account: its equity, cash and dividend total, all that account's.
 
     It is computed from the account, its portfolio and its dividends. Its ``.raw`` holds
-    ``equity``, ``extended_hours_equity`` and ``cash`` as Robinhood wrote them, and
-    ``dividend_total`` as a written decimal string. Every field may be ``None`` when its
-    source is absent or null.
+    each figure as a written decimal string. Every field, and its ``.raw`` entry, may be
+    ``None`` when its source is absent or null.
 
     Attributes:
         equity: The account's equity, from its portfolio.
@@ -63,13 +62,13 @@ def account_summary(state: ClientState, account_number: str | None) -> Routine[A
     number = account_number_of(account)
     portfolio = yield from read_portfolio(state, number)
     dividends = yield from read_dividends(state)
-    total = total_dividends(dividends_of_account(dividends, number))
+    values = {
+        "equity": portfolio.equity,
+        "extended_hours_equity": portfolio.extended_hours_equity,
+        "cash": account.portfolio_cash,
+        "dividend_total": total_dividends(dividends_of_account(dividends, number)),
+    }
     return build(
         AccountSummary,
-        {
-            "equity": portfolio.raw.get("equity"),
-            "extended_hours_equity": portfolio.raw.get("extended_hours_equity"),
-            "cash": account.raw.get("portfolio_cash"),
-            "dividend_total": written(total),
-        },
+        {name: None if value is None else written(value) for name, value in values.items()},
     )
