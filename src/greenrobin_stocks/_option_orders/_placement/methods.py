@@ -64,9 +64,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``, ``price``,
-        ``strike``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
-        ``TypeError``. ``quantity`` must be a positive whole number of contracts;
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
+        ``price``, ``strike``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a
+        ``bool`` raises ``TypeError``. ``quantity`` must be a positive whole number of contracts;
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
         refused, since a buy pays a premium and a sell receives one; ``option_type`` must be
@@ -179,9 +179,9 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``, ``price``,
-        ``strike``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
-        ``TypeError``. ``quantity`` must be a positive whole number of contracts;
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
+        ``price``, ``strike``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a
+        ``bool`` raises ``TypeError``. ``quantity`` must be a positive whole number of contracts;
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
         refused, since a buy pays a premium and a sell receives one; ``option_type`` must be
@@ -297,7 +297,7 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``,
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
         ``limit_price``, ``stop_price``, ``strike``) must be a ``Decimal``, a ``str`` or an ``int``;
         a ``float`` or a ``bool`` raises ``TypeError``. ``quantity`` must be a positive whole number
         of contracts; ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit``
@@ -417,7 +417,7 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``,
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
         ``limit_price``, ``stop_price``, ``strike``) must be a ``Decimal``, a ``str`` or an ``int``;
         a ``float`` or a ``bool`` raises ``TypeError``. ``quantity`` must be a positive whole number
         of contracts; ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit``
@@ -527,8 +527,8 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity`` and ``strike``)
-        must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
+        Every argument is checked before the first request. Each number (``quantity`` and
+        ``strike``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
         ``TypeError``. ``quantity`` must be a positive whole number of contracts;
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
@@ -632,8 +632,8 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity`` and ``strike``)
-        must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
+        Every argument is checked before the first request. Each number (``quantity`` and
+        ``strike``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
         ``TypeError``. ``quantity`` must be a positive whole number of contracts;
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
@@ -737,8 +737,8 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``, ``price``)
-        must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
+        ``price``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
         ``TypeError``. ``quantity`` must be a positive whole number of contracts;
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
@@ -839,8 +839,8 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``, ``price``)
-        must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
+        ``price``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
         ``TypeError``. ``quantity`` must be a positive whole number of contracts;
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
@@ -944,7 +944,7 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``,
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
         ``limit_price``, ``stop_price``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float``
         or a ``bool`` raises ``TypeError``. ``quantity`` must be a positive whole number of
         contracts; ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must
@@ -1051,7 +1051,7 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``,
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
         ``limit_price``, ``stop_price``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float``
         or a ``bool`` raises ``TypeError``. ``quantity`` must be a positive whole number of
         contracts; ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must
@@ -1148,7 +1148,7 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``) must be a
+        Every argument is checked before the first request. Each number (``quantity``) must be a
         ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises ``TypeError``.
         ``quantity`` must be a positive whole number of contracts; ``position_effect`` must be
         ``"open"`` or ``"close"``; ``credit_or_debit`` must be ``"credit"`` or ``"debit"``, and a
@@ -1239,7 +1239,7 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``) must be a
+        Every argument is checked before the first request. Each number (``quantity``) must be a
         ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises ``TypeError``.
         ``quantity`` must be a positive whole number of contracts; ``position_effect`` must be
         ``"open"`` or ``"close"``; ``credit_or_debit`` must be ``"credit"`` or ``"debit"``, and a
@@ -1348,9 +1348,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``, ``price``,
-        ``strike``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
-        ``TypeError``. ``quantity`` must be a positive whole number of contracts;
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
+        ``price``, ``strike``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a
+        ``bool`` raises ``TypeError``. ``quantity`` must be a positive whole number of contracts;
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
         refused, since a buy pays a premium and a sell receives one; ``option_type`` must be
@@ -1463,9 +1463,9 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``, ``price``,
-        ``strike``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
-        ``TypeError``. ``quantity`` must be a positive whole number of contracts;
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
+        ``price``, ``strike``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a
+        ``bool`` raises ``TypeError``. ``quantity`` must be a positive whole number of contracts;
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
         refused, since a buy pays a premium and a sell receives one; ``option_type`` must be
@@ -1581,7 +1581,7 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``,
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
         ``limit_price``, ``stop_price``, ``strike``) must be a ``Decimal``, a ``str`` or an ``int``;
         a ``float`` or a ``bool`` raises ``TypeError``. ``quantity`` must be a positive whole number
         of contracts; ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit``
@@ -1701,7 +1701,7 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``,
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
         ``limit_price``, ``stop_price``, ``strike``) must be a ``Decimal``, a ``str`` or an ``int``;
         a ``float`` or a ``bool`` raises ``TypeError``. ``quantity`` must be a positive whole number
         of contracts; ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit``
@@ -1811,8 +1811,8 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity`` and ``strike``)
-        must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
+        Every argument is checked before the first request. Each number (``quantity`` and
+        ``strike``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
         ``TypeError``. ``quantity`` must be a positive whole number of contracts;
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
@@ -1916,8 +1916,8 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity`` and ``strike``)
-        must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
+        Every argument is checked before the first request. Each number (``quantity`` and
+        ``strike``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
         ``TypeError``. ``quantity`` must be a positive whole number of contracts;
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
@@ -2021,8 +2021,8 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``, ``price``)
-        must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
+        ``price``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
         ``TypeError``. ``quantity`` must be a positive whole number of contracts;
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
@@ -2123,8 +2123,8 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``, ``price``)
-        must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
+        ``price``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises
         ``TypeError``. ``quantity`` must be a positive whole number of contracts;
         ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must be
         ``"credit"`` or ``"debit"``, and a buy marked ``"credit"`` or a sell marked ``"debit"`` is
@@ -2228,7 +2228,7 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``,
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
         ``limit_price``, ``stop_price``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float``
         or a ``bool`` raises ``TypeError``. ``quantity`` must be a positive whole number of
         contracts; ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must
@@ -2335,7 +2335,7 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``,
+        Every argument but the tick is checked before the first request. Each number (``quantity``,
         ``limit_price``, ``stop_price``) must be a ``Decimal``, a ``str`` or an ``int``; a ``float``
         or a ``bool`` raises ``TypeError``. ``quantity`` must be a positive whole number of
         contracts; ``position_effect`` must be ``"open"`` or ``"close"``; ``credit_or_debit`` must
@@ -2432,7 +2432,7 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``) must be a
+        Every argument is checked before the first request. Each number (``quantity``) must be a
         ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises ``TypeError``.
         ``quantity`` must be a positive whole number of contracts; ``position_effect`` must be
         ``"open"`` or ``"close"``; ``credit_or_debit`` must be ``"credit"`` or ``"debit"``, and a
@@ -2523,7 +2523,7 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the order goes to the account Robinhood marks as the default;
         ``DefaultAccountError`` is raised when the listing marks none or several.
 
-        Every argument is checked before anything is sent. Each number (``quantity``) must be a
+        Every argument is checked before the first request. Each number (``quantity``) must be a
         ``Decimal``, a ``str`` or an ``int``; a ``float`` or a ``bool`` raises ``TypeError``.
         ``quantity`` must be a positive whole number of contracts; ``position_effect`` must be
         ``"open"`` or ``"close"``; ``credit_or_debit`` must be ``"credit"`` or ``"debit"``, and a

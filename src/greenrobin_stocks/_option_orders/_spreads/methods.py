@@ -53,9 +53,9 @@ class SyncMethods(SyncCore):
         With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
         close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
 
-        Every refusal below comes before any request, the legs' lookups and the account read
-        included, except the two that need the legs' options, which come after the lookups and
-        before the account read.
+        Every refusal listed under Raises comes before any request, the legs' lookups and the
+        account read included, except the two that need the legs' options, which come after the
+        lookups and before the account read.
 
         An exception raised after the order is sent, such as an unreadable answer or a timeout,
         doesn't mean nothing was placed: read the open orders and the recent order history
@@ -159,9 +159,9 @@ class SyncMethods(SyncCore):
         With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
         close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
 
-        Every refusal below comes before any request, the legs' lookups and the account read
-        included, except the two that need the legs' options, which come after the lookups and
-        before the account read.
+        Every refusal listed under Raises comes before any request, the legs' lookups and the
+        account read included, except the two that need the legs' options, which come after the
+        lookups and before the account read.
 
         An exception raised after the order is sent, such as an unreadable answer or a timeout,
         doesn't mean nothing was placed: read the open orders and the recent order history
@@ -264,9 +264,9 @@ class SyncMethods(SyncCore):
         With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
         close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
 
-        Every refusal below comes before any request, the legs' lookups and the account read
-        included, except the two that need the legs' options, which come after the lookups and
-        before the account read.
+        Every refusal listed under Raises comes before any request, the legs' lookups and the
+        account read included, except the two that need the legs' options, which come after the
+        lookups and before the account read.
 
         An exception raised after the order is sent, such as an unreadable answer or a timeout,
         doesn't mean nothing was placed: read the open orders and the recent order history
@@ -372,9 +372,9 @@ class AsyncMethods(AsyncCore):
         With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
         close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
 
-        Every refusal below comes before any request, the legs' lookups and the account read
-        included, except the two that need the legs' options, which come after the lookups and
-        before the account read.
+        Every refusal listed under Raises comes before any request, the legs' lookups and the
+        account read included, except the two that need the legs' options, which come after the
+        lookups and before the account read.
 
         An exception raised after the order is sent, such as an unreadable answer or a timeout,
         doesn't mean nothing was placed: read the open orders and the recent order history
@@ -478,9 +478,9 @@ class AsyncMethods(AsyncCore):
         With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
         close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
 
-        Every refusal below comes before any request, the legs' lookups and the account read
-        included, except the two that need the legs' options, which come after the lookups and
-        before the account read.
+        Every refusal listed under Raises comes before any request, the legs' lookups and the
+        account read included, except the two that need the legs' options, which come after the
+        lookups and before the account read.
 
         An exception raised after the order is sent, such as an unreadable answer or a timeout,
         doesn't mean nothing was placed: read the open orders and the recent order history
@@ -583,9 +583,9 @@ class AsyncMethods(AsyncCore):
         With the default ``"gfd"`` (good for the day), an order that hasn't filled expires at the
         close, so an order meant to rest must pass ``time_in_force="gtc"`` (good till cancelled).
 
-        Every refusal below comes before any request, the legs' lookups and the account read
-        included, except the two that need the legs' options, which come after the lookups and
-        before the account read.
+        Every refusal listed under Raises comes before any request, the legs' lookups and the
+        account read included, except the two that need the legs' options, which come after the
+        lookups and before the account read.
 
         An exception raised after the order is sent, such as an unreadable answer or a timeout,
         doesn't mean nothing was placed: read the open orders and the recent order history

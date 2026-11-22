@@ -26,7 +26,6 @@ pytestmark = pytest.mark.unit
 METHOD = re.compile(r"^   (?:async )?(\w+)\(", re.MULTILINE)
 
 EVERY_METHOD = [
-    "Every argument is checked before anything is sent.",
     "``quantity`` must be a positive whole number of contracts",
     "a ``float`` or a ``bool`` raises ``TypeError``",
     '``position_effect`` must be ``"open"`` or ``"close"``',
@@ -50,8 +49,9 @@ EVERY_METHOD = [
 PRICE_ARGS = ['time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.']
 MARKET_ARGS = ['time_in_force: ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gfd"`` by default.']
 # The rules stated in the Args, Returns and Raises sections, which the page renders differently.
-SECTION_RULES = [*EVERY_METHOD[7:], *PRICE_ARGS, *MARKET_ARGS]
+SECTION_RULES = [*EVERY_METHOD[6:], *PRICE_ARGS, *MARKET_ARGS]
 PRICE_RULES = [
+    "Every argument but the tick is checked before the first request.",
     "Each price must be a positive whole number of cents and a multiple of the option's tick: of "
     "its ``below_tick`` for a price under its ``cutoff_price``, and of its ``above_tick`` at or "
     "above it.",
@@ -72,6 +72,7 @@ STOP_LIMIT_RULES = [
     '``time_in_force="gtc"`` (good till cancelled).',
 ]
 MARKET_RULES = [
+    "Every argument is checked before the first request.",
     "The order is sent as a market order with no price of the library's own",
     "it fills at the market price",
     'It defaults to good-for-day (``time_in_force="gfd"``), and ``"gtc"`` is refused for it.',
