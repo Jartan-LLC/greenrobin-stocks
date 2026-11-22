@@ -10,8 +10,8 @@ placement's order, with the lot list in the number step, and raises the built-in
    a number greater than zero; then no trimmed id in two entries;
 3. ``limit_price``, when given;
 4. ``time_in_force``, then ``market_hours``;
-5. each lot's quantity against the whole-share rule and the 6-place step, by order kind and
-   session;
+5. each lot's quantity against the whole-share rule and the quantity-places rule, by order
+   kind and session;
 6. the limit price's band places;
 7. the market-sell time-in-force rule;
 8. the session rule.

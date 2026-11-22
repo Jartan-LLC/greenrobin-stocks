@@ -239,7 +239,7 @@ def trailing_buy_limit(stop: Decimal, *, tick: Decimal | None) -> Decimal:
         tick: The instrument's ``min_tick_size``, or ``None``.
 
     Returns:
-        ``stop`` times ``_BUY_LIMIT_FACTOR``, shaped up.
+        ``stop`` times the buy-limit factor, shaped up.
 
     Raises:
         ValueError: ``tick`` is given and isn't greater than zero.
