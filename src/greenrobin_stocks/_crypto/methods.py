@@ -1076,9 +1076,9 @@ class SyncMethods(SyncCore):
         doesn't stop the rest: every open order read is tried, then ``CancelAllError`` names
         the ids cancelled and the ids that failed. Only a ``RequestFailedError`` counts as a
         failed cancel: any other exception, such as a session that can't be renewed, stops
-        the run at once. A note on it names the order whose cancel it stopped, which may have
-        been accepted, and the ids cancelled, failed and not attempted; a ``KeyboardInterrupt``
-        or a task cancellation carries no such note.
+        the run at once. A note on it says the cancel it stopped may have been accepted and
+        counts the orders cancelled, failed and not attempted, naming no order id; a
+        ``KeyboardInterrupt`` or a task cancellation carries no such note.
 
         The orders cancelled stay cancelled. Call ``get_all_open_crypto_orders`` to see what is
         left.
@@ -2141,9 +2141,9 @@ class AsyncMethods(AsyncCore):
         doesn't stop the rest: every open order read is tried, then ``CancelAllError`` names
         the ids cancelled and the ids that failed. Only a ``RequestFailedError`` counts as a
         failed cancel: any other exception, such as a session that can't be renewed, stops
-        the run at once. A note on it names the order whose cancel it stopped, which may have
-        been accepted, and the ids cancelled, failed and not attempted; a ``KeyboardInterrupt``
-        or a task cancellation carries no such note.
+        the run at once. A note on it says the cancel it stopped may have been accepted and
+        counts the orders cancelled, failed and not attempted, naming no order id; a
+        ``KeyboardInterrupt`` or a task cancellation carries no such note.
 
         The orders cancelled stay cancelled. Call ``get_all_open_crypto_orders`` to see what is
         left.

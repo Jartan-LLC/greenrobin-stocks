@@ -421,11 +421,11 @@ ORDER_ID_D = "d0de0000-0000-4000-8000-00000000000d"
 ORDER_ID_E = "e0de0000-0000-4000-8000-00000000000e"
 
 
-def test_an_exception_that_stops_cancel_all_notes_which_orders_still_stand(
+def test_an_exception_that_stops_cancel_all_notes_its_counts_and_no_id(
     client: Client, http: HttpMock
 ):
     ids = (ORDER_ID_A, ORDER_ID_B, ORDER_ID_C, ORDER_ID_D, ORDER_ID_E)
-    cancelled, failed, stopped, untried, last = ids
+    cancelled, failed, stopped, _, _ = ids
     http.get(ORDERS_URL, query={}, json=page(*map(open_order, ids)))
     http.post(order_cancel_url(cancelled), json={})
     http.post(order_cancel_url(failed), status=400, json=REFUSAL)
@@ -435,8 +435,9 @@ def test_an_exception_that_stops_cancel_all_notes_which_orders_still_stand(
         client.cancel_all_crypto_orders()
 
     assert caught.value.__notes__ == [
-        f"Cancel-all stopped during the cancel of {stopped}, which may have been accepted."
-        f" Cancelled: {cancelled}. Failed: {failed}. Not attempted: {untried}, {last}."
+        "Cancel-all stopped during a cancel, which may have been accepted."
+        " Cancelled: 1. Failed: 1. Not attempted: 2."
+        " Call get_all_open_crypto_orders to see which orders still stand."
     ]
 
 
@@ -448,8 +449,9 @@ def test_an_exception_on_the_first_cancel_notes_none_cancelled(client: Client, h
         client.cancel_all_crypto_orders()
 
     assert caught.value.__notes__ == [
-        f"Cancel-all stopped during the cancel of {ORDER_ID_A}, which may have been accepted."
-        f" Cancelled: none. Failed: none. Not attempted: {ORDER_ID_B}."
+        "Cancel-all stopped during a cancel, which may have been accepted."
+        " Cancelled: 0. Failed: 0. Not attempted: 1."
+        " Call get_all_open_crypto_orders to see which orders still stand."
     ]
 
 
