@@ -4,12 +4,14 @@ import fnmatch
 import json
 import os
 import re
+import tempfile
 from pathlib import Path
 
 import pytest
 
 from greenrobin_stocks import AsyncClient, Client, CryptoApiKeysMissingError
 from greenrobin_stocks._crypto_trading_api import keyfile
+from greenrobin_stocks._sessions import write_private
 from tests.crypto_trading_api.support import (
     FAKE_API_KEY,
     FAKE_PRIVATE_KEY,
@@ -101,6 +103,32 @@ def test_the_default_name_is_one_git_ignores():
 
     assert "*.crypto-api-keys.json" in patterns
     assert fnmatch.fnmatch("robinhoodsecond.crypto-api-keys.json", "*.crypto-api-keys.json")
+
+
+@pytest.mark.parametrize("file_name", [DEFAULT_NAME, "robinhood.session.json"])
+def test_the_temporary_file_a_save_writes_first_is_one_git_ignores(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, file_name: str
+):
+    made: list[str] = []
+    mkstemp = tempfile.mkstemp
+
+    def recording_mkstemp(
+        *,
+        dir: Path,  # noqa: A002 -- write_private passes dir=
+        prefix: str,
+        suffix: str,
+    ) -> tuple[int, str]:
+        fd, name = mkstemp(dir=dir, prefix=prefix, suffix=suffix)
+        made.append(Path(name).name)
+        return fd, name
+
+    monkeypatch.setattr(tempfile, "mkstemp", recording_mkstemp)
+    write_private(tmp_path / file_name, b"synthetic")
+    lines = GITIGNORE.read_text(encoding="utf-8").splitlines()
+    patterns = [line for line in lines if line and not line.startswith(("#", "!"))]
+
+    (temporary,) = made
+    assert any(fnmatch.fnmatchcase(temporary, pattern) for pattern in patterns), temporary
 
 
 @pytest.mark.parametrize("kind", ["str", "PathLike"])
