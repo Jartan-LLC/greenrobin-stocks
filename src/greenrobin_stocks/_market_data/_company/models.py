@@ -269,7 +269,7 @@ class OptionEvent(Model):
 
     Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
     reachable through ``.raw``, among them ``cash_component`` and ``equity_components``,
-    whose shape no captured answer shows.
+    whose shape isn't known.
 
     Attributes:
         id: The event's id.

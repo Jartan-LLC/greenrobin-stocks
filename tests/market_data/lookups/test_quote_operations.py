@@ -49,10 +49,10 @@ from tests.market_data.lookups.test_quotes import (
 
 pytestmark = pytest.mark.unit
 
-# A batched endpoint answering in the quotes shape, keyed by another field, as the company
-# reads are (synthetic).
+# A synthetic batched endpoint that answers in the quotes shape but keys its items by
+# ``ticker``, as the company reads key theirs by another field.
 SAMPLE_URL = f"{API}/sample/"
-# More symbols than any single-request case here sends, so each sends one request.
+# A batch size above the symbol count of every case that expects one request.
 ONE_REQUEST = 10
 
 

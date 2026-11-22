@@ -1,9 +1,10 @@
 """Checks on the URLs and ids a caller passes, made before anything is sent.
 
-A URL argument must lead to an instrument on a Robinhood host, by the request path's
-``is_robinhood_url``, so the session's ``Authorization`` header never reaches another
+A URL argument must lead to an instrument on a Robinhood host, using ``is_robinhood_url``
+from the request package, so the session's ``Authorization`` header never reaches another
 host. Each refusal names the argument and the rule broken, never the value.
-``instrument_id_of_url`` reads an answer's instrument URL by the same path rule.
+``instrument_id_of_url`` reads an answer's instrument URL by the same
+``/instruments/<id>/`` rule.
 """
 
 import re
@@ -36,7 +37,6 @@ def check_instrument_url(value: object, *, argument: str = "url") -> str:
         raise TypeError(msg)
     url = parsed_url(value)
     if url is None:
-        # Raised outside the except block, so httpx2's error isn't its context.
         msg = f"{argument} is not a valid URL"
         raise ValueError(msg)
     if not is_robinhood_url(url):

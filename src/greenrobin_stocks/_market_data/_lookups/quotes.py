@@ -103,12 +103,16 @@ def select_price(
     ``get_latest_price`` marks a missing price with ``NoPrice`` instead; a caller that needs
     the price calls this.
 
-    With ``price_type``, that field, whatever ``include_extended_hours`` says. Without
-    extended hours, ``last_trade_price``. With them, ``last_non_reg_trade_price`` when it is
-    present and either ``last_trade_price`` is absent or both venue times are present and
-    ``venue_last_non_reg_trade_time`` is the later; otherwise
-    ``last_extended_hours_trade_price`` when present, else ``last_trade_price``. The quote
-    gives no time for ``last_extended_hours_trade_price``, so it isn't compared.
+    The price picked:
+
+    - ``price_type`` set: that field, whatever ``include_extended_hours`` says.
+    - ``include_extended_hours=False``: ``last_trade_price``.
+    - Otherwise: ``last_non_reg_trade_price`` when it is present and either
+      ``last_trade_price`` is absent or both venue times are present and
+      ``venue_last_non_reg_trade_time`` is the later; else
+      ``last_extended_hours_trade_price`` when present; else ``last_trade_price``.
+
+    The quote gives no time for ``last_extended_hours_trade_price``, so it isn't compared.
 
     Example:
         >>> from greenrobin_stocks import IncompleteResponseError, StockQuote

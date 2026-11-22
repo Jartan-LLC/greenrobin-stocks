@@ -122,9 +122,9 @@ class UnexpectedResponseError(RequestFailedError):
     or back to a page already read, and a reply to an order's or a cancel's POST that can't
     be read as an order, which Robinhood may have acted on; ``status`` and ``body`` hold that
     answer. Raised also, with no status or body, for an answer whose content encoding can't
-    be decoded. Raised also, with no status, when an answer isn't the shape the call reads,
-    such as a batched answer whose results don't match the values sent; ``body`` holds the
-    answer, or the records read from it.
+    be decoded. When an answer isn't the shape the call reads, such as a batched answer whose
+    results don't match the values sent, ``status`` is ``None`` and ``body`` holds the answer
+    or the records read from it.
     """
 
     _phrase: ClassVar[str] = "Unexpected answer"

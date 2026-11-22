@@ -24,7 +24,8 @@ pytestmark = pytest.mark.unit
 
 SUBPACKAGES = (_lookups, _company, _markets)
 SLOT_DIR = Path(_market_data.__file__).parent
-# The package-private names the slot root re-imports from _lookups for other areas.
+# The package-private names the slot root re-imports from _lookups for other areas, listed
+# by hand: a list read from the root's imports would agree with whatever the root does.
 PRIVATE_NAMES = (
     "NotFound",
     "InstrumentRef",

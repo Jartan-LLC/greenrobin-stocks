@@ -265,7 +265,7 @@ def test_a_failed_second_historicals_batch_fails_the_whole_call(client: Client, 
     ]
 
 
-# The input and answer-length rules of get_fundamentals
+# The input and answer-length rules of get_stock_historicals
 
 
 def test_symbols_are_trimmed_upper_cased_and_asked_once(client: Client, http: HttpMock):

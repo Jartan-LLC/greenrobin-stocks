@@ -64,7 +64,9 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``url`` isn't a ``str``; nothing is sent.
-            ValueError: ``url`` isn't an instrument URL on a Robinhood host; nothing is sent.
+            ValueError: ``url`` doesn't parse, isn't ``https`` on a Robinhood host, has no
+                ``/instruments/<id>/`` path, or has a query, fragment, user name or
+                password; nothing is sent.
             RequestFailedError: The request failed, a 404 included.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
@@ -102,7 +104,9 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``url`` isn't a ``str``; nothing is sent.
-            ValueError: ``url`` isn't an instrument URL on a Robinhood host; nothing is sent.
+            ValueError: ``url`` doesn't parse, isn't ``https`` on a Robinhood host, has no
+                ``/instruments/<id>/`` path, or has a query, fragment, user name or
+                password; nothing is sent.
             IncompleteResponseError: The instrument has neither name.
             RequestFailedError: The request failed, a 404 included.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -120,7 +124,9 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: ``url`` isn't a ``str``; nothing is sent.
-            ValueError: ``url`` isn't an instrument URL on a Robinhood host; nothing is sent.
+            ValueError: ``url`` doesn't parse, isn't ``https`` on a Robinhood host, has no
+                ``/instruments/<id>/`` path, or has a query, fragment, user name or
+                password; nothing is sent.
             IncompleteResponseError: The instrument has no symbol.
             RequestFailedError: The request failed, a 404 included.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -225,8 +231,9 @@ class SyncMethods(SyncCore):
         Raises:
             TypeError: ``stock_id`` isn't a ``str``; nothing is sent.
             ValueError: ``stock_id`` isn't an instrument id; nothing is sent.
-            RequestFailedError: The request failed, such as a 403 for an account without
-                Level II access; its ``status`` and ``body`` hold Robinhood's answer.
+            RequestRefusedError: Robinhood answered with an error status, such as when it
+                refuses this account the pricebook; ``status`` and ``body`` hold its answer.
+            RequestFailedError: Any other request failure.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(pricebook_by_id(self._state, stock_id))
@@ -249,8 +256,9 @@ class SyncMethods(SyncCore):
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: The instrument lookup's answer has no ``results``
                 list, more than one instrument, or a result that isn't an object.
-            RequestFailedError: A request failed, such as a 403 for an account without
-                Level II access.
+            RequestRefusedError: Robinhood answered either request with an error status,
+                such as when it refuses this account the pricebook.
+            RequestFailedError: Any other request failure.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return self._run(pricebook_by_symbol(self._state, symbol))
@@ -337,7 +345,9 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``url`` isn't a ``str``; nothing is sent.
-            ValueError: ``url`` isn't an instrument URL on a Robinhood host; nothing is sent.
+            ValueError: ``url`` doesn't parse, isn't ``https`` on a Robinhood host, has no
+                ``/instruments/<id>/`` path, or has a query, fragment, user name or
+                password; nothing is sent.
             RequestFailedError: The request failed, a 404 included.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
@@ -375,7 +385,9 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``url`` isn't a ``str``; nothing is sent.
-            ValueError: ``url`` isn't an instrument URL on a Robinhood host; nothing is sent.
+            ValueError: ``url`` doesn't parse, isn't ``https`` on a Robinhood host, has no
+                ``/instruments/<id>/`` path, or has a query, fragment, user name or
+                password; nothing is sent.
             IncompleteResponseError: The instrument has neither name.
             RequestFailedError: The request failed, a 404 included.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -393,7 +405,9 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: ``url`` isn't a ``str``; nothing is sent.
-            ValueError: ``url`` isn't an instrument URL on a Robinhood host; nothing is sent.
+            ValueError: ``url`` doesn't parse, isn't ``https`` on a Robinhood host, has no
+                ``/instruments/<id>/`` path, or has a query, fragment, user name or
+                password; nothing is sent.
             IncompleteResponseError: The instrument has no symbol.
             RequestFailedError: The request failed, a 404 included.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
@@ -492,8 +506,9 @@ class AsyncMethods(AsyncCore):
         Raises:
             TypeError: ``stock_id`` isn't a ``str``; nothing is sent.
             ValueError: ``stock_id`` isn't an instrument id; nothing is sent.
-            RequestFailedError: The request failed, such as a 403 for an account without
-                Level II access; its ``status`` and ``body`` hold Robinhood's answer.
+            RequestRefusedError: Robinhood answered with an error status, such as when it
+                refuses this account the pricebook; ``status`` and ``body`` hold its answer.
+            RequestFailedError: Any other request failure.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(pricebook_by_id(self._state, stock_id))
@@ -514,8 +529,9 @@ class AsyncMethods(AsyncCore):
             IncompleteResponseError: The instrument has no id.
             UnexpectedResponseError: The instrument lookup's answer has no ``results``
                 list, more than one instrument, or a result that isn't an object.
-            RequestFailedError: A request failed, such as a 403 for an account without
-                Level II access.
+            RequestRefusedError: Robinhood answered either request with an error status,
+                such as when it refuses this account the pricebook.
+            RequestFailedError: Any other request failure.
             UnreadableFieldError: Robinhood answered with a value a field can't read.
         """
         return await self._run(pricebook_by_symbol(self._state, symbol))
