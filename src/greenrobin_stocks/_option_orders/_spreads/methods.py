@@ -54,6 +54,11 @@ class SyncMethods(SyncCore):
         included, except the two that need the legs' options, which come after the lookups and
         before the account read.
 
+        An exception raised after the order is sent, such as an unreadable answer or a timeout,
+        doesn't mean nothing was placed: read the open orders and the recent order history
+        (``get_all_option_orders``) before trying again. An order that filled is no longer open,
+        so the open orders alone won't show it.
+
         Args:
             symbol: The underlying's symbol; trimmed and upper-cased.
             quantity: The number of spreads, a positive whole number.
@@ -61,14 +66,10 @@ class SyncMethods(SyncCore):
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
             account_number: The account to place the order in; ``None`` for the default.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
 
         Returns:
-            The ``OptionOrder`` Robinhood sends back, with ``.raw``. An exception raised
-            after the order is sent (an unreadable answer, a timeout) doesn't mean nothing was
-            placed: read the open orders and the recent order history
-            (``get_all_option_orders``) before trying again. An order that filled is no longer
-            open, so the open orders alone won't show it.
+            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -155,20 +156,21 @@ class SyncMethods(SyncCore):
         included, except the two that need the legs' options, which come after the lookups and
         before the account read.
 
+        An exception raised after the order is sent, such as an unreadable answer or a timeout,
+        doesn't mean nothing was placed: read the open orders and the recent order history
+        (``get_all_option_orders``) before trying again. An order that filled is no longer open,
+        so the open orders alone won't show it.
+
         Args:
             symbol: The underlying's symbol; trimmed and upper-cased.
             quantity: The number of spreads, a positive whole number.
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
             account_number: The account to place the order in; ``None`` for the default.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
 
         Returns:
-            The ``OptionOrder`` Robinhood sends back, with ``.raw``. An exception raised
-            after the order is sent (an unreadable answer, a timeout) doesn't mean nothing was
-            placed: read the open orders and the recent order history
-            (``get_all_option_orders``) before trying again. An order that filled is no longer
-            open, so the open orders alone won't show it.
+            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -255,20 +257,21 @@ class SyncMethods(SyncCore):
         included, except the two that need the legs' options, which come after the lookups and
         before the account read.
 
+        An exception raised after the order is sent, such as an unreadable answer or a timeout,
+        doesn't mean nothing was placed: read the open orders and the recent order history
+        (``get_all_option_orders``) before trying again. An order that filled is no longer open,
+        so the open orders alone won't show it.
+
         Args:
             symbol: The underlying's symbol; trimmed and upper-cased.
             quantity: The number of spreads, a positive whole number.
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
             account_number: The account to place the order in; ``None`` for the default.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
 
         Returns:
-            The ``OptionOrder`` Robinhood sends back, with ``.raw``. An exception raised
-            after the order is sent (an unreadable answer, a timeout) doesn't mean nothing was
-            placed: read the open orders and the recent order history
-            (``get_all_option_orders``) before trying again. An order that filled is no longer
-            open, so the open orders alone won't show it.
+            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -358,6 +361,11 @@ class AsyncMethods(AsyncCore):
         included, except the two that need the legs' options, which come after the lookups and
         before the account read.
 
+        An exception raised after the order is sent, such as an unreadable answer or a timeout,
+        doesn't mean nothing was placed: read the open orders and the recent order history
+        (``get_all_option_orders``) before trying again. An order that filled is no longer open,
+        so the open orders alone won't show it.
+
         Args:
             symbol: The underlying's symbol; trimmed and upper-cased.
             quantity: The number of spreads, a positive whole number.
@@ -365,14 +373,10 @@ class AsyncMethods(AsyncCore):
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
             account_number: The account to place the order in; ``None`` for the default.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
 
         Returns:
-            The ``OptionOrder`` Robinhood sends back, with ``.raw``. An exception raised
-            after the order is sent (an unreadable answer, a timeout) doesn't mean nothing was
-            placed: read the open orders and the recent order history
-            (``get_all_option_orders``) before trying again. An order that filled is no longer
-            open, so the open orders alone won't show it.
+            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -459,20 +463,21 @@ class AsyncMethods(AsyncCore):
         included, except the two that need the legs' options, which come after the lookups and
         before the account read.
 
+        An exception raised after the order is sent, such as an unreadable answer or a timeout,
+        doesn't mean nothing was placed: read the open orders and the recent order history
+        (``get_all_option_orders``) before trying again. An order that filled is no longer open,
+        so the open orders alone won't show it.
+
         Args:
             symbol: The underlying's symbol; trimmed and upper-cased.
             quantity: The number of spreads, a positive whole number.
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
             account_number: The account to place the order in; ``None`` for the default.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
 
         Returns:
-            The ``OptionOrder`` Robinhood sends back, with ``.raw``. An exception raised
-            after the order is sent (an unreadable answer, a timeout) doesn't mean nothing was
-            placed: read the open orders and the recent order history
-            (``get_all_option_orders``) before trying again. An order that filled is no longer
-            open, so the open orders alone won't show it.
+            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -559,20 +564,21 @@ class AsyncMethods(AsyncCore):
         included, except the two that need the legs' options, which come after the lookups and
         before the account read.
 
+        An exception raised after the order is sent, such as an unreadable answer or a timeout,
+        doesn't mean nothing was placed: read the open orders and the recent order history
+        (``get_all_option_orders``) before trying again. An order that filled is no longer open,
+        so the open orders alone won't show it.
+
         Args:
             symbol: The underlying's symbol; trimmed and upper-cased.
             quantity: The number of spreads, a positive whole number.
             price: The net price, in whole cents.
             spread: The legs, at least two, sent in the order given.
             account_number: The account to place the order in; ``None`` for the default.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"ioc"`` or ``"opg"``; ``"gtc"`` by default.
 
         Returns:
-            The ``OptionOrder`` Robinhood sends back, with ``.raw``. An exception raised
-            after the order is sent (an unreadable answer, a timeout) doesn't mean nothing was
-            placed: read the open orders and the recent order history
-            (``get_all_option_orders``) before trying again. An order that filled is no longer
-            open, so the open orders alone won't show it.
+            The order Robinhood sends back, as an ``OptionOrder`` with ``.raw``.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
