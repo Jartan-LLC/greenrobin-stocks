@@ -253,7 +253,7 @@ def test_the_cancel_all_docstring_says_it_reads_the_whole_history():
     doc = text_of(Client.cancel_all_option_orders.__doc__)
 
     assert "It reads the whole order history" in doc
-    assert "more than 365 days ago" in doc
+    assert "last updated before that window" in doc
 
 
 @pytest.mark.parametrize("name", ACCOUNT_METHODS)

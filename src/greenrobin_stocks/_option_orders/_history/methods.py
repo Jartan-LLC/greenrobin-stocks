@@ -138,7 +138,7 @@ class SyncMethods(SyncCore):
         """Cancel every open option order, by each order's id, in the order read.
 
         It reads the whole order history, not only the window ``get_all_open_option_orders``
-        reads, so it also cancels an open order last updated more than 365 days ago. With no
+        reads, so it also cancels an open order last updated before that window. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
         account's. Every open order needs an id before the first cancel. Each cancel is
         one POST, resent only after a 401, never after a timeout, and its reply is read as
@@ -306,7 +306,7 @@ class AsyncMethods(AsyncCore):
         """Cancel every open option order, by each order's id, in the order read.
 
         It reads the whole order history, not only the window ``get_all_open_option_orders``
-        reads, so it also cancels an open order last updated more than 365 days ago. With no
+        reads, so it also cancels an open order last updated before that window. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
         account's. Every open order needs an id before the first cancel. Each cancel is
         one POST, resent only after a 401, never after a timeout, and its reply is read as
