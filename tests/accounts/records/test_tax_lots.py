@@ -81,6 +81,9 @@ REFUSED_ORDER_IDS = [
     pytest.param("a b", ValueError, id="space"),
     pytest.param(".", ValueError, id="dot"),
     pytest.param("..", ValueError, id="dot-dot"),
+    pytest.param("a.b", ValueError, id="inner-dot"),
+    pytest.param("%2e%2e", ValueError, id="percent-encoded"),
+    pytest.param("a\u00e9", ValueError, id="non-ascii-letter"),
     pytest.param(None, TypeError, id="none"),
 ]
 NO_SINGLE_DEFAULT = [
@@ -401,7 +404,7 @@ def test_check_order_id_refuses_without_the_value(value: Any, error: type[Except
         assert value not in message
 
 
-@pytest.mark.parametrize("value", [ORDER_ID, "ABC-123", "a.b", "..."])
+@pytest.mark.parametrize("value", [ORDER_ID, ORDER_ID.upper(), "ABC-123", "-"])
 def test_check_order_id_returns_an_accepted_id_unchanged(value: str):
     assert check_order_id(value) == value
 

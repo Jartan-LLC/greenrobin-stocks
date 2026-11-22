@@ -39,7 +39,21 @@ from tests.stock_orders.history.fixtures import (
 
 pytestmark = pytest.mark.unit
 
-REFUSED_VALUES = ["", "/", "a/b", "..\\x", "a?b", "a#b", "a\tb", "a\nb", "a\x00b", "a b"]
+REFUSED_VALUES = [
+    "",
+    "/",
+    "a/b",
+    "..\\x",
+    "a?b",
+    "a#b",
+    "a\tb",
+    "a\nb",
+    "a\x00b",
+    "a b",
+    "a.b",
+    "%2e%2e",
+    "a\u00e9",
+]
 
 
 def test_the_orders_url():
@@ -118,7 +132,7 @@ def test_an_order_id_that_isnt_a_string_sends_nothing(client: Client, http: Http
 # check_order_id
 
 
-@pytest.mark.parametrize("order_id", [one_order()["id"], "A-1", "...", "a.b"])
+@pytest.mark.parametrize("order_id", [one_order()["id"], "A-1", "-"])
 def test_an_accepted_order_id_is_returned_as_the_same_object(order_id: str):
     assert check_order_id(order_id) is order_id
 
@@ -133,10 +147,7 @@ def test_an_order_id_that_could_change_the_path_raises_without_the_value(order_i
     with pytest.raises(ValueError, match=r"^order_id ") as raised:
         check_order_id(order_id)
 
-    assert str(raised.value) == (
-        "order_id must be a non-empty string without '/', '\\', '?', '#', whitespace or a"
-        " non-printable character, and not a dot segment"
-    )
+    assert str(raised.value) == "order_id must be one or more ASCII letters, digits or '-'"
 
 
 @pytest.mark.parametrize("order_id", [None, 123, b"abc"], ids=["None", "int", "bytes"])

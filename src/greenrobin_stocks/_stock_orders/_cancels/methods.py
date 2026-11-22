@@ -49,7 +49,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def cancel_stock_order(self, order_id: str) -> StockOrder | None:
-        r"""Cancel one stock order, with one POST that is never resent.
+        """Cancel one stock order, with one POST that is never resent.
 
         Args:
             order_id: The order's id, such as a ``StockOrder``'s ``id``.
@@ -61,8 +61,8 @@ class SyncMethods(SyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``\``, ``?``, ``#``, whitespace or a
-                non-printable character, or is ``.`` or ``..``; nothing is sent.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``; nothing is sent.
             RequestFailedError: The cancel failed, and isn't resent: a refusal or a server
                 error as ``RequestRefusedError`` with Robinhood's status and body (a 429 or
                 503 as ``RetryLaterError``), a timeout as ``RequestTimeoutError``.
@@ -155,7 +155,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def cancel_stock_order(self, order_id: str) -> StockOrder | None:
-        r"""Cancel one stock order, with one POST that is never resent.
+        """Cancel one stock order, with one POST that is never resent.
 
         Args:
             order_id: The order's id, such as a ``StockOrder``'s ``id``.
@@ -167,8 +167,8 @@ class AsyncMethods(AsyncCore):
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-            ValueError: ``order_id`` is empty, holds ``/``, ``\``, ``?``, ``#``, whitespace or a
-                non-printable character, or is ``.`` or ``..``; nothing is sent.
+            ValueError: ``order_id`` is empty or holds a character other than an ASCII
+                letter, a digit or ``-``; nothing is sent.
             RequestFailedError: The cancel failed, and isn't resent: a refusal or a server
                 error as ``RequestRefusedError`` with Robinhood's status and body (a 429 or
                 503 as ``RetryLaterError``), a timeout as ``RequestTimeoutError``.

@@ -54,7 +54,7 @@ def is_open(order: StockOrder) -> bool:
 
 
 def cancel_order(state: ClientState, order_id: str) -> Routine[StockOrder | None]:
-    r"""Cancel one stock order with one POST, sent once, after checking its id.
+    """Cancel one stock order with one POST, sent once, after checking its id.
 
     Args:
         state: The client's state.
@@ -65,8 +65,8 @@ def cancel_order(state: ClientState, order_id: str) -> Routine[StockOrder | None
 
     Raises:
         TypeError: ``order_id`` isn't a ``str``; nothing is sent.
-        ValueError: ``order_id`` is empty, holds ``/``, ``\``, ``?``, ``#``, whitespace or a
-            non-printable character, or is ``.`` or ``..``; nothing is sent.
+        ValueError: ``order_id`` is empty or holds a character other than an ASCII
+            letter, a digit or ``-``; nothing is sent.
         RequestFailedError: The cancel failed; it isn't resent.
         UnreadableFieldError: The cancel was accepted, but the answer isn't an object, or
             holds a field the model can't read.

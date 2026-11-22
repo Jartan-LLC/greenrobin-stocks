@@ -37,6 +37,9 @@ REFUSED_VALUES = [
     pytest.param("a b", id="space"),
     pytest.param(".", id="dot"),
     pytest.param("..", id="dot-dot"),
+    pytest.param("a.b", id="inner-dot"),
+    pytest.param("%2e%2e", id="percent-encoded"),
+    pytest.param("a\u00e9", id="non-ascii-letter"),
 ]
 REFUSED_TYPES = [pytest.param(1, id="int"), pytest.param(None, id="None")]
 
