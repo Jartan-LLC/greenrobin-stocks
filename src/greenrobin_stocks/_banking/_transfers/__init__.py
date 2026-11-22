@@ -74,13 +74,16 @@ class SyncMethods(SyncCore):
             RequestFailedError: The request failed otherwise: its kind, such as
                 ``RequestRefusedError`` for an error status, ``ConnectionFailedError`` or
                 ``UnexpectedResponseError`` for a body that can't be read, says how. A
-                failure of the account listing's read, a timeout included, raises before
-                any money moves.
-            UnreadableFieldError: Robinhood answered with a value a field can't read. In
-                the account listing, only the account ``account_number`` names is read, so
-                another account with such a value doesn't stop the transfer; an entry that
-                isn't an object or whose ``account_number`` isn't a string raises before
-                any money moves.
+                success reply that isn't a JSON object, holds a value a field can't read or
+                has no ``id`` raises ``UnexpectedResponseError`` with the reply as
+                ``body``; its message says the transfer may have been made. A failure of
+                the account listing's read, a timeout included, raises before any money
+                moves.
+            UnreadableFieldError: The account listing holds a value a field can't read.
+                Only the account ``account_number`` names is read, so another account with
+                such a value doesn't stop the transfer; an entry that isn't an object or
+                whose ``account_number`` isn't a string raises. Either way, before any
+                money moves.
         """
         return self._run(
             transfer(
@@ -141,13 +144,16 @@ class SyncMethods(SyncCore):
             RequestFailedError: The request failed otherwise: its kind, such as
                 ``RequestRefusedError`` for an error status, ``ConnectionFailedError`` or
                 ``UnexpectedResponseError`` for a body that can't be read, says how. A
-                failure of the account listing's read, a timeout included, raises before
-                any money moves.
-            UnreadableFieldError: Robinhood answered with a value a field can't read. In
-                the account listing, only the account ``account_number`` names is read, so
-                another account with such a value doesn't stop the transfer; an entry that
-                isn't an object or whose ``account_number`` isn't a string raises before
-                any money moves.
+                success reply that isn't a JSON object, holds a value a field can't read or
+                has no ``id`` raises ``UnexpectedResponseError`` with the reply as
+                ``body``; its message says the transfer may have been made. A failure of
+                the account listing's read, a timeout included, raises before any money
+                moves.
+            UnreadableFieldError: The account listing holds a value a field can't read.
+                Only the account ``account_number`` names is read, so another account with
+                such a value doesn't stop the transfer; an entry that isn't an object or
+                whose ``account_number`` isn't a string raises. Either way, before any
+                money moves.
         """
         return self._run(
             transfer(
@@ -179,8 +185,10 @@ class SyncMethods(SyncCore):
             RequestFailedError: The request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+                can't be read, says how. A success reply that isn't a JSON object, holds a
+                value a field can't read or has no ``id`` raises ``UnexpectedResponseError``
+                with the reply as ``body``; its message says the account may have been
+                unlinked.
         """
         return self._run(unlink(self._state, bank_id))
 
@@ -241,13 +249,16 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: The request failed otherwise: its kind, such as
                 ``RequestRefusedError`` for an error status, ``ConnectionFailedError`` or
                 ``UnexpectedResponseError`` for a body that can't be read, says how. A
-                failure of the account listing's read, a timeout included, raises before
-                any money moves.
-            UnreadableFieldError: Robinhood answered with a value a field can't read. In
-                the account listing, only the account ``account_number`` names is read, so
-                another account with such a value doesn't stop the transfer; an entry that
-                isn't an object or whose ``account_number`` isn't a string raises before
-                any money moves.
+                success reply that isn't a JSON object, holds a value a field can't read or
+                has no ``id`` raises ``UnexpectedResponseError`` with the reply as
+                ``body``; its message says the transfer may have been made. A failure of
+                the account listing's read, a timeout included, raises before any money
+                moves.
+            UnreadableFieldError: The account listing holds a value a field can't read.
+                Only the account ``account_number`` names is read, so another account with
+                such a value doesn't stop the transfer; an entry that isn't an object or
+                whose ``account_number`` isn't a string raises. Either way, before any
+                money moves.
         """
         return await self._run(
             transfer(
@@ -308,13 +319,16 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: The request failed otherwise: its kind, such as
                 ``RequestRefusedError`` for an error status, ``ConnectionFailedError`` or
                 ``UnexpectedResponseError`` for a body that can't be read, says how. A
-                failure of the account listing's read, a timeout included, raises before
-                any money moves.
-            UnreadableFieldError: Robinhood answered with a value a field can't read. In
-                the account listing, only the account ``account_number`` names is read, so
-                another account with such a value doesn't stop the transfer; an entry that
-                isn't an object or whose ``account_number`` isn't a string raises before
-                any money moves.
+                success reply that isn't a JSON object, holds a value a field can't read or
+                has no ``id`` raises ``UnexpectedResponseError`` with the reply as
+                ``body``; its message says the transfer may have been made. A failure of
+                the account listing's read, a timeout included, raises before any money
+                moves.
+            UnreadableFieldError: The account listing holds a value a field can't read.
+                Only the account ``account_number`` names is read, so another account with
+                such a value doesn't stop the transfer; an entry that isn't an object or
+                whose ``account_number`` isn't a string raises. Either way, before any
+                money moves.
         """
         return await self._run(
             transfer(
@@ -346,7 +360,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: The request failed: its kind, such as
                 ``RequestRefusedError`` for an error status, ``RequestTimeoutError``,
                 ``ConnectionFailedError`` or ``UnexpectedResponseError`` for a body that
-                can't be read, says how.
-            UnreadableFieldError: Robinhood answered with a value a field can't read.
+                can't be read, says how. A success reply that isn't a JSON object, holds a
+                value a field can't read or has no ``id`` raises ``UnexpectedResponseError``
+                with the reply as ``body``; its message says the account may have been
+                unlinked.
         """
         return await self._run(unlink(self._state, bank_id))

@@ -2,7 +2,8 @@
 
 With the listed individual account's number, an accepted amount is sent after the listing,
 a refused one sends nothing, not even the listing, and a POST that fails raises the plain
-transfer's exception after exactly one POST, the timeout with its warning. A listing that
+transfer's exception after exactly one POST, the timeout and an unreadable success reply with
+its warning. A listing that
 fails raises the request path's own exception, without the transfer warning, and nothing is
 POSTed.
 """
@@ -19,9 +20,8 @@ from greenrobin_stocks import (
     RequestRefusedError,
     RequestTimeoutError,
     UnexpectedResponseError,
-    UnreadableFieldError,
 )
-from greenrobin_stocks._banking._transfers.routines import TIMEOUT_DETAIL
+from greenrobin_stocks._banking._transfers.routines import TRANSFER_OUTCOME
 from tests.banking.transfers.listing import (
     INDIVIDUAL_NUMBER,
     LISTING_GET,
@@ -122,7 +122,8 @@ def test_the_amount_checks_answer_the_same_under_a_small_caller_context_with_an_
     assert http.calls == []
 
 
-# A failed POST raises after exactly one POST, after the listing
+# A failed POST raises after exactly one POST, after the listing; only a success reply that
+# can't be read carries the transfer warning
 
 POST_FAILURES = [
     ("400", {"status": 400, "json": {"detail": "synthetic refusal"}}, RequestRefusedError),
@@ -140,12 +141,15 @@ POST_FAILURES = [
     ),
     ("dropped", {"body": httpx2.RemoteProtocolError("synthetic")}, ConnectionFailedError),
     ("text-201", {"status": 201, "body": "not json"}, UnexpectedResponseError),
-    ("list-201", {"status": 201, "json": [1]}, UnreadableFieldError),
+    ("list-201", {"status": 201, "json": [1]}, UnexpectedResponseError),
 ]
+WARNED = {"list-201"}
 
 
 @pytest.mark.parametrize(
-    ("reply", "error"), [(r, e) for _, r, e in POST_FAILURES], ids=[i for i, _, _ in POST_FAILURES]
+    ("reply", "error", "warned"),
+    [(r, e, i in WARNED) for i, r, e in POST_FAILURES],
+    ids=[i for i, _, _ in POST_FAILURES],
 )
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_a_failed_post_raises_after_the_listing_and_one_post(  # noqa: PLR0913, PLR0917 -- pytest fixtures
@@ -156,6 +160,7 @@ def test_a_failed_post_raises_after_the_listing_and_one_post(  # noqa: PLR0913, 
     name: str,
     reply: dict[str, object],
     error: type[Exception],
+    warned: bool,
 ):
     watch_logs(caplog)
     register_listing(http)
@@ -167,7 +172,7 @@ def test_a_failed_post_raises_after_the_listing_and_one_post(  # noqa: PLR0913, 
     if isinstance(raised.value, RequestRefusedError):
         assert raised.value.status == reply["status"]
         assert raised.value.body == reply["json"]
-    assert TIMEOUT_DETAIL not in str(raised.value)
+    assert (TRANSFER_OUTCOME in str(raised.value)) is warned
     assert harness_run.clock.waits == []
     assert requests_sent(http) == [LISTING_GET, POST]
     assert_no_banking_record(caplog)
@@ -192,7 +197,7 @@ def test_a_timed_out_post_raises_the_warning_after_the_listing_and_one_post(
         None,
         None,
     )
-    assert str(error) == f"Timed out: POST {TRANSFERS_URL}: {TIMEOUT_DETAIL}"
+    assert str(error) == f"Timed out: POST {TRANSFERS_URL}: {TRANSFER_OUTCOME}"
     assert error.__cause__ is None
     assert error.__context__ is None
     assert requests_sent(http) == [LISTING_GET, POST]
@@ -214,7 +219,7 @@ def test_a_listing_answered_500_raises_unchanged_and_nothing_is_posted(
         send(client, name)
 
     assert (raised.value.status, raised.value.method) == (500, "GET")
-    assert TIMEOUT_DETAIL not in str(raised.value)
+    assert TRANSFER_OUTCOME not in str(raised.value)
     assert requests_sent(http) == [LISTING_GET]
 
 
@@ -229,7 +234,7 @@ def test_a_timed_out_listing_raises_without_the_transfer_warning_and_nothing_is_
         send(client, name)
 
     assert raised.value.method == "GET"
-    assert TIMEOUT_DETAIL not in str(raised.value)
+    assert TRANSFER_OUTCOME not in str(raised.value)
     assert "transfer" not in str(raised.value)
     assert requests_sent(http) == [LISTING_GET]
 

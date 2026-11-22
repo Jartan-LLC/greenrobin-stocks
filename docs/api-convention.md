@@ -434,11 +434,12 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   names the field, unless the call puts a `NoPrice` entry in its place as above. It is a
   `GreenrobinStocksError`, not a `RequestFailedError`: it has no status to carry, and
   `except RequestFailedError` doesn't catch it.
-- The reply to a POST that places or cancels an order is the exception, since Robinhood may
-  have acted on the POST:
-  - A reply with a body that can't be read as an order, or has no order ID, raises
-    `UnexpectedResponseError`, a `RequestFailedError`, never `UnreadableFieldError`. Its `body`
-    is the reply, and its message says the order may have been placed, or the cancel accepted.
+- The reply to a POST that places or cancels an order, makes a deposit or a withdrawal, or
+  unlinks a bank account is the exception, since Robinhood may have acted on the POST:
+  - A reply with a body that can't be read as the order, the transfer or the bank account, or
+    has no ID, raises `UnexpectedResponseError`, a `RequestFailedError`, never
+    `UnreadableFieldError`. Its `body` is the reply, and its message says the order may have
+    been placed, the cancel accepted, the transfer made or the account unlinked.
   - Where the method's return type includes `None`, a reply with no body returns `None`, and so
     does an empty JSON object, `{}`, in reply to a cancel. A method that always returns the order
     raises the same `UnexpectedResponseError` for such a reply instead.
@@ -450,7 +451,8 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
     transfer's POST follows the same rule, with the note "The transfer may have been made: read
     the bank transfers before trying again."
   - After a timeout or one of these failures, a caller reads the open orders and the recent
-    order history before placing the order again.
+    order history before placing the order again, the bank transfers before making the
+    transfer again, or the linked bank accounts before unlinking again.
 - A call that filters a collection by criteria, such as `find_options_by_expiration_and_strike`,
   which lists the options matching an expiration date and a strike, returns `[]` when nothing
   matches.

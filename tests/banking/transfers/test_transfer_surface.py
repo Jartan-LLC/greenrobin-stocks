@@ -58,8 +58,14 @@ TRANSFER_PHRASES = [
     "a 5xx",
     "an unreadable reply",
     "a ``None`` result",
+    "has no ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``",
 ]
-UNLINK_PHRASES = ["the record Robinhood sends back", "``None`` when Robinhood sends none"]
+UNLINK_PHRASES = [
+    "the record Robinhood sends back",
+    "``None`` when Robinhood sends none",
+    "has no ``id`` raises ``UnexpectedResponseError`` with the reply as ``body``",
+    "may have been unlinked",
+]
 
 
 def flat_doc(obj: object) -> str:

@@ -3,7 +3,8 @@
 Unlink sends one body-less POST to the relationship's ``unlink/`` path and returns the
 record Robinhood sends back as a ``BankAccount``, or ``None``. A bank id that could change
 the request's path is refused before anything is sent, and every failure raises after the
-one POST, with no transfer warning.
+one POST, with no transfer warning. A reply that can't be read as a bank account with an id
+says the account may have been unlinked.
 """
 
 from datetime import UTC, datetime
@@ -18,6 +19,8 @@ from greenrobin_stocks import (
     LoginRequiredError,
     RequestRefusedError,
     RequestTimeoutError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
 )
 from tests.banking.transfers.support import (
     BANK_ID_MESSAGE,
@@ -34,8 +37,6 @@ from tests.conftest import HttpMock
 
 pytestmark = pytest.mark.unit
 
-FIELDS = ("id", "url", "account", "state", "unlinked_at")
-
 
 def unlink(client: Client, bank_id: object) -> BankAccount | None:
     """Call ``unlink_bank_account`` with a value the annotation may forbid."""
@@ -50,21 +51,7 @@ def assert_one_unlink_post(http: HttpMock) -> None:
     assert "Content-Type" not in call.request.headers
 
 
-# One body-less POST; {} gives a BankAccount with every field absent
-
-
-def test_unlink_sends_one_body_less_post_and_reads_an_empty_record(client: Client, http: HttpMock):
-    http.post(unlink_url(RELATIONSHIP_ID), json={})
-
-    result = client.unlink_bank_account(RELATIONSHIP_ID)
-
-    assert isinstance(result, BankAccount)
-    assert [getattr(result, field) for field in FIELDS] == [None] * len(FIELDS)
-    assert result.raw == {}
-    assert_one_unlink_post(http)
-
-
-# A relationship record in the fixture's shape
+# One body-less POST; a relationship record in the fixture's shape
 
 
 def test_unlink_reads_the_relationship_record_robinhood_sends_back(client: Client, http: HttpMock):
@@ -84,6 +71,97 @@ def test_unlink_reads_the_relationship_record_robinhood_sends_back(client: Clien
     assert result.unlinked_at == datetime(2026, 11, 17, tzinfo=UTC)
     assert result.raw["bank_account_type"] == record["bank_account_type"]
     assert result.raw == record
+    assert_one_unlink_post(http)
+
+
+# A reply that can't be read as a bank account with an id is a request failure: the account
+# may have been unlinked
+
+MAY_HAVE_BEEN_UNLINKED = (
+    "the account may have been unlinked: read the linked bank accounts before trying again"
+)
+
+
+def unlinked_record(**overrides: object) -> dict[str, object]:
+    """The fixture's relationship with ``overrides`` applied."""
+    record = relationship()
+    record.update(overrides)
+    return record
+
+
+# The error's URL, with the id redacted as every request error redacts it.
+REDACTED_UNLINK_URL = unlink_url("{id}")
+
+
+def unreadable_unlink(client: Client, http: HttpMock, reply: object) -> UnexpectedResponseError:
+    """Unlink answered with ``reply``; return the error, after checking what it carries."""
+    http.post(unlink_url(RELATIONSHIP_ID), status=200, json=reply)
+
+    with pytest.raises(UnexpectedResponseError) as raised:
+        client.unlink_bank_account(RELATIONSHIP_ID)
+
+    error = raised.value
+    assert (error.method, error.url, error.status, error.body) == (
+        "POST",
+        REDACTED_UNLINK_URL,
+        200,
+        reply,
+    )
+    assert_one_unlink_post(http)
+    return error
+
+
+@pytest.mark.parametrize(
+    ("reply", "reason"),
+    [
+        ([1], "BankAccount: expected a JSON object"),
+        ("synthetic", "BankAccount: expected a JSON object"),
+        (7, "BankAccount: expected a JSON object"),
+        (
+            unlinked_record(unlinked_at="x"),
+            "BankAccount.unlinked_at: expected a timestamp with a time zone",
+        ),
+    ],
+    ids=["list", "string", "number", "unreadable-unlinked-at"],
+)
+def test_an_unreadable_unlink_reply_is_a_request_failure_saying_it_may_have_been_unlinked(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, reply: object, reason: str
+):
+    watch_logs(caplog)
+
+    error = unreadable_unlink(client, http, reply)
+
+    assert str(error) == (
+        f"Unexpected answer: POST {REDACTED_UNLINK_URL}, status 200: the reply "
+        f"can't be read as a BankAccount ({reason}); {MAY_HAVE_BEEN_UNLINKED}"
+    )
+    assert isinstance(error.__cause__, UnreadableFieldError)
+    assert_no_banking_record(caplog)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {},
+        {"detail": "synthetic"},
+        {k: v for k, v in relationship().items() if k != "id"},
+        unlinked_record(id=""),
+    ],
+    ids=["empty-object", "detail", "record-without-id", "empty-id"],
+)
+def test_an_unlink_reply_with_no_id_is_a_request_failure_saying_it_may_have_been_unlinked(
+    client: Client, http: HttpMock, caplog: pytest.LogCaptureFixture, reply: dict[str, object]
+):
+    watch_logs(caplog)
+
+    error = unreadable_unlink(client, http, reply)
+
+    assert str(error) == (
+        f"Unexpected answer: POST {REDACTED_UNLINK_URL}, status 200: the reply "
+        f"can't be read as a BankAccount (it has no id); {MAY_HAVE_BEEN_UNLINKED}"
+    )
+    assert error.__cause__ is None
+    assert_no_banking_record(caplog)
 
 
 # No record sent back gives None
