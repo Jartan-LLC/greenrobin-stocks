@@ -128,7 +128,7 @@ other call must send the requests `fixtures/expected.json` gives for its line.
 | Read holdings and account profiles as models of one account | 26 | `rh.build_holdings()` | no |
 | Read holdings and account profiles as models of one account; Pass options by keyword; removed argument | 28 | `rh.load_account_profile("5RX00007", info="buying_power")` | no |
 | Expect arguments to be checked before anything is sent | 31 | `rh.find_stock_orders(symbol="PEP", quantity="1.00000000")` | no |
-| Expect open orders and cancel-all to cover the last 365 days | 32 | `rh.cancel_all_stock_orders()` | no |
+| Expect open-order reads to cover 365 days and cancel-all to try every open order | 32 | `rh.cancel_all_stock_orders()` | no |
 | Catch exceptions instead of checking for None; Look before placing an order again after a timeout; Name the account where the default account isn't the one you mean; removed argument | 36 | `rh.order_buy_market("V", 1, jsonify=True)` | no |
 | Pass numbers as str, Decimal or int; Use market_hours for stock orders outside regular hours; renamed argument; removed argument | 39 | `rh.order_buy_limit("F", 2, 11.5, timeInForce="gfd", extendedHours=True)` | no |
 | Use market_hours for stock orders outside regular hours; renamed argument | 40 | `rh.order_sell_market("GE", 1, timeInForce="gtc")` | no |

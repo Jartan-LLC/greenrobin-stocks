@@ -1,0 +1,172 @@
+"""The migration guide agrees with the package: its name lists, its snippets and its rule names.
+
+``docs/migrating.md`` lists every renamed and removed function and argument in the forms its
+authoring comment defines. These tests read those lists and check each name against both
+``Client`` and ``AsyncClient``, parse every ``python`` block, and check that every rule
+``trial.md``'s rule map names is a guide rule heading or an entry kind. The sdist ships no
+``docs/``, so the module is skipped there.
+"""
+
+import ast
+import inspect
+import re
+from pathlib import Path
+
+import pytest
+
+from greenrobin_stocks import AsyncClient, Client
+from tests.migration.test_trial import RECORD, rule_map
+
+DOCS = Path(__file__).parents[2] / "docs"
+GUIDE = DOCS / "migrating.md"
+
+pytestmark = [
+    pytest.mark.unit,
+    pytest.mark.skipif(not DOCS.is_dir(), reason="the sdist ships no docs/"),
+]
+
+CLIENTS = [Client, AsyncClient]
+ENTRY_KINDS = {"renamed function", "removed function", "renamed argument", "removed argument"}
+
+FUNCTION = re.compile(r"`(?P<old>\w+)`: (?:renamed to `(?P<new>\w+)`\.|removed; .+)")
+ARGUMENT = re.compile(
+    r"`(?P<function>\w+)`, argument `(?P<old>\w+)`: (?:"
+    r"renamed to `(?P<new>\w+)`(?P<keyword_only>, keyword-only)?(?: and (?P<now_required>now"
+    r" required): .+|\.)"
+    r"|removed; .+"
+    r"|(?P<required>now required); .+)"
+)
+# A 4.0.0 call in an entry or a Write block, and a Client constructor keyword anywhere.
+CALL = re.compile(r"\brh\.(\w+)\(")
+CONSTRUCTOR_KEYWORD = re.compile(r"greenrobin_stocks\.Client\((\w+)=")
+DOC_KEYWORD = re.compile(r"^\s*- ``(\w+)``:", re.MULTILINE)
+PYTHON_BLOCK = re.compile(r"^```python\n(.*?)^```$", re.MULTILINE | re.DOTALL)
+
+
+def guide() -> str:
+    return GUIDE.read_text(encoding="utf-8")
+
+
+def section(text: str, heading: str) -> str:
+    """The body under ``heading`` up to the next heading of its level or above."""
+    level = len(heading.split(" ", 1)[0])
+    body = text.split(f"\n{heading}\n", 1)[1]
+    return re.split(rf"^#{{1,{level}}} ", body, maxsplit=1, flags=re.MULTILINE)[0]
+
+
+def entries(heading: str) -> list[str]:
+    """The list items under ``heading``, each joined onto one line."""
+    body = section(guide(), f"### {heading}").strip()
+    strays = [line for line in body.splitlines() if not line.startswith(("- ", "  "))]
+    assert strays == [], f"{heading}: lines that are not list items"
+    return [" ".join(item.split()) for item in ("\n" + body).split("\n- ")[1:]]
+
+
+def parsed(pattern: re.Pattern[str], heading: str) -> list[re.Match[str]]:
+    matches: list[re.Match[str]] = []
+    for entry in entries(heading):
+        match = pattern.fullmatch(entry)
+        assert match is not None, f"{heading}: not in a form the authoring comment defines: {entry}"
+        matches.append(match)
+    return matches
+
+
+def function_renames() -> dict[str, str]:
+    return {m["old"]: m["new"] for m in parsed(FUNCTION, "Functions") if m["new"] is not None}
+
+
+def parameters(cls: type, name: str) -> dict[str, inspect.Parameter]:
+    """The method's parameters, and the keywords its docstring lists when it takes ``**``."""
+    method = getattr(cls, name)
+    params = dict(inspect.signature(method).parameters)
+    if any(param.kind is inspect.Parameter.VAR_KEYWORD for param in params.values()):
+        # Such a method lists each keyword it takes as "- ``name``:", each optional.
+        for keyword in DOC_KEYWORD.findall(inspect.getdoc(method) or ""):
+            params[keyword] = inspect.Parameter(
+                keyword, inspect.Parameter.KEYWORD_ONLY, default=None
+            )
+    return params
+
+
+def write_blocks(text: str) -> list[str]:
+    """The ``python`` blocks that follow a ``Write:`` line: 4.0.0 code."""
+    return re.findall(r"^Write:\n\n```python\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_each_function_entry_matches_the_client(cls: type):
+    problems: list[str] = []
+    for match in parsed(FUNCTION, "Functions"):
+        if hasattr(cls, match["old"]):
+            problems.append(f"{match['old']}: listed as gone, but the client has it")
+        if match["new"] is not None and not hasattr(cls, match["new"]):
+            problems.append(f"{match['old']}: renamed to {match['new']}, which the client lacks")
+
+    assert problems == []
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_each_argument_entry_matches_the_method(cls: type):
+    renames = function_renames()
+    problems: list[str] = []
+    for match in parsed(ARGUMENT, "Arguments"):
+        name = renames.get(match["function"], match["function"])
+        entry = f"{match['function']}, argument {match['old']}"
+        if not hasattr(cls, name):
+            problems.append(f"{entry}: the client has no {name}")
+            continue
+        params = parameters(cls, name)
+        new = match["new"] or (match["old"] if match["required"] else None)
+        if match["new"] is not None and match["old"] in params:
+            problems.append(f"{entry}: the old name is still a parameter")
+        if new is None:
+            if match["old"] in params:
+                problems.append(f"{entry}: listed as removed, but it is still a parameter")
+            continue
+        if new not in params:
+            problems.append(f"{entry}: {name} has no parameter {new}")
+            continue
+        if match["keyword_only"] and params[new].kind is not inspect.Parameter.KEYWORD_ONLY:
+            problems.append(f"{entry}: {new} is not keyword-only")
+        required = match["now_required"] or match["required"]
+        if required and params[new].default is not inspect.Parameter.empty:
+            problems.append(f"{entry}: {new} has a default")
+
+    assert problems == []
+
+
+@pytest.mark.parametrize("cls", CLIENTS)
+def test_every_4_0_0_name_the_guide_writes_exists(cls: type):
+    text = guide()
+    lists = section(text, "## Renamed and removed names")
+    called = set(CALL.findall(lists)) | {
+        name for block in write_blocks(text) for name in CALL.findall(block)
+    }
+    init = parameters(cls, "__init__")
+
+    assert called, "no rh.<name>( call found"
+    assert sorted(name for name in called if not hasattr(cls, name)) == []
+    assert sorted(set(CONSTRUCTOR_KEYWORD.findall(text)) - init.keys()) == []
+
+
+def test_every_python_block_parses():
+    blocks = PYTHON_BLOCK.findall(guide())
+
+    assert blocks, "no python block found"
+    for block in blocks:
+        ast.parse(block)
+
+
+def test_every_rule_the_trial_maps_is_a_guide_rule_or_an_entry_kind():
+    headings = {
+        line.removeprefix("### ")
+        for line in section(guide(), "## Rules").splitlines()
+        if line.startswith("### ")
+    }
+    named = {
+        rule
+        for row in rule_map(RECORD.read_text("utf-8")).values()
+        for rule in row.rules.split("; ")
+    }
+
+    assert sorted(named - headings - ENTRY_KINDS) == []
