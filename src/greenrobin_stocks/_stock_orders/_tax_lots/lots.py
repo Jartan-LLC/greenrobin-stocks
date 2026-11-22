@@ -173,7 +173,7 @@ def exact_total(quantities: Sequence[Decimal]) -> Decimal:
     largest = max(quantity.adjusted() for quantity in quantities)
     smallest = min(_exponent(quantity) for quantity in quantities)
     precision = (largest - smallest + 1) + len(str(len(quantities)))
-    # Every field is set, so neither the caller's context nor DefaultContext reaches it.
+    # Every field is set, as ``_crypto/arithmetic.py``'s ``_context`` says why.
     context = Context(
         prec=precision,
         rounding=ROUND_HALF_EVEN,

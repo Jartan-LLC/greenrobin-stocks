@@ -304,10 +304,7 @@ def _shape_down(value: Decimal, below: Decimal, from_one: Decimal) -> Decimal:
 
 
 def _precision(*operands: Decimal) -> int:
-    # Every operand is a multiple of 10**-places below 10**top, so every quotient,
-    # remainder and product formed here has at most 2 * digits + 1 digits.
-    # Ceiling: the precision grows with the spread of the operands' exponents, so an absurd
-    # exponent costs memory in proportion; a digit cap waits for a report of one.
+    # The bound of ``_crypto/arithmetic.py``'s ``_precision``, which gives its reason and ceiling.
     top = max(0, *(operand.adjusted() for operand in operands)) + 1
     fraction = max(_exponent_places(operand) for operand in operands)
     return 2 * (top + fraction) + 4
@@ -322,7 +319,7 @@ def _exponent_places(operand: Decimal) -> int:
 
 
 def _context(*operands: Decimal) -> Context:
-    # Every field is set, so neither the caller's context nor DefaultContext reaches it.
+    # Every field is set, as ``_crypto/arithmetic.py``'s ``_context`` says why.
     return Context(
         prec=_precision(*operands),
         rounding=ROUND_HALF_EVEN,

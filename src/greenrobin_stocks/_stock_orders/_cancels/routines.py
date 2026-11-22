@@ -23,7 +23,6 @@ from greenrobin_stocks._stock_orders._history import (
     order_of_reply,
 )
 
-# Ends the error an unreadable reply to a cancel raises.
 _CANCELLED_OUTCOME = "the cancel may have been accepted"
 
 
