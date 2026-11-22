@@ -116,7 +116,8 @@ import logging
 import greenrobin_stocks
 
 # Show the library's messages, such as a request to approve the login in the app.
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
+logging.getLogger("greenrobin_stocks").setLevel(logging.INFO)
 
 rh = greenrobin_stocks.Client()
 rh.login("username", "password")
@@ -145,7 +146,8 @@ async def main() -> None:
         print(order.id, order.state)
 
 
-logging.basicConfig(level=logging.INFO)
+logging.basicConfig(format="%(levelname)s %(name)s: %(message)s")
+logging.getLogger("greenrobin_stocks").setLevel(logging.INFO)
 asyncio.run(main())
 ```
 
