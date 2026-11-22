@@ -68,10 +68,6 @@ def test_n_options_take_one_request_per_seventeen(
     assert_no_option_record_read(http)
 
 
-def test_the_batch_limit_is_seventeen():
-    assert MARKET_DATA_BATCH == 17
-
-
 def test_a_repeated_or_upper_case_id_is_sent_once_lower_cased(client: Client, http: HttpMock):
     first, second = ids(2)
     answer_market_data(http, [first, second])
