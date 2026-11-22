@@ -67,7 +67,9 @@ def limit(side: str, form: str) -> tuple[Place, str, dict[str, Any]]:
 def stop_loss(side: str, form: str) -> tuple[Place, str, dict[str, Any]]:
     if form == "quantity":
         return (
-            lambda c: c.order_crypto_api_stop_loss(" doge-usd ", 100, side, "0.120000"),
+            lambda c: c.order_crypto_api_stop_loss(
+                " doge-usd ", 100, side, "0.120000", time_in_force="gtc"
+            ),
             "stop_loss",
             {"asset_quantity": "100", "stop_price": "0.120000", "time_in_force": "gtc"},
         )
@@ -96,14 +98,20 @@ def stop_limit(side: str, form: str) -> tuple[Place, str, dict[str, Any]]:
         )
     return (
         lambda c: c.order_crypto_api_stop_limit(
-            " doge-usd ", "12.340000", side, "0.123400", "0.120000", amount_in="price"
+            " doge-usd ",
+            "12.340000",
+            side,
+            "0.123400",
+            "0.120000",
+            amount_in="price",
+            time_in_force="gfm",
         ),
         "stop_limit",
         {
             "quote_amount": "12.340000",
             "limit_price": "0.123400",
             "stop_price": "0.120000",
-            "time_in_force": "gtc",
+            "time_in_force": "gfm",
         },
     )
 
@@ -188,6 +196,28 @@ def test_a_dollar_amount_is_sent_as_given_and_no_quantity_is_computed(
     (config,) = [value for key, value in body.items() if key.endswith("_order_config")]
     assert config["quote_amount"] == "12.340000"
     assert "asset_quantity" not in config
+
+
+# A stop order given no time in force is good for the day
+
+NO_TIME_IN_FORCE: list[Place] = [
+    lambda c: c.order_crypto_api_stop_loss(SYMBOL, "100", "buy", "0.120000"),
+    lambda c: c.order_crypto_api_stop_limit(SYMBOL, "100", "buy", "0.123400", "0.120000"),
+]
+
+
+@pytest.mark.parametrize("place", NO_TIME_IN_FORCE, ids=["stop_loss", "stop_limit"])
+def test_a_stop_order_given_no_time_in_force_is_sent_good_for_the_day(
+    client: Client, http: HttpMock, place: Place
+):
+    serve_pair(http)
+    http.post(ORDERS_URL, status=201, json=order())
+
+    place(keyed(client))
+
+    body = json.loads(http.calls[-1].request.content)
+    (config,) = [value for key, value in body.items() if key.endswith("_order_config")]
+    assert config["time_in_force"] == "gfd"
 
 
 # A client order id the caller gives is sent as given, and none is made

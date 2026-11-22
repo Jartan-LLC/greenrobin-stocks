@@ -674,7 +674,7 @@ class SyncMethods(SyncCore):
         stop_price: Decimal | str | int,
         *,
         amount_in: str = "quantity",
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a stop-loss order by quantity or dollar amount through the official API.
@@ -697,7 +697,8 @@ class SyncMethods(SyncCore):
             stop_price: The stop price, greater than zero, as a ``Decimal``, a ``str`` or an
                 ``int``.
             amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``; ``"gfd"`` (good for the
+                day) by default.
             client_order_id: The order's client order id, a non-empty ``str``, sent as given;
                 ``None``, the default, sends a fresh UUID4.
 
@@ -746,7 +747,7 @@ class SyncMethods(SyncCore):
         stop_price: Decimal | str | int,
         *,
         amount_in: str = "quantity",
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a stop-limit order by quantity or dollar amount through the official API.
@@ -771,7 +772,8 @@ class SyncMethods(SyncCore):
             stop_price: The stop price, greater than zero, as a ``Decimal``, a ``str`` or an
                 ``int``.
             amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``; ``"gfd"`` (good for the
+                day) by default.
             client_order_id: The order's client order id, a non-empty ``str``, sent as given;
                 ``None``, the default, sends a fresh UUID4.
 
@@ -1133,7 +1135,7 @@ class AsyncMethods(AsyncCore):
         stop_price: Decimal | str | int,
         *,
         amount_in: str = "quantity",
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a stop-loss order through the official API, as ``Client``'s does.
@@ -1153,7 +1155,8 @@ class AsyncMethods(AsyncCore):
             side: ``"buy"`` or ``"sell"``.
             stop_price: The stop price, greater than zero.
             amount_in: ``"quantity"`` or ``"price"``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``; ``"gfd"`` (good for the
+                day) by default.
             client_order_id: The order's client order id, a non-empty ``str``; ``None`` sends
                 a fresh UUID4.
 
@@ -1202,7 +1205,7 @@ class AsyncMethods(AsyncCore):
         stop_price: Decimal | str | int,
         *,
         amount_in: str = "quantity",
-        time_in_force: str = "gtc",
+        time_in_force: str = "gfd",
         client_order_id: str | None = None,
     ) -> CryptoApiOrder:
         """Place a stop-limit order through the official API, as ``Client``'s does.
@@ -1223,7 +1226,8 @@ class AsyncMethods(AsyncCore):
             limit_price: The limit price, greater than zero.
             stop_price: The stop price, greater than zero.
             amount_in: ``"quantity"`` or ``"price"``.
-            time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``.
+            time_in_force: ``"gtc"``, ``"gfd"``, ``"gfw"`` or ``"gfm"``; ``"gfd"`` (good for the
+                day) by default.
             client_order_id: The order's client order id, a non-empty ``str``; ``None`` sends
                 a fresh UUID4.
 

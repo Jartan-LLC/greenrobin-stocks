@@ -65,7 +65,7 @@ def keyword(name: str, default: object) -> tuple[str, inspect._ParameterKind, ob
 
 
 AMOUNT_IN = keyword("amount_in", "quantity")
-TIME_IN_FORCE = keyword("time_in_force", "gtc")
+TIME_IN_FORCE = keyword("time_in_force", "gfd")
 CLIENT_ORDER_ID = ("client_order_id", KEYWORD, None, str | None)
 
 # The signatures: each parameter after self, and the return annotation.
