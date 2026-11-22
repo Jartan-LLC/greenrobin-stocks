@@ -517,11 +517,14 @@ except CancelAllError as error:
 An order, transfer, cancel or other request that changes something is sent once, never again after a
 timeout, a dropped connection or an error status. The one resend is after a 401 that renewed the
 session. After `RequestTimeoutError` or `ConnectionFailedError`, the order or transfer may have been
-made: read the open orders, or the bank transfers, before placing it again. The same holds for an
-order whose POST went through but whose reply can't be read. A crypto or option order then raises
-`UnexpectedResponseError`, whose message says the order may have been placed. A stock order raises
-`UnreadableFieldError`, or `UnexpectedResponseError` when the reply isn't JSON, without that
-message: after either one from a stock order method, read the open orders before placing it again.
+made: read the bank transfers, or the open orders and the recent order history
+(`get_all_stock_orders`, `get_all_option_orders`, `get_all_crypto_orders`), before placing it
+again. An order that filled meanwhile is no longer open, so only the history shows it. The same
+holds for an order whose POST went through but whose reply can't be read. A crypto or option order
+then raises `UnexpectedResponseError`, whose message says the order may have been placed. A stock
+order raises `UnreadableFieldError`, or `UnexpectedResponseError` when the reply isn't JSON,
+without that message: after either one from a stock order method, read the open orders and the
+recent order history before placing it again.
 A crypto order method returns `None` when Robinhood accepted the order with an empty reply: the
 order is placed, so read its id from the open orders, or from the order history once filled, and
 don't place it again.
@@ -538,12 +541,23 @@ for attempt in range(3):
 Write:
 
 ```python
-from greenrobin_stocks import ConnectionFailedError, RequestTimeoutError
+from greenrobin_stocks import (
+    ConnectionFailedError,
+    RequestTimeoutError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+)
 
 try:
     order = rh.order_buy_market("AAPL", 1)
-except (RequestTimeoutError, ConnectionFailedError):
+except (
+    RequestTimeoutError,
+    ConnectionFailedError,
+    UnexpectedResponseError,
+    UnreadableFieldError,
+):
     open_orders = rh.get_all_open_stock_orders()
+    order_history = rh.get_all_stock_orders()
 ```
 
 ### Use market_hours for stock orders outside regular hours

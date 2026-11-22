@@ -145,7 +145,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   went through but whose reply can't be read raises `UnexpectedResponseError`, whose message
   says the order may have been placed. A stock order's unreadable reply raises
   `UnreadableFieldError`, or `UnexpectedResponseError` when it isn't JSON, without that message.
-  After any of these from an order method, read the open orders before placing the order again.
+  After any of these from an order method, read the open orders and the recent order history
+  (`get_all_stock_orders`, `get_all_option_orders`, `get_all_crypto_orders`) before placing the
+  order again: an order that filled meanwhile is no longer open.
   A crypto order method's `None` is not a failure: the order is placed (see crypto orders
   below). Otherwise, `IncompleteResponseError` (a record lacks a field the call needs) and
   `UnreadableFieldError` (a field holds a value the library can't read, or an answer that should
@@ -171,8 +173,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   token never reaches another host.
 - Breaking: an order, transfer, cancel or other POST, PATCH or DELETE is sent once, never again
   after a timeout, a dropped connection or an error status; the one resend is after a 401
-  that renewed the session (#45). After a timeout, read the open orders, or the bank
-  transfers, before placing it again.
+  that renewed the session (#45). After a timeout, read the bank transfers, or the open orders
+  and the recent order history, before placing it again.
 - Breaking: `login(username=None, password=None, *, gr_token=None, force_sms=False)` is a
   method of the client and returns `None`; read the state with `get_login_state()`. It
   raises on failure, leaving the client logged out with no session file written:
