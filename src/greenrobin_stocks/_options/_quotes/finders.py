@@ -6,14 +6,12 @@ failure rules are the same.
 """
 
 from collections.abc import Callable
-from contextlib import suppress
 from typing import cast
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import (
     IncompleteResponseError,
     UnknownSymbol,
-    UnknownSymbolError,
     normalize_symbols,
 )
 from greenrobin_stocks._options._lookups import (
@@ -24,6 +22,7 @@ from greenrobin_stocks._options._lookups import (
     search_symbol,
 )
 from greenrobin_stocks._options._quotes.batch import quotes_for_options
+from greenrobin_stocks._options._quotes.market_data import or_unknown
 from greenrobin_stocks._options._quotes.models import QuotedOption
 
 
@@ -97,12 +96,9 @@ def _search(
     state: ClientState, symbol: str, filters: OptionFilters
 ) -> Routine[list[OptionInstrument] | UnknownSymbol]:
     """One symbol's options to read market data for, or its marker when it is unknown."""
-    options: list[OptionInstrument] | None = None
-    with suppress(UnknownSymbolError):
-        options = yield from search_symbol(state, symbol, filters)
-    # Built outside the handler, so no later exception carries the lookup's as context.
-    if options is None:
-        return UnknownSymbol(symbol)
+    options = yield from or_unknown(symbol, search_symbol(state, symbol, filters))
+    if isinstance(options, UnknownSymbol):
+        return options
     # The search sends the filters, but Robinhood's answer isn't trusted to apply them: a
     # result it should have left out would otherwise come back to a caller acting on it.
     options = [option for option in options if fits(option, filters)]

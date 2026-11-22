@@ -1,7 +1,7 @@
 """Option market data by id, and by contract over one or several tickers."""
 
 from contextlib import suppress
-from typing import cast
+from typing import TypeVar, cast
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import (
@@ -17,6 +17,17 @@ from greenrobin_stocks._options._lookups import (
 )
 from greenrobin_stocks._options._quotes.batch import quotes_for_options
 from greenrobin_stocks._options._quotes.models import OptionQuote
+
+_Found = TypeVar("_Found")
+
+
+def or_unknown(symbol: str, lookup: Routine[_Found]) -> Routine[_Found | UnknownSymbol]:
+    """Run one ticker's lookup, giving the ticker's marker instead when it is unknown."""
+    found: _Found | None = None
+    with suppress(UnknownSymbolError):
+        found = yield from lookup
+    # Built outside the handler, so no later exception carries the lookup's as context.
+    return UnknownSymbol(symbol) if found is None else found
 
 
 def market_data_by_id(state: ClientState, option_id: object) -> Routine[OptionQuote]:
@@ -80,11 +91,8 @@ def market_data_for_contract(
     contract = check_contract(expiration_date, strike_price, option_type)
     found: list[OptionInstrument | UnknownSymbol] = []
     for symbol in symbols:
-        option: OptionInstrument | None = None
-        with suppress(UnknownSymbolError):
-            option = yield from find_contract(state, symbol, contract)
-        # Built outside the handler, so no later exception carries the lookup's as context.
-        found.append(UnknownSymbol(symbol) if option is None else option)
+        entry = yield from or_unknown(symbol, find_contract(state, symbol, contract))
+        found.append(entry)
     options = [entry for entry in found if isinstance(entry, OptionInstrument)]
     # find_contract returns only an option that has its id.
     quotes = iter((yield from quotes_for_options(state, [cast("str", o.id) for o in options])))
