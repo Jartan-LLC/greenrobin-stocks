@@ -17,7 +17,6 @@ import pytest
 from greenrobin_stocks import (
     BankAccount,
     Client,
-    ConnectionFailedError,
     LoginRequiredError,
     RequestFailedError,
     RequestRefusedError,
@@ -26,16 +25,18 @@ from greenrobin_stocks import (
     UnreadableFieldError,
 )
 from greenrobin_stocks._request import install_session_hook
+from tests.banking.support import assert_refused_quietly, watch_logs
 from tests.banking.transfers.support import (
     BANK_ID_MESSAGE,
     RELATIONSHIP_ID,
     RELATIONSHIP_URL,
+    SENT_FAILURES,
+    UNNOTED_FAILURES,
     assert_no_banking_record,
-    assert_refused_quietly,
+    notes,
     only_call,
     relationship,
     unlink_url,
-    watch_logs,
 )
 from tests.conftest import HttpMock
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
@@ -239,14 +240,16 @@ UNLINKED_NOTE = (
 )
 
 
+SENT_UNLINK_FAILURES = [
+    *SENT_FAILURES,
+    ("read-timeout", {"body": httpx2.ReadTimeout("synthetic timeout")}, RequestTimeoutError),
+]
+
+
 @pytest.mark.parametrize(
     ("reply", "kind"),
-    [
-        ({"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError),
-        ({"body": httpx2.RemoteProtocolError("synthetic")}, ConnectionFailedError),
-        ({"body": httpx2.ReadTimeout("synthetic timeout")}, RequestTimeoutError),
-    ],
-    ids=["500", "dropped", "read-timeout"],
+    [(r, k) for _, r, k in SENT_UNLINK_FAILURES],
+    ids=[i for i, _, _ in SENT_UNLINK_FAILURES],
 )
 def test_a_failure_after_the_unlink_post_was_sent_says_it_may_have_been_unlinked(
     client: Client,
@@ -262,24 +265,34 @@ def test_a_failure_after_the_unlink_post_was_sent_says_it_may_have_been_unlinked
         client.unlink_bank_account(RELATIONSHIP_ID)
 
     assert type(raised.value) is kind
-    assert raised.value.__notes__ == [UNLINKED_NOTE]
+    assert notes(raised.value) == [UNLINKED_NOTE]
     assert "may have been" not in str(raised.value)
     assert_one_unlink_post(http)
     assert_no_banking_record(caplog)
 
 
+@pytest.mark.parametrize(
+    ("reply", "kind"),
+    [(r, k) for _, r, k in UNNOTED_FAILURES],
+    ids=[i for i, _, _ in UNNOTED_FAILURES],
+)
 def test_an_unlink_refused_with_a_4xx_or_never_connected_carries_no_note(
-    client: Client, http: HttpMock
+    client: Client,
+    http: HttpMock,
+    caplog: pytest.LogCaptureFixture,
+    reply: dict[str, object],
+    kind: type[RequestFailedError],
 ):
-    http.post(unlink_url(RELATIONSHIP_ID), status=404, json={"detail": "synthetic"})
-    with pytest.raises(RequestRefusedError) as refused:
-        client.unlink_bank_account(RELATIONSHIP_ID)
-    http.post(unlink_url(RELATIONSHIP_ID), body=httpx2.ConnectError("synthetic"))
-    with pytest.raises(ConnectionFailedError) as unconnected:
+    watch_logs(caplog)
+    http.post(unlink_url(RELATIONSHIP_ID), **reply)
+
+    with pytest.raises(kind) as raised:
         client.unlink_bank_account(RELATIONSHIP_ID)
 
-    assert not hasattr(refused.value, "__notes__")
-    assert not hasattr(unconnected.value, "__notes__")
+    assert type(raised.value) is kind
+    assert notes(raised.value) == []
+    assert_one_unlink_post(http)
+    assert_no_banking_record(caplog)
 
 
 def test_an_unlink_answered_401_is_resent_once_with_no_body(client: Client, http: HttpMock):

@@ -6,7 +6,6 @@ substring check would misfire on ``"receive"``, which the fixed message contains
 ``TypeError`` for a bank id names the parameter and the type only. Nothing is chained.
 """
 
-import logging
 from typing import Any
 
 import pytest
@@ -17,6 +16,7 @@ from tests.banking.bank_reads.support import (
     DIRECTION_MESSAGE,
     RELATIONSHIP_URL,
 )
+from tests.banking.support import assert_refused_quietly, watch_logs
 from tests.conftest import HttpMock
 
 pytestmark = pytest.mark.unit
@@ -25,20 +25,10 @@ REFUSED_BANK_IDS = ["", RELATIONSHIP_URL, "../transfers", "ab/cd", "ab?x=1", "ab
 REFUSED_DIRECTIONS: list[object] = ["", "RECEIVED", "receive", "deposit", "withdraw", 1, True, []]
 
 
-def assert_refused_quietly(
-    error: BaseException, http: HttpMock, caplog: pytest.LogCaptureFixture
-) -> None:
-    """A refusal sent nothing, logged nothing and chains nothing."""
-    assert http.calls == []
-    assert [r for r in caplog.records if r.name.startswith("greenrobin_stocks")] == []
-    assert error.__cause__ is None
-    assert error.__context__ is None
-
-
 @pytest.fixture(autouse=True)
-def watch_logs(caplog: pytest.LogCaptureFixture) -> None:
+def logs_watched(caplog: pytest.LogCaptureFixture) -> None:
     """Capture every record of the package, from DEBUG up."""
-    caplog.set_level(logging.DEBUG, logger="greenrobin_stocks")
+    watch_logs(caplog)
 
 
 @pytest.mark.parametrize("bank_id", REFUSED_BANK_IDS)

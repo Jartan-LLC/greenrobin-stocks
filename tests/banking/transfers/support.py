@@ -8,13 +8,25 @@ and the messages are copied as literals, so a test pins their text.
 
 import json
 import logging
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
 
+import httpx2
 import pytest
 
-from greenrobin_stocks import BankTransfer, Client
+from greenrobin_stocks import (
+    BankTransfer,
+    Client,
+    ConnectionFailedError,
+    RequestRefusedError,
+    RequestTimeoutError,
+    RetryLaterError,
+    UnexpectedResponseError,
+)
+from greenrobin_stocks._request import request
 from tests.banking.bank_reads.support import FIXTURES as BANK_READS_FIXTURES
+from tests.banking.support import package_records
 from tests.conftest import API, Call, HttpMock, sent
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -38,6 +50,46 @@ TRANSFERS = [
     ("withdraw_funds_to_bank_account", "withdraw"),
 ]
 TRANSFER_NAMES = [name for name, _ in TRANSFERS]
+
+# Amounts every transfer accepts, each with the string it is sent as, and amounts it refuses.
+ACCEPTED = [
+    (Decimal("100.50"), "100.50"),
+    ("100.50", "100.50"),
+    ("0.01", "0.01"),
+    (5, "5"),
+    ("1e3", "1000"),
+    (Decimal("1E+2"), "100"),
+]
+NOT_POSITIVE = [0, "0.00", "-0", "-5", Decimal("-0.01")]
+TOO_PRECISE = ["0.001", "10.005", "10.500", Decimal("1E-3")]
+
+READ_URL = f"{API}/user/"
+
+# Each failure of a POST: an id, the mock's reply and the exception kind it raises. Robinhood
+# may have acted on the ones in SENT_FAILURES, never on the ones in UNNOTED_FAILURES.
+SENT_FAILURES = [
+    ("500", {"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError),
+    ("502", {"status": 502, "body": "synthetic gateway page"}, RequestRefusedError),
+    (
+        "503",
+        {"status": 503, "json": {"detail": "synthetic"}, "headers": {"Retry-After": "1"}},
+        RetryLaterError,
+    ),
+    ("dropped", {"body": httpx2.RemoteProtocolError("synthetic")}, ConnectionFailedError),
+    ("read-error", {"body": httpx2.ReadError("synthetic")}, ConnectionFailedError),
+    ("write-timeout", {"body": httpx2.WriteTimeout("synthetic")}, RequestTimeoutError),
+    ("not-json-201", {"status": 201, "body": "not json"}, UnexpectedResponseError),
+]
+UNNOTED_FAILURES = [
+    ("400", {"status": 400, "json": {"detail": "synthetic"}}, RequestRefusedError),
+    (
+        "429",
+        {"status": 429, "json": {"detail": "synthetic"}, "headers": {"Retry-After": "1"}},
+        RetryLaterError,
+    ),
+    ("refused", {"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError),
+    ("connect-timeout", {"body": httpx2.ConnectTimeout("synthetic")}, RequestTimeoutError),
+]
 
 
 def relationship() -> dict[str, Any]:
@@ -91,16 +143,6 @@ def only_call(http: HttpMock) -> Call:
     return http.calls[0]
 
 
-def watch_logs(caplog: pytest.LogCaptureFixture) -> None:
-    """Capture every record of the package, from DEBUG up."""
-    caplog.set_level(logging.DEBUG, logger="greenrobin_stocks")
-
-
-def package_records(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
-    """The captured records of any ``greenrobin_stocks`` logger."""
-    return [r for r in caplog.records if r.name.startswith("greenrobin_stocks")]
-
-
 def assert_no_banking_record(caplog: pytest.LogCaptureFixture) -> None:
     """No record from the banking slot, and none at WARNING or above from the package."""
     records = package_records(caplog)
@@ -108,16 +150,17 @@ def assert_no_banking_record(caplog: pytest.LogCaptureFixture) -> None:
     assert [r for r in records if r.levelno >= logging.WARNING] == []
 
 
-def assert_refused_quietly(
-    error: BaseException, http: HttpMock, caplog: pytest.LogCaptureFixture, *, own: bool = True
-) -> None:
-    """A refusal sent nothing and logged nothing; one of the area's own chains nothing.
+def assert_not_sent_again(client: Client, http: HttpMock) -> None:
+    """The client's next read adds only its own request."""
+    http.get(READ_URL, json={"id": "synthetic"})
+    before = len(http.calls)
 
-    The numeric-input rule's errors (``own=False``) come from ``_models.numeric_input``,
-    which keeps the decimal module's signal as context and suppresses it from the traceback.
-    """
-    assert http.calls == []
-    assert package_records(caplog) == []
-    assert error.__cause__ is None
-    if own:
-        assert error.__context__ is None
+    client._run(request(client._state, "GET", READ_URL))
+
+    added = [(c.request.method, str(c.request.url)) for c in http.calls[before:]]
+    assert added == [("GET", READ_URL)]
+
+
+def notes(error: BaseException) -> list[str]:
+    """The notes added to ``error``, ``[]`` when none."""
+    return getattr(error, "__notes__", [])

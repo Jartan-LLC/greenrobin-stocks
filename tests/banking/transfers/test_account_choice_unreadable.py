@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from greenrobin_stocks import Client, UnreadableFieldError
+from tests.banking.support import watch_logs
 from tests.banking.transfers.listing import (
     INDIVIDUAL_NUMBER,
     LISTING_GET,
@@ -28,7 +29,6 @@ from tests.banking.transfers.support import (
     assert_no_banking_record,
     form,
     transfer_reply,
-    watch_logs,
 )
 from tests.conftest import HttpMock
 

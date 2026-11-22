@@ -32,6 +32,7 @@ from greenrobin_stocks._core import (
 )
 from greenrobin_stocks._core.seam import _members
 from tests.banking.bank_reads.support import READ_NAMES, READS, call
+from tests.banking.support import flat_doc
 from tests.client.test_core_imports import imported, within
 from tests.client.test_reference_page import build_page, sections, words
 from tests.conftest import HttpMock
@@ -97,11 +98,6 @@ SPHINX = pytest.mark.skipif(
     importlib.util.find_spec("sphinx") is None,
     reason="Sphinx is in the docs dependency group (uv sync --group docs)",
 )
-
-
-def flat_doc(obj: object) -> str:
-    """An object's docstring with every run of whitespace made one space."""
-    return " ".join((inspect.getdoc(obj) or "").split())
 
 
 def field_names(model: Any) -> list[str]:

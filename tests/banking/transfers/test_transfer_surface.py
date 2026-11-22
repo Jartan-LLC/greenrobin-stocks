@@ -16,6 +16,7 @@ import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, BankAccount, BankTransfer, Client
 from greenrobin_stocks._banking import _transfers
 from greenrobin_stocks._core import RemovedNameError
+from tests.banking.support import flat_doc
 from tests.banking.transfers.support import RELATIONSHIP_ID, RELATIONSHIP_URL, TRANSFER_NAMES
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
@@ -71,11 +72,6 @@ UNLINK_PHRASES = [
     "every failure of it except a 4xx refusal carries a note saying the account may have been unlinked",
     "a 5xx, a read or write timeout and a dropped connection among them",
 ]
-
-
-def flat_doc(obj: object) -> str:
-    """An object's docstring with every run of whitespace made one space."""
-    return " ".join((inspect.getdoc(obj) or "").split())
 
 
 def test_the_misspelt_withdrawal_name_is_on_neither_client(client: Client):

@@ -11,17 +11,18 @@ import pytest
 
 from greenrobin_stocks import BankAccount, Client, LoginRequiredError
 from greenrobin_stocks._models.base import build
+from tests.banking.support import assert_refused_quietly, watch_logs
 from tests.banking.transfers.support import (
+    NOT_POSITIVE,
     PLACES_MESSAGE,
     RELATIONSHIP_ID,
     RELATIONSHIP_MESSAGE,
     RELATIONSHIP_URL,
+    TOO_PRECISE,
     TRANSFER_NAMES,
     ZERO_MESSAGE,
-    assert_refused_quietly,
     relationship,
     transfer,
-    watch_logs,
 )
 from tests.conftest import API, HttpMock
 
@@ -124,9 +125,6 @@ def test_a_malformed_or_non_finite_amount_raises_value_error(
     assert_refused_quietly(raised.value, http, caplog, own=False)
 
 
-NOT_POSITIVE = [0, "0.00", "-0", "-5", Decimal("-0.01")]
-
-
 @pytest.mark.parametrize("amount", NOT_POSITIVE, ids=repr)
 @pytest.mark.parametrize("name", TRANSFER_NAMES)
 def test_an_amount_not_greater_than_zero_is_refused(
@@ -139,9 +137,6 @@ def test_an_amount_not_greater_than_zero_is_refused(
 
     assert raised.value.args == (ZERO_MESSAGE,)
     assert_refused_quietly(raised.value, http, caplog)
-
-
-TOO_PRECISE = ["0.001", "10.005", "10.500", Decimal("1E-3")]
 
 
 @pytest.mark.parametrize("amount", TOO_PRECISE, ids=repr)

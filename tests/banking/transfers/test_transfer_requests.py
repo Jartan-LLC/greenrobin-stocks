@@ -13,6 +13,7 @@ import pytest
 
 from greenrobin_stocks import BankTransfer, Client
 from tests.banking.transfers.support import (
+    ACCEPTED,
     RELATIONSHIP_URL,
     TRANSFER_NAMES,
     TRANSFERS,
@@ -121,16 +122,6 @@ def test_a_transfer_answered_with_no_record_returns_none(
     assert transfer(client, name, RELATIONSHIP_URL, "100") is None
 
     only_call(http)
-
-
-ACCEPTED = [
-    (Decimal("100.50"), "100.50"),
-    ("100.50", "100.50"),
-    ("0.01", "0.01"),
-    (5, "5"),
-    ("1e3", "1000"),
-    (Decimal("1E+2"), "100"),
-]
 
 
 @pytest.mark.parametrize(("amount", "expected"), ACCEPTED, ids=[e for _, e in ACCEPTED])

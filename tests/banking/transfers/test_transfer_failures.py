@@ -21,37 +21,28 @@ from greenrobin_stocks import (
     UnexpectedResponseError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._request import install_session_hook, request
+from greenrobin_stocks._request import install_session_hook
 from greenrobin_stocks._sessions.wire import TOKEN_URL
+from tests.banking.support import watch_logs
 from tests.banking.transfers.support import (
     RELATIONSHIP_URL,
+    SENT_FAILURES,
     TRANSFER_NAMES,
     TRANSFERS_URL,
+    UNNOTED_FAILURES,
     assert_no_banking_record,
+    assert_not_sent_again,
     form,
+    notes,
     only_call,
     transfer,
     transfer_reply,
-    watch_logs,
 )
-from tests.conftest import API, HttpMock
+from tests.conftest import HttpMock
 from tests.harness import SYNTHETIC_AUTHORIZATION, HarnessRun
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, raising, renew
 
 pytestmark = pytest.mark.unit
-
-READ_URL = f"{API}/user/"
-
-
-def assert_not_sent_again(client: Client, http: HttpMock) -> None:
-    """The client's next read adds only its own request."""
-    http.get(READ_URL, json={"id": "synthetic"})
-    before = len(http.calls)
-
-    client._run(request(client._state, "GET", READ_URL))
-
-    added = [(c.request.method, str(c.request.url)) for c in http.calls[before:]]
-    assert added == [("GET", READ_URL)]
 
 
 def assert_one_post(http: HttpMock) -> None:
@@ -143,36 +134,6 @@ def test_a_timed_out_transfer_raises_the_request_paths_exception_with_no_status_
     assert_one_post(http)
     assert_no_banking_record(caplog)
     assert_not_sent_again(client, http)
-
-
-SENT_FAILURES = [
-    ("500", {"status": 500, "json": {"detail": "synthetic"}}, RequestRefusedError),
-    ("502", {"status": 502, "body": "synthetic gateway page"}, RequestRefusedError),
-    (
-        "503",
-        {"status": 503, "json": {"detail": "synthetic"}, "headers": {"Retry-After": "1"}},
-        RetryLaterError,
-    ),
-    ("dropped", {"body": httpx2.RemoteProtocolError("synthetic")}, ConnectionFailedError),
-    ("read-error", {"body": httpx2.ReadError("synthetic")}, ConnectionFailedError),
-    ("write-timeout", {"body": httpx2.WriteTimeout("synthetic")}, RequestTimeoutError),
-    ("not-json-201", {"status": 201, "body": "not json"}, UnexpectedResponseError),
-]
-UNNOTED_FAILURES = [
-    ("400", {"status": 400, "json": {"detail": "synthetic"}}, RequestRefusedError),
-    (
-        "429",
-        {"status": 429, "json": {"detail": "synthetic"}, "headers": {"Retry-After": "1"}},
-        RetryLaterError,
-    ),
-    ("refused", {"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError),
-    ("connect-timeout", {"body": httpx2.ConnectTimeout("synthetic")}, RequestTimeoutError),
-]
-
-
-def notes(error: BaseException) -> list[str]:
-    """The notes added to ``error``, ``[]`` when none."""
-    return getattr(error, "__notes__", [])
 
 
 @pytest.mark.parametrize(

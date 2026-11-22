@@ -24,6 +24,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._banking._transfers.routines import TRANSFER_OUTCOME
 from greenrobin_stocks._request import install_session_hook
+from tests.banking.support import watch_logs
 from tests.banking.transfers.listing import (
     INDIVIDUAL_NUMBER,
     LISTING_GET,
@@ -32,19 +33,19 @@ from tests.banking.transfers.listing import (
     transfer_with_account,
 )
 from tests.banking.transfers.support import (
+    ACCEPTED,
+    NOT_POSITIVE,
     PLACES_MESSAGE,
     RELATIONSHIP_URL,
+    TOO_PRECISE,
     TRANSFER_NAMES,
     TRANSFERS_URL,
     ZERO_MESSAGE,
     assert_no_banking_record,
+    assert_not_sent_again,
     form,
     transfer_reply,
-    watch_logs,
 )
-from tests.banking.transfers.test_transfer_checks import NOT_POSITIVE, TOO_PRECISE
-from tests.banking.transfers.test_transfer_failures import assert_not_sent_again
-from tests.banking.transfers.test_transfer_requests import ACCEPTED
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew

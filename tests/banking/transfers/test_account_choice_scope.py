@@ -14,6 +14,7 @@ from greenrobin_stocks import _banking as banking_slot
 from greenrobin_stocks._banking import _transfers
 from greenrobin_stocks._banking._transfers import routines
 from greenrobin_stocks._core import REMOVED_NAMES
+from tests.banking.support import flat_doc, package_records, watch_logs
 from tests.banking.transfers.listing import (
     INDIVIDUAL_NUMBER,
     LISTED_NUMBERS,
@@ -28,11 +29,8 @@ from tests.banking.transfers.support import (
     RELATIONSHIP_URL,
     TRANSFER_NAMES,
     TRANSFERS_URL,
-    package_records,
     transfer_reply,
-    watch_logs,
 )
-from tests.banking.transfers.test_transfer_surface import flat_doc
 from tests.conftest import HttpMock
 from tests.request.leak_check import leak_check
 

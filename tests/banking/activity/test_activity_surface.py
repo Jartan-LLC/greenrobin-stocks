@@ -28,6 +28,7 @@ from greenrobin_stocks._core import (
     SyncCore,
 )
 from tests.banking.activity.support import READ_NAMES, READS, call
+from tests.banking.support import flat_doc
 from tests.client.test_core_imports import imported, within
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
@@ -70,11 +71,6 @@ ALLOWED_IMPORTS = (
     "greenrobin_stocks._banking._bank_records",
     "greenrobin_stocks._banking._activity",
 )
-
-
-def flat_doc(obj: object) -> str:
-    """An object's docstring with every run of whitespace made one space."""
-    return " ".join((inspect.getdoc(obj) or "").split())
 
 
 def defined_names(module: ModuleType) -> set[str]:
