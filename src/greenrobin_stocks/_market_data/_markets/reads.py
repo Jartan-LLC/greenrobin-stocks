@@ -44,7 +44,7 @@ def next_open_hours(state: ClientState, market: object) -> Routine[MarketHours]:
     checked = checked_market(market)
     today = yield from _today_hours(state, checked)
     return (
-        yield from follow(state, today.next_open_hours, field="next_open_hours", market=checked)
+        yield from _follow(state, today.next_open_hours, field="next_open_hours", market=checked)
     )
 
 
@@ -55,7 +55,7 @@ def next_open_hours_after_date(
     checked = checked_market(market)
     on_date = yield from _hours_on(state, checked, checked_date(date))
     return (
-        yield from follow(state, on_date.next_open_hours, field="next_open_hours", market=checked)
+        yield from _follow(state, on_date.next_open_hours, field="next_open_hours", market=checked)
     )
 
 
@@ -85,10 +85,10 @@ def _today_hours(state: ClientState, market: str) -> Routine[MarketHours]:
     )
     if found is None:
         raise UnknownMarketError(market)
-    return (yield from follow(state, found.todays_hours, field="todays_hours", market=market))
+    return (yield from _follow(state, found.todays_hours, field="todays_hours", market=market))
 
 
-def follow(
+def _follow(
     state: ClientState, link: str | None, *, field: str, market: str
 ) -> Routine[MarketHours]:
     """Request the hours at ``link``, only once it is checked to be on Robinhood's hosts.
