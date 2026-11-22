@@ -96,12 +96,12 @@ with the method and URL from the message
 From [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), an answer
 that isn't an order means the cancel may have been accepted: read the order back with
 [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
-cancelling again, as [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says.
-Raised by `cancel_crypto_api_order` for an answer that is neither JSON nor `text/plain`, can't be
-read as an order or has no order id, or the cause of `cancel_all_crypto_api_orders`'s
-`CancelAllError` for such an answer, it also means the cancel may have been accepted: read the order
-back with [`get_crypto_api_order_info`](project:#greenrobin_stocks.Client.get_crypto_api_order_info)
-before cancelling again.
+cancelling again, as [Limitations](project:limitations.md#not-yet-proven-against-robinhood) says. A
+cancel's answer that is neither JSON nor `text/plain`, can't be read as an order or has no order id
+raises it too. For `cancel_crypto_api_order`, or as the cause of `cancel_all_crypto_api_orders`'s
+`CancelAllError`, it means the cancel may have been accepted: read the order back with
+[`get_crypto_api_order_info`](project:#greenrobin_stocks.Client.get_crypto_api_order_info) before
+cancelling again.
 
 ### RequestTimeoutError
 
@@ -421,43 +421,41 @@ look for an order with the same symbol, side and amount
 Derives from `RequestRefusedError` and `CryptoApiOrderSentError`. Robinhood refused the order's
 POST with a 4xx other than 401 and 429, a 5xx other than 503, or a redirect. `status` and
 `body` hold Robinhood's answer, as for any `RequestRefusedError`: for a rejected order, its
-reason. The order is not sent again. `client_order_id` holds the order's client order id: look
-for its `client_order_id` among the orders `get_all_crypto_api_orders()` returns before placing
-the order again
+reason. The order is not sent again. `client_order_id` holds the id the POST carried: look for
+it among the orders `get_all_crypto_api_orders()` returns before placing the order again
 ([`CryptoApiOrderRefusedError`](project:#greenrobin_stocks.CryptoApiOrderRefusedError)).
 
 ### CryptoApiOrderRetryLaterError
 
 Derives from `RetryLaterError` and `CryptoApiOrderSentError`. Robinhood answered the order's
 POST 429 or 503. A POST is never sent again, so this is raised at once; `retry_after` holds the
-wait Robinhood asked for. `client_order_id` holds the order's client order id: look for its
-`client_order_id` among the orders `get_all_crypto_api_orders()` returns before placing the
-order again
+wait Robinhood asked for. `client_order_id` holds the id the POST carried: look for it among
+the orders `get_all_crypto_api_orders()` returns before placing the order again
 ([`CryptoApiOrderRetryLaterError`](project:#greenrobin_stocks.CryptoApiOrderRetryLaterError)).
 
 ### CryptoApiOrderKeysRefusedError
 
 Derives from `CryptoApiKeysRefusedError` and `CryptoApiOrderSentError`. Robinhood answered the
 order's POST 401: it refused the API key or the signature, as for `CryptoApiKeysRefusedError`,
-so check the keys and the machine's clock. `client_order_id` holds the order's client order id:
-look for its `client_order_id` among the orders `get_all_crypto_api_orders()` returns before
-placing the order again
+so check the keys and the machine's clock. `client_order_id` holds the id the POST carried:
+look for it among the orders `get_all_crypto_api_orders()` returns before placing the order
+again
 ([`CryptoApiOrderKeysRefusedError`](project:#greenrobin_stocks.CryptoApiOrderKeysRefusedError)).
 
 ### CryptoApiOrderTimeoutError
 
 Derives from `RequestTimeoutError` and `CryptoApiOrderSentError`. The order's POST got no
 answer in time; the message names the httpx2 timeout's class. Robinhood may have received the
-order. `client_order_id` holds the order's client order id: look for its `client_order_id`
-among the orders `get_all_crypto_api_orders()` returns before placing the order again
+order. `client_order_id` holds the id the POST carried: look for it among the orders
+`get_all_crypto_api_orders()` returns before placing the order again
 ([`CryptoApiOrderTimeoutError`](project:#greenrobin_stocks.CryptoApiOrderTimeoutError)).
 
 ### CryptoApiOrderConnectionFailedError
 
 Derives from `ConnectionFailedError` and `CryptoApiOrderSentError`. The order's POST failed in
 transport, such as a broken connection, after it may have reached Robinhood. `client_order_id`
-holds the order's client order id: look for its `client_order_id` among the orders
-`get_all_crypto_api_orders()` returns before placing the order again
+holds the id the POST carried: look for it among the orders `get_all_crypto_api_orders()`
+returns before placing the order again
 ([`CryptoApiOrderConnectionFailedError`](project:#greenrobin_stocks.CryptoApiOrderConnectionFailedError)).
 
 ### CryptoApiOrderUnexpectedResponseError
@@ -465,9 +463,8 @@ holds the order's client order id: look for its `client_order_id` among the orde
 Derives from `UnexpectedResponseError` and `CryptoApiOrderSentError`. Robinhood answered the
 order's POST with a success status and a body that isn't JSON, or JSON with no order id, such
 as `{}`, so the order may have been placed, and the message says so. `status` and `body` hold
-that answer. `client_order_id` holds the order's client order id: look for its
-`client_order_id` among the orders `get_all_crypto_api_orders()` returns before placing the
-order again
+that answer. `client_order_id` holds the id the POST carried: look for it among the orders
+`get_all_crypto_api_orders()` returns before placing the order again
 ([`CryptoApiOrderUnexpectedResponseError`](project:#greenrobin_stocks.CryptoApiOrderUnexpectedResponseError)).
 
 ### CryptoApiOrderUnreadableFieldError
@@ -475,9 +472,9 @@ order again
 Derives from `UnreadableFieldError` and `CryptoApiOrderSentError`. Robinhood answered the
 order's POST with something that can't be read as an order: no JSON object, or a field the
 model can't read. The status was a success, so the order may have been placed, and the message
-says so. It names the model and the field, never the value. `client_order_id` holds the
-order's client order id: look for its `client_order_id` among the orders
-`get_all_crypto_api_orders()` returns before placing the order again
+says so. It names the model and the field, never the value. `client_order_id` holds the id the
+POST carried: look for it among the orders `get_all_crypto_api_orders()` returns before placing
+the order again
 ([`CryptoApiOrderUnreadableFieldError`](project:#greenrobin_stocks.CryptoApiOrderUnreadableFieldError)).
 
 ## Values refused before sending
