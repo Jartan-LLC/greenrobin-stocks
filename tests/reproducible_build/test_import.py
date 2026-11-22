@@ -33,6 +33,8 @@ def test_importing_the_modules_afresh_starts_no_process_and_waits_for_nothing(
     for name in ("run", "Popen"):
         monkeypatch.setattr(subprocess, name, recorder(f"subprocess.{name}"))
     monkeypatch.setattr(time, "sleep", recorder("time.sleep"))
+    # The fresh import rebinds the package on ``tests``; this puts the old one back after.
+    monkeypatch.delattr(PACKAGE)
     for module in MODULES:
         monkeypatch.delitem(sys.modules, module, raising=False)
 
