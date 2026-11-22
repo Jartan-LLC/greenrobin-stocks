@@ -288,7 +288,7 @@ def test_a_by_id_not_found_names_the_id_only():
         None,
     )
     assert error.option_id == OPTION_ID
-    assert error.args == (f"no option matches option_id='{OPTION_ID}'",)
+    assert error.args == (f"no option or no market data for option_id='{OPTION_ID}'",)
 
 
 def test_option_not_found_takes_keyword_arguments_only():

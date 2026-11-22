@@ -50,10 +50,19 @@ class NoTradableChainError(GreenrobinStocksError):
 
 
 class OptionNotFoundError(GreenrobinStocksError):
-    """No option matches the contract asked for, or Robinhood has no option of the id asked.
+    """No option matches what was asked, or Robinhood has no market data for an option.
 
-    A lookup by contract sets ``symbol``, ``expiration_date``, ``strike_price`` and
-    ``option_type``; a lookup by id sets ``option_id``. The others are ``None``.
+    Raised when:
+
+    - No option matches the contract asked for. ``symbol``, ``expiration_date``,
+      ``strike_price`` and ``option_type`` are set.
+    - Robinhood has no option of the id asked. ``option_id`` is set.
+    - A market-data answer has no entry for an option asked, whether the option was
+      found by contract or asked for by id. ``option_id`` is set.
+
+    The attributes not set are ``None``. With ``option_id`` set, the message opens "no
+    option or no market data for", as either of the last two cases may have raised it;
+    otherwise it opens "no option matches".
 
     Attributes:
         symbol: The symbol as it was sent, or ``None``.
@@ -79,7 +88,8 @@ class OptionNotFoundError(GreenrobinStocksError):
             expiration_date: The expiration date asked for.
             strike_price: The strike asked for.
             option_type: The option type asked for.
-            option_id: The option id asked for.
+            option_id: The id of the option asked for, or of the option without market
+                data.
         """
         self.symbol = symbol
         self.expiration_date = expiration_date
@@ -93,7 +103,8 @@ class OptionNotFoundError(GreenrobinStocksError):
             option_type=option_type,
             option_id=option_id,
         )
-        super().__init__(f"no option matches {asked}".rstrip())
+        lead = "no option matches" if option_id is None else "no option or no market data for"
+        super().__init__(f"{lead} {asked}".rstrip())
 
 
 class AmbiguousOptionError(GreenrobinStocksError):

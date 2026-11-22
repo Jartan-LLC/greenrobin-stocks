@@ -119,6 +119,7 @@ def test_an_option_without_its_entry_fails_the_whole_call(
         read(client, [first, second, third])
 
     assert raised.value.option_id == second
+    assert str(raised.value) == f"no option or no market data for option_id='{second}'"
 
 
 def test_the_first_option_without_an_entry_in_asked_order_is_named(client: Client, http: HttpMock):
