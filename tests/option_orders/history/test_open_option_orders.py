@@ -108,7 +108,7 @@ def test_an_account_number_is_sent_beside_the_bound(client: Client, http: HttpMo
     assert requests(http) == [("GET", OPTION_ORDERS_URL, query)]
 
 
-def of_account(order: dict[str, Any], account_number: str) -> dict[str, Any]:
+def of_account(order: dict[str, Any], account_number: str | None) -> dict[str, Any]:
     """``order`` with its ``account_number`` set to ``account_number``."""
     order["account_number"] = account_number
     return order
@@ -136,14 +136,23 @@ def test_cancel_all_reads_and_cancels_only_the_given_accounts_orders(
     ]
 
 
-@pytest.mark.parametrize("foreign", [open_order(2), all_orders()[1]], ids=["open", "closed"])
-def test_cancel_all_for_one_account_raises_with_no_post_when_the_read_holds_another_accounts(
-    client: Client, http: HttpMock, foreign: dict[str, Any]
+ELSEWHERE: list[Any] = [
+    pytest.param(ACCOUNT_2, id="another-account"),
+    pytest.param(f"{ACCOUNT_1}1", id="a-longer-number"),
+    pytest.param(None, id="no-account"),
+]
+
+
+@pytest.mark.parametrize("account", ELSEWHERE)
+def test_an_open_order_outside_the_account_given_refuses_the_run_before_any_cancel(
+    client: Client, http: HttpMock, account: str | None
 ):
-    # The filter not applied: every account's orders come back, and none may be cancelled.
+    # Robinhood is asked for one account's orders; were it to ignore the filter, the run
+    # would cancel another account's orders. The order in the account given comes first,
+    # so a check made only as each order is cancelled would already have cancelled it.
     query = {"account_numbers": ACCOUNT_1}
     own = of_account(open_order(0), ACCOUNT_1)
-    other = of_account(dict(foreign), ACCOUNT_2)
+    other = of_account(open_order(2), account)
     http.get(OPTION_ORDERS_URL, query=query, json=page(own, other))
     for order in (own, other):
         http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
@@ -151,8 +160,34 @@ def test_cancel_all_for_one_account_raises_with_no_post_when_the_read_holds_anot
     with pytest.raises(UnexpectedResponseError) as raised:
         client.cancel_all_option_orders(account_number=ACCOUNT_1)
 
-    assert raised.value.body == other
-    assert str(raised.value).endswith(": an order of another account")
-    assert ACCOUNT_1 not in str(raised.value)
-    assert ACCOUNT_2 not in str(raised.value)
+    error = raised.value
+    assert (error.method, error.url, error.status, error.body) == (
+        "GET",
+        OPTION_ORDERS_URL,
+        None,
+        other,
+    )
+    assert str(error) == (
+        f"Unexpected answer: GET {OPTION_ORDERS_URL}: an open order isn't in the account asked"
+        " for; no order was cancelled"
+    )
     assert requests(http) == [("GET", OPTION_ORDERS_URL, query)]
+
+
+def test_with_no_account_given_open_orders_of_every_account_are_cancelled(
+    client: Client, http: HttpMock
+):
+    first = of_account(open_order(0), ACCOUNT_1)
+    second = of_account(open_order(2), ACCOUNT_2)
+    http.get(OPTION_ORDERS_URL, query={}, json=page(first, second))
+    for order in (first, second):
+        http.post(f"{OPTION_ORDERS_URL}{order['id']}/cancel/", json={})
+
+    orders = client.cancel_all_option_orders()
+
+    assert [order.raw for order in orders] == [first, second]
+    assert requests(http) == [
+        ("GET", OPTION_ORDERS_URL, {}),
+        cancel_request(first["id"]),
+        cancel_request(second["id"]),
+    ]

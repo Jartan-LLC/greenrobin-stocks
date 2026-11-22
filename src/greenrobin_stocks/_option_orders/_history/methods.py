@@ -140,7 +140,9 @@ class SyncMethods(SyncCore):
         It reads the whole order history, not only the window ``get_all_open_option_orders``
         reads, so it also cancels an open order last updated before that window. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
-        account's. Every open order needs an id before the first cancel. Each cancel is
+        account's. Every open order needs an id before the first cancel, and so, given an
+        ``account_number``, must name that account: an order in another account, or naming
+        none, cancels nothing. Each cancel is
         one POST, resent only after a 401, never after a timeout, and its reply is read as
         ``cancel_option_order`` reads it. A failed cancel doesn't stop the rest: every open
         order read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
@@ -166,9 +168,10 @@ class SyncMethods(SyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             IncompleteResponseError: An open order has no id; no cancel is sent.
-            UnexpectedResponseError: Given an ``account_number``, an order Robinhood sent
-                back names another account, so it didn't keep the read to that account; no
-                cancel is sent. ``body`` holds that order.
+            UnexpectedResponseError: Given an ``account_number``, an open order's
+                ``account_number`` isn't that one: Robinhood didn't keep to the account asked
+                for. No cancel is sent; ``body`` holds the order, and the message names no
+                account.
             CancelAllError: At least one cancel failed, after every cancel was sent; the
                 first failure is its ``__cause__``.
             RequestFailedError: The history read failed; no cancel is sent. Its kind, such
@@ -308,7 +311,9 @@ class AsyncMethods(AsyncCore):
         It reads the whole order history, not only the window ``get_all_open_option_orders``
         reads, so it also cancels an open order last updated before that window. With no
         ``account_number``, every account's open orders are cancelled; with one, only that
-        account's. Every open order needs an id before the first cancel. Each cancel is
+        account's. Every open order needs an id before the first cancel, and so, given an
+        ``account_number``, must name that account: an order in another account, or naming
+        none, cancels nothing. Each cancel is
         one POST, resent only after a 401, never after a timeout, and its reply is read as
         ``cancel_option_order`` reads it. A failed cancel doesn't stop the rest: every open
         order read is tried, then ``CancelAllError`` names the ids cancelled and the ids that
@@ -334,9 +339,10 @@ class AsyncMethods(AsyncCore):
             TypeError: ``account_number`` isn't a ``str``; nothing is sent.
             ValueError: ``account_number`` isn't ASCII letters and digits; nothing is sent.
             IncompleteResponseError: An open order has no id; no cancel is sent.
-            UnexpectedResponseError: Given an ``account_number``, an order Robinhood sent
-                back names another account, so it didn't keep the read to that account; no
-                cancel is sent. ``body`` holds that order.
+            UnexpectedResponseError: Given an ``account_number``, an open order's
+                ``account_number`` isn't that one: Robinhood didn't keep to the account asked
+                for. No cancel is sent; ``body`` holds the order, and the message names no
+                account.
             CancelAllError: At least one cancel failed, after every cancel was sent; the
                 first failure is its ``__cause__``.
             RequestFailedError: The history read failed; no cancel is sent. Its kind, such
