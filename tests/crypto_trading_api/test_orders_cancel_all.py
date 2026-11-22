@@ -3,7 +3,8 @@
 The open orders are read first, every page; each open order's id is checked before any
 cancel; then each is cancelled once, in the order read, whatever the others' outcome, and a
 failed cancel raises ``CancelAllError`` after the last one. Any other exception from a cancel
-stops the run and is raised again with a note naming which orders still stand.
+stops the run and is raised again with a note counting the orders cancelled, failed and
+not attempted, naming no order id.
 """
 
 from typing import Any
@@ -244,14 +245,15 @@ def test_cancel_all_counts_a_cancel_answer_neither_json_nor_v1s_text_as_failed(
     assert methods_sent(http) == [("GET", ORDERS), cancel_path("A"), cancel_path("B")]
 
 
-# Any other error stops the run at once, noting which orders still stand
+# Any other error stops the run at once, noting how many orders were cancelled, failed and
+# not attempted
 
 
 class UnmappedError(Exception):
     """An exception the request path doesn't turn into a ``RequestFailedError``."""
 
 
-def test_cancel_all_notes_which_orders_still_stand_when_another_error_stops_it(
+def test_cancel_all_notes_the_counts_and_no_id_when_another_error_stops_it(
     client: Client, http: HttpMock
 ):
     ids = ["A", "B", "C", "D", "E"]
@@ -264,8 +266,9 @@ def test_cancel_all_notes_which_orders_still_stand_when_another_error_stops_it(
         keyed(client).cancel_all_crypto_api_orders()
 
     assert raised.value.__notes__ == [
-        "Cancel-all stopped during the cancel of C, which may have been accepted."
-        " Cancelled: A. Failed: B. Not attempted: D, E."
+        "Cancel-all stopped during an order's cancel, which may have been accepted."
+        " Cancelled: 1. Failed: 1. Not attempted: 2. List the open orders with"
+        " get_all_open_crypto_api_orders() to see which still stand."
     ]
     assert methods_sent(http) == [("GET", ORDERS), *(cancel_path(i) for i in "ABC")]
 
@@ -280,8 +283,9 @@ def test_cancel_all_notes_none_cancelled_when_another_error_stops_the_first_canc
         keyed(client).cancel_all_crypto_api_orders()
 
     assert raised.value.__notes__ == [
-        "Cancel-all stopped during the cancel of A, which may have been accepted."
-        " Cancelled: none. Failed: none. Not attempted: B."
+        "Cancel-all stopped during an order's cancel, which may have been accepted."
+        " Cancelled: 0. Failed: 0. Not attempted: 1. List the open orders with"
+        " get_all_open_crypto_api_orders() to see which still stand."
     ]
 
 
