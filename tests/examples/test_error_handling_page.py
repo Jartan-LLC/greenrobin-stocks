@@ -9,7 +9,7 @@ import inspect
 from pathlib import Path
 
 import greenrobin_stocks
-from tests.examples.test_examples import _closes, _opening_fence
+from tests.examples.test_examples import closes, opening_fence
 
 PAGE = Path(__file__).parent / "pages" / "error-handling.md"
 
@@ -20,10 +20,10 @@ def _headings(markdown: str) -> set[str]:
     fence: str | None = None
     for line in markdown.splitlines():
         if fence is not None:
-            if _closes(line, fence):
+            if closes(line, fence):
                 fence = None
             continue
-        if (opening := _opening_fence(line)) is not None:
+        if (opening := opening_fence(line)) is not None:
             fence = opening[2]
             continue
         level, _, text = line.partition(" ")

@@ -11,7 +11,6 @@ same tests run in the checkout and in the unpacked sdist.
 import asyncio
 import importlib
 import logging
-import os
 import re
 from collections import Counter
 from collections.abc import Callable, Mapping
@@ -52,7 +51,7 @@ class Block:
         return f"<{self.path} block {self.number}>"
 
 
-def _opening_fence(line: str) -> re.Match[str] | None:
+def opening_fence(line: str) -> re.Match[str] | None:
     """The line's opening fence, or None: a backtick fence's info string holds no backtick."""
     opening = _OPENING_FENCE.match(line)
     if opening is None or (opening[2][0] == "`" and "`" in opening[3]):
@@ -60,7 +59,8 @@ def _opening_fence(line: str) -> re.Match[str] | None:
     return opening
 
 
-def _closes(line: str, run: str) -> bool:
+def closes(line: str, run: str) -> bool:
+    """Whether ``line`` closes the fence opened by ``run``: the same character, at least as many."""
     stripped = line.strip()
     return len(stripped) >= len(run) and stripped == run[0] * len(stripped)
 
@@ -76,13 +76,13 @@ def python_blocks(markdown: str) -> list[str]:
     blocks: list[str] = []
     index = 0
     while index < len(lines):
-        opening = _opening_fence(lines[index])
+        opening = opening_fence(lines[index])
         index += 1
         if opening is None:
             continue
         indent, run, info = len(opening[1]), opening[2], opening[3]
         body: list[str] = []
-        while index < len(lines) and not _closes(lines[index], run):
+        while index < len(lines) and not closes(lines[index], run):
             body.append(_dedent(lines[index], indent) + "\n")
             index += 1
         index += 1
@@ -172,10 +172,7 @@ BLOCKS = collect(PROJECT_ROOT)
 
 
 @pytest.mark.parametrize("block", BLOCKS, ids=[block.test_id for block in BLOCKS])
-def test_example(block: Block, http: HttpMock, monkeypatch: pytest.MonkeyPatch) -> None:
-    # Windows' Path.home() reads USERPROFILE, not the HOME the root conftest points at a
-    # temporary directory, and a block that logs in writes its session file there.
-    monkeypatch.setenv("USERPROFILE", os.environ["HOME"])
+def test_example(block: Block, http: HttpMock) -> None:
     run_block(block, http)
 
 
