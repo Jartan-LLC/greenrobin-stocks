@@ -52,7 +52,6 @@ TypeError: date must be a datetime.date or a str written YYYY-MM-DD, not datetim
 '2026-11-20T00:00:00Z'
 """
 
-import contextlib
 import datetime
 import re
 
@@ -85,7 +84,7 @@ def check_day(value: object, name: str) -> datetime.date:
     """
     if isinstance(value, datetime.datetime):
         msg = (
-            f"{_day_types(name, value)}; the day a datetime falls on depends on its time "
+            f"{_day_type_message(name, value)}; the day a datetime falls on depends on its time "
             "zone, so pass its .date() or a string"
         )
         raise TypeError(msg)
@@ -93,15 +92,17 @@ def check_day(value: object, name: str) -> datetime.date:
         # The base class's own methods, so a subclass gives the built-in date of its day.
         return datetime.date.fromordinal(datetime.date.toordinal(value))
     if not isinstance(value, str):
-        raise TypeError(_day_types(name, value))
-    match = _DAY_PATTERN.fullmatch(value)
-    if match is not None:
-        year, month, day = (int(part) for part in match.groups())
-        # date() raises ValueError for a day that doesn't exist, such as 2026-02-29.
-        with contextlib.suppress(ValueError):
-            return datetime.date(year, month, day)
+        raise TypeError(_day_type_message(name, value))
     msg = f"{name} must be a calendar day written YYYY-MM-DD, not {str.__repr__(value)}"
-    raise ValueError(msg)
+    match = _DAY_PATTERN.fullmatch(value)
+    if match is None:
+        raise ValueError(msg)
+    year, month, day = (int(part) for part in match.groups())
+    try:
+        return datetime.date(year, month, day)
+    except ValueError:
+        # date() refuses a day that doesn't exist, such as 2026-02-29.
+        raise ValueError(msg) from None
 
 
 def day_text(day: datetime.date) -> str:
@@ -161,7 +162,7 @@ def check_instant(value: object, name: str) -> str:
     return text
 
 
-def _day_types(name: str, value: object) -> str:
+def _day_type_message(name: str, value: object) -> str:
     return f"{name} must be a datetime.date or a str written YYYY-MM-DD, not {type(value).__name__}"
 
 
