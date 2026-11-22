@@ -275,6 +275,29 @@ def test_an_existing_0755_directory_keeps_its_mode(tmp_path: Path):
     assert mode(directory) == 0o755
 
 
+def test_a_level_another_process_creates_meanwhile_counts_as_existing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    raced = tmp_path / "one"
+    target = raced / "two"
+    real_mkdir = Path.mkdir
+
+    def lose_the_race(
+        self: Path, mode: int = 0o777, parents: bool = False, exist_ok: bool = False
+    ) -> None:
+        if self == raced:
+            real_mkdir(self)  # the other process creates it between the check and the mkdir
+            raise FileExistsError(self)
+        real_mkdir(self, mode, parents, exist_ok)
+
+    monkeypatch.setattr(Path, "mkdir", lose_the_race)
+
+    store.make_private_dirs(target)
+
+    assert raced.is_dir()
+    assert target.is_dir()
+
+
 def test_a_failed_write_leaves_no_temporary_file_and_the_old_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ):
