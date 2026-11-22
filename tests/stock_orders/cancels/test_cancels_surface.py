@@ -154,7 +154,7 @@ def test_cancel_alls_docstring_says_how_a_failure_leaves_the_orders():
 def test_cancels_docstring_states_its_results_and_refusals():
     text = doc("cancel_stock_order")
 
-    assert "never resent" in text
+    assert "resent only after a 401" in text
     assert "``None``" in text
     assert "StockOrder" in text
     for name in ("LoginRequiredError", "TypeError", "ValueError", "RequestFailedError"):

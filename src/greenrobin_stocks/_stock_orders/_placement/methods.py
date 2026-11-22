@@ -79,11 +79,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -151,11 +152,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -224,11 +226,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -300,11 +303,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -383,11 +387,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -468,11 +473,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -559,11 +565,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -636,11 +643,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -707,11 +715,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -781,11 +790,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -861,11 +871,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -944,11 +955,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -1029,11 +1041,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -1121,11 +1134,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -1216,11 +1230,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -1314,11 +1329,12 @@ class SyncMethods(SyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -1396,11 +1412,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -1468,11 +1485,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -1541,11 +1559,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -1617,11 +1636,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -1700,11 +1720,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -1785,11 +1806,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -1876,11 +1898,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -1953,11 +1976,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -2024,11 +2048,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -2098,11 +2123,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -2178,11 +2204,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -2261,11 +2288,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -2346,11 +2374,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -2438,11 +2467,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -2533,11 +2563,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """
@@ -2631,11 +2662,12 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: A request failed, or Robinhood refused the order after its one POST;
                 ``RequestRefusedError`` gives Robinhood's status and body. A success reply to the
                 POST that can't be read as an order, or has no order id, raises
-                ``UnexpectedResponseError`` with the status and the reply as ``body``. The order is
-                sent once and never resent: after a timeout, a dropped connection or such a reply on
-                its POST it may have been placed, so check the open orders and the recent order
-                history (``get_all_stock_orders``) before placing it again. An order that filled is
-                no longer open, so the open orders alone won't show it.
+                ``UnexpectedResponseError`` with the status and the reply as ``body``. Only a 401
+                resends the POST, once, with the same body and ``ref_id``, after the session is
+                renewed. After a timeout, a dropped connection or such a reply on its POST the order
+                may have been placed, so check the open orders and the recent order history
+                (``get_all_stock_orders``) before placing it again. An order that filled is no
+                longer open, so the open orders alone won't show it.
             UnreadableFieldError: A read before the order's POST answered with a value a field can't
                 read; no order is sent.
         """

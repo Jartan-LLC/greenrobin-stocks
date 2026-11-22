@@ -57,7 +57,7 @@ def is_open(order: StockOrder) -> bool:
 
 
 def cancel_order(state: ClientState, order_id: str) -> Routine[StockOrder | None]:
-    """Cancel one stock order with one POST, sent once, after checking its id.
+    """Check a stock order's id, then cancel it with one POST, resent only after a 401.
 
     Args:
         state: The client's state.
@@ -70,7 +70,7 @@ def cancel_order(state: ClientState, order_id: str) -> Routine[StockOrder | None
         TypeError: ``order_id`` isn't a ``str``; nothing is sent.
         ValueError: ``order_id`` is empty or holds a character other than an ASCII
             letter, a digit or ``-``; nothing is sent.
-        RequestFailedError: The cancel failed; it isn't resent. A success reply that holds
+        RequestFailedError: The cancel failed; only a 401 resends it. A success reply that holds
             no order with an id raises ``UnexpectedResponseError``.
     """
     checked = check_order_id(order_id)
@@ -89,7 +89,7 @@ def send_cancel(state: ClientState, order_id: str) -> Routine[StockOrder | None]
         cancel; otherwise the order it sent.
 
     Raises:
-        RequestFailedError: The cancel failed; it isn't resent.
+        RequestFailedError: The cancel failed; only a 401 resends it.
         UnexpectedResponseError: The success reply isn't a JSON object, holds a value a field
             can't read, or is a non-empty object with no order id. Robinhood may have
             cancelled the order, so this is a ``RequestFailedError``, and ``body`` holds the

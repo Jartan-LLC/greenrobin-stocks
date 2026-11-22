@@ -49,7 +49,7 @@ class SyncMethods(SyncCore):
 
     @requires_login
     def cancel_stock_order(self, order_id: str) -> StockOrder | None:
-        """Cancel one stock order, with one POST that is never resent.
+        """Cancel one stock order with one POST, resent only after a 401.
 
         Args:
             order_id: The order's id, such as a ``StockOrder``'s ``id``.
@@ -63,10 +63,11 @@ class SyncMethods(SyncCore):
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``; nothing is sent.
-            RequestFailedError: The cancel failed, and isn't resent: a refusal or a server error as
+            RequestFailedError: The cancel failed: a refusal or a server error as
                 ``RequestRefusedError`` with Robinhood's status and body (a 429 or 503 as
-                ``RetryLaterError``), a timeout as ``RequestTimeoutError``. A success reply that
-                can't be read as an order, or is a non-empty object with no order id, raises
+                ``RetryLaterError``), a timeout as ``RequestTimeoutError``. Only a 401 resends the
+                POST, once, after the session is renewed. A success reply that can't be read as
+                an order, or is a non-empty object with no order id, raises
                 ``UnexpectedResponseError`` with the status and the reply as ``body``: the cancel
                 may have been accepted, so re-read the order rather than cancel it again.
         """
@@ -86,8 +87,8 @@ class SyncMethods(SyncCore):
         With no ``account_number``, the open orders of every account are cancelled; with one, only
         that account's. Every open order's id is checked before the first cancel, and an order the
         history lists more than once is cancelled and returned once. Each order is cancelled by its
-        id, with the POST ``cancel_stock_order`` sends, in the order read, sent once and never
-        resent, even after a timeout, and its reply is read as ``cancel_stock_order`` reads it. A
+        id, with the POST ``cancel_stock_order`` sends, in the order read, resent only after a
+        401, never after a timeout, and its reply is read as ``cancel_stock_order`` reads it. A
         failed cancel doesn't stop the rest: every open order read is tried, then ``CancelAllError``
         names the ids cancelled and the ids that failed, such as an order that filled between the
         read and its cancel. A cancel answered 429 or 503 fails as ``RetryLaterError`` too, and the
@@ -158,7 +159,7 @@ class AsyncMethods(AsyncCore):
 
     @requires_login
     async def cancel_stock_order(self, order_id: str) -> StockOrder | None:
-        """Cancel one stock order, with one POST that is never resent.
+        """Cancel one stock order with one POST, resent only after a 401.
 
         Args:
             order_id: The order's id, such as a ``StockOrder``'s ``id``.
@@ -172,10 +173,11 @@ class AsyncMethods(AsyncCore):
             TypeError: ``order_id`` isn't a ``str``; nothing is sent.
             ValueError: ``order_id`` is empty or holds a character other than an ASCII
                 letter, a digit or ``-``; nothing is sent.
-            RequestFailedError: The cancel failed, and isn't resent: a refusal or a server error as
+            RequestFailedError: The cancel failed: a refusal or a server error as
                 ``RequestRefusedError`` with Robinhood's status and body (a 429 or 503 as
-                ``RetryLaterError``), a timeout as ``RequestTimeoutError``. A success reply that
-                can't be read as an order, or is a non-empty object with no order id, raises
+                ``RetryLaterError``), a timeout as ``RequestTimeoutError``. Only a 401 resends the
+                POST, once, after the session is renewed. A success reply that can't be read as
+                an order, or is a non-empty object with no order id, raises
                 ``UnexpectedResponseError`` with the status and the reply as ``body``: the cancel
                 may have been accepted, so re-read the order rather than cancel it again.
         """
@@ -197,8 +199,8 @@ class AsyncMethods(AsyncCore):
         With no ``account_number``, the open orders of every account are cancelled; with one, only
         that account's. Every open order's id is checked before the first cancel, and an order the
         history lists more than once is cancelled and returned once. Each order is cancelled by its
-        id, with the POST ``cancel_stock_order`` sends, in the order read, sent once and never
-        resent, even after a timeout, and its reply is read as ``cancel_stock_order`` reads it. A
+        id, with the POST ``cancel_stock_order`` sends, in the order read, resent only after a
+        401, never after a timeout, and its reply is read as ``cancel_stock_order`` reads it. A
         failed cancel doesn't stop the rest: every open order read is tried, then ``CancelAllError``
         names the ids cancelled and the ids that failed, such as an order that filled between the
         read and its cancel. A cancel answered 429 or 503 fails as ``RetryLaterError`` too, and the
