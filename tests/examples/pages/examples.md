@@ -189,8 +189,9 @@ HTTP status Robinhood answered with and its `body` Robinhood's answer, which giv
 An order refused with a 4xx status and Robinhood's reason was not placed. After a 5xx answer,
 such as 500, 502 or 504, the order may still have been placed, and the library never sends it
 again: look it up among the
-[open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) before placing it
-again.
+[open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
+[order history](project:#greenrobin_stocks.Client.get_all_stock_orders) before placing it
+again, since an order that filled in the meantime is no longer open.
 
 ```python
 from greenrobin_stocks import Client, RequestRefusedError

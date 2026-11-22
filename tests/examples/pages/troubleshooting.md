@@ -46,8 +46,9 @@ default [`Client`](project:#greenrobin_stocks.Client) states. Pass a larger `tim
 build the client if your network is slow.
 
 An order request that timed out may still have been placed: the library never sends it again.
-Look among the open orders before placing it again, as the
-[`RequestTimeoutError`](project:error-handling.md#requesttimeouterror) entry says.
+Look among the open orders and the recent order history before placing it again, as the
+[`RequestTimeoutError`](project:error-handling.md#requesttimeouterror) entry says: an order that
+filled in the meantime is no longer open.
 
 ## Seeing what the library is doing
 

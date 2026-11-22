@@ -52,7 +52,9 @@ status and Robinhood's reason in `body` was not placed: read the reason, fix the
 send it again if you still want it. After a 5xx answer, such as 500, 502 or 504, an order or
 other request that changes something may still have reached Robinhood: the library never sends
 a POST, PATCH or DELETE again. Look it up before sending it again; for an order, among the
-[open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders)
+[open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
+[order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and
+crypto counterparts, since an order that filled in the meantime is no longer open
 ([`RequestRefusedError`](project:#greenrobin_stocks.RequestRefusedError)).
 
 ### RetryLaterError
@@ -87,7 +89,9 @@ the answer or a connection; the client's `timeout` bounds each wait. There is no
 `status` and `body` are `None`; the message ends with the httpx2 timeout's class name. An order
 or other request that changes something may still have reached Robinhood: the library never
 sends a POST, PATCH or DELETE again. Look it up before sending it again; for an order, among
-the [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders)
+the [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
+[order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and
+crypto counterparts, since an order that filled in the meantime is no longer open
 ([`RequestTimeoutError`](project:#greenrobin_stocks.RequestTimeoutError)).
 
 ### ConnectionFailedError
@@ -97,7 +101,9 @@ broken connection, a host name that doesn't resolve, a protocol error, or too ma
 `status` and `body` are `None`; the message ends with the httpx2 error's class name. As after a
 timeout, a request that changes something may have reached Robinhood and is never sent again:
 look it up before sending it again; for an order, among the
-[open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders)
+[open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
+[order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and
+crypto counterparts, since an order that filled in the meantime is no longer open
 ([`ConnectionFailedError`](project:#greenrobin_stocks.ConnectionFailedError)).
 
 ### CancelAllError
