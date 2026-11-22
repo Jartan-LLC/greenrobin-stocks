@@ -37,6 +37,8 @@ _T = TypeVar("_T")
 # One lock per name, and per loop for asyncio locks, held weakly: a name's entry goes once
 # no routine holds or awaits its lock, so names without bound (a lock per client) don't
 # grow the registry. A holder or waiter keeps the lock alive, so all of them share one.
+# A contended asyncio lock refers to its loop, so the per-loop locks are held weakly too;
+# held strongly, one would keep its loop's entry, and the loop, alive.
 _registry_lock = threading.Lock()
 _thread_locks: weakref.WeakValueDictionary[str, threading.Lock] = weakref.WeakValueDictionary()
 _loop_locks: weakref.WeakKeyDictionary[
