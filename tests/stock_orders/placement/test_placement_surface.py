@@ -261,7 +261,7 @@ ALLOWED_PACKAGES = (
     "greenrobin_stocks._request",
     "greenrobin_stocks._models.numeric_input",
     # UnreadableFieldError, which the pipeline's account-URL guard raises.
-    "greenrobin_stocks._models.errors",
+    "greenrobin_stocks._models.base",
     "greenrobin_stocks._market_data",
     "greenrobin_stocks._accounts",
     "greenrobin_stocks._stock_orders._history",
