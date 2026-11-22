@@ -60,7 +60,8 @@ existing session file and writes none.
 
 ``expires_in``, an ``int`` of at least 1 second, and ``scope``, a ``str``, are sent with the
 login as the token lifetime and scope asked for; they default to ``86400`` and
-``"internal"``.
+``"internal"``. A session is renewed once its token is within 60 seconds of the end of its
+lifetime, so a session whose lifetime is 60 seconds or less renews before every request.
 
 ``keep_alive_age``, in seconds, a positive finite number or ``None``, is the keep-alive: a
 session older than it whose issue time is known is renewed before the client's next call. Its

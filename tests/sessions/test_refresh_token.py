@@ -221,6 +221,27 @@ def test_another_client_logs_in_from_the_refreshed_pair_with_no_token_request(
     assert state.kind is LoginKind.STORED_SESSION
 
 
+def test_after_a_login_that_refreshed_refresh_token_sends_its_own_refresh(
+    harness_run: HarnessRun, client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # GIVEN a stored session whose access token Robinhood refuses, so login() refreshes it
+    support.write_session_file(
+        session_file, support.saved_record(issued_at=harness_run.clock.now(), expires_in=LIFETIME)
+    )
+    support.refuse_check(http)
+    http.post(TOKEN_URL, json=refresh_answer())
+
+    # WHEN the scheduled-job recipe runs: login(), then refresh_token()
+    client.login()
+    client.refresh_token()
+
+    # THEN after the refused check, two refreshes: login()'s from the stored pair, then
+    # refresh_token()'s from the pair login() was given
+    assert requests_sent(http) == [CHECK, TOKEN_POST, TOKEN_POST]
+    assert sent(http.calls[1])[2]["refresh_token"] == PLANTED_REFRESH_TOKEN
+    assert sent(http.calls[2])[2]["refresh_token"] == NEW_REFRESH_TOKEN
+
+
 # A stale session, three ways: expired, inside the margin, no expires_in
 
 

@@ -10,7 +10,8 @@ validated answer and nothing polls the approval after it.
 Every request goes through the request path, unhooked, which retries what it retries; a
 request that fails ends the verification with the request path's exception. Records go to
 this module's logger: a WARNING asking to approve in the app, an INFO once the approval
-succeeds, a WARNING for each rejected code. None quotes a code, token, id or body.
+succeeds, an INFO when no approval came and the verification switches to SMS, a WARNING for
+each rejected code. None quotes a code, token, id or body.
 """
 
 import logging
@@ -215,7 +216,9 @@ def send_code(state: ClientState, url: str, code: str) -> Routine[bool]:
 
 
 def wait_for_completion(state: ClientState, inquiries: str) -> Routine[None]:
-    """Tell the workflow to continue after each pause until it reads approved or the wait ends.
+    """Tell the workflow to continue until it reads approved or the wait ends.
+
+    The first send goes at once, and each later one after a pause.
 
     Raises:
         VerificationTimeoutError: The workflow was not approved within the wait.

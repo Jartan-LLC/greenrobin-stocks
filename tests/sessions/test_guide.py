@@ -289,8 +289,8 @@ def seconds(value: float) -> str:
         f"within {seconds(verification.APPROVAL_SECONDS)}",
         f"up to {seconds(verification.COMPLETION_SECONDS)}",
         f"the {seconds(verification.CODE_SECONDS)}",
-        f"waits {seconds(login.RELOGIN_WAITS[0])}",
-        f"waits {seconds(login.RELOGIN_WAITS[1])}, then {seconds(login.RELOGIN_WAITS[2])}",
+        f"after {seconds(login.RELOGIN_WAITS[0])}",
+        f"after {login.RELOGIN_WAITS[1]:g} and {seconds(login.RELOGIN_WAITS[2])}",
         f"every {seconds(LOCK_RETRY_SECONDS)}",
     ],
 )

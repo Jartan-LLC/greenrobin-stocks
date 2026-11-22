@@ -50,9 +50,8 @@ With no logging configured, Python prints warnings to standard error, so you see
 terminal; [Logging](logging.md) says how to configure the library's records. The login checks
 for your approval every 15 seconds and stops checking as soon as you approve. It logs
 `App approval succeeded` once at INFO, then waits up to 120 seconds for Robinhood to complete
-the verification, waits 3 seconds and sends the login again. While Robinhood answers that it
-is still processing the verification, the login waits 2 seconds, then 4 seconds, and sends it
-again, three times at most.
+the verification, and sends the login again at most three times in all: after 3 seconds, then,
+while Robinhood answers that it is still processing the verification, after 2 and 4 seconds.
 
 **SMS.** When no approval comes within 120 seconds, the login switches the verification to
 SMS. `force_sms` asks for the verification by SMS from the start:
@@ -172,7 +171,7 @@ rh = greenrobin_stocks.Client(
 
 The file is `<session_path>/robinhood<session_name>.session.json`, so by default
 `~/.tokens/robinhood.session.json`. A setting of the wrong type raises `TypeError` when the
-client is built, before any request.
+client is built, before any request, and an `expires_in` below 1 raises `ValueError`.
 
 **What it holds.** The file holds the account's access token and refresh token, the device
 token they were issued to, the token type, when they were issued, and the lifetime and scope
@@ -283,9 +282,10 @@ it, with the same refresh, so a long-running job keeps working across token expi
 
 - **Before a request.** The session records when its token was issued and its `expires_in`.
   Once the token is past the end of its `expires_in`, or within 60 seconds of it, the next
-  request first renews the session and is then sent with the new access token. A session that
-  holds no access token yet, such as one `login_with_tokens` was given only a refresh token
-  for, renews before its first request.
+  request first renews the session and is then sent with the new access token. A session whose
+  `expires_in` is 60 seconds or less is within that margin as soon as it is issued, so it
+  renews before every request. A session that holds no access token yet, such as one
+  `login_with_tokens` was given only a refresh token for, renews before its first request.
 - **On a 401.** When Robinhood answers a request `401`, the client renews the session once and
   sends the request once more, with the new access token. A second `401` raises
   `RequestRefusedError` with `status` 401. A session that records no `expires_in`, such as one
@@ -360,7 +360,9 @@ the call started, the call takes that pair and sends nothing. It returns `None`;
 goes to the client and the file, not to you. Each renewal rotates the pair: Robinhood issues a
 new access token and refresh token, and the old refresh token stops working. So any other
 copy of the old tokens, a session file copied to another machine or kept in a backup, stops
-working too, and its next renewal raises `FullLoginRequiredError`.
+working too, and its next renewal raises `FullLoginRequiredError`. When Robinhood refused the
+stored access token, `login()` has already refreshed the session, and `refresh_token()` still
+sends its own refresh, so that run rotates the pair twice.
 
 What it raises, and what to do:
 
