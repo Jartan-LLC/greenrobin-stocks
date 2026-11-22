@@ -46,7 +46,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   older than `keep_alive_age` (24 hours by default, `None` turns it off) is renewed at its
   next call. Any number of processes, threads, clients and coroutines can share one session
   file: one renewal rotates the pair and the others pick it up. When a session can't be
-  renewed, the call raises `FullLoginRequiredError`; renewal never logs in with a password.
+  renewed, the call raises `FullLoginRequiredError`; renewal never logs in with a password. A
+  keep-alive renewal that Robinhood answers 429 or 503, or that can't connect, lets the call go
+  ahead with the current token while it isn't within 60 seconds of expiry, logs a WARNING, and
+  waits as long as `Retry-After` asks, at least 60 seconds, before trying the keep-alive again.
 - `refresh_token()` on both clients renews the session once for every sharer of its file, for
   a scheduled job that keeps a stored session alive. It takes no argument and returns `None`.
 - `login_with_tokens(*, access_token=None, refresh_token=None, device_token=None,
@@ -64,7 +67,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `RequestRefusedError` (with `RetryLaterError` below it), `UnexpectedResponseError`,
   `RequestTimeoutError` and `ConnectionFailedError`, and `CancelAllError`, each carrying
   `method`, a redacted `url`, `status` and `body`; `UnreadableFieldError`;
-  `LoginRequiredError`, `FullLoginRequiredError` and `VerificationTimeoutError`;
+  `LoginRequiredError`, `FullLoginRequiredError`, `VerificationTimeoutError` and
+  `SessionUsernameMismatchError`;
   `UnknownSymbolError`, `UnknownSymbolsError` and `IncompleteResponseError`;
   `UnknownMarketError`; `DefaultAccountError`;
   `NoTradableChainError`, `OptionNotFoundError` and `AmbiguousOptionError`;
@@ -89,12 +93,12 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
     `order_sell_option_market_by_id` and `order_sell_option_stop_limit_by_id` (#74).
   - `order_trailing_stop(symbol, quantity, side, trail_amount, ...)`.
 - `account_number` on `build_holdings`, `deposit_funds_to_robinhood_account`,
-  `download_all_documents`, `export_completed_option_orders`, `get_all_positions`,
-  `get_day_trades`, `get_dividends`, `get_documents`, `get_historical_portfolio`,
-  `get_total_dividends`, `order_buy_trailing_stop`, `order_sell_trailing_stop` and
-  `withdraw_funds_to_bank_account`. A transfer given `account_number` refuses an IRA, an
-  account whose type Robinhood doesn't send and a number the account listing doesn't hold,
-  before anything is sent.
+  `download_all_documents`, `export_completed_option_orders`, `find_stock_orders`,
+  `get_all_positions`, `get_day_trades`, `get_dividends`, `get_documents`,
+  `get_historical_portfolio`, `get_total_dividends`, `order_buy_trailing_stop`,
+  `order_sell_trailing_stop` and `withdraw_funds_to_bank_account`. A transfer given
+  `account_number` refuses an IRA, an account whose type Robinhood doesn't send and a number
+  the account listing doesn't hold, before anything is sent.
 - `Account.is_ira`: `True` for a Traditional or Roth IRA, `False` for any other account,
   `None` when Robinhood sends no type (#82).
 - The option methods (`get_chains`, `find_tradable_options`, `get_option_instrument_data`,
@@ -134,7 +138,14 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   a float; dates, timestamps and booleans read as `datetime.date`, aware `datetime.datetime`
   and `bool`. A value the library can't read raises `UnreadableFieldError` naming the model
   and the field, never the value. Totals the library computes, such as `get_total_dividends`,
-  are exact `Decimal`s too.
+  are exact `Decimal`s too. A call that keeps some of the records it reads builds only those,
+  so a record it leaves out that holds such a value doesn't stop it: the open-order reads and
+  the cancel-alls, the crypto pair lookups, the choice of the default account, a transfer's
+  account check, one account's dividends, `get_market_today_hours` and
+  `get_market_next_open_hours`, documents read by account or type, a watchlist found by name,
+  the CSV exports and an index's option chain. The field such a call picks by is still read on
+  every record. A read that returns a whole list, such as `get_all_stock_orders`,
+  `get_all_accounts` or `get_crypto_currency_pairs`, raises on any record it can't read.
 - Breaking: every failure raises instead of returning `None`, `[None]`, a partial list or
   Robinhood's rejection body (#6, #65). Catch `RequestFailedError` when the request failed or
   its answer as a whole was unusable: `RequestRefusedError` for a status outside 200 to 299,
@@ -189,6 +200,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   ignored, so the first login after upgrading is a full one; you can delete the old file.
   `login()` reuses a stored session without approval when Robinhood accepts its token. When
   that check fails other than by a 401, the login raises instead of asking for your password.
+  The file records the username of the full login that wrote it, and `login()` given another
+  username raises `SessionUsernameMismatchError` before sending anything, leaving the file as
+  it is, where 3.4.0 reused the stored session whatever the username. Each account needs its
+  own session file: give each account's client its own `session_name` or `session_path`.
   A client with `store_session=False` keeps its session in memory and leaves any session file
   as it is, where 3.4.0's `login(store_session=False)` deleted it. With storing on, a session
   file, lock file or directory that can't be read, created or locked makes `login()`,
@@ -232,7 +247,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   may run outside regular hours. A fractional quantity is accepted only on a market order in
   regular hours; a quantity takes at most 6 decimal places, and a price at most 4 below $1 and
   2 from $1 up, on the instrument's tick (#80). A by-dollar amount must be at least $1, and
-  its quantity is rounded up to 6 places.
+  its quantity is rounded up to 6 places. A market buy, a by-dollar order or a trailing stop
+  whose quote lacks the price it is computed from, or gives zero or a negative one, raises
+  `IncompleteResponseError` before any order is sent.
 - Breaking: single-leg option orders take the symbol first: `order_buy_option_limit(symbol,
   quantity, position_effect, credit_or_debit, price, *, expiration_date, strike,
   option_type, account_number=None, time_in_force="gfd")`, and the same order for
@@ -256,14 +273,18 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   down (sell) to the pair's price increment, and a by-dollar quantity is rounded up to the
   pair's quantity step, on sells too, so a by-dollar sell may ask for a little more than you
   hold. A pair or quote that can't place the order raises `UnusableCryptoDataError` before any
-  order is sent. `load_crypto_profile` returns `None` for a login with no crypto account. Crypto
-  symbols match without regard to case or surrounding spaces, and crypto volumes are `Decimal`.
+  order is sent. An empty or blank `time_in_force` raises `ValueError` before any request.
+  `load_crypto_profile` returns `None` for a login with no crypto account. Crypto symbols match
+  without regard to case or surrounding spaces, and crypto volumes are `Decimal`.
 - Breaking: deposits and withdrawals take an amount greater than zero with at most two decimal
   places as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank
   account's URL (`https://api.robinhood.com/ach/relationships/<id>/`); a bare id raises
   `ValueError`. They return a `BankTransfer`, or `None` when Robinhood sends no record. A
   timed-out transfer raises `RequestTimeoutError`, whose message says the transfer may have
-  been made and to read the bank transfers before trying again.
+  been made and to read the bank transfers before trying again. A reply that can't be read,
+  isn't a JSON object or has no id raises `UnexpectedResponseError` with the same message.
+  `unlink_bank_account` reads its reply the same way; its message says the account may have
+  been unlinked and to read the linked bank accounts before trying again.
 - Breaking: `get_bank_transfers(direction="received")` takes `direction` by keyword, and any
   value but `None` or `"received"` raises `ValueError` instead of reading the other list.
 - Breaking: `get_stock_historicals` returns one `StockHistoricalSeries` per symbol, its bars in
@@ -421,6 +442,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   when it has a body, the type of that body (#52, #58).
 - Batched reads: option market data goes out for up to 17 options per request (#71), quotes
   and historicals for any number of symbols cost one request, and fundamentals two.
+- `find_tradable_options` returns only the options of the expiration date, strike and type you
+  give, and drops any other option Robinhood's answer holds, as the `find_options_*` methods do.
 - `get_latest_price` prefers the overnight session's trade, then the extended-hours trade, then
   the last trade, unless `include_extended_hours=False` (#74).
 

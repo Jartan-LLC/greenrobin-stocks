@@ -115,6 +115,12 @@ afterwards.
 `store_session=False` keeps its session in memory and leaves any session file as it is: it neither
 reads, writes nor deletes it, so every login is a full one.
 
+3.4.0 reused a stored session whatever username `login` was given. In 4.0.0 the session file records
+the username of the full login that wrote it, and `login` given another username raises
+`SessionUsernameMismatchError` before it sends anything, leaving the client logged out and the file
+as it is. Each account needs its own session file: where your code logs in to several accounts,
+give each account's client its own `session_name` or `session_path`.
+
 With storing on, a session file, lock file or directory that can't be read, created or locked makes
 `login()`, `refresh_token()` and a call due for renewal raise `OSError` before Robinhood issues or
 rotates any token. A session that can't be written after Robinhood issued it only logs a WARNING
@@ -214,7 +220,9 @@ Results are models with attribute access instead of dictionaries: read `quote.as
 `quote["ask_price"]`. A list result is a list of models. A field that is absent, null or `""`
 reads `None`. Each model keeps the payload as Robinhood sent it in `.raw`, fields the model doesn't
 declare included. A value the library can't read raises `UnreadableFieldError` naming the model and
-the field.
+the field. A call that keeps some of the records it reads, such as an open-order read, a cancel-all
+or a lookup by name, builds only those, so another record holding such a value doesn't stop it; a
+read that returns a whole list, such as `get_all_stock_orders`, raises on any record it can't read.
 
 The `info=` argument is gone from every method that had it: read the field as an attribute of the
 result instead.
@@ -711,7 +719,10 @@ as written (`"10.500"` is refused), and `ach_relationship` must be a linked bank
 `https://api.robinhood.com/ach/relationships/<id>/`, which is the `url` of a `BankAccount`; a bare
 id raises `ValueError`. They return a `BankTransfer`, or `None` when Robinhood sends no record. A
 timed-out transfer raises `RequestTimeoutError`: it may have been made, so read the bank transfers
-before trying again. `get_bank_transfers` takes `direction` by keyword, and any value but `None` or
+before trying again. The same holds for a transfer whose reply can't be read, isn't a JSON object or
+has no id: it raises `UnexpectedResponseError`, whose message says so. `unlink_bank_account` reads
+its reply the same way; after its `UnexpectedResponseError`, read the linked bank accounts before
+trying again. `get_bank_transfers` takes `direction` by keyword, and any value but `None` or
 `"received"` raises `ValueError`.
 
 Find:
