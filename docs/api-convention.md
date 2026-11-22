@@ -288,8 +288,9 @@ The method, not its arguments, fixes what a call returns:
 - A call that reads a collection, or takes several tickers, returns a flat `list` of models, or of
   values where each entry is one value (`get_latest_price`): one entry per record, never a list of
   lists, and a list for one item as for several. The entry that stands for a symbol Robinhood
-  doesn't know (R-6) is one of the list's entries. Where 3.4.16 returned a dictionary keyed by
-  symbol (`build_holdings`), the call returns a `dict` of models keyed the same way.
+  doesn't know, or for a price its quote lacks (R-6), is one of the list's entries. Where 3.4.16
+  returned a dictionary keyed by symbol (`build_holdings`), the call returns a `dict` of models
+  keyed the same way.
 - A call whose result is one value, such as an ID, a name or a total, returns that value bare, and
   its name says which value (`get_crypto_id`, `get_name_by_symbol`, `get_total_dividends`).
 - A call that places, changes or cancels something returns the model of the record Robinhood sends
@@ -373,9 +374,11 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
   quotes, fundamentals and the like) is the exception: it returns one entry per symbol, in the
   order asked, even when passed one ticker, and for a symbol Robinhood doesn't know that entry
   names the symbol instead of holding a result, so none goes missing silently. The API reference
-  documents the entry's class. A request failure (an HTTP error or a malformed response) still
-  raises for the whole call. A method that takes a single `symbol` raises for one Robinhood
-  doesn't know, naming it.
+  documents the entry's class. `get_latest_price` likewise puts a `NoPrice` entry, which names the
+  symbol and the field, in place of a symbol Robinhood knows whose quote has no value for the
+  price it reads. A request failure (an HTTP error or a malformed response) still raises for the
+  whole call. A method that takes a single `symbol` raises for one Robinhood doesn't know, naming
+  it.
 - A call that filters a collection by criteria, such as `find_options_by_expiration_and_strike`,
   which lists the options matching an expiration date and a strike, returns `[]` when nothing
   matches.
@@ -448,11 +451,17 @@ resting and filling on a later day. A caller who wants an order to rest passes
 call raises before anything is sent (R-6), because a market order left to rest fills at whatever
 price a later session opens at.
 
-Crypto orders default to `time_in_force="gtc"`, as in 3.4.16, and take no other value: anything
-else, such as `"gfd"`, raises `ValueError` before anything is sent (R-6). `"gtc"` is taken in any
-case, with spaces around it trimmed, and a crypto market order takes it like any other crypto
-order. Crypto trades around the clock, so it has no close for an order to expire at and no later
-session for it to open into.
+Crypto orders default to `time_in_force="gtc"`, as 3.4.16's crypto orders do, and a crypto
+market order takes it like any other crypto order. Crypto trades around the clock, so it has no
+close for an order to expire at and no later session for it to open into. The values a crypto
+order takes depend on the API it goes through:
+
+- An order through the API the Robinhood app uses takes only `"gtc"`.
+- A stop order through Robinhood's official Crypto Trading API takes the four values that API's
+  published schema lists: `"gtc"`, `"gfd"`, `"gfw"` and `"gfm"`.
+
+A value is taken in any case, with spaces around it trimmed. Any other value, such as `"gfd"` on
+an order through the app's API, raises `ValueError` before anything is sent (R-6).
 
 The leading-argument order applied to the three functions #59 names, as `Client` methods (`self`
 and annotations left out; `time_in_force` defaults to `"gfd"` as above, and the other defaults are
