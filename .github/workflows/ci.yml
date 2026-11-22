@@ -57,8 +57,9 @@ jobs:
       - run: uv pip install -r ci/requirements.txt
       - run: pre-commit run --all-files --show-diff-on-failure
 
-  # pyright, the package build and the audit share one job and one install: each job is
-  # billed as at least a minute, and on their own these finish well inside one.
+  # pyright, the package build, the signature check and the audit share one job and one
+  # install: each job is billed as at least a minute, and on their own these finish well
+  # inside one.
   python:
     needs: changes
     if: needs.changes.outputs.python == 'true'
