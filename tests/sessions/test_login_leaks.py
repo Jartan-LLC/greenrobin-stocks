@@ -26,6 +26,7 @@ from tests.sessions import support
 from tests.sessions.support import (
     PLANTED_ACCESS_TOKEN,
     PLANTED_DEVICE_TOKEN,
+    PLANTED_GR_TOKEN,
     PLANTED_PASSWORD,
     PLANTED_REFRESH_TOKEN,
     PLANTED_SMS_CODE,
@@ -115,7 +116,7 @@ def test_the_repr_of_every_value_holding_a_credential_shows_none() -> None:
     record = support.saved_record()
     values = [
         record,
-        Session(record, LoginKind.STORED_SESSION, None, dead=record, retired=record),
+        Session(record, LoginKind.STORED_SESSION, None, dead=record, synced=record),
         wire.LoginRequest(
             username=USERNAME,
             password=PLANTED_PASSWORD,
@@ -123,13 +124,17 @@ def test_the_repr_of_every_value_holding_a_credential_shows_none() -> None:
             request_id="synthetic-request",
             expires_in=86400,
             scope="internal",
-            gr_token=None,
+            gr_token=PLANTED_GR_TOKEN,
             force_sms=False,
         ),
         login_module.LoginOptions(
-            username=USERNAME, password=PLANTED_PASSWORD, gr_token=None, force_sms=False
+            username=USERNAME,
+            password=PLANTED_PASSWORD,
+            gr_token=PLANTED_GR_TOKEN,
+            force_sms=False,
         ),
     ]
+    planted = (*PLANTED, PLANTED_GR_TOKEN)
 
     for value in values:
-        assert not [planted for planted in PLANTED if planted in repr(value)], repr(value)
+        assert not [token for token in planted if token in repr(value)], repr(value)

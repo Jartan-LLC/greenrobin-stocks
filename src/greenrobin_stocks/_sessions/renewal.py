@@ -7,20 +7,31 @@ trigger decides whether to renew, and ``renew`` decides how. Under the session f
 
 1. The client's current pair differs from ``stale``: another user of this client renewed, so
    there is nothing to do.
-2. Storing on, the file holds a usable pair other than ``stale`` and the client's retired
-   pair: another sharer renewed, so the client adopts that pair, sending nothing.
+2. Storing on, the file holds a usable pair other than ``stale`` and other than the one it
+   held when the client last read or wrote it (``Session.synced``): another sharer saved it
+   since, so the client adopts that pair, sending nothing. A client with no synced pair (its
+   login's save failed) adopts nothing: no sharer can have rotated a pair it never saved, so
+   the file holds an older pair or another login's.
 3. ``stale`` is the pair a renewal already failed to refresh: ``FullLoginRequiredError``,
    nothing sent.
 4. ``stale`` has no refresh token or no device token: it is marked dead, and the same.
-5. The refresh, sent once and never again. Robinhood's new pair is adopted, ``stale`` becomes
-   the retired pair, and the file is saved; a 429 or 503 raises ``RetryLaterError``, and a
-   failure before the connection was made raises the request path's exception (``unsent``),
-   each with the session unchanged; any other failure, or an answer without a new pair,
-   marks ``stale`` dead and raises ``FullLoginRequiredError``.
+5. The refresh, sent once and never again, unless a cancellation or ``KeyboardInterrupt``
+   ends the send before the answer: ``stale`` is then left live, and a later renewal sends
+   it again. Robinhood's new pair is adopted and saved to the file, a save that succeeds
+   making it the synced pair; a 429 or 503 raises ``RetryLaterError``, and a failure before
+   the connection was made raises the request path's exception (``unsent``), each with the
+   session unchanged; any other failure, or an answer without a new pair, marks ``stale``
+   dead and raises ``FullLoginRequiredError``.
 
 A pair marked dead stays the current one: the client stays logged in and its header and file
 are left as they are, so each later renewal of it raises without sending, until a login
 replaces the session or the file holds a new pair (step 2).
+
+A login or logout doesn't take the lock, so one may replace the session while a renewal
+waits for the file or for Robinhood. The renewal then adopts and marks nothing (each change
+goes through ``replace_current``), so it never brings back a session the client has left;
+storing on, it still saves a pair Robinhood rotated to, since the file's pair no longer
+works.
 
 The refresh is sent unhooked: the session hook would call ``renew``, whose named lock isn't
 re-entrant.
@@ -59,7 +70,7 @@ from greenrobin_stocks._sessions.state import (
     SessionRecord,
     SessionState,
     lifetime,
-    make_current,
+    replace_current,
     text,
 )
 from greenrobin_stocks._sessions.store import load, locked, save
@@ -118,7 +129,7 @@ def before_request(state: ClientState) -> Routine[None]:
         yield from renew(state, adopted.record, KEEP_ALIVE_TRIGGER)
 
 
-def after_unauthorized(state: ClientState, request: httpx2.Request) -> Routine[None]:
+def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[None]:
     """The session hook's call on a 401: renew the session the refused request carried.
 
     A request that carried another ``Authorization`` than the current session gives was sent
@@ -127,7 +138,7 @@ def after_unauthorized(state: ClientState, request: httpx2.Request) -> Routine[N
 
     Args:
         state: The state of the client whose request it is.
-        request: The request that was answered 401, with the ``Authorization`` it was sent with.
+        refused: The request that was answered 401, with the ``Authorization`` it was sent with.
 
     Raises:
         FullLoginRequiredError: The session can't be renewed.
@@ -136,7 +147,7 @@ def after_unauthorized(state: ClientState, request: httpx2.Request) -> Routine[N
             nothing changed.
     """
     current = state.get(SessionState).current
-    if current is not None and request.headers.get(AUTHORIZATION) == current.record.authorization():
+    if current is not None and refused.headers.get(AUTHORIZATION) == current.record.authorization():
         yield from renew(state, current.record, "after_unauthorized")
 
 
@@ -154,7 +165,8 @@ def renew(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[Non
 
     The caller holds none of the session file's locks, and ``stale`` is the client's current
     record when the caller read it. On return, the client's current session is the renewed
-    or adopted one, or the one another user of the client renewed meanwhile.
+    or adopted one, the one another user of the client renewed meanwhile, or the one a login
+    or logout left meanwhile.
 
     Args:
         state: The client's state.
@@ -188,38 +200,36 @@ def _renew_held(state: ClientState, stale: SessionRecord, trigger: str) -> Routi
     settings = sessions.settings
     if settings.store_session:
         found = yield from load(settings.session_file)
-        if found is not None and _adoptable(found, stale, current.retired):
-            _adopt(state, current, found, retired=current.retired)
-            logger.info(ADOPTED, trigger, settings.session_file)
+        if found is not None and _adoptable(found, stale, current.synced):
+            adopted = replace(current, record=found, dead=None, synced=found)
+            if replace_current(state, current, adopted):
+                logger.info(ADOPTED, trigger, settings.session_file)
             return
     if current.dead is not None and current.dead.same_pair(stale):
         raise FullLoginRequiredError(FULL_LOGIN_MESSAGE)
     if stale.refresh_token is None or stale.device_token is None:
-        _mark_dead(sessions, current, stale)
+        _mark_dead(state, current, stale)
         raise FullLoginRequiredError(FULL_LOGIN_MESSAGE)
     renewed = yield from _refresh(state, stale, current)
-    _adopt(state, current, renewed, retired=stale)
+    rotated = replace(current, record=renewed, dead=None)
+    replace_current(state, current, rotated)
     logger.info(ROTATED, trigger)
-    if settings.store_session:
-        try:
-            yield from save(settings.session_file, renewed)
-        except OSError:
-            logger.warning(SAVE_FAILED, settings.session_file)
+    if not settings.store_session:
+        return
+    try:
+        yield from save(settings.session_file, renewed)
+    except OSError:
+        logger.warning(SAVE_FAILED, settings.session_file)
+        return
+    replace_current(state, rotated, replace(rotated, synced=renewed))
 
 
-def _adoptable(found: SessionRecord, stale: SessionRecord, retired: SessionRecord | None) -> bool:
-    return not found.same_pair(stale) and (retired is None or not found.same_pair(retired))
+def _adoptable(found: SessionRecord, stale: SessionRecord, synced: SessionRecord | None) -> bool:
+    return synced is not None and not found.same_pair(stale) and not found.same_pair(synced)
 
 
-def _adopt(
-    state: ClientState, current: Session, record: SessionRecord, *, retired: SessionRecord | None
-) -> None:
-    """Make ``record`` the session, as one new value with ``dead`` cleared."""
-    make_current(state, replace(current, record=record, dead=None, retired=retired))
-
-
-def _mark_dead(sessions: SessionState, current: Session, stale: SessionRecord) -> None:
-    sessions.set_current(replace(current, dead=stale))
+def _mark_dead(state: ClientState, current: Session, stale: SessionRecord) -> None:
+    replace_current(state, current, replace(current, dead=stale))
 
 
 def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Routine[SessionRecord]:
@@ -256,7 +266,7 @@ def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Rout
         renewed = _renewed_record(answer, stale, issued_at)
     if renewed is not None:
         return renewed
-    _mark_dead(sessions, current, stale)
+    _mark_dead(state, current, stale)
     if failure is not None:
         raise FullLoginRequiredError(FULL_LOGIN_MESSAGE) from failure
     raise FullLoginRequiredError(FULL_LOGIN_MESSAGE)

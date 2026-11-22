@@ -5,6 +5,7 @@ nothing and, storing on, saves the file), then runs ``renew`` itself through the
 driver, as a trigger would. Every token is synthetic (``support``, ``renewal_support``).
 """
 
+import asyncio
 import logging
 from dataclasses import replace
 from pathlib import Path
@@ -22,13 +23,13 @@ from greenrobin_stocks import (
     RequestTimeoutError,
     RetryLaterError,
 )
-from greenrobin_stocks._core import LockHandle, Routine
+from greenrobin_stocks._core import LockHandle, Routine, drivers
 from greenrobin_stocks._core import lock as core_lock
 from greenrobin_stocks._sessions import renewal, store
 from greenrobin_stocks._sessions.renewal import renew
 from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
 from tests.conftest import HttpMock
-from tests.harness import HarnessRun, build_client
+from tests.harness import CLIENT_KINDS, HarnessRun, build_client
 from tests.sessions import renewal_support, support
 from tests.sessions.renewal_support import (
     NEW_ACCESS_TOKEN,
@@ -48,6 +49,7 @@ from tests.sessions.support import (
 
 pytestmark = pytest.mark.unit
 
+# A pair this client rotated away from, which its file still holds after a failed save.
 RETIRED = pair_record("acc-Rt5Gv0", "ref-Rt2Nc7")
 EARLIER_DEAD = pair_record("acc-Dd9Xe4", "ref-Dd1Jw6")
 
@@ -129,7 +131,7 @@ def test_a_stale_pair_no_longer_current_returns_with_no_load_and_no_request(
     assert session(logged_out_client) == newer
 
 
-# Step 2: a different file pair is adopted; the retired pair is not
+# Step 2: a file pair new to the client is adopted; the one it last synced is not
 
 
 def test_a_different_file_pair_is_adopted_with_no_request(
@@ -140,7 +142,7 @@ def test_a_different_file_pair_is_adopted_with_no_request(
 ) -> None:
     stale = log_in(logged_out_client)
     sessions = logged_out_client._state.get(SessionState)
-    sessions.set_current(replace(session(logged_out_client), dead=EARLIER_DEAD, retired=RETIRED))
+    sessions.set_current(replace(session(logged_out_client), dead=EARLIER_DEAD))
     other = pair_record(OTHER_ACCESS_TOKEN, OTHER_REFRESH_TOKEN)
     support.write_session_file(session_file, other)
 
@@ -149,20 +151,20 @@ def test_a_different_file_pair_is_adopted_with_no_request(
 
     assert http.calls == []
     adopted = session(logged_out_client)
-    assert (adopted.record, adopted.dead, adopted.retired) == (other, None, RETIRED)
+    assert (adopted.record, adopted.dead, adopted.synced) == (other, None, other)
     assert adopted.session_file == session_file
     assert authorization(logged_out_client) == f"Bearer {OTHER_ACCESS_TOKEN}"
     assert [r.levelno for r in renewal_records(caplog)] == [logging.INFO]
     assert str(session_file) in renewal_records(caplog)[0].getMessage()
 
 
-def test_a_file_still_holding_the_retired_pair_is_not_adopted_and_the_refresh_goes_out(
+def test_a_file_still_holding_the_pair_the_client_last_synced_is_not_adopted_and_the_refresh_goes_out(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path
 ) -> None:
     # GIVEN a client that rotated away from RETIRED, whose file still holds it (a failed save)
     stale = log_in(logged_out_client)
     sessions = logged_out_client._state.get(SessionState)
-    sessions.set_current(replace(session(logged_out_client), retired=RETIRED))
+    sessions.set_current(replace(session(logged_out_client), synced=RETIRED))
     support.write_session_file(session_file, RETIRED)
     http.post(TOKEN_URL, json=refresh_answer())
 
@@ -170,7 +172,9 @@ def test_a_file_still_holding_the_retired_pair_is_not_adopted_and_the_refresh_go
 
     # THEN it refreshed from its own pair, and that save repaired the file
     assert len(renewal_support.refresh_posts(http.calls)) == 1
-    assert session(logged_out_client).record.access_token == NEW_ACCESS_TOKEN
+    renewed = session(logged_out_client)
+    assert renewed.record.access_token == NEW_ACCESS_TOKEN
+    assert renewed.synced == renewed.record
     repaired = store.decode(session_file.read_bytes())
     assert repaired is not None
     assert repaired.access_token == NEW_ACCESS_TOKEN
@@ -224,7 +228,7 @@ def test_a_pair_that_can_t_be_refreshed_is_marked_dead_and_raises_with_nothing_s
 # Step 5: the refresh, its record, and each outcome
 
 
-def test_a_successful_refresh_rotates_the_pair_and_keeps_the_stale_one_retired(
+def test_a_successful_refresh_rotates_the_pair_and_records_the_saved_one_as_synced(
     harness_run: HarnessRun,
     logged_out_client: GuardedClient,
     http: HttpMock,
@@ -252,7 +256,7 @@ def test_a_successful_refresh_rotates_the_pair_and_keeps_the_stale_one_retired(
         expires_in=renewal_support.ANSWER_EXPIRES_IN,
         scope=renewal_support.ANSWER_SCOPE,
     )
-    assert (renewed.retired, renewed.dead) == (stale, None)
+    assert (renewed.synced, renewed.dead) == (renewed.record, None)
     assert authorization(logged_out_client) == f"Bearer {NEW_ACCESS_TOKEN}"
     assert store.decode(session_file.read_bytes()) == renewed.record
     assert [r.levelno for r in renewal_records(caplog)] == [logging.INFO]
@@ -292,9 +296,9 @@ def test_a_failed_save_keeps_the_new_pair_the_old_file_and_logs_one_warning(
     with caplog.at_level(logging.DEBUG):
         run_renew(logged_out_client, stale)
 
-    # The new pair in memory and in the header, the stale one retired, the file's bytes kept.
+    # The new pair in memory and in the header, the file's bytes and its synced pair kept.
     renewed = session(logged_out_client)
-    assert (renewed.record.access_token, renewed.retired) == (NEW_ACCESS_TOKEN, stale)
+    assert (renewed.record.access_token, renewed.synced) == (NEW_ACCESS_TOKEN, stale)
     assert authorization(logged_out_client) == f"Bearer {NEW_ACCESS_TOKEN}"
     assert session_file.read_bytes() == content
     warnings = [r for r in renewal_records(caplog) if r.levelno == logging.WARNING]
@@ -413,6 +417,53 @@ def test_two_clients_private_lock_names_differ(
     names_seen |= {c._state.get(SessionState).private_lock_name for c in (first, second)}
 
     assert len(names_seen) == 3
+
+
+STORING_OFF_CLIENTS = 20
+
+
+@pytest.mark.parametrize("kind", CLIENT_KINDS)
+def test_storing_off_clients_that_renewed_leave_no_lock_in_the_registry(
+    kind: str, http: HttpMock
+) -> None:
+    # GIVEN many storing-off clients, kept alive, each of which renews once
+    for _ in range(STORING_OFF_CLIENTS):
+        http.post(TOKEN_URL, json=refresh_answer())
+    sync_cls, async_cls = renewal_support.bound_clients(store_session=False)
+    tokens = {
+        "access_token": PLANTED_ACCESS_TOKEN,
+        "refresh_token": PLANTED_REFRESH_TOKEN,
+        "device_token": PLANTED_DEVICE_TOKEN,
+    }
+
+    # WHEN each has renewed
+    if kind == "Client":
+        before = set(drivers._thread_locks)
+        clients = [
+            build_client(sync_cls, handler=http.handle, logged_in=False)
+            for _ in range(STORING_OFF_CLIENTS)
+        ]
+        for client in clients:
+            client.login_with_tokens(**tokens)
+            client.refresh_token()
+        added = set(drivers._thread_locks) - before
+    else:
+
+        async def renew_each() -> set[str]:
+            clients = [
+                build_client(async_cls, handler=http.handle, logged_in=False)
+                for _ in range(STORING_OFF_CLIENTS)
+            ]
+            for client in clients:
+                await client.login_with_tokens(**tokens)
+                await client.refresh_token()
+            return set(drivers._loop_locks.get(asyncio.get_running_loop(), {}))
+
+        added = asyncio.run(renew_each())
+
+    # THEN every renewal ran, and the process-wide lock registry holds none of their locks
+    assert len(renewal_support.refresh_posts(http.calls)) == STORING_OFF_CLIENTS
+    assert added == set()
 
 
 def test_with_storing_on_renew_takes_the_session_file_s_locks(

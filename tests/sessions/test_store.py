@@ -202,6 +202,8 @@ UNUSABLE: list[tuple[str, bytes]] = [
             ("device-not-str", {**V3_FILE, "device_token": 7}),
             ("issued-at-str", {**V3_FILE, "issued_at": "1700000000"}),
             ("issued-at-bool", {**V3_FILE, "issued_at": True}),
+            ("issued-at-nan", {**V3_FILE, "issued_at": float("nan")}),
+            ("issued-at-infinity", {**V3_FILE, "issued_at": float("inf")}),
             ("expires-in-zero", {**V3_FILE, "expires_in": 0}),
             ("expires-in-float", {**V3_FILE, "expires_in": 86400.0}),
             ("expires-in-bool", {**V3_FILE, "expires_in": True}),

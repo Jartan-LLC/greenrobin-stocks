@@ -90,7 +90,7 @@ class LoginOptions:
 
     username: str | None
     password: str | None = field(repr=False)
-    gr_token: str | None
+    gr_token: str | None = field(repr=False)
     force_sms: bool
 
 
@@ -237,12 +237,14 @@ def _refused(state: ClientState, options: LoginOptions, record: SessionRecord) -
     The file's record becomes the current session first, not logged in and with no hook, so
     ``renew`` finds it current; it carries the client's ``scope`` and ``expires_in``, which
     the refresh sends. Renewed or adopted, the client is logged in from the stored session
-    with the session ``renew`` left, which keeps its retired pair, and ``renew`` saved the
-    file. A ``RetryLaterError``, or any other failure, ends the login and propagates.
+    with the session ``renew`` left, which records the pair the file holds, and ``renew``
+    saved the file. A ``RetryLaterError``, or any other failure, ends the login and propagates.
     """
     settings = state.get(SessionState).settings
     stored = replace(record, scope=settings.scope, expires_in=settings.expires_in)
-    make_current(state, Session(stored, LoginKind.STORED_SESSION, settings.session_file))
+    make_current(
+        state, Session(stored, LoginKind.STORED_SESSION, settings.session_file, synced=stored)
+    )
     renewable = True
     try:
         yield from renewal.renew(state, stored, "login")
@@ -420,9 +422,9 @@ def _token_record(answer: Answer, *, device_token: str, issued_at: float) -> Ses
     access_token = text(value.get("access_token"))
     token_type = text(value.get("token_type"))
     if access_token is None or token_type is None:
-        field = "access_token" if access_token is None else "token_type"
+        missing = "access_token" if access_token is None else "token_type"
         raise UnexpectedResponseError(
-            method="POST", url=wire.TOKEN_URL, status=answer.status, detail=f"no {field}"
+            method="POST", url=wire.TOKEN_URL, status=answer.status, detail=f"no {missing}"
         )
     return SessionRecord(
         token_type=token_type,
@@ -440,7 +442,7 @@ def _commit(state: ClientState, record: SessionRecord, kind: LoginKind) -> Routi
 
     With storing on, the record is saved unless it was read from the file
     (``LoginKind.STORED_SESSION``). A save that fails with ``OSError`` logs one WARNING naming
-    the file; the commit goes on.
+    the file; the commit goes on, with no synced pair, so no renewal adopts the file's.
 
     Args:
         state: The client's state.
@@ -449,11 +451,13 @@ def _commit(state: ClientState, record: SessionRecord, kind: LoginKind) -> Routi
     """
     settings = state.get(SessionState).settings
     session_file = settings.session_file if settings.store_session else None
+    synced = None if session_file is None else record
     if kind is not LoginKind.STORED_SESSION and session_file is not None:
         saved = yield from _save(session_file, record)
         if not saved:
             logger.warning(SAVE_FAILED, session_file)
-    make_current(state, Session(record, kind, session_file))
+            synced = None
+    make_current(state, Session(record, kind, session_file, synced=synced))
     _log_in(state)
 
 

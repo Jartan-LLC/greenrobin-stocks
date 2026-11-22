@@ -1,7 +1,9 @@
 """The login state a caller reads, the session state each client holds, and the session's rules.
 
 A client's current session is one immutable value, replaced by one assignment, so a reader
-on another thread sees the session before a change or after it, never a mix.
+on another thread sees the session before a change or after it, never a mix. Every login and
+logout installs a new value, so a renewal that read a session can tell, with
+``replace_current``, whether that session is still the client's before it acts on it.
 
 The rules a ``SessionRecord`` built from JSON follows live here, for the login's answer, the
 refresh's answer and the session file alike: ``text`` for its strings (the verification reads
@@ -105,7 +107,7 @@ class SessionRecord:
 class Session:
     """A client's current session: its record, how it was obtained, its file and its marks.
 
-    Pairs in ``dead`` and ``retired`` are compared with ``SessionRecord.same_pair``, so a
+    Pairs in ``dead`` and ``synced`` are compared with ``SessionRecord.same_pair``, so a
     record carries each.
 
     Attributes:
@@ -113,15 +115,17 @@ class Session:
         kind: How the client logged in.
         session_file: The session file read or written, or ``None`` when storing is off.
         dead: The pair a renewal failed to refresh, which no later renewal sends again.
-        retired: The pair this client last rotated away from; a file still holding it is
-            one this client's own save failed to replace, so it is never adopted.
+        synced: Storing on, the pair the session file held when this client last read it or
+            wrote it; ``None`` with storing off, or after a login whose save failed until a
+            save succeeds. A failed save leaves it unchanged: the file then holds this pair,
+            or one another sharer saved since, which alone is newer than the client's own.
     """
 
     record: SessionRecord
     kind: LoginKind
     session_file: Path | None
     dead: SessionRecord | None = None
-    retired: SessionRecord | None = None
+    synced: SessionRecord | None = None
 
 
 def text(value: object, *path: str) -> str | None:
@@ -163,12 +167,37 @@ def make_current(state: ClientState, session: Session | None) -> None:
         state: The client's state.
         session: The new current session, or ``None`` for none, which removes the header.
     """
+    sessions = state.get(SessionState)
+    with sessions.guard:
+        _install(state, sessions, session)
+
+
+def replace_current(state: ClientState, expected: Session, session: Session) -> bool:
+    """Make ``session`` current, as ``make_current`` does, only while ``expected`` still is.
+
+    Args:
+        state: The client's state.
+        expected: The session the caller read, which a login or logout may have replaced.
+        session: The new current session.
+
+    Returns:
+        Whether ``session`` was made current.
+    """
+    sessions = state.get(SessionState)
+    with sessions.guard:
+        if sessions.current is not expected:
+            return False
+        _install(state, sessions, session)
+    return True
+
+
+def _install(state: ClientState, sessions: "SessionState", session: Session | None) -> None:
     header = None if session is None else session.record.authorization()
     if header is None:
         state.remove_header(AUTHORIZATION)
     else:
         state.set_header(AUTHORIZATION, header)
-    state.get(SessionState).set_current(session)
+    sessions.set_current(session)
 
 
 _private_lock_numbers = itertools.count()
@@ -196,6 +225,9 @@ class SessionState:
         self.keep_alive_age = keep_alive_age
         # With storing off, renewal serialises on this name instead of the file's locks.
         self.private_lock_name = _private_lock_name()
+        # Held around each change of the session and its header, so a renewal's check that
+        # its session is still current and its change are one step against a logout.
+        self.guard = threading.Lock()
         self._current: Session | None = None
 
     @property

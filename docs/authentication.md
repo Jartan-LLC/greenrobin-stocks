@@ -116,13 +116,13 @@ session (`LoginKind.STORED_SESSION`), with no approval and nothing asked on the 
 an unattended job logs in without anyone approving it, once a person has logged in once.
 
 When Robinhood answers that request 401, or the file holds no access token, the login first
-refreshes the stored session, and goes on to a full login only when the refresh fails once
-sent, as [Refreshing a stored session at login](#refreshing-a-stored-session-at-login)
-describes. A file
-that isn't a usable session (not JSON, no token type, or neither token) is logged at INFO
-without its content, and the login goes on to a full login. When the request fails in another
-way, such as a timeout, the login raises that exception and keeps the file, so a passing
-failure doesn't stop a job at a password prompt.
+refreshes the stored session, and goes on to a full login only when the stored session can't
+be refreshed, as [Refreshing a stored session at login](#refreshing-a-stored-session-at-login)
+describes. A file that isn't a usable session (not JSON, no token type, neither token, or an
+issue time that isn't a finite number) is logged at INFO without its content, and the login
+goes on to a full login. When the request fails in another way, such as a timeout, the login
+raises that exception and keeps the file, so a passing failure doesn't stop a job at a
+password prompt.
 
 A session file written by robin_stocks 3.4 is reused the same way, so upgrading doesn't send
 you through the app approval again.
@@ -190,7 +190,7 @@ chmod 600 <directory>/robinhood.session.json
 
 A file `<session file>.lock` sits beside the session file. It holds nothing; clients and
 processes that share one session file lock it to take turns, and a login waiting for its turn
-tries again every 0.1 seconds.
+tries again every 0.1 seconds, with no time limit.
 
 On Windows, the file modes don't apply: the file relies on your user profile being private to
 you, as your home directory is by default.
@@ -204,7 +204,9 @@ created, locked or deleted raises `OSError` before Robinhood issues or rotates a
 `refresh_token()`; and from any call whose session is due for renewal, which then isn't sent.
 Writing the session is different: a `login` or `login_with_tokens` whose session can't be
 written logs a WARNING naming the file, and the client stays logged in, since raising would
-throw away tokens Robinhood has already issued.
+throw away tokens Robinhood has already issued. Until its own renewal writes the file, that
+client takes up no pair the file holds, since that may be an older session or another
+login's.
 
 ## Logging out
 
@@ -217,6 +219,11 @@ rh.logout()
 It sends nothing to Robinhood, and revokes nothing there. It leaves the session file in place,
 so a later `login` can still log in from it. To end the stored session too, delete the session
 file. Calling `logout` on a client that isn't logged in raises `LoginRequiredError`.
+
+A renewal another thread or task started before the logout doesn't log the client back in:
+the client stays logged out, and the renewal's new pair goes only to the session file, with
+`store_session` on. The same holds for a login made while a renewal waits: the client keeps
+the session the login gave it.
 
 ## Why mfa_code is gone
 
@@ -234,13 +241,16 @@ session first: it sends Robinhood the file's refresh token and device token, wit
 is logged in from the stored session (`LoginKind.STORED_SESSION`), with no password, no approval
 and nothing asked on the terminal, and the new pair is written to the session file. A stored
 session that holds only a refresh token, as a `login_with_tokens` call may store, is refreshed
-the same way. Only when the refresh fails once sent does the login go on to a full login with
-your username and password, reusing the file's device token. A session with no device token is
-never refreshed, since the refresh needs the device token its pair was issued to.
+the same way. Only when the stored session can't be refreshed, for a reason "When only a full
+login will do" below lists, does the login go on to a full login with your username and
+password, reusing the file's device token. A session with no device token is never refreshed,
+since the refresh needs the device token its pair was issued to.
 
 A refresh rotates the pair: Robinhood gives a new access token and a new refresh token, and
 the old refresh token no longer works once it has been used. A client sends the refresh for
-one pair at most once.
+one pair at most once, unless the call sending it is interrupted (a cancelled task, or Ctrl-C)
+before the answer arrives: the client then keeps the pair, and a later call sends the refresh
+again, which Robinhood refuses if the first one reached it.
 
 **When only a full login will do.** `FullLoginRequiredError` means the session can't be
 renewed and only a full login will do: call `login()`, which may need your approval in the
@@ -248,9 +258,9 @@ Robinhood app. It is raised when Robinhood refuses the refresh, when its answer 
 pair, when the session has no refresh token or no device token, and when the refresh's answer
 is lost once it was sent (the answer times out or the connection breaks). A lost refresh isn't
 sent again: Robinhood may already have rotated the pair, so the old refresh token may no longer
-work, and the new pair never arrived. The client can't know the pair Robinhood now holds, and only a
-full login can start a new session. An unattended job that gets
-`FullLoginRequiredError` should alert a person, who runs `login()` and approves it in the app.
+work, and the new pair never arrived. The client can't know the pair Robinhood now holds, and
+only a full login can start a new session. An unattended job that gets `FullLoginRequiredError`
+should alert a person, who runs `login()` and approves it in the app.
 
 **When the refresh can't connect.** A refresh whose connection to Robinhood is never made (the
 connection is refused, the host name doesn't resolve, or connecting times out) sent nothing, so
@@ -316,7 +326,8 @@ rotated the pair (a full disk, a file the process may not write), the renewing c
 with the new pair and logs a WARNING naming the session file. The file still holds the old
 session, whose refresh token Robinhood no longer accepts, so the other clients sharing it will
 need a full login: their next renewal raises `FullLoginRequiredError`. The client that renewed
-saves the file again at its next renewal.
+never takes that old session back from the file, and saves the file again at its next
+renewal.
 
 ## Refreshing from a scheduled job
 

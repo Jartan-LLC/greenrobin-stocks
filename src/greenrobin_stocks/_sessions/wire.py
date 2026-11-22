@@ -100,7 +100,7 @@ class LoginRequest:
     request_id: str
     expires_in: int
     scope: str
-    gr_token: str | None
+    gr_token: str | None = field(repr=False)
     force_sms: bool
 
     def body(self) -> JSONValue:

@@ -16,6 +16,7 @@ because a routine closed on cancellation runs its ``finally`` where it can't yie
 import functools
 import json
 import logging
+import math
 import os
 import sys
 import tempfile
@@ -136,7 +137,10 @@ def _record(found: dict[str, object]) -> SessionRecord | None:
     if strings["access_token"] is None and strings["refresh_token"] is None:
         return None
     if issued_at is not None and (
-        isinstance(issued_at, bool) or not isinstance(issued_at, int | float)
+        isinstance(issued_at, bool)
+        or not isinstance(issued_at, int | float)
+        # JSON's NaN and Infinity, which no clock check would ever find due.
+        or not math.isfinite(issued_at)
     ):
         return None
     if expires_in is not None and lifetime(expires_in) is None:

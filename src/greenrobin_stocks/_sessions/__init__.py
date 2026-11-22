@@ -104,7 +104,7 @@ class SyncMethods(SyncCore):
         the token, the client is logged in from the stored session, with no approval and
         no prompt. When it answers 401, or the file holds no access token, the stored
         session is refreshed first, and a full login with the file's device token follows
-        only when the refresh fails once sent. A full login posts the credentials. When
+        only when the stored session can't be refreshed. A full login posts the credentials. When
         Robinhood asks to verify the login, approve it in the Robinhood app; when no approval
         comes within 120 seconds, or with ``force_sms``, the login asks on the terminal for the
         code Robinhood sends by SMS. Once the login succeeds, the client is logged in, and
@@ -124,6 +124,8 @@ class SyncMethods(SyncCore):
                 credentials; ``status`` and ``body`` hold its answer.
             VerificationTimeoutError: The verification was not completed in time; its
                 ``step`` names the step that ran out.
+            RetryLaterError: Robinhood answered the stored session's refresh 429 or 503;
+                no full login follows, and the session file is kept.
             RequestFailedError: Another request of the login failed, the stored session's
                 check included, or the stored session's refresh failed before its connection
                 was made, which goes on to no full login; the session file is then kept.
@@ -154,13 +156,18 @@ class SyncMethods(SyncCore):
         the client's next request. Given only a refresh token, the client is logged in with
         no access token. The client first ends its current login, once the arguments are
         checked; with ``store_session`` on, the tokens are written to the session file,
-        readable by its owner only, so a later ``login`` on any client can reuse them.
-        ``None`` and ``""`` count as a token not given.
+        readable by its owner only, so a later ``login`` on any client can reuse them. A
+        session file or lock file that can't be written or locked doesn't raise: a WARNING
+        names the file, and the client stays logged in. ``None`` and ``""`` count as a
+        token not given.
 
         Args:
             access_token: The access token.
             refresh_token: The refresh token.
-            device_token: The device token the tokens were issued with, when you have it.
+            device_token: The device token the tokens were issued with. Without it the
+                session can't be renewed: the first call that needs a renewal raises
+                ``FullLoginRequiredError``, which a login given only a refresh token
+                needs at once.
             token_type: The tokens' type, sent before the access token in
                 ``Authorization``.
 
@@ -248,7 +255,7 @@ class AsyncMethods(AsyncCore):
         the token, the client is logged in from the stored session, with no approval and
         no prompt. When it answers 401, or the file holds no access token, the stored
         session is refreshed first, and a full login with the file's device token follows
-        only when the refresh fails once sent. A full login posts the credentials. When
+        only when the stored session can't be refreshed. A full login posts the credentials. When
         Robinhood asks to verify the login, approve it in the Robinhood app; when no approval
         comes within 120 seconds, or with ``force_sms``, the login asks on the terminal for the
         code Robinhood sends by SMS. Once the login succeeds, the client is logged in, and
@@ -268,6 +275,8 @@ class AsyncMethods(AsyncCore):
                 credentials; ``status`` and ``body`` hold its answer.
             VerificationTimeoutError: The verification was not completed in time; its
                 ``step`` names the step that ran out.
+            RetryLaterError: Robinhood answered the stored session's refresh 429 or 503;
+                no full login follows, and the session file is kept.
             RequestFailedError: Another request of the login failed, the stored session's
                 check included, or the stored session's refresh failed before its connection
                 was made, which goes on to no full login; the session file is then kept.
@@ -298,13 +307,18 @@ class AsyncMethods(AsyncCore):
         the client's next request. Given only a refresh token, the client is logged in with
         no access token. The client first ends its current login, once the arguments are
         checked; with ``store_session`` on, the tokens are written to the session file,
-        readable by its owner only, so a later ``login`` on any client can reuse them.
-        ``None`` and ``""`` count as a token not given.
+        readable by its owner only, so a later ``login`` on any client can reuse them. A
+        session file or lock file that can't be written or locked doesn't raise: a WARNING
+        names the file, and the client stays logged in. ``None`` and ``""`` count as a
+        token not given.
 
         Args:
             access_token: The access token.
             refresh_token: The refresh token.
-            device_token: The device token the tokens were issued with, when you have it.
+            device_token: The device token the tokens were issued with. Without it the
+                session can't be renewed: the first call that needs a renewal raises
+                ``FullLoginRequiredError``, which a login given only a refresh token
+                needs at once.
             token_type: The tokens' type, sent before the access token in
                 ``Authorization``.
 

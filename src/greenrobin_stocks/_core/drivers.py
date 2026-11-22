@@ -34,14 +34,14 @@ from greenrobin_stocks._core.state import ClientState, async_http, sync_http
 
 _T = TypeVar("_T")
 
-# One lock per name for the process's life, and per loop for asyncio locks. That holds
-# while the names are session-file paths (the sessions package, the only consumer); a
-# consumer naming locks without bound would need entries dropped once released.
+# One lock per name, and per loop for asyncio locks, held weakly: a name's entry goes once
+# no routine holds or awaits its lock, so names without bound (a lock per client) don't
+# grow the registry. A holder or waiter keeps the lock alive, so all of them share one.
 _registry_lock = threading.Lock()
-_thread_locks: dict[str, threading.Lock] = {}
-_loop_locks: weakref.WeakKeyDictionary[asyncio.AbstractEventLoop, dict[str, asyncio.Lock]] = (
-    weakref.WeakKeyDictionary()
-)
+_thread_locks: weakref.WeakValueDictionary[str, threading.Lock] = weakref.WeakValueDictionary()
+_loop_locks: weakref.WeakKeyDictionary[
+    asyncio.AbstractEventLoop, weakref.WeakValueDictionary[str, asyncio.Lock]
+] = weakref.WeakKeyDictionary()
 
 
 def _thread_lock(name: str) -> threading.Lock:
@@ -57,7 +57,7 @@ def _loop_lock(name: str) -> asyncio.Lock:
     with _registry_lock:
         locks = _loop_locks.get(loop)
         if locks is None:
-            locks = _loop_locks[loop] = {}
+            locks = _loop_locks[loop] = weakref.WeakValueDictionary()
         found = locks.get(name)
         if found is None:
             found = locks[name] = asyncio.Lock()
