@@ -2,7 +2,7 @@
 
 This sub-package holds the lookup methods of ``SyncMethods`` and ``AsyncMethods``, their
 models and exceptions, and the names every option lookup shares: the input rules, the
-chain reference, resolver and pick, the search and its match rule, the endpoints, and the
+chain reference and pick, the search and its match rule, the endpoints, and the
 operations other areas call.
 
 ``_quotes``, ``_positions`` and later modules of this sub-package import these names from
@@ -19,7 +19,6 @@ from greenrobin_stocks._options._lookups.chains import (
     chain_id_for_symbol as chain_id_for_symbol,
 )
 from greenrobin_stocks._options._lookups.chains import pick_chain as pick_chain
-from greenrobin_stocks._options._lookups.chains import resolve_chains as resolve_chains
 from greenrobin_stocks._options._lookups.checks import CheckedContract as CheckedContract
 from greenrobin_stocks._options._lookups.checks import OptionFilters as OptionFilters
 from greenrobin_stocks._options._lookups.checks import check_contract as check_contract
@@ -50,7 +49,6 @@ from greenrobin_stocks._options._lookups.search import option_for_contract as op
 from greenrobin_stocks._options._lookups.search import (
     option_id_for_contract as option_id_for_contract,
 )
-from greenrobin_stocks._options._lookups.search import search_options as search_options
 from greenrobin_stocks._options._lookups.search import search_symbol as search_symbol
 from greenrobin_stocks._options._lookups.search import tradable_options as tradable_options
 from greenrobin_stocks._options._lookups.urls import OPTION_CHAINS as OPTION_CHAINS
