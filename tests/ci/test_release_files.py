@@ -9,7 +9,7 @@ import hashlib
 from pathlib import Path
 
 import pytest
-from release_step import SDIST, SHA, WHEEL, Given, run_step
+from release_step import SDIST, SHA, WHEEL, WRONG_FILES, Given, run_step
 
 pytestmark = pytest.mark.unit
 
@@ -153,25 +153,51 @@ def test_an_existing_release_is_left_as_it_is(tmp_path: Path) -> None:
     assert step.created is None
 
 
-def test_bad_notes_fail_before_the_wait(tmp_path: Path) -> None:
-    step = run_step(tmp_path, ["1 completed success"], Given(notes_source=""))
-    assert step.returncode == 1
-    assert step.commands() == ["release view"]
-    assert "::error::The notes job set no notes source" in step.output
+def test_changelog_notes_go_to_the_release_as_a_notes_file(tmp_path: Path) -> None:
+    notes = "### Added\n\n- The support contract."
+    step = run_step(tmp_path, ["1 completed success"], Given(notes_source="changelog", notes=notes))
+    assert step.returncode == 0, step.output
+    assert step.created == [
+        "v4.0.0",
+        f"assets/{WHEEL}",
+        f"assets/{SDIST}",
+        "--title",
+        "v4.0.0",
+        "--notes-file",
+        str(tmp_path / "notes.md"),
+        "--latest",
+        "--verify-tag",
+    ]
+    assert (tmp_path / "notes.md").read_text(encoding="utf-8") == f"{notes}\n"
 
 
 @pytest.mark.parametrize(
-    "files",
+    ("given", "error"),
     [
-        pytest.param((WHEEL, SDIST, "extra.txt"), id="an extra file"),
-        pytest.param((WHEEL, "greenrobin_stocks-4.0.1-py3-none-any.whl", SDIST), id="two wheels"),
-        pytest.param((WHEEL,), id="no sdist"),
+        pytest.param(Given(notes_source=""), "The notes job set no notes source", id="no source"),
         pytest.param(
-            (SDIST, "greenrobin_stocks-4.0.0-cp313-cp313-linux_x86_64.whl"),
-            id="no py3-none-any wheel",
+            Given(notes_source="changelog"),
+            "The notes job passed no notes",
+            id="changelog without notes",
         ),
     ],
 )
+def test_bad_notes_fail_before_the_wait(tmp_path: Path, given: Given, error: str) -> None:
+    step = run_step(tmp_path, ["1 completed success"], given)
+    assert step.returncode == 1
+    assert step.commands() == ["release view"]
+    assert f"::error::{error}" in step.output
+
+
+def test_an_unset_pre_release_flag_creates_no_release(tmp_path: Path) -> None:
+    step = run_step(tmp_path, ["1 completed success"], Given(prerelease=""))
+    assert step.returncode == 1
+    assert step.output[-1] == "::error::The notes job did not say whether this is a pre-release"
+    assert "release create" not in step.commands()
+    assert step.created is None
+
+
+@pytest.mark.parametrize("files", WRONG_FILES)
 def test_a_wrong_set_of_files_creates_no_release(tmp_path: Path, files: tuple[str, ...]) -> None:
     step = run_step(tmp_path, ["1 completed success"], Given(files=files))
     assert step.returncode == 1

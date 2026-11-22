@@ -12,11 +12,23 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+import pytest
 from workflow_text import step_script
 
 SHA = "0123456789abcdef0123456789abcdef01234567"
 WHEEL = "greenrobin_stocks-4.0.0-py3-none-any.whl"
 SDIST = "greenrobin_stocks-4.0.0.tar.gz"
+# Builds that both copies of the dist-shape check, in publish-pypi.yml and release.yml,
+# must refuse.
+WRONG_FILES = [
+    pytest.param((WHEEL, SDIST, "extra.txt"), id="an extra file"),
+    pytest.param((WHEEL, "greenrobin_stocks-4.0.1-py3-none-any.whl", SDIST), id="two wheels"),
+    pytest.param((WHEEL,), id="no sdist"),
+    pytest.param(
+        (SDIST, "greenrobin_stocks-4.0.0-cp313-cp313-linux_x86_64.whl"),
+        id="no py3-none-any wheel",
+    ),
+]
 
 # Calls are logged one per line, arguments separated by a tab.
 GH = r"""#!/usr/bin/env bash
@@ -87,6 +99,7 @@ class Given:
     releases: tuple[str, ...] = ()
     prerelease: str = "false"
     notes_source: str = "generated"
+    notes: str = ""
 
 
 def run_step(tmp_path: Path, responses: list[str], given: Given | None = None) -> Step:
@@ -118,6 +131,7 @@ def run_step(tmp_path: Path, responses: list[str], given: Given | None = None) -
         "WAIT_SECONDS": "5",
         "POLL_SECONDS": "1",
         "NOTES_SOURCE": given.notes_source,
+        "NOTES": given.notes,
         "PRERELEASE": given.prerelease,
         "RUNNER_TEMP": str(tmp_path),
     }
