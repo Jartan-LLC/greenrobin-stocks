@@ -4,7 +4,7 @@
 each of them, and the tests read this one constant, so no second list exists.
 """
 
-from typing import Final
+from typing import Final, cast
 
 from greenrobin_stocks._core.errors import GreenrobinStocksError
 
@@ -188,3 +188,9 @@ class RemovedNameError(GreenrobinStocksError, ImportError):
             " (rh = greenrobin_stocks.Client())",
             name="greenrobin_stocks",
         )
+
+    def __reduce__(self) -> tuple[object, ...]:
+        """Rebuild as the base does, adding ``msg``, which ``ImportError``'s state leaves out."""
+        rebuild, args, *state = super().__reduce__()
+        kept = cast("dict[str, object]", state[0]) if state else {}
+        return (rebuild, args, {**kept, "msg": self.msg})

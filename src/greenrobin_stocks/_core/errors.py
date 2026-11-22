@@ -19,13 +19,9 @@ class GreenrobinStocksError(Exception):
         The default rebuilds with ``cls(*args)``, which passes the built message to a
         constructor that takes other arguments, or none.
         """
-        # The built-in base's state: the instance ``__dict__``, plus ``name`` and ``path``
-        # for an ``ImportError``, which keeps them outside ``__dict__``. Its state leaves out
-        # ``msg``, which only its ``__init__`` sets, so that is added here.
+        # The built-in base's state: the instance ``__dict__``, plus whatever that base keeps
+        # outside it, such as an ``ImportError``'s ``name`` and ``path``.
         state = cast("tuple[object, ...]", super().__reduce__())[2:]
-        if isinstance(self, ImportError):
-            kept = cast("dict[str, object]", state[0]) if state else {}
-            state = ({**kept, "msg": self.msg},)
         return (_rebuilt, (type(self), self.args), *state)
 
 
