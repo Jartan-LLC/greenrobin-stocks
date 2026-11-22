@@ -47,7 +47,7 @@ def cancel_one_option_order(state: ClientState, order_id: str) -> Routine[Option
         ``None`` for an empty answer, else the order Robinhood sent back.
     """
     checked = check_option_order_id(order_id)
-    answer = yield from request(state, "POST", f"{OPTION_ORDERS_URL}{checked}/cancel/")
+    answer = yield from request(state, "POST", _cancel_url(checked))
     if answer is None or answer == {}:
         return None
     return build_option_order(answer)
@@ -87,7 +87,7 @@ def cancel_open_option_orders(
     first_failure: RequestFailedError | None = None
     for order_id in ids:
         try:
-            yield from request(state, "POST", f"{OPTION_ORDERS_URL}{order_id}/cancel/")
+            yield from request(state, "POST", _cancel_url(order_id))
         except RequestFailedError as error:
             failed.append(order_id)
             if first_failure is None:
@@ -99,3 +99,7 @@ def cancel_open_option_orders(
             cancelled_ids=cancelled, failed_ids=failed, first_failure=first_failure
         )
     return open_orders
+
+
+def _cancel_url(order_id: str) -> str:
+    return f"{OPTION_ORDERS_URL}{order_id}/cancel/"
