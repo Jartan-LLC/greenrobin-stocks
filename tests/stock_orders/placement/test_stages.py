@@ -5,6 +5,7 @@ awaiting driver runs it.
 """
 
 import dataclasses
+import time
 from decimal import Decimal
 from typing import Any
 
@@ -233,3 +234,17 @@ def test_a_spec_built_directly_for_a_total_prepares_the_matching_market_sells_bo
 
     assert body == posted(http)
     assert body["order_form_version"] == 4
+
+
+@pytest.mark.skipif(not hasattr(time, "tzset"), reason="time.tzset is POSIX-only")
+def test_the_bid_ask_timestamp_is_the_hosts_local_wall_time(monkeypatch: pytest.MonkeyPatch):
+    # CI runs in UTC, where local and UTC times agree; a POSIX zone 5 hours behind tells them apart.
+    monkeypatch.setenv("TZ", "EST5")
+    time.tzset()
+    try:
+        stamp = bodies.bid_ask_timestamp(1_700_000_000.25)
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+
+    assert stamp == "2023-11-14 17:13:20.250000"
