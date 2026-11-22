@@ -8,7 +8,7 @@ renewed, before any read; otherwise it runs the steps with the collected product
 
 import argparse
 from collections.abc import Callable, Sequence
-from typing import Final, TextIO
+from typing import Final
 
 from greenrobin_stocks import Client, FullLoginRequiredError
 from greenrobin_stocks._core.clock import Clock
@@ -88,13 +88,11 @@ def parse_arguments(argv: Sequence[str]) -> RunArguments:
     )
 
 
-def launch(  # noqa: PLR0913 -- the core's collaborators, and the login
+def launch(
     argv: Sequence[str],
     *,
     client: Client,
     gate: Gate,
-    stdin: TextIO,
-    stdout: TextIO,
     clock: Clock,
     login: Callable[[Client], None] = log_in,
 ) -> int:
@@ -104,9 +102,8 @@ def launch(  # noqa: PLR0913 -- the core's collaborators, and the login
         argv: The command's arguments, without the program name.
         client: A logged-out client storing its session where the live login reads it, its
             HTTP client passing each request to ``gate``.
-        gate: The approval gate.
-        stdin: The owner's input.
-        stdout: Where the setup message, the step lines and the closing lists go.
+        gate: The approval gate, whose ``stdin`` and ``stdout`` the run reads and writes; the
+            setup message goes to its ``stdout`` too.
         clock: The clock every wait reads and advances.
         login: Logs ``client`` in from its stored session or raises ``SessionStop``.
 
@@ -117,15 +114,13 @@ def launch(  # noqa: PLR0913 -- the core's collaborators, and the login
     try:
         login(client)
     except (SessionStop, FullLoginRequiredError):
-        stdout.write(f"{SETUP_MESSAGE}\n")
-        stdout.flush()
+        gate.stdout.write(f"{SETUP_MESSAGE}\n")
+        gate.stdout.flush()
         return STOP_EXIT
     return run(
         arguments,
         client=client,
         gate=gate,
-        stdin=stdin,
-        stdout=stdout,
         clock=clock,
         product_steps=collect_product_steps(),
     )

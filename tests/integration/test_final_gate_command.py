@@ -12,14 +12,14 @@ import re
 import sys
 from collections.abc import Iterator, Sequence
 from pathlib import Path
-from typing import Any, TypeGuard
+from typing import Any, TypeGuard, cast
 
 import httpx2
 import pytest
 
 from greenrobin_stocks import Client, FullLoginRequiredError
 from tests.conftest import HttpMock
-from tests.harness import FakeClock
+from tests.harness import FakeClock, build_client
 from tests.integration.final_gate import command
 from tests.integration.final_gate.command import launch, parse_arguments
 from tests.integration.final_gate.gate import Gate, GatedTransport
@@ -102,9 +102,13 @@ def refusing_step() -> ProductStep:
 
 
 @pytest.fixture
-def logged_out(http: HttpMock, tmp_path: Path) -> Iterator[tuple[Client, Gate]]:
-    """A logged-out client storing under ``tmp_path``, with no session file, behind a gate."""
-    gate = Gate(io.StringIO(), io.StringIO())
+def logged_out(http: HttpMock, tmp_path: Path) -> Iterator[tuple[Client, Gate, io.StringIO]]:
+    """A logged-out client storing under ``tmp_path``, with no session file, behind a gate.
+
+    The third item is the gate's output.
+    """
+    stdout = io.StringIO()
+    gate = Gate(io.StringIO(), stdout)
     http_client = httpx2.Client(
         transport=GatedTransport(gate, httpx2.MockTransport(http.handle)),
         follow_redirects=True,
@@ -112,7 +116,7 @@ def logged_out(http: HttpMock, tmp_path: Path) -> Iterator[tuple[Client, Gate]]:
     )
     client = Client(session_path=tmp_path / "tokens", http_client=http_client)
     try:
-        yield client, gate
+        yield client, gate, stdout
     finally:
         client.close()
         http_client.close()
@@ -181,18 +185,15 @@ def test_the_options_this_task_defines_are_all_mapped(capsys: pytest.CaptureFixt
 
 
 def test_with_no_session_file_launch_stops_with_the_setup_message_and_sends_nothing(
-    logged_out: tuple[Client, Gate], http: HttpMock, monkeypatch: pytest.MonkeyPatch
+    logged_out: tuple[Client, Gate, io.StringIO], http: HttpMock, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    client, gate = logged_out
+    client, gate, stdout = logged_out
     monkeypatch.setattr(command, "run", run_not_reached)
-    stdout = io.StringIO()
 
     code = launch(
         list(EVERY_OPTION),
         client=client,
         gate=gate,
-        stdin=io.StringIO(),
-        stdout=stdout,
         clock=FakeClock(),
     )
 
@@ -214,8 +215,6 @@ def test_a_full_login_required_stops_with_the_setup_message_and_sends_nothing(
         list(EVERY_OPTION),
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
         login=full_login_required,
     )
@@ -245,8 +244,6 @@ def test_a_logged_in_launch_reaches_run_with_the_collected_product_steps(
         ["--stock", "PENYX"],
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
         login=logins.append,
     )
@@ -261,26 +258,24 @@ def test_a_logged_in_launch_reaches_run_with_the_collected_product_steps(
 
 
 def test_a_run_reached_under_pytests_capture_stops_at_its_first_order(
-    final_gate_setup: FinalGateFactory,
-    final_gate_scenario: FinalGateScenarioFactory,
-    http: HttpMock,
+    final_gate_scenario: FinalGateScenarioFactory, http: HttpMock
 ) -> None:
     if sys.stdin.isatty():
         pytest.skip("pytest runs without capture, so its input is the terminal")
     scenario = final_gate_scenario()
-    setup = final_gate_setup()
+    stdout = io.StringIO()
+    gate = Gate(sys.stdin, stdout)
+    clock = FakeClock()
+    client = build_client(Client, handler=gate.guard(http.handle), clock=clock)
 
-    code = launch(
-        as_argv(scenario.arguments),
-        client=setup.client,
-        gate=setup.gate,
-        stdin=sys.stdin,
-        stdout=setup.stdout,
-        clock=setup.clock,
-        login=no_login,
-    )
+    try:
+        code = launch(
+            as_argv(scenario.arguments), client=client, gate=gate, clock=clock, login=no_login
+        )
+    finally:
+        cast("httpx2.Client", client._state.http).close()
 
-    assert "stopped at limit buy: input is not a terminal" in setup.stdout.getvalue().splitlines()
+    assert "stopped at limit buy: input is not a terminal" in stdout.getvalue().splitlines()
     assert non_gets(http) == []
     assert code == STOP_EXIT
 

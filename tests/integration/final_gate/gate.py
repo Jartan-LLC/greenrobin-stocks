@@ -90,6 +90,16 @@ class Gate:
         self._stdout = stdout
         self._window: _Armed | _Cancelling | _Refusing | None = None
 
+    @property
+    def stdin(self) -> TextIO:
+        """The owner's input, which the approval answers are read from."""
+        return self._stdin
+
+    @property
+    def stdout(self) -> TextIO:
+        """The owner's screen, which the approval screens are written to."""
+        return self._stdout
+
     def check(self, request: httpx2.Request) -> None:
         """Pass ``request``, or raise before anything is sent.
 

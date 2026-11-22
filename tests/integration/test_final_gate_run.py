@@ -141,8 +141,6 @@ def start(
         arguments or scenario.arguments,
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
     )
     return Ran(scenario, setup, code)
@@ -241,8 +239,6 @@ def test_every_read_and_order_names_the_gate_account_and_cancels_only_this_runs_
         arguments,
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
     )
 
@@ -315,8 +311,6 @@ def test_no_single_gate_account_stops_before_any_order(  # noqa: PLR0913, PLR091
         dataclasses.replace(scenario.arguments, account_number=named),
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
     )
 
@@ -350,8 +344,6 @@ def test_a_missing_instrument_stops_before_any_request_naming_its_role(
         arguments,
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
     )
 
@@ -830,8 +822,6 @@ def run_interrupted(setup: FinalGateSetup, scenario: FinalGateScenario) -> list[
             scenario.arguments,
             client=setup.client,
             gate=setup.gate,
-            stdin=setup.stdin,
-            stdout=setup.stdout,
             clock=setup.clock,
         )
     return setup.stdout.getvalue().splitlines()

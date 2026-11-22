@@ -177,8 +177,6 @@ def start(  # noqa: PLR0913 -- the run's knobs a test varies
         arguments,
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
     )
     return Ran(scenario, setup, code, len(calls))

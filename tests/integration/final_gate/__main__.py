@@ -48,8 +48,6 @@ def main() -> int:
             sys.argv[1:],
             client=client,
             gate=gate,
-            stdin=sys.stdin,
-            stdout=sys.stdout,
             clock=SystemClock(),
         )
     finally:

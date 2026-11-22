@@ -215,8 +215,6 @@ def start(
         arguments,
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
         product_steps=steps,
     )
@@ -339,8 +337,6 @@ def test_with_no_product_step_the_line_says_so_and_run_never_scans_the_package(
             arguments,
             client=setup.client,
             gate=setup.gate,
-            stdin=setup.stdin,
-            stdout=setup.stdout,
             clock=setup.clock,
             **extra,
         )

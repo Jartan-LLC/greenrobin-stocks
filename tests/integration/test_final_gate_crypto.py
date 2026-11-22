@@ -164,8 +164,6 @@ def start(
         arguments,
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
         product_steps=(),
     )
@@ -342,8 +340,6 @@ def test_a_90_check_that_sends_or_raises_anything_else_stops_with_nothing_sent( 
         scenario.arguments,
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
         product_steps=(),
     )
@@ -379,8 +375,6 @@ def test_a_90_check_robinhood_refuses_stops_with_its_reason_line(
         dataclasses.replace(scenario.arguments, crypto_only=True),
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
     )
 
@@ -540,8 +534,6 @@ def test_a_crypto_order_answer_without_a_body_stops_with_the_order_listed_open(
         dataclasses.replace(scenario.arguments, crypto_only=True),
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
     )
 
@@ -590,8 +582,6 @@ def test_crypto_only_runs_the_reads_and_the_crypto_section_and_needs_only_the_pa
         arguments,
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
     )
 
@@ -634,8 +624,6 @@ def test_each_missing_role_stops_before_any_request_naming_it(
         dataclasses.replace(scenario.arguments, **{missing: None}),
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
     )
 
@@ -654,8 +642,6 @@ def test_crypto_only_without_the_pair_stops_naming_it(
         arguments,
         client=setup.client,
         gate=setup.gate,
-        stdin=setup.stdin,
-        stdout=setup.stdout,
         clock=setup.clock,
     )
 

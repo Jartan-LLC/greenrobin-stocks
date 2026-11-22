@@ -17,7 +17,7 @@ reason line after a rejection Robinhood answered, and the closing lists, by step
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
-from typing import Final, NoReturn, TextIO, TypeVar
+from typing import Final, NoReturn, TypeVar
 
 from greenrobin_stocks import (
     Account,
@@ -150,13 +150,11 @@ class RunArguments:
     crypto_only: bool = False
 
 
-def run(  # noqa: PLR0913 -- the core takes every collaborator
+def run(
     arguments: RunArguments,
     *,
     client: Client,
     gate: Gate,
-    stdin: TextIO,
-    stdout: TextIO,
     clock: Clock,
     product_steps: Sequence[ProductStep] = (),
 ) -> int:
@@ -165,9 +163,9 @@ def run(  # noqa: PLR0913 -- the core takes every collaborator
     Args:
         arguments: The instruments and the gate account.
         client: A logged-in client whose HTTP client passes each request to ``gate``.
-        gate: The approval gate, reading the owner's answers and showing its screens.
-        stdin: The owner's input; the run stops at its first order unless it is a terminal.
-        stdout: Where the step lines and the closing lists go.
+        gate: The approval gate, reading the owner's answers and showing its screens. The
+            step lines and the closing lists go to its ``stdout``, and the run stops at its
+            first order unless its ``stdin`` is a terminal.
         clock: The clock every wait reads and advances.
         product_steps: The product steps to run; the run never collects them itself.
 
@@ -183,8 +181,6 @@ def run(  # noqa: PLR0913 -- the core takes every collaborator
         arguments,
         client=client,
         gate=gate,
-        stdin=stdin,
-        stdout=stdout,
         clock=clock,
         product_steps=product_steps,
     ).run()
@@ -241,14 +237,12 @@ def _same(state: OrderState) -> OrderState:
 
 
 class _Run:
-    def __init__(  # noqa: PLR0913 -- run's collaborators, held for its steps
+    def __init__(
         self,
         arguments: RunArguments,
         *,
         client: Client,
         gate: Gate,
-        stdin: TextIO,
-        stdout: TextIO,
         clock: Clock,
         product_steps: Sequence[ProductStep],
     ) -> None:
@@ -256,8 +250,8 @@ class _Run:
         self._product_steps = tuple(product_steps)
         self._client = client
         self._gate = gate
-        self._stdin = stdin
-        self._stdout = stdout
+        self._stdin = gate.stdin
+        self._stdout = gate.stdout
         self._clock = clock
         self._number = ""
         self._type = ""
