@@ -3,9 +3,8 @@
 Each `Client` or `AsyncClient` holds its own login: two clients in one process can log in as
 different users, or one can stay logged out. Each account needs its own session file, so give
 the clients of different accounts a different `session_name` or `session_path` (see
-[The session file](#the-session-file)).
-[Keys for the official Crypto Trading API](#keys-for-the-official-crypto-trading-api) says how
-to give a client keys for Robinhood's official Crypto Trading API, which needs no login.
+[The session file](#the-session-file)). The section "Keys for the official Crypto Trading API"
+says how to give a client keys for that API, which needs no login.
 
 The examples use placeholders: replace `<username>`, `<password>` and the paths with your
 own.
