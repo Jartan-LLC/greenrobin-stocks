@@ -140,6 +140,17 @@ is the reason, the request's exception is its `__cause__`.
 gives the steps, and [Renewal during use](project:authentication.md#renewal-during-use) when it
 happens ([`FullLoginRequiredError`](project:#greenrobin_stocks.FullLoginRequiredError)).
 
+### SessionUsernameMismatchError
+
+Derives from `GreenrobinStocksError`. `login()` was given another username than the one the
+session file records, ignoring case and leading or trailing spaces; a full login records its
+username in the file it writes. Nothing is sent: the client stays logged out and the file is
+left as it is. `session_file` names the file, and so does the message, which names neither
+username. Each account needs its own session file, so build the other account's client with a
+different `session_name` or `session_path`. A file that records no username, such as one a token
+login wrote, is used whatever username `login()` is given
+([`SessionUsernameMismatchError`](project:#greenrobin_stocks.SessionUsernameMismatchError)).
+
 ### VerificationTimeoutError
 
 Derives from `GreenrobinStocksError`. Robinhood asked to verify a login and one step of the
