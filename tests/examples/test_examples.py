@@ -13,6 +13,7 @@ import importlib
 import logging
 import os
 import re
+from collections import Counter
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -85,11 +86,15 @@ def python_blocks(markdown: str) -> list[str]:
     return blocks
 
 
+def example_files(root: Path) -> list[Path]:
+    """``README.md``, then each page under ``root``, in sorted order."""
+    return [root / "README.md", *sorted((root / PAGES).glob("*.md"))]
+
+
 def collect(root: Path) -> list[Block]:
     """Every runnable block under ``root``: ``README.md``'s, then each page's in sorted order."""
-    files = [root / "README.md", *sorted((root / PAGES).glob("*.md"))]
     blocks: list[Block] = []
-    for file in files:
+    for file in example_files(root):
         if not file.is_file():
             continue
         path = file.relative_to(root).as_posix()
@@ -104,15 +109,21 @@ def replies_module(path: str) -> str:
     return f"{REPLIES_PACKAGE}.{stem}"
 
 
-def replies_for(module: str, number: int) -> Registration | None:
-    """Block ``number``'s registration in ``module``, or None if the module or key is absent."""
+def replies_in(module: str) -> Mapping[int, Registration] | None:
+    """The ``REPLIES`` of ``module``, or None if there is no such module."""
     try:
         replies = importlib.import_module(module)
     except ModuleNotFoundError as error:
         if error.name != module:
             raise
         return None
-    return cast("Mapping[int, Registration]", replies.REPLIES).get(number)
+    return cast("Mapping[int, Registration]", replies.REPLIES)
+
+
+def replies_for(module: str, number: int) -> Registration | None:
+    """Block ``number``'s registration in ``module``, or None if the module or key is absent."""
+    replies = replies_in(module)
+    return None if replies is None else replies.get(number)
 
 
 def _restore_handlers(logger: logging.Logger, saved: list[logging.Handler]) -> None:
@@ -168,3 +179,17 @@ def test_the_readme_and_the_pages_have_runnable_blocks() -> None:
 
     assert "README.md" in paths
     assert any(path.startswith(f"{PAGES}/") for path in paths)
+
+
+def test_every_replies_key_names_a_block() -> None:
+    # HttpMock doesn't fail on a reply nothing used, so a removed block's key would linger.
+    counts = Counter(block.path for block in BLOCKS)
+    stale: dict[str, list[int]] = {}
+    for file in example_files(PROJECT_ROOT):
+        path = file.relative_to(PROJECT_ROOT).as_posix()
+        replies = replies_in(replies_module(path)) or {}
+        extra = sorted(set(replies) - set(range(1, counts[path] + 1)))
+        if extra:
+            stale[path] = extra
+
+    assert not stale, f"REPLIES keys with no block: {stale}"
