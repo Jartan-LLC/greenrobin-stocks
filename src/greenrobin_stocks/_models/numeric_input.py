@@ -90,12 +90,13 @@ def check_number(value: object, name: str) -> Decimal:
             a non-finite ``Decimal``, or a number with more than 100 digits before or
             after the decimal point.
 
-    >>> check_number("1.50", "limit_price")
-    Decimal('1.50')
-    >>> check_number("abc", "amount")
-    Traceback (most recent call last):
-        ...
-    ValueError: amount must be a finite decimal number, not 'abc'
+    Example:
+        >>> check_number("1.50", "limit_price")
+        Decimal('1.50')
+        >>> check_number("abc", "amount")
+        Traceback (most recent call last):
+            ...
+        ValueError: amount must be a finite decimal number, not 'abc'
     """
     if isinstance(value, Decimal | str):
         return _check_size(_read_exact(value, name), name)
@@ -125,12 +126,13 @@ def plain_decimal(value: Decimal) -> str:
         ValueError: ``value`` isn't finite, or has more than 100 digits before or after
             the decimal point; :func:`check_number` refuses both already.
 
-    >>> plain_decimal(Decimal("1E+3"))
-    '1000'
-    >>> plain_decimal(Decimal("1E-7"))
-    '0.0000001'
-    >>> plain_decimal(Decimal("1.50"))
-    '1.50'
+    Example:
+        >>> plain_decimal(Decimal("1E+3"))
+        '1000'
+        >>> plain_decimal(Decimal("1E-7"))
+        '0.0000001'
+        >>> plain_decimal(Decimal("1.50"))
+        '1.50'
     """
     name = "a number to write"
     # Before _check_size, which raises InvalidOperation on a NaN and calls an infinity too long.

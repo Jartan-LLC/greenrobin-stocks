@@ -72,6 +72,9 @@ def number_field() -> Decimal | None:
     (``expected a decimal number``): a malformed string (``"1,000"``, ``" 5 "``), ``NaN``
     or an infinity, a boolean, an object or a list.
 
+    Returns:
+        The field's declaration, for a class attribute annotated ``Decimal | None``.
+
     Example:
         >>> from decimal import Decimal
         >>> from greenrobin_stocks._models.base import Model, build, number_field
@@ -83,9 +86,6 @@ def number_field() -> Decimal | None:
         Decimal('123.4500')
         >>> quote.ask
         Decimal('0.1')
-
-    Returns:
-        The field's declaration, for a class attribute annotated ``Decimal | None``.
     """
     return kind_field(_NUMBER)
 
@@ -98,14 +98,14 @@ def count_field() -> int | None:
     (``"1234.5"``), a count of more than 100 digits, or any value ``number_field`` refuses
     can't be read (``expected a whole number``).
 
+    Returns:
+        The field's declaration, for a class attribute annotated ``int | None``.
+
     Example:
         >>> from greenrobin_stocks._models.base import Model, build, count_field
         >>> class Volume(Model):
         ...     volume: int | None = count_field()
         >>> build(Volume, {"volume": "1234.000000"}).volume
         1234
-
-    Returns:
-        The field's declaration, for a class attribute annotated ``int | None``.
     """
     return kind_field(_COUNT)

@@ -75,12 +75,13 @@ def check_day(value: object, name: str) -> datetime.date:
         ValueError: ``value`` is a string not written ``YYYY-MM-DD`` in ASCII digits, or
             naming a day that doesn't exist.
 
-    >>> check_day("2028-02-29", "date")
-    datetime.date(2028, 2, 29)
-    >>> check_day("2026-02-29", "date")
-    Traceback (most recent call last):
-        ...
-    ValueError: date must be a calendar day written YYYY-MM-DD, not '2026-02-29'
+    Example:
+        >>> check_day("2028-02-29", "date")
+        datetime.date(2028, 2, 29)
+        >>> check_day("2026-02-29", "date")
+        Traceback (most recent call last):
+            ...
+        ValueError: date must be a calendar day written YYYY-MM-DD, not '2026-02-29'
     """
     if isinstance(value, datetime.datetime):
         msg = (
@@ -114,8 +115,9 @@ def day_text(day: datetime.date) -> str:
     Returns:
         The day, its year written with four digits.
 
-    >>> day_text(datetime.date(2026, 1, 2))
-    '2026-01-02'
+    Example:
+        >>> day_text(datetime.date(2026, 1, 2))
+        '2026-01-02'
     """
     return datetime.date.isoformat(day)
 
@@ -140,10 +142,11 @@ def check_instant(value: object, name: str) -> str:
         ValueError: ``value`` is a ``datetime`` outside the years 1 to 9999 once in UTC,
             or an empty or blank string.
 
-    >>> check_instant(datetime.datetime(2026, 11, 20, 14, 30, 0, 250000, tzinfo=datetime.UTC), "start_date")
-    '2026-11-20T14:30:00.250000Z'
-    >>> check_instant(" 2026-11-20T14:30:00-05:00 ", "start_date")
-    '2026-11-20T14:30:00-05:00'
+    Example:
+        >>> check_instant(datetime.datetime(2026, 11, 20, 14, 30, 0, 250000, tzinfo=datetime.UTC), "start_date")
+        '2026-11-20T14:30:00.250000Z'
+        >>> check_instant(" 2026-11-20T14:30:00-05:00 ", "start_date")
+        '2026-11-20T14:30:00-05:00'
     """
     if isinstance(value, datetime.datetime):
         return _instant_text(value, name)

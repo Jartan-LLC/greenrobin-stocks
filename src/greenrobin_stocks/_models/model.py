@@ -188,6 +188,12 @@ def declared_fields(model: type[Model]) -> tuple[str, ...]:
     model's ``.raw`` a caller can find the received keys the model doesn't declare, and
     the declared keys it didn't receive, without reading a value.
 
+    Args:
+        model: The model class.
+
+    Returns:
+        The declared field names.
+
     Example:
         >>> from greenrobin_stocks._models.base import Model, declared_fields, text_field
         >>> class Quote(Model):
@@ -195,12 +201,6 @@ def declared_fields(model: type[Model]) -> tuple[str, ...]:
         ...     venue: str | None = text_field()
         >>> declared_fields(Quote)
         ('symbol', 'venue')
-
-    Args:
-        model: The model class.
-
-    Returns:
-        The declared field names.
     """
     return tuple(name for name, _ in _KINDS.get(model, ()))
 

@@ -67,15 +67,15 @@ def id_field() -> str | None:
     (``expected a hyphenated UUID``): no hyphens, braces, a ``urn:uuid:`` prefix, another
     length or a number.
 
+    Returns:
+        The field's declaration, for a class attribute annotated ``str | None``.
+
     Example:
         >>> from greenrobin_stocks._models.base import Model, build, id_field
         >>> class Order(Model):
         ...     id: str | None = id_field()
         >>> build(Order, {"id": "0F8FAD5B-D9CB-469F-A165-70867728950E"}).id
         '0F8FAD5B-D9CB-469F-A165-70867728950E'
-
-    Returns:
-        The field's declaration, for a class attribute annotated ``str | None``.
     """
     return kind_field(_ID)
 
@@ -99,6 +99,14 @@ def state_field(states: type[_S]) -> _S | None:
     (``expected one of the <states> values``). The members are looked up by value
     directly, so a ``_missing_`` hook on ``states`` never widens what is accepted.
 
+    Args:
+        states: The ``enum.Enum`` subclass whose members are the field's states, each
+            with a distinct ``str`` value. Anything else raises ``TypeError`` naming the
+            class and field when the model class is defined.
+
+    Returns:
+        The field's declaration, for a class attribute annotated ``<states> | None``.
+
     Example:
         >>> import enum
         >>> from greenrobin_stocks._models.base import Model, build, state_field
@@ -109,14 +117,6 @@ def state_field(states: type[_S]) -> _S | None:
         ...     state: OrderState | None = state_field(OrderState)
         >>> build(Order, {"state": "filled"}).state
         <OrderState.FILLED: 'filled'>
-
-    Args:
-        states: The ``enum.Enum`` subclass whose members are the field's states, each
-            with a distinct ``str`` value. Anything else raises ``TypeError`` naming the
-            class and field when the model class is defined.
-
-    Returns:
-        The field's declaration, for a class attribute annotated ``<states> | None``.
     """
     error = _state_declaration_error(states)
     members: dict[str, _S] = {} if error else {member.value: member for member in states}
@@ -145,15 +145,15 @@ def boolean_field() -> bool | None:
     Anything else can't be read (``expected true or false``), ``"true"``, ``0`` and ``1``
     included.
 
+    Returns:
+        The field's declaration, for a class attribute annotated ``bool | None``.
+
     Example:
         >>> from greenrobin_stocks._models.base import Model, build, boolean_field
         >>> class Order(Model):
         ...     cancelled: bool | None = boolean_field()
         >>> build(Order, {"cancelled": False}).cancelled
         False
-
-    Returns:
-        The field's declaration, for a class attribute annotated ``bool | None``.
     """
     return kind_field(_BOOLEAN)
 
@@ -176,6 +176,9 @@ def date_field() -> datetime.date | None:
     exist, another format, a timestamp or a number. A field named ``date`` is annotated
     ``datetime.date | None``, since the field's own name would shadow ``date``.
 
+    Returns:
+        The field's declaration, for a class attribute annotated ``datetime.date | None``.
+
     Example:
         >>> import datetime
         >>> from greenrobin_stocks._models.base import Model, build, date_field
@@ -183,9 +186,6 @@ def date_field() -> datetime.date | None:
         ...     date: datetime.date | None = date_field()
         >>> build(Dividend, {"date": "2026-11-16"}).date
         datetime.date(2026, 11, 16)
-
-    Returns:
-        The field's declaration, for a class attribute annotated ``datetime.date | None``.
     """
     return kind_field(_DATE)
 
@@ -229,6 +229,10 @@ def timestamp_field() -> datetime.datetime | None:
     not rounded; ``.raw`` keeps them. A timestamp without a zone, a date alone or a number
     can't be read (``expected a timestamp with a time zone``).
 
+    Returns:
+        The field's declaration, for a class attribute annotated
+        ``datetime.datetime | None``.
+
     Example:
         >>> import datetime
         >>> from greenrobin_stocks._models.base import Model, build, timestamp_field
@@ -237,10 +241,6 @@ def timestamp_field() -> datetime.datetime | None:
         >>> order = build(Order, {"created_at": "2026-11-16T09:30:00.123456789-05:00"})
         >>> order.created_at.isoformat()
         '2026-11-16T09:30:00.123456-05:00'
-
-    Returns:
-        The field's declaration, for a class attribute annotated
-        ``datetime.datetime | None``.
     """
     return kind_field(_TIMESTAMP)
 
@@ -258,6 +258,13 @@ def converted_field(convert: Callable[[Any], _T]) -> _T | None:
     error. A bug in the callable, such as an ``AttributeError``, is reported the same way,
     so test the callable on its own.
 
+    Args:
+        convert: The area's conversion. Its ``__qualname__``, else its type's, names it in
+            the error message.
+
+    Returns:
+        The field's declaration, for a class attribute annotated ``<result type> | None``.
+
     Example:
         >>> from fractions import Fraction
         >>> from greenrobin_stocks._models.base import Model, build, converted_field
@@ -271,13 +278,6 @@ def converted_field(convert: Callable[[Any], _T]) -> _T | None:
         Traceback (most recent call last):
         ...
         greenrobin_stocks._models.errors.UnreadableFieldError: Split.ratio: expected a value read_ratio accepts
-
-    Args:
-        convert: The area's conversion. Its ``__qualname__``, else its type's, names it in
-            the error message.
-
-    Returns:
-        The field's declaration, for a class attribute annotated ``<result type> | None``.
     """
     name = getattr(convert, "__qualname__", None) or type(convert).__qualname__
     return kind_field(FieldKind(f"a value {name} accepts", convert))
