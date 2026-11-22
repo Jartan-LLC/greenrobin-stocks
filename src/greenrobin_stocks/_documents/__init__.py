@@ -17,9 +17,10 @@ the package root read the same way in each slot:
 The slot is composed from three sub-packages, each with its own mixins and ``__all__``:
 ``_account_documents`` (the document list and downloads), ``_watchlists`` (watchlist reads
 and edits) and ``_export`` (the CSV export). This module is their only composition: the
-mixins derive from the three sub-packages' in that order, and
-``__all__`` merges theirs in the same order. At import, a member two sub-packages define,
-or one defines beside the core base, and a class two of them export, fail naming it.
+mixins derive from the three sub-packages' mixins in that order, and ``__all__`` merges their
+lists in the same order. Importing fails, naming the member or class, when two sub-packages
+define the same member, a sub-package defines a member the core base has, or two
+sub-packages export the same class.
 ``_paths`` holds the directory and file-name checks the downloads and the export share.
 """
 

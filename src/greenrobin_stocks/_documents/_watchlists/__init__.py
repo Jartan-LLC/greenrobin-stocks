@@ -1,8 +1,7 @@
 """Watchlists: watchlist reads, then watchlist edits.
 
 The sub-package holds the reads, the symbol edits, and the lists' creation, renaming and
-deletion. The slot's composition, ``greenrobin_stocks._documents``, already composes
-this package's mixins and ``__all__``.
+deletion.
 
 The methods of ``SyncMethods`` and ``AsyncMethods`` are each guarded and one line over a
 routine: ``lists.py`` holds the routines every method shares, ``items.py`` the items read and

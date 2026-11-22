@@ -3,8 +3,7 @@
 This sub-package holds the three export methods of ``SyncMethods`` and ``AsyncMethods``,
 each guarded and one line over a routine of ``routines.py``. ``files.py`` decides where the
 CSV goes and holds the one callable that writes it; ``rows.py`` decides which orders are
-written and their cells. It exports nothing. The slot's composition,
-``greenrobin_stocks._documents``, already composes this package's mixins and ``__all__``.
+written and their cells. It exports nothing.
 """
 
 import os

@@ -28,7 +28,9 @@ def list_url(list_id: str) -> str:
 
 
 class WatchlistOwner(Model):
-    """The user's profile, read only for its id, a new list's owner; private.
+    """The user's profile, read only for its id, which is sent as a new list's owner.
+
+    Not exported.
 
     Every field may be ``None`` when Robinhood leaves it out or sends it empty. Fields not
     listed here stay reachable through ``.raw``.
