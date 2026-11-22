@@ -88,15 +88,15 @@ def new_client_order_id() -> str:
     return str(uuid.uuid4())
 
 
-def _checked_client_order_id(value: object) -> str | None:
-    """Return the caller's client order id unchanged, or ``None`` when none is given.
+def _checked_client_order_id(value: object) -> str:
+    """Return the caller's client order id unchanged, or a fresh one when none is given.
 
     Raises:
         TypeError: ``value`` is neither ``None`` nor a ``str``.
         ValueError: ``value`` is empty.
     """
     if value is None:
-        return None
+        return new_client_order_id()
     if not isinstance(value, str):
         msg = f"client_order_id must be a str or None, not {type(value).__name__}"
         raise TypeError(msg)
@@ -195,24 +195,23 @@ def _place(  # noqa: PLR0913 -- one argument per part of the order, in the metho
     checked_amount = positive(amount_value, amount_name)
     checked_side = choice(side, "side", SIDES)
     checked_prices = [(name, positive(value, name)) for name, value in prices]
-    form = "quantity" if amount_in is _NOT_TAKEN else choice(amount_in, "amount_in", AMOUNT_FORMS)
+    by_quantity = (
+        amount_in is _NOT_TAKEN or choice(amount_in, "amount_in", AMOUNT_FORMS) == "quantity"
+    )
     checked_time_in_force = (
         None
         if time_in_force is _NOT_TAKEN
         else choice(time_in_force, "time_in_force", TIMES_IN_FORCE)
     )
-    given_client_order_id = _checked_client_order_id(client_order_id)
+    checked_client_order_id = _checked_client_order_id(client_order_id)
 
     pair = yield from _read_pair(state, checked_symbol)
-    by_quantity = form == "quantity"
-    if by_quantity:
-        _check_increment(
-            checked_symbol, amount_name, checked_amount, pair.asset_increment, "asset_increment"
-        )
-    else:
-        _check_increment(
-            checked_symbol, amount_name, checked_amount, pair.quote_increment, "quote_increment"
-        )
+    amount_increment, amount_field = (
+        (pair.asset_increment, "asset_increment")
+        if by_quantity
+        else (pair.quote_increment, "quote_increment")
+    )
+    _check_increment(checked_symbol, amount_name, checked_amount, amount_increment, amount_field)
     for name, value in checked_prices:
         _check_increment(checked_symbol, name, value, pair.quote_increment, "quote_increment")
 
@@ -222,17 +221,14 @@ def _place(  # noqa: PLR0913 -- one argument per part of the order, in the metho
     config |= {name: plain_decimal(value) for name, value in checked_prices}
     if checked_time_in_force is not None:
         config["time_in_force"] = checked_time_in_force
-    sent_client_order_id = (
-        new_client_order_id() if given_client_order_id is None else given_client_order_id
-    )
     body: dict[str, JSONValue] = {
         "symbol": checked_symbol,
-        "client_order_id": sent_client_order_id,
+        "client_order_id": checked_client_order_id,
         "side": checked_side,
         "type": order_type,
         f"{order_type}_order_config": config,
     }
-    return (yield from _send(state, body, sent_client_order_id))
+    return (yield from _send(state, body, checked_client_order_id))
 
 
 def _market(
