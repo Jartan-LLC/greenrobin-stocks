@@ -102,13 +102,14 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   VIX, RUT and XSP (#83).
 - Crypto historicals take `interval="minute"` (#74).
 - The package ships type information (`py.typed`), so type checkers read its annotations.
-- Documentation pages: the public API convention (names, argument order, keyword-only options,
-  return types and errors); the support contract (what counts under semantic versioning,
-  supported Python versions, which versions get fixes, the deprecation rule); the logging
-  standard; an authentication guide covering login, the CAPTCHA token, stored-session and
-  token logins, the session file, renewal, a scheduled `refresh_token()`, `keep_alive_age`,
-  logout and why `mfa_code` is gone (#62); and a page listing what became of each name the
-  private 3.4.16 build exported, with every 4.0.0 method's signature.
+- Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
+  renamed and removed function and argument; the public API convention (names, argument order,
+  keyword-only options, return types and errors); the support contract (what counts under
+  semantic versioning, supported Python versions, which versions get fixes, the deprecation
+  rule); the logging standard; an authentication guide covering login, the CAPTCHA token,
+  stored-session and token logins, the session file, renewal, a scheduled `refresh_token()`,
+  `keep_alive_age`, logout and why `mfa_code` is gone (#62); and a page listing what became of
+  each name the private 3.4.16 build exported, with every 4.0.0 method's signature.
 - `SECURITY.md` states a first response to a private report within 7 days, and which versions
   get security fixes.
 
