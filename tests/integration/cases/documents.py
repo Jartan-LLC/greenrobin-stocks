@@ -10,6 +10,7 @@ from typing import TypeVar, cast
 
 from greenrobin_stocks._documents._account_documents.models import Document
 from greenrobin_stocks._documents._watchlists.models import Watchlist
+from tests.integration.cases import given
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
 
 _M = TypeVar("_M")
@@ -29,8 +30,7 @@ def _saved(ctx: CaseContext) -> list[Path]:
 
 def _download_document(ctx: CaseContext) -> object:
     document = _first(ctx.source_value, Document)
-    # A missing link is passed on, and the method's own check fails the case.
-    ctx.client.download_document(cast("str", document.download_url), dirpath=ctx.tmp_dir)
+    ctx.client.download_document(given(document.download_url), dirpath=ctx.tmp_dir)
     return _saved(ctx)
 
 
@@ -68,7 +68,7 @@ def _export_crypto_orders(ctx: CaseContext) -> object:
 
 def _watchlist_by_name(ctx: CaseContext) -> object:
     watchlist = _first(ctx.source_value, Watchlist)
-    return ctx.client.get_watchlist_by_name(cast("str", watchlist.display_name))
+    return ctx.client.get_watchlist_by_name(given(watchlist.display_name))
 
 
 CASES = (

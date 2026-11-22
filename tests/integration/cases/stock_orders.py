@@ -7,6 +7,7 @@ tax lots, so it is also the source of the accounts area's tax-lot reads of one o
 from typing import TypeVar, cast
 
 from greenrobin_stocks import StockOrder
+from tests.integration.cases import given
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
 
 _M = TypeVar("_M")
@@ -22,8 +23,7 @@ def _first(value: object, model: type[_M]) -> _M:
 
 
 def _stock_order_info(ctx: CaseContext) -> object:
-    # A missing id passes through, and the method's own argument check refuses it.
-    return ctx.client.get_stock_order_info(cast("str", _first(ctx.source_value, StockOrder).id))
+    return ctx.client.get_stock_order_info(given(_first(ctx.source_value, StockOrder).id))
 
 
 CASES = (

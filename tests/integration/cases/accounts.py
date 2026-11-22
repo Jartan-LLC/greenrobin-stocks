@@ -8,6 +8,7 @@ module.
 from typing import TypeVar, cast
 
 from greenrobin_stocks import Dividend, StockOrder, StockPosition
+from tests.integration.cases import given
 from tests.integration.registry import CaseContext, NeverCall, ReadCase
 
 _M = TypeVar("_M")
@@ -22,26 +23,22 @@ def _first(value: object, model: type[_M]) -> _M:
     raise TypeError(f"the source is not a list of {model.__name__}")
 
 
-# In the sourced calls below, a missing field passes through, and the method's own argument
-# check refuses it.
-
-
 def _tax_lots(ctx: CaseContext) -> object:
-    return ctx.client.get_tax_lots(cast("str", _first(ctx.source_value, StockPosition).symbol))
+    return ctx.client.get_tax_lots(given(_first(ctx.source_value, StockPosition).symbol))
 
 
 def _dividends_by_instrument(ctx: CaseContext) -> object:
     dividend = _first(ctx.source_value, Dividend)
     dividends = cast("list[Dividend]", ctx.source_value)
-    return ctx.client.get_dividends_by_instrument(cast("str", dividend.instrument), dividends)
+    return ctx.client.get_dividends_by_instrument(given(dividend.instrument), dividends)
 
 
 def _closed_tax_lots(ctx: CaseContext) -> object:
-    return ctx.client.get_closed_tax_lots(cast("str", _first(ctx.source_value, StockOrder).id))
+    return ctx.client.get_closed_tax_lots(given(_first(ctx.source_value, StockOrder).id))
 
 
 def _selected_tax_lots(ctx: CaseContext) -> object:
-    return ctx.client.get_selected_tax_lots(cast("str", _first(ctx.source_value, StockOrder).id))
+    return ctx.client.get_selected_tax_lots(given(_first(ctx.source_value, StockOrder).id))
 
 
 CASES = (

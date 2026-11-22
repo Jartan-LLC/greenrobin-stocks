@@ -3,6 +3,7 @@
 from typing import TypeVar, cast
 
 from greenrobin_stocks import OptionOrder
+from tests.integration.cases import given
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
 
 _M = TypeVar("_M")
@@ -18,8 +19,7 @@ def _first(value: object, model: type[_M]) -> _M:
 
 
 def _option_order_info(ctx: CaseContext) -> object:
-    # A missing id passes through, and the method's own argument check refuses it.
-    return ctx.client.get_option_order_info(cast("str", _first(ctx.source_value, OptionOrder).id))
+    return ctx.client.get_option_order_info(given(_first(ctx.source_value, OptionOrder).id))
 
 
 CASES = (

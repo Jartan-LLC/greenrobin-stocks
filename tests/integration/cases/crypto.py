@@ -8,6 +8,7 @@ No case skips for a missing crypto account: the crypto reads return empty for on
 from typing import TypeVar, cast
 
 from greenrobin_stocks._crypto.models import CryptoOrder, CurrencyPair
+from tests.integration.cases import given
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
 
 CRYPTO = "BTC"
@@ -23,20 +24,19 @@ def _first(value: object, model: type[_M]) -> _M:
     return item
 
 
-# A missing id is passed on below, and the method's own check fails the case.
 def _crypto_info_by_id(ctx: CaseContext) -> object:
     pair = _first(ctx.source_value, CurrencyPair)
-    return ctx.client.get_crypto_info_by_id(cast("str", pair.id))
+    return ctx.client.get_crypto_info_by_id(given(pair.id))
 
 
 def _crypto_quote_from_id(ctx: CaseContext) -> object:
     pair = _first(ctx.source_value, CurrencyPair)
-    return ctx.client.get_crypto_quote_from_id(cast("str", pair.id))
+    return ctx.client.get_crypto_quote_from_id(given(pair.id))
 
 
 def _crypto_order_info(ctx: CaseContext) -> object:
     order = _first(ctx.source_value, CryptoOrder)
-    return ctx.client.get_crypto_order_info(cast("str", order.id))
+    return ctx.client.get_crypto_order_info(given(order.id))
 
 
 CASES = (

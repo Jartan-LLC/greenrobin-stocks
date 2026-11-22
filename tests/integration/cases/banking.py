@@ -3,6 +3,7 @@
 from typing import TypeVar, cast
 
 from greenrobin_stocks._banking._bank_records import BankAccount
+from tests.integration.cases import given
 from tests.integration.registry import CaseContext, Kind, NeverCall, ReadCase
 
 _M = TypeVar("_M")
@@ -18,8 +19,7 @@ def _first(value: object, model: type[_M]) -> _M:
 
 def _bank_account_info(ctx: CaseContext) -> object:
     account = _first(ctx.source_value, BankAccount)
-    # A missing id is passed on, and the method's own check fails the case.
-    return ctx.client.get_bank_account_info(cast("str", account.id))
+    return ctx.client.get_bank_account_info(given(account.id))
 
 
 CASES = (
