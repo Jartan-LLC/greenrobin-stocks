@@ -196,12 +196,13 @@ tries again every 0.1 seconds, with no time limit.
 On Windows, the file modes don't apply: the file relies on your user profile being private to
 you, as your home directory is by default.
 
-**Storing off.** With `store_session=False`, a login deletes an existing session file and
-writes none, so every `login` is a full login.
+**Storing off.** With `store_session=False`, the client keeps its session in memory and
+leaves any session file as it is: no login, renewal or logout reads, writes or deletes it, so
+every `login` is a full login.
 
-**When the file can't be used.** A session file, lock file or directory that can't be read,
-created, locked or deleted raises `OSError` before Robinhood issues or rotates any token: from
-`login`, storing off included, which leaves the client logged out and the file as it was; from
+**When the file can't be used.** With storing on, a session file, lock file or directory that
+can't be read, created or locked raises `OSError` before Robinhood issues or rotates any token:
+from `login`, which leaves the client logged out and the file as it was; from
 `refresh_token()`; and from any call whose session is due for renewal, which then isn't sent.
 Writing the session is different: a `login` or `login_with_tokens` whose session can't be
 written logs a WARNING naming the file and the reason, and the client stays logged in, since

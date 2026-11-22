@@ -4,7 +4,8 @@ Each case runs on both clients through the harness. The failure is patched into 
 its read of the session file (``_read``) or in its file lock (``_try_lock``): a file the
 process may not read, or a lock that can't be taken, can't be made alike on every platform.
 A save that fails after Robinhood issued the tokens only logs a WARNING; ``test_login_files``,
-``test_renew`` and ``test_sharing_save_failure`` hold that side. Every token is synthetic.
+``test_renew`` and ``test_sharing_save_failure`` hold that side. A login with storing off uses
+neither file, so neither failure stops it. Every token is synthetic.
 """
 
 import errno
@@ -20,7 +21,7 @@ from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.sessions import renewal_support, support
 from tests.sessions.renewal_support import GuardedClient
-from tests.sessions.support import CHECK_URL, PLANTED_PASSWORD, USERNAME
+from tests.sessions.support import CHECK_URL, PLANTED_PASSWORD, TOKEN_URL, USERNAME
 
 pytestmark = pytest.mark.unit
 
@@ -160,25 +161,26 @@ def test_login_raises_oserror_before_the_refresh_when_the_refused_point_cant_use
     assert session_file.read_bytes() == stored
 
 
-@pytest.mark.parametrize(("store_session", "failure"), [(False, "lock")])
-def test_with_storing_off_login_raises_oserror_and_sends_nothing_when_the_lock_fails(
+@pytest.mark.parametrize("store_session", [False])
+def test_with_storing_off_login_neither_reads_nor_locks_the_session_file(
     logged_out_client: GuardedClient,
     http: HttpMock,
     session_file: Path,
     break_store: BreakStore,
 ) -> None:
-    # GIVEN storing off, an existing session file the login would delete, and a failing lock
+    # GIVEN storing off, an existing session file, and a store whose read or file lock fails
     support.write_session_file(session_file, support.saved_record())
+    stored = session_file.read_bytes()
     break_store()
+    http.post(TOKEN_URL, json=support.token_answer())
 
     # WHEN the caller logs in
-    with pytest.raises(OSError, match="synthetic"):
-        logged_out_client.login(USERNAME, PLANTED_PASSWORD)
+    logged_out_client.login(USERNAME, PLANTED_PASSWORD)
 
-    # THEN nothing was sent, the client is logged out, and the file was not deleted
-    assert http.calls == []
-    assert not logged_out_client.get_login_state().logged_in
-    assert session_file.exists()
+    # THEN the full login went through, and the file is as it was
+    assert requests_sent(http) == [("POST", TOKEN_URL)]
+    assert logged_out_client.get_login_state().logged_in
+    assert session_file.read_bytes() == stored
 
 
 # refresh_token() and renewal during use: the file or lock fails before the refresh

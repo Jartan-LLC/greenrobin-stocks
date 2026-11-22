@@ -10,7 +10,8 @@ With storing on, ``login`` first reads the session file. A file with an access t
 checked with one read carrying it: accepted, the client is logged in from the stored session;
 refused 401, or a file with no access token, goes to the refused point, which renews the
 stored session first and runs a full login with the file's device token only when it can't be
-renewed; any other failure raises, the client logged out and the file kept.
+renewed; any other failure raises, the client logged out and the file kept. With storing off,
+``login`` touches neither the session file nor its lock file: it is a full login.
 
 The token login builds the session from the tokens the caller holds and sends nothing.
 
@@ -57,7 +58,7 @@ from greenrobin_stocks._sessions.state import (
     make_current,
     text,
 )
-from greenrobin_stocks._sessions.store import delete, failure_reason, load, locked, save
+from greenrobin_stocks._sessions.store import failure_reason, load, locked, save
 from greenrobin_stocks._sessions.verification import run_verification
 
 logger = logging.getLogger(__name__)
@@ -173,8 +174,6 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
     try:
         if settings.store_session:
             record = yield from _load_stored(settings.session_file)
-        else:
-            yield from _delete_stored(settings.session_file)
         if record is None:
             yield from _full_login(state, options, device_token=new_device_token())
         elif record.access_token is None:
@@ -191,18 +190,6 @@ def _load_stored(path: Path) -> Routine[SessionRecord | None]:
     handle = yield from locked(path)
     try:
         return (yield from load(path))
-    finally:
-        handle.release()
-
-
-def _delete_stored(path: Path) -> Routine[None]:
-    # No directory, no file: the lock would create the directory for nothing.
-    exists = yield from blocking(path.parent.is_dir)
-    if not exists:
-        return
-    handle = yield from locked(path)
-    try:
-        yield from delete(path)
     finally:
         handle.release()
 

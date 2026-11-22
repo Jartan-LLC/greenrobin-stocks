@@ -55,8 +55,8 @@ built, so a later change of directory moves nothing; ``~`` is not expanded. ``se
 a ``str``, is added to the file's name, ``""`` by default.
 
 ``store_session``, a ``bool``, says whether a login stores its session: with ``True``, the
-default, a login uses and writes the session file; with ``False``, a login deletes an
-existing session file and writes none.
+default, a login uses and writes the session file; with ``False``, the client keeps its
+session in memory and leaves any session file as it is, so every ``login`` is a full login.
 
 ``expires_in``, an ``int`` of at least 1 second, and ``scope``, a ``str``, are sent with the
 login as the token lifetime and scope asked for; they default to ``86400`` and
@@ -111,7 +111,7 @@ class SyncMethods(SyncCore):
         code Robinhood sends by SMS. Once the login succeeds, the client is logged in, and
         with ``store_session`` on its session is written to the session file, readable by
         its owner only. When the login raises, the client stays logged out and no session
-        file is written.
+        file is written. With ``store_session`` off, any session file is left as it is.
 
         Args:
             username: The Robinhood username; asked for on the terminal when not given.
@@ -130,9 +130,9 @@ class SyncMethods(SyncCore):
             RequestFailedError: Another request of the login failed, the stored session's
                 check included, or the stored session's refresh failed before its connection
                 was made, which goes on to no full login; the session file is then kept.
-            OSError: The session file, its lock file or their directory can't be read,
-                created, locked or deleted. It is raised before Robinhood issues or rotates
-                any token, so the session file is as it was.
+            OSError: With ``store_session`` on, the session file, its lock file or their
+                directory can't be read, created or locked. It is raised before Robinhood
+                issues or rotates any token, so the session file is as it was.
         """
         self._run(
             run_login(
@@ -157,10 +157,10 @@ class SyncMethods(SyncCore):
         the client's next request. Given only a refresh token, the client is logged in with
         no access token. The client first ends its current login, once the arguments are
         checked; with ``store_session`` on, the tokens are written to the session file,
-        readable by its owner only, so a later ``login`` on any client can reuse them. A
-        session file or lock file that can't be written or locked doesn't raise: a WARNING
-        names the file, and the client stays logged in. ``None`` and ``""`` count as a
-        token not given.
+        readable by its owner only, so a later ``login`` on any client can reuse them; with
+        it off, any session file is left as it is. A session file or lock file that can't be
+        written or locked doesn't raise: a WARNING names the file, and the client stays
+        logged in. ``None`` and ``""`` count as a token not given.
 
         Args:
             access_token: The access token.
@@ -215,6 +215,8 @@ class SyncMethods(SyncCore):
         refresh, which rotates the pair: every other copy of the old tokens stops working.
         When another sharer of the session file saved a new pair after the call started, the
         call takes that pair instead and sends nothing. The new pair is not handed back.
+        With ``store_session`` off, the new pair stays in memory and any session file is
+        left as it is.
 
         Raises:
             LoginRequiredError: The client is not logged in.
@@ -262,7 +264,7 @@ class AsyncMethods(AsyncCore):
         code Robinhood sends by SMS. Once the login succeeds, the client is logged in, and
         with ``store_session`` on its session is written to the session file, readable by
         its owner only. When the login raises, the client stays logged out and no session
-        file is written.
+        file is written. With ``store_session`` off, any session file is left as it is.
 
         Args:
             username: The Robinhood username; asked for on the terminal when not given.
@@ -281,9 +283,9 @@ class AsyncMethods(AsyncCore):
             RequestFailedError: Another request of the login failed, the stored session's
                 check included, or the stored session's refresh failed before its connection
                 was made, which goes on to no full login; the session file is then kept.
-            OSError: The session file, its lock file or their directory can't be read,
-                created, locked or deleted. It is raised before Robinhood issues or rotates
-                any token, so the session file is as it was.
+            OSError: With ``store_session`` on, the session file, its lock file or their
+                directory can't be read, created or locked. It is raised before Robinhood
+                issues or rotates any token, so the session file is as it was.
         """
         await self._run(
             run_login(
@@ -308,10 +310,10 @@ class AsyncMethods(AsyncCore):
         the client's next request. Given only a refresh token, the client is logged in with
         no access token. The client first ends its current login, once the arguments are
         checked; with ``store_session`` on, the tokens are written to the session file,
-        readable by its owner only, so a later ``login`` on any client can reuse them. A
-        session file or lock file that can't be written or locked doesn't raise: a WARNING
-        names the file, and the client stays logged in. ``None`` and ``""`` count as a
-        token not given.
+        readable by its owner only, so a later ``login`` on any client can reuse them; with
+        it off, any session file is left as it is. A session file or lock file that can't be
+        written or locked doesn't raise: a WARNING names the file, and the client stays
+        logged in. ``None`` and ``""`` count as a token not given.
 
         Args:
             access_token: The access token.
@@ -366,6 +368,8 @@ class AsyncMethods(AsyncCore):
         refresh, which rotates the pair: every other copy of the old tokens stops working.
         When another sharer of the session file saved a new pair after the call started, the
         call takes that pair instead and sends nothing. The new pair is not handed back.
+        With ``store_session`` off, the new pair stays in memory and any session file is
+        left as it is.
 
         Raises:
             LoginRequiredError: The client is not logged in.

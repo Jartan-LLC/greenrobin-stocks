@@ -19,15 +19,18 @@ from typing import Any
 
 import pytest
 
-from greenrobin_stocks import AsyncClient, Client, LoginKind, LoginState
+from greenrobin_stocks import AsyncClient, Client, LoginKind, LoginState, RequestRefusedError
 from greenrobin_stocks._sessions import login as login_module
 from greenrobin_stocks._sessions import store
 from tests.conftest import HttpMock, sent
 from tests.sessions import support
+from tests.sessions.renewal_support import OTHER_ACCESS_TOKEN, OTHER_REFRESH_TOKEN, refresh_answer
 from tests.sessions.support import (
+    GUARDED_URL,
     PLANTED_ACCESS_TOKEN,
     PLANTED_DEVICE_TOKEN,
     PLANTED_PASSWORD,
+    PLANTED_REFRESH_TOKEN,
     TOKEN_URL,
     USERNAME,
     GuardedClient,
@@ -191,27 +194,90 @@ def test_the_login_writes_the_session_file_on_every_os(
     assert record.access_token == PLANTED_ACCESS_TOKEN
 
 
-# Storing off deletes an existing file and writes none
+# Storing off leaves an existing file as it was and writes none
 
 
-@pytest.mark.parametrize("settings", [{"store_session": False}])
-def test_storing_off_deletes_the_file_and_writes_none(
-    logged_out_client: GuardedClient, http: HttpMock, session_file: Path
-) -> None:
+def write_old_session(session_file: Path) -> bytes:
+    """Write a session file with an old device token; return its bytes."""
     session_file.parent.mkdir()
     session_file.write_text(
         json.dumps(
             {"token_type": "Bearer", "access_token": "acc-Old3z", "device_token": OLD_DEVICE_TOKEN}
         )
     )
+    return session_file.read_bytes()
 
+
+@pytest.mark.parametrize("settings", [{"store_session": False}])
+def test_storing_off_leaves_an_existing_file_as_it_was_and_writes_none(
+    logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # GIVEN storing off and an existing session file
+    stored = write_old_session(session_file)
+
+    # WHEN the caller logs in
     log_in(logged_out_client, http)
 
-    assert not session_file.exists()
+    # THEN a full login with a new device token, and the file and its directory as they were
     assert sent(http.calls[0])[2]["device_token"] != OLD_DEVICE_TOKEN
     assert logged_out_client.get_login_state() == LoginState(
         logged_in=True, kind=LoginKind.FULL, session_file=None
     )
+    assert session_file.read_bytes() == stored
+    assert list(session_file.parent.iterdir()) == [session_file]
+
+
+@pytest.mark.parametrize("settings", [{"store_session": False}])
+def test_a_refused_storing_off_login_leaves_an_existing_file_as_it_was(
+    logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # GIVEN storing off, an existing session file, and a login Robinhood refuses
+    stored = write_old_session(session_file)
+    http.post(TOKEN_URL, status=400, json={"detail": "synthetic: wrong password"})
+
+    # WHEN the caller logs in
+    with pytest.raises(RequestRefusedError):
+        logged_out_client.login(USERNAME, PLANTED_PASSWORD)
+
+    # THEN the client is logged out, and the file and its directory are as they were
+    assert not logged_out_client.get_login_state().logged_in
+    assert session_file.read_bytes() == stored
+    assert list(session_file.parent.iterdir()) == [session_file]
+
+
+@pytest.mark.parametrize("settings", [{"store_session": False}])
+def test_storing_off_token_login_renewals_and_logout_leave_an_existing_file_as_it_was(
+    logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # GIVEN storing off, an existing session file, and a client logged in from tokens
+    stored = write_old_session(session_file)
+    logged_out_client.login_with_tokens(
+        access_token=PLANTED_ACCESS_TOKEN,
+        refresh_token=PLANTED_REFRESH_TOKEN,
+        device_token=PLANTED_DEVICE_TOKEN,
+    )
+    http.get(GUARDED_URL, status=401, json={"detail": "synthetic: token refused"})
+    http.post(TOKEN_URL, json=refresh_answer())
+    http.get(GUARDED_URL, json={})
+    http.post(
+        TOKEN_URL,
+        json=refresh_answer(access_token=OTHER_ACCESS_TOKEN, refresh_token=OTHER_REFRESH_TOKEN),
+    )
+
+    # WHEN a call answered 401 renews the session, the caller refreshes it, then logs out
+    logged_out_client.get_guarded()
+    logged_out_client.refresh_token()
+    logged_out_client.logout()
+
+    # THEN both refreshes were sent, and the file and its directory are as they were
+    assert [str(call.request.url) for call in http.calls] == [
+        GUARDED_URL,
+        TOKEN_URL,
+        GUARDED_URL,
+        TOKEN_URL,
+    ]
+    assert session_file.read_bytes() == stored
+    assert list(session_file.parent.iterdir()) == [session_file]
 
 
 @pytest.mark.parametrize("settings", [{"store_session": False}])

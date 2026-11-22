@@ -316,18 +316,15 @@ def test_write_private_puts_the_data_on_disk_before_the_replace(
 # The routines, on both clients
 
 
-def save_load_delete(path: Path, record: SessionRecord) -> Routine[list[SessionRecord | None]]:
+def save_load(path: Path, record: SessionRecord) -> Routine[list[SessionRecord | None]]:
     handle = yield from store.locked(path)
     try:
         absent = yield from store.load(path)
         yield from store.save(path, record)
         loaded = yield from store.load(path)
-        yield from store.delete(path)
-        deleted = yield from store.load(path)
-        yield from store.delete(path)
     finally:
         handle.release()
-    return [absent, loaded, deleted]
+    return [absent, loaded]
 
 
 def under_lock(path: Path) -> Routine[bool]:
@@ -338,15 +335,15 @@ def under_lock(path: Path) -> Routine[bool]:
         handle.release()
 
 
-def test_locked_save_load_delete_then_release(
+def test_locked_save_load_then_release(
     logged_out_client: greenrobin_stocks.Client, harness_run: HarnessRun, tmp_path: Path
 ):
     path = tmp_path / "sessions" / "robinhood.session.json"
 
-    results = logged_out_client._run(save_load_delete(path, FULL))
+    results = logged_out_client._run(save_load(path, FULL))
 
-    assert results == [None, FULL, None]
-    assert not path.exists()
+    assert results == [None, FULL]
+    assert store.decode(path.read_bytes()) == FULL
     assert lock_file(path).exists()
     assert not named_lock_held(path)
     assert file_lock_free(path)

@@ -3,9 +3,8 @@
 It also makes their directories.
 
 ``write_private`` and ``make_private_dirs`` are plain blocking functions; ``locked``,
-``load``, ``save`` and ``delete`` are routines that do their file work through the blocking
-effect. The caller holds ``locked`` around every ``load``, ``save`` and ``delete``, and
-releases it in ``finally``.
+``load`` and ``save`` are routines that do their file work through the blocking effect. The
+caller holds ``locked`` around every ``load`` and ``save``, and releases it in ``finally``.
 
 ``locked`` takes two locks, in one order: the named lock, which serialises the clients of one
 kind in this process, then the file lock on ``<session file>.lock``, which serialises
@@ -21,7 +20,6 @@ import os
 import sys
 import tempfile
 import threading
-from collections.abc import Callable
 from pathlib import Path
 from typing import Final
 
@@ -368,16 +366,6 @@ def save(path: Path, record: SessionRecord) -> Routine[None]:
         record: The session to store.
     """
     yield from blocking(functools.partial(write_private, path, encode(record)))
-
-
-def delete(path: Path) -> Routine[None]:
-    """Delete the session file, under ``locked``; an absent file is no change.
-
-    Args:
-        path: The session file.
-    """
-    remove: Callable[[], None] = functools.partial(path.unlink, missing_ok=True)
-    yield from blocking(remove)
 
 
 def failure_reason(error: OSError) -> str:
