@@ -8,7 +8,7 @@ assertions name this module's cases only.
 
 import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from unittest.mock import call, create_autospec
 
 import pytest
@@ -113,11 +113,34 @@ def test_case_takes_its_planned_source(case: ReadCase) -> None:
 
 
 @pytest.mark.parametrize("case", [c for c in OWN_CASES if c.source], ids=_case_id)
-def test_sourced_case_refuses_a_source_of_another_shape(case: ReadCase, tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        ([], r"^the source holds no \w+$"),
+        (["planted"], r"^the source holds an item that isn't a \w+$"),
+    ],
+    ids=["empty", "another-shape"],
+)
+def test_sourced_case_refuses_a_source_of_another_shape(
+    case: ReadCase, source: list[object], message: str, tmp_path: Path
+) -> None:
     stand_in = create_autospec(Client, instance=True)
 
-    with pytest.raises(TypeError, match="the source holds no"):
-        case.call(CaseContext(stand_in, ["planted"], tmp_path))
+    with pytest.raises(TypeError, match=message):
+        case.call(CaseContext(stand_in, source, tmp_path))
+    assert stand_in.method_calls == []
+
+
+@pytest.mark.parametrize("case", [c for c in OWN_CASES if c.source], ids=_case_id)
+def test_sourced_case_refuses_a_source_with_one_stray_item(case: ReadCase, tmp_path: Path) -> None:
+    # GIVEN the case's planned source, with an item of another shape after it
+    planned = EXPECTED[case.method][0]
+    items = cast("list[object]", planned) if isinstance(planned, list) else [planned]
+    source = [*items, "planted"]
+    stand_in = create_autospec(Client, instance=True)
+
+    with pytest.raises(TypeError, match=r"^the source holds an item that isn't a \w+$"):
+        case.call(CaseContext(stand_in, source, tmp_path))
     assert stand_in.method_calls == []
 
 

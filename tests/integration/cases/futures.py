@@ -56,12 +56,20 @@ def futures_symbol(today: datetime.date) -> str:
     return f"ES{_QUARTERS[month]}{year % 100:02d}"
 
 
-def _first(value: object, model: type[_M]) -> _M:
-    """Return a source's first item (or the source itself), checked to be a ``model``."""
-    item = cast("list[object]", value)[0] if isinstance(value, list) else value
-    if not isinstance(item, model):
+def _items(value: object, model: type[_M]) -> list[_M]:
+    """Return a source's items (or the source itself, alone), each checked to be a ``model``."""
+    items = cast("list[object]", value) if isinstance(value, list) else [value]
+    if not items:
         raise TypeError(f"the source holds no {model.__name__}")
-    return item
+    checked = [item for item in items if isinstance(item, model)]
+    if len(checked) < len(items):
+        raise TypeError(f"the source holds an item that isn't a {model.__name__}")
+    return checked
+
+
+def _first(value: object, model: type[_M]) -> _M:
+    """Return a source's first item (or the source itself), as ``_items`` checks it."""
+    return _items(value, model)[0]
 
 
 # A missing id is passed on below, and the method's own check fails the case.
@@ -81,8 +89,7 @@ def _quote_by_id(ctx: CaseContext) -> object:
 
 
 def _quotes_by_id(ctx: CaseContext) -> object:
-    _first(ctx.source_value, FuturesContract)
-    contracts = cast("list[FuturesContract]", ctx.source_value)
+    contracts = _items(ctx.source_value, FuturesContract)
     return ctx.client.get_futures_quotes_by_id([cast("str", c.id) for c in contracts])
 
 
