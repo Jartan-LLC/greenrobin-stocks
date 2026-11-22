@@ -9,9 +9,8 @@ import re
 from collections.abc import Iterable
 from typing import NamedTuple
 
-# Copied from ci/versions.py, which decides "Latest" for release.yml: the check must agree
-# with it on what a release is, and tests/ can't import ci/ (the sdist leaves ci/ out).
-# tests/ci/test_signature_versions.py checks that the two read every version alike.
+# Copied from ci/versions.py; tests/ci/test_signature_versions.py says why and checks that
+# the two read every version alike.
 _PEP_440 = re.compile(
     r"""
     (?:(?P<epoch>[0-9]+)!)?

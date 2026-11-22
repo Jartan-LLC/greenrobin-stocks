@@ -6,13 +6,13 @@ From the checkout root, run::
 
 It copies the files ``git ls-files --cached --others --exclude-standard`` lists, as they are
 on disk, into a fresh temporary directory outside the checkout, then writes a second copy
-from the first with every time shifted two days. It builds the first copy with
-``uv build``, and the second at least 3 s after the first build started, each into its own
-fresh output directory, with the environment as inherited. When both builds hold the same
-one wheel and one sdist, byte for byte, it copies the first build's pair into ``dist/`` for
-``twine check`` and exits 0. Otherwise it names every difference, or the step that failed,
-on stderr and exits 1; only a failure while copying into ``dist/`` can leave a file of this
-run there. Importing this module only defines names.
+from the first with every time shifted by ``TIME_SHIFT_NS``. It builds the first copy with
+``uv build``, and the second at least ``BUILD_GAP_SECONDS`` after the first build started,
+each into its own fresh output directory, with the environment as inherited. When both
+builds hold the same one wheel and one sdist, byte for byte, it copies the first build's pair
+into ``dist/`` for ``twine check`` and exits 0. Otherwise it names every difference, or the
+step that failed, on stderr and exits 1; only a failure while copying into ``dist/`` can
+leave a file of this run there. Importing this module only defines names.
 """
 
 import contextlib
