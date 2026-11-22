@@ -23,7 +23,8 @@ class SyncMethods(SyncCore):
         An order is open when it has a ``cancel`` URL. Only the orders updated in about the last
         365 days, counted in US Eastern Time, are read: the read starts 365 days and 12 hours
         before the call, so a daylight-saving change can't shorten the window. An open order
-        last updated more than about 365 days ago is not returned. Robinhood documents a 90-day
+        last updated more than about 365 days ago is not returned. As of 2026-11, Robinhood's
+        glossary (https://robinhood.com/us/en/support/articles/360001215323/) gives a 90-day
         expiry for good-til-canceled limit orders, and none for stop-loss, stop-limit or
         trailing-stop orders, so such an order can be a good-til-canceled stop.
         ``cancel_all_stock_orders`` reads without this bound.
@@ -81,9 +82,10 @@ class SyncMethods(SyncCore):
         The open orders are those Robinhood still lets you cancel: an order is open when it has
         a ``cancel`` URL. Unlike ``get_all_open_stock_orders``, which reads only the orders
         updated in about the last 365 days, this reads the whole order history, every page of
-        it, so an open order last updated more than 365 days ago is cancelled too. Robinhood
-        documents no expiry for good-til-canceled stop-loss, stop-limit or trailing-stop orders,
-        so such an order can still be open.
+        it, so an open order last updated more than 365 days ago is cancelled too. As of 2026-11,
+        Robinhood's glossary (https://robinhood.com/us/en/support/articles/360001215323/) gives
+        no expiry for good-til-canceled stop-loss, stop-limit or trailing-stop orders, so such an
+        order can still be open.
 
         With no ``account_number``, the open orders of every account are cancelled; with one, only
         that account's. Every open order's id is checked before the first cancel, and so, given an
@@ -140,7 +142,8 @@ class AsyncMethods(AsyncCore):
         An order is open when it has a ``cancel`` URL. Only the orders updated in about the last
         365 days, counted in US Eastern Time, are read: the read starts 365 days and 12 hours
         before the call, so a daylight-saving change can't shorten the window. An open order
-        last updated more than about 365 days ago is not returned. Robinhood documents a 90-day
+        last updated more than about 365 days ago is not returned. As of 2026-11, Robinhood's
+        glossary (https://robinhood.com/us/en/support/articles/360001215323/) gives a 90-day
         expiry for good-til-canceled limit orders, and none for stop-loss, stop-limit or
         trailing-stop orders, so such an order can be a good-til-canceled stop.
         ``cancel_all_stock_orders`` reads without this bound.
@@ -200,9 +203,10 @@ class AsyncMethods(AsyncCore):
         The open orders are those Robinhood still lets you cancel: an order is open when it has
         a ``cancel`` URL. Unlike ``get_all_open_stock_orders``, which reads only the orders
         updated in about the last 365 days, this reads the whole order history, every page of
-        it, so an open order last updated more than 365 days ago is cancelled too. Robinhood
-        documents no expiry for good-til-canceled stop-loss, stop-limit or trailing-stop orders,
-        so such an order can still be open.
+        it, so an open order last updated more than 365 days ago is cancelled too. As of 2026-11,
+        Robinhood's glossary (https://robinhood.com/us/en/support/articles/360001215323/) gives
+        no expiry for good-til-canceled stop-loss, stop-limit or trailing-stop orders, so such an
+        order can still be open.
 
         With no ``account_number``, the open orders of every account are cancelled; with one, only
         that account's. Every open order's id is checked before the first cancel, and so, given an

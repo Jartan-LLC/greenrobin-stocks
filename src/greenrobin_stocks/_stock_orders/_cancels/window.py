@@ -1,10 +1,12 @@
 """The open-order window: the earliest update time an open-orders read asks for.
 
 The open-order methods' docstrings say which orders the window leaves out, and why
-cancel-all reads without it. Robinhood's 90-day expiry for good-til-canceled limit orders is
-in its glossary entry "Good-til-canceled (GTC)"
-(https://robinhood.com/us/en/support/articles/360001215323/) and its Customer Agreement
-(https://cdn.robinhood.com/assets/robinhood/legal/Robinhood-Customer-Agreement.pdf).
+cancel-all reads without it. As of 2026-11, Robinhood's glossary entry "Good-til-canceled
+(GTC)" (https://robinhood.com/us/en/support/articles/360001215323/) gives a 90-day expiry for
+good-til-canceled limit orders and none for stop-loss, stop-limit or trailing-stop orders. Its
+Customer Agreement
+(https://cdn.robinhood.com/assets/robinhood/legal/Robinhood-Customer-Agreement.pdf) states
+the 90-day expiry too.
 """
 
 import datetime

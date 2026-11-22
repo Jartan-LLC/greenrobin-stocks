@@ -8,8 +8,9 @@ by-dollar quantity) are put on an increment by :func:`shape_price` and
 
 A price below $1 takes at most :data:`BELOW_ONE_PLACES` decimal places, a price from $1 up at
 most :data:`FROM_ONE_PLACES`, and, when the instrument has a ``min_tick_size``, a trading price
-is a whole multiple of it. The below-$1 rule is applied at or below $0.01 too; no live order
-has checked a price that low. A quantity takes at most :data:`QUANTITY_PLACES` decimal places.
+is a whole multiple of it. The below-$1 rule is applied at or below $0.01 too; as of 2026-11,
+no live order has checked a price that low. A quantity takes at most :data:`QUANTITY_PLACES`
+decimal places.
 Places are counted on the value, so ``0.38000`` has 2.
 
 Every step runs in a decimal context of its own, sized from its operands so that products,
