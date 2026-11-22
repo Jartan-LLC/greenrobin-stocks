@@ -151,6 +151,20 @@ def test_a_cancel_answered_with_no_order_raises_after_one_post(
     assert len(cancel_posts(http)) == 1
 
 
+@pytest.mark.usefixtures("futures_account")
+def test_a_cancel_answered_with_a_body_that_isnt_json_raises_after_one_post(
+    client: Client, http: HttpMock
+):
+    http.post(cancel_url(), body="not json")
+
+    with pytest.raises(UnexpectedResponseError, match="body is not JSON") as caught:
+        client.cancel_futures_order(ORDER_ID)
+
+    error = caught.value
+    assert (error.method, error.url, error.status) == ("POST", REDACTED_CANCEL_URL, 200)
+    assert len(cancel_posts(http)) == 1
+
+
 def test_the_cancel_acts_on_the_first_futures_account(client: Client, http: HttpMock):
     http.get(
         ACCOUNTS_URL,
