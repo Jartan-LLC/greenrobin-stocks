@@ -497,6 +497,50 @@ def test_a_cancellation_during_a_pending_async_send_closes_the_routine_and_propa
     held.assert_closed_and_released(asyncio.Lock)
 
 
+def test_a_cancelled_async_blocking_call_keeps_its_lock_until_the_call_ends():
+    name = "drivers-cancel-blocking"
+    order: list[str] = []
+    started = threading.Event()
+    finish = threading.Event()
+
+    def slow() -> None:
+        started.set()
+        finish.wait(5)
+        order.append("first call ends")
+
+    def first() -> Routine[None]:
+        handle = yield from lock(name)
+        try:
+            yield from blocking(slow)
+        finally:
+            handle.release()
+
+    def second() -> Routine[None]:
+        handle = yield from lock(name)
+        order.append("second acquired")
+        handle.release()
+
+    async def main() -> None:
+        one = asyncio.create_task(run_async(state_for("async", ok), first()))
+        await asyncio.to_thread(started.wait, 5)
+        one.cancel()
+        two = asyncio.create_task(run_async(state_for("async", ok), second()))
+        for _ in range(10):
+            await asyncio.sleep(0)
+
+        # Releasing the lock at the cancellation would let the second in by now.
+        assert order == []
+        assert not one.done()
+        finish.set()
+        with pytest.raises(asyncio.CancelledError):
+            await one
+        await two
+
+    asyncio.run(main())
+
+    assert order == ["first call ends", "second acquired"]
+
+
 def run_sync_on(state: ClientState, routine: Routine[None]) -> None:
     run_sync(state, routine)
 

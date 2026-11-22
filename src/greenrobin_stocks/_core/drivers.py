@@ -7,12 +7,17 @@ Failures: an ``Exception`` raised while performing an effect is thrown into the 
 its ``yield`` from outside any handler of the driver, so the driver adds no ``__context__`` or
 ``__cause__``; the routine's own exception reaches the caller unchanged. Any other
 ``BaseException`` (cancellation, ``KeyboardInterrupt``) closes the routine, so its
-``finally`` blocks run and its locks are released, and propagates.
+``finally`` blocks run and its locks are released, and propagates. A worker thread can't be
+stopped, so a task cancelled during a blocking call waits for the call to end first: the
+routine's locks stay held while it runs.
 """
 
 import asyncio
+import contextlib
+import contextvars
 import threading
 import weakref
+from collections.abc import Callable
 from typing import TypeVar, cast
 
 import httpx2
@@ -100,6 +105,22 @@ def _perform_sync(http: httpx2.Client, state: ClientState, effect: Effect) -> ob
             return held
 
 
+async def _blocking_to_its_end(call: Callable[[], object]) -> object:
+    # As ``asyncio.to_thread``, but on the executor's own future: a task wrapping the call
+    # would raise a ``KeyboardInterrupt`` from it out of the event loop, not into the routine.
+    work = asyncio.get_running_loop().run_in_executor(None, contextvars.copy_context().run, call)
+    try:
+        return await asyncio.shield(work)
+    except asyncio.CancelledError:
+        while not work.done():
+            with contextlib.suppress(asyncio.CancelledError):
+                await asyncio.wait((work,))
+        if not work.cancelled():
+            # Retrieved, so a failure after the cancellation isn't logged as never retrieved.
+            work.exception()
+        raise
+
+
 async def _perform_async(http: httpx2.AsyncClient, state: ClientState, effect: Effect) -> object:
     match effect:
         case SendEffect(request):
@@ -108,7 +129,7 @@ async def _perform_async(http: httpx2.AsyncClient, state: ClientState, effect: E
             await state.clock.asleep(seconds)
             return None
         case BlockingEffect(call):
-            return await asyncio.to_thread(call)
+            return await _blocking_to_its_end(call)
         case LockEffect(name):
             held = _loop_lock(name)
             await held.acquire()

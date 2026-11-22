@@ -82,7 +82,9 @@ def blocking(call: Callable[[], _T]) -> Routine[_T]:
     """Run ``call``, which may block, and return what it returns.
 
     ``Client`` runs it inline; ``AsyncClient`` runs it on a worker thread with the caller's
-    context copied, so two blocking calls of one routine may run on different threads.
+    context copied, so two blocking calls of one routine may run on different threads. A
+    cancellation that reaches ``AsyncClient`` during the call waits for the call to end, so
+    the locks the routine holds around it stay held until then.
 
     Args:
         call: The callable to run, taking no argument.
