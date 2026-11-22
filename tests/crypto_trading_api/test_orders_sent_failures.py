@@ -266,9 +266,25 @@ def test_an_unreadable_answer_names_the_model_and_field_without_the_value(
 
     assert str(raised.value) == (
         "CryptoApiOrder.average_price: expected a decimal number; "
-        f"client order id {CLIENT_ORDER_ID}"
+        f"the order may have been placed; client order id {CLIENT_ORDER_ID}"
     )
     assert "synthetic" not in str(raised.value)
+
+
+def test_a_text_answer_says_the_order_may_have_been_placed(
+    client: Client, http: HttpMock, monkeypatch: pytest.MonkeyPatch
+):
+    fix_client_order_id(monkeypatch)
+    serve_pair(http)
+    http.post(ORDERS_URL, status=201, body="synthetic order placed")
+
+    with pytest.raises(CryptoApiOrderUnexpectedResponseError) as raised:
+        place(keyed(client))
+
+    assert str(raised.value).endswith(
+        f"; the order may have been placed; client order id {CLIENT_ORDER_ID}"
+    )
+    assert posts_sent(http) == 1
 
 
 # A 401, no keys, and failures before the POST

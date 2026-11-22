@@ -125,11 +125,40 @@ def test_a_cancel_answered_with_an_order_returns_it(client: Client, http: HttpMo
     assert cancelled.state == "canceled"
 
 
-def test_a_cancel_answered_with_json_that_isnt_an_order_raises(client: Client, http: HttpMock):
-    http.post(CANCEL_URL, json=["synthetic"])
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [
+        pytest.param(["synthetic"], "CryptoApiOrder: expected a JSON object", id="list"),
+        pytest.param("synthetic", "CryptoApiOrder: expected a JSON object", id="string"),
+        pytest.param(
+            order(average_price="synthetic"),
+            "CryptoApiOrder.average_price: expected a decimal number",
+            id="unreadable-field",
+        ),
+    ],
+)
+def test_a_cancel_answer_that_cant_be_read_says_the_cancel_may_have_been_accepted(
+    client: Client, http: HttpMock, answer: object, reason: str
+):
+    http.post(CANCEL_URL, json=answer)
 
-    with pytest.raises(UnreadableFieldError, match=r"^CryptoApiOrder: expected a JSON object$"):
+    with pytest.raises(UnexpectedResponseError) as raised:
         keyed(client).cancel_crypto_api_order(ORDER_ID)
+
+    error = raised.value
+    assert type(error) is UnexpectedResponseError
+    assert (error.method, error.url, error.status, error.body) == (
+        "POST",
+        "https://trading.robinhood.com/api/{id}/crypto/trading/orders/{id}/cancel/",
+        200,
+        answer,
+    )
+    assert str(error).endswith(
+        f"the cancel may have been accepted, but its reply can't be read: {reason}"
+    )
+    assert "synthetic" not in str(error)
+    assert isinstance(error.__cause__, UnreadableFieldError)
+    assert methods_sent(http) == [("POST", f"{ORDERS}{ORDER_ID}/cancel/")]
 
 
 # A failed cancel raises its kind and is never resent

@@ -29,9 +29,10 @@ from the ``methods``, ``reads`` and ``order_calls`` mixins in that order; at imp
 two define fails naming it.
 
 ``signed`` holds the routines the reads and orders send through, in no ``__all__``:
-``OFFICIAL_HOST``, ``signed_request`` and ``signed_pages``, each refusing before any effect
-when the client holds no keys, and raising ``CryptoApiKeysRefusedError`` on a 401. ``reads``
-holds the read the orders build on, also in no ``__all__``: ``trading_pairs_for_symbols``.
+``OFFICIAL_HOST``, ``signed_exchange``, ``signed_request`` and ``signed_pages``, each
+refusing before any effect when the client holds no keys, and raising
+``CryptoApiKeysRefusedError`` on a 401. ``reads`` holds the read the orders build on, also in
+no ``__all__``: ``trading_pairs_for_symbols``.
 """
 
 from greenrobin_stocks._core import AsyncCore, ClientState, SyncCore, check_members

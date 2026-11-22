@@ -457,17 +457,19 @@ holds the order's client order id: look for its `client_order_id` among the orde
 ### CryptoApiOrderUnexpectedResponseError
 
 Derives from `UnexpectedResponseError` and `CryptoApiOrderSentError`. Robinhood answered the
-order's POST with a success status and a body that isn't JSON. `status` and `body` hold that
-answer. `client_order_id` holds the order's client order id: look for its `client_order_id`
-among the orders `get_all_crypto_api_orders()` returns before placing the order again
+order's POST with a success status and a body that isn't JSON, so the order may have been
+placed, and the message says so. `status` and `body` hold that answer. `client_order_id` holds
+the order's client order id: look for its `client_order_id` among the orders
+`get_all_crypto_api_orders()` returns before placing the order again
 ([`CryptoApiOrderUnexpectedResponseError`](project:#greenrobin_stocks.CryptoApiOrderUnexpectedResponseError)).
 
 ### CryptoApiOrderUnreadableFieldError
 
 Derives from `UnreadableFieldError` and `CryptoApiOrderSentError`. Robinhood answered the
 order's POST with something that can't be read as an order: no JSON object, or a field the
-model can't read. The message names the model and the field, never the value. `client_order_id`
-holds the order's client order id: look for its `client_order_id` among the orders
+model can't read. The status was a success, so the order may have been placed, and the message
+says so. It names the model and the field, never the value. `client_order_id` holds the
+order's client order id: look for its `client_order_id` among the orders
 `get_all_crypto_api_orders()` returns before placing the order again
 ([`CryptoApiOrderUnreadableFieldError`](project:#greenrobin_stocks.CryptoApiOrderUnreadableFieldError)).
 

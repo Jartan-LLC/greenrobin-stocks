@@ -1,12 +1,11 @@
 """Signed requests to the official Crypto Trading API: what the reads and orders send through.
 
-``signed_request`` and ``signed_pages`` send through the request path's signed mode, which
-``_request/signing.py`` states. The signer here adds the three headers the official API
-requires: ``x-api-key``,
-``x-timestamp`` (whole Unix seconds from the send's ``now``) and ``x-signature`` (the
-standard base64 of the Ed25519 signature over the API key, the timestamp, the path with
-its query, the method and the body bytes, joined with no separator). It reads no clock
-and keeps nothing between sends.
+``signed_exchange``, ``signed_request`` and ``signed_pages`` send through the request path's
+signed mode, which ``_request/signing.py`` states. The signer here adds the three headers the
+official API requires: ``x-api-key``, ``x-timestamp`` (whole Unix seconds from the send's
+``now``) and ``x-signature`` (the standard base64 of the Ed25519 signature over the API key,
+the timestamp, the path with its query, the method and the body bytes, joined with no
+separator). It reads no clock and keeps nothing between sends.
 
 Package-private: in no ``__all__``.
 """
@@ -27,8 +26,8 @@ from greenrobin_stocks._request import (
     Signer,
     SigningInput,
     paginate,
-    request,
 )
+from greenrobin_stocks._request.entries import Answer, exchange
 from greenrobin_stocks._request.signing import SIGNED_PAGE_HOST
 from greenrobin_stocks._request.values import Method, QueryParams
 
@@ -96,7 +95,7 @@ def _keys_checked(routine: Routine[_T]) -> Routine[_T]:
     )
 
 
-def signed_request(  # noqa: PLR0913 -- the request's parts, each a keyword a caller may pass
+def signed_exchange(  # noqa: PLR0913 -- the request's parts, each a keyword a caller may pass
     state: ClientState,
     method: Method,
     path: str,
@@ -104,8 +103,8 @@ def signed_request(  # noqa: PLR0913 -- the request's parts, each a keyword a ca
     params: QueryParams | None = None,
     json: JSONValue | None = None,
     non_json_ok: bool = False,
-) -> Routine[JSONValue | None]:
-    """Send one signed request to ``OFFICIAL_HOST + path`` and return its decoded answer.
+) -> Routine[Answer]:
+    """Send one signed request to ``OFFICIAL_HOST + path``; return its status and answer.
 
     The keys are read once, before anything is sent, and sign every send of the call,
     retries included. Everything else is as ``request`` does it: the bound, the GET retry
@@ -117,12 +116,13 @@ def signed_request(  # noqa: PLR0913 -- the request's parts, each a keyword a ca
         path: The operation's path, starting ``/api/``; its own query is kept.
         params: Query parameters, each replacing a key of the path's own query.
         json: A body sent as JSON.
-        non_json_ok: Forwarded to ``request``: ``True`` takes a 2xx answer whose body
-            isn't JSON as success; ``False``, the default, raises for it.
+        non_json_ok: As ``request`` takes it: ``True`` takes a 2xx answer whose body isn't
+            JSON as success; ``False``, the default, raises for it.
 
     Returns:
-        The decoded answer; ``None`` for a POST, PATCH or DELETE answered with no body,
-        and for a 2xx answer whose body isn't JSON when ``non_json_ok``.
+        The final status and the decoded answer, ``None`` for a POST, PATCH or DELETE
+        answered with no body, and for a 2xx answer whose body isn't JSON when
+        ``non_json_ok``.
 
     Raises:
         ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
@@ -137,16 +137,44 @@ def signed_request(  # noqa: PLR0913 -- the request's parts, each a keyword a ca
     """
     _check_path(path)
     signer = _signer(state)
-    sent = request(
+    sent = exchange(
         state,
         method,
         OFFICIAL_HOST + path,
         params=params,
         json=json,
+        data=None,
+        hooked=True,
         signer=signer,
         non_json_ok=non_json_ok,
     )
     return (yield from _keys_checked(sent))
+
+
+def signed_request(  # noqa: PLR0913 -- the request's parts, each a keyword a caller may pass
+    state: ClientState,
+    method: Method,
+    path: str,
+    *,
+    params: QueryParams | None = None,
+    json: JSONValue | None = None,
+    non_json_ok: bool = False,
+) -> Routine[JSONValue | None]:
+    """Send one signed request as ``signed_exchange`` does and return only its answer.
+
+    Raises:
+        ValueError: ``path`` doesn't start with ``/api/``; nothing is sent.
+        CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
+        CryptoApiKeysRefusedError: Robinhood answered 401; nothing is resent.
+        RequestRefusedError: Any other status outside 200 to 299.
+        UnexpectedResponseError: As ``signed_exchange`` raises it.
+        RequestTimeoutError: As ``signed_exchange`` raises it.
+        ConnectionFailedError: As ``signed_exchange`` raises it.
+    """
+    answer = yield from signed_exchange(
+        state, method, path, params=params, json=json, non_json_ok=non_json_ok
+    )
+    return answer.value
 
 
 def signed_pages(

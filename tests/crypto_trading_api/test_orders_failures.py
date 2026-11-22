@@ -197,7 +197,9 @@ def test_other_failures_raise_as_the_request_path_raises_them(
     assert len(http.calls) == 1
 
 
-@pytest.mark.parametrize("call", CALL_PARAMS)
+# A cancel's unreadable answer is wrapped, as the cancel may have been accepted; its own
+# case is in test_orders_read_cancel.py.
+@pytest.mark.parametrize("call", [param for param in CALL_PARAMS if param.id != "cancel"])
 def test_an_unreadable_field_names_the_model_and_field(client: Client, http: HttpMock, call: Call):
     serve(http, call, json=call.unreadable)
 

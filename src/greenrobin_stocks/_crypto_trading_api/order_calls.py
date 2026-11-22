@@ -29,14 +29,19 @@ from greenrobin_stocks._crypto_trading_api.order_errors import (
 from greenrobin_stocks._crypto_trading_api.order_models import CryptoApiOrder
 from greenrobin_stocks._crypto_trading_api.read_models import CryptoApiTradingPair
 from greenrobin_stocks._crypto_trading_api.reads import trading_pairs_for_symbols
-from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST, signed_pages, signed_request
+from greenrobin_stocks._crypto_trading_api.signed import (
+    OFFICIAL_HOST,
+    signed_exchange,
+    signed_pages,
+    signed_request,
+)
 from greenrobin_stocks._market_data import (
     IncompleteResponseError,
     UnknownSymbol,
     UnknownSymbolError,
     normalize_symbol,
 )
-from greenrobin_stocks._models.base import build
+from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._request import (
     CancelAllError,
@@ -44,6 +49,7 @@ from greenrobin_stocks._request import (
     RequestFailedError,
     UnexpectedResponseError,
 )
+from greenrobin_stocks._request.entries import Answer
 
 ORDERS_PATH = "/api/v1/crypto/trading/orders/"
 SIDES = ("buy", "sell")
@@ -360,26 +366,37 @@ def _order_info(state: ClientState, order_id: object) -> Routine[CryptoApiOrder]
     return build(CryptoApiOrder, answer)
 
 
-def _cancel_request(state: ClientState, order_id: str) -> Routine[JSONValue | None]:
+def _cancel_request(state: ClientState, order_id: str) -> Routine[Answer]:
     # v1 answers a cancel with a text sentence, so only here a 2xx answer that isn't JSON
     # is success, as an empty answer is.
-    return (
-        yield from signed_request(
-            state, "POST", f"{ORDERS_PATH}{order_id}/cancel/", non_json_ok=True
-        )
-    )
+    return (yield from signed_exchange(state, "POST", _cancel_path(order_id), non_json_ok=True))
 
 
-def _send_cancel(state: ClientState, order_id: str) -> Routine[CryptoApiOrder | None]:
-    answer = yield from _cancel_request(state, order_id)
-    if answer is None or answer == {}:
-        return None
-    return build(CryptoApiOrder, answer)
+def _cancel_path(order_id: str) -> str:
+    return f"{ORDERS_PATH}{order_id}/cancel/"
 
 
 def _cancel(state: ClientState, order_id: object) -> Routine[CryptoApiOrder | None]:
+    """Check ``order_id``, then send its cancel once and read the answer.
+
+    Raises:
+        UnexpectedResponseError: The 2xx answer can't be read as an order, though the
+            cancel may have been accepted; chained from the ``UnreadableFieldError``.
+    """
     checked = _checked_order_id(order_id)
-    return (yield from _send_cancel(state, checked))
+    answer = yield from _cancel_request(state, checked)
+    if answer.value is None or answer.value == {}:
+        return None
+    try:
+        return build(CryptoApiOrder, answer.value)
+    except UnreadableFieldError as error:
+        raise UnexpectedResponseError(
+            method="POST",
+            url=OFFICIAL_HOST + _cancel_path(checked),
+            status=answer.status,
+            body=answer.value,
+            detail=f"the cancel may have been accepted, but its reply can't be read: {error}",
+        ) from error
 
 
 def _open_order_id(order: CryptoApiOrder) -> str:
@@ -823,7 +840,9 @@ class SyncMethods(SyncCore):
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the cancel, such as for an order already
                 filled or cancelled or an id it doesn't know, with its status and body.
-            UnreadableFieldError: The answer is JSON that isn't an order.
+            UnexpectedResponseError: Robinhood answered 2xx with JSON that can't be read as
+                an order; the cancel may have been accepted. Its ``status`` and ``body`` hold
+                the answer.
             RequestTimeoutError: No answer came in time.
             ConnectionFailedError: The request couldn't reach Robinhood.
         """
@@ -1186,6 +1205,8 @@ class AsyncMethods(AsyncCore):
             CryptoApiKeysMissingError: The client holds no keys; nothing is sent.
             CryptoApiKeysRefusedError: Robinhood refused the keys or the signature (401).
             RequestRefusedError: Robinhood refused the cancel, with its status and body.
+            UnexpectedResponseError: The 2xx answer can't be read as an order; the cancel
+                may have been accepted.
         """
         return await self._run(_cancel(self._state, order_id))
 

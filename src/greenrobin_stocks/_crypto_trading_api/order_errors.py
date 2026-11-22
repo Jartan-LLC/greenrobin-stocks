@@ -72,10 +72,16 @@ class CryptoApiOrderSentError(GreenrobinStocksError):
     client_order_id: str
 
 
-def _keep_sent(error: CryptoApiOrderSentError, sent: Exception, client_order_id: str) -> None:
+# Said of a 2xx answer that can't be read: Robinhood answered with success.
+_MAY_BE_PLACED = "; the order may have been placed"
+
+
+def _keep_sent(
+    error: CryptoApiOrderSentError, sent: Exception, client_order_id: str, *, note: str = ""
+) -> None:
     # The request path's kinds keep no reason attribute, so the kind's message and
     # attributes are copied rather than rebuilt from its keywords.
-    Exception.__init__(error, f"{sent}; client order id {client_order_id}")
+    Exception.__init__(error, f"{sent}{note}; client order id {client_order_id}")
     vars(error).update(vars(sent))
     error.client_order_id = client_order_id
 
@@ -165,7 +171,8 @@ class CryptoApiOrderUnexpectedResponseError(UnexpectedResponseError, CryptoApiOr
     """Robinhood answered an official-API crypto order with a body that isn't JSON.
 
     An ``UnexpectedResponseError`` carrying the client order id; ``status`` and ``body`` hold
-    the answer.
+    the answer. The answer's status was a success, so the message says the order may have
+    been placed.
     """
 
     def __init__(self, sent: UnexpectedResponseError, *, client_order_id: str) -> None:
@@ -175,14 +182,15 @@ class CryptoApiOrderUnexpectedResponseError(UnexpectedResponseError, CryptoApiOr
             sent: The ``UnexpectedResponseError`` the request path raised.
             client_order_id: The client order id the POST carried.
         """
-        _keep_sent(self, sent, client_order_id)
+        _keep_sent(self, sent, client_order_id, note=_MAY_BE_PLACED)
 
 
 class CryptoApiOrderUnreadableFieldError(UnreadableFieldError, CryptoApiOrderSentError):
     """Robinhood's answer to an official-API crypto order can't be read as an order.
 
     An ``UnreadableFieldError`` carrying the client order id: the answer isn't a JSON
-    object, or a field holds a value the model can't read.
+    object, or a field holds a value the model can't read. The answer's status was a
+    success, so the message says the order may have been placed.
     """
 
     def __init__(self, sent: UnreadableFieldError, *, client_order_id: str) -> None:
@@ -192,7 +200,7 @@ class CryptoApiOrderUnreadableFieldError(UnreadableFieldError, CryptoApiOrderSen
             sent: The ``UnreadableFieldError`` reading the answer raised.
             client_order_id: The client order id the POST carried.
         """
-        _keep_sent(self, sent, client_order_id)
+        _keep_sent(self, sent, client_order_id, note=_MAY_BE_PLACED)
 
 
 # The kinds a POST or reading its answer raises, each with its subclass above.
