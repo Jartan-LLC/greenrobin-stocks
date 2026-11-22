@@ -84,7 +84,7 @@ def test_positions_read_as_models(client: Client, http: HttpMock):
     assert sent_requests(http) == [("GET", HOLDINGS_URL)]
 
 
-# No holdings, as with no crypto account, read []
+# No holdings read []
 
 
 @pytest.mark.parametrize("reader", READERS)

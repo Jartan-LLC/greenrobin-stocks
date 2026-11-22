@@ -251,7 +251,7 @@ class SyncMethods(SyncCore):
 
         Returns:
             Every position, in Robinhood's order, from every page; ``[]`` when there are
-            none, as with no crypto account.
+            none.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -272,7 +272,7 @@ class SyncMethods(SyncCore):
 
         Returns:
             The positions held, in Robinhood's order, from every page; ``[]`` when there
-            are none, as with no crypto account.
+            are none.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -939,8 +939,7 @@ class SyncMethods(SyncCore):
         """Read every crypto order: the whole order history, from every page.
 
         Returns:
-            Every order, in Robinhood's order; ``[]`` when there are none, as for a login with no
-            crypto account.
+            Every order, in Robinhood's order; ``[]`` when there are none.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1271,7 +1270,7 @@ class AsyncMethods(AsyncCore):
 
         Returns:
             Every position, in Robinhood's order, from every page; ``[]`` when there are
-            none, as with no crypto account.
+            none.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1292,7 +1291,7 @@ class AsyncMethods(AsyncCore):
 
         Returns:
             The positions held, in Robinhood's order, from every page; ``[]`` when there
-            are none, as with no crypto account.
+            are none.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
@@ -1959,8 +1958,7 @@ class AsyncMethods(AsyncCore):
         """Read every crypto order: the whole order history, from every page.
 
         Returns:
-            Every order, in Robinhood's order; ``[]`` when there are none, as for a login with no
-            crypto account.
+            Every order, in Robinhood's order; ``[]`` when there are none.
 
         Raises:
             LoginRequiredError: The client isn't logged in; nothing is sent.
