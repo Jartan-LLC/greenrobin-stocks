@@ -304,25 +304,32 @@ def test_with_no_product_step_the_line_says_so_and_run_never_scans_the_package(
 
 
 @pytest.mark.parametrize(
-    "account",
-    [None, "refused"],
-    ids=["account read gives None", "account read fails"],
+    ("status", "reason"),
+    [
+        pytest.param(200, "product not enabled", id="account read gives None"),
+        pytest.param(
+            404,
+            "product account not read, HTTPStatusError, no status",
+            id="account read fails",
+        ),
+    ],
 )
-def test_a_product_the_account_doesnt_have_is_skipped_as_not_enabled(
+def test_a_product_the_account_doesnt_show_enabled_is_skipped(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
-    account: str | None,
+    status: int,
+    reason: str,
 ) -> None:
     # GIVEN a product whose account read gives None, or fails
-    if account is None:
+    if status == 200:
         http.get(f"{PRODUCT_URL}/account/", json={"account": None})
     else:
-        http.get(f"{PRODUCT_URL}/account/", json={"detail": "no"}, status=404)
+        http.get(f"{PRODUCT_URL}/account/", json={"detail": "no"}, status=status)
 
     ran = start(final_gate_setup, final_gate_scenario)
 
-    assert ran.outcome(LINE_NAME) == "skipped, product not enabled"
+    assert ran.outcome(LINE_NAME) == f"skipped, {reason}"
     assert ran.outcome(STEP_NAME) is None
     assert not non_gets(http)
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}products: ")
@@ -497,7 +504,7 @@ def test_a_stray_order_request_from_a_product_read_is_refused_with_nothing_sent(
     # THEN the gate refused it: nothing sent, no screen
     assert not non_gets(http)
     assert SCREEN_OPEN not in ran.lines
-    assert ran.outcome(LINE_NAME) == "skipped, product not enabled"
+    assert ran.outcome(LINE_NAME) == "skipped, product account not read, Refused, no status"
 
 
 def test_a_stray_cancel_of_another_order_is_refused_and_stops_with_the_order_open(

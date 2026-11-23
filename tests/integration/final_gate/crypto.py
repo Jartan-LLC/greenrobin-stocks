@@ -95,8 +95,8 @@ class OrderRun(Protocol):
         """Stop the run at ``step`` on what an order call raised, with nothing left open."""
         ...
 
-    def read(self, read: Callable[[], _T], reason: str) -> _T:
-        """Return ``read()``, or skip the step with ``reason`` when it fails."""
+    def read(self, fetch: Callable[[], _T], what: str) -> _T:
+        """Return ``fetch()``, or skip the step as ``<what> not read, <error kind>``."""
         ...
 
     def check_far(self, side: PriceSide, price: Decimal, quote: Quote) -> None:
@@ -259,11 +259,11 @@ class CryptoSection:
         return self._has_account
 
     def _market(self) -> tuple[_Terms, Quote]:
-        pair = self._run.read(lambda: self._client.get_crypto_info(self._pair), NO_QUOTE)
+        pair = self._run.read(lambda: self._client.get_crypto_info(self._pair), "crypto pair")
         terms = _terms(pair)
         if terms is None:
             self._run.skip(NO_QUOTE)
-        found = self._run.read(lambda: self._client.get_crypto_quote(self._pair), NO_QUOTE)
+        found = self._run.read(lambda: self._client.get_crypto_quote(self._pair), "crypto quote")
         return terms, Quote(found.bid_price, found.ask_price)
 
     def _far_price(self, quote: Quote, terms: _Terms) -> Decimal:

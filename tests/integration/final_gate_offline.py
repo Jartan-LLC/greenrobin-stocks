@@ -434,7 +434,7 @@ class FinalGateScenarioFactory(Protocol):
         day_trades: FinalGateRefusal | None = None,
         positions: Sequence[Mapping[str, object]] | None = None,
         lots: Sequence[Mapping[str, object]] | None = None,
-        quotes: Mapping[str, tuple[str | None, str | None]] | None = None,
+        quotes: Mapping[str, tuple[str | None, str | None] | FinalGateRefusal] | None = None,
         ticks: Mapping[str, str | None] | None = None,
         options: Mapping[str, Mapping[str, object]] | None = None,
         option_quotes: Mapping[str, tuple[str | None, str | None]] | None = None,
@@ -706,23 +706,14 @@ def _final_gate_account(  # noqa: PLR0913 -- one account's answers
 
 def _final_gate_symbols(
     http: HttpMock,
-    quotes: Mapping[str, tuple[str | None, str | None]],
+    quotes: Mapping[str, tuple[str | None, str | None] | FinalGateRefusal],
     instrument_ids: Mapping[str, str],
     ticks: Mapping[str, str | None],
 ) -> list[str]:
     planted: list[str] = []
-    for symbol, (bid, ask) in quotes.items():
+    for symbol, answer in quotes.items():
         instrument_id = instrument_ids[symbol]
         instrument_url = f"{API}/instruments/{instrument_id}/"
-        quote = {
-            "symbol": symbol,
-            "bid_price": bid,
-            "ask_price": ask,
-            "last_trade_price": ask or bid or "1.00",
-            "instrument_id": instrument_id,
-            "instrument": instrument_url,
-        }
-        planted += [value for value in (bid, ask) if value]
         instrument = {
             "id": instrument_id,
             "url": instrument_url,
@@ -734,6 +725,20 @@ def _final_gate_symbols(
             query={"symbol": symbol},
             json={"results": [instrument]},
         )
+        if isinstance(answer, FinalGateRefusal):
+            _final_gate_reply(http, "GET", f"{API}/quotes/?symbols={symbol}", answer)
+            _final_gate_reply(http, "GET", f"{API}/marketdata/quotes/{instrument_id}/", answer)
+            continue
+        bid, ask = answer
+        quote = {
+            "symbol": symbol,
+            "bid_price": bid,
+            "ask_price": ask,
+            "last_trade_price": ask or bid or "1.00",
+            "instrument_id": instrument_id,
+            "instrument": instrument_url,
+        }
+        planted += [value for value in (bid, ask) if value]
         http.get(f"{API}/quotes/", query={"symbols": symbol}, json={"results": [quote]})
         http.get(f"{API}/marketdata/quotes/{instrument_id}/", json=quote)
     return planted
@@ -1055,10 +1060,11 @@ def final_gate_scenario(
     """Register the replies of a whole final-gate run on the suite mock, every value planted.
 
     The listing's default isn't its first account, and each account has its own type,
-    cash, day trades, position and lot; every symbol has its instrument and quote, both
-    option contracts their instrument and market data, the market its hours by the fake
-    clock's start, and every order its answer, its re-reads and its cancel. A resting
-    order's first re-read, the one before its cancel, answers it open, with
+    cash, day trades, position and lot; every symbol has its instrument and quote, or a
+    refusal in ``quotes`` for its quote reads; both option contracts their instrument and
+    market data, the market its hours by the fake clock's start, and every order its answer,
+    its re-reads and its cancel.
+    A resting order's first re-read, the one before its cancel, answers it open, with
     ``before_cancel``'s fields for its key; ``rereads`` answer the later ones. Each order POST
     is answered by the step its body names, so a test overrides one step's answer whatever
     the steps before it did; the request is still recorded in ``http.calls``. The linked-bank
@@ -1114,7 +1120,7 @@ def final_gate_scenario(
         day_trades: FinalGateRefusal | None = None,
         positions: Sequence[Mapping[str, object]] | None = None,
         lots: Sequence[Mapping[str, object]] | None = None,
-        quotes: Mapping[str, tuple[str | None, str | None]] | None = None,
+        quotes: Mapping[str, tuple[str | None, str | None] | FinalGateRefusal] | None = None,
         ticks: Mapping[str, str | None] | None = None,
         options: Mapping[str, Mapping[str, object]] | None = None,
         option_quotes: Mapping[str, tuple[str | None, str | None]] | None = None,

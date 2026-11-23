@@ -174,7 +174,9 @@ as `cancel reply of <step>: <shape>`: `none` for no body or `{}`, or the model t
 and the fields it holds, such as `StockOrder, fields id, state, ...`, never a value. Before the
 cancel the tool re-reads the order: one that filled meanwhile stops the run as a round trip
 unfinished, to sell back, rather than as an order to cancel. The read-only option checks place
-nothing and show no approval screen. A step line reads `<step>: <outcome>`.
+nothing and show no approval screen. A step line reads `<step>: <outcome>`. A read an order
+step needs that fails, such as the market hours, a quote, the held positions or a product's
+account, skips the step as `skipped, <read> not read, <exception type>, status <n>`.
 
 - account reads — the gate account's type and recent day-trade count, read before any order.
   - Purpose: the first safeguard: the account type and the day-trade count (equity and

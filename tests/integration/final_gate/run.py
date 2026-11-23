@@ -695,27 +695,29 @@ class _Run:
     # The safeguards: each refusal skips the step with its reason, except a non-terminal
     # input, which stops the run.
 
-    def read(self, read: Callable[[], _T], reason: str) -> _T:
+    def read(self, fetch: Callable[[], _T], what: str) -> _T:
         try:
-            return read()
+            return fetch()
         except FullLoginRequiredError:
             raise
-        except Exception:
-            raise _Skip(reason) from None
+        except Exception as exc:
+            raise _Skip(f"{what} not read, {error_kind(exc)}") from None
 
     def _check_session(self, step: Step) -> None:
         if step.session is Session.NONE:
             return
-        hours = self.read(lambda: self._client.get_market_today_hours(MARKET), OUTSIDE_SESSION)
+        hours = self.read(lambda: self._client.get_market_today_hours(MARKET), "market hours")
         if not session_open(hours, step.session, self._clock.now()):
             raise _Skip(OUTSIDE_SESSION)
 
     def _stock_quote(self, symbol: str) -> tuple[Quote, Decimal | None]:
-        found = self.read(lambda: self._client.get_instruments_by_symbols(symbol), NO_QUOTE)
+        found = self.read(
+            lambda: self._client.get_instruments_by_symbols(symbol), "stock instrument"
+        )
         instrument = found[0] if found else None
         if not isinstance(instrument, StockInstrument):
             raise _Skip(NO_QUOTE)
-        quote = self.read(lambda: self._client.get_stock_quote_by_symbol(symbol), NO_QUOTE)
+        quote = self.read(lambda: self._client.get_stock_quote_by_symbol(symbol), "stock quote")
         # A stock order's body carries both, so the library raises before sending without one.
         if quote.bid_price is None or quote.ask_price is None:
             raise _Skip(NO_QUOTE)
@@ -746,13 +748,14 @@ class _Run:
         if not covers(most, settled):
             raise _Skip(CASH_SHORT)
 
-    def _positions(self, reason: str) -> list[StockPosition]:
+    def _positions(self) -> list[StockPosition]:
         return self.read(
-            lambda: self._client.get_open_stock_positions(account_number=self._number), reason
+            lambda: self._client.get_open_stock_positions(account_number=self._number),
+            "positions",
         )
 
     def _held_symbol(self) -> str:
-        held = fitting_position(self._positions(NO_POSITION))
+        held = fitting_position(self._positions())
         if held is None or held.symbol is None:
             raise _Skip(NO_POSITION)
         return held.symbol
@@ -1037,7 +1040,7 @@ class _Run:
         )
 
     def _open_lot(self) -> tuple[str, TaxLot]:
-        for held in self._positions(NO_LOT):
+        for held in self._positions():
             available = held.shares_available_for_sells
             if not held.symbol or available is None or available < 1:
                 continue
@@ -1047,12 +1050,9 @@ class _Run:
         raise _Skip(NO_LOT)
 
     def _lots(self, symbol: str) -> list[TaxLot]:
-        try:
-            return self._client.get_tax_lots(symbol, account_number=self._number)
-        except FullLoginRequiredError:
-            raise
-        except Exception:
-            return []
+        return self.read(
+            lambda: self._client.get_tax_lots(symbol, account_number=self._number), "tax lots"
+        )
 
     def _equity_option_buy(self, step: Step) -> str:
         return self._option_buy(step, self._usable(self._option))
@@ -1202,9 +1202,11 @@ class _Run:
 
     def _option_quote(self, option_id: str) -> tuple[OptionInstrument, Quote]:
         instrument = self.read(
-            lambda: self._client.get_option_instrument_data_by_id(option_id), NO_QUOTE
+            lambda: self._client.get_option_instrument_data_by_id(option_id), "option instrument"
         )
-        market = self.read(lambda: self._client.get_option_market_data_by_id(option_id), NO_QUOTE)
+        market = self.read(
+            lambda: self._client.get_option_market_data_by_id(option_id), "option quote"
+        )
         return instrument, Quote(market.bid_price, market.ask_price)
 
     def _far_option_order(
@@ -1258,13 +1260,12 @@ class _Run:
 
     def _product_order(self, step: Step, product: ProductStep) -> str:
         client = self._client
-        # An account read that fails can't show the product enabled.
-        if self.read(lambda: product.account(client), NOT_ENABLED) is None:
+        if self.read(lambda: product.account(client), "product account") is None:
             raise _Skip(NOT_ENABLED)
         contract = self._arguments.product_contracts.get(product.product)
         if contract is None:
             raise _Skip(NO_CONTRACT)
-        found = self.read(lambda: product.quote(client, contract), NO_QUOTE)
+        found = self.read(lambda: product.quote(client, contract), "product quote")
         if found.tick is None or found.tick <= 0:
             raise _Skip(NO_QUOTE)
         quote = Quote(found.bid, found.ask)
@@ -1272,7 +1273,9 @@ class _Run:
         if isinstance(price, str):
             raise _Skip(price)
         self.check_far(PriceSide.BELOW, price, quote)
-        quantity = self.read(lambda: product.smallest_quantity(client, contract), NO_QUOTE)
+        quantity = self.read(
+            lambda: product.smallest_quantity(client, contract), "smallest quantity"
+        )
         order = ProductOrder(contract, quantity, price, self._number)
         most = product.most_cost(order)
         self.check_cash(most)

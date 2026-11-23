@@ -352,7 +352,9 @@ def test_a_90_check_robinhood_refuses_stops_with_its_reason_line(
         pytest.param({"crypto_quote": (None, None)}, "no quote", id="no-quote"),
         pytest.param({"crypto_quote": (None, "0.083196")}, "no quote", id="no-bid"),
         pytest.param(
-            {"crypto_quote": FinalGateRefusal(500, "planted")}, "no quote", id="quote-read-fails"
+            {"crypto_quote": FinalGateRefusal(500, "planted")},
+            "crypto quote not read, RequestRefusedError, status 500",
+            id="quote-read-fails",
         ),
         pytest.param({"crypto_pair": {"min_order_size": None}}, "no quote", id="no-smallest-order"),
         pytest.param(

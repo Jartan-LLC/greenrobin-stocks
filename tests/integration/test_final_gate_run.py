@@ -93,6 +93,8 @@ spread off the tick skips."""
 OWN_ORDER_KEYS = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *RESTING_XSP_KEYS)
 """The orders of those steps a default run places, a round trip's buy and sell apart."""
 RESTED = "rested, cancel confirmed"
+READ_REFUSED = FinalGateRefusal(503, "planted")
+READ_REFUSED_KIND = "RetryLaterError, status 503"
 NO_LOT = "skipped, no open lot (the chosen-lot sell of #73 stays proven offline)"
 
 
@@ -495,6 +497,41 @@ def test_an_order_without_the_quote_its_check_needs_is_skipped_and_the_run_goes_
 
 
 @pytest.mark.parametrize(
+    ("symbol", "unread", "going_on"),
+    [
+        pytest.param(
+            FINAL_GATE_STOCK,
+            dict.fromkeys(STOCK_ON_SYMBOL, "stock quote"),
+            "limit sell",
+            id="bought-stock",
+        ),
+        pytest.param(
+            GATE.held,
+            # The library reads the quote to read the lots.
+            {**dict.fromkeys(HELD_ON_SYMBOL, "stock quote"), "tax-lot limit sell": "tax lots"},
+            "stop-limit buy",
+            id="held-stock",
+        ),
+    ],
+)
+def test_a_failed_read_skips_its_orders_as_not_read_and_the_run_goes_on(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    symbol: str,
+    unread: Mapping[str, str],
+    going_on: str,
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, quotes={symbol: READ_REFUSED})
+
+    for name, read in unread.items():
+        assert ran.outcome(name) == f"skipped, {read} not read, {READ_REFUSED_KIND}", name
+        assert not ran.screened(name)
+    assert ran.outcome(going_on) in {RESTED, "filled"}
+    assert ran.outcome("XSP buy limit") == RESTED
+    assert ran.code == 0
+
+
+@pytest.mark.parametrize(
     ("overrides", "skipped"),
     [
         pytest.param(
@@ -540,7 +577,6 @@ SESSION_STEPS = (
     [
         pytest.param({"market_open": False}, id="closed-today"),
         pytest.param({"regular": (-7200, -3600), "extended": (-9000, -3600)}, id="after-hours"),
-        pytest.param({"hours": FinalGateRefusal(503, "planted")}, id="hours-read-fails"),
     ],
 )
 def test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell(
@@ -558,6 +594,18 @@ def test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell(
     assert ran.outcome("limit buy") == RESTED
     assert not any(body.get("symbol") == FINAL_GATE_FRACTIONAL for body in orders(http))
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}option-orders: ")
+    assert ran.code == STOP_EXIT
+
+
+def test_a_failed_market_hours_read_skips_each_session_step_as_not_read(
+    final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
+) -> None:
+    ran = start(final_gate_setup, final_gate_scenario, hours=READ_REFUSED)
+
+    for name in SESSION_STEPS:
+        assert ran.outcome(name) == f"skipped, market hours not read, {READ_REFUSED_KIND}", name
+        assert not ran.screened(name)
+    assert ran.outcome("limit buy") == RESTED
     assert ran.code == STOP_EXIT
 
 
