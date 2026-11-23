@@ -22,7 +22,7 @@ from greenrobin_stocks import (
     _stock_orders,
     _streaming,
 )
-from greenrobin_stocks._accounts import *  # noqa: F403
+from greenrobin_stocks._accounts import *  # noqa: F403 -- see the __all__ merges below
 from greenrobin_stocks._banking import *  # noqa: F403
 from greenrobin_stocks._clients import AsyncClient, Client
 from greenrobin_stocks._core import (
