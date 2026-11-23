@@ -36,12 +36,14 @@ from greenrobin_stocks._core.client import (
 )
 from greenrobin_stocks._core.clock import Clock, SystemClock
 from greenrobin_stocks._core.connection import (
+    MAX_MESSAGE_BYTES,
     SWITCHING_PROTOCOLS,
     AsyncConnection,
     Connection,
     Quiet,
     Received,
     SyncConnection,
+    closed_over_bound,
 )
 from greenrobin_stocks._core.drivers import run_async, run_sync
 from greenrobin_stocks._core.effects import (
@@ -80,6 +82,7 @@ from greenrobin_stocks._core.state import (
 
 __all__ = [
     "DEFAULT_HEADERS",
+    "MAX_MESSAGE_BYTES",
     "OMITTED",
     "REMOVED_NAMES",
     "SWITCHING_PROTOCOLS",
@@ -111,6 +114,7 @@ __all__ = [
     "check_exports",
     "check_members",
     "close_connection",
+    "closed_over_bound",
     "lock",
     "new_async_state",
     "new_sync_state",

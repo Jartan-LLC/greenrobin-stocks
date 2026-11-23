@@ -21,7 +21,8 @@ pytestmark = pytest.mark.unit
 ACCESS_TOKEN = SYNTHETIC_AUTHORIZATION.removeprefix("Bearer ")
 H = 60
 SILENT = 150
-# Nested past the decoder's depth on Python 3.11 to 3.13, under httpx2's 64 KiB message bound.
+MESSAGE_BOUND = 1024 * 1024
+# Nested past the decoder's depth on Python 3.11 to 3.13, well under the message bound.
 DEEP = '{"type": "FEED_DATA", "channel": 1, "data": ' + "[" * 20_000 + "]" * 20_000 + "}"
 
 
@@ -183,6 +184,52 @@ def test_a_binary_message_raises_ended_unreadable(subscriber: Subscriber):
     assert error.__cause__ is None
     assert error.__context__ is None
     assert_closed_and_never_reopened(subscriber)
+
+
+# A message over the bound, which httpx2 closes on itself
+
+
+def padded(size: int) -> str:
+    """A ``FEED_DATA`` of exactly ``size`` bytes, one AAPL quote padded by an unknown key."""
+    bare = messages.feed_data(messages.quote("AAPL", bidPrice=1, padding=""))
+    return messages.feed_data(messages.quote("AAPL", bidPrice=1, padding="x" * (size - len(bare))))
+
+
+def test_a_message_of_one_mebibyte_is_read(subscriber: Subscriber):
+    opened(subscriber)
+    subscriber.stream.text(padded(MESSAGE_BOUND))
+
+    (update,) = subscriber.take(1)
+
+    assert update.symbol == "AAPL"
+    assert len(update.raw["padding"]) > 1_000_000
+
+
+def test_a_message_over_one_mebibyte_raises_ended_oversized_not_robinhoods_end(
+    subscriber: Subscriber,
+):
+    opened(subscriber)
+    subscriber.stream.text(padded(MESSAGE_BOUND + 1), last=True)
+
+    error = ended(subscriber)
+
+    assert (error.how, error.code, error.reason) == ("oversized", None, "")
+    assert str(error) == (
+        "the quote stream ended: Robinhood sent a message larger than the library reads"
+    )
+    assert subscriber.stream.client_close == (1009, "Message too big")
+    assert len(subscriber.stream.openings) == 1
+    assert subscriber.next_update() is None
+
+
+def test_robinhoods_own_close_with_code_1009_stays_robinhoods_end(subscriber: Subscriber):
+    opened(subscriber)
+    subscriber.stream.close(1009, "synthetic: subscription too large")
+
+    error = ended(subscriber)
+
+    assert (error.how, error.code) == ("robinhood", 1009)
+    assert error.reason == "synthetic: subscription too large"
 
 
 # A lost connection

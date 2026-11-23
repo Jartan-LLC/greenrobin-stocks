@@ -329,8 +329,9 @@ Derives from `GreenrobinStocksError`. A quote stream ended without the caller st
 while it was opening, and its connection is closed. `how` says how: `"robinhood"` (Robinhood
 closed the connection or the channel), `"lost"` (the connection failed, the transport error
 chained as `__cause__`), `"session"` (the session no longer authorizes the stream, as after a
-refresh rotated it), `"refused"` (Robinhood refused a message) or `"unreadable"` (Robinhood sent
-a message the library can't read). `code` holds the close code Robinhood sent, or `None`, and
+refresh rotated it), `"refused"` (Robinhood refused a message), `"unreadable"` (Robinhood sent
+a message the library can't read) or `"oversized"` (Robinhood sent a message over the 1 MiB the
+library reads in one message). `code` holds the close code Robinhood sent, or `None`, and
 `reason` its own text with the client's tokens masked; the message never holds that text. The
 library never reconnects: subscribe again
 ([`QuoteStreamEndedError`](project:#greenrobin_stocks.QuoteStreamEndedError)).

@@ -196,8 +196,9 @@ def receive_message(connection: Connection, seconds: float) -> Routine[Received]
         another thread or task too) or closed.
 
     Raises:
-        httpx2.websockets.WebSocketDisconnect: The server closed the connection; ``code``
-            and ``reason`` are its. Each later wait raises it again.
+        httpx2.websockets.WebSocketDisconnect: The server closed the connection, ``code``
+            and ``reason`` its own, or httpx2 did for a message over the bound
+            (``closed_over_bound``). Each later wait raises it again.
         httpx2.websockets.WebSocketNetworkError: The transport failed; each later wait
             raises it again.
     """

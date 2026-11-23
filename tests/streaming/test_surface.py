@@ -30,7 +30,7 @@ from greenrobin_stocks import (
     UnknownSymbolError,
     _streaming,
 )
-from greenrobin_stocks._core import REMOVED_NAMES, ClientState
+from greenrobin_stocks._core import MAX_MESSAGE_BYTES, REMOVED_NAMES, ClientState
 from greenrobin_stocks._market_data import Symbols
 from greenrobin_stocks._market_data._lookups.quotes import QUOTES_BATCH
 from greenrobin_stocks._models.base import Model, declared_fields
@@ -261,7 +261,9 @@ def test_the_prose_repeats_the_protocols_bounds():
     stream_quotes = flat(inspect.getdoc(Client.stream_quotes) or "")
     async_stream_quotes = flat(inspect.getdoc(AsyncClient.stream_quotes) or "")
     timeout = flat(inspect.getdoc(QuoteStreamTimeoutError) or "")
+    ended = flat(inspect.getdoc(QuoteStreamEndedError) or "")
     page = flat(ERROR_HANDLING_PAGE.read_text(encoding="utf-8"))
+    mebibytes = MAX_MESSAGE_BYTES // 2**20
 
     assert f"its own every {KEEPALIVE_EVERY} seconds" in stream_quotes
     assert f"one quotes request per {QUOTES_BATCH} symbols" in stream_quotes
@@ -270,3 +272,6 @@ def test_the_prose_repeats_the_protocols_bounds():
     assert f"a {KEEPALIVE_TIMEOUT}-second keepalive timeout" in timeout
     assert f"for `seconds` ({SILENT_SECONDS})" in page
     assert f"a {KEEPALIVE_TIMEOUT}-second keepalive timeout" in page
+    assert mebibytes * 2**20 == MAX_MESSAGE_BYTES
+    assert f"over the {mebibytes} MiB the library reads" in ended
+    assert f"over the {mebibytes} MiB the library reads" in page

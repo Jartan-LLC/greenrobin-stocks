@@ -215,10 +215,14 @@ class ScriptedStream:
         """Answer every later opening with ``status`` and the JSON body ``json``."""
         self._refusal = httpx2.Response(status, json=json)
 
-    def text(self, *messages: str) -> None:
-        """Send each message as one text frame, in order."""
-        for message in messages:
-            self._push(_frame(_TEXT, message.encode()))
+    def text(self, *messages: str, last: bool = False) -> None:
+        """Send each message as one text frame, in order.
+
+        ``last`` says the client reads nothing after the final message, as after one over
+        httpx2's message bound, which closes its session.
+        """
+        for index, message in enumerate(messages, start=1):
+            self._push(_frame(_TEXT, message.encode()), last=last and index == len(messages))
 
     def binary(self, data: bytes) -> None:
         """Send ``data`` as one binary frame."""

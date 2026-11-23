@@ -42,7 +42,7 @@ class UnknownQuoteSymbolsError(UnknownSymbolError):
         )
 
 
-How: TypeAlias = Literal["robinhood", "lost", "session", "refused", "unreadable"]
+How: TypeAlias = Literal["robinhood", "lost", "session", "refused", "unreadable", "oversized"]
 
 _PHRASES: dict[How, str] = {
     "robinhood": "Robinhood ended it",
@@ -53,6 +53,7 @@ _PHRASES: dict[How, str] = {
     ),
     "refused": "Robinhood refused a message",
     "unreadable": "Robinhood sent a message the library can't read",
+    "oversized": "Robinhood sent a message larger than the library reads",
 }
 # dxLink's ERROR types; the message names any other as UNKNOWN.
 _ERROR_TYPES = frozenset(
@@ -81,8 +82,9 @@ class QuoteStreamEndedError(GreenrobinStocksError):
             channel), ``"lost"`` (the connection failed; the transport error is the
             ``__cause__``), ``"session"`` (the session no longer authorizes the stream, as
             after a refresh rotated it), ``"refused"`` (Robinhood refused a message, dxLink's
-            ``ERROR``) or ``"unreadable"`` (Robinhood sent a message the library can't
-            read).
+            ``ERROR``), ``"unreadable"`` (Robinhood sent a message the library can't
+            read) or ``"oversized"`` (Robinhood sent a message over the 1 MiB the library
+            reads in one message).
         code: The close code Robinhood sent, or ``None``.
         reason: Robinhood's own text, credentials masked: the close reason, or a refused
             message's error type and message; ``""`` when there is none.

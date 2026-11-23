@@ -18,6 +18,7 @@ from typing import Any, Final, cast
 
 from httpx2.websockets import HTTPXWSException, WebSocketDisconnect, WebSocketNetworkError
 
+from greenrobin_stocks._core import closed_over_bound
 from greenrobin_stocks._request.useragent import USER_AGENT
 from greenrobin_stocks._streaming.errors import QuoteStreamEndedError
 from greenrobin_stocks._streaming.models import StockQuoteUpdate, update_from_event
@@ -276,12 +277,15 @@ def failed_receive(
 ) -> QuoteStreamEndedError | None:
     """Return the end a failed receive means, or ``None`` for a lost connection.
 
-    A close Robinhood sent is its end, its code kept and its reason masked. Any other
+    A close Robinhood sent is its end, its code kept and its reason masked. httpx2's own
+    close for a message over the connection's bound is an oversized message. Any other
     failure but a lost connection is a frame that isn't text, an unreadable message. A
     lost connection (``WebSocketNetworkError``) is the caller's to report.
     """
     if isinstance(failure, WebSocketNetworkError):
         return None
+    if closed_over_bound(failure):
+        return QuoteStreamEndedError("oversized")
     if isinstance(failure, WebSocketDisconnect):
         return QuoteStreamEndedError(
             "robinhood", code=failure.code, reason=masked(failure.reason or "", secrets)

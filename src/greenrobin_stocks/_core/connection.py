@@ -12,7 +12,8 @@ clock, and a periodic message is the routine's send after a silent wait.
 A connection hands its received text messages to waits one at a time, in order. A wait
 ends with the next message; with ``Quiet.SILENT`` once its bound has passed on the client's
 clock; with ``Quiet.STOPPED`` once the connection is stopped or closed; or by raising
-httpx2's ``WebSocketDisconnect`` (the server closed it, with its code and reason),
+httpx2's ``WebSocketDisconnect`` (the server closed it, with its code and reason, or httpx2
+closed it for a message over ``MAX_MESSAGE_BYTES``, which ``closed_over_bound`` tells),
 ``WebSocketNetworkError`` (the transport failed) or ``WebSocketInvalidTypeReceived`` (the
 server sent a frame that isn't text), again on each later wait. ``stop`` may come from
 another thread (``SyncConnection``) or task (``AsyncConnection``). A ``BaseException``
@@ -39,6 +40,7 @@ import httpx2
 from httpx2.websockets import (
     AsyncWebSocketSession,
     HTTPXWSException,
+    WebSocketDisconnect,
     WebSocketNetworkError,
     WebSocketSession,
 )
@@ -47,6 +49,14 @@ from greenrobin_stocks._core.clock import Clock
 
 SWITCHING_PROTOCOLS = 101
 NORMAL_CLOSURE = 1000
+
+# The largest message a connection reads. A quote event with the fields the stream asks for
+# takes about 200 bytes, so a batch of 5,000 fits, where httpx2's default of 64 KiB holds
+# about 300. httpx2 also reads the network stream in chunks of this size, which is why it
+# isn't larger.
+MAX_MESSAGE_BYTES = 1024 * 1024
+# The close httpx2 sends, and reports as a WebSocketDisconnect, for a message over its bound.
+_OVER_BOUND = (1009, "Message too big")
 
 # A sync wait's bound is slept in steps of at most this many seconds: a clock's sleep
 # can't be interrupted, so a wait that a message or a stop ended frees its timer thread
@@ -88,6 +98,24 @@ def handshake_headers(subprotocols: Sequence[str]) -> dict[str, str]:
     if subprotocols:
         headers["Sec-WebSocket-Protocol"] = ", ".join(subprotocols)
     return headers
+
+
+def closed_over_bound(failure: HTTPXWSException) -> bool:
+    """Tell whether httpx2 closed the connection itself, for a message over the bound.
+
+    httpx2 reports that close as a ``WebSocketDisconnect``, as it reports the server's, so
+    it is told by httpx2's code and reason: a server close with that same reason reads as
+    httpx2's too.
+
+    Args:
+        failure: What a wait raised.
+
+    Returns:
+        ``True`` for httpx2's own close after a message over ``MAX_MESSAGE_BYTES``.
+    """
+    return isinstance(failure, WebSocketDisconnect) and (failure.code, failure.reason) == (
+        _OVER_BOUND
+    )
 
 
 def _take(item: _Item) -> str:
@@ -234,7 +262,10 @@ class SyncConnection:
         self._drained = -1
         # httpx2 types the stream as httpcore2's class; the wrapper only has its methods.
         self._session = WebSocketSession(
-            cast("Any", self._reads), response=response, keepalive_ping_interval_seconds=None
+            cast("Any", self._reads),
+            response=response,
+            max_message_size_bytes=MAX_MESSAGE_BYTES,
+            keepalive_ping_interval_seconds=None,
         )
         self._session.__enter__()
         try:
@@ -318,7 +349,8 @@ class SyncConnection:
         """Wait for the next message, at most ``seconds`` on ``clock`` once the wire is quiet.
 
         Raises:
-            WebSocketDisconnect: The server closed the connection.
+            WebSocketDisconnect: The server closed the connection, or httpx2 did for a
+                message over ``MAX_MESSAGE_BYTES``.
             WebSocketNetworkError: The transport failed.
             WebSocketInvalidTypeReceived: The server sent a frame that isn't text.
         """
@@ -390,7 +422,10 @@ class AsyncConnection:
         self._response = response
         # httpx2 types the stream as httpcore2's class; the wrapper only has its methods.
         self._session = AsyncWebSocketSession(
-            cast("Any", self._reads), response=response, keepalive_ping_interval_seconds=None
+            cast("Any", self._reads),
+            response=response,
+            max_message_size_bytes=MAX_MESSAGE_BYTES,
+            keepalive_ping_interval_seconds=None,
         )
         self._inbox: asyncio.Queue[_Item] = asyncio.Queue(maxsize=1)
         self._stopped = asyncio.Event()
@@ -475,7 +510,8 @@ class AsyncConnection:
         It never blocks the event loop.
 
         Raises:
-            WebSocketDisconnect: The server closed the connection.
+            WebSocketDisconnect: The server closed the connection, or httpx2 did for a
+                message over ``MAX_MESSAGE_BYTES``.
             WebSocketNetworkError: The transport failed.
             WebSocketInvalidTypeReceived: The server sent a frame that isn't text.
         """
