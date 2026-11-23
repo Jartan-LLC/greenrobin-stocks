@@ -29,6 +29,8 @@ FAILURES = ("read", "lock")
 LIFETIME = 3600
 # A clock move that leaves the token inside renewal's margin, short of its expiry.
 INSIDE_MARGIN = LIFETIME - 30
+# A keep-alive age the session reaches well before renewal's margin.
+KEEP_ALIVE_AGE = 600
 CHECK = ("GET", f"{CHECK_URL}?nonzero=true")
 
 
@@ -49,8 +51,17 @@ def store_session() -> bool:
 
 
 @pytest.fixture
-def settings(session_dir: Path, store_session: bool) -> dict[str, Any]:
-    return {"session_path": session_dir, "store_session": store_session}
+def keep_alive_age() -> object:
+    """The ``keep_alive_age`` setting; ``"default"`` builds the clients without it."""
+    return "default"
+
+
+@pytest.fixture
+def settings(session_dir: Path, store_session: bool, keep_alive_age: object) -> dict[str, Any]:
+    chosen = {"session_path": session_dir, "store_session": store_session}
+    if keep_alive_age == "default":
+        return chosen
+    return {**chosen, "keep_alive_age": keep_alive_age}
 
 
 @pytest.fixture
@@ -229,6 +240,31 @@ def test_a_call_due_for_renewal_raises_oserror_and_sends_nothing_when_the_file_c
         client.fetch_sample()
 
     # THEN neither the refresh nor the call was sent, and the file is unchanged
+    assert http.calls == []
+    assert client.get_login_state().logged_in
+    assert session_file.read_bytes() == stored
+
+
+@pytest.mark.parametrize("keep_alive_age", [KEEP_ALIVE_AGE])
+def test_a_call_due_for_the_keep_alive_raises_oserror_though_its_token_still_works(
+    harness_run: HarnessRun,
+    client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    break_store: BreakStore,
+) -> None:
+    # GIVEN a client logged in from a stored session that reached its keep-alive age, far from
+    # expiry, then a store that fails
+    log_in_from_file(harness_run, client, http, session_file)
+    stored = session_file.read_bytes()
+    harness_run.clock.sleep(KEEP_ALIVE_AGE)
+    break_store()
+
+    # WHEN the caller makes a guarded call
+    with pytest.raises(OSError, match="synthetic"):
+        client.fetch_sample()
+
+    # THEN neither the refresh nor the call was sent, and the client and the file are unchanged
     assert http.calls == []
     assert client.get_login_state().logged_in
     assert session_file.read_bytes() == stored

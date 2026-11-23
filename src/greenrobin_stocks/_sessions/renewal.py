@@ -154,6 +154,9 @@ def before_request(state: ClientState) -> Routine[None]:
             or its renewal was held off; nothing changed.
         RequestFailedError: The refresh's connection was never made, so nothing was sent, and
             the session is stale; nothing changed.
+        OSError: With ``store_session`` on, the session file, its lock file or their directory
+            can't be read, created or locked, for a keep-alive renewal too, whose access token
+            still works; nothing was sent, nothing changed.
     """
     sessions = state.get(SessionState)
     current = sessions.current
@@ -198,6 +201,8 @@ def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[N
             off; nothing changed.
         RequestFailedError: The refresh's connection was never made, so nothing was sent;
             nothing changed.
+        OSError: With ``store_session`` on, the session file, its lock file or their directory
+            can't be read, created or locked; nothing was sent, nothing changed.
     """
     current = state.get(SessionState).current
     if current is not None and refused.headers.get(AUTHORIZATION) == current.record.authorization():
@@ -273,6 +278,8 @@ def renew(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[Non
             of ``stale`` was held off; nothing changed.
         RequestFailedError: The refresh's connection was never made, so nothing was sent;
             nothing changed.
+        OSError: With ``store_session`` on, the session file, its lock file or their directory
+            can't be read, created or locked; nothing was sent, nothing changed.
     """
     sessions = state.get(SessionState)
     settings = sessions.settings
