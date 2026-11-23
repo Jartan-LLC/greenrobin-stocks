@@ -322,6 +322,7 @@ class StopWhenWaiting:
     def cancel(self) -> None:
         self._cancelled.set()
         self._thread.join(LIMIT)
+        assert not self._thread.is_alive(), "the timer's close didn't return"
 
 
 @dataclass(frozen=True)

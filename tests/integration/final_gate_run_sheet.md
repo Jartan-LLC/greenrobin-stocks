@@ -661,7 +661,8 @@ closing line:
   ended, Robinhood's cutoff for a quiet client lies between those two.
 
 A pause the stream didn't last through doesn't fail the test; an opening or a read that fails
-any other way does, with its failure line.
+any other way does, with its failure line. A session that can't be renewed during the probe
+stops the run, as during any other read.
 
 ## Drift check
 

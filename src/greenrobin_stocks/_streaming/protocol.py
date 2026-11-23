@@ -1,4 +1,4 @@
-"""dxLink's messages on Robinhood's quote stream, the one place their shapes live.
+"""dxLink's messages on Robinhood's quote stream, where their shapes live.
 
 The builders give each message the client sends, as one JSON text. ``read_message``
 decodes a received text, numbers as exact ``Decimal`` and dxLink's bare ``NaN``,
@@ -7,6 +7,9 @@ message is. ``quote_updates`` turns a ``FEED_DATA`` message into one update per 
 event for a subscribed symbol, in order; it logs each other event it drops at DEBUG,
 naming the event's type or symbol only. ``ended_by`` and ``failed_receive`` give the
 ``QuoteStreamEndedError`` an end calls for, Robinhood's own text masked (``masked``).
+dxLink's ``ERROR`` types are the one shape kept elsewhere: ``QuoteStreamEndedError`` names
+a refused message's type from its own set in ``errors.py``, and any other as ``UNKNOWN``,
+so that its message never holds Robinhood's text.
 """
 
 import enum

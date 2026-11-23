@@ -116,9 +116,14 @@ def test_quiet_stream(run_client: Client, pytestconfig: pytest.Config) -> None:
     """Pause ever longer on new quote subscriptions; report the pauses the stream lasted.
 
     It only reads. A pause the stream didn't last through doesn't fail it: only an
-    exception other than the stream ending or going silent does.
+    exception other than the stream ending or going silent does. A session that can't be
+    renewed for an opening stops the run, as during any other read.
     """
-    for line in streaming.probe_lines(streaming.probe_quiet_stream(run_client)):
+    try:
+        results = streaming.probe_quiet_stream(run_client)
+    except FullLoginRequiredError:
+        live_run.stop(SETUP_MESSAGE)
+    for line in streaming.probe_lines(results):
         live_run.emit(pytestconfig, line)
 
 

@@ -39,15 +39,15 @@ class SyncMethods(SyncCore):
         every few seconds when it had nothing else, and the library sends its own every 30
         seconds while the loop waits for the next update. It sends nothing while the caller's
         code runs between updates, so a loop that spends a minute or more on one update may
-        find that Robinhood ended the stream. The loop ends normally only after the caller stops the stream; every
-        other end raises from it: ``QuoteStreamEndedError`` when Robinhood ends the stream,
-        refuses a message or sends one the library can't read, when the connection is
-        lost (a write Robinhood hasn't taken within the client's write timeout counts as
-        lost), or when the session ends it; ``QuoteStreamTimeoutError`` when no message of
-        any kind arrives for 150 seconds; ``UnreadableFieldError`` for an update whose
-        field can't be read, and the other updates of its message are lost with it. The
-        connection is closed before any of them is raised. The 150 seconds run on the
-        client's clock, wall time by default, so a forward clock step of that much, after
+        find that Robinhood ended the stream. The loop ends normally only after the caller
+        stops the stream; every other end raises from it: ``QuoteStreamEndedError`` when
+        Robinhood ends the stream, refuses a message or sends one the library can't read,
+        when the connection is lost (a write Robinhood hasn't taken within the client's write
+        timeout counts as lost), or when the session ends it; ``QuoteStreamTimeoutError``
+        when no message of any kind arrives for 150 seconds; ``UnreadableFieldError`` for an
+        update whose field can't be read, and the other updates of its message are lost with
+        it. The connection is closed before any of them is raised. The 150 seconds run on
+        the client's clock, wall time by default, so a forward clock step of that much, after
         the computer sleeps or a time correction, raises the timeout too.
 
         Stop the stream with ``close()``, from any thread, or by leaving the ``with`` block
