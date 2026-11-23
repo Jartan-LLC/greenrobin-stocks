@@ -5,10 +5,7 @@ from typing import Final
 
 from greenrobin_stocks._core import GreenrobinStocksError
 
-# ``FullLoginRequiredError`` is raised with this message at each site rather than taking it
-# as a default: the public API convention makes a parameter with a default keyword-only
-# (A-2), which would break the positional ``FullLoginRequiredError(message)`` calls.
-FULL_LOGIN_MESSAGE: Final[str] = (
+_FULL_LOGIN_MESSAGE: Final[str] = (
     "The session can't be renewed, so a full login is needed: call login(), which may need "
     "approval in the Robinhood app."
 )
@@ -57,6 +54,10 @@ class FullLoginRequiredError(GreenrobinStocksError):
     The message is fixed text and holds no token. When Robinhood's answer or the lack of one
     is the reason, the request path's exception is the ``__cause__``.
     """
+
+    def __init__(self) -> None:
+        """Build the exception with its fixed message."""
+        super().__init__(_FULL_LOGIN_MESSAGE)
 
 
 class SessionUsernameMismatchError(GreenrobinStocksError):

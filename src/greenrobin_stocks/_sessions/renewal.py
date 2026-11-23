@@ -77,7 +77,6 @@ from greenrobin_stocks._request import (
 from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._sessions import wire
 from greenrobin_stocks._sessions.errors import (
-    FULL_LOGIN_MESSAGE,
     FullLoginRequiredError,
     SessionUsernameMismatchError,
 )
@@ -310,10 +309,10 @@ def _renew_locked(state: ClientState, stale: SessionRecord, trigger: str) -> Rou
                 logger.info(ADOPTED, trigger, settings.session_file)
             return
     if current.dead is not None and current.dead.same_pair(stale):
-        raise FullLoginRequiredError(FULL_LOGIN_MESSAGE)
+        raise FullLoginRequiredError()
     if stale.refresh_token is None or stale.device_token is None:
         _mark_dead(state, current, stale)
-        raise FullLoginRequiredError(FULL_LOGIN_MESSAGE)
+        raise FullLoginRequiredError()
     now = state.clock.now()
     hold = _held(sessions, stale, now, trigger)
     if hold is not None:
@@ -415,8 +414,8 @@ def _refresh(state: ClientState, stale: SessionRecord, current: Session) -> Rout
         return renewed
     _mark_dead(state, current, stale)
     if failure is not None:
-        raise FullLoginRequiredError(FULL_LOGIN_MESSAGE) from failure
-    raise FullLoginRequiredError(FULL_LOGIN_MESSAGE)
+        raise FullLoginRequiredError() from failure
+    raise FullLoginRequiredError()
 
 
 # Apart from ``login._token_record`` on purpose; that function's comment says why.

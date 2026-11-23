@@ -16,7 +16,7 @@ does; ``renew`` takes the locks, sends the refresh and saves.
 from typing import Final
 
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._sessions.errors import FULL_LOGIN_MESSAGE, FullLoginRequiredError
+from greenrobin_stocks._sessions.errors import FullLoginRequiredError
 from greenrobin_stocks._sessions.renewal import renew
 from greenrobin_stocks._sessions.state import SessionState
 
@@ -43,12 +43,12 @@ def refresh_session(state: ClientState) -> Routine[None]:
     started = state.clock.now()
     first = sessions.current
     if first is None:
-        raise FullLoginRequiredError(FULL_LOGIN_MESSAGE)
+        raise FullLoginRequiredError()
     yield from renew(state, first.record, TRIGGER)
     after = sessions.current
     # A concurrent logout cleared the session during the renewal: no pair is left to renew.
     if after is None:
-        raise FullLoginRequiredError(FULL_LOGIN_MESSAGE)
+        raise FullLoginRequiredError()
     issued_at = after.record.issued_at
     if issued_at is not None and issued_at >= started:
         return

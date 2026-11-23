@@ -26,7 +26,7 @@ from greenrobin_stocks import (
     RetryLaterError,
 )
 from greenrobin_stocks._sessions import store, wire
-from greenrobin_stocks._sessions.errors import FULL_LOGIN_MESSAGE
+from greenrobin_stocks._sessions.errors import _FULL_LOGIN_MESSAGE
 from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
 from tests.conftest import HttpMock, sent
 from tests.convention import assert_follows_convention
@@ -311,7 +311,7 @@ def test_a_refused_refresh_raises_full_login_with_its_cause_and_leaves_the_file(
 
     # THEN the fixed message, the refusal as cause with its status and body, one refresh,
     # no login request, and the file unchanged
-    assert str(excinfo.value) == FULL_LOGIN_MESSAGE
+    assert str(excinfo.value) == _FULL_LOGIN_MESSAGE
     cause = excinfo.value.__cause__
     assert isinstance(cause, RequestRefusedError)
     assert (cause.status, cause.body) == (status, body)
@@ -414,7 +414,7 @@ def test_a_session_it_can_t_refresh_raises_full_login_with_nothing_sent(
     with pytest.raises(FullLoginRequiredError) as excinfo:
         client.refresh_token()
 
-    assert str(excinfo.value) == FULL_LOGIN_MESSAGE
+    assert str(excinfo.value) == _FULL_LOGIN_MESSAGE
     assert http.calls == []
 
 
@@ -469,7 +469,7 @@ def test_after_full_login_is_raised_refresh_token_raises_again_with_nothing_sent
     with pytest.raises(FullLoginRequiredError) as excinfo:
         client.refresh_token()
 
-    assert str(excinfo.value) == FULL_LOGIN_MESSAGE
+    assert str(excinfo.value) == _FULL_LOGIN_MESSAGE
     assert http.calls == []
     assert session_file.read_bytes() == content
 
@@ -492,7 +492,7 @@ def test_a_client_marked_logged_in_with_no_session_raises_full_login_with_nothin
     with pytest.raises(FullLoginRequiredError) as excinfo:
         client.refresh_token()
 
-    assert str(excinfo.value) == FULL_LOGIN_MESSAGE
+    assert str(excinfo.value) == _FULL_LOGIN_MESSAGE
     assert http.calls == []
 
 

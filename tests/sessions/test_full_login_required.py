@@ -5,12 +5,14 @@ covers the export's page entry and its convention; these cases pin the export it
 message, and that a renewal on either client raises the exported class.
 """
 
+import pickle
+
 import pytest
 
 import greenrobin_stocks
 from greenrobin_stocks import AsyncClient, Client, GreenrobinStocksError
 from greenrobin_stocks._sessions import errors
-from greenrobin_stocks._sessions.errors import FULL_LOGIN_MESSAGE
+from greenrobin_stocks._sessions.errors import _FULL_LOGIN_MESSAGE
 from greenrobin_stocks._sessions.renewal import renew
 from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import HttpMock
@@ -35,10 +37,27 @@ def test_the_exception_is_exported_on_the_base_and_named_per_n_6() -> None:
 
 
 def test_its_message_says_a_full_login_is_needed_and_may_need_app_approval() -> None:
-    assert "can't be renewed" in FULL_LOGIN_MESSAGE
-    assert "full login" in FULL_LOGIN_MESSAGE
-    assert "login()" in FULL_LOGIN_MESSAGE
-    assert "approval in the Robinhood app" in FULL_LOGIN_MESSAGE
+    message = str(greenrobin_stocks.FullLoginRequiredError())
+
+    assert message == _FULL_LOGIN_MESSAGE
+    assert "can't be renewed" in message
+    assert "full login" in message
+    assert "login()" in message
+    assert "approval in the Robinhood app" in message
+
+
+def test_it_takes_no_message() -> None:
+    with pytest.raises(TypeError):
+        greenrobin_stocks.FullLoginRequiredError("another message")  # pyright: ignore[reportCallIssue] -- the refused argument is the test
+
+
+def test_it_pickles_with_its_fixed_message() -> None:
+    error = greenrobin_stocks.FullLoginRequiredError()
+
+    rebuilt = pickle.loads(pickle.dumps(error))  # noqa: S301 -- loads only what it dumped
+
+    assert type(rebuilt) is greenrobin_stocks.FullLoginRequiredError
+    assert rebuilt.args == (_FULL_LOGIN_MESSAGE,)
 
 
 def test_its_docstring_says_when_it_is_raised_and_names_retry_later_for_429_and_503() -> None:
@@ -61,6 +80,6 @@ def test_both_clients_raise_the_exported_class_with_the_fixed_message(
         support.run_on(logged_out_client, lambda state: renew(state, current.record, "test"))
 
     assert type(excinfo.value) is greenrobin_stocks.FullLoginRequiredError
-    assert str(excinfo.value) == FULL_LOGIN_MESSAGE
-    assert excinfo.value.args == (FULL_LOGIN_MESSAGE,)
+    assert str(excinfo.value) == _FULL_LOGIN_MESSAGE
+    assert excinfo.value.args == (_FULL_LOGIN_MESSAGE,)
     assert http.calls == []

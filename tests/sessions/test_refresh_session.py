@@ -17,7 +17,7 @@ import pytest
 import greenrobin_stocks._sessions.refresh as refresh_module
 from greenrobin_stocks import AsyncClient, Client, FullLoginRequiredError
 from greenrobin_stocks._core import ClientState, Routine
-from greenrobin_stocks._sessions.errors import FULL_LOGIN_MESSAGE
+from greenrobin_stocks._sessions.errors import _FULL_LOGIN_MESSAGE
 from greenrobin_stocks._sessions.refresh import refresh_session
 from greenrobin_stocks._sessions.state import Session, SessionRecord, SessionState
 from tests.conftest import HttpMock
@@ -257,7 +257,7 @@ def test_a_logged_in_client_with_no_session_raises_full_login_and_renews_nothing
         run_refresh(client)
 
     # THEN the fixed message, no renew and nothing sent
-    assert str(excinfo.value) == FULL_LOGIN_MESSAGE
+    assert str(excinfo.value) == _FULL_LOGIN_MESSAGE
     assert stub.calls == []
     assert http.calls == []
 
@@ -273,7 +273,7 @@ def test_a_session_cleared_during_the_first_renew_raises_full_login_with_no_seco
     with pytest.raises(FullLoginRequiredError) as excinfo:
         run_refresh(logged_out_client)
 
-    assert str(excinfo.value) == FULL_LOGIN_MESSAGE
+    assert str(excinfo.value) == _FULL_LOGIN_MESSAGE
     assert stub.calls == [(record, TRIGGER)]
     assert http.calls == []
 

@@ -24,7 +24,7 @@ from greenrobin_stocks import (
     RetryLaterError,
 )
 from greenrobin_stocks._request.redaction import redact_url
-from greenrobin_stocks._sessions.errors import FULL_LOGIN_MESSAGE
+from greenrobin_stocks._sessions.errors import _FULL_LOGIN_MESSAGE
 from greenrobin_stocks._sessions.renewal import KEEP_ALIVE_RETRY_SECONDS
 from greenrobin_stocks._sessions.state import SessionState
 from tests.conftest import HttpMock, sent
@@ -128,7 +128,7 @@ def sends_before_the_refresh(trigger: str) -> list[tuple[str, str]]:
 
 def assert_full_login_message(error: FullLoginRequiredError) -> None:
     """The fixed message, which holds no token."""
-    assert str(error) == FULL_LOGIN_MESSAGE
+    assert str(error) == _FULL_LOGIN_MESSAGE
     assert not [value for value in PLANTED if value in str(error)]
 
 
