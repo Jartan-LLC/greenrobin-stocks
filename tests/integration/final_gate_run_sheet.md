@@ -1,9 +1,10 @@
 # Final-gate run sheet
 
 The final gate's live orders, its read-only option checks, its refresh after a real 401, its
-watchlist writes and its $1 deposit and withdrawal, in the order the final-gate tool runs
-them. `## Quote stream read` and `## Quiet-stream probe` cover two cases that
-`make test-integration` runs, and `## Drift check`, at the end, covers a separate command,
+official Crypto Trading API orders and reads, its watchlist writes and its $1 deposit and
+withdrawal, in the order the final-gate tool runs them. `## Quote stream read` and
+`## Quiet-stream probe` cover two cases that `make test-integration` runs, and `## Drift check`,
+at the end, covers a separate command,
 `make drift-check`.
 The tool places real orders on the owner's Robinhood account and moves real money. It runs
 only with the owner present. Each order, each watchlist write, the deposit and the withdrawal
@@ -25,7 +26,8 @@ ones its step lines print, and an offline test checks them against the tool's st
   out of commits.
 - The live tests' official Crypto Trading API cases read the account only with a key file
   saved beside the stored session; without one, they check only that Robinhood refuses
-  made-up keys.
+  made-up keys. The tool's `crypto-trading-api` section loads the same file, the same way,
+  and skips every step without it.
   [Keys for the official Crypto Trading API](../../docs/authentication.md#keys-for-the-official-crypto-trading-api)
   says how to create the keys and save the file.
 - Start the tool from the checkout root, with the owner's stored session in place, in a
@@ -78,14 +80,17 @@ ones its step lines print, and an offline test checks them against the tool's st
     listing marks as default. Every read and order that takes an account number names the gate
     account, and the deposit goes into it.
   - `--only SECTION`: run only this section's steps, whatever changed; repeat it per
-    section. The sections are `stock-orders`, `option-orders`, `crypto`, `transfers`,
-    `products`, `session`, `watchlists` and `reads`; the read-only checks run either way.
+    section. The sections are `stock-orders`, `option-orders`, `crypto`,
+    `crypto-trading-api`, `transfers`, `products`, `session`, `watchlists` and `reads`; the
+    read-only checks run either way.
   - `--product-contract PRODUCT=ID`: the contract one product's order is placed on,
     repeated per product.
 - A run runs only the sections its changes reach:
   - `stock-orders`: the resting stock orders, the tax-lot sell and the stock round trips;
   - `option-orders`: the equity option limit buy and the XSP orders;
   - `session`: the refresh after a real 401, which login, the request path and the core reach;
+  - `crypto-trading-api`: the official Crypto Trading API's orders and reads, which
+    `_crypto_trading_api/` reaches;
   - `watchlists`: the watchlist writes, which `_documents/_watchlists/` reaches;
   - `crypto`, `transfers` and `products`: their steps below.
 
@@ -121,8 +126,8 @@ ones its step lines print, and an offline test checks them against the tool's st
   it is skipped. On a margin account, the recent day-trade count decides the stock round trips:
   with 2 the fractional round trip is held, with 3 or more both are. A cash account runs both.
 - The sessions: the refresh after a real 401, the resting stock orders, the tax-lot sell, the
-  read-only option checks, the crypto steps, the watchlist writes, the product step and the
-  deposit need none; the extended-hours limit buy needs
+  read-only option checks, the crypto steps, the official API's steps, the watchlist writes,
+  the product step and the deposit need none; the extended-hours limit buy needs
   the extended session; the equity option, the stock round trips and the XSP orders need
   regular hours. Start the run in regular
   hours: the extended session spans the regular one, so every session one run needs is then
@@ -387,6 +392,97 @@ account, skips the step as `skipped, <read> not read, <exception type>, status <
   - Expected answer: `crypto round trip: filled` with a crypto account;
     `crypto round trip: parked` without one; when the crypto account read fails, skipped with the
     no crypto account check's reason.
+- crypto API limit buy — `order_crypto_api_limit`: a v1 limit buy of the pair's
+  `min_order_size`, the pair being `--crypto-pair` quoted in USD, sent with no
+  `time_in_force`. The section's first step loads the key file from beside the stored
+  session.
+  - Purpose: that v1 takes a limit order with no `time_in_force` and its numbers as decimal
+    strings, and which `time_in_force` its answer reports by default.
+  - Safeguard: the limit is at most half the bid (the bid with the sell spread), on the pair's
+    `quote_increment`; the crypto account's buying power covers the most it can cost; its
+    approval screen shows the POST and its body. The order rests until the cancel step, and
+    counts as still open from the approval until the cancel reads it back cancelled.
+  - Session: none.
+  - Expected answer: `crypto API limit buy: resting, time in force answered: <word>` (`none`
+    when the answer gives none). Without a key file every step of the section reads
+    `skipped, no key file`, and the run closes with `every order step skipped in
+    crypto-trading-api`; a file the library can't load reads `skipped, key file not loaded,
+    <exception type>, no status`. A refusal prints its reason line, and the steps on the
+    resting order read `skipped, no order resting`.
+- crypto API duplicate client order id — the same limit buy again, with the resting order's
+  `client_order_id`.
+  - Purpose: whether v1 refuses a second order with a `client_order_id` already used.
+  - Safeguard: its approval screen; skipped without a resting order. A second order v1
+    accepts is cancelled at once and read back.
+  - Session: none.
+  - Expected answer: `crypto API duplicate client order id: rejected, <exception type>, status
+    <n>` and its reason line: the refusal is the answer. `accepted as a second order;
+    cancelled, reply <shape>; read back canceled` means v1 placed a second order;
+    `accepted, answered with the first order` means it answered with the resting one.
+- crypto API state filter reads — the order list read with `state` set to `open`, then to
+  `partially_filled`, and once unfiltered.
+  - Purpose: whether v1's `state` filter returns the resting order, and how many listed orders
+    carry its `client_order_id`.
+  - Safeguard: reads only; skipped without a resting order.
+  - Session: none.
+  - Expected answer: `crypto API state filter reads: open: lists it; partially_filled:
+    doesn't list it; orders with its client order id: 1`, each part saying what Robinhood
+    answered; a read that failed reads `failed, <exception type>, status <n>`.
+- crypto API cancel — `cancel_crypto_api_order` of the resting limit buy, then reads of it
+  until it is cancelled.
+  - Purpose: the shape of v1's cancel reply (Robinhood's docs show a `text/plain` sentence),
+    and the cancelled order read back.
+  - Safeguard: the order is read first and cancelled only while `open`; the cancel's reply is
+    named by its content type and, for JSON, its keys, never its text.
+  - Session: none.
+  - Expected answer: `crypto API cancel: cancelled, reply text/plain, status 200; read back
+    canceled`. The reply reads `none` with no body and `JSON, keys <names>` for a JSON
+    object. A failed cancel, an order found filled, or one still open after a minute stops
+    the run with `still open: crypto API limit buy`.
+- crypto API stop-loss buy gtc — `order_crypto_api_stop_loss`: a stop-loss buy of the pair's
+  `min_order_size` with `time_in_force` `gtc`, cancelled at once.
+  - Purpose: that v1 takes `gtc` on a stop order.
+  - Safeguard: the stop is at least one and a half times the ask (the ask with the buy spread),
+    on the pair's `quote_increment`; the crypto account's buying power covers the order at its
+    stop. Triggered, it would be a market buy, so its approval screen shows no most it can
+    cost. Decline its screen to leave this time in force unchecked.
+  - Session: none.
+  - Expected answer: `crypto API stop-loss buy gtc: rested, cancel confirmed, reply <shape>;
+    time in force answered: gtc`. A refusal prints its reason line and is the answer.
+- crypto API stop-loss buy gfd — as the `gtc` stop, with `gfd`.
+  - Purpose: that v1 takes `gfd` on a stop order.
+  - Safeguard: as the `gtc` stop.
+  - Session: none.
+  - Expected answer: `crypto API stop-loss buy gfd: rested, cancel confirmed, reply <shape>;
+    time in force answered: gfd`, or a refusal and its reason line.
+- crypto API stop-loss buy gfw — as the `gtc` stop, with `gfw`.
+  - Purpose: that v1 takes `gfw` on a stop order.
+  - Safeguard: as the `gtc` stop.
+  - Session: none.
+  - Expected answer: `crypto API stop-loss buy gfw: rested, cancel confirmed, reply <shape>;
+    time in force answered: gfw`, or a refusal and its reason line.
+- crypto API stop-loss buy gfm — as the `gtc` stop, with `gfm`.
+  - Purpose: that v1 takes `gfm` on a stop order.
+  - Safeguard: as the `gtc` stop.
+  - Session: none.
+  - Expected answer: `crypto API stop-loss buy gfm: rested, cancel confirmed, reply <shape>;
+    time in force answered: gfm`, or a refusal and its reason line.
+- crypto API cookies — the cookies the client's jar gained during the section, whose every
+  request went to `trading.robinhood.com`.
+  - Purpose: whether `trading.robinhood.com` sets a cookie that the app session's requests to
+    `api.robinhood.com` would then carry.
+  - Safeguard: names each cookie by its domain and name only, never its value.
+  - Session: none.
+  - Expected answer: `crypto API cookies: none set`, or `set: <domain> <name>, ...; reaches
+    api.robinhood.com: yes` (or `no`): `yes` means a cookie scoped to a domain the app's host
+    matches, such as `.robinhood.com`.
+- crypto API order states — the owner's whole order list, counted by `state`.
+  - Purpose: the state words the owner's orders hold, against the five the library lists
+    (`open`, `canceled`, `partially_filled`, `filled`, `failed`).
+  - Safeguard: a read only; prints counts and state words, nothing of any order.
+  - Session: none.
+  - Expected answer: `crypto API order states: canceled <n>, ...; outside the five known:
+    none`, or the words outside the five.
 - watchlist create — `create_watchlist` with a made-up name, such as
   `final gate check 20261123T150000Z` (the run's UTC start time), which no list of the owner's
   has.
@@ -604,7 +700,8 @@ safety stops. What it prints:
 What the owner does then:
 
 - Unwind by hand in the app, from those lists: cancel each order still open, and sell the bought
-  quantity of each unfinished round trip. Close at once any position a product order's fill left.
+  quantity of each unfinished round trip. A `crypto API` step's order is a crypto order like
+  the others: cancel it in the app. Close at once any position a product order's fill left.
   `still open: watchlist create` (and `watchlist duplicate create`) names a temporary list,
   not an order: delete each list named `final gate check <time>`, or that name followed by
   `renamed`, in the app.

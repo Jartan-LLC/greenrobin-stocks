@@ -53,6 +53,7 @@ from tests.integration.final_gate.confirmation import (
     todays_transfers,
 )
 from tests.integration.final_gate.crypto import CryptoSection
+from tests.integration.final_gate.crypto_trading_api import CryptoTradingApiSection
 from tests.integration.final_gate.deposit import Transferred, run_deposit
 from tests.integration.final_gate.gate import Armed, Declined, Gate
 from tests.integration.final_gate.option_reads import Contract, contract_of
@@ -456,6 +457,8 @@ class _Run:
         }
         crypto = CryptoSection(self, client=client, gate=gate, pair=self._pair)
         self._runners.update(crypto.runners())
+        api = CryptoTradingApiSection(self, client=client, gate=gate, clock=clock, pair=self._pair)
+        self._runners.update(api.runners())
         watchlists = WatchlistSection(self, client=client, gate=gate, now=clock.now())
         self._runners.update(watchlists.runners())
 
@@ -615,7 +618,7 @@ class _Run:
         if options:
             picks.append(self._pick_spread())
             picks += self._pick_off_tick()
-        if GateSection.CRYPTO in sections:
+        if sections & {GateSection.CRYPTO, GateSection.CRYPTO_TRADING_API}:
             pair = arguments.crypto_pair
             picks.append(self._named_or(PAIR_ROLE, pair, "--crypto-pair", self._pair, PAIR_WHY))
         return picks
@@ -1425,8 +1428,8 @@ class _Run:
         self.mark_closed(step)
         return order
 
-    # The rest of crypto.OrderRun and watchlists.EditRun: the run's own steps use their other
-    # methods too.
+    # The rest of crypto.OrderRun, crypto_trading_api.ApiRun and watchlists.EditRun: the run's
+    # own steps use their other methods too.
 
     @property
     def account_type(self) -> str:

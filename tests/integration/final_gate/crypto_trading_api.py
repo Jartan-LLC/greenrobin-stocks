@@ -1,0 +1,476 @@
+"""The final gate's official Crypto Trading API section, on the owner's key file.
+
+The first step loads the key file from its default place, beside the stored session, through
+the live suite's loader; without one, or with one the library can't load, every step skips
+with the reason. The pair is ``--crypto-pair`` quoted in USD. A v1 limit buy of the pair's
+``min_order_size`` rests at most half the bid, and while it rests a second order reuses its
+client order id and the order list is read with v1's ``state`` filter. The resting order is
+then cancelled and read back until it is cancelled. Then one stop-loss buy per time in force,
+its stop at least one and a half times the ask, each cancelled at once; the cookies
+``trading.robinhood.com`` set during the section; and the owner's orders counted by state.
+
+Each order shows its request on its own approval screen and is sent only on the typed
+approval word; from that word on it counts as possibly open, until its cancel is read back.
+A 4xx refusal of an order is the answer its step asks for. A failure after an order's
+request went out, a cancel that fails, or an order found in a state other than ``open``
+before its cancel stops the run, the order listed still open. Step lines hold no key,
+signature, account number, order id or cookie value: a cancel's reply is named by its
+content type and its JSON keys, a cookie by its domain and name.
+"""
+
+import collections
+import functools
+import uuid
+from collections.abc import Callable, Generator, Iterable
+from contextlib import contextmanager
+from decimal import Decimal
+from typing import Final, NoReturn, Protocol, TypeVar, cast
+
+import httpx2
+
+from greenrobin_stocks import (
+    Client,
+    CryptoApiBidAsk,
+    CryptoApiOrder,
+    CryptoApiTradingPair,
+    FullLoginRequiredError,
+)
+from greenrobin_stocks._core.clock import Clock
+from greenrobin_stocks._crypto_trading_api.order_calls import ORDER_STATES, TIMES_IN_FORCE
+from tests.integration.cases.crypto_trading_api import loads_owner_keys
+from tests.integration.final_gate.gate import Armed, Declined, Gate
+from tests.integration.final_gate.output import DECLINED, Screen, error_kind, failed
+from tests.integration.final_gate.safeguards import (
+    NO_QUOTE,
+    PriceSide,
+    Quote,
+    covers,
+    far_enough,
+    is_refusal,
+    most_limit,
+    sent_nothing,
+    step_price,
+)
+from tests.integration.final_gate.steps import (
+    CRYPTO_API_CANCEL,
+    CRYPTO_API_COOKIES,
+    CRYPTO_API_DUPLICATE,
+    CRYPTO_API_LIMIT_BUY,
+    CRYPTO_API_ORDER_STATES,
+    CRYPTO_API_STATE_FILTER,
+    CRYPTO_API_STOPS,
+    Step,
+)
+
+QUOTE_CODE: Final = "USD"
+NO_KEY_FILE: Final = "no key file"
+KEY_FILE_NOT_LOADED: Final = "key file not loaded"
+NO_ORDER_RESTING: Final = "no order resting"
+BUYING_POWER_SHORT: Final = "crypto buying power short"
+MAY_HAVE_BEEN_PLACED: Final = "may have been placed"
+FILTERED_STATES: Final = ("open", "partially_filled")
+"""The ``state`` filters read while the limit buy rests, in order."""
+APP_HOST: Final = "api.robinhood.com"
+"""The app session's host: a cookie whose domain matches it would ride on its requests."""
+
+# As the run waits for its own cancels.
+_POLL_SECONDS: Final = 2
+_CANCEL_WAIT_SECONDS: Final = 60
+_OPEN: Final = "open"
+_CANCELLED: Final = "canceled"
+
+_T = TypeVar("_T")
+_CookieKey = tuple[str, str, str]
+
+
+class ApiRun(Protocol):
+    """The run's safeguards and marks, as the official API section uses them."""
+
+    @property
+    def account_type(self) -> str:
+        """The gate account's type, which every approval screen shows."""
+        ...
+
+    @property
+    def account_number(self) -> str:
+        """The gate account's number, which every approval screen masks."""
+        ...
+
+    def skip(self, reason: str) -> NoReturn:
+        """Skip the step with ``reason``."""
+        ...
+
+    def stop(self, step: Step, cause: str) -> NoReturn:
+        """Stop the run at ``step`` for ``cause``."""
+        ...
+
+    def refused(self, exc: Exception) -> NoReturn:
+        """End the step on Robinhood's refusal, its answer, printed with its reason line."""
+        ...
+
+    def read(self, read: Callable[[], _T], reason: str) -> _T:
+        """Return ``read()``, or skip the step with ``reason`` when it fails."""
+        ...
+
+    def check_terminal(self, step: Step) -> None:
+        """Stop the run at its first prompt when the owner's input isn't a terminal."""
+        ...
+
+    def mark_open(self, step: Step) -> None:
+        """List ``step`` still open until :meth:`mark_closed`."""
+        ...
+
+    def mark_closed(self, step: Step) -> None:
+        """Take ``step`` off the still-open list."""
+        ...
+
+
+def reply_shape(response: httpx2.Response | None) -> str:
+    """Name a cancel's reply by its shape and status, never by a value.
+
+    Args:
+        response: The reply, or ``None`` when none was seen.
+
+    Returns:
+        ``none`` for no body, ``text/plain``, ``JSON, keys <names>`` for a JSON object, or
+        the content type, then ``, status <n>``.
+    """
+    if response is None:
+        return "none"
+    media = response.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+    if not response.content:
+        shape = "none"
+    elif media == "text/plain":
+        shape = media
+    else:
+        shape = media or "no content type"
+        try:
+            body: object = response.json()
+        except ValueError:
+            body = None
+        if isinstance(body, dict):
+            shape = f"JSON, keys {', '.join(cast('dict[str, object]', body))}"
+    return f"{shape}, status {response.status_code}"
+
+
+def _cookies(client: Client) -> dict[_CookieKey, tuple[str | None, int | None]]:
+    jar = cast("httpx2.Client", client._state.http).cookies.jar
+    return {(item.domain, item.path, item.name): (item.value, item.expires) for item in jar}
+
+
+def _reaches_app(domain: str) -> bool:
+    bare = domain.lstrip(".")
+    return bare == APP_HOST or APP_HOST.endswith(f".{bare}")
+
+
+def _count_states(orders: Iterable[CryptoApiOrder]) -> str:
+    counted = collections.Counter(order.state or "no state" for order in orders)
+    known = [state for state in ORDER_STATES if state in counted]
+    other = sorted(state for state in counted if state not in ORDER_STATES)
+    counts = ", ".join(f"{state} {counted[state]}" for state in (*known, *other)) or "no orders"
+    return f"{counts}; outside the five known: {', '.join(other) or 'none'}"
+
+
+class CryptoTradingApiSection:
+    """Runs the official Crypto Trading API rows of the step table on the owner's keys."""
+
+    def __init__(self, run: ApiRun, *, client: Client, gate: Gate, clock: Clock, pair: str) -> None:
+        """Run the official API rows on ``client`` through ``run``'s safeguards.
+
+        Args:
+            run: The run's safeguards and marks.
+            client: The run's client, every non-GET request through ``gate``; it loads the
+                key file from beside its stored session.
+            gate: The approval gate.
+            clock: The clock the cancel's read-back waits on.
+            pair: The crypto pair's asset code, quoted in USD here.
+        """
+        self._run = run
+        self._client = client
+        self._gate = gate
+        self._clock = clock
+        self._symbol = f"{pair}-{QUOTE_CODE}"
+        self._unloaded: str | None = NO_KEY_FILE
+        """Why the keys aren't loaded; ``None`` once they are."""
+        self._resting: CryptoApiOrder | None = None
+        self._sent: tuple[Decimal, Decimal] = (Decimal(0), Decimal(0))
+        """The resting limit buy's quantity and limit price, as sent."""
+        self._client_order_id = str(uuid.uuid4())
+        """The resting limit buy's client order id, which the duplicate sends again."""
+        self._cookies_before: dict[_CookieKey, tuple[str | None, int | None]] = {}
+
+    def runners(self) -> dict[Step, Callable[[Step], str]]:
+        """Give each official API row's runner, which returns the row's outcome.
+
+        Returns:
+            The limit buy, the duplicate, the state filter reads, the cancel, each stop,
+            the cookie check and the order count, by row.
+        """
+        stops = {
+            step: functools.partial(self._stop_loss, time_in_force=time_in_force)
+            for step, time_in_force in zip(CRYPTO_API_STOPS, TIMES_IN_FORCE, strict=True)
+        }
+        return {
+            CRYPTO_API_LIMIT_BUY: self._limit_buy,
+            CRYPTO_API_DUPLICATE: self._duplicate,
+            CRYPTO_API_STATE_FILTER: self._state_filter,
+            CRYPTO_API_CANCEL: self._cancel_resting,
+            **stops,
+            CRYPTO_API_COOKIES: self._cookie_check,
+            CRYPTO_API_ORDER_STATES: self._order_states,
+        }
+
+    def _limit_buy(self, step: Step) -> str:
+        self._cookies_before = _cookies(self._client)
+        self._load_keys()
+        smallest, quote, increment = self._market()
+        price = self._far(PriceSide.BELOW, quote, increment)
+        most = most_limit(price, smallest)
+        self._check_buying_power(most)
+        placed = self._place(
+            step,
+            most,
+            lambda: self._client.order_crypto_api_limit(
+                self._symbol, smallest, "buy", price, client_order_id=self._client_order_id
+            ),
+        )
+        if isinstance(placed, str):
+            return placed
+        self._check_open(step, placed)
+        self._resting, self._sent = placed, (smallest, price)
+        config = placed.limit_order_config
+        answered = None if config is None else config.time_in_force
+        return f"resting, time in force answered: {answered or 'none'}"
+
+    def _duplicate(self, step: Step) -> str:
+        first = self._first()
+        smallest, price = self._sent
+        placed = self._place(
+            step,
+            most_limit(price, smallest),
+            lambda: self._client.order_crypto_api_limit(
+                self._symbol, smallest, "buy", price, client_order_id=self._client_order_id
+            ),
+        )
+        if isinstance(placed, str):
+            return placed
+        if placed.id == first.id:
+            self._run.mark_closed(step)
+            return "accepted, answered with the first order"
+        self._check_open(step, placed)
+        return f"accepted as a second order; {self._cancelled(step, step, self._id(placed))}"
+
+    def _state_filter(self, step: Step) -> str:
+        first = self._first()
+        parts = [f"{state}: {self._lists(first, state)}" for state in FILTERED_STATES]
+        try:
+            listed = self._client.get_all_crypto_api_orders()
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            same_id = failed(exc)
+        else:
+            same_id = str(sum(order.client_order_id == self._client_order_id for order in listed))
+        return "; ".join([*parts, f"orders with its client order id: {same_id}"])
+
+    def _lists(self, first: CryptoApiOrder, state: str) -> str:
+        try:
+            found = self._client.get_all_crypto_api_orders(state=state)
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            return failed(exc)
+        return "lists it" if any(order.id == first.id for order in found) else "doesn't list it"
+
+    def _cancel_resting(self, step: Step) -> str:
+        first = self._first()
+        outcome = self._cancelled(step, CRYPTO_API_LIMIT_BUY, self._id(first))
+        self._resting = None
+        return outcome
+
+    def _stop_loss(self, step: Step, time_in_force: str) -> str:
+        self._check_keys()
+        smallest, quote, increment = self._market()
+        stop = self._far(PriceSide.ABOVE, quote, increment)
+        # Triggered, a stop-loss buy is a market buy: no price caps it, so the screen shows no
+        # most, and the buying power is checked at the stop.
+        self._check_buying_power(most_limit(stop, smallest))
+        placed = self._place(
+            step,
+            None,
+            lambda: self._client.order_crypto_api_stop_loss(
+                self._symbol, smallest, "buy", stop, time_in_force=time_in_force
+            ),
+        )
+        if isinstance(placed, str):
+            return placed
+        self._check_open(step, placed)
+        config = placed.stop_loss_order_config
+        answered = None if config is None else config.time_in_force
+        shape = self._cancel(step, step, self._id(placed))
+        return (
+            f"rested, cancel confirmed, reply {shape}; time in force answered: {answered or 'none'}"
+        )
+
+    def _cookie_check(self, step: Step) -> str:
+        self._check_keys()
+        before = self._cookies_before
+        found = [key for key, held in _cookies(self._client).items() if before.get(key) != held]
+        if not found:
+            return "none set"
+        named = ", ".join(f"{domain} {name}" for domain, _, name in found)
+        reaches = "yes" if any(_reaches_app(domain) for domain, _, _ in found) else "no"
+        return f"set: {named}; reaches {APP_HOST}: {reaches}"
+
+    def _order_states(self, step: Step) -> str:
+        self._check_keys()
+        try:
+            orders = self._client.get_all_crypto_api_orders()
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            return failed(exc)
+        return _count_states(orders)
+
+    def _load_keys(self) -> None:
+        try:
+            loaded = loads_owner_keys(self._client)
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            # Named by its kind alone: the message names the file.
+            self._unloaded = f"{KEY_FILE_NOT_LOADED}, {error_kind(exc)}"
+        else:
+            self._unloaded = None if loaded else NO_KEY_FILE
+        self._check_keys()
+
+    def _check_keys(self) -> None:
+        if self._unloaded is not None:
+            self._run.skip(self._unloaded)
+
+    def _first(self) -> CryptoApiOrder:
+        self._check_keys()
+        if self._resting is None:
+            self._run.skip(NO_ORDER_RESTING)
+        return self._resting
+
+    def _market(self) -> tuple[Decimal, Quote, Decimal]:
+        """The pair's smallest order, its quote and its price increment; skips without them."""
+        pairs = self._run.read(
+            lambda: self._client.get_crypto_api_trading_pairs_by_symbols(self._symbol), NO_QUOTE
+        )
+        pair = pairs[0] if pairs else None
+        if not isinstance(pair, CryptoApiTradingPair):
+            self._run.skip(NO_QUOTE)
+        smallest, increment = pair.min_order_size, pair.quote_increment
+        if smallest is None or increment is None or min(smallest, increment) <= 0:
+            self._run.skip(NO_QUOTE)
+        quotes = self._run.read(
+            lambda: self._client.get_crypto_api_best_bid_ask(self._symbol), NO_QUOTE
+        )
+        found = quotes[0] if quotes else None
+        if not isinstance(found, CryptoApiBidAsk):
+            self._run.skip(NO_QUOTE)
+        quote = Quote(found.bid_inclusive_of_sell_spread, found.ask_inclusive_of_buy_spread)
+        return smallest, quote, increment
+
+    def _far(self, side: PriceSide, quote: Quote, increment: Decimal) -> Decimal:
+        price = step_price(side, quote, increment)
+        if isinstance(price, str):
+            self._run.skip(price)
+        refusal = far_enough(side, price, quote)
+        if refusal is not None:
+            self._run.skip(refusal)
+        return price
+
+    def _check_buying_power(self, most: Decimal) -> None:
+        account = self._run.read(self._client.get_crypto_api_account, BUYING_POWER_SHORT)
+        if not covers(most, account.buying_power):
+            self._run.skip(BUYING_POWER_SHORT)
+
+    def _place(
+        self, step: Step, most: Decimal | None, call: Callable[[], CryptoApiOrder]
+    ) -> CryptoApiOrder | str:
+        """Send one order on approval: the order, or the outcome of one that didn't rest."""
+        self._run.check_terminal(step)
+        screen = Screen(
+            step.name, self._run.account_type, self._run.account_number, most, cancel_at_once=True
+        )
+        window: Armed | None = None
+        try:
+            with self._gate.armed(screen, on_approve=lambda: self._run.mark_open(step)) as window:
+                return call()
+        except Declined:
+            return DECLINED
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            # The pair read and the library's checks come before the screen: only an approved
+            # request can have gone out.
+            if window is None or window.approved is None:
+                return failed(exc)
+            if not sent_nothing(exc):
+                self._run.stop(step, f"{MAY_HAVE_BEEN_PLACED}, {error_kind(exc)}")
+            self._run.mark_closed(step)
+            if is_refusal(exc):
+                self._run.refused(exc)
+            return failed(exc)
+
+    def _check_open(self, step: Step, order: CryptoApiOrder) -> None:
+        if order.state != _OPEN:
+            self._run.stop(step, f"{order.state or 'no state'} when placed")
+
+    def _id(self, order: CryptoApiOrder) -> str:
+        # The library refuses an answer without an id, so a placed order has one.
+        return cast("str", order.id)
+
+    def _cancelled(self, step: Step, opened: Step, order_id: str) -> str:
+        shape = self._cancel(step, opened, order_id)
+        return f"cancelled, reply {shape}; read back {_CANCELLED}"
+
+    def _cancel(self, step: Step, opened: Step, order_id: str) -> str:
+        """Cancel the order ``opened`` placed, wait for it to read back cancelled, name the reply.
+
+        A failure stops the run at ``step``, ``opened`` still listed open.
+        """
+        state = self._state_of(step, order_id)
+        if state != _OPEN:
+            self._run.stop(step, f"{state} before its cancel")
+        replies: list[httpx2.Response] = []
+        try:
+            with self._gate.cancelling(order_id), self._replies(replies):
+                self._client.cancel_crypto_api_order(order_id)
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            self._run.stop(step, f"cancel {error_kind(exc)}")
+        shape = reply_shape(replies[-1] if replies else None)
+        deadline = self._clock.now() + _CANCEL_WAIT_SECONDS
+        while (state := self._state_of(step, order_id)) == _OPEN:
+            if self._clock.now() >= deadline:
+                self._run.stop(step, f"{_OPEN} when its wait ended")
+            self._clock.sleep(_POLL_SECONDS)
+        if state != _CANCELLED:
+            self._run.stop(step, f"{state} after its cancel")
+        self._run.mark_closed(opened)
+        return shape
+
+    def _state_of(self, step: Step, order_id: str) -> str:
+        try:
+            order = self._client.get_crypto_api_order_info(order_id)
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            self._run.stop(step, error_kind(exc))
+        return order.state or "no state"
+
+    @contextmanager
+    def _replies(self, replies: list[httpx2.Response]) -> Generator[None, None, None]:
+        """Add to ``replies`` each reply the client receives while the block runs."""
+        http = cast("httpx2.Client", self._client._state.http)
+        saved = http.event_hooks
+        http.event_hooks = {**saved, "response": [*saved["response"], replies.append]}
+        try:
+            yield
+        finally:
+            http.event_hooks = saved

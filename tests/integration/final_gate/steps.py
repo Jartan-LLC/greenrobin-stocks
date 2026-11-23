@@ -5,8 +5,9 @@ come first, then the refresh after a real 401, so a refused refresh stops the ru
 order; then the resting stock orders (the limit buy's price written once more with
 trailing zeros among them), the tax-lot sell, the read-only option checks,
 the equity option, the stock round trips, the crypto section (the no-crypto-account check,
-#90, or the crypto orders once a crypto account exists), the watchlist writes (a temporary
-list created, a duplicate of its name tried, the list renamed and deleted), the product orders,
+#90, or the crypto orders once a crypto account exists), the official Crypto Trading API's
+orders and reads on the owner's key file, the watchlist writes (a temporary list created, a
+duplicate of its name tried, the list renamed and deleted), the product orders,
 the $1 deposit
 and the $1 withdrawal. The XSP orders are last, the buy limit by option id first, so its expected
 rejection costs no other order; the buy limit with the quantity ``"1.0"`` and the debit spread
@@ -15,8 +16,8 @@ answer. A step's session is the market session its order needs to
 rest or fill. Resting stock orders need none: they are sent good for the day, the library's
 default, and one placed outside regular hours waits for the next open. The extended-hours
 limit needs the extended session, the option orders and the stock round trips need regular
-hours, and the read-only checks, the refresh, the crypto steps and the watchlist writes need
-none.
+hours, and the read-only checks, the refresh, the crypto steps, the official API's steps and
+the watchlist writes need none.
 """
 
 import enum
@@ -24,6 +25,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Final
 
+from greenrobin_stocks._crypto_trading_api.order_calls import TIMES_IN_FORCE
 from tests.integration.final_gate.safeguards import Session
 
 
@@ -38,6 +40,7 @@ class Section(enum.Enum):
     OPTION = "option"
     ROUND_TRIPS = "round trips"
     CRYPTO = "crypto"
+    CRYPTO_TRADING_API = "crypto trading API"
     WATCHLISTS = "watchlists"
     PRODUCT = "product"
     TRANSFERS = "transfers"
@@ -56,6 +59,7 @@ class GateSection(enum.Enum):
     STOCK_ORDERS = "stock-orders"
     OPTION_ORDERS = "option-orders"
     CRYPTO = "crypto"
+    CRYPTO_TRADING_API = "crypto-trading-api"
     TRANSFERS = "transfers"
     PRODUCTS = "products"
     SESSION = "session"
@@ -71,6 +75,7 @@ GATE_SECTIONS: Final[Mapping[Section, GateSection]] = {
     Section.OPTION: GateSection.OPTION_ORDERS,
     Section.ROUND_TRIPS: GateSection.STOCK_ORDERS,
     Section.CRYPTO: GateSection.CRYPTO,
+    Section.CRYPTO_TRADING_API: GateSection.CRYPTO_TRADING_API,
     Section.WATCHLISTS: GateSection.WATCHLISTS,
     Section.PRODUCT: GateSection.PRODUCTS,
     Section.TRANSFERS: GateSection.TRANSFERS,
@@ -125,6 +130,23 @@ FRACTIONAL_ROUND_TRIP: Final = Step("fractional round trip", Section.ROUND_TRIPS
 NO_CRYPTO_ACCOUNT_CHECK: Final = Step("no crypto account check", Section.CRYPTO, Session.NONE)
 CRYPTO_LIMIT_BUY: Final = Step("crypto limit buy", Section.CRYPTO, Session.NONE)
 CRYPTO_ROUND_TRIP: Final = Step("crypto round trip", Section.CRYPTO, Session.NONE)
+CRYPTO_API_LIMIT_BUY: Final = Step("crypto API limit buy", Section.CRYPTO_TRADING_API, Session.NONE)
+CRYPTO_API_DUPLICATE: Final = Step(
+    "crypto API duplicate client order id", Section.CRYPTO_TRADING_API, Session.NONE
+)
+CRYPTO_API_STATE_FILTER: Final = Step(
+    "crypto API state filter reads", Section.CRYPTO_TRADING_API, Session.NONE
+)
+CRYPTO_API_CANCEL: Final = Step("crypto API cancel", Section.CRYPTO_TRADING_API, Session.NONE)
+CRYPTO_API_STOPS: Final = tuple(
+    Step(f"crypto API stop-loss buy {time_in_force}", Section.CRYPTO_TRADING_API, Session.NONE)
+    for time_in_force in TIMES_IN_FORCE
+)
+"""One stop-loss buy per time in force the library takes, in its order."""
+CRYPTO_API_COOKIES: Final = Step("crypto API cookies", Section.CRYPTO_TRADING_API, Session.NONE)
+CRYPTO_API_ORDER_STATES: Final = Step(
+    "crypto API order states", Section.CRYPTO_TRADING_API, Session.NONE
+)
 WATCHLIST_CREATE: Final = Step("watchlist create", Section.WATCHLISTS, Session.NONE)
 WATCHLIST_DUPLICATE: Final = Step("watchlist duplicate create", Section.WATCHLISTS, Session.NONE)
 WATCHLIST_RENAME: Final = Step("watchlist rename", Section.WATCHLISTS, Session.NONE)
@@ -160,6 +182,13 @@ STEPS: Final[tuple[Step, ...]] = (
     NO_CRYPTO_ACCOUNT_CHECK,
     CRYPTO_LIMIT_BUY,
     CRYPTO_ROUND_TRIP,
+    CRYPTO_API_LIMIT_BUY,
+    CRYPTO_API_DUPLICATE,
+    CRYPTO_API_STATE_FILTER,
+    CRYPTO_API_CANCEL,
+    *CRYPTO_API_STOPS,
+    CRYPTO_API_COOKIES,
+    CRYPTO_API_ORDER_STATES,
     WATCHLIST_CREATE,
     WATCHLIST_DUPLICATE,
     WATCHLIST_RENAME,

@@ -150,7 +150,7 @@ def crypto_orders(http: HttpMock) -> list[Mapping[str, Any]]:
     ]
 
 
-def test_the_crypto_rows_follow_the_stock_round_trips_and_come_before_the_watchlist_writes() -> (
+def test_the_crypto_rows_follow_the_stock_round_trips_and_come_before_the_official_api_rows() -> (
     None
 ):
     names = [step.name for step in STEPS]
@@ -161,7 +161,7 @@ def test_the_crypto_rows_follow_the_stock_round_trips_and_come_before_the_watchl
         NO_ACCOUNT_CHECK,
         LIMIT,
         TRIP,
-        "watchlist create",
+        "crypto API limit buy",
     ]
     rows = STEPS[first : first + 3]
     assert all(step.section is Section.CRYPTO for step in rows)
@@ -681,8 +681,12 @@ def expected_full_run() -> list[str]:
     }
     lines: list[str] = []
     for step in STEPS:
-        # The scenario chooses neither section; its tests run them.
-        if GATE_SECTIONS[step.section] in {GateSection.SESSION, GateSection.WATCHLISTS}:
+        # The scenario chooses none of these sections; their own tests run them.
+        if GATE_SECTIONS[step.section] in {
+            GateSection.SESSION,
+            GateSection.CRYPTO_TRADING_API,
+            GateSection.WATCHLISTS,
+        }:
             continue
         outcome = outcomes.get(step.name, RESTED)
         if outcome == RESTED:

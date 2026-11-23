@@ -64,8 +64,11 @@ class FakeKeysAccepted(Exception):  # noqa: N818 -- a failed case
     """A read returned an answer to made-up keys that no credential can match."""
 
 
-def _loads_owner_keys(client: Client) -> bool:
-    """Load the key file at its default place; ``False`` when there is none."""
+def loads_owner_keys(client: Client) -> bool:
+    """Load the key file at its default place; ``False`` when there is none.
+
+    The final-gate tool's official API section loads the owner's keys through it too.
+    """
     try:
         client.load_crypto_api_keys()
     except FileNotFoundError:
@@ -100,7 +103,7 @@ def _case(
 
     def call(ctx: CaseContext) -> object:
         # Decided outside the handler, so nothing the read raises chains the missing file.
-        if not _loads_owner_keys(ctx.client):
+        if not loads_owner_keys(ctx.client):
             return _no_access(ctx, fixed)
         return owner(ctx) if owner is not None else fixed(ctx.client)
 
@@ -108,7 +111,7 @@ def _case(
 
 
 def _load_keys(ctx: CaseContext) -> NoKeyFile | None:
-    return None if _loads_owner_keys(ctx.client) else NoKeyFile()
+    return None if loads_owner_keys(ctx.client) else NoKeyFile()
 
 
 def _source_symbols(ctx: CaseContext) -> list[str]:

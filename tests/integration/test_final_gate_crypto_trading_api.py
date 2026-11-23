@@ -1,0 +1,670 @@
+"""The final gate's official Crypto Trading API section, offline, on synthetic keys.
+
+Each run chooses the section alone, on ``final_gate_scenario``'s account reads, with a key file
+of the made-up keys in ``tests/crypto_trading_api/support.py`` written where the run's client
+looks by default: under ``tmp_path``, never in ``~/.tokens``. ``OfficialApi`` stands in for
+``trading.robinhood.com``: it keeps the orders the run placed, answers each write as the test
+asks, and records every request on the suite mock. It is installed before the collaborators
+are built, so the client's handler goes through it.
+"""
+
+import dataclasses
+import json
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Protocol
+
+import httpx2
+import pytest
+
+from greenrobin_stocks._crypto_trading_api.keyfile import KEY_FILE_FORMAT, KEY_FILE_VERSION
+from greenrobin_stocks._crypto_trading_api.order_calls import ORDERS_PATH
+from greenrobin_stocks._crypto_trading_api.reads import (
+    ACCOUNT_PATH,
+    BEST_BID_ASK_PATH,
+    TRADING_PAIRS_PATH,
+)
+from greenrobin_stocks._crypto_trading_api.signed import OFFICIAL_HOST
+from tests.conftest import HttpMock
+from tests.crypto_trading_api.support import FAKE_API_KEY, FAKE_PRIVATE_KEY, PLANTED_PRIVATE_KEY
+from tests.integration.final_gate.gate import APPROVAL_WORD
+from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, run
+from tests.integration.final_gate.selection import selecting
+from tests.integration.final_gate.steps import GateSection
+from tests.integration.final_gate_offline import (
+    FINAL_GATE_CRYPTO_PAIR,
+    FINAL_GATE_REASON,
+    FINAL_GATE_SESSION_DIR,
+    FinalGateFactory,
+    FinalGateRefusal,
+    FinalGateRun,
+    FinalGateScenarioFactory,
+    non_gets,
+)
+
+pytestmark = pytest.mark.unit
+
+LIMIT = "crypto API limit buy"
+DUPLICATE = "crypto API duplicate client order id"
+STATE_FILTER = "crypto API state filter reads"
+CANCEL = "crypto API cancel"
+STOPS = tuple(f"crypto API stop-loss buy {tif}" for tif in ("gtc", "gfd", "gfw", "gfm"))
+COOKIES = "crypto API cookies"
+ORDER_STATES = "crypto API order states"
+STEPS = (LIMIT, DUPLICATE, STATE_FILTER, CANCEL, *STOPS, COOKIES, ORDER_STATES)
+WRITES = (LIMIT, DUPLICATE, *STOPS)
+"""The steps with an approval screen, in order."""
+
+APPROVE_ALL = f"{APPROVAL_WORD}\n" * len(WRITES)
+API_SECTION = frozenset({GateSection.CRYPTO_TRADING_API})
+KEY_FILE = "robinhood.crypto-api-keys.json"
+
+SYMBOL = f"{FINAL_GATE_CRYPTO_PAIR}-USD"
+ACCOUNT_NUMBER = "synthetic-api-account-7q3"
+BID, ASK = "60000.02", "60100.02"
+LIMIT_PRICE = "30000.01"
+"""Half the bid, floored to the pair's quote increment."""
+STOP_PRICE = "90150.03"
+"""One and a half times the ask, ceiled to the pair's quote increment."""
+SMALLEST = "0.00001"
+TEXT_REPLY = "cancelled, reply text/plain, status 200; read back canceled"
+RESTED = "rested, cancel confirmed, reply text/plain, status 200; time in force answered: {}"
+REFUSED = "rejected, CryptoApiOrderRefusedError, status 400"
+COOKIE_VALUE = "planted-cookie-value-x9k"
+
+PAIRS_URL = OFFICIAL_HOST + TRADING_PAIRS_PATH
+BID_ASK_URL = OFFICIAL_HOST + BEST_BID_ASK_PATH
+ACCOUNT_URL = OFFICIAL_HOST + ACCOUNT_PATH
+ORDERS_URL = OFFICIAL_HOST + ORDERS_PATH
+
+Answer = str | FinalGateRefusal
+"""How the stand-in answers an order: ``"ok"`` or a refusal."""
+
+
+@dataclass
+class OfficialApi:
+    """``trading.robinhood.com`` as the run's writes leave it, each write answered as told.
+
+    ``duplicate`` answers the second order with the first's client order id: ``"refuse"``,
+    ``"new"`` (a second order) or ``"first"`` (the first order again). ``cancel_reply`` is
+    ``"text"`` (v1's ``text/plain`` sentence), ``"empty"``, ``"json"`` (the order) or
+    ``"refuse"`` (a 400, the order left open).
+    """
+
+    http: HttpMock
+    limit: Answer = "ok"
+    duplicate: str = "refuse"
+    cancel_reply: str = "text"
+    stops: Mapping[str, Answer] = field(default_factory=dict[str, Answer])
+    default_time_in_force: str | None = "gtc"
+    filters_state: bool = True
+    cookie: str | None = None
+    listed: list[dict[str, Any]] = field(default_factory=list[dict[str, Any]])
+    """Orders of the owner's the run didn't place, listed before the run's own."""
+    orders: dict[str, dict[str, Any]] = field(default_factory=dict[str, dict[str, Any]])
+    _handle: Any = None
+
+    def install(self, monkeypatch: pytest.MonkeyPatch) -> "OfficialApi":
+        """Answer the suite mock's requests through the stand-in; call before the setup."""
+        self._handle = self.http.handle
+        monkeypatch.setattr(self.http, "handle", self.dispatch)
+        return self
+
+    @property
+    def placed(self) -> list[dict[str, Any]]:
+        return list(self.orders.values())
+
+    def dispatch(self, request: httpx2.Request) -> httpx2.Response:
+        request.read()
+        url = str(request.url).split("?", 1)[0]
+        if url.startswith(OFFICIAL_HOST):
+            self._answer(request, url)
+        return self._handle(request)
+
+    def _reply(
+        self, request: httpx2.Request, content_type: str | None = None, **reply: Any
+    ) -> None:
+        headers = {"Set-Cookie": self.cookie} if self.cookie else {}
+        if content_type is not None:
+            headers["Content-Type"] = content_type
+        self.http.add(request.method, str(request.url), headers=headers, **reply)
+
+    def _answer(self, request: httpx2.Request, url: str) -> None:
+        method = request.method
+        if method == "GET" and url == PAIRS_URL:
+            self._reply(request, json=page([pair()]))
+        elif method == "GET" and url == BID_ASK_URL:
+            self._reply(request, json={"results": [bid_ask()]})
+        elif method == "GET" and url == ACCOUNT_URL:
+            self._reply(request, json=account())
+        elif method == "GET" and url == ORDERS_URL:
+            self._reply(request, json=page(self._listing(dict(request.url.params))))
+        elif method == "GET":
+            self._reply(request, json=self.orders[url.removeprefix(ORDERS_URL).strip("/")])
+        elif url == ORDERS_URL:
+            self._place(request, json.loads(request.content))
+        else:
+            self._cancel(request, url.removeprefix(ORDERS_URL).split("/")[0])
+
+    def _listing(self, query: Mapping[str, str]) -> list[dict[str, Any]]:
+        everything = [*self.listed, *self.placed]
+        state = query.get("state")
+        if state is None or not self.filters_state:
+            return everything
+        return [item for item in everything if item["state"] == state]
+
+    def _place(self, request: httpx2.Request, body: dict[str, Any]) -> None:
+        kind = body["type"]
+        config = dict(body[f"{kind}_order_config"])
+        if kind == "limit":
+            reused = [o for o in self.placed if o["client_order_id"] == body["client_order_id"]]
+            answer: Answer = self.limit
+            if reused and self.duplicate == "first":
+                self._reply(request, json=reused[0], status=201)
+                return
+            if reused and self.duplicate == "refuse":
+                answer = FinalGateRefusal(400, {"client_order_id": [FINAL_GATE_REASON]})
+            if self.default_time_in_force is not None:
+                config["time_in_force"] = self.default_time_in_force
+        else:
+            answer = self.stops.get(config["time_in_force"], "ok")
+        if isinstance(answer, FinalGateRefusal):
+            self._reply(request, json=answer.body, status=answer.status)
+            return
+        order_id = f"c0ffee00-0000-4000-8000-{len(self.orders) + 1:012x}"
+        placed = {
+            "id": order_id,
+            "account_number": ACCOUNT_NUMBER,
+            "symbol": body["symbol"],
+            "client_order_id": body["client_order_id"],
+            "side": body["side"],
+            "type": kind,
+            "state": "open",
+            f"{kind}_order_config": config,
+        }
+        self.orders[order_id] = placed
+        self._reply(request, json=placed, status=201)
+
+    def _cancel(self, request: httpx2.Request, order_id: str) -> None:
+        if self.cancel_reply == "refuse":
+            self._reply(request, json={"detail": FINAL_GATE_REASON}, status=400)
+            return
+        cancelled = self.orders[order_id]
+        cancelled["state"] = "canceled"
+        if self.cancel_reply == "text":
+            sentence = f"Cancel request has been submitted for order {order_id}"
+            self._reply(request, "text/plain", body=sentence)
+        elif self.cancel_reply == "empty":
+            self._reply(request, "", body=b"")
+        else:
+            self._reply(request, json=cancelled)
+
+
+def page(results: list[dict[str, Any]]) -> dict[str, Any]:
+    return {"next": None, "previous": None, "results": results}
+
+
+def pair() -> dict[str, Any]:
+    return {
+        "symbol": SYMBOL,
+        "asset_code": FINAL_GATE_CRYPTO_PAIR,
+        "quote_code": "USD",
+        "quote_increment": "0.01",
+        "asset_increment": "0.00001",
+        "min_order_size": SMALLEST,
+        "max_order_size": "100",
+        "status": "tradable",
+    }
+
+
+def bid_ask() -> dict[str, Any]:
+    return {
+        "symbol": SYMBOL,
+        "price": "60050.02",
+        "bid_inclusive_of_sell_spread": BID,
+        "sell_spread": "0.001",
+        "ask_inclusive_of_buy_spread": ASK,
+        "buy_spread": "0.001",
+        "timestamp": "2026-11-23T15:00:00Z",
+    }
+
+
+def account() -> dict[str, Any]:
+    return {
+        "account_number": ACCOUNT_NUMBER,
+        "status": "active",
+        "buying_power": "100.00",
+        "buying_power_currency": "USD",
+    }
+
+
+def other_order(state: str, index: int) -> dict[str, Any]:
+    return {
+        "id": f"0dd00000-0000-4000-8000-{index:012x}",
+        "account_number": ACCOUNT_NUMBER,
+        "symbol": SYMBOL,
+        "client_order_id": f"0dd0c1d0-0000-4000-8000-{index:012x}",
+        "side": "buy",
+        "type": "limit",
+        "state": state,
+    }
+
+
+@pytest.fixture
+def api(http: HttpMock, monkeypatch: pytest.MonkeyPatch) -> OfficialApi:
+    return OfficialApi(http).install(monkeypatch)
+
+
+def write_key_file(directory: Path, content: str | None = None) -> None:
+    """Write the made-up keys' file in ``directory``, the run's client's session directory."""
+    directory.mkdir(parents=True, exist_ok=True)
+    keys = {
+        "format": KEY_FILE_FORMAT,
+        "version": KEY_FILE_VERSION,
+        "api_key": FAKE_API_KEY,
+        "private_key": FAKE_PRIVATE_KEY,
+    }
+    (directory / KEY_FILE).write_text(content or json.dumps(keys), encoding="utf-8")
+
+
+@dataclass(frozen=True)
+class Ran(FinalGateRun):
+    """One run, and the requests it sent."""
+
+    http: HttpMock
+
+    def official(self) -> list[httpx2.Request]:
+        return [
+            call.request
+            for call in self.http.calls
+            if str(call.request.url).startswith(OFFICIAL_HOST)
+        ]
+
+    def posted(self) -> list[dict[str, Any]]:
+        return [
+            json.loads(request.content)
+            for request in non_gets(self.http)
+            if str(request.url) == ORDERS_URL
+        ]
+
+    def cancelled(self) -> list[str]:
+        return [
+            str(request.url).removeprefix(ORDERS_URL).split("/")[0]
+            for request in non_gets(self.http)
+            if str(request.url).endswith("/cancel/")
+        ]
+
+    def after(self, name: str) -> str:
+        outside = self.outside
+        return outside[outside.index(f"{name}: {self.outcome(name)}") + 1]
+
+
+class RunSection(Protocol):
+    """Runs the chosen sections, the made-up keys' file in place unless ``keys`` is false."""
+
+    def __call__(
+        self,
+        typed: str = APPROVE_ALL,
+        *,
+        keys: bool = True,
+        sections: frozenset[GateSection] = API_SECTION,
+    ) -> Ran:
+        """Run once."""
+        ...
+
+
+@pytest.fixture
+def run_section(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    tmp_path: Path,
+) -> RunSection:
+    def make(
+        typed: str = APPROVE_ALL,
+        *,
+        keys: bool = True,
+        sections: frozenset[GateSection] = API_SECTION,
+    ) -> Ran:
+        if keys:
+            write_key_file(tmp_path / FINAL_GATE_SESSION_DIR)
+        scenario = final_gate_scenario()
+        setup = final_gate_setup(typed, confirm=APPROVAL_WORD)
+        chosen = selecting(sections, "--only")
+        arguments = dataclasses.replace(scenario.arguments, selection=chosen)
+        code = run(arguments, client=setup.client, gate=setup.gate, clock=setup.clock)
+        return Ran(setup, code, http)
+
+    return make
+
+
+def assert_nothing_secret_printed(ran: Ran, api: OfficialApi) -> None:
+    planted = [
+        FAKE_API_KEY,
+        PLANTED_PRIVATE_KEY,
+        ACCOUNT_NUMBER,
+        COOKIE_VALUE,
+        *api.orders,
+        *(item["id"] for item in api.listed),
+    ]
+    assert [secret for secret in planted if secret in ran.setup.stdout.getvalue()] == []
+
+
+def test_the_section_places_reads_cancels_and_counts_on_the_owners_keys(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    ran = run_section()
+
+    assert ran.outcome(LIMIT) == "resting, time in force answered: gtc"
+    assert ran.outcome(DUPLICATE) == REFUSED
+    assert ran.after(DUPLICATE) == f"reason: client_order_id: {FINAL_GATE_REASON}"
+    assert ran.outcome(STATE_FILTER) == (
+        "open: lists it; partially_filled: doesn't list it; orders with its client order id: 1"
+    )
+    assert ran.outcome(CANCEL) == TEXT_REPLY
+    for step in STOPS:
+        assert ran.outcome(step) == RESTED.format(step.rsplit(" ", 1)[1]), step
+    assert ran.outcome(COOKIES) == "none set"
+    assert ran.outcome(ORDER_STATES) == "canceled 5; outside the five known: none"
+    assert [block[0] for block in ran.screens] == [f"step: {step}" for step in WRITES]
+    assert not any(line.startswith(("still open", "failed", "stopped")) for line in ran.outside)
+    assert ran.code == 0
+    assert_nothing_secret_printed(ran, api)
+
+
+def test_each_write_is_shown_on_its_screen_far_from_the_market_and_cancelled_once(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    ran = run_section()
+
+    first, duplicate, *stops = ran.posted()
+    limit_config = {"asset_quantity": SMALLEST, "limit_price": LIMIT_PRICE}
+    assert {key: first[key] for key in ("symbol", "side", "type")} == {
+        "symbol": SYMBOL,
+        "side": "buy",
+        "type": "limit",
+    }
+    assert first["limit_order_config"] == limit_config
+    assert duplicate == first
+    assert [stop["stop_loss_order_config"] for stop in stops] == [
+        {"asset_quantity": SMALLEST, "stop_price": STOP_PRICE, "time_in_force": tif}
+        for tif in ("gtc", "gfd", "gfw", "gfm")
+    ]
+    assert all(stop["side"] == "buy" for stop in stops)
+    # The resting limit buy, then each stop, cancelled once each
+    assert ran.cancelled() == list(api.orders)
+    for block, body in zip(ran.screens, ran.posted(), strict=True):
+        assert f"request: POST {ORDERS_URL}" in block
+        assert json.loads(block[block.index(f"request: POST {ORDERS_URL}") + 1][6:]) == body
+    assert "most it can cost: 0.3000001" in ran.screens[0]
+    assert not any(line.startswith("most it can cost") for line in ran.screens[2])
+
+
+def test_without_a_key_file_every_step_skips_and_the_section_fails_the_run(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    ran = run_section(keys=False)
+
+    for step in STEPS:
+        assert ran.outcome(step) == "skipped, no key file", step
+    assert ran.official() == []
+    assert ran.screens == []
+    assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}crypto-trading-api: {LIMIT}: ")
+    assert ran.code == STOP_EXIT
+
+
+def test_a_key_file_the_library_cant_load_skips_by_its_error_kind_alone(
+    run_section: RunSection, api: OfficialApi, tmp_path: Path
+) -> None:
+    write_key_file(
+        tmp_path / FINAL_GATE_SESSION_DIR,
+        json.dumps({"format": "not ours", "api_key": FAKE_API_KEY}),
+    )
+
+    ran = run_section(keys=False)
+
+    for step in STEPS:
+        assert ran.outcome(step) == "skipped, key file not loaded, ValueError, no status", step
+    assert ran.official() == []
+    assert_nothing_secret_printed(ran, api)
+
+
+def test_an_accepted_duplicate_is_a_second_order_cancelled_at_once(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    api.duplicate = "new"
+
+    ran = run_section()
+
+    assert ran.outcome(DUPLICATE) == f"accepted as a second order; {TEXT_REPLY}"
+    first, second, *_ = api.orders
+    assert ran.cancelled()[:2] == [second, first]
+    assert ran.outcome(CANCEL) == TEXT_REPLY
+    assert not any(line.startswith("still open") for line in ran.outside)
+    assert ran.code == 0
+
+
+def test_a_duplicate_answered_with_the_first_order_places_nothing_more(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    api.duplicate = "first"
+
+    ran = run_section()
+
+    assert ran.outcome(DUPLICATE) == "accepted, answered with the first order"
+    assert ran.outcome(CANCEL) == TEXT_REPLY
+    assert len(api.orders) == 1 + len(STOPS)
+    assert not any(line.startswith("still open") for line in ran.outside)
+
+
+@pytest.mark.parametrize(
+    ("reply", "shape"),
+    [
+        pytest.param("empty", "none, status 200", id="no-body"),
+        pytest.param(
+            "json",
+            "JSON, keys id, account_number, symbol, client_order_id, side, type, state, "
+            "limit_order_config, status 200",
+            id="the-order",
+        ),
+    ],
+)
+def test_the_cancel_records_the_replys_shape_never_its_values(
+    run_section: RunSection,
+    api: OfficialApi,
+    reply: str,
+    shape: str,
+) -> None:
+    api.cancel_reply = reply
+
+    ran = run_section()
+
+    assert ran.outcome(CANCEL) == f"cancelled, reply {shape}; read back canceled"
+    assert_nothing_secret_printed(ran, api)
+
+
+def test_the_default_time_in_force_reads_none_when_the_answer_gives_none(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    api.default_time_in_force = None
+
+    ran = run_section()
+
+    assert ran.outcome(LIMIT) == "resting, time in force answered: none"
+
+
+def test_a_state_filter_robinhood_ignores_shows_as_listing_the_resting_order(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    api.filters_state = False
+
+    ran = run_section()
+
+    assert ran.outcome(STATE_FILTER) == (
+        "open: lists it; partially_filled: lists it; orders with its client order id: 1"
+    )
+    sent = [
+        request.url.params.get("state")
+        for request in ran.official()
+        if request.method == "GET" and str(request.url).startswith(ORDERS_URL + "?")
+    ]
+    assert sent[:2] == ["open", "partially_filled"]
+
+
+def test_a_refused_time_in_force_is_its_answer_and_the_other_stops_still_run(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    api.stops = {"gfw": FinalGateRefusal(400, {"time_in_force": [FINAL_GATE_REASON]})}
+
+    ran = run_section()
+
+    gtc, gfd, gfw, gfm = STOPS
+    assert ran.outcome(gfw) == REFUSED
+    assert ran.after(gfw) == f"reason: time_in_force: {FINAL_GATE_REASON}"
+    for step in (gtc, gfd, gfm):
+        assert ran.outcome(step) == RESTED.format(step.rsplit(" ", 1)[1]), step
+    assert not any(line.startswith("still open") for line in ran.outside)
+    assert ran.code == 0
+
+
+def test_a_declined_stop_sends_nothing_and_the_others_still_run(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    typed = f"{APPROVAL_WORD}\n" * 2 + "no\n" + f"{APPROVAL_WORD}\n" * 3
+
+    ran = run_section(typed)
+
+    assert ran.outcome(STOPS[0]) == "declined"
+    sent = [body["stop_loss_order_config"]["time_in_force"] for body in ran.posted()[2:]]
+    assert sent == ["gfd", "gfw", "gfm"]
+    assert ran.code == 0
+
+
+def test_a_declined_limit_buy_skips_the_steps_on_its_order_and_still_runs_the_rest(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    typed = "no\n" + f"{APPROVAL_WORD}\n" * len(STOPS)
+
+    ran = run_section(typed)
+
+    assert ran.outcome(LIMIT) == "declined"
+    for step in (DUPLICATE, STATE_FILTER, CANCEL):
+        assert ran.outcome(step) == "skipped, no order resting", step
+    for step in STOPS:
+        assert ran.outcome(step) == RESTED.format(step.rsplit(" ", 1)[1]), step
+    assert ran.outcome(ORDER_STATES) == "canceled 4; outside the five known: none"
+    assert [body["type"] for body in ran.posted()] == ["stop_loss"] * len(STOPS)
+
+
+def test_a_limit_buy_that_may_have_been_placed_stops_the_run_and_stays_listed_open(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    # GIVEN a 500 to the order's POST, which may come after Robinhood took the order
+    api.limit = FinalGateRefusal(500, {"detail": "planted"})
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {LIMIT}: may have been placed, CryptoApiOrderRefusedError, status 500",
+        f"still open: {LIMIT}",
+    ]
+    assert len(ran.posted()) == 1
+    assert ran.code == STOP_EXIT
+
+
+def test_a_refused_limit_buy_is_its_answer_and_leaves_nothing_open(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    api.limit = FinalGateRefusal(400, {"limit_order_config": [FINAL_GATE_REASON]})
+
+    ran = run_section()
+
+    assert ran.outcome(LIMIT) == REFUSED
+    assert ran.after(LIMIT) == f"reason: limit_order_config: {FINAL_GATE_REASON}"
+    assert ran.outcome(CANCEL) == "skipped, no order resting"
+    assert not any(line.startswith("still open") for line in ran.outside)
+
+
+@pytest.mark.parametrize(
+    ("cookie", "outcome"),
+    [
+        pytest.param(
+            f"__cf_bm={COOKIE_VALUE}; Domain=.robinhood.com; Path=/",
+            "set: .robinhood.com __cf_bm; reaches api.robinhood.com: yes",
+            id="robinhood-wide",
+        ),
+        pytest.param(
+            f"rh_trading={COOKIE_VALUE}; Path=/",
+            "set: trading.robinhood.com rh_trading; reaches api.robinhood.com: no",
+            id="host-only",
+        ),
+    ],
+)
+def test_the_cookie_check_names_each_cookie_set_by_domain_and_name_never_its_value(
+    run_section: RunSection,
+    api: OfficialApi,
+    cookie: str,
+    outcome: str,
+) -> None:
+    api.cookie = cookie
+
+    ran = run_section()
+
+    assert ran.outcome(COOKIES) == outcome
+    assert_nothing_secret_printed(ran, api)
+
+
+def test_the_order_count_names_each_state_word_and_those_outside_the_five(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    api.listed = [other_order("filled", 1), other_order("rejected", 2), other_order("filled", 3)]
+
+    ran = run_section()
+
+    assert ran.outcome(ORDER_STATES) == (
+        "canceled 5, filled 2, rejected 1; outside the five known: rejected"
+    )
+    assert_nothing_secret_printed(ran, api)
+
+
+def test_the_section_runs_only_when_chosen_and_its_pair_is_on_the_confirmation_screen(
+    run_section: RunSection,
+    api: OfficialApi,
+) -> None:
+    other = run_section("", sections=frozenset({GateSection.CRYPTO}))
+    assert not any(line.startswith(STEPS) for line in other.outside)
+    assert other.official() == []
+
+    chosen = run_section()
+    assert any(
+        line.startswith(f"crypto pair: {FINAL_GATE_CRYPTO_PAIR} ") for line in chosen.confirmation
+    )
+
+
+def test_a_cancel_that_fails_stops_at_the_cancel_with_the_limit_buy_still_open(
+    run_section: RunSection, api: OfficialApi
+) -> None:
+    api.cancel_reply = "refuse"
+
+    ran = run_section()
+
+    assert ran.outside[-2:] == [
+        f"stopped at {CANCEL}: cancel RequestRefusedError, status 400",
+        f"still open: {LIMIT}",
+    ]
+    assert [order["state"] for order in api.placed] == ["open"]
+    assert ran.code == STOP_EXIT

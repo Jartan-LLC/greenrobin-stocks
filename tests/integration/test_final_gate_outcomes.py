@@ -39,6 +39,13 @@ from tests.integration.final_gate_offline import (
     non_gets,
     with_gate,
 )
+from tests.integration.test_final_gate_crypto_trading_api import (
+    STOPS as API_STOPS,
+)
+from tests.integration.test_final_gate_crypto_trading_api import (
+    OfficialApi,
+    write_key_file,
+)
 from tests.integration.test_final_gate_products import (
     CONTRACT as PRODUCT_CONTRACT,
 )
@@ -213,8 +220,11 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
 ) -> None:
     # GIVEN a cash account (both round trips), a crypto account, a bank link, a product step,
     # XSP legs whose spread prices off the tick too, a stored session whose broken token
-    # Robinhood answers 401, and Robinhood's lists for the watchlist writes
+    # Robinhood answers 401, Robinhood's lists for the watchlist writes, and the official
+    # Crypto Trading API with a key file beside the stored session
     WatchlistServer(http).install(monkeypatch)
+    OfficialApi(http).install(monkeypatch)
+    write_key_file(tmp_path)
     answer_refused_then(http, refresh=refresh_answer())
     scenario = final_gate_scenario(
         accounts=with_gate(type="cash"),
@@ -259,6 +269,19 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
         "watchlist duplicate create": "rejected, RequestRefusedError, status 400",
         "watchlist rename": "renamed, reply Watchlist, fields id, display_name",
         "watchlist delete": "deleted, reply none",
+        "crypto API limit buy": "resting, time in force answered: gtc",
+        "crypto API duplicate client order id": "rejected, CryptoApiOrderRefusedError, status 400",
+        "crypto API state filter reads": (
+            "open: lists it; partially_filled: doesn't list it; orders with its client order id: 1"
+        ),
+        "crypto API cancel": "cancelled, reply text/plain, status 200; read back canceled",
+        **{
+            stop: "rested, cancel confirmed, reply text/plain, status 200; time in force"
+            f" answered: {stop.rsplit(' ', 1)[1]}"
+            for stop in API_STOPS
+        },
+        "crypto API cookies": "none set",
+        "crypto API order states": "canceled 5; outside the five known: none",
         **FINAL_GATE_READ_OUTCOMES,
     }
     for step in STEPS:
@@ -270,6 +293,10 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
     no_screen = {
         ACCOUNT_READS.name,
         NO_CRYPTO_ACCOUNT_CHECK.name,
+        "crypto API state filter reads",
+        "crypto API cancel",
+        "crypto API cookies",
+        "crypto API order states",
         "product order",
         *FINAL_GATE_READ_OUTCOMES,
     }

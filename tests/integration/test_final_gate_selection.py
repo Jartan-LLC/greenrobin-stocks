@@ -71,6 +71,11 @@ def test_every_entry_of_the_package_is_in_the_table() -> None:
         pytest.param(f"{SRC}/_market_data/x.py", {STOCK, OPTION}, id="market-data"),
         pytest.param(f"{SRC}/_banking/x.py", {TRANSFERS}, id="banking"),
         pytest.param(f"{SRC}/_crypto/x.py", {GateSection.CRYPTO}, id="crypto"),
+        pytest.param(
+            f"{SRC}/_crypto_trading_api/x.py",
+            {GateSection.CRYPTO_TRADING_API},
+            id="crypto-trading-api",
+        ),
         pytest.param(f"{SRC}/_futures/x.py", {GateSection.PRODUCTS}, id="futures"),
         pytest.param(f"{SRC}/_sessions/x.py", ORDER_SECTIONS, id="login"),
         pytest.param(f"{SRC}/_request/x.py", ORDER_SECTIONS, id="request-path"),
