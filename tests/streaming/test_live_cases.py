@@ -12,17 +12,24 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from typing import ClassVar, Protocol, cast
-from unittest.mock import create_autospec
+from typing import Any, ClassVar, Protocol, cast
+from unittest.mock import call, create_autospec
 
 import pytest
 
-from greenrobin_stocks import Client, QuoteStream
+from greenrobin_stocks import (
+    Client,
+    ConnectionFailedError,
+    QuoteStream,
+    QuoteStreamEndedError,
+    QuoteStreamTimeoutError,
+    UnknownQuoteSymbolsError,
+)
 from greenrobin_stocks._models.base import build
 from greenrobin_stocks._streaming import protocol
 from greenrobin_stocks._streaming.models import StockQuoteUpdate
 from tests.conftest import HttpMock
-from tests.integration import registry, report
+from tests.integration import registry
 from tests.integration.cases import streaming
 from tests.integration.registry import CaseContext
 from tests.streaming import messages
@@ -89,54 +96,104 @@ def own_case() -> registry.ReadCase:
     return case
 
 
-def test_the_case_subscribes_to_spy_and_brk_b_and_closes_on_the_timer_after_the_wait(
+class Subscriptions:
+    """Stands in for ``Client.stream_quotes``: one ``FakeStream`` per subscription.
+
+    Each symbol's answer is its updates, or the exception a subscription asking for it
+    raises, as an unknown symbol's ``UnknownQuoteSymbolsError`` does before any stream opens.
+    """
+
+    def __init__(self, answers: dict[str, list[StockQuoteUpdate] | Exception]) -> None:
+        self._answers = answers
+        self.streams: list[FakeStream] = []
+
+    def __call__(self, input_symbols: str | list[str]) -> FakeStream:
+        symbols = [input_symbols] if isinstance(input_symbols, str) else input_symbols
+        updates: list[StockQuoteUpdate] = []
+        for symbol in symbols:
+            answer = self._answers[symbol]
+            if isinstance(answer, Exception):
+                raise answer
+            updates.extend(answer)
+        stream = FakeStream(updates)
+        self.streams.append(stream)
+        return stream
+
+
+def stand_in_for(
+    answers: dict[str, list[StockQuoteUpdate] | Exception],
+) -> tuple[Any, Subscriptions]:
+    stand_in = create_autospec(Client, instance=True)
+    subscriptions = Subscriptions(answers)
+    stand_in.stream_quotes.side_effect = subscriptions
+    return stand_in, subscriptions
+
+
+def test_the_case_reads_spy_then_brk_b_each_on_its_own_subscription_closed_on_its_timer(
     immediate_timer: list[ImmediateTimer], tmp_path: Path
 ):
-    # GIVEN a stand-in whose stream gives updates for both symbols, then waits until closed
-    stand_in = create_autospec(Client, instance=True)
-    fake = FakeStream([UPDATES[0], *SHARE_CLASS_UPDATES, UPDATES[1]])
-    stand_in.stream_quotes.return_value = fake
+    # GIVEN both symbols give updates
+    stand_in, subscriptions = stand_in_for({"SPY": UPDATES, "BRK.B": SHARE_CLASS_UPDATES})
 
     # WHEN the case runs
     value = own_case().call(CaseContext(stand_in, None, tmp_path))
 
-    # THEN one subscription to both, a timer of 160 s closing the stream, and the updates
-    # grouped by symbol, which the report counts as two entries
-    stand_in.stream_quotes.assert_called_once_with(["SPY", "BRK.B"])
-    (timer,) = immediate_timer
-    assert (timer.seconds, timer.function) == (160, fake.close)
-    assert timer.cancelled
-    assert value == {"SPY": UPDATES, "BRK.B": SHARE_CLASS_UPDATES}
-    assert report.result_line("stream_quotes", value).startswith("stream_quotes: 2 entries;")
-    assert fake.closes >= 1
-
-
-def test_the_case_passes_with_one_entry_when_only_spy_gives_updates(
-    immediate_timer: list[ImmediateTimer], tmp_path: Path
-):
-    stand_in = create_autospec(Client, instance=True)
-    stand_in.stream_quotes.return_value = FakeStream(UPDATES)
-
-    value = own_case().call(CaseContext(stand_in, None, tmp_path))
-
-    assert value == {"SPY": UPDATES}
-    assert report.result_line("stream_quotes", value).startswith("stream_quotes: 1 entry;")
+    # THEN SPY's subscription, then BRK.B's on its own
+    assert stand_in.stream_quotes.call_args_list == [call("SPY"), call("BRK.B")]
+    # AND each read ran on its own 160 s timer, which closed its stream and was cancelled
+    assert [(t.seconds, t.function) for t in immediate_timer] == [
+        (160, stream.close) for stream in subscriptions.streams
+    ]
+    assert all(t.cancelled for t in immediate_timer)
+    assert all(stream.closes >= 1 for stream in subscriptions.streams)
+    # AND the value is SPY's updates, with BRK.B's outcome as a line holding no value
+    assert value == registry.Noted(UPDATES, ("stream_quotes: share class: updates arrived",))
 
 
 @pytest.mark.parametrize(
-    "updates", [[], SHARE_CLASS_UPDATES], ids=["no update", "only the share class"]
+    ("answer", "line"),
+    [
+        (UnknownQuoteSymbolsError(["BRK.B"]), "unknown to the quotes lookup"),
+        ([], "no update in 160 s"),
+        (QuoteStreamTimeoutError(150), "ended: QuoteStreamTimeoutError"),
+        (
+            QuoteStreamEndedError("robinhood", code=1001),
+            "ended: QuoteStreamEndedError robinhood 1001",
+        ),
+        (
+            ConnectionFailedError(method="GET", url="https://api.robinhood.com/x/"),
+            "raised ConnectionFailedError",
+        ),
+    ],
+    ids=["unknown to the lookup", "silent", "timed out", "ended", "other failure"],
 )
-def test_the_case_fails_when_no_spy_update_arrives_in_the_wait(
-    immediate_timer: list[ImmediateTimer], tmp_path: Path, updates: list[StockQuoteUpdate]
+def test_spy_passes_the_case_whatever_brk_b_s_read_gives(
+    immediate_timer: list[ImmediateTimer],
+    tmp_path: Path,
+    answer: list[StockQuoteUpdate] | Exception,
+    line: str,
 ):
-    stand_in = create_autospec(Client, instance=True)
-    fake = FakeStream(updates)
-    stand_in.stream_quotes.return_value = fake
+    # GIVEN SPY gives updates, and BRK.B's subscription gives the case's answer
+    stand_in, _ = stand_in_for({"SPY": UPDATES, "BRK.B": answer})
+
+    # WHEN the case runs
+    value = own_case().call(CaseContext(stand_in, None, tmp_path))
+
+    # THEN it passes on SPY's updates, BRK.B read on its own, and the line says how it went
+    assert stand_in.stream_quotes.call_args_list == [call("SPY"), call("BRK.B")]
+    assert value == registry.Noted(UPDATES, (f"stream_quotes: share class: {line}",))
+
+
+def test_the_case_fails_when_no_spy_update_arrives_in_the_wait_and_reads_no_brk_b(
+    immediate_timer: list[ImmediateTimer], tmp_path: Path
+):
+    stand_in, subscriptions = stand_in_for({"SPY": [], "BRK.B": SHARE_CLASS_UPDATES})
 
     with pytest.raises(streaming.NoQuoteUpdateError):
         own_case().call(CaseContext(stand_in, None, tmp_path))
 
-    assert fake.closes >= 1
+    stand_in.stream_quotes.assert_called_once_with("SPY")
+    assert subscriptions.streams[0].closes >= 1
 
 
 def test_the_wait_outlasts_the_silent_stream_bound():
@@ -161,11 +218,12 @@ def test_the_registry_holds_the_case_and_leaves_stream_quotes_covered():
 def test_on_a_harness_client_the_case_sends_only_gets(
     sync_subscriber: Subscriber, immediate_timer: list[ImmediateTimer], tmp_path: Path
 ):
-    sync_subscriber.prepare(("SPY", "BRK.B"))
+    sync_subscriber.prepare(("SPY",))
     client = sync_subscriber.client
     assert isinstance(client, Client)
 
-    # The timer closes the stream before any update is read, so the case raises.
+    # The timer closes the stream before any update is read, so the case raises before it
+    # subscribes to BRK.B.
     with pytest.raises(streaming.NoQuoteUpdateError):
         own_case().call(CaseContext(client, None, tmp_path))
 
@@ -175,7 +233,7 @@ def test_on_a_harness_client_the_case_sends_only_gets(
     assert sync_subscriber.stream.client_close == (1000, "")
     sent = [json.loads(message) for message in sync_subscriber.stream.sent]
     assert [m["add"] for m in sent if m["type"] == "FEED_SUBSCRIPTION"] == [
-        [{"type": "Quote", "symbol": "SPY"}, {"type": "Quote", "symbol": "BRK.B"}]
+        [{"type": "Quote", "symbol": "SPY"}]
     ]
 
 

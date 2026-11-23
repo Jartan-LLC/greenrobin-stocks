@@ -1,15 +1,19 @@
 """Read cases and never-call entries of the streaming area (#85).
 
-The one case subscribes to ``LIVE_SYMBOL``, a public stock symbol, and to
-``SHARE_CLASS_SYMBOL``, a share-class symbol, in one subscription in a ``with`` block. It
+The one case subscribes to ``LIVE_SYMBOL``, a public stock symbol, in a ``with`` block,
 collects every update for ``LIVE_WAIT_SECONDS`` (longer than the stream's silent-stream
-bound, so a dead stream fails the case) and returns them by symbol, holding only the
-symbols that gave one: the summariser reports the count of those symbols and the fields.
-Two entries show that the share-class symbol's updates arrived under the spelling sent;
-one, that only ``LIVE_SYMBOL``'s did. A timer closes the stream from another thread when the
-wait is over, which ends the iteration with no exception. No update for ``LIVE_SYMBOL`` in
-the wait raises ``NoQuoteUpdateError``, so a stream that keeps itself alive but gives no
-update fails; an exception fails the case with its type only.
+bound, so a dead stream fails the case) and returns them: the summariser reports their
+count and field names. A timer closes the stream from another thread when the wait is
+over, which ends the iteration with no exception. No update in the wait raises
+``NoQuoteUpdateError``, so a stream that keeps itself alive but gives no update fails; an
+exception fails the case with its type only.
+
+After that read passes, the case subscribes to ``SHARE_CLASS_SYMBOL``, a share-class
+symbol, on its own and reads it for ``LIVE_WAIT_SECONDS`` too. That read never fails the
+case: it notes one line, in report terms, saying whether updates arrived, none did, the
+quotes lookup doesn't know the symbol, or the read ended or raised, by the exception's
+class. Its wait outlasts the silent-stream bound as well, so a stream that gave no update
+but stayed alive reads as ``no update``, and a dead one as a timeout.
 
 The quiet-stream probe, ``probe_quiet_stream``, which ``test_live.py::test_quiet_stream``
 runs and the drift check doesn't, measures how long Robinhood keeps a stream open while
@@ -37,8 +41,9 @@ from greenrobin_stocks import (
     QuoteStreamEndedError,
     QuoteStreamTimeoutError,
     StockQuoteUpdate,
+    UnknownQuoteSymbolsError,
 )
-from tests.integration.registry import CaseContext, NeverCall, ReadCase
+from tests.integration.registry import CaseContext, NeverCall, Noted, ReadCase
 
 LIVE_SYMBOL = "SPY"
 # Whether Robinhood's stream answers a share-class symbol under the spelling sent isn't
@@ -71,19 +76,34 @@ pause: Callable[[float], None] = time.sleep
 elapsed: Callable[[], float] = time.monotonic
 
 
-def _stream_quotes(ctx: CaseContext) -> object:
-    by_symbol: dict[str | None, list[StockQuoteUpdate]] = {}
-    with ctx.client.stream_quotes([LIVE_SYMBOL, SHARE_CLASS_SYMBOL]) as stream:
+def _read(client: Client, symbol: str) -> list[StockQuoteUpdate]:
+    with client.stream_quotes(symbol) as stream:
         timer = timer_factory(LIVE_WAIT_SECONDS, stream.close)
         timer.start()
         try:
-            for update in stream:
-                by_symbol.setdefault(update.symbol, []).append(update)
+            return list(stream)
         finally:
             timer.cancel()
-    if LIVE_SYMBOL not in by_symbol:
+
+
+def _share_class_read(client: Client) -> str:
+    try:
+        updates = _read(client, SHARE_CLASS_SYMBOL)
+    except UnknownQuoteSymbolsError:
+        return "unknown to the quotes lookup"
+    except (QuoteStreamEndedError, QuoteStreamTimeoutError) as exc:
+        return f"ended: {_end(exc)}"
+    # Any other failure is reported too: this read measures, and never fails the case.
+    except Exception as exc:
+        return f"raised {type(exc).__name__}"
+    return "updates arrived" if updates else f"no update in {LIVE_WAIT_SECONDS} s"
+
+
+def _stream_quotes(ctx: CaseContext) -> Noted:
+    updates = _read(ctx.client, LIVE_SYMBOL)
+    if not updates:
         raise NoQuoteUpdateError
-    return by_symbol
+    return Noted(updates, (f"stream_quotes: share class: {_share_class_read(ctx.client)}",))
 
 
 CASES: tuple[ReadCase, ...] = (ReadCase("stream_quotes", _stream_quotes),)

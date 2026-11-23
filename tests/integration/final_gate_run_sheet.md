@@ -610,23 +610,32 @@ What the owner does then:
 
 ## Quote stream read
 
-`make test-integration` runs the `stream_quotes` read with the other reads: it subscribes to
-SPY's and BRK.B's quotes and reads for 160 seconds. Run it in regular hours, when both quotes
-change many times a minute. It passes with the updates' fields and a count of the symbols that
-gave an update:
+`make test-integration` runs the `stream_quotes` read with the other reads. It subscribes to
+SPY's quotes and reads for 160 seconds, then subscribes to BRK.B's quotes on their own and reads
+for another 160, so it takes about 320 seconds. Run it in regular hours, when both quotes change
+many times a minute.
 
-- `stream_quotes: 2 entries`: both symbols gave updates, so Robinhood answers the share-class
-  symbol `BRK.B` under the spelling sent.
-- `stream_quotes: 1 entry`: only SPY gave updates. The library drops an event under a symbol
-  it didn't send, so Robinhood may answer `BRK.B` under another spelling, which leaves such a
-  symbol's stream without updates.
+The SPY read alone passes or fails the case. It passes with `stream_quotes: <n> items` and the
+updates' fields. When no update arrived in the 160 seconds it fails with
+`stream_quotes: NoQuoteUpdateError no status`: the stream stayed open, but the library read no
+quote from it. Then the BRK.B read doesn't run.
 
-Either line passes the read; the count settles whether Robinhood respells a share-class
-symbol, which the limitations page lists as unknown. When no SPY update arrived in the 160
-seconds it fails with `stream_quotes: NoQuoteUpdateError no status`: the stream stayed open,
-but the library read no SPY quote from it. `stream_quotes: UnknownQuoteSymbolsError no status`
-means Robinhood's quotes lookup doesn't know one of the two symbols, and nothing was
-subscribed.
+The BRK.B read measures whether Robinhood answers the share-class symbol `BRK.B` under the
+spelling sent, which the limitations page lists as unknown. It never fails the case, and prints
+one more line, holding no value:
+
+- `stream_quotes: share class: updates arrived`: Robinhood answers `BRK.B` under the spelling
+  sent.
+- `stream_quotes: share class: no update in 160 s`: the stream stayed open, since the read
+  outlasts the 150 seconds after which a silent stream times out, but gave no BRK.B update. The
+  library drops an event under a symbol it didn't send, so Robinhood may answer `BRK.B` under
+  another spelling.
+- `stream_quotes: share class: unknown to the quotes lookup`: Robinhood's quotes lookup doesn't
+  know `BRK.B` (`UnknownQuoteSymbolsError`), so nothing was subscribed and the question stays
+  open.
+- `stream_quotes: share class: ended: <end>` or `stream_quotes: share class: raised <type>`:
+  the read ended or failed otherwise, so the question stays open. `<end>` reads as in the
+  quiet-stream probe's lines below.
 
 ## Quiet-stream probe
 
@@ -656,10 +665,11 @@ any other way does, with its failure line.
 
 `make drift-check` is a read-only live check of Robinhood's API against the library's models,
 apart from the order steps above. It logs in from the stored session as `make test-integration`
-does and runs each of the live suite's read cases once, the 160-second
-[quote stream read](#quote-stream-read) among them, so a run takes at least that long. It runs
-none of the refresh case, the quiet-stream probe and the check for read methods without a case,
-and it places no order and changes nothing on the account.
+does and runs each of the live suite's read cases once, the
+[quote stream read](#quote-stream-read) among them. That read waits 160 seconds on SPY's quotes
+and, once SPY's read passes, 160 more on BRK.B's, so a run that passes it takes at least 320
+seconds. It runs none of the refresh case, the quiet-stream probe and the check for read methods
+without a case, and it places no order and changes nothing on the account.
 
 Run it in regular hours, as the quote stream read needs: outside them, or on a market holiday,
 that read may get no update and fail, which says nothing about the models.
@@ -667,7 +677,9 @@ that read may get no update and fail, which says nothing about the models.
 It runs only on the owner's machine, from the checkout, with the owner's stored session, and
 never in CI: no workflow runs it, and `make check` doesn't either.
 
-It prints one line per read, then a closing line:
+It prints one line per read, then a closing line. The quote stream read adds its
+`stream_quotes: share class:` line after its own; it holds no field list, and isn't counted in
+the closing line.
 
 - A read that passed: `<method>: <n> items; not declared <k>: <paths>; not received <m>:
   <paths>`, `item` for one, each list of paths only when its count isn't 0. Not declared are

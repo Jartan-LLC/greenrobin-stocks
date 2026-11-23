@@ -16,8 +16,8 @@ import pytest
 
 from greenrobin_stocks import Client, FullLoginRequiredError, RequestRefusedError
 from tests.integration import live_login, live_run, offline, setup_session, test_live
-from tests.integration.live_run import CaseRunner, Raised, Skipped, Value
-from tests.integration.registry import CaseContext, ReadCase, Registry, collect
+from tests.integration.live_run import RUN_CONFIG, CaseRunner, Raised, RunConfig, Skipped, Value
+from tests.integration.registry import CaseContext, Noted, ReadCase, Registry, collect
 from tests.integration.report import NOTHING_TO_READ, result_line
 from tests.integration.scenarios import support_sample
 
@@ -112,6 +112,25 @@ def test_a_full_login_required_is_raised_even_when_skip_on_names_it() -> None:
     case = ReadCase("get_x", raising(error), skip_on=(FullLoginRequiredError, Exception))
 
     assert runner(case).outcome(case) == Raised(error)
+
+
+def test_a_noted_value_keeps_its_lines_and_its_dependents_get_the_value_alone() -> None:
+    seen: list[object] = []
+
+    def dependent(context: CaseContext) -> int:
+        seen.append(context.source_value)
+        return 1
+
+    cases = runner(
+        ReadCase("get_source", returning(Noted(["one"], ("get_source: noted",)))),
+        ReadCase("get_dependent", dependent, source="get_source"),
+    )
+
+    assert cases.outcome(cases._registry.case("get_dependent")) == Value(1)
+    assert cases.outcome(cases._registry.case("get_source")) == Value(
+        ["one"], ("get_source: noted",)
+    )
+    assert seen == [["one"]]
 
 
 def test_the_temporary_directory_exists_during_the_call_and_is_gone_after() -> None:
@@ -229,6 +248,17 @@ def test_scrub_report_clears_a_marked_passing_reports_sections_only() -> None:
     live_run.scrub_report(item, cast("Any", SimpleNamespace(excinfo=None)), report)
 
     assert (report.longrepr, report.sections, terminal.lines) == (None, [], [])
+
+
+def test_run_case_writes_the_summary_line_then_the_lines_the_case_noted() -> None:
+    case = ReadCase("get_x", returning(Noted([1, 2], ("get_x: first", "get_x: second"))))
+    item, terminal = fake_item(marked=True, name="test_read", case=case)
+    item.config.stash = pytest.Stash()
+    item.config.stash[RUN_CONFIG] = RunConfig(lambda: CLIENT, result_line, Registry((case,), ()))
+
+    live_run.run_case(item.config, runner(case), case)
+
+    assert terminal.lines == ["get_x: 2 items", "get_x: first", "get_x: second"]
 
 
 def test_the_entry_docstring_says_read_only_by_hand_how_to_run_and_the_setup() -> None:

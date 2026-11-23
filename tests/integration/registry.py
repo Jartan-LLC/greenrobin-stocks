@@ -2,8 +2,9 @@
 
 Each module of the ``tests.integration.cases`` package declares ``CASES``, the read cases
 the live run calls, and ``NEVER_CALL``, the public ``Client`` methods it never calls, each
-with its kind. :func:`collect` merges them into one :class:`Registry`, and
-:func:`uncovered` names the public methods of a client class that are on neither list.
+with its kind. A case's call may return :class:`Noted` to have lines printed after its own.
+:func:`collect` merges them into one :class:`Registry`, and :func:`uncovered` names the
+public methods of a client class that are on neither list.
 Error messages name methods and modules only, never a value.
 """
 
@@ -70,6 +71,20 @@ class ReadCase:
     call: Callable[[CaseContext], object]
     source: str | None = None
     skip_on: tuple[type[Exception], ...] = ()
+
+
+@dataclass(frozen=True)
+class Noted:
+    """A case's value, with lines the run prints after the case's own line.
+
+    Attributes:
+        value: What the case read: the run's summariser reports it, and a case taking this
+            case as its source gets it as its source value.
+        lines: Lines in report terms, holding no value the case read.
+    """
+
+    value: object
+    lines: tuple[str, ...]
 
 
 class RegistryError(Exception):
