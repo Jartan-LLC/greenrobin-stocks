@@ -29,7 +29,11 @@ class SyncMethods(SyncCore):
         Iterating the stream gives one ``StockQuoteUpdate`` per update, for one symbol, in
         the order they arrive, blocking the calling thread while it waits. Each update
         holds only what its message carries: a field it doesn't carry reads ``None``, and
-        nothing is merged from an earlier update.
+        nothing is merged from an earlier update. An update comes only under a symbol as it
+        was sent: an event Robinhood sends under another spelling, such as ``BRK/B`` for
+        ``BRK.B``, is dropped, so that symbol gives no update, and the stream raises no
+        ``QuoteStreamTimeoutError`` either while Robinhood's keepalives arrive. Whether
+        Robinhood respells any symbol isn't known.
 
         A quiet market isn't an error: Robinhood's stream sends a keepalive when it has
         nothing else, and the library sends its own every 30 seconds while the loop waits
@@ -109,7 +113,8 @@ class AsyncMethods(AsyncCore):
         updates in the same order, and every wait (the lookup, the opening, each update and
         the close) is awaited, so other tasks keep running. The library sets no limit on
         how many symbols one subscription takes. Each update holds only what its message
-        carries.
+        carries, and comes only under a symbol as it was sent: as on ``Client``, an event
+        under another spelling is dropped, so that symbol gives no update and no timeout.
 
         A quiet market isn't an error. As on ``Client``, the library sends its keepalive
         only while the loop waits for the next update. Every end but a stop raises as on

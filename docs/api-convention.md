@@ -545,8 +545,11 @@ socket and the session, so the caller needs a way to stop it that works from the
 another thread or task while the loop waits, and on an error; `with` and `close()`, and
 `async with` and `aclose()`, are the forms the standard library uses (`contextlib.closing`,
 `contextlib.aclosing`). An `AsyncClient` method that is a coroutine keeps N-4: every
-`AsyncClient` method is awaited. Raising for an unknown symbol before opening the stream keeps a
-typo from becoming a stream that never updates, which a caller couldn't tell from a quiet market.
+`AsyncClient` method is awaited. Raising for a symbol Robinhood's lookup doesn't know, before
+opening the stream, keeps a typo from becoming a stream that never updates, which a caller
+couldn't tell from a quiet market. It doesn't rule out a symbol the lookup knows and the stream
+answers under another spelling: its events don't match the symbol sent, and that stream doesn't
+update either.
 
 **Mark:** Checked — constrains return annotation
 

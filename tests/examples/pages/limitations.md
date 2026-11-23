@@ -43,9 +43,13 @@ meanwhile.
   against a scripted WebSocket. These are unknown: how many symbols one subscription may
   take, as the library sets no limit; how large Robinhood's messages for a large subscription
   get, while a message over 1 MiB ends the stream as `oversized`; whether Robinhood sends a
-  quote field as `Infinity`, which raises `UnreadableFieldError` and ends the stream; and
-  whether Robinhood ends a stream while your code spends a minute or more on one update, since
-  the library sends its keepalive only while the loop waits for the next one.
+  quote field as `Infinity`, or a fractional `bidSize` or `askSize`, either of which raises
+  `UnreadableFieldError` and ends the stream; whether Robinhood answers a share-class symbol
+  such as `BRK.B` under another spelling, whose events the library then drops, so that
+  symbol's stream gives no update and, while Robinhood's keepalives arrive, raises no
+  `QuoteStreamTimeoutError` either; and whether Robinhood ends a stream while your code spends
+  a minute or more on one update, since the library sends its keepalive only while the loop
+  waits for the next one.
 - **How long a session lasts.** This is unknown, so the keep-alive's default age is not proven.
   [Keeping a session alive](project:authentication.md#keeping-a-session-alive) gives the default
   and how to change it or turn the keep-alive off.
