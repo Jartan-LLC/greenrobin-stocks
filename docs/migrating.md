@@ -830,7 +830,9 @@ ahead of its issue date) and `.raw`, the option record updated with its market d
 `UnknownSymbol` in the place of a ticker Robinhood doesn't know. Check `.quote` for `None` before
 reading its prices. `find_options_by_specific_profitability` leaves such an option out, and
 `get_option_market_data` and `get_option_market_data_by_id` raise `OptionNotFoundError` for it.
-`find_options_by_specific_profitability` raises `ValueError` for an unknown `type_profit` and
+`find_options_by_specific_profitability` types its keywords as `ProfitabilityKeywords`, a
+`TypedDict` exported from `greenrobin_stocks`, so a type checker refuses an unknown keyword or a
+value of the wrong type; at run time it raises `ValueError` for an unknown `type_profit` and
 `TypeError` for an unknown keyword. The `find_options_*` methods draw no spinner on the terminal.
 
 Find:

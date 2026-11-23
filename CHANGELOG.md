@@ -30,8 +30,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   session, login and settings, so several clients in one process are independent.
   `AsyncClient` has the same methods, arguments and results as `Client`, as coroutines that
   don't block the event loop. One `Client` may be used from several threads; one
-  `AsyncClient` from one event loop. Close a client with `close()`, or use it in a `with` (or
-  `async with`) block.
+  `AsyncClient` from one event loop. Logins on one client take turns: a `login()` or
+  `login_with_tokens()` called while another runs on the same client waits for it to end.
+  Close a client with `close()`, or use it in a `with` (or `async with`) block.
 - `http_client=` on both clients takes your own `httpx2.Client` or `httpx2.AsyncClient`, for
   proxies, hooks and custom transports; the client never reconfigures it and leaves it open
   when it closes.
@@ -58,6 +59,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   that answer, and meanwhile each call that needs one raises `RetryLaterError` without sending
   the refresh, with `status` and `body` `None` and `retry_after` the time left.
   `refresh_token()` and `login()` still send the refresh, and the pair it brings ends the hold.
+  A login or refresh answer whose `expires_in` is too large for a float gives the token no
+  lifetime: the session is then renewed only after a 401 or for its age.
+  `FullLoginRequiredError` takes no arguments and always holds the same message.
 - `refresh_token()` on both clients renews the session once for every sharer of its file, for
   a scheduled job that keeps a stored session alive. It takes no argument and returns `None`.
 - `login_with_tokens(*, access_token=None, refresh_token=None, device_token=None,
@@ -243,7 +247,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   file, lock file or directory that can't be read, created or locked makes `login()`,
   `refresh_token()` and a call due for renewal raise `OSError` before Robinhood issues or
   rotates any token; a session that can't be written after Robinhood issued it only logs a
-  WARNING naming the file, and the client stays logged in.
+  WARNING naming the file, and the client stays logged in. A save removes the temporary files,
+  each holding a session, that saves cut off by a power loss or a killed process left beside
+  the session file.
 - Breaking: a method that acts on one account and is given no `account_number` acts on the
   account Robinhood marks as the default, wherever it is listed, instead of the first listed
   account, and raises `DefaultAccountError` when none or several are marked (#38). Positions
@@ -351,8 +357,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   market data for yet, such as one listed ahead of its issue date;
   `find_options_by_specific_profitability` leaves such an option out, and
   `get_option_market_data` and `get_option_market_data_by_id` raise `OptionNotFoundError` for it.
-  `find_options_by_specific_profitability` raises `ValueError` for an unknown `type_profit` and
-  `TypeError` for an unknown keyword.
+  `find_options_by_specific_profitability` types its keywords as `ProfitabilityKeywords`, a
+  `TypedDict` exported from `greenrobin_stocks`, so a type checker refuses an unknown keyword or
+  a value of the wrong type; at run time it raises `ValueError` for an unknown `type_profit`
+  and `TypeError` for an unknown keyword.
 - Breaking: `find_stock_orders` refuses a keyword that isn't a field of `StockOrder` with
   `ValueError` before sending, compares number fields as numbers, and resolves `symbol` with
   one instrument request.
