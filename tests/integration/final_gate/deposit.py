@@ -11,6 +11,7 @@ is fixed text, so no value of the record reaches a step line, and none of them s
 """
 
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final
 
@@ -108,6 +109,47 @@ def routing_unproven(link: BankAccount, account_number: str) -> str | None:
     return LINKED_TO_GATE_ACCOUNT if linked == account_number else None
 
 
+@dataclass(frozen=True)
+class TransferSkip:
+    """Why a transfer is skipped with nothing sent.
+
+    Attributes:
+        reason: The reason its step line gives.
+    """
+
+    reason: str
+
+
+def transfer_link(client: Client, account_number: str) -> str | TransferSkip:
+    """Read the bank links and give the one a transfer with the gate account goes through.
+
+    The deposit and the withdrawal both call it, so they go through the same link checks.
+
+    Args:
+        client: The run's client.
+        account_number: The gate account's number.
+
+    Returns:
+        The ``url`` of the one usable link (:func:`usable_link`) when it is linked to another
+        account; otherwise why the transfer is skipped: :data:`LINKS_NOT_READ`,
+        :data:`NO_SINGLE_LINK` or :func:`routing_unproven`'s reason.
+
+    Raises:
+        FullLoginRequiredError: The session can't be renewed; the run stops on it.
+    """
+    try:
+        links = client.get_linked_bank_accounts()
+    except FullLoginRequiredError:
+        raise
+    except Exception:
+        return TransferSkip(LINKS_NOT_READ)
+    link = usable_link(links)
+    if link is None or link.url is None:
+        return TransferSkip(NO_SINGLE_LINK)
+    unproven = routing_unproven(link, account_number)
+    return link.url if unproven is None else TransferSkip(unproven)
+
+
 def deposit_outcome(record: BankTransfer | None, account_number: str) -> str:
     """Word what the deposit's record shows of the account it went into.
 
@@ -157,24 +199,15 @@ def run_deposit(  # noqa: PLR0913 -- the run's collaborators the step needs
     Raises:
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
-    try:
-        links = client.get_linked_bank_accounts()
-    except FullLoginRequiredError:
-        raise
-    except Exception:
-        return [step_line(step.name, skipped(LINKS_NOT_READ))]
-    link = usable_link(links)
-    if link is None or link.url is None:
-        return [step_line(step.name, skipped(NO_SINGLE_LINK))]
-    unproven = routing_unproven(link, account_number)
-    if unproven is not None:
-        return [step_line(step.name, skipped(unproven))]
+    link = transfer_link(client, account_number)
+    if isinstance(link, TransferSkip):
+        return [step_line(step.name, skipped(link.reason))]
     check_terminal()
     screen = Screen(step.name, account_type, account_number, None, cancel_at_once=False)
     try:
         with gate.armed(screen, resend=False):
             record = client.deposit_funds_to_robinhood_account(
-                link.url, DEPOSIT_AMOUNT, account_number=account_number
+                link, DEPOSIT_AMOUNT, account_number=account_number
             )
     except Declined:
         return [step_line(step.name, DECLINED)]

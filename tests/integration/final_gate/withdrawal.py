@@ -1,8 +1,8 @@
 """The final gate's $1 withdrawal from the gate account, sent once and never again.
 
-It is made with ``account_number`` to the one usable bank link, under the deposit's checks:
-it is skipped unless the link is linked to an account other than the gate account, so the
-transfer's record can show that ``account_id`` routed it. It is also skipped unless the
+It is made with ``account_number`` to the one usable bank link, through the deposit's link
+checks (``transfer_link``): it is skipped unless the link is linked to an account other than
+the gate account, so the transfer's record can show that ``account_id`` routed it. It is also skipped unless the
 gate account's ``cash_available_for_withdrawal`` and its settled cash, ``cash`` less
 ``unsettled_funds``, each cover $1. Both are read because neither field is known to leave
 out cash an instant deposit made available but not yet settled.
@@ -25,12 +25,10 @@ from tests.integration.final_gate.deposit import (
     ACCOUNT_DIFFERS,
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
-    LINKS_NOT_READ,
     NO_RECORD,
-    NO_SINGLE_LINK,
+    TransferSkip,
     account_number_in,
-    routing_unproven,
-    usable_link,
+    transfer_link,
 )
 from tests.integration.final_gate.gate import Declined, Gate
 from tests.integration.final_gate.output import (
@@ -69,11 +67,6 @@ class Withdrawn:
     lines: list[str]
     failed: bool = False
     stop: str | None = None
-
-
-@dataclass(frozen=True)
-class _Skip:
-    reason: str
 
 
 def withdrawable(account: Account) -> bool:
@@ -148,7 +141,7 @@ def run_withdrawal(  # noqa: PLR0913 -- the run's collaborators the step needs
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
     ready = _link_or_reason(client, account_number)
-    if isinstance(ready, _Skip):
+    if isinstance(ready, TransferSkip):
         return Withdrawn([step_line(step.name, skipped(ready.reason))])
     check_terminal()
     screen = Screen(step.name, account_type, account_number, None, cancel_at_once=False)
@@ -190,23 +183,14 @@ def _with_id(transfers: Sequence[BankTransfer], transfer_id: str | None) -> Bank
     return found[0] if len(found) == 1 else None
 
 
-def _link_or_reason(client: Client, account_number: str) -> str | _Skip:
-    try:
-        links = client.get_linked_bank_accounts()
-    except FullLoginRequiredError:
-        raise
-    except Exception:
-        return _Skip(LINKS_NOT_READ)
-    link = usable_link(links)
-    if link is None or link.url is None:
-        return _Skip(NO_SINGLE_LINK)
-    unproven = routing_unproven(link, account_number)
-    if unproven is not None:
-        return _Skip(unproven)
+def _link_or_reason(client: Client, account_number: str) -> str | TransferSkip:
+    link = transfer_link(client, account_number)
+    if isinstance(link, TransferSkip):
+        return link
     try:
         account = client.load_account_profile(account_number=account_number)
     except FullLoginRequiredError:
         raise
     except Exception:
-        return _Skip(CASH_NOT_READ)
-    return link.url if withdrawable(account) else _Skip(CASH_SHORT)
+        return TransferSkip(CASH_NOT_READ)
+    return link if withdrawable(account) else TransferSkip(CASH_SHORT)

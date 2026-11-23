@@ -19,7 +19,9 @@ from tests.integration.final_gate.deposit import (
     ACCOUNT_DIFFERS,
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
+    LINKED_ACCOUNT_NOT_SHOWN,
     LINKED_TO_GATE_ACCOUNT,
+    LINKS_NOT_READ,
     NO_SINGLE_LINK,
 )
 from tests.integration.final_gate.gate import APPROVAL_WORD
@@ -116,6 +118,14 @@ def test_an_approved_withdrawal_is_sent_once_from_the_gate_account_and_read_back
     ("overrides", "reason"),
     [
         pytest.param({"bank_links": []}, NO_SINGLE_LINK, id="no-link"),
+        pytest.param(
+            {"bank_links": FinalGateRefusal(500, "planted")}, LINKS_NOT_READ, id="listing-fails"
+        ),
+        pytest.param(
+            {"bank_links": [{**FINAL_GATE_BANK_LINK, "account": None}]},
+            LINKED_ACCOUNT_NOT_SHOWN,
+            id="no-linked-account",
+        ),
         pytest.param(
             {"bank_links": [{**FINAL_GATE_BANK_LINK, "account": f"{API}/accounts/{GATE.number}/"}]},
             LINKED_TO_GATE_ACCOUNT,
