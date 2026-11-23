@@ -240,7 +240,7 @@ def off_tick_pair(
     """
     legs: list[tuple[Decimal, QuotedOption, Quote]] = []
     for other, result, quote in _series(found, contract):
-        # Measured out of the money, so a sold leg is always at a greater distance.
+        # Signed so that further out of the money is the larger value, for a put as for a call.
         out = other.strike if contract.option_type == "call" else -other.strike
         legs.append((out, result, quote))
     best: tuple[Decimal, Decimal, QuotedOption, QuotedOption] | None = None

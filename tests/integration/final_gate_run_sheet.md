@@ -86,8 +86,8 @@ ones its step lines print, and an offline test checks them against the tool's st
   The read-only checks (`reads`: the account reads and the read-only option checks) run every
   time. The changes are the files that differ between the working tree, committed or not, and
   the commit the local tag `final-gate-passed` names (a moved file counts at both paths), and
-  the untracked files under `src/`. Without the tag, the base is the newest release tag, and
-  without either, every section runs. `SECTIONS_BY_PATH` in
+  the untracked files under `src/`. Without the tag, the base is the nearest `v*` tag
+  reachable from `HEAD`, and without either, every section runs. `SECTIONS_BY_PATH` in
   `tests/integration/final_gate/selection.py` maps paths to sections. Login, the request path,
   accounts and models, the gate's own files, a path under `src/` the table doesn't name, and a
   committed change to `pyproject.toml`'s `[project].dependencies` reach every section. `--only`

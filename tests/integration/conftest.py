@@ -49,10 +49,11 @@ def _log_in(config: RunConfig) -> Client | str:
         return failure_line("login", exc)
 
 
-# No read-only gate wraps this client: the guard needs a caller-built HTTP client, which
-# ``Client.close()`` leaves open. The read-only boundary is the registry's never-call list, the
-# registry test that fails on a public ``Client`` method that is neither a case nor on that
-# list, and the offline test that every read case sends GETs only.
+# The final gate's request check (``final_gate.gate.gated_http_client``) needs a caller-built
+# HTTP client, which ``Client.close()`` leaves open, so none wraps this client. The read-only
+# boundary is the registry's never-call list, the registry test that fails on a public
+# ``Client`` method that is neither a case nor on that list, and the offline test that every
+# read case sends GETs only.
 @pytest.fixture(scope="session")
 def run_client(run_config: RunConfig) -> Iterator[Client]:
     """The run's one logged-in client; the run stops instead when the login fails."""

@@ -11,7 +11,7 @@ A stock price and a stock market buy's collar go through the library's ``shape_p
 Option, spread, crypto and product prices are floored or ceiled on their increment by
 ``_on_step``, an option's increment being the tick the library's ``band_tick`` picks and a
 spread's net price a whole cent. A function that can refuse returns the price or the
-refusal's words, :data:`NO_QUOTE` or :data:`TOO_NEAR`.
+refusal's words, :data:`NO_QUOTE`, :data:`TOO_NEAR` or :data:`OFF_TICK_NONE`.
 Every product, floor and ceiling is exact: it runs in a decimal context that raises rather
 than round.
 """

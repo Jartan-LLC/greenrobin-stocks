@@ -2,8 +2,9 @@
 
 The read-only checks find options with their market data across a batch, check a finder's
 results, read an index chain and read the order list's ``account_numbers`` filter. The XSP
-orders after the buy limit by option id are the buy limit by contract, the stop-limit buy
-and the debit spread. Every run takes ``final_gate_setup``'s collaborators and
+orders after the buy limit by option id are the buy limit by contract, the buy limit with the
+quantity ``"1.0"``, the stop-limit buy and the debit spread; the spread off the tick skips on
+the default legs. Every run takes ``final_gate_setup``'s collaborators and
 ``final_gate_scenario``'s answers, as the run core's tests do; each test asserts its own
 steps' lines only.
 """
