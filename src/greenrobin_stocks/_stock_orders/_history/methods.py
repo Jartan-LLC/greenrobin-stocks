@@ -100,9 +100,8 @@ class SyncMethods(SyncCore):
         ``created_at``; another type, or a ``datetime`` without a time zone, which never
         equals the times Robinhood sends, raises ``TypeError``. A keyword that is neither a
         field nor ``symbol``, such as one only in ``.raw``, raises ``ValueError``. Each is
-        checked before anything is sent.
-        A ``symbol`` costs one instrument request, sent before the history's pages; with no
-        other keyword, every order read matches.
+        checked before anything is sent. With no keyword but ``account_number``, every order
+        read matches. A ``symbol`` costs one instrument request, sent before the history's pages.
 
         Args:
             account_number: Only this account's orders.
@@ -214,9 +213,8 @@ class AsyncMethods(AsyncCore):
         ``created_at``; another type, or a ``datetime`` without a time zone, which never
         equals the times Robinhood sends, raises ``TypeError``. A keyword that is neither a
         field nor ``symbol``, such as one only in ``.raw``, raises ``ValueError``. Each is
-        checked before anything is sent.
-        A ``symbol`` costs one instrument request, sent before the history's pages; with no
-        other keyword, every order read matches.
+        checked before anything is sent. With no keyword but ``account_number``, every order
+        read matches. A ``symbol`` costs one instrument request, sent before the history's pages.
 
         Args:
             account_number: Only this account's orders.

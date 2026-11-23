@@ -102,12 +102,13 @@ class SyncMethods(SyncCore):
         ``cancel_stock_order`` reads it. A failed cancel doesn't stop the rest: every open order it
         can name is tried, then ``CancelAllError`` names the ids cancelled and the ids that failed,
         such as an order that filled between the read and its cancel, and counts the open orders it
-        couldn't name. A cancel answered 429 or 503 fails as ``RetryLaterError`` too, and the run
-        goes on to the next. So does a cancel whose session refresh, before it or after its 401, is
-        answered 429 or 503, and the session's renewals are then held off for the wait: a later
-        cancel that needs one fails as ``RetryLaterError`` without sending the refresh again. So
-        does a cancel whose success reply can't be read as an order, or is a non-empty object with
-        no order id, as ``UnexpectedResponseError``: Robinhood may have accepted it.
+        couldn't name. A cancel whose success reply can't be read as an order, or is a non-empty
+        object with no order id, fails as ``UnexpectedResponseError``, and the run goes on:
+        Robinhood may have accepted it. A cancel answered 429 or 503 fails as ``RetryLaterError``
+        too, and the run goes on to the next. So does a cancel whose session refresh, before it or
+        after its 401, is answered 429 or 503, and the session's renewals are then held off for the
+        wait: a later cancel that needs one fails as ``RetryLaterError`` without sending the refresh
+        again.
 
         Only a ``RequestFailedError`` counts as a failed cancel: any other exception, such as a
         session renewal that needs a full login, stops the run at once and sends none of the rest. A
@@ -235,12 +236,13 @@ class AsyncMethods(AsyncCore):
         ``cancel_stock_order`` reads it. A failed cancel doesn't stop the rest: every open order it
         can name is tried, then ``CancelAllError`` names the ids cancelled and the ids that failed,
         such as an order that filled between the read and its cancel, and counts the open orders it
-        couldn't name. A cancel answered 429 or 503 fails as ``RetryLaterError`` too, and the run
-        goes on to the next. So does a cancel whose session refresh, before it or after its 401, is
-        answered 429 or 503, and the session's renewals are then held off for the wait: a later
-        cancel that needs one fails as ``RetryLaterError`` without sending the refresh again. So
-        does a cancel whose success reply can't be read as an order, or is a non-empty object with
-        no order id, as ``UnexpectedResponseError``: Robinhood may have accepted it.
+        couldn't name. A cancel whose success reply can't be read as an order, or is a non-empty
+        object with no order id, fails as ``UnexpectedResponseError``, and the run goes on:
+        Robinhood may have accepted it. A cancel answered 429 or 503 fails as ``RetryLaterError``
+        too, and the run goes on to the next. So does a cancel whose session refresh, before it or
+        after its 401, is answered 429 or 503, and the session's renewals are then held off for the
+        wait: a later cancel that needs one fails as ``RetryLaterError`` without sending the refresh
+        again.
 
         Only a ``RequestFailedError`` counts as a failed cancel: any other exception, such as a
         session renewal that needs a full login, stops the run at once and sends none of the rest. A

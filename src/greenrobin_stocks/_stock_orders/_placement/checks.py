@@ -49,7 +49,7 @@ TIMES_IN_FORCE: Final[tuple[TimeInForce, ...]] = ("gtc", "gfd")
 SESSIONS: Final[tuple[Session, ...]] = ("regular_hours", "extended_hours", "all_day_hours")
 TRAIL_TYPES: Final[tuple[TrailType, ...]] = ("amount", "percentage")
 
-C = TypeVar("C", bound=str)
+_Choice = TypeVar("_Choice", bound=str)
 
 _KIND_WORDS: Final[dict[OrderKind, str]] = {
     "market": "market",
@@ -132,7 +132,7 @@ def check_positive(value: object, name: str) -> Decimal:
     return number
 
 
-def check_choice(value: object, name: str, accepted: tuple[C, ...]) -> C:
+def check_choice(value: object, name: str, accepted: tuple[_Choice, ...]) -> _Choice:
     """Check that a choice is exactly one of the accepted values.
 
     Case and spacing are not normalized.
