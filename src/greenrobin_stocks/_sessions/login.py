@@ -199,11 +199,15 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
         options: The ``login`` call's arguments.
 
     Raises:
+        RetryLaterError: Robinhood answered the stored session's refresh 429 or 503; no full
+            login follows, and the file is kept.
         RequestFailedError: A request failed, as the request path raised it.
         VerificationTimeoutError: A step of the verification ran out of time.
         UnexpectedResponseError: An answer the login can't use.
         SessionUsernameMismatchError: The session file isn't the login's username's, by
             the username rule in this module's docstring; the file is left as it is.
+        OSError: With ``store_session`` on, the session file, its lock file or their directory
+            can't be read, created or locked, before Robinhood issues or rotates any token.
     """
     end_login(state)
     settings = state.get(SessionState).settings

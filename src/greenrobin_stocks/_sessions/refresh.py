@@ -36,6 +36,8 @@ def refresh_session(state: ClientState) -> Routine[None]:
         RetryLaterError: Robinhood answered the refresh 429 or 503; nothing changed.
         RequestFailedError: The refresh's connection was never made, so nothing was sent;
             nothing changed.
+        OSError: With ``store_session`` on, the session file, its lock file or their directory
+            can't be read, created or locked; nothing was sent, nothing changed.
     """
     sessions = state.get(SessionState)
     started = state.clock.now()
