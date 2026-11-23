@@ -20,8 +20,7 @@ from typing import Final, TypeVar, cast
 import httpx2
 from httpx2.websockets import HTTPXWSException, WebSocketNetworkError
 
-# httpx2's ws extra, a declared dependency, requires wsproto; httpx2 raises wsproto's error
-# unwrapped for a send on a connection that has ended.
+# httpx2 raises wsproto's error unwrapped for a send on a connection that has ended.
 from wsproto.utilities import LocalProtocolError
 
 from greenrobin_stocks._core import (

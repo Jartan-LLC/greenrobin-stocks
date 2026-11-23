@@ -32,6 +32,7 @@ classifiers = [
 dependencies = [
     "httpx2[ws]>=2.16.2", # the HTTP client; its ws extra provides the quote stream's WebSocket
     "httpcore2>=2.16.2", # httpx2's transport; a Client quote stream turns a stalled write into its WriteError
+    "wsproto>=1.2", # httpx2's WebSocket protocol; a quote stream catches its LocalProtocolError, which httpx2 raises unwrapped
 ]
 
 [project.urls]

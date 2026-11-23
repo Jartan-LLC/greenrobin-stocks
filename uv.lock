@@ -401,6 +401,7 @@ source = { editable = "." }
 dependencies = [
     { name = "httpcore2" },
     { name = "httpx2", extra = ["ws"] },
+    { name = "wsproto" },
 ]
 
 [package.dev-dependencies]
@@ -424,6 +425,7 @@ docs = ">=3.12"
 requires-dist = [
     { name = "httpcore2", specifier = ">=2.16.2" },
     { name = "httpx2", extras = ["ws"], specifier = ">=2.16.2" },
+    { name = "wsproto", specifier = ">=1.2" },
 ]
 
 [package.metadata.requires-dev]
