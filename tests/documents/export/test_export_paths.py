@@ -263,6 +263,18 @@ def test_an_existing_file_is_replaced(client: Client, tmp_path: Path, kind: Expo
     assert result.read_bytes() == (",".join(kind[3]) + "\r\n").encode()
 
 
+@pytest.mark.parametrize("kind", EXPORTS)
+@pytest.mark.usefixtures("empty_history")
+def test_a_failed_write_raises(client: Client, tmp_path: Path, kind: Export):
+    # A directory at the CSV's path makes the write raise an OSError naming it.
+    (tmp_path / "out.csv").mkdir()
+
+    with pytest.raises(OSError, match=r"out\.csv"):
+        export(client, kind, tmp_path, file_name="out")
+
+    assert files_under(tmp_path) == ["out.csv"]
+
+
 # A missing folder raises before any request, and nothing is created
 
 

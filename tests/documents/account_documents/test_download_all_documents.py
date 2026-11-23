@@ -1,6 +1,7 @@
 """All documents saved: every one, or one type or account, or a raise before or between."""
 
 import os
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -312,6 +313,23 @@ def test_a_failed_second_download_raises_and_keeps_the_first_file(
         f"GET {download_url(ID_2)}",
     ]
     assert f"GET {download_url(ID_3)}" not in requested
+
+
+def test_a_failed_second_save_raises_and_keeps_the_first_file(
+    client: Client, http: HttpMock, tmp_path: Path
+):
+    folder = tmp_path / "d"
+    (folder / NAMES[1]).mkdir(parents=True)
+    register_pages(http, three_documents())
+    register_downloads(http, ID_1, ID_2, ID_3)
+
+    # A directory at the second file's path makes its write raise an OSError naming it.
+    with pytest.raises(OSError, match=re.escape(NAMES[1])):
+        client.download_all_documents(dirpath=folder)
+
+    assert files_under(tmp_path) == ["d", f"d/{NAMES[0]}", f"d/{NAMES[1]}"]
+    assert (folder / NAMES[0]).read_bytes() == pdf(ID_1)
+    assert f"GET {download_url(ID_3)}" not in sent(http)
 
 
 # A failed list read sends no download
