@@ -126,11 +126,11 @@ def test_refs_sharing_an_instrument_send_it_once_and_each_get_its_record(
     entries = client._run(fundamentals_for_refs(client._state, [AAPL, other, MSFT]))
 
     records = [entry for entry in entries if isinstance(entry, Fundamentals)]
-    assert [(record.symbol, record.pe_ratio) for record in records[:2]] == [
+    assert [(record.symbol, record.pe_ratio) for record in records] == [
         ("AAPL", Decimal("1.5")),
         ("AAPL2", Decimal("1.5")),
+        ("MSFT", Decimal("12.555555")),
     ]
-    assert [record.symbol for record in records] == ["AAPL", "AAPL2", "MSFT"]
     assert sent(http) == [fundamentals_request("AAPL,MSFT")]
 
 
