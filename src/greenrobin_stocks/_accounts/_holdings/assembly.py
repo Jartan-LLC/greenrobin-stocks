@@ -165,9 +165,10 @@ def fundamentals_refs(
     whose quote names an instrument none of its holdings has is left out: the fundamentals
     answered for it would be that other instrument's, and would match no ref.
 
-    An instrument held under two symbols keeps only its first ref. Holdings take their
-    fundamentals by instrument id, so a second ref adds nothing, and the fundamentals read
-    fails the whole call when two of its records name one instrument.
+    An instrument held under two symbols keeps only its first ref, so holdings ask for each
+    instrument's fundamentals once. A second ref would add nothing: holdings take their
+    fundamentals by instrument id, and the fundamentals read gives a shared instrument's
+    record to each of its symbols.
     """
     chosen: dict[str, HeldPosition] = {}
     instruments: set[str] = set()
