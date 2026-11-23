@@ -80,8 +80,8 @@ lifetime, so a session whose lifetime is 60 seconds or less renews before every 
 
 ``keep_alive_age``, in seconds, a positive finite number or ``None``, is the keep-alive: a
 session older than it whose issue time is known is renewed before the client's next call. Its
-default, ``86400`` (24 hours), is unproven: Robinhood doesn't state a session's lifetime, and
-the authentication guide gives the grounds for it. ``None`` turns the keep-alive off. Zero, a
+default, ``86400`` (24 hours), is the token lifetime a login asks for by default; Robinhood
+doesn't say how long a session lasts. ``None`` turns the keep-alive off. Zero, a
 negative number, NaN or infinity raise ``ValueError``, and another type ``TypeError``, each
 naming the setting. A session of unknown age, such as one from a token login, gets no
 keep-alive until its first renewal."""

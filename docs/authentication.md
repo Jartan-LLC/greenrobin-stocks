@@ -261,11 +261,12 @@ its new pair to the session file.
 
 greenrobin-stocks 3.4.16 took `mfa_code`, a one-time code from an authenticator app (TOTP), to
 answer Robinhood's verification. Users of the upstream robin_stocks library report that
-Robinhood has dropped authenticator apps and asks for app approval at every full login, so
-4.0.0 treats TOTP login as no longer offered and removes the parameter: neither `login` nor
-`login_with_tokens` takes it, and a call that passes `mfa_code=` raises `TypeError` before
-sending anything. Approve the login in the app or enter the SMS code instead. The migration
-guide lists this removal with the library's other changes.
+Robinhood has dropped authenticator apps and asks for app approval at every full login.
+greenrobin-stocks hasn't checked this against Robinhood itself, but 4.0.0 treats TOTP login as
+no longer offered and removes the parameter: neither `login` nor `login_with_tokens` takes it,
+and a call that passes `mfa_code=` raises `TypeError` before sending anything. Approve the
+login in the app or enter the SMS code instead. The migration guide lists this removal with
+the library's other changes.
 
 ## Refreshing a stored session at login
 

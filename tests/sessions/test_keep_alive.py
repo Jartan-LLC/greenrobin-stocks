@@ -1076,20 +1076,22 @@ def test_both_constructors_take_keep_alive_age_keyword_only_with_one_default() -
         assert_follows_convention(cls.__init__)
 
 
-# CLIENT_DOC states the default the constructors take, that it is unproven, and None
+# CLIENT_DOC states the default the constructors take, as the lifetime a login asks for, and None
 
 
-def test_client_doc_states_the_constructors_default_as_unproven_and_none_to_turn_it_off() -> None:
-    defaults = {
-        inspect.signature(cls).parameters["keep_alive_age"].default
-        for cls in (greenrobin_stocks.Client, greenrobin_stocks.AsyncClient)
-    }
-    (default,) = defaults
+def test_client_doc_states_the_default_as_the_asked_lifetime_and_none_to_turn_it_off() -> None:
+    clients = (greenrobin_stocks.Client, greenrobin_stocks.AsyncClient)
+    (default,) = {inspect.signature(cls).parameters["keep_alive_age"].default for cls in clients}
+    (expires_in,) = {inspect.signature(cls).parameters["expires_in"].default for cls in clients}
+    text = " ".join(CLIENT_DOC.split())
 
-    assert f"``{default}`` ({default / 3600:g} hours)" in CLIENT_DOC
-    assert "unproven" in CLIENT_DOC
+    assert default == expires_in
+    assert (
+        f"Its default, ``{default}`` ({default / 3600:g} hours), is the token lifetime a login "
+        "asks for by default; Robinhood doesn't say how long a session lasts."
+    ) in text
     assert "``None`` turns the keep-alive off" in CLIENT_DOC
     assert "``ValueError``" in CLIENT_DOC
     assert "``TypeError``" in CLIENT_DOC
-    for cls in (greenrobin_stocks.Client, greenrobin_stocks.AsyncClient):
+    for cls in clients:
         assert CLIENT_DOC in (cls.__doc__ or "")
