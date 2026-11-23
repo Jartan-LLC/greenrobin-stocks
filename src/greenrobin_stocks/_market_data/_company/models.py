@@ -30,8 +30,8 @@ class Fundamentals(Model):
     """A stock's fundamentals: its day's prices and volume, ratios, dividend and company facts.
 
     ``symbol`` reads the symbol asked for: Robinhood's record doesn't carry it, so ``.raw``
-    doesn't hold it. Every field may be ``None`` when Robinhood leaves it out or sends
-    ``""``. Fields not listed here stay reachable through ``.raw``.
+    doesn't hold it. Every field is ``None`` when Robinhood leaves it out, sends ``null``
+    or sends ``""``. Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         open: The day's opening price.
@@ -154,8 +154,8 @@ def fundamentals_with_symbol(payload: Mapping[str, Any], symbol: str) -> Fundame
 class StockHistoricalBar(Model):
     """One bar of a stock's price history: its prices and volume over one interval.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         begins_at: When the interval begins.
@@ -181,8 +181,8 @@ class StockHistoricalBar(Model):
 class StockHistoricalSeries(Model):
     """One stock's price history: its bars over the span asked, one per interval.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         symbol: The ticker.
@@ -208,8 +208,8 @@ class StockHistoricalSeries(Model):
 class RatingSummary(Model):
     """The count of analysts' ratings of a stock by kind, and their price targets.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         num_buy_ratings: The number of buy ratings.
@@ -231,8 +231,8 @@ class RatingSummary(Model):
 class Rating(Model):
     """One analyst's rating of a stock.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         published_at: When the rating was published.
@@ -248,8 +248,8 @@ class Rating(Model):
 class RatingOverview(Model):
     """A stock's analyst ratings: their summary and each rating.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         summary: The counts by kind and the price targets.
@@ -267,9 +267,9 @@ class RatingOverview(Model):
 class OptionEvent(Model):
     """An event on an option position of a stock, such as an exercise, assignment or expiry.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``, among them ``cash_component`` and ``equity_components``,
-    whose shape isn't known.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``, among them
+    ``cash_component`` and ``equity_components``, whose shape isn't known.
 
     Attributes:
         id: The event's id.
@@ -355,8 +355,8 @@ class EarningsCall(Model):
 class Earnings(Model):
     """A stock's earnings for one quarter: earnings per share, the report and the call.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         symbol: The ticker.
@@ -390,8 +390,8 @@ def _instrument_ids(value: object) -> list[str]:
 class NewsArticle(Model):
     """A news article about a stock.
 
-    Every field may be ``None`` when Robinhood leaves it out or sends ``""``. Fields not
-    listed here stay reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         uuid: The article's id.
@@ -431,9 +431,9 @@ class NewsArticle(Model):
 class Split(Model):
     """A stock split: the day it took effect and its ratio.
 
-    A split's ratio is ``multiplier`` new shares for ``divisor`` old ones. Every field may
-    be ``None`` when Robinhood leaves it out. Fields not listed here stay reachable through
-    ``.raw``.
+    A split's ratio is ``multiplier`` new shares for ``divisor`` old ones. Every field is
+    ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``. Fields not
+    listed here stay reachable through ``.raw``.
 
     Attributes:
         url: The split's URL.

@@ -20,8 +20,8 @@ from greenrobin_stocks._models.base import (
 class StockInstrument(Model):
     """A stock's instrument record: what Robinhood holds on one tradable security.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         id: The instrument's id.
@@ -67,8 +67,8 @@ class StockInstrument(Model):
 class StockQuote(Model):
     """A stock's quote: its latest bid, ask and trade prices.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         symbol: The ticker.
