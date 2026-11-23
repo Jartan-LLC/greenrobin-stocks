@@ -40,7 +40,10 @@ raises `CancelAllError`. It carries `method`, the redacted `url`, `status` (the 
 names the kind, the method, the redacted URL, the status when Robinhood answered and a short
 reason; it never holds the response body, a header value or a query value, so it is safe to log.
 [Never logged](project:logging.md#never-logged) gives the redaction rule. Read the answer from
-`body`. Catch it to handle every request failure in one place
+`body`. When the POST of an order or a bank transfer fails after it was sent, other than by a 4xx
+refusal, the exception carries a note saying the order may have been placed, or the transfer
+made, and what to read before sending it again: it is in `__notes__` and printed with the
+traceback, not in the message. Catch it to handle every request failure in one place
 ([`RequestFailedError`](project:#greenrobin_stocks.RequestFailedError)).
 
 ### RequestRefusedError
@@ -51,7 +54,8 @@ and `body` hold Robinhood's answer: for a rejection, its reason. An order refuse
 status and Robinhood's reason in `body` was not placed: read the reason, fix the request, and
 send it again if you still want it. After a 5xx answer, such as 500, 502 or 504, an order or
 other request that changes something may still have reached Robinhood: the library never sends
-a POST, PATCH or DELETE again. Look it up before sending it again; for an order, among the
+a POST, PATCH or DELETE again, and an order's or a transfer's error carries a note saying so.
+Look it up before sending it again; for an order, among the
 [open orders](project:#greenrobin_stocks.Client.get_all_open_stock_orders) and the
 [order history](project:#greenrobin_stocks.Client.get_all_stock_orders), or their option and
 crypto counterparts, since an order that filled in the meantime is no longer open
@@ -64,8 +68,12 @@ unavailable) and the client's retries can't wait it out: for a GET, the retries 
 wait are used up, or a POST, PATCH or DELETE was answered so and is never sent again. `status` and
 `body` hold the last answer, and
 [`retry_after`](project:#greenrobin_stocks.RetryLaterError.retry_after) the seconds Robinhood
-asked to wait, or `None`; the message ends with the wait. Wait before calling again, at least
-`retry_after` when it is set; for a POST, check first that it didn't take effect.
+asked to wait, or `None`; the message ends with the wait. A session refresh answered so holds
+that session's renewals off for the wait: meanwhile a call that needs a renewal, before its
+request or after a 401, raises it without sending the refresh, with `status` and `body` `None`
+and `retry_after` the time left; `refresh_token()` and `login()` still send the refresh. Wait
+before calling again, at least `retry_after` when it is set; for a POST, check first that it
+didn't take effect.
 [Robinhood is rate-limiting requests](project:troubleshooting.md#robinhood-is-rate-limiting-requests)
 says which requests are retried
 ([`RetryLaterError`](project:#greenrobin_stocks.RetryLaterError)).
