@@ -13,10 +13,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
+from types import ModuleType
+from typing import TypeVar, cast
 
 from greenrobin_stocks import Client
 
 CASES_PACKAGE = "tests.integration.cases"
+
+_T = TypeVar("_T")
 
 
 class Kind(Enum):
@@ -125,7 +129,8 @@ def collect(package: str = CASES_PACKAGE) -> Registry:
     """Build the registry from every module of ``package``, in module name order.
 
     Raises:
-        RegistryError: A module doesn't declare ``CASES`` or ``NEVER_CALL``.
+        RegistryError: A module doesn't declare ``CASES`` as a tuple of :class:`ReadCase`, or
+            ``NEVER_CALL`` as a tuple of :class:`NeverCall`; the message names it.
         DuplicateMethodError: A method is declared twice across the modules.
     """
     cases: list[ReadCase] = []
@@ -133,13 +138,17 @@ def collect(package: str = CASES_PACKAGE) -> Registry:
     root = importlib.import_module(package)
     for name in sorted(info.name for info in pkgutil.iter_modules(root.__path__)):
         module = importlib.import_module(f"{package}.{name}")
-        namespace = vars(module)
-        missing = [n for n in ("CASES", "NEVER_CALL") if n not in namespace]
-        if missing:
-            raise RegistryError(f"{module.__name__} declares no {', '.join(missing)}")
-        cases.extend(namespace["CASES"])
-        never_call.extend(namespace["NEVER_CALL"])
+        cases.extend(_declared(module, "CASES", ReadCase))
+        never_call.extend(_declared(module, "NEVER_CALL", NeverCall))
     return Registry(tuple(cases), tuple(never_call))
+
+
+def _declared(module: ModuleType, name: str, kind: type[_T]) -> tuple[_T, ...]:
+    value: object = getattr(module, name, None)
+    items = cast("tuple[object, ...]", value) if isinstance(value, tuple) else None
+    if items is None or not all(isinstance(item, kind) for item in items):
+        raise RegistryError(f"{module.__name__} declares no {name} tuple of {kind.__name__}")
+    return cast("tuple[_T, ...]", items)
 
 
 def uncovered(client_cls: type[object], registry: Registry) -> list[str]:

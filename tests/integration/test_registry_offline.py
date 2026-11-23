@@ -136,9 +136,15 @@ def test_duplicate_method_error_is_a_registry_error() -> None:
     [
         pytest.param('NEVER_CALL = (NeverCall("logout", Kind.SESSION),)', "CASES", id="no-cases"),
         pytest.param('CASES = (ReadCase("get_a", lambda ctx: None),)', "NEVER_CALL", id="no-never"),
+        pytest.param('CASES = ("get_a",)\nNEVER_CALL = ()', "CASES", id="cases-not-read-cases"),
+        pytest.param(
+            'CASES = ()\nNEVER_CALL = [NeverCall("logout", Kind.SESSION)]',
+            "NEVER_CALL",
+            id="never-call-a-list",
+        ),
     ],
 )
-def test_collect_fails_naming_a_module_missing_a_declaration(
+def test_collect_fails_naming_a_module_missing_or_mistyping_a_declaration(
     make_package: PackageMaker, body: str, missing: str
 ) -> None:
     package = make_package({"complete": "CASES = ()\nNEVER_CALL = ()", "partial": body})
