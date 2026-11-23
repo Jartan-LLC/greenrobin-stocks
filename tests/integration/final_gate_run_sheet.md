@@ -1,12 +1,14 @@
 # Final-gate run sheet
 
-The final gate's live orders, its read-only option checks and its $1 deposit and withdrawal, in
-the order the final-gate tool runs them. `## Drift check`, at the end, covers a separate command,
+The final gate's live orders, its read-only option checks, its refresh after a real 401, its
+watchlist writes and its $1 deposit and withdrawal, in the order the final-gate tool runs
+them. `## Drift check`, at the end, covers a separate command,
 `make drift-check`.
 The tool places real orders on the owner's Robinhood account and moves real money. It runs
-only with the owner present. Each order, the deposit and the withdrawal show their exact
-request on an approval screen first. They are sent only when the owner types `approve`, and
-any other answer declines that step. `make check`, `make test` and `make test-integration`
+only with the owner present. Each order, each watchlist write, the deposit and the withdrawal
+show their exact request on an approval screen first, and the refresh after a real 401 shows
+the call it makes. They are sent only when the owner types `approve`, and any other answer
+declines that step. `make check`, `make test` and `make test-integration`
 never run it.
 
 The tool reads nothing from this file. The names in `## Steps` are the tool's step names, the
@@ -62,14 +64,16 @@ ones its step lines print, and an offline test checks them against the tool's st
   - `--account`: the gate account's number. Without it the gate account is the one the account
     listing marks as default. Every read and order that takes an account number names the gate
     account, and the deposit goes into it.
-  - `--only SECTION`: place orders only in this section, whatever changed; repeat it per
+  - `--only SECTION`: run only this section's steps, whatever changed; repeat it per
     section. The sections are `stock-orders`, `option-orders`, `crypto`, `transfers`,
-    `products` and `reads`; the read-only checks run either way.
+    `products`, `session`, `watchlists` and `reads`; the read-only checks run either way.
   - `--product-contract PRODUCT=ID`: the contract one product's order is placed on,
     repeated per product.
-- A run places orders only in the sections its changes reach:
+- A run runs only the sections its changes reach:
   - `stock-orders`: the resting stock orders, the tax-lot sell and the stock round trips;
   - `option-orders`: the equity option limit buy and the XSP orders;
+  - `session`: the refresh after a real 401, which login, the request path and the core reach;
+  - `watchlists`: the watchlist writes, which `_documents/_watchlists/` reaches;
   - `crypto`, `transfers` and `products`: their steps below.
 
   The read-only checks (`reads`: the account reads and the read-only option checks) run every
@@ -100,8 +104,9 @@ ones its step lines print, and an offline test checks them against the tool's st
 - Each buy needs settled cash that covers the most it can cost, read just before it; otherwise
   it is skipped. On a margin account, the recent day-trade count decides the stock round trips:
   with 2 the fractional round trip is held, with 3 or more both are. A cash account runs both.
-- The sessions: the resting stock orders, the tax-lot sell, the read-only option checks, the
-  crypto steps, the product step and the deposit need none; the extended-hours limit buy needs
+- The sessions: the refresh after a real 401, the resting stock orders, the tax-lot sell, the
+  read-only option checks, the crypto steps, the watchlist writes, the product step and the
+  deposit need none; the extended-hours limit buy needs
   the extended session; the equity option, the stock round trips and the XSP orders need
   regular hours. Start the run in regular
   hours: the extended session spans the regular one, so every session one run needs is then
@@ -559,6 +564,9 @@ included.
 
 - Unwind by hand in the app, from those lists: cancel each order still open, and sell the bought
   quantity of each unfinished round trip. Close at once any position a product order's fill left.
+  `still open: watchlist create` (and `watchlist duplicate create`) names a temporary list,
+  not an order: delete each list named `final gate check <time>`, or that name followed by
+  `renamed`, in the app.
 - After any deposit or withdrawal line other than `sent, account matches`, `declined` or a
   skip, the owner reads the bank transfers in the app before any new transfer, as the
   transfer methods' docstrings say: the transfer may have been made.

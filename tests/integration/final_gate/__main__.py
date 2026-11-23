@@ -15,7 +15,7 @@ and, for the crypto section alone::
 
     python -m tests.integration.final_gate --only crypto [--crypto-pair PAIR] [--account NUMBER]
 
-A run places orders only in the sections the changes since the last passing run reach;
+A run runs only the sections the changes since the last passing run reach;
 ``--only SECTION``, repeated per section, chooses them instead. ``--account`` names the gate
 account by its number; without it the run acts on the account the listing marks as default.
 The tool picks the instrument of each role no flag names, and shows every role's instrument

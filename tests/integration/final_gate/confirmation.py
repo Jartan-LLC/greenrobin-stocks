@@ -2,7 +2,7 @@
 
 The run shows it after the account reads and the picks, before any order or transfer. It
 names the gate account, its number masked as every screen masks it, the recent day-trade
-count, how the changes were found and each section the run places orders in with why it was
+count, how the changes were found and each section the run runs with why it was
 chosen, each role's instrument with why the run trades it, and any $1 bank transfer made
 today, so a re-run shows the transfers an earlier run sent. The owner types the approval
 word once to go on; any other answer stops the run with nothing sent.
@@ -41,7 +41,7 @@ class Confirmation:
         account_number: The gate account's number, which the screen masks.
         account_named: Whether ``--account`` named the gate account.
         day_trades: The recent day-trade count.
-        selection: The sections the run places orders in, and why.
+        selection: The sections the run runs, and why.
         picks: Each role's instrument, in the order the screen lists them.
         transfers: The transfers line's text after its prefix, or ``None`` for no line.
     """

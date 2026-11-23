@@ -73,7 +73,7 @@ def _parser() -> argparse.ArgumentParser:
         choices=list(GateSection),
         metavar="SECTION",
         help=(
-            "place orders only in this section, repeated per section, whatever changed: "
+            "run only this section's steps, repeated per section, whatever changed: "
             + ", ".join(section.value for section in GateSection)
             + "; the read-only checks always run"
         ),

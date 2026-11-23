@@ -4,11 +4,12 @@ Every request the tool's client sends goes through ``Gate.check`` before the net
 and the session's refresh-token request pass; a token request with any other grant, a
 password login's included, is refused in every window, before an approval screen could show
 it. Any other request passes only inside a window the tool opens for it: ``armed`` shows the
-step's one order request on the approval screen and sends it only on the typed approval word
-(with its identical resend after a 401, unless the step refuses that resend, as the deposit
-does), ``cancelling`` passes the cancel of one order this run placed, and ``refusing``
+step's one order, transfer or watchlist request on the approval screen and sends it only on
+the typed approval word (with its identical resend after a 401, unless the step refuses that
+resend, as the deposit does), ``cancelling`` passes the cancel of one order this run placed, and ``refusing``
 refuses every order request, for the no-crypto-account check (#90), where a crypto order with
-no crypto account must raise before anything is sent. Outside a window every other request is
+no crypto account must raise before anything is sent, and for the refresh after a real 401,
+whose read and refresh are the only requests it lets out. Outside a window every other request is
 refused. A decline or a refusal raises the gate's own exception, which is neither a library nor
 an httpx2 error, so it leaves the order method unchanged with nothing sent.
 """

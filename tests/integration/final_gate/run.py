@@ -222,7 +222,7 @@ class RunArguments:
         product_contracts: The contract each product's order is placed on, by product.
         crypto_pair: The crypto pair's asset code, for the crypto section.
         only: The sections ``--only`` names, which the command passes to ``read_selection``.
-        selection: The sections the run places orders in; every section unless given. The
+        selection: The sections the run runs; every section unless given. The
             run picks only the instruments its sections need, the XSP option always, for
             the read-only option checks.
     """
