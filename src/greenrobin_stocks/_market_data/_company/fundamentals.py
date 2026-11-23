@@ -58,8 +58,11 @@ def fundamentals_for_refs(
 
     Args:
         state: The client's state.
-        refs: Each symbol's instrument; a repeated symbol keeps its first ref. Checked
-            before the request.
+        refs: Each symbol's instrument, one ref per instrument; a repeated symbol keeps
+            its first ref. Refs sharing an instrument id aren't caught: its record is filed
+            under the last of their symbols and the others are ``UnknownSymbol``, or, when
+            Robinhood answers that instrument for more than one of them, the call raises
+            ``UnexpectedResponseError``. Checked before the request.
 
     Returns:
         One entry per distinct ref symbol, in order: its ``Fundamentals``, whose ``symbol``
