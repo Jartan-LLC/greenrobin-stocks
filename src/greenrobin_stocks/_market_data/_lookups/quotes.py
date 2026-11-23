@@ -264,6 +264,7 @@ def latest_price_for_symbol(
         TypeError: ``symbol`` isn't a ``str``; nothing is sent.
         UnknownSymbolError: Robinhood has no quote for the symbol.
         IncompleteResponseError: The quote has no such price, naming the field.
+        UnexpectedResponseError: The answer doesn't match the symbol.
         RequestFailedError: Any other request failure.
     """
     asked = _check_price_type(price_type)
