@@ -4,8 +4,8 @@ The cancel is ``POST https://api.robinhood.com/ceres/v1/orders/{order_id}/cancel
 JSON body holding ``accountId``, the futures account's id, answered with an order in the
 orders read's fields. It carries the header every futures request carries. Robinhood's
 answers show no open set a cancel-all could read, so this module holds the cancel of one
-order only. The routine catches one exception, a reply it can't read as an order, which
-becomes a request failure since Robinhood may have cancelled the order.
+order only. A reply it can't read as an order, or one with no ``orderId``, becomes a
+request failure, since Robinhood may have cancelled the order.
 """
 
 from greenrobin_stocks._core import ClientState, Routine
@@ -33,8 +33,8 @@ def send_futures_cancel(state: ClientState, order_id: object) -> Routine[Futures
     again after a timeout, a lost connection or any other answer.
 
     Returns:
-        The order Robinhood sends back, or ``None`` for an answer with no body or an empty
-        object.
+        The order Robinhood sends back, its ``orderId`` not compared with ``order_id``, or
+        ``None`` for an answer with no body or an empty object.
 
     Raises:
         TypeError: ``order_id`` isn't a ``str``; nothing is sent.

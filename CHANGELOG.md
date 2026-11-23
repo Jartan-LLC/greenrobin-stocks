@@ -126,7 +126,7 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   - Contracts: `get_futures_contract(symbol)` and `get_futures_contract_by_id(contract_id)`
     return a `FuturesContract`, and
     `get_futures_contracts(*, contract_ids=None, product_ids=None)` lists contracts by
-    contract ids, product ids or both.
+    contract ids, product ids or both; how Robinhood combines the two is unconfirmed.
   - Quotes, with prices as `Decimal`: `get_futures_quote(symbol)` and
     `get_futures_quote_by_id(contract_id)` return a `FuturesQuote`, and
     `get_event_contract_quote_by_id(contract_id)` an `EventContractQuote`;

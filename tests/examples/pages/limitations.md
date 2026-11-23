@@ -27,8 +27,9 @@ meanwhile.
   answers an accepted crypto order: the tests mock those answers.
 - **Futures and event contracts.** The futures and event-contract reads, and
   [`cancel_futures_order`](project:#greenrobin_stocks.Client.cancel_futures_order), which
-  acts on a real order, are built from public evidence only and have been tested only against
-  mocked answers. A cancel that returns `None` tells you only that Robinhood accepted the
+  acts on a real order, are built from public evidence and have been tested mostly against
+  mocked answers: one live read of a contract, on 2026-11-23, found the shape of its
+  settlement start time. A cancel that returns `None` tells you only that Robinhood accepted the
   request, and one whose answer raises `UnexpectedResponseError` because it isn't an order may
   have been accepted: either way, read the order back with
   [`get_all_futures_orders`](project:#greenrobin_stocks.Client.get_all_futures_orders) before
