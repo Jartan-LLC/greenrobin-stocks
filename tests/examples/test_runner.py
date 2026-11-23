@@ -23,10 +23,13 @@ from tests.conftest import HttpMock
 from tests.examples.test_examples import (
     Block,
     collect,
+    example_files,
     python_blocks,
     replies_for,
     replies_module,
     run_block,
+    unmatched_replies,
+    unrun_python_fences,
 )
 
 FENCE = "```"
@@ -89,6 +92,38 @@ def test_other_info_strings_are_not_run(info: str) -> None:
     assert python_blocks(markdown) == []
 
 
+@pytest.mark.parametrize(
+    "opening",
+    [
+        f"{FENCE}py",
+        f"{FENCE}Python",
+        f"{FENCE}{{code-block}} python",
+        "~~~{sourcecode} pycon",
+        ":::{code-block} python",
+    ],
+)
+def test_a_fence_rendered_as_python_that_does_not_run_is_found(opening: str) -> None:
+    markdown = f"Text.\n\n{opening}\nx = 1\n{opening[:3]}\n"
+
+    assert unrun_python_fences(markdown) == [opening[3:]]
+
+
+@pytest.mark.parametrize(
+    "opening",
+    [
+        f"{FENCE}python",
+        f'{FENCE}python title="x"',
+        f"{FENCE}bash",
+        f"{FENCE}{{code-block}} bash",
+        ":::{note}",
+    ],
+)
+def test_a_running_or_non_python_fence_is_not_found(opening: str) -> None:
+    markdown = f"{opening}\nx = 1\n{opening[:3]}\n"
+
+    assert unrun_python_fences(markdown) == []
+
+
 def test_a_backtick_line_with_a_backtick_in_its_info_is_not_a_fence() -> None:
     markdown = f"{FENCE}python `inline`\n{FENCE}python\nr = 1\n{FENCE}\n"
 
@@ -143,6 +178,27 @@ def test_collect_numbers_blocks_from_one_within_each_file(tmp_path: Path) -> Non
 
 def test_collect_finds_nothing_where_there_are_no_files(tmp_path: Path) -> None:
     assert collect(tmp_path) == []
+
+
+def test_example_files_lists_only_files_that_exist(tmp_path: Path) -> None:
+    pages = tmp_path / "tests" / "examples" / "pages"
+    pages.mkdir(parents=True)
+    (pages / "a.md").write_text("Text.\n", encoding="utf-8")
+
+    assert example_files(tmp_path) == [pages / "a.md"]
+
+
+def test_a_replies_module_with_no_readme_or_page_is_unmatched(tmp_path: Path) -> None:
+    pages = tmp_path / "tests" / "examples" / "pages"
+    replies = tmp_path / "tests" / "examples" / "replies"
+    pages.mkdir(parents=True)
+    replies.mkdir()
+    (tmp_path / "README.md").write_text("Text.\n", encoding="utf-8")
+    (pages / "a-b.md").write_text("Text.\n", encoding="utf-8")
+    for name in ["__init__", "readme", "a_b", "gone"]:
+        (replies / f"{name}.py").write_text("REPLIES = {}\n", encoding="utf-8")
+
+    assert unmatched_replies(tmp_path) == ["tests/examples/replies/gone.py"]
 
 
 @pytest.mark.parametrize(

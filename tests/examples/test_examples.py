@@ -30,6 +30,9 @@ LIBRARY_LOGGER = "greenrobin_stocks"
 Registration = Callable[[HttpMock], None]
 
 _OPENING_FENCE = re.compile(r"^( *)(`{3,}|~{3,})(.*)$")
+_COLON_FENCE = re.compile(r"^ *:{3,}(\{.*)$")
+# Sphinx highlights a block in any of these as Python.
+_PYTHON_LEXERS = frozenset({"python", "py", "py3", "python3", "pycon", "python-console"})
 
 
 @dataclass(frozen=True)
@@ -71,7 +74,7 @@ def _dedent(line: str, indent: int) -> str:
 
 
 def fenced_blocks(markdown: str) -> list[tuple[str, str]]:
-    """Return each fenced block in ``markdown`` as its info string's first word and its body."""
+    """Return each fenced block in ``markdown`` as its info string and its body."""
     lines = markdown.splitlines()
     blocks: list[tuple[str, str]] = []
     index = 0
@@ -86,27 +89,47 @@ def fenced_blocks(markdown: str) -> list[tuple[str, str]]:
             body.append(_dedent(lines[index], indent) + "\n")
             index += 1
         index += 1
-        words = info.split()
-        blocks.append((words[0] if words else "", "".join(body)))
+        blocks.append((info.strip(), "".join(body)))
     return blocks
 
 
 def python_blocks(markdown: str) -> list[str]:
     """Return the body of every runnable block in ``markdown``, in file order."""
-    return [body for word, body in fenced_blocks(markdown) if word == "python"]
+    return [body for info, body in fenced_blocks(markdown) if info.split()[:1] == ["python"]]
+
+
+def _is_unrun_python(info: str) -> bool:
+    words = info.split()
+    if not words or words[0] == "python":
+        return False
+    lexer = words[1] if words[0].startswith("{") and len(words) > 1 else words[0]
+    return lexer.lower() in _PYTHON_LEXERS
+
+
+def unrun_python_fences(markdown: str) -> list[str]:
+    """The info string of each fence in ``markdown`` that renders as Python but doesn't run.
+
+    That is a fence named for a Python lexer other than ``python``, or a MyST directive
+    fence whose argument is one: ```` ```{code-block} python ```` or
+    ``:::{code-block} python``.
+    """
+    infos = [info for info, _ in fenced_blocks(markdown)]
+    infos += [
+        colon[1].strip() for line in markdown.splitlines() if (colon := _COLON_FENCE.match(line))
+    ]
+    return [info for info in infos if _is_unrun_python(info)]
 
 
 def example_files(root: Path) -> list[Path]:
-    """``README.md``, then each page under ``root``, in sorted order."""
-    return [root / "README.md", *sorted((root / PAGES).glob("*.md"))]
+    """``README.md``, then each page under ``root``, in sorted order; only those that exist."""
+    files = [root / "README.md", *sorted((root / PAGES).glob("*.md"))]
+    return [file for file in files if file.is_file()]
 
 
 def collect(root: Path) -> list[Block]:
     """Every runnable block under ``root``: ``README.md``'s, then each page's in sorted order."""
     blocks: list[Block] = []
     for file in example_files(root):
-        if not file.is_file():
-            continue
         path = file.relative_to(root).as_posix()
         texts = python_blocks(file.read_text(encoding="utf-8"))
         blocks.extend(Block(path, number, text) for number, text in enumerate(texts, start=1))
@@ -117,6 +140,17 @@ def replies_module(path: str) -> str:
     """The dotted name of the module holding the replies for the file at ``path``."""
     stem = "readme" if path == "README.md" else PurePosixPath(path).stem.replace("-", "_")
     return f"{REPLIES_PACKAGE}.{stem}"
+
+
+def unmatched_replies(root: Path) -> list[str]:
+    """The path of each replies module under ``root`` that no file of ``example_files`` maps to."""
+    used = {replies_module(file.relative_to(root).as_posix()) for file in example_files(root)}
+    folder = root.joinpath(*REPLIES_PACKAGE.split("."))
+    return [
+        module.relative_to(root).as_posix()
+        for module in sorted(folder.glob("*.py"))
+        if module.stem != "__init__" and f"{REPLIES_PACKAGE}.{module.stem}" not in used
+    ]
 
 
 def replies_in(module: str) -> Mapping[int, Registration] | None:
@@ -202,16 +236,18 @@ def test_every_replies_key_names_a_block() -> None:
     assert not stale, f"REPLIES keys with no block: {stale}"
 
 
+def test_every_replies_module_names_a_file() -> None:
+    # A module whose README or page is gone is never imported, so nothing else would notice it.
+    unmatched = unmatched_replies(PROJECT_ROOT)
+
+    assert not unmatched, f"replies modules with no README or page: {unmatched}"
+
+
 def test_no_published_python_block_is_left_unrun() -> None:
-    # Sphinx highlights these words as Python, so a block fenced with one looks like an example
-    # but doesn't run.
-    python_words = {"python", "py", "py3", "python3", "pycon", "python-console"}
     unrun = [
-        f"{file.relative_to(PROJECT_ROOT).as_posix()} ({word})"
+        f"{file.relative_to(PROJECT_ROOT).as_posix()} ({info})"
         for file in example_files(PROJECT_ROOT)
-        if file.is_file()
-        for word, _ in fenced_blocks(file.read_text(encoding="utf-8"))
-        if word != "python" and word.lower() in python_words
+        for info in unrun_python_fences(file.read_text(encoding="utf-8"))
     ]
 
     assert not unrun, f"Python blocks that don't run; fence them `python`: {unrun}"
