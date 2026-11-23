@@ -252,7 +252,8 @@ class Ended:
         code: The exit code :func:`run` returns.
         not_run: The steps of the chosen sections that ran nothing past their checks, in run
             order: each skipped, held or declined, except the crypto steps the account's kind
-            rules out. A pass with any of them leaves the passing tag where it is.
+            rules out, and each the run never reached because its section ended early. A pass
+            with any of them leaves the passing tag where it is.
     """
 
     code: int
@@ -425,6 +426,7 @@ class _Run:
         self._unfinished: list[str] = []
         self._failures: list[str] = []
         self._outcomes: list[tuple[Step, str]] = []
+        self._reached = 0
         self._stock_orders = _OrderKind(client.cancel_stock_order, client.get_stock_order_info)
         self._option_orders = _OrderKind(client.cancel_option_order, client.get_option_order_info)
         self._runners: dict[Step, Callable[[Step], str]] = {
@@ -503,15 +505,14 @@ class _Run:
         return lines
 
     def not_run(self) -> tuple[str, ...]:
+        unrun = [step for step, outcome in self._outcomes if _unproven(outcome)]
+        unrun += STEPS[self._reached :]
         chosen = self._arguments.selection.chosen
-        return tuple(
-            step.name
-            for step, outcome in self._outcomes
-            if GATE_SECTIONS[step.section] in chosen and _unproven(outcome)
-        )
+        return tuple(step.name for step in unrun if GATE_SECTIONS[step.section] in chosen)
 
     def _run_steps(self) -> None:
-        for step in STEPS:
+        for index, step in enumerate(STEPS):
+            self._reached = index + 1
             if step is ACCOUNT_READS or GATE_SECTIONS[step.section] not in self._sections:
                 continue
             self._at = step.name

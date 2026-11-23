@@ -16,8 +16,9 @@ The tool never pushes the tag. It moves it only after a run that exits 0, ran ev
 the changes chose and ran on a tree whose tracked files have no uncommitted edits, so a run
 narrowed by ``--only``, or one that ran with an edit later discarded, leaves the next run's
 base where it was. So does a run in which a step of a chosen section didn't run: skipped,
-held or declined, outside its session or for want of what it needs. Only the crypto steps the
-account's kind rules out don't count, since an account takes one crypto path or the other.
+held or declined, outside its session or for want of what it needs, or never reached because
+its section ended early. Only the crypto steps the account's kind rules out don't count,
+since an account takes one crypto path or the other.
 """
 
 import subprocess

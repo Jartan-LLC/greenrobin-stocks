@@ -94,9 +94,9 @@ ones its step lines print, and an offline test checks them against the tool's st
   A run that exits 0 then prints `final-gate-passed moved to <commit>`: the tag moves to the
   commit it ran on, so the next run checks only what changed since. The tool never pushes it.
   It prints `final-gate-passed not moved: <reason>` instead when `--only` left out a section
-  the changes chose, a step of a chosen section didn't run (`not run: <steps>`: skipped, held
-  or declined, so the next run chooses its section again; the crypto steps the account's kind
-  rules out don't count), a tracked file has uncommitted edits (`uncommitted edits`: the run
+  the changes chose, a step of a chosen section didn't run (`not run: <steps>`: skipped, held,
+  declined, or never reached because its section ended early, so the next run chooses its
+  section again; the crypto steps the account's kind rules out don't count), a tracked file has uncommitted edits (`uncommitted edits`: the run
   didn't run that commit alone, so the next run chooses the edits' sections again), or git
   couldn't be read.
 - After the account reads, one confirmation screen shows the gate account (its type and
@@ -484,10 +484,11 @@ nothing and show no approval screen. A step line reads `<step>: <outcome>`.
     status, such as index options not being enabled on the account, is the result:
     `XSP buy limit: rejected, <exception type>, status <n>` and its reason line end the
     order section, so no later XSP order is placed, nothing is retried, and the run exits 0.
-    A rejection leaves the XSP orders unproved on this run. Read the `reason:` line to tell an
-    account restriction, such as index options not being enabled, from a malformed order,
-    which is a library bug to report. Any other failure, a 5xx answer included, stops the run
-    with the order still open. With an order open or a round trip unfinished,
+    A rejection leaves the XSP orders unproved on this run, so the later ones count as not run
+    and the passing tag stays where it is. Read the `reason:` line to tell an account
+    restriction, such as index options not being enabled, from a malformed order, which is a
+    library bug to report. Any other failure, a 5xx answer included, stops the run with the
+    order still open. With an order open or a round trip unfinished,
     `XSP buy limit: skipped, round trip unfinished or order open`.
 - XSP buy limit by contract — one contract of the `--xsp-option-id` contract, named by its
   symbol, expiration, strike and type through `order_buy_option_limit`, far below the market.

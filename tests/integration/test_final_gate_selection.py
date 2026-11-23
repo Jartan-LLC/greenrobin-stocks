@@ -28,13 +28,14 @@ from tests.integration.final_gate.selection import (
     record_pass,
     sections_of,
 )
-from tests.integration.final_gate.steps import GateSection
+from tests.integration.final_gate.steps import STEPS, GateSection, Section
 from tests.integration.final_gate_offline import (
     FinalGateFactory,
     FinalGateRun,
     FinalGateScenario,
     FinalGateScenarioFactory,
     FinalGateSetup,
+    refusal,
     with_gate,
 )
 
@@ -333,11 +334,12 @@ def test_without_git_every_section_runs_and_no_pass_is_recorded() -> None:
 
 
 class ScriptedGit:
-    """A git whose changes since the passing tag are one stock-order file; it records calls."""
+    """A git whose changes since the passing tag are one file, ``changed``; it records calls."""
 
     HEAD = "c0ffee" * 6 + "abcd"
 
-    def __init__(self) -> None:
+    def __init__(self, changed: str = f"{SRC}/_stock_orders/s.py") -> None:
+        self.changed = changed
         self.calls: list[tuple[str, ...]] = []
 
     def __call__(self, arguments: Sequence[str]) -> str | None:
@@ -346,17 +348,17 @@ class ScriptedGit:
             case "rev-parse":
                 return f"{self.HEAD}\n"
             case "diff":
-                return f"{SRC}/_stock_orders/s.py\n"
+                return f"{self.changed}\n"
             case "ls-files" | "status" | "tag":
                 return ""
             case _:
                 return None
 
 
-def launch_on_a_stock_change(
+def launch_on_the_change(
     setup: FinalGateSetup, scenario: FinalGateScenario, git: ScriptedGit
 ) -> FinalGateRun:
-    """Launch the tool on ``scenario``, with the stock-order change ``git`` reads."""
+    """Launch the tool on ``scenario``, with the change ``git`` reads."""
     code = launch(
         [
             "--stock",
@@ -365,6 +367,10 @@ def launch_on_a_stock_change(
             "FRACX",
             "--option-id",
             scenario.arguments.option_id or "",
+            "--xsp-option-id",
+            scenario.arguments.xsp_option_id or "",
+            "--xsp-spread-option-id",
+            scenario.arguments.xsp_spread_option_id or "",
         ],
         client=setup.client,
         gate=setup.gate,
@@ -387,7 +393,7 @@ def test_launch_moves_the_tag_only_after_a_run_that_exits_zero(
     setup = final_gate_setup(typed, confirm=APPROVAL_WORD if moved else "no")
     git = ScriptedGit()
 
-    ran = launch_on_a_stock_change(setup, scenario, git)
+    ran = launch_on_the_change(setup, scenario, git)
 
     assert "section stock-orders: src/greenrobin_stocks/_stock_orders/s.py" in ran.confirmation
     assert "section reads: always" in ran.confirmation
@@ -437,12 +443,30 @@ def test_a_pass_whose_chosen_section_left_a_step_unrun_keeps_the_tag(  # noqa: P
     scenario = final_gate_scenario(**overrides)
     git = ScriptedGit()
 
-    ran = launch_on_a_stock_change(final_gate_setup(typed, confirm=APPROVAL_WORD), scenario, git)
+    ran = launch_on_the_change(final_gate_setup(typed, confirm=APPROVAL_WORD), scenario, git)
 
     assert ran.code == 0
     assert ran.outcome("limit buy with trailing zeros") == "rested, cancel confirmed"
     assert not any(call[0] == "tag" for call in git.calls)
     assert ran.outside[-1] == f"{PASSED_TAG} not moved: not run: {', '.join(not_run)}"
+
+
+def test_a_pass_after_the_xsp_buy_limits_rejection_keeps_the_tag(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+) -> None:
+    scenario = final_gate_scenario(answers={"XSP buy limit": refusal("price", 403)})
+    git = ScriptedGit(f"{SRC}/_option_orders/o.py")
+
+    ran = launch_on_the_change(final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD), scenario, git)
+
+    assert ran.code == 0
+    assert ran.outcome("XSP buy limit") == "rejected, RequestRefusedError, status 403"
+    assert not any(call[0] == "tag" for call in git.calls)
+    # The rejection ends the section, so the XSP steps after it never ran.
+    later_xsp_steps = [step.name for step in STEPS if step.section is Section.XSP][1:]
+    assert ran.outside[-1] == f"{PASSED_TAG} not moved: not run: {', '.join(later_xsp_steps)}"
 
 
 def test_a_selection_with_no_order_section_runs_the_reads_alone() -> None:
