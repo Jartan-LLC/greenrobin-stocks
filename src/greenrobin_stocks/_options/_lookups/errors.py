@@ -105,6 +105,9 @@ class OptionNotFoundError(GreenrobinStocksError):
             option_type=option_type,
             option_id=option_id,
         )
+        # One lead for both id cases: telling them apart here would take another parameter
+        # or a subclass, either one new public surface on this exported exception. The
+        # attributes and the method that raised already tell the cases apart.
         lead = "no option matches" if option_id is None else "no option or no market data for"
         super().__init__(f"{lead} {asked}".rstrip())
 

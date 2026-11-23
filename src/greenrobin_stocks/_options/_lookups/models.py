@@ -36,8 +36,8 @@ def read_date_list(value: Any) -> list[datetime.date]:
 class OptionTickSchedule(Model):
     """The tick sizes option prices move in, below and above a cutoff price.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         above_tick: The increment for a price at or above ``cutoff_price``.
@@ -53,8 +53,8 @@ class OptionTickSchedule(Model):
 class OptionChainUnderlying(Model):
     """One underlying instrument of an option chain, and how many of it one contract covers.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         id: The id of this underlying entry.
@@ -70,8 +70,8 @@ class OptionChainUnderlying(Model):
 class OptionChain(Model):
     """A symbol's option chain: its expiration dates, multiplier and tick sizes.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         id: The chain's id.
@@ -107,8 +107,8 @@ class OptionChain(Model):
 class OptionInstrument(Model):
     """One option contract: its chain, expiration date, strike, type and tick sizes.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         id: The option's id.

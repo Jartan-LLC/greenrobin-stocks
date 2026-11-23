@@ -72,16 +72,22 @@ def check_history_options(keywords: Mapping[str, object]) -> tuple[str, str, str
         if key not in _ACCEPTED:
             msg = f"get_option_historicals() got an unexpected keyword argument {key!r}"
             raise TypeError(msg)
-    checked: list[str] = []
-    for name, accepted in _ACCEPTED.items():
-        value = keywords.get(name, _DEFAULTS[name])
-        if not isinstance(value, str) or value not in accepted:
-            listed = ", ".join(repr(item) for item in accepted)
-            msg = f"{name} must be one of {listed}, not {value!r}"
-            raise ValueError(msg)
-        checked.append(value)
-    interval, span, bounds = checked
-    return interval, span, bounds
+    return (
+        _checked(keywords, "interval"),
+        _checked(keywords, "span"),
+        _checked(keywords, "bounds"),
+    )
+
+
+def _checked(keywords: Mapping[str, object], name: str) -> str:
+    """The value of keyword ``name``, or its default, refused when outside its list."""
+    value = keywords.get(name, _DEFAULTS[name])
+    accepted = _ACCEPTED[name]
+    if not isinstance(value, str) or value not in accepted:
+        listed = ", ".join(repr(item) for item in accepted)
+        msg = f"{name} must be one of {listed}, not {value!r}"
+        raise ValueError(msg)
+    return value
 
 
 def history_bars(answer: object, symbol: str) -> list[OptionHistoricalBar]:

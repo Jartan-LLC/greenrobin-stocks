@@ -1,9 +1,10 @@
 """The option search, the match rule, and the lookups by contract built on them.
 
 One search serves both the tradable-option list and the one-option lookup, so the two ask
-Robinhood the same question. Neither trusts the search answer to apply the filters sent:
-the list keeps only the records that fit them, the one-option lookup only the records the
-match rule accepts, and it sends nothing after the search.
+Robinhood the same question. Neither trusts the search answer to apply the expiration date,
+strike and type sent: the list keeps only the records that fit them, and the one-option
+lookup only the records the match rule accepts, which also checks the chain id and that the
+option is ``active``. The lookup sends nothing after the search.
 """
 
 from typing import cast

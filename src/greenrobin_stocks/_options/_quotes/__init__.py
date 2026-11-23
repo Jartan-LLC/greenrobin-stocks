@@ -1,8 +1,7 @@
 """Option market data and finders.
 
-It imports the shared option vocabulary and operations from
-``greenrobin_stocks._options._lookups``, never from ``greenrobin_stocks._options``, which
-imports this package.
+Where it imports the shared option vocabulary and operations from is set in the
+``greenrobin_stocks._options`` docstring.
 
 This sub-package holds the market-data and finder methods of ``SyncMethods`` and
 ``AsyncMethods``, the ``OptionQuote`` model and the ``QuotedOption`` finder result, and

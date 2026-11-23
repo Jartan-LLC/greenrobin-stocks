@@ -22,8 +22,9 @@ from greenrobin_stocks._options._lookups import OptionInstrument
 class OptionQuote(Model):
     """One option's market data: its prices, greeks and chances of profit.
 
-    Every field may be ``None`` when Robinhood leaves it out. Fields not listed here stay
-    reachable through ``.raw``, the market-data entry as Robinhood sent it.
+    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
+    Fields not listed here stay reachable through ``.raw``, the market-data entry as
+    Robinhood sent it.
 
     Attributes:
         instrument: The URL of the option the entry is for.

@@ -64,15 +64,17 @@ def quotes_for_options(
             state, "GET", OPTION_MARKET_DATA, params={"instruments": instruments}
         )
         quotes.update(_matched(chunk, answer))
+    # A list in the order asked, not a mapping by id, so no caller lower-cases an id to look
+    # its quote up; and not (option, quote) pairs, since the by-id read has only an id.
     return [quotes[option_id.lower()] for option_id in option_ids]
 
 
 def _matched(chunk: Sequence[str], answer: JSONValue | None) -> dict[str, OptionQuote | None]:
-    """Each option of ``chunk`` with its entry, by the rule in the module docstring.
+    """Each option of ``chunk`` with its entry, by the rules in the module docstring.
 
     An entry for another option is ignored.
     """
-    # Both rules share this body. With helpers handing back raw entries, the `item is None`
+    # Matching by id and matching by position share this body. With helpers handing back raw entries, the `item is None`
     # test would rest on _named_id skipping every null; with helpers building the quotes, a
     # malformed duplicate would raise UnreadableFieldError before it is found to be a second
     # entry.

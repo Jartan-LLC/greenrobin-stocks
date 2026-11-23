@@ -1,8 +1,7 @@
 """Option positions and price history.
 
-It imports the shared option vocabulary and operations from
-``greenrobin_stocks._options._lookups``, never from ``greenrobin_stocks._options``, which
-imports this package.
+Where it imports the shared option vocabulary and operations from is set in the
+``greenrobin_stocks._options`` docstring.
 
 This sub-package holds the option position reads and ``get_option_historicals`` of
 ``SyncMethods`` and ``AsyncMethods``, their models, and ``OptionHistoricalsKeywords``, the
