@@ -61,8 +61,10 @@ checked when the client is built: a setting of the wrong type raises ``TypeError
 default, means ``~/.tokens``, read from the home directory when the client is built; where
 there is no home directory, pass ``session_path``, even with ``store_session=False``. A
 relative ``session_path`` is resolved against the working directory once, when the client is
-built, so a later change of directory moves nothing; ``~`` is not expanded. ``session_name``,
-a ``str``, is added to the file's name, ``""`` by default.
+built, so a later change of directory moves nothing; ``~`` is not expanded. Keep the
+directory writable by you only: the session file found there is used without a check of who
+owns it, so another user who can write there could plant one holding their own tokens.
+``session_name``, a ``str``, is added to the file's name, ``""`` by default.
 
 ``store_session``, a ``bool``, says whether a login stores its session: with ``True``, the
 default, a login uses and writes the session file; with ``False``, the client keeps its

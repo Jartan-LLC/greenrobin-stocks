@@ -188,10 +188,13 @@ rh = greenrobin_stocks.Client(
 )
 ```
 
-- `session_path`: the file's directory. `None` or `""`, the default, is `~/.tokens` in your
-  home directory. A relative directory is resolved against the working directory when the
-  client is built; `~` is not expanded. Where there is no home directory, pass
-  `session_path`.
+- `session_path`: the file's directory. `None` or `""`, the default, is `~/.tokens` in your home
+  directory. A relative directory is resolved against the working directory when the client is
+  built; `~` is not expanded. Where there is no home directory, pass `session_path`. Choose a
+  directory only you can write to: the library uses the session file it finds there without
+  checking who owns it, so in a directory other users can write to, such as `/tmp`, another user
+  can plant a session file holding their own tokens, and your calls, orders included, then act
+  on their account.
 - `session_name`: added to the file's name, `""` by default, to keep several sessions apart,
   such as one for each account.
 - `store_session`: whether a login uses and writes the session file, `True` by default.
@@ -208,11 +211,11 @@ act on the account as you. Never share it, never copy it into a repository, and 
 it: add `*.session.json` to your `.gitignore`.
 
 **How it is kept private.** Every write replaces the file whole and leaves it mode `0600`,
-readable and writable by you only, whatever its mode was before. A directory the library
-creates for it, such as `~/.tokens`, is mode `0700`. A directory that already exists keeps its
-mode, since you may have chosen to share it. A login whose stored access token Robinhood
-accepts only reads the file and doesn't change its mode, so check a file you copied or
-restored, and make it private yourself:
+readable and writable by you only, whatever its mode was before. A directory the library creates
+for it, such as `~/.tokens`, is mode `0700`. A directory that already exists keeps its mode: the
+library doesn't change it. A login whose stored access token Robinhood accepts only reads the
+file and doesn't change its mode, so check a file you copied or restored, and make it private
+yourself:
 
 ```bash
 chmod 600 <directory>/robinhood.session.json
@@ -332,26 +335,28 @@ didn't act on the refresh, and the session and its file are unchanged. The clien
 before it sends that session's refresh again, as long as the answer's Retry-After header asks
 but at least 60 seconds, or 60 seconds when it gives none. Each call in the wait that needs a
 renewal raises `RetryLaterError` and sends no refresh; its `retry_after` is the time left. The
-first call after the wait renews as usual, and the wait ends early when the session changes:
-`refresh_token()` and `login()` are never held, so either sends the refresh, and a new pair
-it brings ends the wait. A refresh that can't connect raises
-`ConnectionFailedError` or `RequestTimeoutError`, with the session unchanged and no wait: the
-next call sends the refresh again. A keep-alive renewal whose token still works lets the call
-go ahead instead, as [Keeping a session alive](#keeping-a-session-alive) says.
+first call after the wait renews as usual, and the wait ends early when the session changes.
+`refresh_token()` and `login()` don't wait: either sends the refresh, and a new pair it brings
+ends the wait.
+
+A refresh that can't connect raises `ConnectionFailedError` or `RequestTimeoutError`, with the
+session unchanged and no wait: the next call sends the refresh again. A keep-alive renewal
+whose token still works lets the call go ahead instead, as
+[Keeping a session alive](#keeping-a-session-alive) says.
 
 On an `AsyncClient`, a renewal never blocks the event loop: other tasks run while it waits for
 Robinhood or for another client to finish its own renewal.
 
 ## Sharing one session file
 
-Any number of processes, threads, clients and coroutines logged in to one account may share
-one session file: give each client the same `session_path` and `session_name`, with
-`store_session` on. When the session
-needs renewing, one of them renews it and saves the new pair, and the others pick that pair up
-from the file instead of refreshing again. They take turns through the lock file beside the
-session file, so the pair rotates once however many share it, and no one retires a pair another
-has just been given. Every write replaces the file whole, so a reader always finds a whole
-session, the pair before a renewal or the pair after it, never a mix of the two.
+Any number of processes, threads, clients and coroutines logged in to one account may share one
+session file: give each client the same `session_path` and `session_name`, with `store_session`
+on. When the session needs renewing, one of them renews it and saves the new pair, and the
+others pick that pair up from the file instead of refreshing again. They take turns through the
+lock file beside the session file, so the pair rotates once however many share it, and no one
+retires a pair another has just been given. Every write replaces the file whole, so a reader
+always finds a whole session, the pair before a renewal or the pair after it, never a mix of the
+two.
 
 A client logged in with a username takes from the file only a pair saved for that username,
 as [Another account's file](#logging-in-without-approval) says: any other pair makes its next
@@ -462,18 +467,24 @@ records when its pair was issued; from then on its age counts from that renewal.
 with no refresh token or no device token can't be renewed, so the keep-alive leaves it alone.
 
 When Robinhood answers a keep-alive refresh 429 or 503, or the refresh can't connect, Robinhood
-didn't act on it and the session is unchanged. If its access token is not within 60 seconds of
-expiry, the call goes ahead with that token, and the client logs a WARNING naming the status or
-the connection failure. The client then waits before it tries the keep-alive again: after a
-429 or 503, the wait [Renewal during use](#renewal-during-use) describes, and after a
-connection failure, 60 seconds. Calls during the wait go out with the same token and send no
-refresh, calls that were already waiting for that refresh included. The wait ends early when
-the session changes, for example when the client picks up a pair that another client sharing
-its session file saved. A call in the wait whose token nears expiry, or that is answered 401,
-needs a renewal: after a 429 or 503 it raises `RetryLaterError` and sends no refresh, and after
-a connection failure it sends the refresh. A token at or past that margin when the keep-alive's
-refresh fails raises instead, as [Renewal during use](#renewal-during-use) says, and the call's
-own request isn't sent: `RetryLaterError`, or `ConnectionFailedError` or `RequestTimeoutError`
-when the refresh can't connect. Any other failure raises `FullLoginRequiredError`, as any
-renewal does, and the request isn't sent. With the default, the first call of a run on a
-session older than 24 hours is where any of this can happen.
+didn't act on it and the session is unchanged. What happens next depends on the access token:
+
+- **Not within 60 seconds of expiry.** The call goes ahead with that token, and the client logs
+  a WARNING naming the status or the connection failure. The client then waits before it tries
+  the keep-alive again: after a 429 or 503, the wait
+  [Renewal during use](#renewal-during-use) describes, and after a connection failure,
+  60 seconds. Calls during the wait go out with the same token and send no refresh, calls that
+  were already waiting for that refresh included. The wait ends early when the session
+  changes, for example when the client picks up a pair that another client sharing its session
+  file saved.
+- **A later call in the wait that nears expiry or is answered 401.** It needs a renewal: after
+  a 429 or 503 it raises `RetryLaterError` and sends no refresh, and after a connection failure
+  it sends the refresh.
+- **Within 60 seconds of expiry, or past it, when the refresh fails.** The call raises, as
+  [Renewal during use](#renewal-during-use) says, and its own request isn't sent:
+  `RetryLaterError`, or `ConnectionFailedError` or `RequestTimeoutError` when the refresh can't
+  connect.
+
+Any other failure raises `FullLoginRequiredError`, as any renewal does, and the request isn't
+sent. With the default, the first call of a run on a session older than 24 hours is where any of
+this can happen.

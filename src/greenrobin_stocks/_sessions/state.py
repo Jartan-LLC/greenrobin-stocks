@@ -137,13 +137,10 @@ class Session:
 
 @dataclass(frozen=True, slots=True)
 class RenewalHold:
-    """A refresh that failed leaving its pair: no renewal of that pair until a time.
+    """A refresh that failed leaving its pair: renewals of that pair held off until a time.
 
-    A refresh answered 429 or 503 holds off the session hook's renewals of the pair (the
-    keep-alive, before a request and on a 401); one whose connection was never made holds off
-    only the keep-alive's. A login or ``refresh_token`` call is never held off. It holds only
-    while ``pair`` is the client's current pair, compared with ``SessionRecord.same_pair``, so
-    any renewal, login or logout that changes the pair ends it.
+    Which renewals it holds off, what sets it and what ends it are steps 5 and 6 of
+    ``renewal``'s module docstring.
 
     Attributes:
         pair: The record whose refresh failed.

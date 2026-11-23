@@ -103,7 +103,9 @@ class RequestRefusedError(RequestFailedError):
     """Robinhood answered with a status outside 200 to 299, such as a rejected order.
 
     ``status`` and ``body`` hold Robinhood's answer: for a rejection, its reason. A
-    redirect left unfollowed, one without a ``Location``, raises it too.
+    redirect left unfollowed, one without a ``Location``, raises it too. A ``RetryLaterError``
+    for a session renewal held off has no answer, since nothing was sent: its ``status`` and
+    ``body`` are ``None``.
     """
 
     _phrase: ClassVar[str] = "Robinhood refused"
@@ -152,10 +154,8 @@ class RetryLaterError(RequestRefusedError):
     than the wait left. A POST, PATCH or DELETE answered 429 or 503 raises it at once,
     unsent again. ``status`` and ``body`` hold the last answer; the message ends with the wait.
 
-    A session refresh answered 429 or 503 holds the session's pair off for a wait, as the
-    authentication guide describes. A renewal of the pair before a request or on a 401 in the
-    wait raises it for the token POST without sending it, with ``status`` and ``body``
-    ``None``.
+    A session renewal held off after such an answer, as the authentication guide describes,
+    raises it without sending the token POST, with ``status`` and ``body`` ``None``.
 
     Attributes:
         retry_after: The seconds the last answer's ``Retry-After`` asked for, read from

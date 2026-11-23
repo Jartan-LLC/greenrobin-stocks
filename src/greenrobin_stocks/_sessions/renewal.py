@@ -17,19 +17,23 @@ trigger decides whether to renew, and ``renew`` decides how. Under the session f
 3. ``stale`` is the pair a renewal already failed to refresh: ``FullLoginRequiredError``,
    nothing sent.
 4. ``stale`` has no refresh token or no device token: it is marked dead, and the same.
-5. For the session hook's triggers (``HELD_TRIGGERS``), ``stale`` is held off
-   (``SessionState.renewal_hold``) after a refresh of it that left the pair: the keep-alive
-   has nothing to do, and the other two raise ``RetryLaterError`` for the refresh, nothing
-   sent, its ``retry_after`` the time left. A hold set by a 429 or 503 holds off all three;
-   one set by a connection failure, only the keep-alive. ``login`` and ``refresh_token`` are
-   never held off.
+5. ``stale`` is held off (``SessionState.renewal_hold``) after a refresh of it that left the
+   pair (step 6 sets the hold), until the hold's time passes or the client's pair changes.
+   A hold set by a 429 or 503 holds off the session hook's three triggers
+   (``HELD_TRIGGERS``); one set by a connection failure, only the keep-alive. A held
+   keep-alive has nothing to do; the other two raise ``RetryLaterError`` for the refresh,
+   nothing sent, ``status`` and ``body`` ``None`` and ``retry_after`` the time left.
+   ``login`` and ``refresh_token`` are the caller asking for a refresh, so they are never
+   held off: they send it, and the pair it brings ends the hold.
 6. The refresh, sent once and never again, unless a cancellation or ``KeyboardInterrupt``
    ends the send before the answer: ``stale`` is then left live, and a later renewal sends
    it again. Robinhood's new pair is adopted and saved to the file, a save that succeeds
    making it the synced pair; a 429 or 503 raises ``RetryLaterError``, and a failure before
    the connection was made raises the request path's exception (``unsent``), each with the
-   session unchanged. Before the lock is released, a 429 or 503 holds ``stale`` off, and so
-   does a connection failure of the keep-alive's refresh; any other failure, or an answer
+   session unchanged. Before the lock is released, so that the callers waiting for it see
+   the hold, a 429 or 503 holds ``stale`` off, whichever trigger sent the refresh, and so
+   does a connection failure of the keep-alive's refresh, for ``KEEP_ALIVE_RETRY_SECONDS``
+   or a longer ``retry_after`` of the ``RetryLaterError``. Any other failure, or an answer
    without a new pair, marks ``stale`` dead and raises ``FullLoginRequiredError``.
 
 A pair marked dead stays the current one: the client stays logged in and its header and file
@@ -95,17 +99,15 @@ logger = logging.getLogger(__name__)
 
 # How long before the end of its ``expires_in`` a token counts as expired, in seconds.
 RENEW_MARGIN_SECONDS: Final = 60
-# The least a pair is held off after a refresh of it that failed leaving it, and the hold
-# when the ``RetryLaterError`` gave no ``retry_after`` or the keep-alive's connection was
-# never made. A minute is little beside a keep-alive age of hours, yet a client calling in a
-# loop then sends the failing endpoint one refresh a minute rather than one before every call.
+# The least a pair is held off (step 6 of the module docstring). A minute is little beside a
+# keep-alive age of hours, yet a client calling in a loop then sends the failing endpoint one
+# refresh a minute rather than one before every call.
 KEEP_ALIVE_RETRY_SECONDS: Final = 60
 # The triggers the session hook's renewals name in the records.
 KEEP_ALIVE_TRIGGER: Final = "keep_alive"
 BEFORE_REQUEST_TRIGGER: Final = "before_request"
 AFTER_UNAUTHORIZED_TRIGGER: Final = "after_unauthorized"
-# The triggers a hold holds off. ``login`` and ``refresh_token`` are the caller asking for a
-# refresh, so they send it, and the pair it brings ends the hold.
+# The triggers a hold can hold off, as step 5 of the module docstring says.
 HELD_TRIGGERS: Final = frozenset(
     {KEEP_ALIVE_TRIGGER, BEFORE_REQUEST_TRIGGER, AFTER_UNAUTHORIZED_TRIGGER}
 )
@@ -135,17 +137,11 @@ def before_request(state: ClientState) -> Routine[None]:
     one call makes at most two ``renew`` calls, and at most one refresh: the first sent none
     when the second is made.
 
-    A renewal whose refresh Robinhood answered 429 or 503, or a keep-alive renewal whose
-    connection was never made, left the pair as it was. ``renew`` then holds that pair off,
-    before it releases the lock, for the ``RetryLaterError``'s ``retry_after`` or
-    ``KEEP_ALIVE_RETRY_SECONDS``, whichever is longer. When a keep-alive renewal so fails and
-    the current session is not stale, the request goes ahead with its access token and a
-    WARNING names the status or the connection failure and the wait; a stale session raises
-    the failure instead. No call in the wait sends the keep-alive's refresh, the calls that
-    were already waiting for the lock included. After a 429 or 503, a renewal of a stale
-    session in the wait, or one on a 401, raises ``RetryLaterError`` with the time left and
-    sends nothing; after a connection failure, it sends the refresh. The hold ends when the
-    pair changes.
+    When a keep-alive renewal's refresh is answered 429 or 503, or its connection is never
+    made, and the current session is not stale, the request goes ahead with its access token
+    and a WARNING names the status or the connection failure and the wait; a stale session
+    raises the failure instead. The pair is then held off as the module docstring's steps 5
+    and 6 say.
 
     Args:
         state: The state of the client whose request it is.
@@ -154,9 +150,8 @@ def before_request(state: ClientState) -> Routine[None]:
         FullLoginRequiredError: The session can't be renewed.
         SessionUsernameMismatchError: The session file holds a pair not recorded for the
             session's username; nothing was sent, nothing changed.
-        RetryLaterError: Robinhood answered the refresh 429 or 503 and the session is stale,
-            or the session is stale while such an answer holds its pair off and nothing was
-            sent; nothing changed.
+        RetryLaterError: The session is stale, and Robinhood answered its refresh 429 or 503
+            or its renewal was held off; nothing changed.
         RequestFailedError: The refresh's connection was never made, so nothing was sent, and
             the session is stale; nothing changed.
     """
@@ -199,8 +194,8 @@ def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[N
         FullLoginRequiredError: The session can't be renewed.
         SessionUsernameMismatchError: The session file holds a pair not recorded for the
             session's username; nothing was sent, nothing changed.
-        RetryLaterError: Robinhood answered the refresh 429 or 503, or such an answer holds
-            the pair off and nothing was sent; nothing changed.
+        RetryLaterError: Robinhood answered the refresh 429 or 503, or the renewal was held
+            off; nothing changed.
         RequestFailedError: The refresh's connection was never made, so nothing was sent;
             nothing changed.
     """
@@ -267,18 +262,15 @@ def renew(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[Non
     Args:
         state: The client's state.
         stale: The record the caller found stale.
-        trigger: Who renews, for the records, such as ``"login"``. Only ``HELD_TRIGGERS``
-            are held off, ``KEEP_ALIVE_TRIGGER`` returning where the other two raise; it
-            alone sets a hold after a connection failure.
+        trigger: Who renews, for the records, such as ``"login"``; which triggers are held
+            off is step 5 of the module docstring.
 
     Raises:
         FullLoginRequiredError: The session can't be renewed.
         SessionUsernameMismatchError: The session file holds a pair not recorded for the
             session's username; nothing was sent, nothing changed.
-        RetryLaterError: Robinhood answered the refresh 429 or 503; or, for
-            ``BEFORE_REQUEST_TRIGGER`` and ``AFTER_UNAUTHORIZED_TRIGGER``, such an answer
-            holds ``stale`` off, nothing was sent, and ``retry_after`` is the time left.
-            Nothing changed.
+        RetryLaterError: Robinhood answered the refresh 429 or 503, or ``trigger``'s renewal
+            of ``stale`` was held off; nothing changed.
         RequestFailedError: The refresh's connection was never made, so nothing was sent;
             nothing changed.
     """
@@ -290,12 +282,12 @@ def renew(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[Non
     else:
         handle = yield from lock(sessions.private_lock_name)
     try:
-        yield from _renew_held(state, stale, trigger)
+        yield from _renew_locked(state, stale, trigger)
     finally:
         handle.release()
 
 
-def _renew_held(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[None]:
+def _renew_locked(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[None]:
     sessions = state.get(SessionState)
     current = sessions.current
     if current is None or not current.record.same_pair(stale):
@@ -351,7 +343,7 @@ def _hold_off(
 ) -> None:
     """Hold ``stale`` off after ``trigger``'s refresh of it failed with ``error``, if it should.
 
-    Called under the lock, so the next caller waiting for it sees the hold.
+    Called under the lock, as step 6 of the module docstring says.
     """
     kept = _pair_kept(error)
     status = error.status if isinstance(error, RetryLaterError) else None
