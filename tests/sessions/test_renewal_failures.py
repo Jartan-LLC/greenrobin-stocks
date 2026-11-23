@@ -333,50 +333,88 @@ def test_a_refresh_answered_retry_later_holds_the_pair_until_the_wait_ends(  # n
     assert_the_call_renews(logged_out_client, http, trigger)
 
 
+# The caller's own refresh and login are not held: they send the refresh, and its pair ends
+# the hold
+
+
+def assert_a_401_renews(client: GuardedClient, http: HttpMock) -> None:
+    """A call answered 401 that sends the refresh, then goes out again with the new token."""
+    http.reset()
+    http.get(SAMPLE_URL, status=401, json={"detail": "synthetic: token refused"})
+    http.post(TOKEN_URL, json=refresh_answer(access_token=FULL_ACCESS_TOKEN))
+    http.get(SAMPLE_URL, json={"ok": True})
+    assert client.fetch_sample() == {"ok": True}
+    assert requests_sent(http) == [SAMPLE_GET, TOKEN_POST, SAMPLE_GET]
+    assert http.calls[-1].request.headers["Authorization"] == f"Bearer {FULL_ACCESS_TOKEN}"
+
+
+def refused_in_the_wait(
+    harness_run: HarnessRun, client: GuardedClient, http: HttpMock, session_file: Path, status: int
+) -> None:
+    """A renewal before a call whose refresh is answered ``status``; 10 seconds pass."""
+    need_a_renewal(harness_run, client, http, session_file, "before-request")
+    http.post(TOKEN_URL, status=status, json={"detail": "synthetic: later"})
+    with pytest.raises(RetryLaterError):
+        client.fetch_sample()
+    harness_run.clock.sleep(10)
+    assert_held_off(client, http, "before-request", left=KEEP_ALIVE_RETRY_SECONDS - 10)
+
+
 @pytest.mark.parametrize("status", [429, 503])
-def test_the_public_refresh_within_the_wait_raises_retry_later_and_sends_nothing(
+def test_the_public_refresh_within_the_wait_sends_the_refresh_and_its_pair_ends_the_hold(
     harness_run: HarnessRun,
     logged_out_client: GuardedClient,
     http: HttpMock,
     session_file: Path,
     status: int,
 ) -> None:
-    # GIVEN a renewal before a call whose refresh was answered ``status``
-    need_a_renewal(harness_run, logged_out_client, http, session_file, "before-request")
-    http.post(TOKEN_URL, status=status, json={"detail": "synthetic: later"})
-    with pytest.raises(RetryLaterError):
-        logged_out_client.fetch_sample()
+    # GIVEN a pair held off after its refresh was answered ``status``
+    refused_in_the_wait(harness_run, logged_out_client, http, session_file, status)
+
+    # WHEN the caller refreshes within the wait, Robinhood accepting it
     http.reset()
+    http.post(TOKEN_URL, json=refresh_answer())
+    assert logged_out_client.refresh_token() is None
 
-    # WHEN the caller refreshes within the wait
-    harness_run.clock.sleep(10)
-    with pytest.raises(RetryLaterError) as excinfo:
-        logged_out_client.refresh_token()
+    # THEN the refresh was sent, and the call carries the new token
+    assert requests_sent(http) == [TOKEN_POST]
+    http.reset()
+    http.get(SAMPLE_URL, json={"ok": True})
+    assert logged_out_client.fetch_sample() == {"ok": True}
+    assert http.calls[-1].request.headers["Authorization"] == f"Bearer {NEW_ACCESS_TOKEN}"
 
-    # THEN retry later with the wait left, and nothing sent
-    assert http.calls == []
-    assert excinfo.value.retry_after == KEEP_ALIVE_RETRY_SECONDS - 10
+    # AND a 401 within the wait renews the new pair: the hold held only the old one
+    assert_a_401_renews(logged_out_client, http)
 
 
-def test_a_login_within_the_wait_raises_retry_later_and_sends_no_refresh(
-    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+@pytest.mark.parametrize("status", [429, 503])
+def test_a_login_within_the_wait_sends_the_refresh_and_its_pair_ends_the_hold(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    status: int,
 ) -> None:
-    # GIVEN a renewal before a call whose refresh was answered 429
-    need_a_renewal(harness_run, logged_out_client, http, session_file, "before-request")
-    http.post(TOKEN_URL, status=429, json={"detail": "synthetic: later"})
-    with pytest.raises(RetryLaterError):
-        logged_out_client.fetch_sample()
-    http.reset()
+    # GIVEN a pair held off after its refresh was answered ``status``
+    refused_in_the_wait(harness_run, logged_out_client, http, session_file, status)
 
     # WHEN the caller logs in from the same stored session within the wait, its check refused
-    harness_run.clock.sleep(10)
+    # and the refresh accepted
+    http.reset()
     support.refuse_check(http)
-    with pytest.raises(RetryLaterError) as excinfo:
-        logged_out_client.login()
+    http.post(TOKEN_URL, json=refresh_answer())
+    logged_out_client.login()
 
-    # THEN retry later with the wait left: the check sent, no refresh and no full login
-    assert requests_sent(http) == [("GET", f"{CHECK_URL}?nonzero=true")]
-    assert excinfo.value.retry_after == KEEP_ALIVE_RETRY_SECONDS - 10
+    # THEN the check and the refresh were sent: no full login, the new pair current
+    assert requests_sent(http) == [("GET", f"{CHECK_URL}?nonzero=true"), TOKEN_POST]
+    assert sent(http.calls[1])[2]["grant_type"] == "refresh_token"
+    assert logged_out_client.get_login_state().kind is LoginKind.STORED_SESSION
+    current = harness_run.client._state.get(SessionState).current
+    assert current is not None
+    assert current.record.access_token == NEW_ACCESS_TOKEN
+
+    # AND a 401 within the wait renews the new pair: the hold held only the old one
+    assert_a_401_renews(logged_out_client, http)
 
 
 # A refresh that never connected holds no renewal: the next call sends it again

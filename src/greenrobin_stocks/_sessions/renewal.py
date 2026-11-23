@@ -17,10 +17,12 @@ trigger decides whether to renew, and ``renew`` decides how. Under the session f
 3. ``stale`` is the pair a renewal already failed to refresh: ``FullLoginRequiredError``,
    nothing sent.
 4. ``stale`` has no refresh token or no device token: it is marked dead, and the same.
-5. ``stale`` is held off (``SessionState.renewal_hold``) after a refresh of it that left the
-   pair: the keep-alive has nothing to do, and any other trigger raises ``RetryLaterError``
-   for the refresh, nothing sent, its ``retry_after`` the time left. A hold set by a 429 or
-   503 holds off every trigger; one set by a connection failure, only the keep-alive.
+5. For the session hook's triggers (``HELD_TRIGGERS``), ``stale`` is held off
+   (``SessionState.renewal_hold``) after a refresh of it that left the pair: the keep-alive
+   has nothing to do, and the other two raise ``RetryLaterError`` for the refresh, nothing
+   sent, its ``retry_after`` the time left. A hold set by a 429 or 503 holds off all three;
+   one set by a connection failure, only the keep-alive. ``login`` and ``refresh_token`` are
+   never held off.
 6. The refresh, sent once and never again, unless a cancellation or ``KeyboardInterrupt``
    ends the send before the answer: ``stale`` is then left live, and a later renewal sends
    it again. Robinhood's new pair is adopted and saved to the file, a save that succeeds
@@ -98,8 +100,15 @@ RENEW_MARGIN_SECONDS: Final = 60
 # never made. A minute is little beside a keep-alive age of hours, yet a client calling in a
 # loop then sends the failing endpoint one refresh a minute rather than one before every call.
 KEEP_ALIVE_RETRY_SECONDS: Final = 60
-# The trigger the keep-alive's renewals name in the records.
+# The triggers the session hook's renewals name in the records.
 KEEP_ALIVE_TRIGGER: Final = "keep_alive"
+BEFORE_REQUEST_TRIGGER: Final = "before_request"
+AFTER_UNAUTHORIZED_TRIGGER: Final = "after_unauthorized"
+# The triggers a hold holds off. ``login`` and ``refresh_token`` are the caller asking for a
+# refresh, so they send it, and the pair it brings ends the hold.
+HELD_TRIGGERS: Final = frozenset(
+    {KEEP_ALIVE_TRIGGER, BEFORE_REQUEST_TRIGGER, AFTER_UNAUTHORIZED_TRIGGER}
+)
 
 ROTATED: Final = "The session was renewed (%s): Robinhood rotated the pair"
 ADOPTED: Final = "The session was renewed (%s) from the pair another sharer saved in %s"
@@ -156,7 +165,7 @@ def before_request(state: ClientState) -> Routine[None]:
     if current is None:
         return
     if _stale(state, current):
-        yield from renew(state, current.record, "before_request")
+        yield from renew(state, current.record, BEFORE_REQUEST_TRIGGER)
         return
     now = state.clock.now()
     if not _keep_alive_wanted(sessions, current.record, now):
@@ -197,7 +206,7 @@ def after_unauthorized(state: ClientState, refused: httpx2.Request) -> Routine[N
     """
     current = state.get(SessionState).current
     if current is not None and refused.headers.get(AUTHORIZATION) == current.record.authorization():
-        yield from renew(state, current.record, "after_unauthorized")
+        yield from renew(state, current.record, AFTER_UNAUTHORIZED_TRIGGER)
 
 
 def _keep_alive_wanted(sessions: SessionState, record: SessionRecord, now: float) -> bool:
@@ -210,7 +219,9 @@ def _held(
 ) -> RenewalHold | None:
     """The hold on ``trigger``'s renewal of ``record`` at ``now``, or ``None``."""
     hold = sessions.renewal_hold
-    if hold is None or not hold.pair.same_pair(record) or now >= hold.until:
+    if trigger not in HELD_TRIGGERS or hold is None:
+        return None
+    if not hold.pair.same_pair(record) or now >= hold.until:
         return None
     if hold.status is None and trigger != KEEP_ALIVE_TRIGGER:
         return None
@@ -256,17 +267,18 @@ def renew(state: ClientState, stale: SessionRecord, trigger: str) -> Routine[Non
     Args:
         state: The client's state.
         stale: The record the caller found stale.
-        trigger: Who renews, for the records, such as ``"login"``. ``KEEP_ALIVE_TRIGGER``
-            returns where any other trigger raises for a pair held off, and alone sets a
-            hold after a connection failure.
+        trigger: Who renews, for the records, such as ``"login"``. Only ``HELD_TRIGGERS``
+            are held off, ``KEEP_ALIVE_TRIGGER`` returning where the other two raise; it
+            alone sets a hold after a connection failure.
 
     Raises:
         FullLoginRequiredError: The session can't be renewed.
         SessionUsernameMismatchError: The session file holds a pair not recorded for the
             session's username; nothing was sent, nothing changed.
-        RetryLaterError: Robinhood answered the refresh 429 or 503; or, for a trigger other
-            than the keep-alive, such an answer holds ``stale`` off, nothing was sent, and
-            ``retry_after`` is the time left. Nothing changed.
+        RetryLaterError: Robinhood answered the refresh 429 or 503; or, for
+            ``BEFORE_REQUEST_TRIGGER`` and ``AFTER_UNAUTHORIZED_TRIGGER``, such an answer
+            holds ``stale`` off, nothing was sent, and ``retry_after`` is the time left.
+            Nothing changed.
         RequestFailedError: The refresh's connection was never made, so nothing was sent;
             nothing changed.
     """

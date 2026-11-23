@@ -301,9 +301,7 @@ Within `login`, `FullLoginRequiredError` never reaches you: the login catches it
 the full login. When Robinhood answers the refresh 429 or 503, or the refresh can't connect,
 `login` raises `RetryLaterError`, `ConnectionFailedError` or `RequestTimeoutError` instead,
 goes on to no full login, and leaves the session file as it was, so a later `login` can
-refresh it. After a 429 or 503, a `login` on the same client within the wait
-[Renewal during use](#renewal-during-use) describes raises `RetryLaterError` again and sends
-no refresh.
+refresh it.
 
 ## Renewal during use
 
@@ -333,9 +331,10 @@ When Robinhood answers the refresh 429 or 503, the call raises `RetryLaterError`
 didn't act on the refresh, and the session and its file are unchanged. The client then waits
 before it sends that session's refresh again, as long as the answer's Retry-After header asks
 but at least 60 seconds, or 60 seconds when it gives none. Each call in the wait that needs a
-renewal, `refresh_token()` included, raises `RetryLaterError` and sends no refresh; its
-`retry_after` is the time left. The first call after the wait renews as usual, and the wait
-ends early when the session changes. A refresh that can't connect raises
+renewal raises `RetryLaterError` and sends no refresh; its `retry_after` is the time left. The
+first call after the wait renews as usual, and the wait ends early when the session changes:
+`refresh_token()` and `login()` are never held, so either sends the refresh, and a new pair
+it brings ends the wait. A refresh that can't connect raises
 `ConnectionFailedError` or `RequestTimeoutError`, with the session unchanged and no wait: the
 next call sends the refresh again. A keep-alive renewal whose token still works lets the call
 go ahead instead, as [Keeping a session alive](#keeping-a-session-alive) says.

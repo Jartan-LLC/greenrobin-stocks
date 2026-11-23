@@ -139,10 +139,11 @@ class Session:
 class RenewalHold:
     """A refresh that failed leaving its pair: no renewal of that pair until a time.
 
-    A refresh answered 429 or 503 holds off every renewal of the pair; one whose connection
-    was never made holds off only the keep-alive's. It holds only while ``pair`` is the
-    client's current pair, compared with ``SessionRecord.same_pair``, so any renewal, login
-    or logout that changes the pair ends it.
+    A refresh answered 429 or 503 holds off the session hook's renewals of the pair (the
+    keep-alive, before a request and on a 401); one whose connection was never made holds off
+    only the keep-alive's. A login or ``refresh_token`` call is never held off. It holds only
+    while ``pair`` is the client's current pair, compared with ``SessionRecord.same_pair``, so
+    any renewal, login or logout that changes the pair ends it.
 
     Attributes:
         pair: The record whose refresh failed.

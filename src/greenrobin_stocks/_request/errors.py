@@ -153,8 +153,9 @@ class RetryLaterError(RequestRefusedError):
     unsent again. ``status`` and ``body`` hold the last answer; the message ends with the wait.
 
     A session refresh answered 429 or 503 holds the session's pair off for a wait, as the
-    authentication guide describes. A renewal of the pair in the wait raises it for the token
-    POST without sending it, with ``status`` and ``body`` ``None``.
+    authentication guide describes. A renewal of the pair before a request or on a 401 in the
+    wait raises it for the token POST without sending it, with ``status`` and ``body``
+    ``None``.
 
     Attributes:
         retry_after: The seconds the last answer's ``Retry-After`` asked for, read from
