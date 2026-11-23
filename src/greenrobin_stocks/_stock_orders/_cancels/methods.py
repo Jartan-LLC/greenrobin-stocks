@@ -26,7 +26,8 @@ class SyncMethods(SyncCore):
         last updated more than about 365 days ago is not returned. As of 2026-11, Robinhood's
         glossary (https://robinhood.com/us/en/support/articles/360001215323/) gives a 90-day
         expiry for good-til-canceled limit orders, and none for stop-loss, stop-limit or
-        trailing-stop orders, so such an order can be a good-til-canceled stop.
+        trailing-stop orders, so an open order last updated more than about 365 days ago can be
+        a good-til-canceled stop.
         ``cancel_all_stock_orders`` reads without this bound.
 
         With no ``account_number``, the open orders of every account are read; with one,
@@ -158,7 +159,8 @@ class AsyncMethods(AsyncCore):
         last updated more than about 365 days ago is not returned. As of 2026-11, Robinhood's
         glossary (https://robinhood.com/us/en/support/articles/360001215323/) gives a 90-day
         expiry for good-til-canceled limit orders, and none for stop-loss, stop-limit or
-        trailing-stop orders, so such an order can be a good-til-canceled stop.
+        trailing-stop orders, so an open order last updated more than about 365 days ago can be
+        a good-til-canceled stop.
         ``cancel_all_stock_orders`` reads without this bound.
 
         With no ``account_number``, the open orders of every account are read; with one,
