@@ -368,6 +368,8 @@ class SyncConnection:
         Raises:
             WebSocketNetworkError: The write failed, so httpx2 closed the session; every
                 later wait raises it too.
+            LocalProtocolError: wsproto's, which httpx2 raises unwrapped when the session
+                had already closed.
         """
         try:
             self._session.send_text(message)
@@ -532,6 +534,8 @@ class AsyncConnection:
         Raises:
             WebSocketNetworkError: The write failed, so httpx2 closed the session; every
                 later wait raises it too.
+            LocalProtocolError: wsproto's, which httpx2 raises unwrapped when the session
+                had already closed.
         """
         try:
             await self._session.send_text(message)
