@@ -21,10 +21,11 @@ class SyncMethods(SyncCore):
 
         The call checks the symbols, looks them up with one quotes request per 500 symbols,
         reads a stream token, opens one connection to Robinhood's quote stream and sends every
-        symbol in one subscription; it returns without waiting for an update. The library sets no
-        limit on how many symbols one subscription takes, and Robinhood's limit, if any, is
-        not known. Each symbol is trimmed and upper-cased, and subscribed once, in the
-        order first asked.
+        symbol in one subscription; it returns without waiting for an update. The connection
+        takes the proxy the client's other calls take: ``HTTPS_PROXY`` and ``NO_PROXY`` from the
+        environment, or the proxy of an ``http_client=``. The library sets no limit on how
+        many symbols one subscription takes, and Robinhood's limit, if any, is not known.
+        Each symbol is trimmed and upper-cased, and subscribed once, in the order first asked.
 
         Iterating the stream gives one ``StockQuoteUpdate`` per update, for one symbol, in
         the order they arrive, blocking the calling thread while it waits. Each update
@@ -108,8 +109,9 @@ class AsyncMethods(AsyncCore):
 
         Awaiting the call gives an ``AsyncQuoteStream``: ``async for`` gives the same
         updates in the same order, and every wait (the lookup, the opening, each update and
-        the close) is awaited, so other tasks keep running. The library sets no limit on
-        how many symbols one subscription takes. Each update holds only what its message
+        the close) is awaited, so other tasks keep running. As on ``Client``, the connection
+        takes the proxy the client's other calls take. The library sets no limit on how
+        many symbols one subscription takes. Each update holds only what its message
         carries, and comes only under a symbol as it was sent: as on ``Client``, an event
         under another spelling is dropped, so that symbol gives no update and no timeout.
 

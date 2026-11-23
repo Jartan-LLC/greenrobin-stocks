@@ -28,7 +28,10 @@ from greenrobin_stocks._streaming.models import StockQuoteUpdate, update_from_ev
 
 logger = logging.getLogger(__name__)
 
-STREAM_URL: Final = "wss://api.robinhood.com/marketdata/streaming/legend/v2/"
+# The stream's wss:// address, sent as https://: httpx2 picks a proxy and transport by the
+# URL's scheme, and mounts the environment's HTTPS_PROXY under https:// only, so this form
+# takes the route of every other call. The upgrade's bytes on the wire are the same.
+STREAM_URL: Final = "https://api.robinhood.com/marketdata/streaming/legend/v2/"
 TOKEN_URL: Final = "https://api.robinhood.com/marketdata/token/v1/"  # noqa: S105 -- a URL
 BEARER: Final = "bearer"
 

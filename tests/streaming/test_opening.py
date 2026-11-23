@@ -7,6 +7,8 @@ lookup and the token read reach the suite mock; the upgrade reaches the run's
 
 import json
 import logging
+import os
+from collections.abc import Callable
 from typing import Any
 
 import httpx2
@@ -26,9 +28,16 @@ from greenrobin_stocks import (
     UnknownSymbolError,
     UnreadableFieldError,
 )
-from greenrobin_stocks._core import ClientState, Routine, set_logged_in
+from greenrobin_stocks._core import (
+    ClientState,
+    Routine,
+    new_async_state,
+    new_sync_state,
+    set_logged_in,
+)
 from greenrobin_stocks._request import RequestSettings, install_session_hook
 from greenrobin_stocks._request.useragent import USER_AGENT
+from greenrobin_stocks._streaming import protocol
 from tests.conftest import UUID
 from tests.harness import SYNTHETIC_AUTHORIZATION
 from tests.request.support import RENEWED_AUTHORIZATION, RecordingHook, renew
@@ -143,6 +152,87 @@ def test_the_stream_opens_at_c2s_fixed_address_never_the_answers_wss_url(subscri
     assert {c.request.url.host for c in subscriber.http.calls} == {"api.robinhood.com"}
 
 
+# The route: the transport of the client's other calls, proxies included
+
+PROXY = "http://127.0.0.1:9"
+HTTP_URL = "http://api.robinhood.com/"
+NewState = Callable[[None], ClientState]
+
+
+@pytest.fixture
+def no_proxy_environment(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in list(os.environ):
+        if name.lower().endswith("_proxy"):
+            monkeypatch.delenv(name)
+
+
+def route(http: httpx2.Client | httpx2.AsyncClient, url: str) -> object:
+    """The transport ``http`` sends ``url`` through, a proxy's when one is mounted for it."""
+    return http._transport_for_url(httpx2.URL(url))  # pyright: ignore[reportPrivateUsage] -- httpx2 has no public view of the transport a URL selects
+
+
+@pytest.mark.usefixtures("no_proxy_environment")
+@pytest.mark.parametrize("new_state", [new_sync_state, new_async_state], ids=["sync", "async"])
+@pytest.mark.parametrize(
+    "environment",
+    [
+        pytest.param({}, id="none"),
+        pytest.param({"HTTPS_PROXY": PROXY}, id="https-proxy"),
+        pytest.param({"HTTP_PROXY": PROXY}, id="http-proxy"),
+        pytest.param({"HTTPS_PROXY": PROXY, "NO_PROXY": "api.robinhood.com"}, id="no-proxy-host"),
+        pytest.param({"HTTPS_PROXY": PROXY, "NO_PROXY": "*"}, id="no-proxy-all"),
+        pytest.param({"ALL_PROXY": PROXY}, id="all-proxy"),
+        pytest.param({"ALL_PROXY": "http://127.0.0.1:8", "HTTPS_PROXY": PROXY}, id="all-and-https"),
+    ],
+)
+def test_the_upgrade_takes_the_transport_of_the_clients_https_calls(
+    new_state: NewState, environment: dict[str, str], monkeypatch: pytest.MonkeyPatch
+):
+    for name, value in environment.items():
+        monkeypatch.setenv(name, value)
+
+    http = new_state(None).http
+
+    assert route(http, protocol.STREAM_URL) is route(http, protocol.TOKEN_URL)
+
+
+@pytest.mark.usefixtures("no_proxy_environment")
+@pytest.mark.parametrize("new_state", [new_sync_state, new_async_state], ids=["sync", "async"])
+def test_an_https_proxy_in_the_environment_carries_the_upgrade_and_none_leaves_it_direct(
+    new_state: NewState, monkeypatch: pytest.MonkeyPatch
+):
+    direct = new_state(None).http
+    monkeypatch.setenv("HTTPS_PROXY", PROXY)
+    proxied = new_state(None).http
+
+    assert route(direct, protocol.STREAM_URL) is route(direct, HTTP_URL)
+    assert route(proxied, protocol.STREAM_URL) is not route(proxied, HTTP_URL)
+
+
+@pytest.mark.usefixtures("no_proxy_environment")
+@pytest.mark.parametrize(
+    "build",
+    [
+        pytest.param(lambda: httpx2.Client(proxy=PROXY), id="sync-proxy"),
+        pytest.param(lambda: httpx2.AsyncClient(proxy=PROXY), id="async-proxy"),
+        pytest.param(
+            lambda: httpx2.Client(mounts={"https://": httpx2.HTTPTransport(proxy=PROXY)}),
+            id="sync-https-mount",
+        ),
+        pytest.param(
+            lambda: httpx2.AsyncClient(mounts={"https://": httpx2.AsyncHTTPTransport(proxy=PROXY)}),
+            id="async-https-mount",
+        ),
+    ],
+)
+def test_a_callers_client_sends_the_upgrade_through_its_https_proxy(
+    build: Callable[[], httpx2.Client | httpx2.AsyncClient],
+):
+    http = build()
+
+    assert route(http, protocol.STREAM_URL) is route(http, protocol.TOKEN_URL)
+
+
 def test_the_stream_token_is_read_with_a_new_session_id_and_sent_in_auth(subscriber: Subscriber):
     subscriber.prepare()
 
@@ -162,7 +252,7 @@ def test_the_stream_token_is_read_with_a_new_session_id_and_sent_in_auth(subscri
     "answer",
     [
         pytest.param({"status": "SUCCESS"}, id="no-data"),
-        pytest.param({"data": {"data": {"wss_url": messages.STREAM_URL}}}, id="no-token"),
+        pytest.param({"data": {"data": {"wss_url": messages.WSS_URL}}}, id="no-token"),
         pytest.param(messages.token_answer(None), id="null-token"),
         pytest.param(messages.token_answer(""), id="empty-token"),
     ],
@@ -656,7 +746,7 @@ def test_the_upgrade_logs_the_request_paths_records_with_the_redacted_url(
     with pytest.raises(RequestRefusedError):
         subscriber.subscribe()
 
-    url = "wss://api.robinhood.com/marketdata/streaming/legend/{id}/"
+    url = "https://api.robinhood.com/marketdata/streaming/legend/{id}/"
     records = [
         (r.levelno, r.getMessage())
         for r in caplog.records
@@ -680,7 +770,7 @@ def test_an_opening_retry_and_a_failed_upgrade_are_logged(
     with pytest.raises(RetryLaterError):
         subscriber.subscribe()
 
-    url = "wss://api.robinhood.com/marketdata/streaming/legend/{id}/"
+    url = "https://api.robinhood.com/marketdata/streaming/legend/{id}/"
     records = [
         (r.levelno, r.getMessage())
         for r in caplog.records

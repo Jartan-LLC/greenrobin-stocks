@@ -14,7 +14,8 @@ from tests.conftest import API
 
 SYMBOLS = ("AAPL", "MSFT")
 STREAM_TOKEN = "strm-Gq4Vz8"  # noqa: S105 -- synthetic
-STREAM_URL = "wss://api.robinhood.com/marketdata/streaming/legend/v2/"
+WSS_URL = "wss://api.robinhood.com/marketdata/streaming/legend/v2/"
+STREAM_URL = WSS_URL.replace("wss://", "https://", 1)
 TOKEN_URL = f"{API}/marketdata/token/v1/"
 QUOTES_URL = f"{API}/quotes/"
 INSTRUMENT_IDS = {
@@ -76,7 +77,7 @@ def token_answer(token: object = STREAM_TOKEN) -> dict[str, Any]:
             "status": "SUCCESS",
             "data": {
                 "token": token,
-                "wss_url": STREAM_URL,
+                "wss_url": WSS_URL,
                 "dxfeed_id": "synthetic-dxfeed",
                 "expiration": "2026-11-18T23:59:59Z",
                 "ttl_ms": "86400000",
