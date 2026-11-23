@@ -937,13 +937,13 @@ Every stock and option order method defaults to `time_in_force="gfd"` (good for 
 `order_buy_fractional_by_price`, `order_sell_fractional_by_quantity` and
 `order_sell_fractional_by_price`, which already defaulted to `"gfd"`. A stock or option order
 placed without `time_in_force` expires at the close: a stop-loss, stop-limit or trailing stop, or a
-limit order, that stayed in place across days in 3.4.0 is gone the next morning. To keep an order open until it
-fills or you cancel it, pass `time_in_force="gtc"` to its method. A stock or option market order
-given `"gtc"` raises `ValueError` before anything is sent. Crypto orders keep `"gtc"` as their
-default, as in 3.4.0, a crypto market order included, and take no other value: a crypto order
-given another `time_in_force`, such as `"gfd"`, raises `ValueError` before anything is sent, where
-3.4.0 sent it. Drop the argument or pass `"gtc"`; `"GTC"` is taken too. A crypto call that passes
-no `time_in_force`, or `"gtc"`, needs no change.
+limit order, that stayed in place across days in 3.4.0 is gone the next morning. To keep an order
+open until it fills or you cancel it, pass `time_in_force="gtc"` to its method. A stock or option
+market order given `"gtc"` raises `ValueError` before anything is sent. Crypto orders keep `"gtc"`
+as their default, as in 3.4.0, a crypto market order included, and take no other value: a crypto
+order given another `time_in_force`, such as `"gfd"`, raises `ValueError` before anything is sent,
+where 3.4.0 sent it. Drop the argument or pass `"gtc"`; `"GTC"` is taken too. A crypto call that
+passes no `time_in_force`, or `"gtc"`, needs no change.
 
 Find:
 
