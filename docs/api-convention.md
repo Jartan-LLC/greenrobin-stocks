@@ -431,6 +431,12 @@ No method has a parameter named `info`, `jsonify` or `jsonify_data`.
     does an empty JSON object, `{}`, in reply to a cancel. A method that always returns the order
     raises the same `UnexpectedResponseError` for such a reply instead.
   - The POST is sent once, and sent again only after a 401 that renews the session.
+  - When the POST that places an order fails after it may have reached Robinhood, such as on a
+    5xx, a read or write timeout or a connection dropped after sending, the exception carries
+    the note "The order may have been placed, so read the open orders and the recent order
+    history before placing it again." A 4xx refusal and a POST never sent carry none. A bank
+    transfer's POST follows the same rule, with the note "The transfer may have been made: read
+    the bank transfers before trying again."
   - After a timeout or one of these failures, a caller reads the open orders and the recent
     order history before placing the order again.
 - A call that filters a collection by criteria, such as `find_options_by_expiration_and_strike`,
