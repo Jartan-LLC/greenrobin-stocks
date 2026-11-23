@@ -1,5 +1,6 @@
 """The logging-standard page, ``docs/logging.md``: it builds into the site, and it states
 the request path's records, the never-logged values and the leak check as the code has them.
+The sdist ships no ``docs/``, so the module is skipped there.
 """
 
 import importlib.util
@@ -13,11 +14,17 @@ import pytest
 from greenrobin_stocks._request import attempt, errors
 from greenrobin_stocks._request.redaction import redact_url
 
-pytestmark = pytest.mark.unit
-
 ROOT = Path(__file__).parents[2]
 DOCS = ROOT / "docs"
 PAGE = DOCS / "logging.md"
+
+# Keyed to the site's conf.py, which the sdist leaves out, so a checkout that has lost the page
+# fails its tests instead of skipping them.
+pytestmark = [
+    pytest.mark.unit,
+    pytest.mark.skipif(not (DOCS / "conf.py").is_file(), reason="the sdist ships no docs/"),
+]
+
 SECTIONS = (
     "Loggers",
     "Levels",
