@@ -1,10 +1,13 @@
 """The routines an area's methods send their requests through: one attempt, then the judge."""
 
 from dataclasses import dataclass
+from http import HTTPStatus
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request.attempt import attempt
+from greenrobin_stocks._request.errors import RequestFailedError, unsent
 from greenrobin_stocks._request.judge import document_result, json_result
+from greenrobin_stocks._request.redaction import redact_url
 from greenrobin_stocks._request.values import FormData, JSONValue, Method, QueryParams
 
 
@@ -32,6 +35,51 @@ def exchange(  # noqa: PLR0913 -- request's parameters, passed through
     )
     value = json_result(response, method=method, url=url, empty_ok=method != "GET")
     return Answer(response.status_code, value)
+
+
+def post_noting_outcome(
+    state: ClientState,
+    url: str,
+    *,
+    json: JSONValue | None = None,
+    data: FormData | None = None,
+    outcome: str,
+) -> Routine[Answer]:
+    """Send one hooked POST; a failure Robinhood may have acted on carries ``outcome`` as a note.
+
+    A failure of the POST after it was sent gets ``outcome`` as a note, capitalised and
+    ended with a full stop: a 5xx, a read or write timeout, a dropped connection, a success
+    status with a body that isn't JSON. A refusal with a 4xx status gets none, and nor does
+    a failure before the connection was made or a failure of a request the session hook
+    sends, such as a session renewal: the POST either wasn't sent yet or was answered 401.
+    The error is otherwise the one ``request`` raises: its kind, message and attributes.
+
+    Args:
+        state: The client's state.
+        url: The URL to POST to.
+        json: A body sent as JSON.
+        data: A body sent as a form; not with ``json``.
+        outcome: What Robinhood may have done, a lowercase clause with no full stop.
+
+    Returns:
+        The judged answer.
+
+    Raises:
+        RequestFailedError: The request path's, unchanged but for the note.
+        ValueError: Both ``json`` and ``data`` are given; nothing is sent.
+    """
+    try:
+        return (
+            yield from exchange(state, "POST", url, params=None, json=json, data=data, hooked=True)
+        )
+    except RequestFailedError as error:
+        refused = (
+            error.status is not None
+            and HTTPStatus.BAD_REQUEST <= error.status < HTTPStatus.INTERNAL_SERVER_ERROR
+        )
+        if error.url == redact_url(url) and not unsent(error) and not refused:
+            error.add_note(f"{outcome[:1].upper()}{outcome[1:]}.")
+        raise
 
 
 def request(  # noqa: PLR0913 -- the request's parts, each a keyword an area may pass
