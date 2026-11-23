@@ -179,7 +179,12 @@ class _SyncReads:
 
 
 class _AsyncReads:
-    """The network stream as httpx2's session reads it, counting each change of reading."""
+    """The network stream as httpx2's session reads it, counting movements under ``changes``.
+
+    ``changes`` counts each change of reading here and each end of the holder's wait on the
+    session, which ``AsyncConnection._next`` adds: ``_settle`` needs both to tell that
+    nothing moved.
+    """
 
     def __init__(self, stream: _AsyncStream, write_timeout: float | None) -> None:
         self.reading = False
