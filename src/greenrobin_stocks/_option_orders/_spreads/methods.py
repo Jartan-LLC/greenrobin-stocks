@@ -60,9 +60,9 @@ class SyncMethods(SyncCore):
         account read included, except the two that need the legs' options, which come after the
         lookups and before the account read.
 
-        A failure of the order's POST after it was sent, but a 4xx refusal, doesn't mean nothing was
-        placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note, an
-        unreadable answer in its message. Read the open orders and the recent order history
+        A failure of the order's POST after it was sent, except a 4xx refusal, doesn't mean nothing
+        was placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note,
+        an unreadable answer in its message. Read the open orders and the recent order history
         (``get_all_option_orders``) before trying again. An order that filled is no longer open, so
         the open orders alone won't show it.
 
@@ -176,9 +176,9 @@ class SyncMethods(SyncCore):
         account read included, except the two that need the legs' options, which come after the
         lookups and before the account read.
 
-        A failure of the order's POST after it was sent, but a 4xx refusal, doesn't mean nothing was
-        placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note, an
-        unreadable answer in its message. Read the open orders and the recent order history
+        A failure of the order's POST after it was sent, except a 4xx refusal, doesn't mean nothing
+        was placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note,
+        an unreadable answer in its message. Read the open orders and the recent order history
         (``get_all_option_orders``) before trying again. An order that filled is no longer open, so
         the open orders alone won't show it.
 
@@ -291,9 +291,9 @@ class SyncMethods(SyncCore):
         account read included, except the two that need the legs' options, which come after the
         lookups and before the account read.
 
-        A failure of the order's POST after it was sent, but a 4xx refusal, doesn't mean nothing was
-        placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note, an
-        unreadable answer in its message. Read the open orders and the recent order history
+        A failure of the order's POST after it was sent, except a 4xx refusal, doesn't mean nothing
+        was placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note,
+        an unreadable answer in its message. Read the open orders and the recent order history
         (``get_all_option_orders``) before trying again. An order that filled is no longer open, so
         the open orders alone won't show it.
 
@@ -409,9 +409,9 @@ class AsyncMethods(AsyncCore):
         account read included, except the two that need the legs' options, which come after the
         lookups and before the account read.
 
-        A failure of the order's POST after it was sent, but a 4xx refusal, doesn't mean nothing was
-        placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note, an
-        unreadable answer in its message. Read the open orders and the recent order history
+        A failure of the order's POST after it was sent, except a 4xx refusal, doesn't mean nothing
+        was placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note,
+        an unreadable answer in its message. Read the open orders and the recent order history
         (``get_all_option_orders``) before trying again. An order that filled is no longer open, so
         the open orders alone won't show it.
 
@@ -525,9 +525,9 @@ class AsyncMethods(AsyncCore):
         account read included, except the two that need the legs' options, which come after the
         lookups and before the account read.
 
-        A failure of the order's POST after it was sent, but a 4xx refusal, doesn't mean nothing was
-        placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note, an
-        unreadable answer in its message. Read the open orders and the recent order history
+        A failure of the order's POST after it was sent, except a 4xx refusal, doesn't mean nothing
+        was placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note,
+        an unreadable answer in its message. Read the open orders and the recent order history
         (``get_all_option_orders``) before trying again. An order that filled is no longer open, so
         the open orders alone won't show it.
 
@@ -640,9 +640,9 @@ class AsyncMethods(AsyncCore):
         account read included, except the two that need the legs' options, which come after the
         lookups and before the account read.
 
-        A failure of the order's POST after it was sent, but a 4xx refusal, doesn't mean nothing was
-        placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note, an
-        unreadable answer in its message. Read the open orders and the recent order history
+        A failure of the order's POST after it was sent, except a 4xx refusal, doesn't mean nothing
+        was placed, and the exception says so: a 5xx, a timeout or a dropped connection in a note,
+        an unreadable answer in its message. Read the open orders and the recent order history
         (``get_all_option_orders``) before trying again. An order that filled is no longer open, so
         the open orders alone won't show it.
 

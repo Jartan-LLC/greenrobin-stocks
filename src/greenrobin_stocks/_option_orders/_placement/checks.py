@@ -48,10 +48,11 @@ TIMES_IN_FORCE: Final[tuple[str, ...]] = ("gtc", "gfd", "ioc", "opg")
 """The accepted ``time_in_force`` values."""
 
 _CENT_PLACES: Final = 2
-_PRICES_PER_KIND: Final[dict[OrderKind, str]] = {
-    "limit": "a limit price and no stop price",
-    "stop_limit": "a limit price and a stop price",
-    "market": "no price",
+# Per kind: whether a limit price and a stop price are given, and the refusal's words.
+_PRICES_PER_KIND: Final[dict[OrderKind, tuple[tuple[bool, bool], str]]] = {
+    "limit": ((True, False), "a limit price and no stop price"),
+    "stop_limit": ((True, True), "a limit price and a stop price"),
+    "market": ((False, False), "no price"),
 }
 
 _C = TypeVar("_C", bound=str)
@@ -170,6 +171,10 @@ class ContractTarget:
 @dataclass(frozen=True, slots=True)
 class IdTarget:
     """An option named by its id, as given; the lookup checks it.
+
+    The id is checked before the order's first request by the lookup's own rule: a
+    single-leg order's lookup is that request, and a spread checks every leg's id before
+    any leg's. A check here would only repeat it.
 
     Attributes:
         option_id: The option id, of whatever type the caller gave.
@@ -292,9 +297,9 @@ def single_leg_order(
         ValueError: A value its rule refuses, prices not matching ``kind``, or ``"gtc"`` on a
             market order.
     """
-    given = (args.limit_price is not None, args.stop_price is not None)
-    if given != (kind != "market", kind == "stop_limit"):
-        msg = f"a {kind} order takes {_PRICES_PER_KIND[kind]}"
+    expected, prices = _PRICES_PER_KIND[kind]
+    if (args.limit_price is not None, args.stop_price is not None) != expected:
+        msg = f"a {kind} order takes {prices}"
         raise ValueError(msg)
     quantity = check_whole_quantity(args.quantity, "quantity")
     position_effect = check_choice(args.position_effect, "position_effect", POSITION_EFFECTS)
@@ -302,7 +307,7 @@ def single_leg_order(
     check_direction_for_side(direction, side, "credit_or_debit")
     limit_price = _checked_price(args.limit_price)
     stop_price = _checked_price(args.stop_price)
-    checked = target if isinstance(target, IdTarget) else _checked_contract(target)
+    checked = target if isinstance(target, IdTarget) else check_contract_target(target)
     account_number = None
     if args.account_number is not None:
         account_number = check_account_number(args.account_number)
@@ -334,8 +339,23 @@ def _checked_price(price: tuple[str, object] | None) -> CallerPrice | None:
     return CallerPrice(name, check_price(value, name))
 
 
-def _checked_contract(contract: RawContract) -> ContractTarget:
-    day = check_day(contract.expiration_date, "expiration_date")
-    strike = check_number(contract.strike, "strike")
-    option_type = check_choice(contract.option_type, "option_type", OPTION_TYPES)
+def check_contract_target(contract: RawContract, prefix: str = "") -> ContractTarget:
+    """Check a contract's ``expiration_date``, ``strike`` and ``option_type``, in that order.
+
+    Args:
+        contract: The caller's contract; its symbol is kept as given.
+        prefix: Put before each argument name in a refusal, such as ``"spread[0]."``.
+
+    Returns:
+        The contract to look up, its date written ``YYYY-MM-DD``.
+
+    Raises:
+        TypeError: A value of a type its rule refuses: an ``expiration_date`` that is a
+            ``datetime`` or neither a ``datetime.date`` nor a ``str``, a ``strike`` the
+            numeric-input rule refuses, or an ``option_type`` that isn't a ``str``.
+        ValueError: A value its rule refuses.
+    """
+    day = check_day(contract.expiration_date, f"{prefix}expiration_date")
+    strike = check_number(contract.strike, f"{prefix}strike")
+    option_type = check_choice(contract.option_type, f"{prefix}option_type", OPTION_TYPES)
     return ContractTarget(contract.symbol, day_text(day), strike, option_type)

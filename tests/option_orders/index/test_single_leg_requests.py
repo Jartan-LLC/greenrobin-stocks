@@ -13,6 +13,7 @@ from tests.option_orders.index.payloads import (
     ACCOUNT_URLS,
     CONTRACT_METHODS,
     ID_METHODS,
+    INDEX_SYMBOLS,
     INSTRUMENTS,
     LISTING,
     SECOND,
@@ -22,6 +23,7 @@ from tests.option_orders.index.payloads import (
     answer_one_chain,
     answer_placement,
     by_id_read,
+    index_option,
     index_reads,
     one_chain_lookup,
     order_answer,
@@ -55,17 +57,21 @@ def test_a_limit_buy_by_contract_on_xsp_sends_the_lookup_the_listing_and_one_pos
     assert not any(url.startswith(INSTRUMENTS) or "None" in url for _, url, _, _ in requests(http))
 
 
+@pytest.mark.parametrize("symbol", INDEX_SYMBOLS)
 @pytest.mark.parametrize("name", CONTRACT_METHODS)
-def test_each_contract_branch_on_xsp_sends_its_body(client: Client, http: HttpMock, name: str):
-    answer_one_chain(http, XSP_CALL)
+def test_each_contract_branch_on_each_index_sends_its_body(
+    client: Client, http: HttpMock, name: str, symbol: str
+):
+    option = index_option(symbol)
+    answer_one_chain(http, option)
     answer_placement(http)
 
-    single_leg(client, name, XSP_CALL)
+    single_leg(client, name, option)
 
     assert requests(http) == [
-        *one_chain_lookup(XSP_CALL),
+        *one_chain_lookup(option),
         LISTING,
-        order_post(single_leg_expected(name, XSP_CALL)),
+        order_post(single_leg_expected(name, option)),
     ]
 
 

@@ -8,7 +8,7 @@ changes of 2023 and a leap day; the last is the harness clock's default.
 
 import pytest
 
-from greenrobin_stocks._option_orders._history.window import WINDOW_DAYS, open_window_start
+from greenrobin_stocks._option_orders._history.window import open_window_start
 
 pytestmark = pytest.mark.unit
 
@@ -22,10 +22,6 @@ WINDOW_CASES = [
     (1709294400, "2023-03-02T00:00:00Z", "2023-03-01T12:00:00Z", "2023-03-02T12:00:00Z"),
     (1700000000, "2022-11-14T10:13:20Z", "2022-11-13T22:13:20Z", "2022-11-14T22:13:20Z"),
 ]
-
-
-def test_the_window_is_365_days():
-    assert WINDOW_DAYS == 365
 
 
 @pytest.mark.parametrize(("now", "bound", "earliest", "latest"), WINDOW_CASES)

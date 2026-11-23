@@ -5,7 +5,7 @@ POST, and nothing else. A price off the found option's tick stops it after the l
 no account read and no POST. Any exception raised after the POST may follow an order
 Robinhood accepted; the order methods' docstrings and ``_PLACED_OUTCOME`` say what a caller
 does then. The send step posts with ``post_noting_outcome``, so a failure of the POST after it
-was sent, but a 4xx refusal, carries ``_PLACED_OUTCOME`` as a note. It reads the reply with
+was sent, except a 4xx refusal, carries ``_PLACED_OUTCOME`` as a note. It reads the reply with
 history's ``order_of_reply``, which raises a reply that holds no order with an id as
 ``UnexpectedResponseError``, a ``RequestFailedError``, so that advice applies to it too.
 """
@@ -87,7 +87,7 @@ def send_option_order(
             order, so this is a ``RequestFailedError``, which the order methods' docstrings
             cover, and ``body`` holds the reply.
         RequestFailedError: The POST failed; only a 401 resends it. A failure after the POST
-            was sent, but a 4xx refusal, carries ``_PLACED_OUTCOME`` as a note.
+            was sent, except a 4xx refusal, carries ``_PLACED_OUTCOME`` as a note.
     """
     params = None if account_number is None else {"account_numbers": account_number}
     answer = yield from post_noting_outcome(

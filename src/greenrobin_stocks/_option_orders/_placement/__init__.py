@@ -27,6 +27,9 @@ from greenrobin_stocks._option_orders._placement.checks import SingleLegArgs as 
 from greenrobin_stocks._option_orders._placement.checks import SingleLegSpec as SingleLegSpec
 from greenrobin_stocks._option_orders._placement.checks import check_choice as check_choice
 from greenrobin_stocks._option_orders._placement.checks import (
+    check_contract_target as check_contract_target,
+)
+from greenrobin_stocks._option_orders._placement.checks import (
     check_direction_for_side as check_direction_for_side,
 )
 from greenrobin_stocks._option_orders._placement.checks import check_price as check_price

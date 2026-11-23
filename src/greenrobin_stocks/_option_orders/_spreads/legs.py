@@ -29,18 +29,17 @@ from typing import Final, cast
 
 from greenrobin_stocks._accounts import check_account_number
 from greenrobin_stocks._market_data import normalize_symbol
-from greenrobin_stocks._models.numeric_input import check_number
-from greenrobin_stocks._models.time_input import check_day, day_text
 from greenrobin_stocks._option_orders._placement import (
     DIRECTIONS,
-    OPTION_TYPES,
     POSITION_EFFECTS,
     SIDES,
     TIMES_IN_FORCE,
     ContractTarget,
     IdTarget,
+    RawContract,
     Side,
     check_choice,
+    check_contract_target,
     check_price,
     check_whole_quantity,
 )
@@ -225,10 +224,8 @@ def check_leg(index: int, leg: object, symbol: str) -> SpreadLeg:
         # ``resolve_spread_legs`` checks the id before any leg's request.
         target = IdTarget(keys["option_id"])
     else:
-        day = check_day(keys["expiration_date"], f"{label}.expiration_date")
-        strike = check_number(keys["strike"], f"{label}.strike")
-        option_type = check_choice(keys["option_type"], f"{label}.option_type", OPTION_TYPES)
-        target = ContractTarget(symbol, day_text(day), strike, option_type)
+        contract = RawContract(symbol, keys["expiration_date"], keys["strike"], keys["option_type"])
+        target = check_contract_target(contract, f"{label}.")
     effect = check_choice(keys["effect"], f"{label}.effect", POSITION_EFFECTS)
     side: Side = check_choice(keys["action"], f"{label}.action", SIDES)
     ratio = check_whole_quantity(keys["ratio_quantity"], f"{label}.ratio_quantity")

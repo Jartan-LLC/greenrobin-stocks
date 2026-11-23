@@ -2,7 +2,7 @@
 
 Each case serves the lookup and the listing, the default listed last, and fails the one POST:
 the method raises the request path's exception after exactly that POST and waits for no retry.
-A failure of the POST after it was sent, but a 4xx refusal, carries the note that the order may
+A failure of the POST after it was sent, except a 4xx refusal, carries the note that the order may
 have been placed.
 A refused POST and an off-tick refusal run inside the leak check with the listing's synthetic
 numbers and URLs planted, and with a given account number; no record from placement's own

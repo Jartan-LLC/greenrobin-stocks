@@ -57,6 +57,7 @@ PLACEMENT_NAMES = {
     "check_price",
     "check_choice",
     "check_direction_for_side",
+    "check_contract_target",
     "check_tick",
     "ContractTarget",
     "IdTarget",
