@@ -460,9 +460,9 @@ orders = rh.find_stock_orders(symbol="AAPL", quantity="1")
 ### Pass options by keyword
 
 Every argument that has a default is keyword-only, except `login`'s `username` and `password`, and
-so are `expiration_date`, `strike` and `option_type` of the single-leg option order methods and
-`spread` of the spread methods. A positional call raises `TypeError`. Pass each of these by its
-4.0.0 name, as the "Arguments" list gives it.
+so are `expiration_date`, `strike` and `option_type` of the single-leg option order methods,
+`trail_type` of the trailing-stop methods and `spread` of the spread methods. A positional call
+raises `TypeError`. Pass each of these by its 4.0.0 name, as the "Arguments" list gives it.
 
 Find:
 
@@ -651,6 +651,29 @@ Write:
 ```python
 rh.order_buy_limit("AAPL", 1, "150", market_hours="extended_hours")
 rh.order_sell_market("AAPL", 1)
+```
+
+### Pass trail_type to trailing stops
+
+`order_buy_trailing_stop`, `order_sell_trailing_stop` and `order_trailing_stop` require
+`trail_type`, keyword-only: `"percentage"` for a trail of `trail_amount` percent of the price,
+or `"amount"` for a trail of `trail_amount` dollars. 3.4.0 defaulted it to `"percentage"`, so
+`order_sell_trailing_stop("AAPL", 10, 5)` placed a 5% trail, not a $5 one. A call without
+`trail_type` raises `TypeError` before anything is sent. Pass `trail_type="percentage"` to keep
+3.4.0's trail.
+
+Find:
+
+```python
+rh.order_sell_trailing_stop("AAPL", 10, 5)
+rh.order_buy_trailing_stop("AAPL", 10, 2.5, trailType="amount")
+```
+
+Write:
+
+```python
+rh.order_sell_trailing_stop("AAPL", 10, "5", trail_type="percentage")
+rh.order_buy_trailing_stop("AAPL", 10, "2.5", trail_type="amount")
 ```
 
 ### Put the symbol first in single-leg option orders
@@ -978,7 +1001,7 @@ Write:
 
 ```python
 rh.order_sell_stop_loss("AAPL", 10, "140", time_in_force="gtc")
-rh.order_sell_trailing_stop("AAPL", 10, "5", time_in_force="gtc")
+rh.order_sell_trailing_stop("AAPL", 10, "5", trail_type="percentage", time_in_force="gtc")
 rh.order_sell_option_limit(
     "AAPL",
     1,
@@ -1349,7 +1372,9 @@ rh.order_sell_option_limit(
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_buy_trailing_stop`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
 - `order_buy_trailing_stop`, argument `trailAmount`: renamed to `trail_amount`.
-- `order_buy_trailing_stop`, argument `trailType`: renamed to `trail_type`, keyword-only.
+- `order_buy_trailing_stop`, argument `trailType`: renamed to `trail_type`, keyword-only and now
+  required: pass `trail_type="percentage"` for 3.4.0's default, a trail of `trail_amount` percent,
+  or `trail_type="amount"` for a trail in dollars.
 - `order_crypto`, argument `amountIn`: renamed to `amount_in`, keyword-only.
 - `order_crypto`, argument `jsonify`: removed; drop it. A refused order raises
   `RequestRefusedError` with Robinhood's `status` and `body`.
@@ -1452,7 +1477,9 @@ rh.order_sell_option_limit(
   `RequestRefusedError` with Robinhood's `status` and `body`.
 - `order_sell_trailing_stop`, argument `timeInForce`: renamed to `time_in_force`, keyword-only.
 - `order_sell_trailing_stop`, argument `trailAmount`: renamed to `trail_amount`.
-- `order_sell_trailing_stop`, argument `trailType`: renamed to `trail_type`, keyword-only.
+- `order_sell_trailing_stop`, argument `trailType`: renamed to `trail_type`, keyword-only and now
+  required: pass `trail_type="percentage"` for 3.4.0's default, a trail of `trail_amount` percent,
+  or `trail_type="amount"` for a trail in dollars.
 - `post_symbols_to_watchlist`, argument `inputSymbols`: renamed to `input_symbols`.
 - `unlink_bank_account`, argument `id`: renamed to `bank_id`.
 - `withdrawl_funds_to_bank_account`, argument `info`: removed; read the field as an attribute of

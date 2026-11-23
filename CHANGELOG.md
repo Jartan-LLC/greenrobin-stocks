@@ -105,7 +105,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
     `order_buy_option_limit_by_id`, `order_buy_option_market_by_id`,
     `order_buy_option_stop_limit_by_id`, `order_sell_option_limit_by_id`,
     `order_sell_option_market_by_id` and `order_sell_option_stop_limit_by_id` (#74).
-  - `order_trailing_stop(symbol, quantity, side, trail_amount, ...)`.
+  - `order_trailing_stop(symbol, quantity, side, trail_amount, *, trail_type, ...)`, with
+    `trail_type` required.
 - `account_number` on `build_holdings`, `deposit_funds_to_robinhood_account`,
   `download_all_documents`, `export_completed_option_orders`, `find_stock_orders`,
   `get_all_positions`, `get_day_trades`, `get_dividends`, `get_documents`,
@@ -305,6 +306,12 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   its quantity is rounded up to 6 places. A market buy, a by-dollar order or a trailing stop
   whose quote lacks the price it is computed from, or gives zero or a negative one, raises
   `IncompleteResponseError` before any order is sent.
+- Breaking: `order_buy_trailing_stop` and `order_sell_trailing_stop` require `trail_type`,
+  keyword-only, as the new `order_trailing_stop` does: `"percentage"` for a trail of
+  `trail_amount` percent of the price, `"amount"` for a trail in dollars. 3.4.0 defaulted it to
+  `"percentage"`, so `order_sell_trailing_stop("AAPL", 10, 5)` placed a 5% trail, not a $5
+  one. A call without it raises `TypeError` before anything is sent; pass
+  `trail_type="percentage"` to keep 3.4.0's trail.
 - Breaking: single-leg option orders take the symbol first: `order_buy_option_limit(symbol,
   quantity, position_effect, credit_or_debit, price, *, expiration_date, strike,
   option_type, account_number=None, time_in_force="gfd")`, and the same order for
