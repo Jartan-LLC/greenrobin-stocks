@@ -97,6 +97,7 @@ def _checked_time_in_force(value: object) -> str:
         )
         raise TypeError(msg)
     checked = value.strip().casefold()
+    # Not ``choice`` on ``checked``: its message would quote the trimmed value, not the caller's.
     if checked not in TIMES_IN_FORCE:
         msg = f"time_in_force must be one of {joined(TIMES_IN_FORCE)}, not {value!r}"
         raise ValueError(msg)

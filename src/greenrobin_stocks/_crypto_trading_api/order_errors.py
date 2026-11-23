@@ -204,7 +204,8 @@ class CryptoApiOrderUnexpectedResponseError(UnexpectedResponseError, CryptoApiOr
 
 
 # Each kind a POST or reading its answer raises, with its subclass above, the most specific
-# kind first.
+# kind first. The constructors are typed ``Callable[..., ...]``: each takes only its own kind
+# as ``sent``, so pyright refuses every one against a ``Protocol`` taking any ``Exception``.
 _SUBCLASSES: tuple[tuple[type[Exception], Callable[..., CryptoApiOrderSentError]], ...] = (
     (CryptoApiKeysRefusedError, CryptoApiOrderKeysRefusedError),
     (RetryLaterError, CryptoApiOrderRetryLaterError),
