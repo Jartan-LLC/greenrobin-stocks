@@ -547,13 +547,11 @@ class SyncMethods(SyncCore):
         whole). Each number is a ``Decimal``, a ``str`` or an ``int``, sent exactly as given, and
         must be greater than zero; a ``float`` or a ``bool`` raises ``TypeError``.
 
-        The stop price is computed from the last regular-hours trade price: less the trail for a
-        sell, plus the trail for a buy. It is rounded toward the market to its increment, up for a
-        sell and down for a buy, so the trail is never wider than asked. A buy's limit price is its
-        stop price times 1.05, rounded up. The trail is sent as written. The order is refused when
-        the last trade price isn't above zero, when a sell's stop price would be at or below zero,
-        and when the rounded stop price isn't below the last trade price for a sell or above it for
-        a buy, as a trail under one increment can make it.
+        The stop price is the last regular-hours trade price plus the trail, rounded down to its
+        increment, toward the market, so the trail is never wider than asked. The limit price is
+        the stop price times 1.05, rounded up. The trail is sent as written. The order is refused
+        when the last trade price isn't above zero, and when the rounded stop price isn't above the
+        last trade price, as a trail under one increment can make it.
 
         ``trail_type`` is ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
         ``"amount"``, for a trail of ``trail_amount`` dollars.
@@ -1146,13 +1144,11 @@ class SyncMethods(SyncCore):
         whole). Each number is a ``Decimal``, a ``str`` or an ``int``, sent exactly as given, and
         must be greater than zero; a ``float`` or a ``bool`` raises ``TypeError``.
 
-        The stop price is computed from the last regular-hours trade price: less the trail for a
-        sell, plus the trail for a buy. It is rounded toward the market to its increment, up for a
-        sell and down for a buy, so the trail is never wider than asked. A buy's limit price is its
-        stop price times 1.05, rounded up. The trail is sent as written. The order is refused when
-        the last trade price isn't above zero, when a sell's stop price would be at or below zero,
-        and when the rounded stop price isn't below the last trade price for a sell or above it for
-        a buy, as a trail under one increment can make it.
+        The stop price is the last regular-hours trade price less the trail, rounded up to its
+        increment, toward the market, so the trail is never wider than asked. The trail is sent as
+        written. The order is refused when the last trade price isn't above zero, when the stop
+        price would be at or below zero, and when the rounded stop price isn't below the last trade
+        price, as a trail under one increment can make it.
 
         ``trail_type`` is ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
         ``"amount"``, for a trail of ``trail_amount`` dollars.
@@ -1962,13 +1958,11 @@ class AsyncMethods(AsyncCore):
         whole). Each number is a ``Decimal``, a ``str`` or an ``int``, sent exactly as given, and
         must be greater than zero; a ``float`` or a ``bool`` raises ``TypeError``.
 
-        The stop price is computed from the last regular-hours trade price: less the trail for a
-        sell, plus the trail for a buy. It is rounded toward the market to its increment, up for a
-        sell and down for a buy, so the trail is never wider than asked. A buy's limit price is its
-        stop price times 1.05, rounded up. The trail is sent as written. The order is refused when
-        the last trade price isn't above zero, when a sell's stop price would be at or below zero,
-        and when the rounded stop price isn't below the last trade price for a sell or above it for
-        a buy, as a trail under one increment can make it.
+        The stop price is the last regular-hours trade price plus the trail, rounded down to its
+        increment, toward the market, so the trail is never wider than asked. The limit price is
+        the stop price times 1.05, rounded up. The trail is sent as written. The order is refused
+        when the last trade price isn't above zero, and when the rounded stop price isn't above the
+        last trade price, as a trail under one increment can make it.
 
         ``trail_type`` is ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
         ``"amount"``, for a trail of ``trail_amount`` dollars.
@@ -2561,13 +2555,11 @@ class AsyncMethods(AsyncCore):
         whole). Each number is a ``Decimal``, a ``str`` or an ``int``, sent exactly as given, and
         must be greater than zero; a ``float`` or a ``bool`` raises ``TypeError``.
 
-        The stop price is computed from the last regular-hours trade price: less the trail for a
-        sell, plus the trail for a buy. It is rounded toward the market to its increment, up for a
-        sell and down for a buy, so the trail is never wider than asked. A buy's limit price is its
-        stop price times 1.05, rounded up. The trail is sent as written. The order is refused when
-        the last trade price isn't above zero, when a sell's stop price would be at or below zero,
-        and when the rounded stop price isn't below the last trade price for a sell or above it for
-        a buy, as a trail under one increment can make it.
+        The stop price is the last regular-hours trade price less the trail, rounded up to its
+        increment, toward the market, so the trail is never wider than asked. The trail is sent as
+        written. The order is refused when the last trade price isn't above zero, when the stop
+        price would be at or below zero, and when the rounded stop price isn't below the last trade
+        price, as a trail under one increment can make it.
 
         ``trail_type`` is ``"percentage"``, for a trail of ``trail_amount`` percent of the price, or
         ``"amount"``, for a trail of ``trail_amount`` dollars.

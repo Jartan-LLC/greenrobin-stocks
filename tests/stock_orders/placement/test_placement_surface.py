@@ -83,7 +83,21 @@ GFD_ONLY = [
     "later day."
 ]
 COLLAR = ["A market buy is sent as a limit order at the ask rounded up to its increment"]
-TRAILING = [
+TRAILING = ["The trail is sent as written.", "trail_type is percentage"]
+TRAILING_BUY = [
+    "The stop price is the last regular-hours trade price plus the trail, rounded down to its "
+    "increment, toward the market, so the trail is never wider than asked.",
+    "The limit price is the stop price times 1.05, rounded up.",
+    "The order is refused when the last trade price isn't above zero, and when the rounded stop "
+    "price isn't above the last trade price",
+]
+TRAILING_SELL = [
+    "The stop price is the last regular-hours trade price less the trail, rounded up to its "
+    "increment, toward the market, so the trail is never wider than asked.",
+    "The order is refused when the last trade price isn't above zero, when the stop price would "
+    "be at or below zero, and when the rounded stop price isn't below the last trade price",
+]
+TRAILING_BOTH = [
     "The stop price is computed from the last regular-hours trade price: less the trail for a "
     "sell, plus the trail for a buy.",
     "It is rounded toward the market to its increment, up for a sell and down for a buy, so "
@@ -92,7 +106,6 @@ TRAILING = [
     "The order is refused when the last trade price isn't above zero, when a sell's stop price "
     "would be at or below zero, and when the rounded stop price isn't below the last trade price "
     "for a sell or above it for a buy",
-    "trail_type is percentage",
 ]
 DOLLAR = [
     "rounded up to 6 decimal places, so the order is never under the amount and is over it "
@@ -131,12 +144,20 @@ RULES: dict[str, list[str]] = {
     "order_sell_stop_loss": [*REGULAR_ONLY, *GFD_OR_GTC, *STOP_EXPIRY, *PRICE_RULE, *NONE_PRICE],
     "order_buy_stop_limit": [*REGULAR_ONLY, *GFD_OR_GTC, *STOP_EXPIRY, *PRICE_RULE, *NONE_PRICE],
     "order_sell_stop_limit": [*REGULAR_ONLY, *GFD_OR_GTC, *STOP_EXPIRY, *PRICE_RULE, *NONE_PRICE],
-    "order_buy_trailing_stop": [*REGULAR_ONLY, *GFD_OR_GTC, *STOP_EXPIRY, *TRAILING, *NONE_NUMBER],
+    "order_buy_trailing_stop": [
+        *REGULAR_ONLY,
+        *GFD_OR_GTC,
+        *STOP_EXPIRY,
+        *TRAILING,
+        *TRAILING_BUY,
+        *NONE_NUMBER,
+    ],
     "order_sell_trailing_stop": [
         *REGULAR_ONLY,
         *GFD_OR_GTC,
         *STOP_EXPIRY,
         *TRAILING,
+        *TRAILING_SELL,
         *NONE_NUMBER,
         "the stop price would be at or below zero",
     ],
@@ -145,6 +166,7 @@ RULES: dict[str, list[str]] = {
         *GFD_OR_GTC,
         *STOP_EXPIRY,
         *TRAILING,
+        *TRAILING_BOTH,
         *SIDE,
         *NONE_NUMBER,
     ],
