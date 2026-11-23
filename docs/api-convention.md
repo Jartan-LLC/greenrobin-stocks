@@ -515,9 +515,11 @@ closes when they are done.
   block that holds it. Stopping closes the connection; the loop over the stream then ends without
   an exception, no further model arrives, and stopping again does nothing. `close()` may be called
   from another thread while the loop waits, and `aclose()` from another task: the wait ends at
-  once, with no model. Cancelling the task that waits on an `AsyncClient` stream closes the
-  connection, and the cancellation propagates. When the caller's code raises inside the block or
-  leaves it, the connection is closed and the caller sees their own exception.
+  once, with no model. A second stop from another thread or task returns at once, possibly before
+  the first has released the connection. Cancelling the task that waits on an `AsyncClient`
+  stream closes the connection, and the cancellation propagates. When the caller's code raises
+  inside the block or leaves it, the connection is closed and the caller sees their own
+  exception.
 - **Failures (R-6).** The loop ends normally only after the caller stops the stream. Every other
   end raises from the loop: a refused message, a stream that Robinhood ends or whose connection is
   lost, a stream silent for longer than the method's documented bound. R-6's exception for a

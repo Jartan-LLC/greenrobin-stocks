@@ -193,7 +193,9 @@ class QuoteStream(Iterator[StockQuoteUpdate]):
     def close(self) -> None:
         """Close the stream and its connection; from any thread. Closing again does nothing.
 
-        A wait for the next update in another thread ends at once, with no update.
+        A wait for the next update in another thread ends at once, with no update. A close
+        from another thread returns at once, possibly before an earlier close has released
+        the connection.
         """
         feed = self._feed
         if feed.stop():
@@ -259,7 +261,9 @@ class AsyncQuoteStream(AsyncIterator[StockQuoteUpdate]):
     async def aclose(self) -> None:
         """Close the stream and its connection; from any task. Closing again does nothing.
 
-        A wait for the next update in another task ends at once, with no update.
+        A wait for the next update in another task ends at once, with no update. A close
+        from another task returns at once, possibly before an earlier close has released
+        the connection.
         """
         feed = self._feed
         if feed.stop():
