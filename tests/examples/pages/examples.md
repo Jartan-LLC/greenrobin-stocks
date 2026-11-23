@@ -6,7 +6,7 @@ Replace `"username"` and `"password"` with your Robinhood login;
 [Logging in](project:authentication.md#logging-in) says what happens when Robinhood asks you to
 approve it.
 
-Responses are models: read a field by its attribute, and any field the model doesn't name
+Responses are models: read a field by its attribute, and read a field the model doesn't name
 through its `.raw`, the payload Robinhood sent, unchanged.
 
 ## Read the holdings of an account

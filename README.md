@@ -54,7 +54,7 @@ covers it:
   [test](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/tests/stock_orders/placement/test_refusals.py)).
 - robin_stocks 3.4.0 sent a crypto order's POST up to three times, resending it with the same
   `ref_id` after a timeout or a failed send, when the first may already have reached Robinhood;
-  4.0.0 sends an order POST once
+  4.0.0 sends an order POST once, resending it only after a 401 that renewed the session
   ([issue 45](https://github.com/Jartan-LLC/greenrobin-stocks/issues/45),
   [test](https://github.com/Jartan-LLC/greenrobin-stocks/blob/main/tests/crypto/test_crypto_order_failures.py)).
 - robin_stocks 3.4.0 sent an `extendedHours=True` stock order with `market_hours` left at

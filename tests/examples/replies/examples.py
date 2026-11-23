@@ -2,8 +2,8 @@
 
 Task *k* is blocks ``2k - 1`` and ``2k``, which send the same requests. Each registration
 answers the password login's token POST, then its task's requests in order. Every value is
-made up: the suite's synthetic token answer, the holdings and stock order tests' scrubbed
-fixtures, a made-up order id and a made-up refusal reason.
+made up or comes from a scrubbed fixture: the suite's synthetic token answer, the holdings and
+stock order tests' fixtures, a made-up order id and a made-up refusal reason.
 """
 
 from collections.abc import Callable, Mapping

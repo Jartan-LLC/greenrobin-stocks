@@ -149,19 +149,23 @@ happens ([`FullLoginRequiredError`](project:#greenrobin_stocks.FullLoginRequired
 ### SessionUsernameMismatchError
 
 Derives from `GreenrobinStocksError`. The session file holds a session that isn't the client's
-username's; a full login records its username in the file it writes. `login()` given a username
-raises it before it sends anything when the file records another username, ignoring case and
-leading or trailing spaces, or records none, such as one a token login wrote. `login()` given no
-username uses any session file, but raises it when the username typed at its prompt differs from
-one the file records, before that full login is posted. A full login whose file, by the time it
-saves, records another username, saved by another account's login meanwhile, raises it too. A
-login that raises it leaves the client logged out and the file as it is. A client whose session
-records a username raises it when, renewing its session, it finds in the file a pair saved for
-another username or for none: it sends nothing, and the file and the client's session are left
-as they are. `session_file` names the file, and so does the message, which names neither
-username. Each account needs its own session file, and so does a token login beside clients
-logged in with a username, so build the other client with a different `session_name` or
-`session_path`
+username's; a full login records its username in the file it writes. Each account needs its own
+session file, and so does a token login beside clients logged in with a username, so build the
+other client with a different `session_name` or `session_path`. `session_file` names the file,
+and so does the message, which names neither username. It is raised:
+
+- by `login()` given a username, before it sends anything, when the file records another
+  username, ignoring case and leading or trailing spaces, or records none, such as one a token
+  login wrote;
+- by `login()` given no username, which uses any session file, when the username typed at its
+  prompt differs from one the file records, before that full login is posted;
+- by a full login whose file, by the time it saves, records another username, saved by another
+  account's login meanwhile;
+- by a client whose session records a username when, renewing its session, it finds in the file
+  a pair saved for another username or for none: it sends nothing, and the file and the client's
+  session are left as they are.
+
+A login that raises it leaves the client logged out and the file as it is
 ([`SessionUsernameMismatchError`](project:#greenrobin_stocks.SessionUsernameMismatchError)).
 
 ### VerificationTimeoutError

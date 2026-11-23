@@ -52,9 +52,6 @@ def synthetic_package(
         del sys.modules[name]
 
 
-# --- python_blocks -------------------------------------------------------------------
-
-
 def test_backtick_and_tilde_fences_are_blocks() -> None:
     markdown = f"Text.\n\n{FENCE}python\nx = 1\n{FENCE}\n\n~~~python\ny = 2\n~~~\n"
 
@@ -112,9 +109,6 @@ def test_n_runnable_blocks_give_n_blocks_in_file_order() -> None:
     assert python_blocks(markdown) == ["n = 0\n", "n = 1\n", "n = 2\n"]
 
 
-# --- collect, keys and names -----------------------------------------------------------
-
-
 def test_collect_reads_the_readme_then_each_page_and_names_each_block(tmp_path: Path) -> None:
     pages = tmp_path / "tests" / "examples" / "pages"
     pages.mkdir(parents=True)
@@ -162,9 +156,6 @@ def test_replies_module_is_derived_from_the_path(path: str, module: str) -> None
     assert replies_module(path) == module
 
 
-# --- replies_for ---------------------------------------------------------------------
-
-
 def test_replies_for_an_absent_module_is_none(synthetic_package: Callable[[str, str], str]) -> None:
     present = synthetic_package("present", "REPLIES = {}\n")
 
@@ -207,9 +198,6 @@ def test_run_block_registers_the_blocks_replies_before_running_it(
     run_block(Block("tests/examples/pages/runner-synthetic.md", 1, text), http)
 
     assert [str(call.request.url) for call in http.calls] == [url]
-
-
-# --- run_block: execution --------------------------------------------------------------
 
 
 def test_a_raising_block_raises_and_its_traceback_names_the_file_and_block(http: HttpMock) -> None:
@@ -261,8 +249,6 @@ def test_a_block_does_not_see_another_blocks_names(http: HttpMock) -> None:
     with pytest.raises(NameError, match="runner_shared"):
         run_block(Block(page, 2, "runner_shared\n"), http)
 
-
-# --- run_block: restored state -----------------------------------------------------------
 
 PROBE = """\
 import logging
@@ -352,9 +338,6 @@ def test_run_block_restores_the_state_a_block_changes(
     assert len(module.CLOSED) == 2
     assert loop_calls[0] is not None
     assert loop_calls[-1] is None
-
-
-# --- run_block: isolation --------------------------------------------------------------
 
 
 def test_a_block_sees_a_home_under_pytests_temp_directory(
