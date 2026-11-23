@@ -113,8 +113,9 @@ def resolve_chain(state: ClientState, symbol: str) -> Routine[ChainRef]:
         refs = yield from resolve_chains(state, symbol)
         return pick_chain(symbol, refs)
     listed = yield from listed_chains(state, symbol)
-    picked = pick_chain(symbol, [ref for ref, _ in listed])
-    record = next(record for ref, record in listed if ref is picked)
+    refs = [ref for ref, _ in listed]
+    picked = pick_chain(symbol, refs)
+    _, record = listed[refs.index(picked)]
     return replace(picked, record=build(OptionChain, record))
 
 

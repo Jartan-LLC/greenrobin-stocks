@@ -6,7 +6,7 @@ outside its list raises ``ValueError``.
 """
 
 from collections.abc import Mapping
-from typing import Literal, TypeAlias, TypedDict, Unpack, cast, get_args
+from typing import Final, Literal, TypeAlias, TypedDict, Unpack, cast, get_args
 
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import IncompleteResponseError, normalize_symbol
@@ -45,9 +45,9 @@ class OptionHistoricalsKeywords(TypedDict, total=False):
 
 
 # The accepted values, in the order the ValueError lists them.
-INTERVALS: tuple[str, ...] = get_args(Interval)
-SPANS: tuple[str, ...] = get_args(Span)
-BOUNDS: tuple[str, ...] = get_args(Bounds)
+INTERVALS: Final[tuple[str, ...]] = get_args(Interval)
+SPANS: Final[tuple[str, ...]] = get_args(Span)
+BOUNDS: Final[tuple[str, ...]] = get_args(Bounds)
 _ACCEPTED = {"interval": INTERVALS, "span": SPANS, "bounds": BOUNDS}
 _DEFAULTS = {"interval": "hour", "span": "week", "bounds": "regular"}
 

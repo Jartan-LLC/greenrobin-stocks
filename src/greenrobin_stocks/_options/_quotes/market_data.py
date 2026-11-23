@@ -5,7 +5,6 @@ The result of these reads is the quote itself, so an option whose market-data en
 such an option with no quote instead.
 """
 
-from contextlib import suppress
 from typing import TypeVar, cast
 
 from greenrobin_stocks._core import ClientState, Routine
@@ -28,15 +27,15 @@ _Found = TypeVar("_Found")
 
 
 def marker_if_unknown(symbol: str, lookup: Routine[_Found]) -> Routine[_Found | UnknownSymbol]:
-    """Run one ticker's lookup, giving the ticker's marker instead when it is unknown.
-
-    ``lookup`` must not return ``None``, which would read as an unknown ticker.
-    """
-    found: _Found | None = None
-    with suppress(UnknownSymbolError):
+    """Run one ticker's lookup, giving the ticker's marker instead when it is unknown."""
+    try:
         found = yield from lookup
+    except UnknownSymbolError:
+        pass
+    else:
+        return found
     # Built outside the handler, so no later exception carries the lookup's as context.
-    return UnknownSymbol(symbol) if found is None else found
+    return UnknownSymbol(symbol)
 
 
 def market_data_by_id(state: ClientState, option_id: object) -> Routine[OptionQuote]:

@@ -24,6 +24,7 @@ fail naming it.
 
 Other slots import the option operations, and the contract check and search core the
 option orders build on, from this package, which re-imports them from ``_lookups``.
+``OptionFilters`` is re-imported beside ``CheckedContract``, the contract type built on it.
 ``_quotes`` and ``_positions`` import them from ``_lookups`` directly, since this module
 imports those two and importing it from them would be a cycle.
 """
