@@ -35,11 +35,11 @@ class SyncMethods(SyncCore):
         ``QuoteStreamTimeoutError`` either while Robinhood's keepalives arrive. Whether
         Robinhood respells any symbol isn't known.
 
-        A quiet market isn't an error: Robinhood's stream sends a keepalive when it has
-        nothing else, and the library sends its own every 30 seconds while the loop waits
-        for the next update. It sends nothing while the caller's code runs between updates,
-        so a loop that spends a minute or more on one update may find that Robinhood ended
-        the stream. The loop ends normally only after the caller stops the stream; every
+        A quiet market isn't an error: when observed, Robinhood's stream sent a keepalive
+        every few seconds when it had nothing else, and the library sends its own every 30
+        seconds while the loop waits for the next update. It sends nothing while the caller's
+        code runs between updates, so a loop that spends a minute or more on one update may
+        find that Robinhood ended the stream. The loop ends normally only after the caller stops the stream; every
         other end raises from it: ``QuoteStreamEndedError`` when Robinhood ends the stream,
         refuses a message or sends one the library can't read, when the connection is
         lost (a write Robinhood hasn't taken within the client's write timeout counts as
