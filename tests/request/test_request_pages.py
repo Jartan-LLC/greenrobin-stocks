@@ -4,6 +4,8 @@ A ``next`` link is followed only to an HTTPS host on ``robinhood.com``, and noth
 to a link refused.
 """
 
+import logging
+
 import httpx2
 import pytest
 
@@ -268,6 +270,23 @@ def test_a_next_link_on_robinhood_is_followed(client: Client, http: HttpMock, ho
 
     assert read(client) == [1, 2]
     assert str(http.calls[1].request.url) == link
+
+
+def test_a_followed_link_the_redaction_rule_cant_split_is_logged_as_the_placeholder(
+    caplog: pytest.LogCaptureFixture, client: Client, http: HttpMock
+):
+    # httpx2 accepts the full-width "#" in the userinfo, so the host rule follows the link,
+    # but urlsplit refuses it.
+    caplog.set_level(logging.DEBUG)
+    link = "https://a\uff03b@api.robinhood.com/positions/?cursor=c2"
+    http.get(FIRST, json=page([1], link))
+    # Registered as sent: the mock splits its URLs with urlsplit too.
+    http.get(str(httpx2.URL(link)), json=page([2], None))
+
+    assert read(client) == [1, 2]
+    assert len(http.calls) == 2
+    sent = [r.args for r in caplog.records if r.name.startswith("greenrobin_stocks")]
+    assert sent == [("GET", f"{API}/positions/", 200), ("GET", "<unparsable URL>", 200)]
 
 
 # A caller-built client's default params never replace a link's own query

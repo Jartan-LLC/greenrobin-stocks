@@ -26,6 +26,7 @@ from greenrobin_stocks import (
 )
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._request import install_session_hook, paginate, request, request_document
+from greenrobin_stocks._request.redaction import redact_url
 from tests.conftest import HttpMock
 from tests.harness import HarnessRun
 from tests.request.leak_check import leak_check
@@ -349,3 +350,15 @@ def test_an_account_number_in_path_query_and_fragment_shows_as_the_rule_gives_it
     assert (
         str(raised.value) == f"Robinhood refused: GET {REDACTED_PLANTED_ACCOUNT_PATH}, status 400"
     )
+
+
+# A URL the rule can't split is named by a fixed placeholder, none of it shown
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["https://a\uff03b@api.robinhood.com/accounts/?cursor=x", "http://[a@c/"],
+    ids=["full-width-hash-in-userinfo", "unclosed-bracket"],
+)
+def test_a_url_urlsplit_refuses_is_redacted_whole(url: str):
+    assert redact_url(url) == "<unparsable URL>"
