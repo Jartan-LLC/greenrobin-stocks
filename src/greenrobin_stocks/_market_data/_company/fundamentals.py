@@ -39,16 +39,20 @@ def _checked_refs(refs: object) -> list[InstrumentRef]:
     return list(distinct.values())
 
 
-def _symbol_by_instrument(
-    refs: list[InstrumentRef],
-) -> Callable[[Mapping[str, Any]], str | None]:
-    symbols = {ref.id.lower(): ref.symbol for ref in refs}
-
+def _symbol_by_instrument(sent: Mapping[str, str]) -> Callable[[Mapping[str, Any]], str | None]:
     def key(record: Mapping[str, Any]) -> str | None:
         instrument_id = instrument_id_of_url(record.get("instrument"))
-        return None if instrument_id is None else symbols.get(instrument_id)
+        return None if instrument_id is None else sent.get(instrument_id)
 
     return key
+
+
+def _for_symbol(entry: Fundamentals | UnknownSymbol, symbol: str) -> Fundamentals | UnknownSymbol:
+    if entry.symbol == symbol:
+        return entry
+    if isinstance(entry, UnknownSymbol):
+        return UnknownSymbol(symbol)
+    return fundamentals_with_symbol(entry.raw, symbol)
 
 
 def fundamentals_for_refs(
@@ -56,45 +60,46 @@ def fundamentals_for_refs(
 ) -> Routine[list[Fundamentals | UnknownSymbol]]:
     """Read the fundamentals of several instruments, ``FUNDAMENTALS_BATCH`` per request.
 
+    Each instrument is sent once, under the first symbol whose ref names it, so refs that
+    share an instrument id share one record and count once toward a request's limit.
+
     Args:
         state: The client's state.
-        refs: Each symbol's instrument, one ref per instrument; a repeated symbol keeps
-            its first ref. Refs sharing an instrument id aren't caught: its record is filed
-            under the last of their symbols and the others are ``UnknownSymbol``, or the call
-            raises ``UnexpectedResponseError`` when Robinhood answers that instrument for more
-            than one of them, or in a request without that last symbol. Checked before the
-            request.
+        refs: Each symbol's instrument; a repeated symbol keeps its first ref.
 
     Returns:
         One entry per distinct ref symbol, in order: its ``Fundamentals``, whose ``symbol``
         is the ref's, or ``UnknownSymbol`` for a ``null`` item and for every symbol of a
-        request Robinhood answers with its all-inactive 400. ``[]`` with no request for no
-        refs.
+        request Robinhood answers with its all-inactive 400. Symbols whose refs share an
+        instrument id each get that instrument's entry, under their own symbol. ``[]`` with
+        no request for no refs.
 
     Raises:
         TypeError: ``refs`` isn't a sequence of ``InstrumentRef``; nothing is sent.
-        UnexpectedResponseError: A record's ``instrument`` names no ref's instrument of its
-            request, or a request's records don't match its refs one to one.
+        UnexpectedResponseError: A record's ``instrument`` names no instrument of its
+            request, or a request's records don't match its instruments one to one.
         RequestFailedError: Any other request failure, for the whole call; no request
             follows a failed one.
     """
     distinct = _checked_refs(refs)
-    key = _symbol_by_instrument(distinct)
+    sent: dict[str, str] = {}
+    for ref in distinct:
+        sent.setdefault(ref.id.lower(), ref.symbol)
 
     def build_record(symbol: str, record: Mapping[str, Any]) -> Fundamentals:
         return fundamentals_with_symbol(record, symbol)
 
-    return (
-        yield from read_by_symbols(
-            state,
-            FUNDAMENTALS,
-            [ref.symbol for ref in distinct],
-            batch=FUNDAMENTALS_BATCH,
-            key=key,
-            build=build_record,
-            field="instrument",
-        )
+    entries = yield from read_by_symbols(
+        state,
+        FUNDAMENTALS,
+        list(sent.values()),
+        batch=FUNDAMENTALS_BATCH,
+        key=_symbol_by_instrument(sent),
+        build=build_record,
+        field="instrument",
     )
+    by_instrument = dict(zip(sent, entries, strict=True))
+    return [_for_symbol(by_instrument[ref.id.lower()], ref.symbol) for ref in distinct]
 
 
 def fundamentals_for_symbols(
@@ -103,9 +108,9 @@ def fundamentals_for_symbols(
     """Read the fundamentals of several symbols: ``get_fundamentals``'s routine.
 
     Quotes requests of ``QUOTES_BATCH`` symbols read each symbol's instrument, then
-    fundamentals requests of ``FUNDAMENTALS_BATCH`` read the known ones, one after another:
-    two requests for up to ``FUNDAMENTALS_BATCH`` symbols, one when none is known, and one
-    more per further batch of either.
+    fundamentals requests of ``FUNDAMENTALS_BATCH`` instruments read the known ones, one
+    after another: two requests for up to ``FUNDAMENTALS_BATCH`` symbols, one when none is
+    known, and one more per further batch of either.
 
     Args:
         state: The client's state.
@@ -113,8 +118,9 @@ def fundamentals_for_symbols(
 
     Returns:
         One entry per distinct symbol, in the order first asked: its ``Fundamentals``, or
-        ``UnknownSymbol`` when either request reports it unknown. ``[]`` with no request for
-        no symbols.
+        ``UnknownSymbol`` when either request reports it unknown. Symbols the quotes put on
+        one instrument each get that instrument's entry, under their own symbol. ``[]`` with
+        no request for no symbols.
 
     Raises:
         TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.

@@ -126,6 +126,24 @@ def test_several_symbols_match_by_instrument_and_mark_an_unknown_in_place(
     assert no_log_records(caplog)
 
 
+def test_two_symbols_quoted_under_one_instrument_each_get_its_record(
+    client: Client, http: HttpMock
+):
+    answer_quotes(
+        http, "AAPL,AAPL2", json=results(quote("AAPL"), {**quote("AAPL"), "symbol": "AAPL2"})
+    )
+    answer_fundamentals(http, "AAPL", json=results(fundamentals("AAPL", pe_ratio="30.25")))
+
+    entries = client.get_fundamentals(["AAPL", "AAPL2"])
+
+    records = [entry for entry in entries if isinstance(entry, Fundamentals)]
+    assert [(record.symbol, record.pe_ratio) for record in records] == [
+        ("AAPL", Decimal("30.25")),
+        ("AAPL2", Decimal("30.25")),
+    ]
+    assert sent(http) == [quotes_request("AAPL,AAPL2"), fundamentals_request("AAPL")]
+
+
 def test_a_few_known_symbols_cost_two_requests_each_carrying_all_of_them(
     client: Client, http: HttpMock
 ):

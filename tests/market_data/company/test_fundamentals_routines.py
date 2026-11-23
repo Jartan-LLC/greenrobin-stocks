@@ -22,12 +22,14 @@ from greenrobin_stocks._market_data._company import (
     fundamentals_for_refs,
     fundamentals_for_symbols,
 )
+from greenrobin_stocks._market_data._company.fundamentals import FUNDAMENTALS_BATCH
 from greenrobin_stocks._market_data._lookups import InstrumentRef
 from tests.conftest import HttpMock
 from tests.market_data.company.fixtures import (
     AAPL_ID,
     AAPL_URL,
     FUNDAMENTALS,
+    INSTRUMENTS,
     MSFT_ID,
     MSFT_URL,
     TSLA_ID,
@@ -110,6 +112,66 @@ def test_a_repeated_symbol_keeps_its_first_ref_and_is_sent_once(client: Client, 
 
     assert [entry.symbol for entry in entries] == ["AAPL", "MSFT"]
     assert sent(http) == [fundamentals_request("AAPL,MSFT")]
+
+
+@pytest.mark.parametrize("shared_id", [AAPL_ID, AAPL_ID.upper()], ids=["same-case", "upper-case"])
+def test_refs_sharing_an_instrument_send_it_once_and_each_get_its_record(
+    client: Client, http: HttpMock, shared_id: str
+):
+    other = InstrumentRef(symbol="AAPL2", id=shared_id, url=AAPL_URL)
+    answer_fundamentals(
+        http, "AAPL,MSFT", json=results(fundamentals("MSFT"), fundamentals("AAPL", pe_ratio="1.5"))
+    )
+
+    entries = client._run(fundamentals_for_refs(client._state, [AAPL, other, MSFT]))
+
+    records = [entry for entry in entries if isinstance(entry, Fundamentals)]
+    assert [(record.symbol, record.pe_ratio) for record in records[:2]] == [
+        ("AAPL", Decimal("1.5")),
+        ("AAPL2", Decimal("1.5")),
+    ]
+    assert [record.symbol for record in records] == ["AAPL", "AAPL2", "MSFT"]
+    assert sent(http) == [fundamentals_request("AAPL,MSFT")]
+
+
+def test_a_null_for_a_shared_instrument_marks_each_of_its_symbols_unknown(
+    client: Client, http: HttpMock
+):
+    other = InstrumentRef(symbol="AAPL2", id=AAPL_ID, url=AAPL_URL)
+    answer_fundamentals(http, "AAPL,MSFT", json=results(None, fundamentals("MSFT")))
+
+    entries = client._run(fundamentals_for_refs(client._state, [AAPL, other, MSFT]))
+
+    assert entries[:2] == [UnknownSymbol("AAPL"), UnknownSymbol("AAPL2")]
+    assert isinstance(entries[2], Fundamentals)
+
+
+def synthetic_ref(n: int, *, id_of: int | None = None) -> InstrumentRef:
+    """Ref ``S<n>``, on synthetic instrument ``id_of`` (its own, ``n``, by default)."""
+    instrument_id = f"facade08-0000-4000-8000-{n if id_of is None else id_of:012}"
+    return InstrumentRef(symbol=f"S{n:04}", id=instrument_id, url=f"{INSTRUMENTS}{instrument_id}/")
+
+
+def test_a_shared_instrument_counts_once_toward_the_batch(client: Client, http: HttpMock):
+    # 101 refs on 100 instruments: one request, though the refs alone would split 100 and 1.
+    refs = [*(synthetic_ref(n) for n in range(FUNDAMENTALS_BATCH)), synthetic_ref(100, id_of=0)]
+    unique = refs[:FUNDAMENTALS_BATCH]
+    answer_fundamentals(
+        http,
+        ",".join(ref.symbol for ref in unique),
+        json=results(*(fundamentals(instrument=ref.url) for ref in reversed(unique))),
+    )
+
+    entries = client._run(fundamentals_for_refs(client._state, refs))
+
+    assert [entry.symbol for entry in entries if isinstance(entry, Fundamentals)] == [
+        ref.symbol for ref in refs
+    ]
+    first, last = entries[0], entries[-1]
+    assert isinstance(first, Fundamentals)
+    assert isinstance(last, Fundamentals)
+    assert last.raw == first.raw
+    assert len(http.calls) == 1
 
 
 def test_a_record_naming_no_ref_raises_on_its_instrument(client: Client, http: HttpMock):

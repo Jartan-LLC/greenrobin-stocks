@@ -123,7 +123,10 @@ def test_the_historicals_options_are_keyword_only_with_the_3_4_16_defaults():
     [
         ("get_fundamentals", f"with two requests for up to {FUNDAMENTALS_BATCH} of them"),
         ("get_fundamentals", f"One quotes request per {QUOTES_BATCH} symbols"),
-        ("get_fundamentals", f"one fundamentals request per {FUNDAMENTALS_BATCH} known symbols"),
+        (
+            "get_fundamentals",
+            f"one fundamentals request per {FUNDAMENTALS_BATCH} known instruments",
+        ),
         ("get_stock_historicals", f"with one request per {HISTORICALS_BATCH} symbols"),
         ("get_stock_historicals", f"one quotes request per {QUOTES_BATCH} of them"),
     ],

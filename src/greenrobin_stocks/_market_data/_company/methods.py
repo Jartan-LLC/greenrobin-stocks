@@ -24,17 +24,18 @@ class SyncMethods(SyncCore):
         """Read the fundamentals of several symbols, with two requests for up to 100 of them.
 
         One quotes request per 500 symbols reads each symbol's instrument; one fundamentals
-        request per 100 known symbols then reads their fundamentals, matched to them by
+        request per 100 known instruments then reads their fundamentals, matched to them by
         instrument. The requests go out one after another. Each symbol is trimmed and
-        upper-cased, and asked once. Nothing is remembered.
+        upper-cased, and asked once, and each instrument is sent once. Nothing is remembered.
 
         Args:
             input_symbols: One ticker, or an iterable of tickers.
 
         Returns:
             One entry per distinct symbol, in the order first asked: its fundamentals, or
-            ``UnknownSymbol`` when Robinhood doesn't know it or reports it inactive. ``[]``
-            for no symbols.
+            ``UnknownSymbol`` when Robinhood doesn't know it or reports it inactive. Symbols
+            Robinhood quotes under one instrument each get that instrument's entry, under
+            their own symbol. ``[]`` for no symbols.
 
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
@@ -220,7 +221,8 @@ class AsyncMethods(AsyncCore):
 
         Returns:
             One entry per distinct symbol, in the order first asked: its fundamentals, or
-            ``UnknownSymbol``. ``[]`` for no symbols.
+            ``UnknownSymbol``. Symbols Robinhood quotes under one instrument each get that
+            instrument's entry, under their own symbol. ``[]`` for no symbols.
 
         Raises:
             TypeError: ``input_symbols`` or an item of it isn't a ``str``; nothing is sent.
