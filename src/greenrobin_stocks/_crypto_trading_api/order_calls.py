@@ -20,6 +20,7 @@ from decimal import Decimal
 
 from greenrobin_stocks._core import AsyncCore, ClientState, Routine, SyncCore
 from greenrobin_stocks._crypto.arithmetic import is_multiple
+from greenrobin_stocks._crypto.errors import UnknownCryptoPairError
 from greenrobin_stocks._crypto.reads import checked_path_id, is_path_segment
 from greenrobin_stocks._crypto_trading_api.checks import choice, joined, positive
 from greenrobin_stocks._crypto_trading_api.errors import CryptoApiKeysRefusedError
@@ -37,7 +38,7 @@ from greenrobin_stocks._crypto_trading_api.signed import (
     signed_pages,
     signed_request,
 )
-from greenrobin_stocks._market_data import UnknownSymbol, UnknownSymbolError, normalize_symbol
+from greenrobin_stocks._market_data import UnknownSymbol, normalize_symbol
 from greenrobin_stocks._models.base import UnreadableFieldError, build
 from greenrobin_stocks._models.numeric_input import plain_decimal
 from greenrobin_stocks._models.time_input import check_instant
@@ -141,10 +142,19 @@ def _check_increment(
         raise ValueError(msg)
 
 
-def _read_pair(state: ClientState, symbol: str) -> Routine[CryptoApiTradingPair]:
-    (pair,) = yield from trading_pairs_for_normalized_symbols(state, [symbol])
+def _read_pair(
+    state: ClientState, checked_symbol: str, symbol: object
+) -> Routine[CryptoApiTradingPair]:
+    """Read the pair of ``checked_symbol``, the caller's ``symbol`` trimmed and upper-cased.
+
+    Raises:
+        UnknownCryptoPairError: The read doesn't know the pair; it names ``symbol`` as the
+            caller gave it.
+    """
+    (pair,) = yield from trading_pairs_for_normalized_symbols(state, [checked_symbol])
     if isinstance(pair, UnknownSymbol):
-        raise UnknownSymbolError(symbol)
+        # normalize_symbol has refused anything but a str.
+        raise UnknownCryptoPairError(symbol=str(symbol))
     return pair
 
 
@@ -230,7 +240,7 @@ def _place(  # noqa: PLR0913 -- one argument per part of the order, in the metho
     checked_client_order_id = _checked_client_order_id(client_order_id)
     by_quantity = checked_amount_in == "quantity"
 
-    pair = yield from _read_pair(state, checked_symbol)
+    pair = yield from _read_pair(state, checked_symbol, symbol)
     # Robinhood's docs name ``quote_increment`` the price increment and give a dollar amount
     # no increment, so Robinhood, not this check, takes or refuses one.
     if by_quantity:
@@ -632,7 +642,7 @@ class SyncMethods(SyncCore):
                 neither ``"buy"`` nor ``"sell"``, and nothing is sent; or
                 ``quantity`` isn't a whole multiple of the pair's ``asset_increment``, and
                 only the pair was read.
-            UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
             CryptoApiPairUnusableError: The pair's ``asset_increment`` is absent, zero or
@@ -697,7 +707,7 @@ class SyncMethods(SyncCore):
                 number isn't a finite decimal number greater than zero, or ``side`` or
                 ``amount_in`` isn't one of its values, and nothing is sent; or a number isn't
                 a whole multiple of the pair's increment for it, and only the pair was read.
-            UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
             CryptoApiPairUnusableError: An increment the order needs is absent, zero or
@@ -771,7 +781,7 @@ class SyncMethods(SyncCore):
                 ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
                 sent; or a number isn't a whole multiple of the pair's increment for it, and
                 only the pair was read.
-            UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
             CryptoApiPairUnusableError: An increment the order needs is absent, zero or
@@ -849,7 +859,7 @@ class SyncMethods(SyncCore):
                 ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
                 sent; or a number isn't a whole multiple of the pair's increment for it, and
                 only the pair was read.
-            UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
             CryptoApiPairUnusableError: An increment the order needs is absent, zero or
@@ -1118,7 +1128,7 @@ class AsyncMethods(AsyncCore):
                 neither ``"buy"`` nor ``"sell"``, and nothing is sent; or
                 ``quantity`` isn't a whole multiple of the pair's ``asset_increment``, and
                 only the pair was read.
-            UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
             CryptoApiPairUnusableError: The pair's ``asset_increment`` is absent, zero or
@@ -1177,7 +1187,7 @@ class AsyncMethods(AsyncCore):
                 number isn't a finite decimal number greater than zero, or ``side`` or
                 ``amount_in`` isn't one of its values, and nothing is sent; or a number isn't
                 a whole multiple of the pair's increment for it, and only the pair was read.
-            UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
             CryptoApiPairUnusableError: An increment the order needs is absent, zero or
@@ -1247,7 +1257,7 @@ class AsyncMethods(AsyncCore):
                 ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
                 sent; or a number isn't a whole multiple of the pair's increment for it, and
                 only the pair was read.
-            UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
             CryptoApiPairUnusableError: An increment the order needs is absent, zero or
@@ -1320,7 +1330,7 @@ class AsyncMethods(AsyncCore):
                 ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
                 sent; or a number isn't a whole multiple of the pair's increment for it, and
                 only the pair was read.
-            UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
+            UnknownCryptoPairError: The pair read doesn't know ``symbol``; no order is sent.
             UnreadableFieldError: The pair read holds a value its model can't read; no order
                 is sent.
             CryptoApiPairUnusableError: An increment the order needs is absent, zero or

@@ -1,7 +1,7 @@
 """Placement checks before the POST on both clients.
 
 Stage 1 refuses input that needs no data before any request; stage 2 refuses a value off
-the pair's increment, an unknown symbol and an unusable increment after the pair read and
+the pair's increment, an unknown pair and an unusable increment after the pair read and
 before any POST, so the mock receives nothing or only the pair read.
 """
 
@@ -20,7 +20,7 @@ from greenrobin_stocks import (
     CryptoApiKeysMissingError,
     CryptoApiOrder,
     CryptoApiPairUnusableError,
-    UnknownSymbolError,
+    UnknownCryptoPairError,
 )
 from tests.conftest import HttpMock
 from tests.crypto_trading_api.orders_support import (
@@ -408,15 +408,15 @@ def test_a_dollar_amount_off_the_quote_increment_is_sent_as_given(
 
 
 @pytest.mark.parametrize("method", DEFAULTS)
-def test_an_unknown_symbol_raises_naming_it_and_sends_no_post(
+def test_an_unknown_pair_raises_naming_the_symbol_as_given_and_sends_no_post(
     client: Client, http: HttpMock, method: str
 ):
     http.get(PAIRS_URL, query={"symbol": SYMBOL}, json=page([]))
 
-    with pytest.raises(UnknownSymbolError) as raised:
-        placer(method, symbol=" doge-usd")(keyed(client))
+    with pytest.raises(UnknownCryptoPairError) as raised:
+        placer(method, symbol=" doge-usd ")(keyed(client))
 
-    assert raised.value.symbol == SYMBOL
+    assert (raised.value.symbol, raised.value.crypto_id) == (" doge-usd ", None)
     assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
 
 

@@ -4,7 +4,7 @@ Every argument is checked, in argument order, before anything is sent, and befor
 keys check. The answer must hold exactly one estimate for the symbol, side and quantity
 sent; a quantity answered as a JSON number matches at the float's precision. Robinhood
 documents no answer form for an unknown symbol, so no answer is mapped to
-``UnknownSymbolError``: Robinhood's refusal raises as the request path raises it, and an
+``UnknownCryptoPairError``: Robinhood's refusal raises as the request path raises it, and an
 answer without the entry raises ``UnexpectedResponseError``.
 """
 

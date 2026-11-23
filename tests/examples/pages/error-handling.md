@@ -299,8 +299,9 @@ Robinhood before trading crypto
 ### UnknownCryptoPairError
 
 Derives from `GreenrobinStocksError`. No crypto currency pair has the asset symbol or the pair
-id asked for. `symbol` holds the symbol as given, or `None` for a lookup by id, and `crypto_id`
-the id, or `None` for a lookup by symbol. Check the symbol or id
+id asked for, through the app's API or the official Crypto Trading API; an order call that
+raises it sent no order. `symbol` holds the symbol as given, or `None` for a lookup by id, and
+`crypto_id` the id, or `None` for a lookup by symbol. Check the symbol or id
 ([`UnknownCryptoPairError`](project:#greenrobin_stocks.UnknownCryptoPairError)).
 
 ### UnusableCryptoDataError
