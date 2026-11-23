@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       wider_legs:
-        description: "Also run the unit suite on macOS (Python 3.14), on Windows (Python 3.14) and with the runtime dependencies at their lowest allowed versions (Python 3.11)"
+        description: "Also run the unit suite on macOS and on Windows (the highest supported Python) and with the runtime dependencies at their lowest allowed versions (the lowest supported Python)"
         type: boolean
         default: false
 

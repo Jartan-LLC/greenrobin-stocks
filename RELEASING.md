@@ -53,7 +53,7 @@ Before the first public release, the owner works through
    [Drift check](tests/integration/final_gate_run_sheet.md#drift-check) says how to read it.
 
    The live orders and the $1 transfers are the final-gate tool's. Run it for a release that
-   changes order placement or cancels, transfers, login or session renewal, or the request
+   changes order placement or cancellation, transfers, login, session renewal or the request
    path. The tool places real orders on the account and moves real money: run it only with
    the owner present, following
    [the final-gate run sheet](tests/integration/final_gate_run_sheet.md). It places orders
