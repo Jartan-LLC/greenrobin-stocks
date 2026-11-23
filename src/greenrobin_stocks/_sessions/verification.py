@@ -81,24 +81,24 @@ def run_verification(state: ClientState, *, device_token: str, workflow_id: str)
             a kind the login can't answer.
         RequestFailedError: A request failed, as the request path raised it.
     """
-    machine_id = yield from start_workflow(
+    machine_id = yield from _start_workflow(
         state, device_token=device_token, workflow_id=workflow_id
     )
     inquiries = wire.inquiries_url(machine_id)
-    challenge = yield from read_challenge(state, inquiries)
+    challenge = yield from _read_challenge(state, inquiries)
     if challenge.kind in CODE_KINDS and challenge.status != VALIDATED:
-        yield from answer_code(state, challenge, inquiries)
+        yield from _answer_code(state, challenge, inquiries)
         return
     if challenge.status != VALIDATED:
-        approved = yield from wait_for_approval(state, challenge)
+        approved = yield from _wait_for_approval(state, challenge)
         if not approved:
-            sms = yield from fall_back_to_sms(state, inquiries)
-            yield from answer_code(state, sms, inquiries)
+            sms = yield from _fall_back_to_sms(state, inquiries)
+            yield from _answer_code(state, sms, inquiries)
             return
-    yield from wait_for_completion(state, inquiries)
+    yield from _wait_for_completion(state, inquiries)
 
 
-def start_workflow(state: ClientState, *, device_token: str, workflow_id: str) -> Routine[str]:
+def _start_workflow(state: ClientState, *, device_token: str, workflow_id: str) -> Routine[str]:
     """Start the workflow's machine and return its id.
 
     Raises:
@@ -115,7 +115,7 @@ def start_workflow(state: ClientState, *, device_token: str, workflow_id: str) -
     return machine_id
 
 
-def read_challenge(state: ClientState, inquiries: str) -> Routine[Challenge]:
+def _read_challenge(state: ClientState, inquiries: str) -> Routine[Challenge]:
     """Read the workflow after each pause until it holds a challenge to act on or the wait ends.
 
     Returns:
@@ -144,7 +144,7 @@ def read_challenge(state: ClientState, inquiries: str) -> Routine[Challenge]:
     raise VerificationTimeoutError(CHALLENGE_STEP)
 
 
-def wait_for_approval(state: ClientState, challenge: Challenge) -> Routine[bool]:
+def _wait_for_approval(state: ClientState, challenge: Challenge) -> Routine[bool]:
     """Wait for the app approval, reading it after each pause until the approval wait ends.
 
     Returns:
@@ -162,7 +162,7 @@ def wait_for_approval(state: ClientState, challenge: Challenge) -> Routine[bool]
     return False
 
 
-def fall_back_to_sms(state: ClientState, inquiries: str) -> Routine[Challenge]:
+def _fall_back_to_sms(state: ClientState, inquiries: str) -> Routine[Challenge]:
     """Switch the workflow to SMS and return the SMS challenge its answer holds.
 
     Raises:
@@ -177,7 +177,7 @@ def fall_back_to_sms(state: ClientState, inquiries: str) -> Routine[Challenge]:
     return challenge
 
 
-def answer_code(state: ClientState, challenge: Challenge, inquiries: str) -> Routine[None]:
+def _answer_code(state: ClientState, challenge: Challenge, inquiries: str) -> Routine[None]:
     """Ask for the code and send it, again after each rejection until the code wait ends.
 
     Then tell the workflow to continue.
@@ -191,7 +191,7 @@ def answer_code(state: ClientState, challenge: Challenge, inquiries: str) -> Rou
     while True:
         # ``input`` is looked up when called, so a test's stand-in answers it.
         code = yield from blocking(lambda: input(prompt))
-        accepted = yield from send_code(state, url, code)
+        accepted = yield from _send_code(state, url, code)
         if accepted:
             break
         logger.warning(CODE_REJECTED, challenge.kind)
@@ -200,7 +200,7 @@ def answer_code(state: ClientState, challenge: Challenge, inquiries: str) -> Rou
     yield from _send(state, "POST", inquiries, wire.FINALIZE_BODY)
 
 
-def send_code(state: ClientState, url: str, code: str) -> Routine[bool]:
+def _send_code(state: ClientState, url: str, code: str) -> Routine[bool]:
     """Send ``code`` and return whether Robinhood validated it.
 
     A 400, or a success answer whose status isn't validated, is a rejected code; any other
@@ -215,7 +215,7 @@ def send_code(state: ClientState, url: str, code: str) -> Routine[bool]:
     return text(answer.value, "status") == VALIDATED
 
 
-def wait_for_completion(state: ClientState, inquiries: str) -> Routine[None]:
+def _wait_for_completion(state: ClientState, inquiries: str) -> Routine[None]:
     """Tell the workflow to continue until it reads approved or the wait ends.
 
     The first send goes at once, and each later one after a pause.
