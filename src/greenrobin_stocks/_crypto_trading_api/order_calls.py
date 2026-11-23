@@ -109,15 +109,15 @@ def _checked_client_order_id(value: object) -> str:
 
     Raises:
         TypeError: ``value`` is neither ``None`` nor a ``str``.
-        ValueError: ``value`` is empty.
+        ValueError: ``value`` is empty after trimming.
     """
     if value is None:
         return new_client_order_id()
     if not isinstance(value, str):
         msg = f"client_order_id must be a str or None, not {type(value).__name__}"
         raise TypeError(msg)
-    if not value:
-        msg = "client_order_id must not be empty"
+    if not value.strip():
+        msg = "client_order_id is empty after trimming"
         raise ValueError(msg)
     return value
 
@@ -611,7 +611,7 @@ class SyncMethods(SyncCore):
             quantity: The quantity of the asset, greater than zero, as a ``Decimal``, a
                 ``str`` or an ``int``.
             side: ``"buy"`` or ``"sell"``.
-            client_order_id: The order's client order id, a non-empty ``str``, sent as given;
+            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
                 ``None``, the default, sends a fresh UUID4.
 
         Returns:
@@ -621,9 +621,9 @@ class SyncMethods(SyncCore):
             TypeError: ``symbol`` or ``side`` isn't a ``str``, ``quantity`` is a ``bool``, a
                 ``float`` or another type, or ``client_order_id`` is neither a ``str`` nor
                 ``None``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming, ``quantity`` isn't a finite
-                decimal number greater than zero, ``side`` is neither ``"buy"`` nor
-                ``"sell"``, or ``client_order_id`` is empty, and nothing is sent; or
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
+                ``quantity`` isn't a finite decimal number greater than zero, or ``side`` is
+                neither ``"buy"`` nor ``"sell"``, and nothing is sent; or
                 ``quantity`` isn't a whole multiple of the pair's ``asset_increment``, and
                 only the pair was read.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
@@ -679,7 +679,7 @@ class SyncMethods(SyncCore):
             limit_price: The limit price, greater than zero, as a ``Decimal``, a ``str`` or
                 an ``int``.
             amount_in: ``"quantity"`` or ``"price"``: what ``quantity_or_price`` is.
-            client_order_id: The order's client order id, a non-empty ``str``, sent as given;
+            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
                 ``None``, the default, sends a fresh UUID4.
 
         Returns:
@@ -687,7 +687,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming, ``client_order_id`` is empty, a
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, a
                 number isn't a finite decimal number greater than zero, or ``side`` or
                 ``amount_in`` isn't one of its values, and nothing is sent; or a number isn't
                 a whole multiple of the pair's increment for it, and only the pair was read.
@@ -752,7 +752,7 @@ class SyncMethods(SyncCore):
             time_in_force: ``"gtc"`` (good till cancelled), the default, ``"gfd"`` (good for
                 the day), ``"gfw"`` (good for the week) or ``"gfm"`` (good for the month), in
                 any case and with or without spaces around it; it is sent lower-cased.
-            client_order_id: The order's client order id, a non-empty ``str``, sent as given;
+            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
                 ``None``, the default, sends a fresh UUID4.
 
         Returns:
@@ -760,7 +760,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming, ``client_order_id`` is empty, a
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, a
                 number isn't a finite decimal number greater than zero, or ``side``,
                 ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
                 sent; or a number isn't a whole multiple of the pair's increment for it, and
@@ -830,7 +830,7 @@ class SyncMethods(SyncCore):
             time_in_force: ``"gtc"`` (good till cancelled), the default, ``"gfd"`` (good for
                 the day), ``"gfw"`` (good for the week) or ``"gfm"`` (good for the month), in
                 any case and with or without spaces around it; it is sent lower-cased.
-            client_order_id: The order's client order id, a non-empty ``str``, sent as given;
+            client_order_id: The order's client order id, a non-blank ``str``, sent as given;
                 ``None``, the default, sends a fresh UUID4.
 
         Returns:
@@ -838,7 +838,7 @@ class SyncMethods(SyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming, ``client_order_id`` is empty, a
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, a
                 number isn't a finite decimal number greater than zero, or ``side``,
                 ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
                 sent; or a number isn't a whole multiple of the pair's increment for it, and
@@ -1097,7 +1097,7 @@ class AsyncMethods(AsyncCore):
             symbol: The pair's symbol, such as ``"BTC-USD"``.
             quantity: The quantity of the asset, greater than zero.
             side: ``"buy"`` or ``"sell"``.
-            client_order_id: The order's client order id, a non-empty ``str``; ``None`` sends
+            client_order_id: The order's client order id, a non-blank ``str``; ``None`` sends
                 a fresh UUID4.
 
         Returns:
@@ -1107,9 +1107,9 @@ class AsyncMethods(AsyncCore):
             TypeError: ``symbol`` or ``side`` isn't a ``str``, ``quantity`` is a ``bool``, a
                 ``float`` or another type, or ``client_order_id`` is neither a ``str`` nor
                 ``None``; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming, ``quantity`` isn't a finite
-                decimal number greater than zero, ``side`` is neither ``"buy"`` nor
-                ``"sell"``, or ``client_order_id`` is empty, and nothing is sent; or
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming,
+                ``quantity`` isn't a finite decimal number greater than zero, or ``side`` is
+                neither ``"buy"`` nor ``"sell"``, and nothing is sent; or
                 ``quantity`` isn't a whole multiple of the pair's ``asset_increment``, and
                 only the pair was read.
             UnknownSymbolError: The pair read doesn't know ``symbol``; no order is sent.
@@ -1159,7 +1159,7 @@ class AsyncMethods(AsyncCore):
             side: ``"buy"`` or ``"sell"``.
             limit_price: The limit price, greater than zero.
             amount_in: ``"quantity"`` or ``"price"``.
-            client_order_id: The order's client order id, a non-empty ``str``; ``None`` sends
+            client_order_id: The order's client order id, a non-blank ``str``; ``None`` sends
                 a fresh UUID4.
 
         Returns:
@@ -1167,7 +1167,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming, ``client_order_id`` is empty, a
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, a
                 number isn't a finite decimal number greater than zero, or ``side`` or
                 ``amount_in`` isn't one of its values, and nothing is sent; or a number isn't
                 a whole multiple of the pair's increment for it, and only the pair was read.
@@ -1228,7 +1228,7 @@ class AsyncMethods(AsyncCore):
             time_in_force: ``"gtc"`` (good till cancelled), the default, ``"gfd"`` (good for
                 the day), ``"gfw"`` (good for the week) or ``"gfm"`` (good for the month), in
                 any case and with or without spaces around it; it is sent lower-cased.
-            client_order_id: The order's client order id, a non-empty ``str``; ``None`` sends
+            client_order_id: The order's client order id, a non-blank ``str``; ``None`` sends
                 a fresh UUID4.
 
         Returns:
@@ -1236,7 +1236,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming, ``client_order_id`` is empty, a
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, a
                 number isn't a finite decimal number greater than zero, or ``side``,
                 ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
                 sent; or a number isn't a whole multiple of the pair's increment for it, and
@@ -1301,7 +1301,7 @@ class AsyncMethods(AsyncCore):
             time_in_force: ``"gtc"`` (good till cancelled), the default, ``"gfd"`` (good for
                 the day), ``"gfw"`` (good for the week) or ``"gfm"`` (good for the month), in
                 any case and with or without spaces around it; it is sent lower-cased.
-            client_order_id: The order's client order id, a non-empty ``str``; ``None`` sends
+            client_order_id: The order's client order id, a non-blank ``str``; ``None`` sends
                 a fresh UUID4.
 
         Returns:
@@ -1309,7 +1309,7 @@ class AsyncMethods(AsyncCore):
 
         Raises:
             TypeError: An argument has a type it can't take; nothing is sent.
-            ValueError: ``symbol`` is empty after trimming, ``client_order_id`` is empty, a
+            ValueError: ``symbol`` or ``client_order_id`` is empty after trimming, a
                 number isn't a finite decimal number greater than zero, or ``side``,
                 ``amount_in`` or ``time_in_force`` isn't one of its values, and nothing is
                 sent; or a number isn't a whole multiple of the pair's increment for it, and

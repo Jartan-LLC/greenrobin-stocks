@@ -195,7 +195,8 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   Robinhood decides the quantity it buys or sells; the order is sent once, and a failure after
   sending raises a `CryptoApiOrderSentError` carrying the client order id as `client_order_id`.
   The keyword-only `client_order_id` sends an id of your own, so you know it whatever
-  interrupts the call; without it a fresh UUID4 is sent.
+  interrupts the call, and a blank one is refused before anything is sent; without it a fresh
+  UUID4 is sent.
 - Official Crypto Trading API order list with filters, open orders, one order and cancels (one
   or all) on both clients (#86): `get_all_crypto_api_orders`, `get_all_open_crypto_api_orders`,
   `get_crypto_api_order_info`, `cancel_crypto_api_order` and `cancel_all_crypto_api_orders`.

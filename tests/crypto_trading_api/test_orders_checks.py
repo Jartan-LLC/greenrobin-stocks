@@ -11,9 +11,11 @@ from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 
+import httpx2
 import pytest
 
 from greenrobin_stocks import (
+    AsyncClient,
     Client,
     CryptoApiKeysMissingError,
     CryptoApiOrder,
@@ -32,6 +34,8 @@ from tests.crypto_trading_api.orders_support import (
     page,
     serve_pair,
 )
+from tests.crypto_trading_api.support import build_keyed_client, finish
+from tests.harness import FakeClock
 
 pytestmark = pytest.mark.unit
 
@@ -67,7 +71,7 @@ NUMERIC = ("quantity", "quantity_or_price", "limit_price", "stop_price")
 KEYWORD_ONLY = ("amount_in", "time_in_force", "client_order_id")
 
 
-def placer(method: str, **overrides: Any) -> Callable[[Client], CryptoApiOrder]:
+def placer(method: str, **overrides: Any) -> Callable[[Client | AsyncClient], Any]:
     arguments = {**DEFAULTS[method], **overrides}
     positional = [value for name, value in arguments.items() if name not in KEYWORD_ONLY]
     keywords = {name: value for name, value in arguments.items() if name in KEYWORD_ONLY}
@@ -253,7 +257,6 @@ def test_a_bad_symbol_raises_and_sends_nothing(
             (b"synthetic", TypeError, "client_order_id must be a str or None, not bytes"),
             id="bytes",
         ),
-        pytest.param(("", ValueError, "client_order_id must not be empty"), id="empty"),
     ],
 )
 @pytest.mark.parametrize("method", DEFAULTS)
@@ -266,6 +269,28 @@ def test_a_bad_client_order_id_raises_and_sends_nothing(
         placer(method, client_order_id=value)(keyed(client))
 
     assert http.calls == []
+
+
+@pytest.mark.parametrize("cls", [Client, AsyncClient], ids=["Client", "AsyncClient"])
+@pytest.mark.parametrize("value", ["", "   ", "\t\n"], ids=["empty", "spaces", "tab-newline"])
+@pytest.mark.parametrize("method", DEFAULTS)
+def test_an_empty_or_blank_client_order_id_raises_and_sends_nothing(
+    cls: type[Client] | type[AsyncClient], value: str, method: str
+):
+    sent: list[httpx2.Request] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        sent.append(request)
+        return httpx2.Response(500)
+
+    client = build_keyed_client(cls, handler=handler, clock=FakeClock())
+    try:
+        with pytest.raises(ValueError, match=r"^client_order_id is empty after trimming$"):
+            finish(placer(method, client_order_id=value)(client))
+    finally:
+        finish(client.close())
+
+    assert sent == []
 
 
 @pytest.mark.parametrize("method", DEFAULTS)
