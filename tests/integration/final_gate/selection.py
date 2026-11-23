@@ -1,14 +1,16 @@
 """The final-gate tool's section selection: which sections a run places orders in.
 
 A run places orders only in the sections its changes reach. The changes are the paths that
-differ between a base commit and ``HEAD`` (``git diff --name-only --no-renames``, so a moved
-file counts at its old path and its new one), and the untracked files under ``src/``. The
-base is the commit the local tag :data:`PASSED_TAG` names, which a passing run moves to the
-commit it ran on; without the tag, the newest release tag; without either, every section
-runs. :data:`SECTIONS_BY_PATH` maps each path to the sections it reaches. A path under
-``src/`` the table doesn't name reaches every section, and ``pyproject.toml`` reaches every
-section only when its ``[project].dependencies`` changed. ``--only`` replaces the choice.
-The read-only checks, :attr:`GateSection.READS`, run whatever is chosen.
+differ between a base commit and the working tree, committed or not (``git diff --name-only
+--no-renames``, so a moved file counts at its old path and its new one), and the untracked
+files under ``src/``. The base is the commit the local tag :data:`PASSED_TAG` names, which a
+passing run moves to the commit it ran on; without the tag, the newest release tag; without
+either, every section runs. An uncommitted edit counts, so a run covers the code it runs, and
+the next run chooses that edit's sections again once it is committed. :data:`SECTIONS_BY_PATH`
+maps each path to the sections it reaches. A path under ``src/`` the table doesn't name reaches
+every section, and ``pyproject.toml`` reaches every section only when its committed
+``[project].dependencies`` changed. ``--only`` replaces the choice. The read-only checks,
+:attr:`GateSection.READS`, run whatever is chosen.
 
 The tool never pushes the tag. It moves it only after a run that exits 0 and ran every
 section the changes chose, so a run narrowed by ``--only`` leaves the next run's base where
@@ -287,7 +289,7 @@ def _base(git: Git) -> tuple[str, str] | None:
 
 
 def _changes(git: Git, base: str, head: str) -> dict[GateSection, str]:
-    diffed = git(["diff", "--name-only", "--no-renames", base, head])
+    diffed = git(["diff", "--name-only", "--no-renames", base])
     untracked = git(["ls-files", "--others", "--exclude-standard", "--", "src/"])
     if diffed is None or untracked is None:
         return dict.fromkeys(in_order(ORDER_SECTIONS), "every section, git diff failed")

@@ -206,6 +206,18 @@ def test_an_untracked_source_file_is_a_change(repository: Repository) -> None:
     }
 
 
+@pytest.mark.parametrize("staged", [False, True], ids=["unstaged", "staged"])
+def test_an_uncommitted_edit_to_a_tracked_source_file_is_a_change(
+    repository: Repository, staged: bool
+) -> None:
+    repository.git("tag", PASSED_TAG)
+    repository.write(f"{SRC}/_banking/a.py", "x = 2\n")
+    if staged:
+        repository.git("add", f"{SRC}/_banking/a.py")
+
+    assert read_selection((), repository.runner()).chosen == {TRANSFERS: f"{SRC}/_banking/a.py"}
+
+
 @pytest.mark.parametrize(
     ("before", "after", "sections"),
     [

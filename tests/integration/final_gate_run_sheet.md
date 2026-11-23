@@ -4,9 +4,10 @@ The final gate's live orders, its read-only option checks and its $1 deposit and
 the order the final-gate tool runs them. `## Drift check`, at the end, covers a separate command,
 `make drift-check`.
 The tool places real orders on the owner's Robinhood account and moves real money. It runs
-only with the owner present. Each order and the deposit show their exact request on an
-approval screen first, as does the withdrawal. They are sent only when the owner types
-`approve`, and any other answer declines that step. `make check`, `make test` and `make test-integration` never run it.
+only with the owner present. Each order, the deposit and the withdrawal show their exact
+request on an approval screen first. They are sent only when the owner types `approve`, and
+any other answer declines that step. `make check`, `make test` and `make test-integration`
+never run it.
 
 The tool reads nothing from this file. The names in `## Steps` are the tool's step names, the
 ones its step lines print, and an offline test checks them against the tool's step table.
@@ -72,18 +73,20 @@ ones its step lines print, and an offline test checks them against the tool's st
   - `crypto`, `transfers` and `products`: their steps below.
 
   The read-only checks (`reads`: the account reads and the read-only option checks) run every
-  time. The changes are the files that differ between `HEAD` and the commit the local tag
-  `final-gate-passed` names (a moved file counts at both paths), and the untracked files under
-  `src/`. Without the tag, the base is the newest release tag, and without either, every
-  section runs. `SECTIONS_BY_PATH` in `tests/integration/final_gate/selection.py` maps paths
-  to sections. Login, the request path, accounts and models, the gate's own files, a path
-  under `src/` the table doesn't name, and a change to `pyproject.toml`'s
-  `[project].dependencies` reach every section. `--only` replaces the choice.
+  time. The changes are the files that differ between the working tree, committed or not, and
+  the commit the local tag `final-gate-passed` names (a moved file counts at both paths), and
+  the untracked files under `src/`. Without the tag, the base is the newest release tag, and
+  without either, every section runs. `SECTIONS_BY_PATH` in
+  `tests/integration/final_gate/selection.py` maps paths to sections. Login, the request path,
+  accounts and models, the gate's own files, a path under `src/` the table doesn't name, and a
+  committed change to `pyproject.toml`'s `[project].dependencies` reach every section. `--only`
+  replaces the choice.
 
   A run that exits 0 then prints `final-gate-passed moved to <commit>`: the tag moves to the
-  commit it ran on, so the next run checks only what changed since. The tool never pushes it.
-  It prints `final-gate-passed not moved: <reason>` instead when `--only` left out a section
-  the changes chose, or git couldn't be read.
+  commit it ran on, so the next run checks only what changed since; an edit still uncommitted
+  during the run counts again once it is committed. The tool never pushes it. It prints
+  `final-gate-passed not moved: <reason>` instead when `--only` left out a section the changes
+  chose, or git couldn't be read.
 - After the account reads, one confirmation screen shows the gate account (its type and
   number masked as `{id}`, and whether `--account` named it), the recent day-trade count, the
   base the changes were read from and each chosen section with the paths that chose it, each
@@ -413,8 +416,9 @@ approval screen. A step line reads `<step>: <outcome>`.
   - Purpose: an option stop-limit order, both prices on the option's tick. The buy side needs
     no held option.
   - Safeguard: the stop is at least one and a half times the ask and at least 5 ticks above
-    it, ceiled to the contract's tick, so it can't trigger; settled cash covers the limit times the multiplier; cancelled at
-    once; placed only when no order is open and every round trip is sold back.
+    it, ceiled to the contract's tick, so it can't trigger; settled cash covers the limit
+    times the multiplier; cancelled at once; placed only when no order is open and every round
+    trip is sold back.
   - Session: regular hours.
   - Expected answer: `XSP stop-limit buy: rested, cancel confirmed`. A rejection stops the run.
 - XSP debit spread — one spread through `order_option_debit_spread`, buying `--xsp-option-id`
