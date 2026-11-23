@@ -161,10 +161,11 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   `RequestTimeoutError` for a timeout; `ConnectionFailedError` for any other transport failure.
   A read over several pages returns every page or raises. A stock, option or crypto order whose
   POST went through but whose reply can't be read raises `UnexpectedResponseError`, whose
-  message says the order may have been placed. After any of these from an order method, read
-  the open orders and the recent order history (`get_all_stock_orders`,
-  `get_all_option_orders`, `get_all_crypto_orders`) before placing the order again: an order
-  that filled meanwhile is no longer open.
+  message says the order may have been placed. After any of these from an order method, except
+  a `RequestRefusedError` whose `status` is below 500 (a refusal), read the open orders and the
+  recent order history (`get_all_stock_orders`, `get_all_option_orders`,
+  `get_all_crypto_orders`) before placing the order again: an order that filled meanwhile is no
+  longer open.
   A crypto order-placement method's `None` is not a failure: the order is placed (see crypto
   orders below). Otherwise, `IncompleteResponseError` (a record lacks a field the call needs) and
   `UnreadableFieldError` (a field holds a value the library can't read, or an answer that should

@@ -112,11 +112,12 @@ def export_kind(
 
 def read_surface() -> Surface:
     """The imported package's surface: exports in ``__all__`` order, then each client's methods."""
-    names = greenrobin_stocks.__all__
-    exports = tuple(Export(name, export_kind(getattr(greenrobin_stocks, name))) for name in names)
+    exports: list[Export] = []
+    # A class exported under several names renders by the first one ``__all__`` lists.
     exported: dict[type, str] = {}
-    for name in names:
+    for name in greenrobin_stocks.__all__:
         obj = getattr(greenrobin_stocks, name)
+        exports.append(Export(name, export_kind(obj)))
         if isinstance(obj, type):
             exported.setdefault(obj, name)
     methods: list[Method] = []
@@ -125,7 +126,7 @@ def read_surface() -> Surface:
         read, found = read_methods(cls, client=client, owned=package_owned, exported=exported)
         methods += read
         problems += found
-    return Surface(exports, tuple(methods), tuple(problems))
+    return Surface(tuple(exports), tuple(methods), tuple(problems))
 
 
 def read_methods(
@@ -233,12 +234,12 @@ class _Text:
             msg = "form typing.Annotated is not listed"
             raise _NoStableText(msg)
         if isinstance(origin, type):
-            return f"{self.cls(origin)}[{', '.join(self._argument(arg) for arg in args)}]"
+            return f"{self._cls(origin)}[{', '.join(self._argument(arg) for arg in args)}]"
         if origin is not None:
             msg = f"form {origin!r} is not listed"
             raise _NoStableText(msg)
         if isinstance(value, type):
-            return self.cls(value)
+            return self._cls(value)
         if isinstance(value, str | typing.ForwardRef):
             spelled = value if isinstance(value, str) else value.__forward_arg__
             msg = f"string annotation {spelled!r} does not resolve"
@@ -254,7 +255,7 @@ class _Text:
             return f"[{', '.join(self.annotation(item) for item in items)}]"
         return self.annotation(value)
 
-    def cls(self, value: type) -> str:
+    def _cls(self, value: type) -> str:
         """A class: builtin by name, package class by exported name, else by public path."""
         if value.__module__ == "builtins":
             return value.__name__
@@ -271,7 +272,7 @@ class _Text:
 
     def default(self, value: object) -> str:
         if isinstance(value, enum.Enum):
-            return f"{self.cls(type(value))}.{value.name}"
+            return f"{self._cls(type(value))}.{value.name}"
         if type(value) in _SCALARS:
             return repr(value)
         if type(value) is tuple:
