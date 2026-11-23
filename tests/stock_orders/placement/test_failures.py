@@ -2,7 +2,8 @@
 unreadable reply and a 401 on its POST.
 
 On both clients, each case answers the reads and fails the one POST; the method raises the
-request path's exception, sends that POST once and waits for no retry. Each runs inside the leak
+request path's exception, sends that POST once and waits for no retry. A failure of the POST
+after it was sent, but a 4xx refusal, carries the note that the order may have been placed. Each runs inside the leak
 check with the listing's account numbers and URLs planted, so neither the exception nor any
 record carries one. A 401 is the one exception: once the session is renewed, the POST is sent
 once more with the same body, and a second 401 is refused.
@@ -16,6 +17,7 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
+    ConnectionFailedError,
     RequestRefusedError,
     RequestTimeoutError,
     RetryLaterError,
@@ -86,6 +88,31 @@ PLACED_OUTCOME = (
     "the order may have been placed, so read the open orders and the recent order history "
     "before placing it again"
 )
+PLACED_NOTE = (
+    "The order may have been placed, so read the open orders and the recent order history "
+    "before placing it again."
+)
+# Failures of the POST after it was sent, each with the kind it raises.
+SENT_FAILURES = [
+    pytest.param({"status": 502, "body": "synthetic gateway page"}, RequestRefusedError, id="502"),
+    pytest.param(
+        {"body": httpx2.ReadTimeout("synthetic timeout")}, RequestTimeoutError, id="read-timeout"
+    ),
+    pytest.param(
+        {"body": httpx2.RemoteProtocolError("synthetic")},
+        ConnectionFailedError,
+        id="dropped-connection",
+    ),
+]
+# A 4xx refusal, and a POST whose connection was never made.
+NOT_PLACED = [
+    pytest.param(
+        {"status": 400, "json": rejection("non-field", "synthetic: order not accepted")},
+        RequestRefusedError,
+        id="400",
+    ),
+    pytest.param({"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError, id="unsent"),
+]
 
 
 def answer_reads(http: HttpMock) -> None:
@@ -97,6 +124,11 @@ def answer_reads(http: HttpMock) -> None:
 def place(client: Client, call: Call) -> None:
     name, positional, keywords = call
     getattr(client, name)(*positional, **keywords)
+
+
+def notes(error: BaseException) -> list[str]:
+    """The notes added to ``error``, ``[]`` when none."""
+    return getattr(error, "__notes__", [])
 
 
 @pytest.mark.parametrize("refusal", REFUSALS)
@@ -178,6 +210,42 @@ def test_a_reply_that_holds_no_order_with_an_id_raises_unexpected_response_after
     assert str(error).endswith(f"; {PLACED_OUTCOME}")
     assert requests(http) == PLACEMENT_REQUESTS
     assert harness_run.clock.waits == []
+
+
+# A failure of the POST after it was sent says in a note that the order may have been placed;
+# a 4xx refusal and a POST never sent say nothing of the kind
+
+
+@pytest.mark.parametrize(("reply", "kind"), SENT_FAILURES)
+@pytest.mark.parametrize("call", CALLS, ids=call_ids)
+def test_a_post_that_fails_after_it_was_sent_notes_the_order_may_have_been_placed(
+    client: Client, http: HttpMock, call: Call, reply: dict[str, Any], kind: type[Exception]
+):
+    answer_reads(http)
+    answer_post(http, **reply)
+
+    with pytest.raises(kind) as raised, leak_check(*PLANTED):
+        place(client, call)
+
+    assert type(raised.value) is kind
+    assert notes(raised.value) == [PLACED_NOTE]
+    assert requests(http) == PLACEMENT_REQUESTS
+
+
+@pytest.mark.parametrize(("reply", "kind"), NOT_PLACED)
+@pytest.mark.parametrize("call", CALLS, ids=call_ids)
+def test_a_refused_or_unsent_post_carries_no_note(
+    client: Client, http: HttpMock, call: Call, reply: dict[str, Any], kind: type[Exception]
+):
+    answer_reads(http)
+    answer_post(http, **reply)
+
+    with pytest.raises(kind) as raised:
+        place(client, call)
+
+    assert type(raised.value) is kind
+    assert notes(raised.value) == []
+    assert requests(http) == PLACEMENT_REQUESTS
 
 
 # A 401 to the POST gets one resend, the same body and so the same ref_id, once the session is

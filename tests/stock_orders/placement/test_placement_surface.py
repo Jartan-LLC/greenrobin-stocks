@@ -40,13 +40,18 @@ EVERY_METHOD = [
     "UnknownSymbolError: Robinhood doesn't know the symbol; no order is sent.",
     "ValueError: The symbol is empty; a number isn't a finite number greater than zero; a "
     "choice isn't one of its accepted values; account_number isn't ASCII letters and digits",
+    "RequestFailedError: A request failed, the order's one POST included: RequestRefusedError "
+    "gives Robinhood's status and body.",
+    "A failure of the POST after it was sent, such as a 5xx, a read or write timeout or a "
+    'dropped connection, carries the note "The order may have been placed, so read the open '
+    'orders and the recent order history before placing it again." in __notes__; a 4xx refusal '
+    "and a POST never sent, such as a refused connection, carry none.",
     "A success reply to the POST that can't be read as an order, or has no order id, raises "
-    "UnexpectedResponseError with the status and the reply as body.",
+    "UnexpectedResponseError with the status and the reply as body, its message ending with the "
+    "same advice.",
     "Only a 401 resends the POST, once, with the same body and ref_id, after the session is "
-    "renewed. After a timeout, a dropped connection or such a reply on its POST the order may "
-    "have been placed, so check the open orders and the recent order "
-    "history (get_all_stock_orders) before placing it again. An order that filled is no longer "
-    "open, so the open orders alone won't show it.",
+    "renewed. The recent order history is get_all_stock_orders; an order that filled is no "
+    "longer open, so the open orders alone won't show it.",
     "UnreadableFieldError: A read before the order's POST answered with a value a field can't "
     "read; no order is sent.",
 ]

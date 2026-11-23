@@ -4,9 +4,11 @@ A placement sends, in this order and nothing else: the account read (the listing
 or one account GET), one instrument GET, one quotes GET, and one POST to ``ORDERS_URL``.
 The tick check runs after the instrument read and before the quote read. Nothing is caught:
 each provider's and the request path's exceptions reach the caller as raised, and a POST
-Robinhood refuses or that fails raises after that one POST. A success reply to the POST is
-read with ``order_of_reply``: one that holds no order with an id raises
-``UnexpectedResponseError``, since the order may have been placed.
+Robinhood refuses or that fails raises after that one POST. A failure of the POST after it
+was sent, but a 4xx refusal, carries a note that the order may have been placed
+(``post_noting_outcome``). A success reply to the POST is read with ``order_of_reply``: one
+that holds no order with an id raises ``UnexpectedResponseError``, since the order may have
+been placed.
 
 The tax-lot sell calls :func:`prepare_order` for the matching sell's body, extends
 it, and sends it with :func:`send_order`.
@@ -16,7 +18,7 @@ from greenrobin_stocks._accounts import resolve_account
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data import instrument_for_symbol, quote_for_symbol
 from greenrobin_stocks._request import IncompleteResponseError, JSONValue
-from greenrobin_stocks._request.entries import exchange
+from greenrobin_stocks._request.entries import post_noting_outcome
 from greenrobin_stocks._stock_orders._history import ORDERS_URL, StockOrder, order_of_reply
 from greenrobin_stocks._stock_orders._placement.bodies import (
     ORDER_FORM_VERSION,
@@ -29,8 +31,9 @@ from greenrobin_stocks._stock_orders._placement.checks import (
     check_ticks,
 )
 
-# Ends the error an unreadable reply to the POST raises: each order call draws a new
-# ref_id, so placing it again without checking could place a second order.
+# Ends the error an unreadable reply to the POST raises, and is the note on a failure after
+# the POST was sent: each order call draws a new ref_id, so placing it again without checking
+# could place a second order.
 _PLACED_OUTCOME = (
     "the order may have been placed, so read the open orders and the recent order history "
     "before placing it again"
@@ -105,14 +108,13 @@ def send_order(state: ClientState, body: dict[str, JSONValue]) -> Routine[StockO
 
     Raises:
         RequestFailedError: Robinhood refused the order or the POST failed, after that one
-            POST; ``RequestRefusedError`` carries the status and body.
+            POST; ``RequestRefusedError`` carries the status and body. A failure after the POST
+            was sent, but a 4xx refusal, carries ``_PLACED_OUTCOME`` as a note.
         UnexpectedResponseError: The success reply has no body, isn't a JSON object, holds a
             value a field can't read, or has no order id. Robinhood may have placed the
             order, so this is a ``RequestFailedError``, and ``body`` holds the reply.
     """
-    answer = yield from exchange(
-        state, "POST", ORDERS_URL, params=None, json=body, data=None, hooked=True
-    )
+    answer = yield from post_noting_outcome(state, ORDERS_URL, json=body, outcome=_PLACED_OUTCOME)
     return order_of_reply(answer, url=ORDERS_URL, outcome=_PLACED_OUTCOME)
 
 

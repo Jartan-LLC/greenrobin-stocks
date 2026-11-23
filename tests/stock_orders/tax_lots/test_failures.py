@@ -2,7 +2,9 @@
 reply and a 401.
 
 On both clients and for each branch kind, each case answers the reads and fails the one POST;
-the method raises the request path's exception, sends that POST once and waits for no retry.
+the method raises the request path's exception, sends that POST once and waits for no retry. A
+failure of the POST after it was sent, but a 4xx refusal, carries the note that the order may
+have been placed.
 Each runs inside the leak check with the listing's account numbers, their URLs and the lot ids
 planted, so neither the exception nor any record carries one. A 401 is the one exception: once
 the session is renewed, the POST is sent once more with the same body, and a second 401 is
@@ -17,6 +19,7 @@ import pytest
 
 from greenrobin_stocks import (
     Client,
+    ConnectionFailedError,
     RequestRefusedError,
     RequestTimeoutError,
     RetryLaterError,
@@ -53,6 +56,31 @@ REFUSALS = [
 ]
 # Each asks for a short wait, which a GET would take and retry; an order POST never does.
 RETRY_LATER = [pytest.param(429, id="429"), pytest.param(503, id="503")]
+PLACED_NOTE = (
+    "The order may have been placed, so read the open orders and the recent order history "
+    "before placing it again."
+)
+# Failures of the POST after it was sent, each with the kind it raises.
+SENT_FAILURES = [
+    pytest.param({"status": 502, "body": "synthetic gateway page"}, RequestRefusedError, id="502"),
+    pytest.param(
+        {"body": httpx2.ReadTimeout("synthetic timeout")}, RequestTimeoutError, id="read-timeout"
+    ),
+    pytest.param(
+        {"body": httpx2.RemoteProtocolError("synthetic")},
+        ConnectionFailedError,
+        id="dropped-connection",
+    ),
+]
+# A 4xx refusal, and a POST whose connection was never made.
+NOT_PLACED = [
+    pytest.param(
+        {"status": 400, "json": rejection("synthetic: order not accepted")},
+        RequestRefusedError,
+        id="400",
+    ),
+    pytest.param({"body": httpx2.ConnectError("synthetic")}, ConnectionFailedError, id="unsent"),
+]
 
 
 def order_without_id() -> dict[str, Any]:
@@ -101,6 +129,44 @@ def test_a_refused_post_raises_robinhoods_status_and_body_after_one_post(
     assert str(error).startswith(f"Robinhood refused: POST {ORDERS_URL}, status {status}")
     assert requests(http) == SALE_REQUESTS
     assert harness_run.clock.waits == []
+
+
+@pytest.mark.parametrize(("reply", "kind"), SENT_FAILURES)
+@pytest.mark.parametrize("arguments", KINDS)
+def test_a_post_that_fails_after_it_was_sent_notes_the_order_may_have_been_placed(
+    client: Client,
+    http: HttpMock,
+    arguments: dict[str, Any],
+    reply: dict[str, Any],
+    kind: type[Exception],
+):
+    answer_sale(http, post=reply)
+
+    with pytest.raises(kind) as raised, leak_check(*PLANTED):
+        client.order_sell_tax_lot(SYMBOL, **arguments)
+
+    assert type(raised.value) is kind
+    assert raised.value.__notes__ == [PLACED_NOTE]
+    assert requests(http) == SALE_REQUESTS
+
+
+@pytest.mark.parametrize(("reply", "kind"), NOT_PLACED)
+@pytest.mark.parametrize("arguments", KINDS)
+def test_a_refused_or_unsent_post_carries_no_note(
+    client: Client,
+    http: HttpMock,
+    arguments: dict[str, Any],
+    reply: dict[str, Any],
+    kind: type[Exception],
+):
+    answer_sale(http, post=reply)
+
+    with pytest.raises(kind) as raised:
+        client.order_sell_tax_lot(SYMBOL, **arguments)
+
+    assert type(raised.value) is kind
+    assert not hasattr(raised.value, "__notes__")
+    assert requests(http) == SALE_REQUESTS
 
 
 @pytest.mark.parametrize("arguments", KINDS)
