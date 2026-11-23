@@ -799,11 +799,17 @@ def assert_held_call_raises_retry_later(
     return excinfo.value
 
 
-# A Retry-After too large for a float holds every renewal of the pair for good
+# A Retry-After too large for a float holds the session hook's renewals of the pair for good,
+# until the public refresh or a login sends the refresh
 
 
-def test_a_keep_alive_renewal_answered_a_huge_retry_after_holds_every_renewal_of_the_pair(
-    harness_run: HarnessRun, logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+@pytest.mark.parametrize("escape", ["refresh_token", "login"])
+def test_a_huge_retry_after_holds_the_hook_s_renewals_until_refresh_token_or_login_renews(
+    harness_run: HarnessRun,
+    logged_out_client: GuardedClient,
+    http: HttpMock,
+    session_file: Path,
+    escape: str,
 ) -> None:
     # GIVEN a session past the age whose refresh is answered 429 asking for a wait that reads
     # as infinite
@@ -823,8 +829,27 @@ def test_a_keep_alive_renewal_answered_a_huge_retry_after_holds_every_renewal_of
     error = assert_held_call_raises_retry_later(logged_out_client, http)
     assert error.retry_after == float("inf")
 
+    # AND the public refresh, or a login whose stored check is refused, sends the refresh
+    http.reset()
+    http.post(TOKEN_URL, json=refresh_answer())
+    if escape == "refresh_token":
+        logged_out_client.refresh_token()
+        assert requests_sent(http) == [TOKEN_POST]
+    else:
+        support.refuse_check(http)
+        logged_out_client.login()
+        assert requests_sent(http) == [CHECK, TOKEN_POST]
 
-# The wait holds every renewal of the pair: a token near expiry within it raises unsent
+    # AND the next call goes out with the new token: the new pair ended the hold
+    http.reset()
+    answer_sample(http)
+    assert logged_out_client.fetch_sample() == SAMPLE_ANSWER
+    assert requests_sent(http) == [SAMPLE_GET]
+    assert authorizations(http) == [NEW_AUTHORIZATION]
+
+
+# The wait holds the session hook's renewals of the pair: a token near expiry within it raises
+# retry-later
 
 
 def test_a_token_that_nears_expiry_within_the_wait_raises_retry_later_until_the_wait_ends(
