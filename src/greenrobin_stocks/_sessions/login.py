@@ -28,10 +28,10 @@ trailing spaces (``state.same_username``).
   wait minutes for its approval: the file now records another username, saved since the
   login read it. The client is left logged out, the new session dropped.
 
-The prompt and save checks refuse only another username's file: each guards a full login that replaces
-the file with a session recording its username, so a file that records none is replaced.
-A renewal adopting a sharer's pair compares usernames as the given-username check does
-(``renewal``'s module docstring, step 2).
+The prompt and save checks refuse only another username's file: each guards a full login that
+replaces the file with a session recording its username, so a file that records none is
+replaced. A renewal adopting a sharer's pair compares usernames as the given-username check
+does (``renewal``'s module docstring, step 2).
 
 The token login builds the session from the tokens the caller holds and sends nothing.
 
