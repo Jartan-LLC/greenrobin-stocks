@@ -191,7 +191,8 @@ class StockHistoricalSeries(Model):
         bounds: The trading hours the bars cover, such as ``"regular"``.
         instrument: The URL of the stock's instrument.
         quote: The URL of the stock's quote.
-        InstrumentID: The stock's instrument id, under the key Robinhood gives it.
+        InstrumentID: The stock's instrument id. It keeps Robinhood's key as its name, since
+            every model field is named as its payload key.
         historicals: The bars, oldest first; ``[]`` when there are none.
     """
 
