@@ -16,15 +16,15 @@ the package root read the same way in each slot:
 
 The slot is composed from its sub-packages, each with its own mixins, ``__all__`` and
 ``CLIENT_DOC``: ``_history`` (order history, open orders, cancels and the shared
-option-order vocabulary), ``_placement`` (single-leg placement) and ``_spreads``
-(spreads). This module is their only composition: the mixins
-derive from the sub-packages' in that order, and ``__all__`` and ``CLIENT_DOC`` merge
-theirs in the same order. At import, a member two sub-packages define, or one defines
-beside the core base, and a class two of them export, fail naming it.
+option-order vocabulary), ``_placement`` (single-leg placement) and ``_spreads`` (spreads).
+This module is their only composition: the mixins derive from the sub-packages' in that
+order, and ``__all__`` and ``CLIENT_DOC`` merge theirs in the same order. At import, a
+member two sub-packages define, or one defines beside the core base, and a class two of them
+export, fail naming it.
 
-The option-order vocabulary is re-imported here from ``_history``, so that a module
-outside this package imports it from ``greenrobin_stocks._option_orders``; the slot tests
-pin each name on both paths. The sub-packages import it from
+The option-order vocabulary is re-imported here from ``_history``, so that a module outside
+this package imports it from ``greenrobin_stocks._option_orders``; the slot tests pin each
+name on both paths. The sub-packages import it from
 ``greenrobin_stocks._option_orders._history`` instead, since this module imports them.
 """
 

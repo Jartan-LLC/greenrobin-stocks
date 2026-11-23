@@ -5,14 +5,15 @@ It imports the option-order vocabulary from
 which imports this package.
 
 Every name below is package-private: defined in its module, re-imported here, and exported
-from no package. The single-leg order methods on both clients are the mixins of ``methods``.
+from no package. It binds only the names ``_spreads``, the slot's composition and the
+placement tests import from this package. The single-leg order methods on both clients are
+the mixins of ``methods``.
 """
 
 # Each name is re-imported with a redundant alias, the form type checkers and ruff's
 # F401 read as an explicit re-export.
 from greenrobin_stocks._option_orders._placement.bodies import OrderLeg as OrderLeg
 from greenrobin_stocks._option_orders._placement.bodies import build_order_body as build_order_body
-from greenrobin_stocks._option_orders._placement.bodies import new_ref_id as new_ref_id
 from greenrobin_stocks._option_orders._placement.checks import DIRECTIONS as DIRECTIONS
 from greenrobin_stocks._option_orders._placement.checks import OPTION_TYPES as OPTION_TYPES
 from greenrobin_stocks._option_orders._placement.checks import POSITION_EFFECTS as POSITION_EFFECTS
@@ -29,9 +30,6 @@ from greenrobin_stocks._option_orders._placement.checks import check_choice as c
 from greenrobin_stocks._option_orders._placement.checks import (
     check_contract_target as check_contract_target,
 )
-from greenrobin_stocks._option_orders._placement.checks import (
-    check_direction_for_side as check_direction_for_side,
-)
 from greenrobin_stocks._option_orders._placement.checks import check_price as check_price
 from greenrobin_stocks._option_orders._placement.checks import (
     check_whole_quantity as check_whole_quantity,
@@ -46,7 +44,6 @@ from greenrobin_stocks._option_orders._placement.pipeline import (
 from greenrobin_stocks._option_orders._placement.pipeline import (
     send_option_order as send_option_order,
 )
-from greenrobin_stocks._option_orders._placement.ticks import check_tick as check_tick
 
 __all__: list[str] = []
 

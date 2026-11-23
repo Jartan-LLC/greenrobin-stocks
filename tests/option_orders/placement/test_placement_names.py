@@ -1,6 +1,7 @@
 """The sub-package's package-private names and the structure rules its modules keep.
 
-The stage names are what ``_spreads`` imports from ``greenrobin_stocks._option_orders._placement``.
+The stage names are what ``_spreads`` and the placement tests import from
+``greenrobin_stocks._option_orders._placement``.
 The source rules are read from every module of ``_placement/`` with ``ast``: no ``except``
 but the send step's, which raises again, no logging, no import outside the allowed providers, effects only in
 ``pipeline``, no size-rule ``noqa`` beyond ``PLR0913`` with its reason, and no module-level
@@ -36,7 +37,6 @@ STAGE_NAMES = {
         "check_whole_quantity",
         "check_price",
         "check_choice",
-        "check_direction_for_side",
         "check_contract_target",
         "ContractTarget",
         "IdTarget",
@@ -45,8 +45,7 @@ STAGE_NAMES = {
         "SingleLegArgs",
         "single_leg_order",
     ],
-    "ticks": ["check_tick"],
-    "bodies": ["OrderLeg", "build_order_body", "new_ref_id"],
+    "bodies": ["OrderLeg", "build_order_body"],
     "pipeline": ["find_option", "send_option_order", "place_single_leg"],
 }
 
