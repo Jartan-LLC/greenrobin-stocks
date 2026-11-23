@@ -924,21 +924,27 @@ def test_an_interrupt_during_a_pending_wait_closes_the_connection_and_propagates
     assert main is not None
 
     rendezvous: list[bool] = []
+    done = threading.Event()
 
     def interrupt() -> None:
-        # Signals even when the wait never began, so the case fails instead of hanging.
         rendezvous.append(held_clock.entered.wait(LIMIT))
-        signal.pthread_kill(main, signal.SIGINT)
+        # Signals even when the wait never began, so the case fails instead of hanging, but
+        # not once the case has returned: the signal would land in a later test.
+        if not done.is_set():
+            signal.pthread_kill(main, signal.SIGINT)
 
     def raise_interrupt(signum: int, frame: FrameType | None) -> None:
         raise KeyboardInterrupt
 
     previous = signal.signal(signal.SIGINT, raise_interrupt)
+    interrupter = threading.Thread(target=interrupt)
     try:
-        threading.Thread(target=interrupt).start()
+        interrupter.start()
         with pytest.raises(KeyboardInterrupt):
             run_sync(side.state, receive_message(connection, BOUND))
     finally:
+        done.set()
+        interrupter.join(LIMIT)
         signal.signal(signal.SIGINT, previous)
 
     assert rendezvous == [True]
