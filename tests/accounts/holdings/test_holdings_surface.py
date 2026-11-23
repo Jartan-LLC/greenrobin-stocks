@@ -222,11 +222,18 @@ def test_a_logged_out_client_raises_and_sends_nothing(
 # The docstrings and the reference page
 
 
-def test_the_rule_sentences_are_the_docstrings():
+@pytest.mark.parametrize("cls", [Client, AsyncClient])
+def test_the_rule_sentences_are_the_docstrings(cls: type[Client] | type[AsyncClient]):
     for name, sentences in RULES.items():
-        doc = words(inspect.getdoc(getattr(Client, name)) or "")
+        doc = words(inspect.getdoc(getattr(cls, name)) or "")
         for sentence in sentences:
             assert words(sentence) in doc, (name, sentence)
+
+
+def test_the_holding_docstring_states_the_methods_absent_value_rules():
+    doc = words(inspect.getdoc(Holding) or "")
+    for sentence in (INACTIVE_RULE, PERCENTAGE_RULE, ZERO_BASE_RULE, ROUNDING_RULE):
+        assert words(sentence) in doc, sentence
 
 
 METHOD_BATCHES = {

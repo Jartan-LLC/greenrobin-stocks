@@ -1,8 +1,38 @@
 """The holding model: one position with its instrument, market values and dividends."""
 
+import inspect
 from decimal import Decimal
 
 from greenrobin_stocks._models.base import Model, id_field, number_field, text_field
+
+# The values a holding lacks, written once into ``Holding``'s docstring and the holdings
+# methods' by ``write_absent_values``, so ``help()`` on each shows the rule whole.
+ABSENT_VALUES = """\
+An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
+``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one with no
+symbol or one whose quote names another instrument, as when another stock takes a
+delisted stock's ticker. A holding whose quote has no trade price or no instrument id, or
+whose quote Robinhood reports unknown, lacks the same values but ``pe_ratio``.
+``percentage`` is absent from every holding of an account whose ``cash``,
+``uncleared_deposits`` or portfolio ``equity`` is absent, or whose total equity less cash
+is ``0``. ``percent_change`` is absent from a holding whose ``average_buy_price`` is
+``0``, and ``intraday_percent_change`` from one whose average price paid today is ``0``.
+Sums, differences and products are exact; ``percent_change``, ``intraday_percent_change``
+and ``percentage`` are rounded to 28 significant digits."""
+
+
+def write_absent_values(owner: object) -> None:
+    """Write ``ABSENT_VALUES`` into the ``{absent_values}`` placeholder of ``owner``'s docstring.
+
+    The docstring is dedented first, so the rule's lines, which carry no indent, line up
+    with the static text on every Python version (3.13 and later dedent docstrings when
+    compiling).
+
+    Args:
+        owner: A class or function whose docstring holds the placeholder.
+    """
+    if owner.__doc__ is not None:
+        owner.__doc__ = inspect.cleandoc(owner.__doc__).format(absent_values=ABSENT_VALUES)
 
 
 class Holding(Model):
@@ -13,17 +43,7 @@ class Holding(Model):
     holding's values under the field names below, numbers as written decimal strings, and
     no key for an absent value. Every field may be ``None``.
 
-    An inactive holding (a delisted stock) has no ``price``, ``equity``,
-    ``equity_change``, ``percent_change``, ``intraday_percent_change``, ``percentage`` or
-    ``pe_ratio``, and neither has one with no symbol or one whose quote names another
-    instrument, as when another stock takes a delisted stock's ticker. A holding whose
-    quote has no trade price or no instrument id, or whose quote Robinhood reports unknown,
-    lacks the same values but ``pe_ratio``. ``percentage`` is absent from every holding of an account whose ``cash``,
-    ``uncleared_deposits`` or portfolio ``equity`` is absent, or whose total equity less
-    cash is ``0``. ``percent_change`` is absent from a holding whose ``average_buy_price``
-    is ``0``, and ``intraday_percent_change`` from one whose average price paid today is
-    ``0``. Sums, differences and products are exact; ``percent_change``,
-    ``intraday_percent_change`` and ``percentage`` are rounded to 28 significant digits.
+    {absent_values}
 
     Attributes:
         symbol: The stock's ticker, as the position or its instrument gives it; ``None``
@@ -76,3 +96,6 @@ class Holding(Model):
     dividend_rate: Decimal | None = number_field()
     total_dividend: Decimal | None = number_field()
     amount_paid_to_date: Decimal | None = number_field()
+
+
+write_absent_values(Holding)

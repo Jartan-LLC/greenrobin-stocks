@@ -1,6 +1,6 @@
 """The holdings methods of ``Client`` and ``AsyncClient``, each a thin pair over one routine."""
 
-from greenrobin_stocks._accounts._holdings.models import Holding
+from greenrobin_stocks._accounts._holdings.models import Holding, write_absent_values
 from greenrobin_stocks._accounts._holdings.routines import (
     holdings_of_account,
     holdings_of_every_account,
@@ -27,18 +27,7 @@ class SyncMethods(SyncCore):
         symbols, unless every quote names an instrument no holding has, and the dividends when
         asked.
 
-        An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
-        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one with
-        no symbol or one whose quote names another instrument, as when another stock takes a
-        delisted stock's ticker.
-        A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
-        reports unknown, lacks the same values but ``pe_ratio``. ``percentage`` is absent from
-        every holding of an account whose ``cash``, ``uncleared_deposits`` or portfolio
-        ``equity`` is absent, or whose total equity less cash is ``0``. ``percent_change`` is
-        absent from a holding whose ``average_buy_price`` is ``0``, and
-        ``intraday_percent_change`` from one whose average price paid today is ``0``. Sums,
-        differences and products are exact; ``percent_change``, ``intraday_percent_change``
-        and ``percentage`` are rounded to 28 significant digits.
+        {absent_values}
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -49,7 +38,7 @@ class SyncMethods(SyncCore):
             The holdings keyed by symbol, in position order, one per open position; a holding
             with no symbol (a blank one, or one holding a comma, is none), or with one an
             earlier holding has, is keyed by its instrument id.
-            ``{}`` when the account holds no open position.
+            ``{{}}`` when the account holds no open position.
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are marked
@@ -80,18 +69,7 @@ class SyncMethods(SyncCore):
         100 symbols, unless every quote names an instrument no holding has, and the dividends
         once when asked.
 
-        An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
-        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one with
-        no symbol or one whose quote names another instrument, as when another stock takes a
-        delisted stock's ticker.
-        A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
-        reports unknown, lacks the same values but ``pe_ratio``. ``percentage`` is absent from
-        every holding of an account whose ``cash``, ``uncleared_deposits`` or portfolio
-        ``equity`` is absent, or whose total equity less cash is ``0``. ``percent_change`` is
-        absent from a holding whose ``average_buy_price`` is ``0``, and
-        ``intraday_percent_change`` from one whose average price paid today is ``0``. Sums,
-        differences and products are exact; ``percent_change``, ``intraday_percent_change``
-        and ``percentage`` are rounded to 28 significant digits.
+        {absent_values}
 
         Args:
             with_dividends: Whether to read the dividends, for each holding's ``dividend_rate``,
@@ -132,18 +110,7 @@ class AsyncMethods(AsyncCore):
         symbols, unless every quote names an instrument no holding has, and the dividends when
         asked.
 
-        An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
-        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one with
-        no symbol or one whose quote names another instrument, as when another stock takes a
-        delisted stock's ticker.
-        A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
-        reports unknown, lacks the same values but ``pe_ratio``. ``percentage`` is absent from
-        every holding of an account whose ``cash``, ``uncleared_deposits`` or portfolio
-        ``equity`` is absent, or whose total equity less cash is ``0``. ``percent_change`` is
-        absent from a holding whose ``average_buy_price`` is ``0``, and
-        ``intraday_percent_change`` from one whose average price paid today is ``0``. Sums,
-        differences and products are exact; ``percent_change``, ``intraday_percent_change``
-        and ``percentage`` are rounded to 28 significant digits.
+        {absent_values}
 
         Args:
             account_number: The account's number, or ``None`` for the default account.
@@ -154,7 +121,7 @@ class AsyncMethods(AsyncCore):
             The holdings keyed by symbol, in position order, one per open position; a holding
             with no symbol (a blank one, or one holding a comma, is none), or with one an
             earlier holding has, is keyed by its instrument id.
-            ``{}`` when the account holds no open position.
+            ``{{}}`` when the account holds no open position.
 
         Raises:
             DefaultAccountError: Without ``account_number``, none or several accounts are marked
@@ -185,18 +152,7 @@ class AsyncMethods(AsyncCore):
         100 symbols, unless every quote names an instrument no holding has, and the dividends
         once when asked.
 
-        An inactive holding has no ``price``, ``equity``, ``equity_change``, ``percent_change``,
-        ``intraday_percent_change``, ``percentage`` or ``pe_ratio``, and neither has one with
-        no symbol or one whose quote names another instrument, as when another stock takes a
-        delisted stock's ticker.
-        A holding whose quote has no trade price or no instrument id, or whose quote Robinhood
-        reports unknown, lacks the same values but ``pe_ratio``. ``percentage`` is absent from
-        every holding of an account whose ``cash``, ``uncleared_deposits`` or portfolio
-        ``equity`` is absent, or whose total equity less cash is ``0``. ``percent_change`` is
-        absent from a holding whose ``average_buy_price`` is ``0``, and
-        ``intraday_percent_change`` from one whose average price paid today is ``0``. Sums,
-        differences and products are exact; ``percent_change``, ``intraday_percent_change``
-        and ``percentage`` are rounded to 28 significant digits.
+        {absent_values}
 
         Args:
             with_dividends: Whether to read the dividends, for each holding's ``dividend_rate``,
@@ -216,3 +172,12 @@ class AsyncMethods(AsyncCore):
             LoginRequiredError: The client isn't logged in; nothing is sent.
         """
         return await self._run(holdings_of_every_account(self._state, with_dividends))
+
+
+for _method in (
+    SyncMethods.build_holdings,
+    SyncMethods.build_all_holdings,
+    AsyncMethods.build_holdings,
+    AsyncMethods.build_all_holdings,
+):
+    write_absent_values(_method)
