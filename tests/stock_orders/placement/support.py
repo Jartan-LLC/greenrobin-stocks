@@ -219,9 +219,9 @@ CALLS: list[Call] = [
     ("order_sell_stop_loss", (SYMBOL, 10, "0.37"), {}),
     ("order_buy_stop_limit", (SYMBOL, 10, "0.41", "0.4"), {}),
     ("order_sell_stop_limit", (SYMBOL, 10, "0.36", "0.37"), {}),
-    ("order_buy_trailing_stop", (SYMBOL, 10, "50"), {}),
-    ("order_sell_trailing_stop", (SYMBOL, 10, "50"), {}),
-    ("order_trailing_stop", (SYMBOL, 10, "sell", "50"), {}),
+    ("order_buy_trailing_stop", (SYMBOL, 10, "50"), {"trail_type": "percentage"}),
+    ("order_sell_trailing_stop", (SYMBOL, 10, "50"), {"trail_type": "percentage"}),
+    ("order_trailing_stop", (SYMBOL, 10, "sell", "50"), {"trail_type": "percentage"}),
     ("order", (SYMBOL, 10, "buy"), {}),
 ]
 METHODS: tuple[str, ...] = tuple(name for name, _, _ in CALLS)

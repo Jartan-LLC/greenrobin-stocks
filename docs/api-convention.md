@@ -180,6 +180,8 @@ takes it:
 
 A method that places an option order takes the contract keyword-only instead: `expiration_date`,
 `strike` and `option_type` for one leg, `spread` for several legs.
+A trailing-stop order method takes `trail_type` keyword-only, with no default: it says whether
+`trail_amount` is dollars or a percentage.
 
 **Applies to:** every public method of `Client` and `AsyncClient`.
 
@@ -496,6 +498,12 @@ Every other function the 3.4.16 reference documents outside the exports is priva
 | Leading arguments in different orders across `order`, `order_option_spread` and `order_buy_option_limit` | One order: what is traded, the amount, the order's choices, the prices; an option's contract keyword-only. The signatures below apply it | A-1 | Order methods that take the same kinds of argument take them in the same order, and a strike can't be passed where a price goes |
 | `order_buy_trailing_stop` and `order_sell_trailing_stop` take no `account_number`, though `order_trailing_stop` does | Every stock and option order method takes keyword-only `account_number`, these two included. Crypto order methods take none | A-4 | A caller with several accounts places every kind of stock and option order in any of them. Crypto orders go to the login's one crypto account |
 | Spread legs take the camelCase keys `expirationDate` and `optionType` | Spread legs take `expiration_date` and `option_type`. Their other keys stay: `strike`, `effect`, `action`, `ratio_quantity` | N-3 | The two keys break the snake_case every other name uses; renamed, they match the parameters of a single-leg option order. The other keys already follow it, so renaming them would cost callers an edit and fix nothing |
+
+Beside #59, the trailing-stop order methods (`order_buy_trailing_stop`, `order_sell_trailing_stop`
+and `order_trailing_stop`) make `trail_type` required, taking `"percentage"` or `"amount"`; the
+3.4.16 functions defaulted it to `"percentage"`. `trail_amount` reads as dollars, so with that
+default `order_sell_trailing_stop("X", 10, 5)` placed a 5% trail where the call reads as a $5 one:
+the default, not the caller, chose what the number meant.
 
 Stock and option orders default to `time_in_force="gfd"` rather than 3.4.16's `"gtc"` (its
 fractional stock orders already used `"gfd"`), crypto orders keep `"gtc"`, and each order method

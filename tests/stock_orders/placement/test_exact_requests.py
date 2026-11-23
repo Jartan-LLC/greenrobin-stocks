@@ -386,7 +386,7 @@ BRANCHES: list[Branch] = [
             (
                 "percentage",
                 "50",
-                {},
+                {"trail_type": "percentage"},
                 {"type": "percentage", "percentage": "50"},
                 (
                     {"stop_price": "0.5716", "price": "0.6002"}

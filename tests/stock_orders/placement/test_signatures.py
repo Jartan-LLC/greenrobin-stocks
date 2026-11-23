@@ -14,7 +14,12 @@ from greenrobin_stocks._stock_orders import _placement
 from greenrobin_stocks._stock_orders._placement import methods
 from tests.conftest import HttpMock
 from tests.convention import assert_follows_convention
-from tests.stock_orders.placement.support import CALL_BY_NAME, METHODS
+from tests.stock_orders.placement.support import (
+    CALL_BY_NAME,
+    METHODS,
+    answer_placement,
+    taking,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -35,7 +40,7 @@ def leading(*names: str) -> list[tuple[str, object, object]]:
     return [(name, POSITIONAL, EMPTY) for name in names]
 
 
-TRAIL_TYPE = ("trail_type", KEYWORD, "percentage")
+TRAIL_TYPE = ("trail_type", KEYWORD, EMPTY)
 
 # The signatures, each with time_in_force defaulting to "gfd".
 SIGNATURES: dict[str, list[tuple[str, object, object]]] = {
@@ -175,12 +180,27 @@ def test_a_3_4_16_argument_raises_type_error_and_sends_nothing(
     assert http.calls == []
 
 
+@pytest.mark.parametrize("name", taking("trail_type"))
+def test_leaving_out_trail_type_raises_type_error_and_sends_nothing(
+    client: Client, http: HttpMock, name: str
+):
+    answer_placement(http)
+    _, leading_arguments, _ = CALL_BY_NAME[name]
+
+    with pytest.raises(TypeError, match="missing 1 required keyword-only argument: 'trail_type'"):
+        getattr(client, name)(*leading_arguments)
+
+    assert http.calls == []
+
+
 @pytest.mark.parametrize("name", METHODS)
 def test_each_option_passed_by_position_raises_type_error_and_sends_nothing(
     client: Client, http: HttpMock, name: str
 ):
-    _, arguments, _ = CALL_BY_NAME[name]
-    options = [value for _, kind, value in SIGNATURES[name] if kind is KEYWORD]
+    _, arguments, keywords = CALL_BY_NAME[name]
+    options = [
+        keywords.get(option, value) for option, kind, value in SIGNATURES[name] if kind is KEYWORD
+    ]
 
     for count in range(1, len(options) + 1):
         with pytest.raises(TypeError, match="positional argument"):
