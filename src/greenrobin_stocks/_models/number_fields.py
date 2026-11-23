@@ -13,7 +13,7 @@ import re
 from decimal import Context, Decimal, InvalidOperation, localcontext
 
 from greenrobin_stocks._models.model import FieldKind, kind_field
-from greenrobin_stocks._models.numeric_input import MAX_DIGITS, SIZE_LIMIT
+from greenrobin_stocks._models.numeric_input import exceeds_size
 
 # ASCII digits only: Decimal alone also reads "1_000", " 5 " and non-ASCII digits.
 _NUMBER_PATTERN = re.compile(r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?")
@@ -45,9 +45,7 @@ def _read_number(value: object) -> Decimal:
         raise ValueError
     # The bound a caller's numbers have; no real value comes near it. Past it, int() or
     # rounding to a price tick would build every digit of a number like "1E+999999".
-    exponent = number.as_tuple().exponent
-    places = -exponent if isinstance(exponent, int) else 0
-    if number.copy_abs() >= SIZE_LIMIT or places > MAX_DIGITS:
+    if exceeds_size(number):
         raise ValueError
     return number
 

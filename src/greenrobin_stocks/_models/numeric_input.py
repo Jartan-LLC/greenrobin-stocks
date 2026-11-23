@@ -70,9 +70,8 @@ _CONTEXT = Context(
     flags=[],
     traps=[InvalidOperation],
 )
-# Also bounds the numbers read from responses, in number_fields.
-MAX_DIGITS = 100
-SIZE_LIMIT = Decimal(f"1E+{MAX_DIGITS}")
+_MAX_DIGITS = 100
+_SIZE_LIMIT = Decimal(f"1E+{_MAX_DIGITS}")
 
 
 def check_number(value: object, name: str) -> Decimal:
@@ -169,13 +168,33 @@ def _read_exact(value: Decimal | str, name: str) -> Decimal:
     return result
 
 
-def _check_size(number: Decimal, name: str) -> Decimal:
+def exceeds_size(number: Decimal) -> bool:
+    """Tell whether ``number`` has more than 100 digits before or after the decimal point.
+
+    The one size bound, for the numbers a caller sends and those read from a response.
+
+    Args:
+        number: A finite ``Decimal``.
+
+    Returns:
+        Whether ``number``, written out in full, has more than 100 digits on a side.
+
+    Example:
+        >>> exceeds_size(Decimal("1E+100"))
+        True
+        >>> exceeds_size(Decimal("9" * 100 + "." + "9" * 100))
+        False
+    """
     exponent = number.as_tuple().exponent
     # A finite number's exponent is an int; the check only narrows the type.
     places = -exponent if isinstance(exponent, int) else 0
-    if number.copy_abs() >= SIZE_LIMIT or places > MAX_DIGITS:
+    return number.copy_abs() >= _SIZE_LIMIT or places > _MAX_DIGITS
+
+
+def _check_size(number: Decimal, name: str) -> Decimal:
+    if exceeds_size(number):
         # The value isn't shown: an int this long would fill the message.
-        msg = f"{name} must have at most {MAX_DIGITS} digits on each side of the decimal point"
+        msg = f"{name} must have at most {_MAX_DIGITS} digits on each side of the decimal point"
         raise ValueError(msg)
     return number
 

@@ -435,7 +435,7 @@ def test_contract() -> None:
 
 
 def test_private() -> None:
-    for name in ("check_number", "plain_decimal"):
+    for name in ("check_number", "plain_decimal", "exceeds_size"):
         assert name not in greenrobin_stocks.__all__
         assert name not in vars(greenrobin_stocks)
         assert name not in vars(models_slot)
