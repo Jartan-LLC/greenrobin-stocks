@@ -508,6 +508,15 @@ Stock and option orders default to `time_in_force="gfd"` rather than 3.4.16's `"
 fractional stock orders already used `"gfd"`), crypto orders keep `"gtc"`, and each order method
 refuses the values it doesn't take (A-6).
 
+Stock order methods take no `extended_hours`
+([#46](https://github.com/Jartan-LLC/greenrobin-stocks/issues/46)). 3.4.16's `order` sent
+`extended_hours` and `market_hours` as given, `market_hours` defaulting to `"regular_hours"`, and
+Robinhood refuses an order whose two disagree ("Extended hours and market hours mismatch."), so
+the 3.4.16 wrappers that took `extended_hours` but not `market_hours` couldn't place an
+extended-hours order. Each 4.0.0 stock order method takes one `market_hours` argument,
+`"regular_hours"`, `"extended_hours"` or `"all_day_hours"`, and the order sends `extended_hours`
+true for either of the last two.
+
 The leading-argument order applied to the three functions #59 names, as `Client` methods (`self`
 and annotations left out; `time_in_force` defaults to `"gfd"` as A-6 says, and the other
 defaults are shown as in 3.4.16: a method's reference entry gives its 4.0.0 defaults):
