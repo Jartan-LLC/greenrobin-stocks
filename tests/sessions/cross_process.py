@@ -1,20 +1,19 @@
 """A token endpoint that rotates like Robinhood's, shared by threads, coroutines and processes.
 
-``TokenEndpoint`` answers the three requests a sharer of one session file sends: the refresh
-grant, the stored session's check and the guarded sample GET. A refresh with the current
-refresh token rotates the pair and is counted; any other refresh token (one already used) is
-refused with 400. The check and the sample GET are
-answered 200 for the current access token and 401 for any other. Anything else is recorded as
-unexpected and answered 404, so a login, verification or approval request shows up there.
+``TokenEndpoint`` answers the three requests a sharer of one session file sends: the refresh grant,
+the stored session's check and the guarded sample GET. A refresh with the current refresh token
+rotates the pair and is counted; any other refresh token (one already used) is refused with 400. The
+check and the sample GET are answered 200 for the current access token and 401 for any other.
+Anything else is recorded as unexpected and answered 404, so a login, verification or approval
+request shows up there.
 
-Overlap is shown, not hoped for: the first refresh waits until ``hold_for`` requests were
-answered 401 and ``hold_arrivals`` sharers called ``arrive`` (``arrive_on_renew`` makes each
-renewal call it), and after ``hold_checks(count)`` each stored-session check waits until
-``count`` checks have arrived, so every sharer calling ``login()`` has loaded the file before any check is
-answered. After ``hold_samples()``, every sample GET after the first rotation waits until
-``release_samples()``, so a test can act between two rotations. Each hold is bounded by
-``HOLD_SECONDS``; ``Counts.hold_timed_out`` says whether
-one had to give up.
+Overlap is shown, not hoped for: the first refresh waits until ``hold_for`` requests were answered
+401 and ``hold_arrivals`` sharers called ``arrive`` (``arrive_on_renew`` makes each renewal call
+it), and after ``hold_checks(count)`` each stored-session check waits until ``count`` checks have
+arrived, so every sharer calling ``login()`` has loaded the file before any check is answered. After
+``hold_samples()``, every sample GET after the first rotation waits until ``release_samples()``, so
+a test can act between two rotations. Each hold is bounded by ``HOLD_SECONDS``;
+``Counts.hold_timed_out`` says whether one had to give up.
 
 In-process tests use ``handle`` (a ``MockTransport`` handler for a ``Client``) or
 ``handle_async`` (for an ``AsyncClient``, waiting on the event loop instead of blocking it).

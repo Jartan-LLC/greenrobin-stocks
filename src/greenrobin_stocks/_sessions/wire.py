@@ -31,7 +31,7 @@ MACHINE_URL: Final = f"{API}/pathfinder/user_machine/"
 
 # Sent to the inquiries URL: switch an app-approval challenge to SMS.
 FALLBACK_BODY: Final[JSONValue] = {"sequence": 0, "user_input": {"status": "fallback"}}
-# Sent once to the inquiries URL after a validated SMS code.
+# Sent once to the inquiries URL after a validated SMS or email code.
 FINALIZE_BODY: Final[JSONValue] = {"sequence": 1, "user_input": {"status": "continue"}}
 # Sent to the inquiries URL until the workflow reads approved.
 COMPLETION_BODY: Final[JSONValue] = {"sequence": 0, "user_input": {"status": "continue"}}

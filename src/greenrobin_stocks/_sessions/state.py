@@ -11,7 +11,7 @@ its answers with it too), ``lifetime`` for its ``expires_in``, and
 ``SessionRecord.authorization`` for the ``Authorization`` header it gives, which
 ``make_current`` sets. ``same_username`` is the one comparison of usernames, and ``may_use``
 the one rule for whose session a client may take, for the login and the renewal alike; the
-checks before a full login replaces the file are looser, as ``may_use``'s docstring says.
+checks before a full login replaces the file are looser, as ``login``'s module docstring says.
 """
 
 import itertools
@@ -60,8 +60,8 @@ class LoginState:
 class SessionRecord:
     """One session: the tokens and what is known of their age, as the session file holds them.
 
-    ``None`` marks an absent value. A token login's file holds none but the first four values,
-    so its age and its username are unknown.
+    ``None`` marks an absent value. A token login's file holds only the token type and the
+    three tokens, so its age and its username are unknown.
 
     Attributes:
         token_type: The tokens' type, such as ``Bearer``.

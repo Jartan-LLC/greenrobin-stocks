@@ -130,7 +130,8 @@ def before_request(state: ClientState) -> Routine[None]:
 
     The current session is stale when its pair is dead, when it has no access token, or when
     its token's ``issued_at + expires_in`` is at most ``RENEW_MARGIN_SECONDS`` away. A session
-    that records no ``expires_in`` is never stale by the clock: it renews only on a 401.
+    that records no ``expires_in`` is never stale by the clock: it renews on a 401, or for the
+    keep-alive.
 
     Otherwise, when the session is due by the client's keep-alive age (``keep_alive_due``,
     judged at one clock reading), it is renewed for the keep-alive. When that renewal adopted

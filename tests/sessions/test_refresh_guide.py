@@ -1,5 +1,6 @@
 """The authentication guide's section on ``refresh_token()``: it comes after renewal's sharing
-section, states each required term, names only what exists, and holds no credential. The sdist ships no ``docs/``, so the module is skipped there.
+section, states each required term, names only what exists, and holds no credential. The sdist ships
+no ``docs/``, so the module is skipped there.
 """
 
 import inspect
