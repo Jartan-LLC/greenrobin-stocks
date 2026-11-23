@@ -52,8 +52,8 @@ from tests.integration.final_gate.confirmation import (
     confirmation_screen,
     todays_transfers,
 )
-from tests.integration.final_gate.crypto import NOT_APPLICABLE, CryptoSection
-from tests.integration.final_gate.deposit import run_deposit
+from tests.integration.final_gate.crypto import CryptoSection
+from tests.integration.final_gate.deposit import Transferred, run_deposit
 from tests.integration.final_gate.gate import Armed, Declined, Gate
 from tests.integration.final_gate.option_reads import Contract, contract_of
 from tests.integration.final_gate.output import (
@@ -61,8 +61,9 @@ from tests.integration.final_gate.output import (
     FILLED,
     HELD,
     NOT_SENT,
-    PARKED,
     RESTED,
+    Outcome,
+    Ran,
     Screen,
     cancel_reply_line,
     closing_lines,
@@ -198,11 +199,13 @@ OFF_TICK_ROLES: Final = ("XSP off-tick spread bought leg", "XSP off-tick spread 
 PAIR_ROLE: Final = "crypto pair"
 
 _ONE: Final = Decimal(1)
-_NOT_RUN: Final = frozenset({HELD, PARKED, NOT_APPLICABLE})
-"""The outcomes, besides a skip, of a step that sent nothing for want of what it needs."""
-_OTHER_KIND: Final = frozenset({PARKED, NOT_APPLICABLE})
-"""The crypto outcomes of the steps the account's kind rules out: with a crypto account the
-crypto orders run, without one the no-crypto-account check does."""
+_SENT_NOTHING: Final = frozenset({Ran.SKIPPED, Ran.RULED_OUT})
+"""The steps that count toward a chosen section that sent nothing; a decline is the owner's
+answer and doesn't."""
+_UNPROVEN: Final = frozenset({Ran.SKIPPED, Ran.DECLINED})
+"""The steps that keep the passing tag in place; the crypto steps the account's kind rules
+out don't, since with a crypto account the crypto orders run and without one the
+no-crypto-account check does."""
 _ROUND_TRIPS: Final = (PENNY_ROUND_TRIP, FRACTIONAL_ROUND_TRIP)
 
 _T = TypeVar("_T")
@@ -380,12 +383,9 @@ def _same(state: OrderState) -> OrderState:
     return state
 
 
-def _not_run(outcome: str) -> bool:
-    return outcome.startswith(skipped("")) or outcome in _NOT_RUN
-
-
-def _unproven(outcome: str) -> bool:
-    return outcome == DECLINED or (_not_run(outcome) and outcome not in _OTHER_KIND)
+def _outcome(found: str | Outcome) -> Outcome:
+    """A step's outcome; bare words are the outcome of a step that ran."""
+    return found if isinstance(found, Outcome) else Outcome(found)
 
 
 class _Run:
@@ -425,11 +425,11 @@ class _Run:
         self._still_open: list[str] = []
         self._unfinished: list[str] = []
         self._failures: list[str] = []
-        self._outcomes: list[tuple[Step, str]] = []
+        self._outcomes: list[tuple[Step, Outcome]] = []
         self._reached = 0
         self._stock_orders = _OrderKind(client.cancel_stock_order, client.get_stock_order_info)
         self._option_orders = _OrderKind(client.cancel_option_order, client.get_option_order_info)
-        self._runners: dict[Step, Callable[[Step], str]] = {
+        self._runners: dict[Step, Callable[[Step], str | Outcome]] = {
             REFRESH_AFTER_401: self._refresh_after_401,
             LIMIT_BUY: self._limit_buy,
             LIMIT_BUY_TRAILING_ZEROS: self._limit_buy_trailing_zeros,
@@ -499,13 +499,13 @@ class _Run:
                 for step, outcome in self._outcomes
                 if GATE_SECTIONS[step.section] is section
             ]
-            if found and all(_not_run(outcome) for _, outcome in found):
-                reasons = "; ".join(f"{step.name}: {outcome}" for step, outcome in found)
+            if found and all(outcome.ran in _SENT_NOTHING for _, outcome in found):
+                reasons = "; ".join(step_line(step.name, outcome) for step, outcome in found)
                 lines.append(f"{EVERY_STEP_SKIPPED}{section.value}: {reasons}")
         return lines
 
     def not_run(self) -> tuple[str, ...]:
-        unrun = [step for step, outcome in self._outcomes if _unproven(outcome)]
+        unrun = [step for step, outcome in self._outcomes if outcome.ran in _UNPROVEN]
         unrun += STEPS[self._reached :]
         chosen = self._arguments.selection.chosen
         return tuple(step.name for step in unrun if GATE_SECTIONS[step.section] in chosen)
@@ -525,22 +525,23 @@ class _Run:
             elif not self._run_step(step, self._runners[step]):
                 return
 
-    def _run_step(self, step: Step, runner: Callable[[Step], str]) -> bool:
+    def _run_step(self, step: Step, runner: Callable[[Step], str | Outcome]) -> bool:
         """Run one step and write its line; ``False`` when the order section ended."""
         self._at = step.name
         try:
-            outcome = runner(step)
+            found = runner(step)
         except _Skip as skip:
-            outcome = skipped(skip.reason)
+            found = skipped(skip.reason)
         except _StepDeclined:
-            outcome = DECLINED
+            found = DECLINED
         except _SectionEnd:
-            self._outcomes.append((step, REJECTED))
+            self._outcomes.append((step, Outcome(REJECTED)))
             return False
         except _Refused as refused:
-            self._outcomes.append((step, rejected(refused.exc)))
+            self._outcomes.append((step, Outcome(rejected(refused.exc))))
             self._write_rejection(step, refused.exc)
             return True
+        outcome = _outcome(found)
         self._outcomes.append((step, outcome))
         self._write([step_line(step.name, outcome)])
         return True
@@ -1290,7 +1291,7 @@ class _Run:
             lambda: self._await(step, reread, _same, OrderState.CANCELLED, CANCEL_WAIT_SECONDS),
         )
 
-    def _refresh_after_401(self, step: Step) -> str:
+    def _refresh_after_401(self, step: Step) -> str | Outcome:
         try:
             checked = check_refresh(
                 step,
@@ -1308,7 +1309,7 @@ class _Run:
         return checked.outcome
 
     def _run_deposit(self, step: Step) -> None:
-        lines = run_deposit(
+        deposited = run_deposit(
             step,
             client=self._client,
             gate=self._gate,
@@ -1316,11 +1317,13 @@ class _Run:
             account_type=self._type,
             check_terminal=lambda: self.check_terminal(step),
         )
-        self._record_lines(step, lines)
-        self._write(lines)
+        self._record_transfer(step, deposited)
 
-    def _record_lines(self, step: Step, lines: Sequence[str]) -> None:
-        self._outcomes.append((step, lines[0].removeprefix(f"{step.name}: ")))
+    def _record_transfer(self, step: Step, transferred: Transferred) -> None:
+        outcome = _outcome(transferred.outcome)
+        self._outcomes.append((step, outcome))
+        reason = transferred.reason
+        self._write([step_line(step.name, outcome), *([reason] if reason else [])])
 
     def _run_withdrawal(self, step: Step) -> None:
         withdrawn = run_withdrawal(
@@ -1331,8 +1334,7 @@ class _Run:
             account_type=self._type,
             check_terminal=lambda: self.check_terminal(step),
         )
-        self._record_lines(step, withdrawn.lines)
-        self._write(withdrawn.lines)
+        self._record_transfer(step, withdrawn)
         if withdrawn.stop is not None:
             raise _Stop(step.name, withdrawn.stop)
         if withdrawn.failed:
@@ -1341,7 +1343,7 @@ class _Run:
     def _held_back(self, step: Step) -> bool:
         return _ROUND_TRIPS.index(step) >= self._trips_allowed
 
-    def _penny_round_trip(self, step: Step) -> str:
+    def _penny_round_trip(self, step: Step) -> str | Outcome:
         if self._held_back(step):
             return HELD
         symbol = self._stock
@@ -1361,7 +1363,7 @@ class _Run:
             self._client.get_stock_order_info,
         )
 
-    def _fractional_round_trip(self, step: Step) -> str:
+    def _fractional_round_trip(self, step: Step) -> str | Outcome:
         if self._held_back(step):
             return HELD
         symbol = self._fractional

@@ -27,6 +27,7 @@ from greenrobin_stocks import Client, FullLoginRequiredError, UnknownWatchlistEr
 from tests.integration.final_gate.gate import Armed, Declined, Gate
 from tests.integration.final_gate.output import (
     DECLINED,
+    Outcome,
     Screen,
     error_kind,
     failed,
@@ -127,7 +128,7 @@ class WatchlistSection:
         self._shared = False
         """Whether a second list may share the list's first name."""
 
-    def runners(self) -> dict[Step, Callable[[Step], str]]:
+    def runners(self) -> dict[Step, Callable[[Step], str | Outcome]]:
         """Give each watchlist row's runner, which returns the row's outcome.
 
         Returns:
@@ -140,7 +141,7 @@ class WatchlistSection:
             WATCHLIST_DELETE: self._delete,
         }
 
-    def _create(self, step: Step) -> str:
+    def _create(self, step: Step) -> str | Outcome:
         def made() -> None:
             self._names = (self._name,)
             self._run.mark_open(step)
@@ -168,7 +169,7 @@ class WatchlistSection:
         owner = None if reply is None else reply.raw.get("owner")
         return "yes" if owner is not None and owner == profile.id else "no"
 
-    def _duplicate(self, step: Step) -> str:
+    def _duplicate(self, step: Step) -> str | Outcome:
         self._check_made()
 
         def made() -> None:
@@ -186,7 +187,7 @@ class WatchlistSection:
             return self._failure(written, undo=undo)
         return DUPLICATE_ACCEPTED
 
-    def _rename(self, step: Step) -> str:
+    def _rename(self, step: Step) -> str | Outcome:
         self._check_alone()
         before = self._names
 
@@ -206,7 +207,7 @@ class WatchlistSection:
         self._names = (self._renamed,)
         return f"renamed, reply {reply_shape(written.reply)}"
 
-    def _delete(self, step: Step) -> str:
+    def _delete(self, step: Step) -> str | Outcome:
         self._check_alone()
         for name in self._names:
             written = self._write(step, lambda name=name: self._client.delete_watchlist(name))

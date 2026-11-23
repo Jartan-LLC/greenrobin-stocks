@@ -21,10 +21,11 @@ from greenrobin_stocks import BankAccount, BankTransfer, Client, FullLoginRequir
 from tests.integration.final_gate.gate import Declined, Gate
 from tests.integration.final_gate.output import (
     DECLINED,
+    Outcome,
     Screen,
-    rejection_lines,
+    reason_line,
+    rejected,
     skipped,
-    step_line,
 )
 from tests.integration.final_gate.steps import Step
 
@@ -110,6 +111,38 @@ def routing_unproven(link: BankAccount, account_number: str) -> str | None:
 
 
 @dataclass(frozen=True)
+class Transferred:
+    """How a transfer step ended, and what that means for the run.
+
+    Attributes:
+        outcome: The step's outcome, which its step line words.
+        reason: The reason line after a refusal Robinhood answered; ``None`` otherwise.
+        failed: Whether the step failed: for the withdrawal, the transfers not read back,
+            the record not among them, or the record naming no account.
+        stop: The stop's cause when the withdrawal's record names another account; ``None``
+            otherwise.
+    """
+
+    outcome: str | Outcome
+    reason: str | None = None
+    failed: bool = False
+    stop: str | None = None
+
+
+def transfer_error(exc: Exception, account_number: str) -> Transferred:
+    """Give how a transfer ended whose call raised after its approval.
+
+    Args:
+        exc: What the transfer call raised.
+        account_number: The gate account's number, masked as ``{id}`` in the reason line.
+
+    Returns:
+        The ``rejected`` outcome, with the reason line when Robinhood answered.
+    """
+    return Transferred(rejected(exc), reason_line(exc, account_number))
+
+
+@dataclass(frozen=True)
 class TransferSkip:
     """Why a transfer is skipped with nothing sent.
 
@@ -179,7 +212,7 @@ def run_deposit(  # noqa: PLR0913 -- the run's collaborators the step needs
     account_number: str,
     account_type: str,
     check_terminal: Callable[[], None],
-) -> list[str]:
+) -> Transferred:
     """Run the deposit step: read the links, arm the gate, deposit once.
 
     Args:
@@ -192,16 +225,15 @@ def run_deposit(  # noqa: PLR0913 -- the run's collaborators the step needs
             the run's stop when it isn't.
 
     Returns:
-        The step line, followed by the reason line after a refusal Robinhood answered. The
-        step is skipped, with nothing sent, when the link's account isn't another account.
-        The deposit method is called at most once, whatever happens to it.
+        How the step ended. It is skipped, with nothing sent, when the link's account isn't
+        another account. The deposit method is called at most once, whatever happens to it.
 
     Raises:
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
     link = transfer_link(client, account_number)
     if isinstance(link, TransferSkip):
-        return [step_line(step.name, skipped(link.reason))]
+        return Transferred(skipped(link.reason))
     check_terminal()
     screen = Screen(step.name, account_type, account_number, None, cancel_at_once=False)
     try:
@@ -210,9 +242,9 @@ def run_deposit(  # noqa: PLR0913 -- the run's collaborators the step needs
                 link, DEPOSIT_AMOUNT, account_number=account_number
             )
     except Declined:
-        return [step_line(step.name, DECLINED)]
+        return Transferred(DECLINED)
     except FullLoginRequiredError:
         raise
     except Exception as exc:
-        return rejection_lines(step.name, exc, account_number)
-    return [step_line(step.name, deposit_outcome(record, account_number))]
+        return transfer_error(exc, account_number)
+    return Transferred(deposit_outcome(record, account_number))

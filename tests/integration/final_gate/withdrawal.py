@@ -16,7 +16,6 @@ value of a record reaches a step line.
 """
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from decimal import Decimal
 from typing import Final
 
@@ -26,8 +25,10 @@ from tests.integration.final_gate.deposit import (
     ACCOUNT_MATCHES,
     ACCOUNT_NOT_SHOWN,
     NO_RECORD,
+    Transferred,
     TransferSkip,
     account_number_in,
+    transfer_error,
     transfer_link,
 )
 from tests.integration.final_gate.gate import Declined, Gate
@@ -35,9 +36,7 @@ from tests.integration.final_gate.output import (
     DECLINED,
     Screen,
     error_kind,
-    rejection_lines,
     skipped,
-    step_line,
 )
 from tests.integration.final_gate.safeguards import settled_cash
 from tests.integration.final_gate.steps import Step
@@ -51,22 +50,6 @@ NOT_READ_BACK: Final = "sent, not read back"
 NOT_FOUND: Final = "sent, not found when read back"
 OTHER_ACCOUNT: Final = "withdrawn from another account"
 """The stop's cause when the record read back names an account other than the gate's."""
-
-
-@dataclass(frozen=True)
-class Withdrawn:
-    """What the withdrawal step printed, and what it means for the run.
-
-    Attributes:
-        lines: The step line, and the reason line after a refusal Robinhood answered.
-        failed: Whether the step failed: the transfers not read back, the record not among
-            them, or the record naming no account.
-        stop: The stop's cause when the record names another account; ``None`` otherwise.
-    """
-
-    lines: list[str]
-    failed: bool = False
-    stop: str | None = None
 
 
 def withdrawable(account: Account) -> bool:
@@ -122,7 +105,7 @@ def run_withdrawal(  # noqa: PLR0913 -- the run's collaborators the step needs
     account_number: str,
     account_type: str,
     check_terminal: Callable[[], None],
-) -> Withdrawn:
+) -> Transferred:
     """Run the withdrawal step: read the links and the cash, withdraw once, read it back.
 
     Args:
@@ -134,15 +117,15 @@ def run_withdrawal(  # noqa: PLR0913 -- the run's collaborators the step needs
         check_terminal: The run's first-arm check that its input is a terminal.
 
     Returns:
-        What the step printed and means. The withdrawal method is called at most once,
-        whatever happens to it.
+        How the step ended. The withdrawal method is called at most once, whatever happens
+        to it.
 
     Raises:
         FullLoginRequiredError: The session can't be renewed; the run stops on it.
     """
     ready = _link_or_reason(client, account_number)
     if isinstance(ready, TransferSkip):
-        return Withdrawn([step_line(step.name, skipped(ready.reason))])
+        return Transferred(skipped(ready.reason))
     check_terminal()
     screen = Screen(step.name, account_type, account_number, None, cancel_at_once=False)
     try:
@@ -151,31 +134,30 @@ def run_withdrawal(  # noqa: PLR0913 -- the run's collaborators the step needs
                 ready, WITHDRAWAL_AMOUNT, account_number=account_number
             )
     except Declined:
-        return Withdrawn([step_line(step.name, DECLINED)])
+        return Transferred(DECLINED)
     except FullLoginRequiredError:
         raise
     except Exception as exc:
-        return Withdrawn(rejection_lines(step.name, exc, account_number))
+        return transfer_error(exc, account_number)
     if record is None:
-        return Withdrawn([step_line(step.name, NO_RECORD)])
-    return _read_back(step, client, record, account_number)
+        return Transferred(NO_RECORD)
+    return _read_back(client, record, account_number)
 
 
-def _read_back(step: Step, client: Client, record: BankTransfer, account_number: str) -> Withdrawn:
+def _read_back(client: Client, record: BankTransfer, account_number: str) -> Transferred:
     try:
         transfers = client.get_bank_transfers()
     except FullLoginRequiredError:
         raise
     except Exception as exc:
-        return Withdrawn([step_line(step.name, f"{NOT_READ_BACK}, {error_kind(exc)}")], failed=True)
+        return Transferred(f"{NOT_READ_BACK}, {error_kind(exc)}", failed=True)
     found = _with_id(transfers, record.id)
     if found is None:
-        return Withdrawn([step_line(step.name, NOT_FOUND)], failed=True)
+        return Transferred(NOT_FOUND, failed=True)
     outcome = readback_outcome(found, account_number)
-    line = [step_line(step.name, outcome)]
     if outcome == ACCOUNT_DIFFERS:
-        return Withdrawn(line, stop=OTHER_ACCOUNT)
-    return Withdrawn(line, failed=outcome == ACCOUNT_NOT_SHOWN)
+        return Transferred(outcome, stop=OTHER_ACCOUNT)
+    return Transferred(outcome, failed=outcome == ACCOUNT_NOT_SHOWN)
 
 
 def _with_id(transfers: Sequence[BankTransfer], transfer_id: str | None) -> BankTransfer | None:

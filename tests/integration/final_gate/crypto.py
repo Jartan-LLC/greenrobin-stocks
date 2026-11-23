@@ -29,6 +29,8 @@ from tests.integration.final_gate.output import (
     DECLINED,
     PARKED,
     OrderCall,
+    Outcome,
+    Ran,
     Screen,
     call_screen,
     error_kind,
@@ -49,7 +51,7 @@ from tests.integration.final_gate.steps import (
 )
 
 RAISED_BEFORE_SENDING: Final = "raised before sending"
-NOT_APPLICABLE: Final = "not applicable, crypto account exists"
+NOT_APPLICABLE: Final = Outcome("not applicable, crypto account exists", Ran.RULED_OUT)
 ACCOUNT_NOT_READ: Final = "crypto account not read"
 NO_CRYPTO_ACCOUNT_ANSWERED: Final = "order answer without a crypto account"
 """The stop's cause when #90's call returns: the library sent an order, or claims it did."""
@@ -166,7 +168,7 @@ class CryptoSection:
         self._has_account = False
         self._unread: str | None = None
 
-    def runners(self) -> dict[Step, Callable[[Step], str]]:
+    def runners(self) -> dict[Step, Callable[[Step], str | Outcome]]:
         """Give each crypto row's runner, which returns the row's outcome.
 
         Returns:
@@ -178,7 +180,7 @@ class CryptoSection:
             CRYPTO_ROUND_TRIP: self._round_trip,
         }
 
-    def _no_crypto_account_check(self, step: Step) -> str:
+    def _no_crypto_account_check(self, step: Step) -> str | Outcome:
         try:
             account = self._client.load_crypto_profile()
         except FullLoginRequiredError:
@@ -215,7 +217,7 @@ class CryptoSection:
             self._run.stop_on(step, exc)
         return self._run.stop(step, NO_CRYPTO_ACCOUNT_ANSWERED)
 
-    def _limit_buy(self, step: Step) -> str:
+    def _limit_buy(self, step: Step) -> str | Outcome:
         if not self._account_exists():
             return PARKED
         terms, quote = self._market()
@@ -231,7 +233,7 @@ class CryptoSection:
             client.get_crypto_order_info,
         )
 
-    def _round_trip(self, step: Step) -> str:
+    def _round_trip(self, step: Step) -> str | Outcome:
         if not self._account_exists():
             return PARKED
         terms, quote = self._market()

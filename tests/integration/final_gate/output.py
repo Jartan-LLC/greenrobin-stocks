@@ -4,8 +4,11 @@ A step line holds a step's name and its outcome in the live suite's report terms
 exception class names and HTTP statuses. The approval screen and the reason line are the
 only places a request or Robinhood's message appears, and both show the gate account's
 number as ``{id}``. Nothing here reads an exception's own message or a request's headers.
+An outcome of a step that didn't run is an :class:`Outcome` whose ``ran`` says why, so the run
+reads whether a step ran from that field and never from the words.
 """
 
+import enum
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -23,11 +26,38 @@ REASON_PREFIX: Final = "reason: "
 NO_REASON_TEXT: Final = "no reason text"
 ACCOUNT_MASK: Final = "{id}"
 
+
+class Ran(enum.Enum):
+    """Whether a step ran, as the run's closing checks and the passing tag read it."""
+
+    YES = "yes"
+    """It sent its request or made its read, whatever the answer."""
+    SKIPPED = "skipped"
+    """It sent nothing for want of what it needs, or the day-trade count held it."""
+    DECLINED = "declined"
+    """The owner declined it at its approval screen."""
+    RULED_OUT = "ruled out"
+    """The account's kind rules it out: an account takes one crypto path or the other."""
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """A step's outcome: the words its step line shows, and whether the step ran.
+
+    Attributes:
+        words: What the step line says after the step's name.
+        ran: Whether the step ran.
+    """
+
+    words: str
+    ran: Ran = Ran.YES
+
+
 RESTED: Final = "rested, cancel confirmed"
 FILLED: Final = "filled"
-HELD: Final = "held"
-PARKED: Final = "parked"
-DECLINED: Final = "declined"
+HELD: Final = Outcome("held", Ran.SKIPPED)
+PARKED: Final = Outcome("parked", Ran.RULED_OUT)
+DECLINED: Final = Outcome("declined", Ran.DECLINED)
 NOT_SENT: Final = "not sent, interrupted before its approval"
 
 APPROVAL_PROMPT: Final = "type approve to send it; anything else declines it"
@@ -90,7 +120,7 @@ def mask_account(text: str, account_number: str) -> str:
     return text.replace(account_number, ACCOUNT_MASK)
 
 
-def step_line(name: str, outcome: str) -> str:
+def step_line(name: str, outcome: str | Outcome) -> str:
     """Word a step's line.
 
     Args:
@@ -98,21 +128,22 @@ def step_line(name: str, outcome: str) -> str:
         outcome: The step's outcome, one of this module's outcome words or builders.
 
     Returns:
-        ``<name>: <outcome>``.
+        ``<name>: <outcome's words>``.
     """
-    return f"{name}: {outcome}"
+    words = outcome.words if isinstance(outcome, Outcome) else outcome
+    return f"{name}: {words}"
 
 
-def skipped(reason: str) -> str:
-    """Word the outcome of a step the tool skipped.
+def skipped(reason: str) -> Outcome:
+    """Give the outcome of a step the tool skipped.
 
     Args:
         reason: Why, by kind, such as ``settled cash short``.
 
     Returns:
-        ``skipped, <reason>``.
+        ``skipped, <reason>``, a step that didn't run.
     """
-    return f"skipped, {reason}"
+    return Outcome(f"skipped, {reason}", Ran.SKIPPED)
 
 
 def rejected(exc: BaseException) -> str:

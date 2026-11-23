@@ -23,6 +23,7 @@ from greenrobin_stocks._sessions.state import SessionState, make_current, replac
 from tests.integration.final_gate.gate import Gate
 from tests.integration.final_gate.output import (
     DECLINED,
+    Outcome,
     Screen,
     failed,
     note_screen,
@@ -56,7 +57,7 @@ class RefreshChecked:
         failed: Whether the run fails on it: the read failed, or no renewal answered it.
     """
 
-    outcome: str
+    outcome: str | Outcome
     failed: bool = False
 
 
