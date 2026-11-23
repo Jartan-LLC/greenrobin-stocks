@@ -329,16 +329,58 @@ def test_write_private_puts_the_data_on_disk_before_the_replace(
     real_fsync = os.fsync
 
     def recording_fsync(fd: int) -> None:
-        synced.append((os.fstat(fd).st_size, target.read_bytes()))
+        if stat.S_ISREG(os.fstat(fd).st_mode):
+            synced.append((os.fstat(fd).st_size, target.read_bytes()))
         real_fsync(fd)
 
     monkeypatch.setattr(os, "fsync", recording_fsync)
 
     store.write_private(target, b"new data")
 
-    # Synced once, holding the whole new data, while the target still held the old file.
+    # The file synced once, holding the whole new data, while the target still held the old.
     assert synced == [(len(b"new data"), b"old")]
     assert target.read_bytes() == b"new data"
+
+
+@posix_modes
+def test_write_private_syncs_the_directory_after_the_replace(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    target = tmp_path / "robinhood.session.json"
+    target.write_bytes(b"old")
+    synced: list[tuple[bool, bytes]] = []
+    real_fsync = os.fsync
+
+    def recording_fsync(fd: int) -> None:
+        synced.append((os.path.samestat(os.fstat(fd), tmp_path.stat()), target.read_bytes()))
+        real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", recording_fsync)
+
+    store.write_private(target, b"new data")
+
+    # The file first, then its directory once the target holds the new data.
+    assert synced == [(False, b"old"), (True, b"new data")]
+
+
+@posix_modes
+def test_a_directory_that_refuses_the_sync_still_gets_the_new_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    target = tmp_path / "robinhood.session.json"
+    real_fsync = os.fsync
+
+    def refuse_directories(fd: int) -> None:
+        if stat.S_ISDIR(os.fstat(fd).st_mode):
+            raise OSError(22, "synthetic: no fsync on this directory")
+        real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", refuse_directories)
+
+    store.write_private(target, b"new data")
+
+    assert target.read_bytes() == b"new data"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["robinhood.session.json"]
 
 
 # The routines, on both clients

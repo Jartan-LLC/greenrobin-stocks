@@ -12,6 +12,7 @@ processes and a ``Client`` beside an ``AsyncClient``. Its handle releases both s
 because a routine closed on cancellation runs its ``finally`` where it can't yield an effect.
 """
 
+import contextlib
 import functools
 import json
 import logging
@@ -197,7 +198,9 @@ def write_private(path: Path, data: bytes) -> None:
     data goes to a new file in that directory, created exclusively and set to ``0600``, and
     reaches the disk before the new file replaces ``path``. A reader, or the file after a
     crash, holds the old content or the new, never part of it, and the new file's mode,
-    whatever the old one's was. On any failure the new file is removed.
+    whatever the old one's was. On any failure the new file is removed. Except on Windows,
+    the directory is then synced too, so the replace itself survives a power loss; a
+    directory that can't be opened or synced leaves the new file in place, unsynced.
 
     Args:
         path: The file to write.
@@ -216,6 +219,16 @@ def write_private(path: Path, data: bytes) -> None:
     except BaseException:
         temporary.unlink(missing_ok=True)
         raise
+    if sys.platform != "win32":
+        # Without it a power loss can bring back the old file, whose refresh token a refresh
+        # has rotated: a full login. Some file systems refuse a directory's fsync, and the new
+        # file is in place by then, so a refusal isn't a failed write.
+        with contextlib.suppress(OSError):
+            directory = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
 
 
 class AttemptHolder:
