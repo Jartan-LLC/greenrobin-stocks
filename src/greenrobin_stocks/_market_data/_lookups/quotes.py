@@ -214,7 +214,10 @@ def quotes_for_symbols(
 
 
 def quote_for_symbol(state: ClientState, symbol: str) -> Routine[StockQuote]:
-    """Read one symbol's quote, with one quotes request.
+    """Read one symbol's quote with one ``quotes/?symbols=`` request.
+
+    ``stock_quote_by_symbol`` reads the same model with two requests: the instrument id,
+    then ``marketdata/quotes/<id>/``.
 
     Args:
         state: The client's state.
@@ -307,7 +310,10 @@ def stock_quote_by_id(state: ClientState, stock_id: str) -> Routine[StockQuote]:
 
 
 def stock_quote_by_symbol(state: ClientState, symbol: str) -> Routine[StockQuote]:
-    """``get_stock_quote_by_symbol``: the instrument id, then the quote by id."""
+    """``get_stock_quote_by_symbol``: the instrument id, then ``marketdata/quotes/<id>/``.
+
+    ``quote_for_symbol`` reads the same model with one ``quotes/?symbols=`` request.
+    """
     instrument_id = yield from instrument_id_for_symbol(state, symbol)
     return (yield from stock_quote_by_id(state, instrument_id))
 
