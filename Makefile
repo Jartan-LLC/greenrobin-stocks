@@ -45,7 +45,8 @@ test:  ## Run the unit suite (matches CI: excludes integration-marked tests) and
 
 # Each version gets its own environment outside the checkout and runs through it: the
 # exported VIRTUAL_ENV and PATH point at .venv, which must stay as it is. The docs group,
-# which the tests that build pages with Sphinx need, needs Python 3.12 or later.
+# which the tests that build pages with Sphinx need, needs the Python its `requires-python`
+# in pyproject.toml sets.
 test-versions:  ## Run the unit suite, coverage floor included, under each supported Python (uv fetches a missing one)
 	@tmp=$$(mktemp -d) || exit 1; trap 'rm -rf "$$tmp"' EXIT; trap 'exit 130' INT TERM; failed=; \
 	for v in $(PYTHON_VERSIONS); do \

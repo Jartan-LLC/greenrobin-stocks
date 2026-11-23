@@ -139,9 +139,6 @@ def read_checks_requests(http: HttpMock) -> list[httpx2.Request]:
     return requests[first : last + 1]
 
 
-# The step table
-
-
 def test_the_read_only_checks_come_after_the_tax_lot_sell_right_before_the_equity_option() -> None:
     reads = [step for step in STEPS if step.section is Section.OPTION_READS]
     names = [step.name for step in STEPS]
@@ -159,9 +156,6 @@ def test_the_later_xsp_orders_follow_the_xsp_buy_limit_in_regular_hours_and_end_
     later = [step for step in STEPS if step.name in FINAL_GATE_XSP_KEYS]
     assert all(step.section is Section.XSP for step in later)
     assert all(step.session is Session.REGULAR for step in later)
-
-
-# The read-only checks
 
 
 def test_the_read_only_checks_print_counts_only_with_no_screen_and_gets_only(
@@ -271,9 +265,6 @@ def test_the_finder_check_counts_each_result_off_the_strike_or_the_type() -> Non
     assert finder_by_strike(cast("Client", Finder()), contract) == (
         "3 options, 2 off the strike or type"
     )
-
-
-# The later XSP orders
 
 
 def test_the_later_xsp_orders_each_rest_through_its_screen_and_are_cancelled_at_once(

@@ -330,7 +330,6 @@ def test_a_product_the_account_doesnt_have_is_skipped_as_not_enabled(
     assert ran.outcome(LINE_NAME) == "skipped, product not enabled"
     assert ran.outcome(STEP_NAME) is None
     assert not non_gets(http)
-    # Every order step of the products section skipped, so the run fails, naming each reason.
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}products: ")
     assert ran.code == STOP_EXIT
 
@@ -419,7 +418,6 @@ def test_a_product_order_its_safeguards_refuse_is_skipped_with_nothing_sent(  # 
     assert ran.outcome(LINE_NAME) == outcome
     assert SCREEN_OPEN not in ran.lines
     assert not non_gets(http)
-    # Every order step of the products section skipped, so the run fails, naming each reason.
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}products: ")
     assert ran.code == STOP_EXIT
 

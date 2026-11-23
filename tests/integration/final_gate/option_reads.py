@@ -1,4 +1,6 @@
-"""The final gate's read-only option checks: market-data batches, a finder, an index chain, a filter.
+"""The final gate's read-only option checks.
+
+They cover market-data batches, a finder, an index chain and a filter.
 
 Each check sends GETs only, which the gate passes with no approval screen, and returns its
 step line's outcome in names, counts and statuses: never an account number, an id, a price

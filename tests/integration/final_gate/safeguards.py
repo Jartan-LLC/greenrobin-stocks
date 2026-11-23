@@ -57,10 +57,7 @@ SPREAD_TICK: Final = Decimal("0.01")
 """A spread's net price increment: the library takes any whole number of cents."""
 
 STOP_TICKS: Final = 5
-"""The fewest ticks an option buy stop sits above the ask, however small the ask.
-
-Provisional: chosen before any real chain was read.
-"""
+"""The fewest ticks an option buy stop sits above the ask, however small the ask."""
 
 _HALF: Final = Decimal("0.5")
 _ONE_AND_A_HALF: Final = Decimal("1.5")

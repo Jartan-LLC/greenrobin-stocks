@@ -12,8 +12,9 @@ bought leg's bid less the sold leg's ask, is positive and its half at least one 
 option with no market data yet is never picked, and a spread whose bought leg has none has no
 sold leg.
 
-The thresholds are provisional: they were chosen before any real chain was read. A role no
-contract meets is picked as none, with the reason, and the run skips the steps that need it.
+Whether the thresholds have been checked against a real chain is in the final-gate run
+sheet. A role no contract meets is picked as none, with the reason, and the run skips the
+steps that need it.
 """
 
 import datetime
@@ -42,13 +43,10 @@ DAYS_OUT: Final = 7
 """The fewest calendar days from today to a picked option's expiration."""
 
 MIN_BID: Final = Decimal("0.20")
-"""The lowest bid a picked option may have. Provisional."""
+"""The lowest bid a picked option may have."""
 
 COST_CAP: Final = Decimal(100)
-"""The most, in dollars, one picked contract may cost at its ask, multiplier included.
-
-Provisional.
-"""
+"""The most, in dollars, one picked contract may cost at its ask, multiplier included."""
 
 OUT_OF_THE_MONEY_DELTA: Final = Decimal("0.5")
 """A call is out of the money when its delta is below this."""

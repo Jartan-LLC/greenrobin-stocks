@@ -441,7 +441,6 @@ def test_without_a_single_usable_link_the_deposit_is_skipped_with_nothing_sent( 
     assert ran.setup.stdin.read() == APPROVE
     assert deposits(http) == []
     assert ran.deposit_calls == 0
-    # Every order step of the transfers section skipped, so the run fails, naming each reason.
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}transfers: ")
     assert ran.code == STOP_EXIT
 
@@ -458,7 +457,6 @@ def test_a_gate_account_that_the_bank_link_is_linked_to_skips_the_deposit_with_n
     assert screen_blocks(ran.lines) == []
     assert deposits(http) == []
     assert ran.deposit_calls == 0
-    # Every order step of the transfers section skipped, so the run fails, naming each reason.
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}transfers: ")
     assert ran.code == STOP_EXIT
 

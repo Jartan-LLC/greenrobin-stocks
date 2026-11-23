@@ -66,8 +66,9 @@ def final_gate_setup(http: HttpMock) -> Iterator[FinalGateFactory]:
     """Build the tool's collaborators on the suite mock, every request through the gate.
 
     The factory takes the scripted answer lines, whether the input reports itself a
-    terminal, and the confirmation screen's answer to put first, if any; the client is the harness client whose handler is ``gate.guard(http.handle)``,
-    so ``http`` records only what the gate let out.
+    terminal, and the confirmation screen's answer to put first, if any; the client is the
+    harness client whose handler is ``gate.guard(http.handle)``, so ``http`` records only
+    what the gate let out.
     """
     clients: list[Client] = []
 
@@ -940,11 +941,11 @@ def final_gate_scenario(
     whose ``account_id`` is the gate account's number, unless ``deposit_reply`` replaces it,
     the withdrawal's likewise with ``withdrawal_reply``. The bank transfer listing, which the
     confirmation screen and the withdrawal's read-back read, is ``transfers``; by default it
-    holds the withdrawal's record, made before the fake clock's day. The login has no crypto account and the
-    crypto pair's quote no bid or ask, so a run's #90 check skips with no screen, unless
-    ``crypto_account`` or ``crypto_quote`` says otherwise; ``crypto_pair`` changes the pair's
-    fields, and a crypto order's answers, re-reads and cancel are keyed by
-    ``FINAL_GATE_CRYPTO_KEYS``.
+    holds the withdrawal's record, made before the fake clock's day. The login has no crypto
+    account and the crypto pair's quote no bid or ask, so a run's #90 check skips with no
+    screen, unless ``crypto_account`` or ``crypto_quote`` says otherwise; ``crypto_pair``
+    changes the pair's fields, and a crypto order's answers, re-reads and cancel are keyed
+    by ``FINAL_GATE_CRYPTO_KEYS``.
 
     The XSP contracts sit on one XSP chain, which its index record lists, beside
     the ``FINAL_GATE_XSP_OTHER_IDS`` options of the same expiration and type. A market-data

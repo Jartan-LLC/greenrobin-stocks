@@ -1,11 +1,11 @@
-"""The final gate's $1 withdrawal: one $1 withdrawal from the gate account, sent once and never again.
+"""The final gate's $1 withdrawal from the gate account, sent once and never again.
 
 It is made with ``account_number`` to the one usable bank link, under the deposit's checks:
 it is skipped unless the link is linked to an account other than the gate account, so the
 transfer's record can show that ``account_id`` routed it. It is also skipped unless the
 gate account's ``cash_available_for_withdrawal`` and its settled cash, ``cash`` less
-``unsettled_funds``, each cover $1. Both are read because neither field is shown to leave
-out cash an instant deposit made available but not yet settled; that premise is unverified.
+``unsettled_funds``, each cover $1. Both are read because neither field is known to leave
+out cash an instant deposit made available but not yet settled.
 
 The gate is armed with its resend refused, as for the deposit, so the request is never sent
 twice. Afterwards the bank transfers are read and the withdrawal's record found by its id:

@@ -208,7 +208,7 @@ class RunArguments:
         account_number: The gate account's number; ``None`` for the listing's default.
         product_contracts: The contract each product's order is placed on, by product.
         crypto_pair: The crypto pair's asset code, for the crypto section.
-        only: The sections ``--only`` names, which the command reads ``selection`` with.
+        only: The sections ``--only`` names, which the command passes to ``read_selection``.
         selection: The sections the run places orders in; every section unless given. The
             run picks only the instruments its sections need, the XSP option always, for
             the read-only option checks.
@@ -591,7 +591,8 @@ class _Run:
         except Exception as exc:
             raise _Stop(step, error_kind(exc)) from None
 
-    # The safeguards: each refusal skips the step with its reason.
+    # The safeguards: each refusal skips the step with its reason, except a non-terminal
+    # input, which stops the run.
 
     def read(self, read: Callable[[], _T], reason: str) -> _T:
         try:

@@ -393,7 +393,6 @@ def test_a_90_check_refused_by_a_safeguard_is_skipped_unscreened_and_parks_the_o
     assert ran.screens == []
     assert ran.setup.stdin.read() == APPROVE
     assert non_gets(http) == []
-    # Every order step of the crypto section skipped, so the run fails, naming each reason.
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}crypto: ")
     assert ran.code == STOP_EXIT
 
@@ -416,7 +415,6 @@ def test_a_failed_crypto_account_read_skips_every_crypto_row_with_its_error_kind
     assert ran.screens == []
     assert ran.setup.stdin.read() == APPROVE
     assert non_gets(http) == []
-    # Every order step of the crypto section skipped, so the run fails, naming each reason.
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}crypto: ")
     assert ran.code == STOP_EXIT
 

@@ -451,7 +451,6 @@ def test_a_buy_settled_cash_doesnt_cover_is_skipped_and_its_round_trip_sell_with
     )
     # The sells need no cash, and the run goes on; every option buy skipped fails it.
     assert ran.outcome("limit sell") == RESTED
-    # Every order step of the option-orders section skipped, so the run fails, naming each reason.
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}option-orders: ")
     assert ran.code == STOP_EXIT
 
@@ -579,7 +578,6 @@ def test_a_step_outside_its_session_is_skipped_with_its_round_trip_sell(
     # Resting stock orders need no session: outside regular hours one waits for the next open.
     assert ran.outcome("limit buy") == RESTED
     assert not any(body.get("symbol") == FINAL_GATE_FRACTIONAL for body in orders(http))
-    # Every order step of the option-orders section skipped, so the run fails, naming each reason.
     assert ran.outside[-1].startswith(f"{EVERY_STEP_SKIPPED}option-orders: ")
     assert ran.code == STOP_EXIT
 

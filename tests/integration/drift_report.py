@@ -4,8 +4,9 @@
 fields its class declares, by field path: received keys it doesn't declare, and declared
 fields no model of that class at that path received. It reads keys and declared field names
 only: a field's value is never converted, formatted or compared, and an attribute is read
-only to test whether it is a model, a list, a tuple or a mapping to walk. Keys of a mapping
-are never read, nor anything inside a key the model doesn't declare. An answer holding no
+only to test whether it is a model, a list or a tuple to walk. A mapping is walked, by its
+values, only as the answer itself or inside a list or a tuple. Keys of a mapping are never
+read, nor anything inside a key the model doesn't declare. An answer holding no
 model is reported by the live suite's ``result_line``.
 
 A drift line never fails a read: the outcome and the exit come from pytest's own status and

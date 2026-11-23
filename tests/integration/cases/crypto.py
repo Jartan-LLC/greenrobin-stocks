@@ -1,8 +1,8 @@
 """Read cases and never-call entries of the crypto area.
 
-No case skips for a missing crypto account: the crypto reads return empty for one, and
-``load_crypto_profile`` returns ``None``, so ``get_crypto_order_info`` reports
-``skipped: nothing to read`` through its source.
+No case skips for a missing crypto account: the crypto reads return empty for one
+(``load_crypto_profile`` returns ``None``), so ``get_crypto_order_info``'s source,
+``get_all_crypto_orders``, is empty and the case reports ``skipped: nothing to read``.
 """
 
 from greenrobin_stocks._crypto.models import CryptoOrder, CurrencyPair

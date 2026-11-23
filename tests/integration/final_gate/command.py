@@ -1,11 +1,11 @@
 """The final-gate tool's command: its options, and the live login before the run.
 
 ``parse_arguments`` maps the command's options into :class:`RunArguments`; every option is
-optional, and the run picks the instrument of a role no option names. ``launch`` parses them, logs the client in
-through the live support, and stops with the setup message when the stored session can't be
-renewed, before any read; otherwise it reads the run's sections from the checkout's changes,
-runs the steps with the collected product steps, and moves the passing tag after a run that
-exits 0.
+optional, and the run picks the instrument of a role no option names. ``launch`` parses
+them, logs the client in through the live support, and stops with the setup message when
+the stored session can't be renewed, before any read; otherwise it reads the run's sections
+from the checkout's changes, runs the steps with the collected product steps, and moves the
+passing tag after a run that exits 0.
 """
 
 import argparse
