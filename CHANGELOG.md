@@ -262,7 +262,10 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   default) against its own portfolio, cash and dividends.
 - Breaking: `build_holdings` returns a dict of `Holding` models keyed by symbol, with
   unrounded `Decimal` values (#89). A delisted stock is kept, with `instrument_state`
-  `"inactive"` and no market values, instead of being dropped.
+  `"inactive"` and no market values, instead of being dropped. `percent_change` and
+  `intraday_percent_change` are `None` instead of `0.00` when `average_buy_price`, or
+  the average price paid today, is `0`: a position with no shares bought today has no
+  `intraday_percent_change`.
 - Breaking: `load_account_profile` and `load_portfolio_profile` return one `Account` or
   `Portfolio`; list every account with `get_all_accounts()` where you passed `dataType`.
   `get_total_dividends` counts paid and reinvested dividends only.

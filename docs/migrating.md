@@ -509,6 +509,9 @@ rh.order_buy_market("AAPL", 1, account_number="5RX00001")
 `build_holdings` returns a dictionary of `Holding` models keyed by symbol, with unrounded
 `Decimal` values, for one account (the given or the default). A delisted stock is kept, with
 `instrument_state` `"inactive"` and no market values, instead of being dropped.
+`percent_change` and `intraday_percent_change` are `None` instead of `0.00` when
+`average_buy_price`, or the average price paid today, is `0`: a position with no shares bought
+today has no `intraday_percent_change`, so check for `None` before comparing either.
 `build_user_profile` measures the same one account. `load_account_profile` and
 `load_portfolio_profile` return one `Account` or `Portfolio`; where you passed `dataType` to list
 the accounts, call `rh.get_all_accounts()`. `get_total_dividends` counts paid and reinvested
