@@ -311,7 +311,8 @@ doesn't take raises `ValueError` (R-6).
 uses. A stock or option market order refuses `"gtc"` because, left to rest, it fills at whatever
 price a later session opens at. Crypto trades around the clock, so a crypto order has no close to
 expire at and no later session to open into; 3.4.16's crypto orders default to `"gtc"` too.
-3.4.16 defaulted its stock and option orders to `"gtc"`, and sent a crypto order's value as given.
+3.4.16 defaulted its stock and option orders to `"gtc"`, except its four fractional stock orders,
+which defaulted to `"gfd"`, and sent a crypto order's value as given.
 
 **Mark:** Review
 
@@ -485,8 +486,9 @@ Every other function the 3.4.16 reference documents outside the exports is priva
 | `order_buy_trailing_stop` and `order_sell_trailing_stop` take no `account_number`, though `order_trailing_stop` does | Every stock and option order method takes keyword-only `account_number`, these two included. Crypto order methods take none | A-4 | A caller with several accounts places every kind of stock and option order in any of them. Crypto orders go to the login's one crypto account |
 | Spread legs take the camelCase keys `expirationDate` and `optionType` | Spread legs take `expiration_date` and `option_type`. Their other keys stay: `strike`, `effect`, `action`, `ratio_quantity` | N-3 | The two keys break the snake_case every other name uses; renamed, they match the parameters of a single-leg option order. The other keys already follow it, so renaming them would cost callers an edit and fix nothing |
 
-Stock and option orders default to `time_in_force="gfd"` rather than 3.4.16's `"gtc"`, crypto
-orders keep `"gtc"`, and each order method refuses the values it doesn't take (A-6).
+Stock and option orders default to `time_in_force="gfd"` rather than 3.4.16's `"gtc"` (its
+fractional stock orders already used `"gfd"`), crypto orders keep `"gtc"`, and each order method
+refuses the values it doesn't take (A-6).
 
 The leading-argument order applied to the three functions #59 names, as `Client` methods (`self`
 and annotations left out; `time_in_force` defaults to `"gfd"` as A-6 says, and the other
