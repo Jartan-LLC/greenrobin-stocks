@@ -43,6 +43,7 @@ refresh or a watchlist write."""
 _NONE: Final[frozenset[GateSection]] = frozenset()
 _STOCK: Final = frozenset({GateSection.STOCK_ORDERS})
 _OPTION: Final = frozenset({GateSection.OPTION_ORDERS})
+_API: Final = frozenset({GateSection.CRYPTO_TRADING_API})
 _SRC: Final = "src/greenrobin_stocks/"
 PYPROJECT: Final = "pyproject.toml"
 
@@ -61,13 +62,15 @@ SECTIONS_BY_PATH: Final[tuple[tuple[str, frozenset[GateSection]], ...]] = (
     (f"{_SRC}_stock_orders/", _STOCK),
     (f"{_SRC}_option_orders/", _OPTION),
     (f"{_SRC}_options/", _OPTION),
-    # The quotes and market hours the stock and option orders are priced and timed by.
-    (f"{_SRC}_market_data/", _STOCK | _OPTION),
-    (f"{_SRC}_crypto/", frozenset({GateSection.CRYPTO})),
+    # The quotes and market hours the stock and option orders are priced and timed by, and
+    # the symbol check the official API's orders run.
+    (f"{_SRC}_market_data/", _STOCK | _OPTION | _API),
+    # The official API's orders check their increments and order ids with app crypto's code.
+    (f"{_SRC}_crypto/", frozenset({GateSection.CRYPTO}) | _API),
     (f"{_SRC}_banking/", frozenset({GateSection.TRANSFERS})),
     (f"{_SRC}_futures/", frozenset({GateSection.PRODUCTS})),
     (f"{_SRC}_documents/_watchlists/", frozenset({GateSection.WATCHLISTS})),
-    (f"{_SRC}_crypto_trading_api/", frozenset({GateSection.CRYPTO_TRADING_API})),
+    (f"{_SRC}_crypto_trading_api/", _API),
     # Areas the gate places nothing through.
     (f"{_SRC}_documents/", _NONE),
     (f"{_SRC}_ipo/", _NONE),

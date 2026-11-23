@@ -44,6 +44,7 @@ pytestmark = pytest.mark.unit
 STOCK = GateSection.STOCK_ORDERS
 OPTION = GateSection.OPTION_ORDERS
 TRANSFERS = GateSection.TRANSFERS
+API = GateSection.CRYPTO_TRADING_API
 SRC = "src/greenrobin_stocks"
 DEPENDENCIES = '[project]\nname = "x"\ndependencies = ["httpx2>=1"]\n'
 APPROVE_ALL = f"{APPROVAL_WORD}\n" * 30
@@ -68,14 +69,10 @@ def test_every_entry_of_the_package_is_in_the_table() -> None:
         pytest.param(f"{SRC}/_stock_orders/_placement/limits.py", {STOCK}, id="stock-orders"),
         pytest.param(f"{SRC}/_stock_orders/__init__.py", {STOCK}, id="a-subpackage-init"),
         pytest.param(f"{SRC}/_option_orders/x.py", {OPTION}, id="option-orders"),
-        pytest.param(f"{SRC}/_market_data/x.py", {STOCK, OPTION}, id="market-data"),
+        pytest.param(f"{SRC}/_market_data/x.py", {STOCK, OPTION, API}, id="market-data"),
         pytest.param(f"{SRC}/_banking/x.py", {TRANSFERS}, id="banking"),
-        pytest.param(f"{SRC}/_crypto/x.py", {GateSection.CRYPTO}, id="crypto"),
-        pytest.param(
-            f"{SRC}/_crypto_trading_api/x.py",
-            {GateSection.CRYPTO_TRADING_API},
-            id="crypto-trading-api",
-        ),
+        pytest.param(f"{SRC}/_crypto/x.py", {GateSection.CRYPTO, API}, id="crypto"),
+        pytest.param(f"{SRC}/_crypto_trading_api/x.py", {API}, id="crypto-trading-api"),
         pytest.param(f"{SRC}/_futures/x.py", {GateSection.PRODUCTS}, id="futures"),
         pytest.param(f"{SRC}/_sessions/x.py", ORDER_SECTIONS, id="login"),
         pytest.param(f"{SRC}/_request/x.py", ORDER_SECTIONS, id="request-path"),
@@ -206,7 +203,7 @@ def test_without_the_passing_tag_the_base_is_the_newest_release_tag(repository: 
     selection = read_selection((), repository.runner())
 
     assert selection.base == "release tag v1.0.0"
-    assert set(selection.chosen) == {GateSection.CRYPTO}
+    assert set(selection.chosen) == {GateSection.CRYPTO, API}
 
 
 def test_without_either_tag_every_section_runs(repository: Repository) -> None:

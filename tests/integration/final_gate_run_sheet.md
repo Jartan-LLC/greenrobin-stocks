@@ -90,7 +90,8 @@ ones its step lines print, and an offline test checks them against the tool's st
   - `option-orders`: the equity option limit buy and the XSP orders;
   - `session`: the refresh after a real 401, which login, the request path and the core reach;
   - `crypto-trading-api`: the official Crypto Trading API's orders and reads, which
-    `_crypto_trading_api/` reaches;
+    `_crypto_trading_api/` reaches, and `_crypto/` and `_market_data/` too, whose code those
+    orders use;
   - `watchlists`: the watchlist writes, which `_documents/_watchlists/` reaches;
   - `crypto`, `transfers` and `products`: their steps below.
 
