@@ -8,6 +8,7 @@ refused. Every token is synthetic (``support``, ``renewal_support``).
 
 import asyncio
 import contextlib
+import logging
 import threading
 from pathlib import Path
 from typing import Any
@@ -41,6 +42,7 @@ pytestmark = pytest.mark.unit
 # How long a test waits for the held refresh or for the renewing call, in seconds.
 WAIT_SECONDS = 20.0
 SAMPLE_ANSWER = {"ok": True}
+RENEWAL_LOGGER = "greenrobin_stocks._sessions.renewal"
 
 
 class HeldRefresh:
@@ -204,3 +206,30 @@ def test_a_logout_during_a_refused_renewal_leaves_no_session_marked_dead(
     assert client._state.get(SessionState).current is None
     assert not client._state.logged_in
     assert "Authorization" not in client._state.headers()
+
+
+@pytest.mark.parametrize("kind", CLIENT_KINDS)
+@pytest.mark.parametrize(
+    ("during", "arguments"),
+    [("logout", {}), ("login_with_tokens", OTHER_TOKENS)],
+    ids=["logout", "token login"],
+)
+def test_a_renewal_overtaken_by_a_logout_or_login_logs_no_renewal(
+    kind: str,
+    during: str,
+    arguments: dict[str, str],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # GIVEN a client storing nothing, whose renewal's refresh Robinhood accepts, once released
+    # (a storing login would wait for the renewal's lock to save, so it couldn't overtake it)
+    held = HeldRefresh(accept=True)
+    settings = {"session_path": tmp_path / "sessions", "store_session": False}
+
+    # WHEN the client logs out, or in from other tokens, while the refresh is held
+    with caplog.at_level(logging.INFO, logger=RENEWAL_LOGGER):
+        interleave(kind, held, settings, during, **arguments)
+
+    # THEN no record says the session was renewed, since the client's session wasn't
+    renewal_records = [r.getMessage() for r in caplog.records if r.name == RENEWAL_LOGGER]
+    assert not [m for m in renewal_records if m.startswith("The session was renewed")]

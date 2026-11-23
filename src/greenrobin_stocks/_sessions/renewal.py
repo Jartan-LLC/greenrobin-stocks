@@ -42,9 +42,9 @@ replaces the session or the file holds a new pair (step 2).
 
 A logout takes no lock, and a login takes it only to read and to save the file, so either
 may replace the session while a renewal waits for the file or for Robinhood. The renewal then
-adopts and marks nothing (each change goes through ``replace_current``), so it never brings
-back a session the client has left; storing on, it still saves a pair Robinhood rotated to,
-since the file's pair no longer works.
+adopts, marks and logs nothing (each change goes through ``replace_current``), so it never
+brings back a session the client has left; storing on, it still saves a pair Robinhood
+rotated to, since the file's pair no longer works.
 
 The refresh is sent unhooked: the session hook would call ``renew``, whose named lock isn't
 re-entrant.
@@ -55,10 +55,10 @@ which has no access token, or whose token is within ``RENEW_MARGIN_SECONDS`` of 
 current pair is answered 401. Each reads the current session once, without a lock, and
 ``renew`` checks it again under the lock.
 
-Records go to this module's logger: an INFO when a renewal rotates the pair or
-adopts the file's, a WARNING when the renewed session can't be saved, and a WARNING when a
-keep-alive renewal fails and the request goes ahead with the current token. None quotes a
-token or the file's content.
+Records go to this module's logger: an INFO when a renewal gives the client a new pair,
+rotated or adopted from the file, a WARNING when the renewed session can't be saved, and a
+WARNING when a keep-alive renewal fails and the request goes ahead with the current token.
+None quotes a token or the file's content.
 """
 
 import logging
@@ -332,9 +332,21 @@ def _renew_locked(state: ClientState, stale: SessionRecord, trigger: str) -> Rou
     except RequestFailedError as error:
         _hold_off(state, stale, error, trigger)
         raise
+    yield from _take_refreshed(state, current, renewed, trigger)
+
+
+def _take_refreshed(
+    state: ClientState, current: Session, renewed: SessionRecord, trigger: str
+) -> Routine[None]:
+    """Make ``renewed`` current unless a login or logout replaced ``current``.
+
+    Called under the lock, after the refresh. With storing on, ``renewed`` is saved either way,
+    as the module docstring says.
+    """
     rotated = replace(current, record=renewed, dead=None)
-    replace_current(state, current, rotated)
-    logger.info(ROTATED, trigger)
+    if replace_current(state, current, rotated):
+        logger.info(ROTATED, trigger)
+    settings = state.get(SessionState).settings
     if not settings.store_session:
         return
     try:
