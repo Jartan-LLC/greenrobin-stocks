@@ -380,7 +380,9 @@ approval screen. A step line reads `<step>: <outcome>`.
     the approval on, the list counts as made, and the step stays listed still open until the
     delete answers.
   - Session: none.
-  - Expected answer: `watchlist create: created, reply Watchlist, fields <names>`. An empty
+  - Expected answer: `watchlist create: created, reply Watchlist, fields <names>; owner
+    matches profile: yes`, the list's `owner` compared with the `user/` profile's id, read
+    once after the create (`no` when it differs or is absent; neither id is printed). An empty
     reply makes the library raise after the list was made: `watchlist create: sent, may have
     been made, UnreadableFieldError, no status`, which answers lane 14's question; the rename
     and the delete still run. A refusal prints its reason line and skips the rest with

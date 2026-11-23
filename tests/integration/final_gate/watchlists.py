@@ -6,7 +6,8 @@ sent only on the typed approval word, as an order is, with the gate's resend aft
 the create's approval on, the list counts as possibly made: the create's step is listed still
 open until the delete answers, and the duplicate's too once it may have made a second list.
 
-The create records the reply's shape. An empty reply makes ``create_watchlist`` raise after the
+The create records the reply's shape, and whether the list's ``owner`` is the ``user/``
+profile's id, read once after it, as ``yes`` or ``no``. An empty reply makes ``create_watchlist`` raise after the
 list was made, so a create that raised after its request went out counts as possibly made:
 the rename and the delete still run, and the delete tries each name the list may have, the
 renamed one first. The duplicate's 4xx refusal is the answer the step asks for. Once a second
@@ -21,7 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final, Generic, NoReturn, Protocol, TypeVar
 
-from greenrobin_stocks import Client, FullLoginRequiredError, UnknownWatchlistError
+from greenrobin_stocks import Client, FullLoginRequiredError, UnknownWatchlistError, Watchlist
 from tests.integration.final_gate.gate import Armed, Declined, Gate
 from tests.integration.final_gate.output import (
     DECLINED,
@@ -146,7 +147,19 @@ class WatchlistSection:
             return DECLINED
         if written.error is not None:
             return self._failure(written.error, sent=written.sent, undo=undo)
-        return f"created, reply {reply_shape(written.reply)}"
+        owner = self._owner_matches(written.reply)
+        return f"created, reply {reply_shape(written.reply)}; owner matches profile: {owner}"
+
+    def _owner_matches(self, reply: Watchlist | None) -> str:
+        """Say whether the list's ``owner`` is the profile's id: ``yes`` or ``no``, never an id."""
+        try:
+            profile = self._client.load_user_profile()
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            return f"not read, {error_kind(exc)}"
+        owner = None if reply is None else reply.raw.get("owner")
+        return "yes" if owner is not None and owner == profile.id else "no"
 
     def _duplicate(self, step: Step) -> str:
         self._check_made()

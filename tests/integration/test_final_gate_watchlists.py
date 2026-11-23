@@ -46,6 +46,10 @@ WATCHLISTS_ONLY = selecting({GateSection.WATCHLISTS}, "--only")
 OWNER_ID = "0f000002-0000-4000-8000-0000000000f2"
 GATE = FINAL_GATE_ACCOUNTS[1]
 REFUSED = "rejected, RequestRefusedError, status 400"
+CREATED_OWNER_MATCHES = (
+    "created, reply Watchlist, fields id, display_name; owner matches profile: yes"
+)
+OTHER_OWNER_ID = "0f00000f-0000-4000-8000-00000000000f"
 EMPTY = "empty"
 """A write's answer: a 201 with no body."""
 
@@ -75,6 +79,8 @@ class WatchlistServer:
     lists: list[dict[str, object]] = field(default_factory=list[dict[str, object]])
     creates: int = 0
     handle: Handle | None = None
+    owner: str | None = None
+    """The ``owner`` a create's reply names; ``None`` echoes the one sent."""
 
     def install(self, monkeypatch: pytest.MonkeyPatch) -> "WatchlistServer":
         """Answer the suite mock's requests through the server; call before the setup."""
@@ -94,10 +100,11 @@ class WatchlistServer:
         elif request.method == "POST" and url == MANAGED_LISTS_URL:
             self.creates += 1
             answer = self.create if self.creates == 1 else self.duplicate
-            name = json.loads(request.content)["display_name"]
+            sent = json.loads(request.content)
             record: dict[str, object] = {
                 "id": f"1157a000-0000-4000-8000-{self.creates:012x}",
-                "display_name": name,
+                "display_name": sent["display_name"],
+                "owner": self.owner or sent["owner"],
             }
             self._answer(request, answer, lambda: self.lists.append(record), record)
         elif request.method in {"PATCH", "DELETE"}:
@@ -185,7 +192,7 @@ def test_the_list_is_created_its_duplicate_refused_then_renamed_and_deleted(
 
     ran = start(final_gate_setup, final_gate_scenario, http)
 
-    assert ran.outcome(CREATE) == "created, reply Watchlist, fields id, display_name"
+    assert ran.outcome(CREATE) == CREATED_OWNER_MATCHES
     assert ran.outcome(DUPLICATE) == REFUSED
     assert ran.after(DUPLICATE) == masked_reason()
     assert ran.outcome(RENAME) == "renamed, reply Watchlist, fields id, display_name"
@@ -204,6 +211,23 @@ def test_the_list_is_created_its_duplicate_refused_then_renamed_and_deleted(
     assert [block[0] for block in ran.screens] == [f"step: {step}" for step in STEPS]
     assert not any(line.startswith(("still open", "failed", "stopped")) for line in ran.outside)
     assert ran.code == 0
+
+
+def test_a_create_reply_naming_another_owner_is_recorded_as_no_match_naming_no_id(
+    final_gate_setup: FinalGateFactory,
+    final_gate_scenario: FinalGateScenarioFactory,
+    http: HttpMock,
+    server: WatchlistServer,
+) -> None:
+    server.owner = OTHER_OWNER_ID
+
+    ran = start(final_gate_setup, final_gate_scenario, http)
+
+    assert ran.outcome(CREATE) == (
+        "created, reply Watchlist, fields id, display_name; owner matches profile: no"
+    )
+    assert ran.outcome(DELETE) == "deleted, reply none"
+    assert not any(OWNER_ID in line or OTHER_OWNER_ID in line for line in ran.outside)
 
 
 def test_each_write_shows_its_request_on_its_screen_before_it_is_sent(

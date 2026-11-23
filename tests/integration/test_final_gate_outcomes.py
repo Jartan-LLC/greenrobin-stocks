@@ -258,7 +258,9 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
         "$1 deposit": "sent, account matches",
         "$1 withdrawal": "sent, account matches",
         "refresh after a real 401": "renewed after the 401, pair rotated, read answered",
-        "watchlist create": "created, reply Watchlist, fields id, display_name",
+        "watchlist create": (
+            "created, reply Watchlist, fields id, display_name; owner matches profile: yes"
+        ),
         "watchlist duplicate create": "rejected, RequestRefusedError, status 400",
         "watchlist rename": "renamed, reply Watchlist, fields id, display_name",
         "watchlist delete": "deleted, reply none",
