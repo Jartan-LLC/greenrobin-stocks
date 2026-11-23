@@ -17,7 +17,7 @@ file: it is a full login.
 
 The username rule, stated here in full and nowhere else in the code: a full login records
 its username in the session file, and ``login`` raises ``SessionUsernameMismatchError``,
-leaving the file as it is, at three checks. Usernames match ignoring case and leading or
+leaving the file as it is, at each check below. Usernames match ignoring case and leading or
 trailing spaces (``state.same_username``).
 
 - A given username, before anything is sent: the file records another username, or none
@@ -28,9 +28,9 @@ trailing spaces (``state.same_username``).
   wait minutes for its approval: the file now records another username, saved since the
   login read it. The client is left logged out, the new session dropped.
 
-The last two refuse only another username's file: each guards a full login that replaces
+The prompt and save checks refuse only another username's file: each guards a full login that replaces
 the file with a session recording its username, so a file that records none is replaced.
-A renewal adopting a sharer's pair compares usernames as the first check does
+A renewal adopting a sharer's pair compares usernames as the given-username check does
 (``renewal``'s module docstring, step 2).
 
 The token login builds the session from the tokens the caller holds and sends nothing.
@@ -390,7 +390,8 @@ def _login_request(
     settings = state.get(SessionState).settings
     # ``input`` and ``getpass.getpass`` are looked up when called, so a test's stand-ins answer.
     username = options.username or (yield from blocking(lambda: input("Robinhood username: ")))
-    # The username rule's second check (module docstring); ``run_login`` made the first.
+    # The username rule's check of a typed username (module docstring); ``run_login`` checked
+    # a given one.
     recorded = None if stored is None else stored.username
     if recorded is not None and not same_username(username, recorded):
         raise SessionUsernameMismatchError(settings.session_file)
@@ -527,7 +528,7 @@ def _log_in(state: ClientState) -> None:
 def _save(path: Path, record: SessionRecord) -> Routine[OSError | None]:
     """Save ``record`` to the session file under its lock; return the ``OSError`` that stopped it.
 
-    The file is read again under the lock for the username rule's third check (module
+    The file is read again under the lock for the username rule's save check (module
     docstring).
 
     Raises:
