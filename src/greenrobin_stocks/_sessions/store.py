@@ -211,6 +211,7 @@ def write_private(path: Path, data: bytes) -> None:
     temporary = Path(name)
     try:
         with os.fdopen(fd, "wb") as file:
+            # ``mkstemp``'s 0600 goes through the umask, which can strip the owner's bits.
             temporary.chmod(_PRIVATE_FILE)
             file.write(data)
             file.flush()

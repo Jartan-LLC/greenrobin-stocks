@@ -214,13 +214,8 @@ def may_use(username: str | None, recorded: str | None) -> bool:
 
     A client with no username (a token login's, or a login whose username is left to the
     prompt) may take any session. One with a username takes only a session recorded for the
-    same username: one recorded for none, such as a token login's, says nothing of whose it
-    is, so it is refused as another username's is.
-
-    Two checks in ``login`` refuse only a session recorded for another username, on purpose:
-    the check of a username typed at the prompt, and the check a full login's save makes.
-    Neither takes the file's session. Each guards a full login that replaces it with a session
-    recording the username, so a file that records none is replaced, not refused.
+    same username, so one recorded for none is refused as another username's is. The username
+    rule in ``login``'s module docstring says where this applies and where it doesn't.
 
     Args:
         username: The client's username, or ``None`` or ``""`` for none.

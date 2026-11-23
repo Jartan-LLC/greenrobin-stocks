@@ -19,9 +19,9 @@ trigger decides whether to renew, and ``renew`` decides how. Under the session f
 4. ``stale`` has no refresh token or no device token: it is marked dead, and the same.
 5. ``stale`` is held off (``SessionState.renewal_hold``) after a refresh of it that left the
    pair (step 6 sets the hold), until the hold's time passes or the client's pair changes.
-   A hold set by a 429 or 503 holds off the session hook's three triggers
-   (``HELD_TRIGGERS``); one set by a connection failure, only the keep-alive. A held
-   keep-alive has nothing to do; the other two raise ``RetryLaterError`` for the refresh,
+   A hold set by a 429 or 503 holds off each trigger in ``HELD_TRIGGERS``, the session
+   hook's renewals; one set by a connection failure, only the keep-alive. A held
+   keep-alive has nothing to do; the others raise ``RetryLaterError`` for the refresh,
    nothing sent, ``status`` and ``body`` ``None`` and ``retry_after`` the time left.
    ``login`` and ``refresh_token`` are the caller asking for a refresh, so they are never
    held off: they send it, and the pair it brings ends the hold.

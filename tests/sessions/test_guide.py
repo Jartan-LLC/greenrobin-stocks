@@ -141,6 +141,8 @@ def client_calls(source: str) -> list[tuple[str, list[str]]]:
 # The page is in the site's navigation, built with warnings as errors
 
 
+# CI's test job syncs without the docs group, so this skips there; CI's docs job builds the
+# site with -W instead.
 @pytest.mark.skipif(
     importlib.util.find_spec("sphinx") is None,
     reason="Sphinx is in the docs dependency group (uv sync --group docs)",
@@ -151,6 +153,7 @@ def test_the_site_builds_with_the_page_linked_from_the_index(tmp_path: Path):
         capture_output=True,
         text=True,
         check=False,
+        timeout=300,
     )
 
     assert result.returncode == 0, result.stderr

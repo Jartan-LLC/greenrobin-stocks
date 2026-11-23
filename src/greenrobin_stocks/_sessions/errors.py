@@ -61,20 +61,11 @@ class FullLoginRequiredError(GreenrobinStocksError):
 class SessionUsernameMismatchError(GreenrobinStocksError):
     """The session file holds a session that isn't the client's username's.
 
-    A full login records its username in the session file it writes. ``login()`` given a
-    username raises this before it sends anything when the file records another username,
-    ignoring case and leading or trailing spaces, or records none, such as one a token login
-    wrote: the client stays logged out and the file is left as it is. ``login()`` given no
-    username uses any session file, but raises this when the username typed at its prompt, on
-    the way to a full login, differs from one the file records, before that login is posted.
-    A full login whose file, by the time it saves, records another username, saved by another
-    account's login meanwhile, raises it too: the file is left as it is, and the client stays
-    logged out.
-
-    A client whose session records a username raises it too when, renewing its session, it
-    finds in the file a pair another sharer saved for another username or for none, such as
-    a token login's: it sends nothing, and the file and the client's session are left as they
-    are. A client logged in by token knows no username, and takes any sharer's pair.
+    A full login records its username in the session file it writes. ``login()`` raises this
+    when the file records another username, or, given a username, records none, such as a
+    token login's file; ``login()`` and ``refresh_token()`` each say when. A client logged in
+    with a username raises it too when a renewal finds in the file a pair another sharer
+    saved for another username or for none. Either way the file is left as it is.
 
     Each account needs its own session file, and so does a token login beside clients logged
     in with a username, so build the other client with a different ``session_name`` or

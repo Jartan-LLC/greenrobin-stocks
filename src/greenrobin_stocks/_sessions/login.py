@@ -7,18 +7,31 @@ with its ``Authorization``, set the login flag and install the session hook. A s
 that ``renew`` renewed at the refused point is already current and saved, so only the last two
 steps remain.
 
-With storing on, ``login`` first reads the session file. Given a username, ``login`` raises
-``SessionUsernameMismatchError`` before anything is sent when the file records another
-username or none (``state.may_use``); a username typed at the prompt, asked for only on the
-way to a full login, raises it before that login is posted when the file records another
-username. A full login's save reads the file again under its lock and raises it when the file
-now records another username, saved since the login read it: the file is left as it is and
-the client logged out. A file with an access token is checked with one read carrying it:
-accepted, the client is logged in from the stored session; refused 401, or a file with no
-access token, goes to the refused point, which renews the stored session first and runs a
-full login with the file's device token only when it can't be renewed; any other failure
-raises, the client logged out and the file kept. With storing off, ``login`` touches neither
-the session file nor its lock file: it is a full login.
+With storing on, ``login`` first reads the session file, under the username rule below. A
+file with an access token is checked with one read carrying it: accepted, the client is
+logged in from the stored session; refused 401, or a file with no access token, goes to the
+refused point, which renews the stored session first and runs a full login with the file's
+device token only when it can't be renewed; any other failure raises, the client logged out
+and the file kept. With storing off, ``login`` touches neither the session file nor its lock
+file: it is a full login.
+
+The username rule, stated here in full and nowhere else in the code: a full login records
+its username in the session file, and ``login`` raises ``SessionUsernameMismatchError``,
+leaving the file as it is, at three checks. Usernames match ignoring case and leading or
+trailing spaces (``state.same_username``).
+
+- A given username, before anything is sent: the file records another username, or none
+  (``state.may_use``), since a file that records none says nothing of whose session it is.
+- A username typed at the prompt, asked for only on the way to a full login, before the
+  password is asked and the login posted: the file records another username.
+- The full login's save, which reads the file again under its lock because the login can
+  wait minutes for its approval: the file now records another username, saved since the
+  login read it. The client is left logged out, the new session dropped.
+
+The last two refuse only another username's file: each guards a full login that replaces
+the file with a session recording its username, so a file that records none is replaced.
+A renewal adopting a sharer's pair compares usernames as the first check does
+(``renewal``'s module docstring, step 2).
 
 The token login builds the session from the tokens the caller holds and sends nothing.
 
@@ -189,11 +202,8 @@ def run_login(state: ClientState, options: LoginOptions) -> Routine[None]:
         RequestFailedError: A request failed, as the request path raised it.
         VerificationTimeoutError: A step of the verification ran out of time.
         UnexpectedResponseError: An answer the login can't use.
-        SessionUsernameMismatchError: ``options.username`` is given and the session file
-            records another username or none; nothing was sent. Or a username typed at the
-            prompt differs from the one the file records; no login was posted. Or, at a full
-            login's save, the file records another username, saved since this login read it;
-            the file is left as it is.
+        SessionUsernameMismatchError: The session file isn't the login's username's, by
+            the username rule in this module's docstring; the file is left as it is.
     """
     end_login(state)
     settings = state.get(SessionState).settings
@@ -380,9 +390,7 @@ def _login_request(
     settings = state.get(SessionState).settings
     # ``input`` and ``getpass.getpass`` are looked up when called, so a test's stand-ins answer.
     username = options.username or (yield from blocking(lambda: input("Robinhood username: ")))
-    # ``run_login`` checked a given username. A typed one is checked here, before the login
-    # replaces the file: against another username's file only, since a login given no username
-    # may replace a file that records none, its own session then recording the typed username.
+    # The username rule's second check (module docstring); ``run_login`` made the first.
     recorded = None if stored is None else stored.username
     if recorded is not None and not same_username(username, recorded):
         raise SessionUsernameMismatchError(settings.session_file)
@@ -519,8 +527,8 @@ def _log_in(state: ClientState) -> None:
 def _save(path: Path, record: SessionRecord) -> Routine[OSError | None]:
     """Save ``record`` to the session file under its lock; return the ``OSError`` that stopped it.
 
-    The file is read again under the lock: a full login can wait minutes for its verification,
-    and another login may have saved there since ``run_login`` read it.
+    The file is read again under the lock for the username rule's third check (module
+    docstring).
 
     Raises:
         SessionUsernameMismatchError: ``record`` records a username and the file now records

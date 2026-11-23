@@ -1,4 +1,6 @@
-"""The endpoints and request bodies the login sends, as 3.4.16 sends them.
+"""The endpoints and request bodies the login sends.
+
+They are 3.4.16's, unchanged: Robinhood documents none of them.
 
 A login from a stored session checks its token with one read. A full login posts its
 credentials to the token endpoint, where a refresh also posts, with the same client id.
@@ -21,7 +23,7 @@ TOKEN_URL: Final = f"{API}/oauth2/token/"
 CLIENT_ID: Final = "c82SH0WZOsabOXGP2sxqcj34FxkvfnWRZBKlBjFS"
 GR_KEY: Final = "6Leq-w4qAAAAAEAT7gwYSJ21_sYIejmG73oR3fAO"
 
-# The read a stored session's login sends to check its token, as 3.4.16 checks it.
+# The read a stored session's login sends to check its token.
 CHECK_URL: Final = f"{API}/positions/"
 CHECK_PARAMS: Final = {"nonzero": "true"}
 
@@ -106,7 +108,7 @@ class LoginRequest:
     force_sms: bool
 
     def body(self) -> JSONValue:
-        """Return the login's JSON body, as 3.4.16 sends it.
+        """Return the login's JSON body.
 
         >>> body = LoginRequest(username="u", password="p", device_token="d", request_id="r",
         ...     expires_in=60, scope="internal", gr_token=None, force_sms=True).body()
