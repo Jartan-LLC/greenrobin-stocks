@@ -13,6 +13,7 @@ import random
 from collections.abc import Callable
 from decimal import ROUND_DOWN, Decimal, Inexact, InvalidOperation
 from fractions import Fraction
+from types import ModuleType
 
 import pytest
 
@@ -442,25 +443,23 @@ def test_results_and_refusals_ignore_and_keep_the_callers_context(
 # Sources
 
 
-def _source_tree(module: object) -> ast.Module:
-    return ast.parse(inspect.getsource(module))  # type: ignore[arg-type]
+def _source_tree(module: ModuleType) -> ast.Module:
+    return ast.parse(inspect.getsource(module))
 
 
 @pytest.mark.parametrize("module", [checks, increments], ids=["checks", "increments"])
-def test_neither_module_rounds_with_round_price_or_imports_interim_code(module: object) -> None:
-    tree = _source_tree(module)
-    names = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
-    attributes = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
-    assert "round_price" not in names | attributes
+def test_neither_module_rounds_with_round_price_or_imports_interim_code(
+    module: ModuleType,
+) -> None:
     imported: set[str] = set()
-    for node in ast.walk(tree):
+    for node in ast.walk(_source_tree(module)):
         if isinstance(node, ast.ImportFrom) and node.module is not None:
             imported.add(node.module)
             imported.update(f"{node.module}.{alias.name}" for alias in node.names)
         elif isinstance(node, ast.Import):
             imported.update(alias.name for alias in node.names)
     assert not {name for name in imported if name.startswith("greenrobin_stocks.orders")}
-    assert "round_price" not in inspect.getsource(module)  # type: ignore[arg-type]
+    assert "round_price" not in inspect.getsource(module)
 
 
 def test_increments_imports_nothing_of_the_sub_package() -> None:
