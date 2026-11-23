@@ -422,7 +422,7 @@ def _cancel_path(order_id: str) -> str:
 
 
 def _unconfirmed_cancel(
-    order_id: str, status: int | None, body: object, reason: str
+    order_id: str, *, status: int | None, body: object, reason: str
 ) -> UnexpectedResponseError:
     return UnexpectedResponseError(
         method="POST",
@@ -464,19 +464,25 @@ def _send_cancel(state: ClientState, order_id: str) -> Routine[CryptoApiOrder | 
         reason = (
             "can't be decoded" if error.status is None else "isn't JSON or v1's text/plain answer"
         )
-        raise _unconfirmed_cancel(order_id, error.status, error.body, reason) from error
+        raise _unconfirmed_cancel(
+            order_id, status=error.status, body=error.body, reason=reason
+        ) from error
     if answer.value is None or answer.value == {}:
         return None
     try:
         order = build(CryptoApiOrder, answer.value)
     except UnreadableFieldError as error:
         raise _unconfirmed_cancel(
-            order_id, answer.status, answer.value, f"can't be read: {error}"
+            order_id, status=answer.status, body=answer.value, reason=f"can't be read: {error}"
         ) from error
     if not order.id:
-        raise _unconfirmed_cancel(order_id, answer.status, answer.value, "has no order id")
+        raise _unconfirmed_cancel(
+            order_id, status=answer.status, body=answer.value, reason="has no order id"
+        )
     if order.id != order_id:
-        raise _unconfirmed_cancel(order_id, answer.status, answer.value, "names another order")
+        raise _unconfirmed_cancel(
+            order_id, status=answer.status, body=answer.value, reason="names another order"
+        )
     return order
 
 
