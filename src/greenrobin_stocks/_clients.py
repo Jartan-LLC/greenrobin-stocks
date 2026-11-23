@@ -107,6 +107,11 @@ class Client(
     Call ``close()`` when done, or use the client in a ``with`` block, to close the httpx2
     client it built; an ``http_client`` you passed is left open for you to close.
 
+    The httpx2 client it builds verifies certificates against ``SSL_CERT_FILE`` or
+    ``SSL_CERT_DIR`` when either is set, and otherwise against the system's certificate
+    store. For other certificates, pass an ``http_client`` built with ``verify=`` set to an
+    ``ssl.SSLContext``.
+
     {client_doc}
     """
 
@@ -182,6 +187,11 @@ class AsyncClient(
 
     Await ``close()`` when done, or use the client in an ``async with`` block, to close the
     httpx2 client it built; an ``http_client`` you passed is left open for you to close.
+
+    The httpx2 client it builds verifies certificates against ``SSL_CERT_FILE`` or
+    ``SSL_CERT_DIR`` when either is set, and otherwise against the system's certificate
+    store. For other certificates, pass an ``http_client`` built with ``verify=`` set to an
+    ``ssl.SSLContext``.
 
     {client_doc}
     """
