@@ -7,11 +7,14 @@ each field as its payload key.
 """
 
 import datetime
+import re
 from decimal import Decimal
+from typing import Any
 
 from greenrobin_stocks._models.base import (
     Model,
     boolean_field,
+    converted_field,
     count_field,
     date_field,
     id_field,
@@ -33,6 +36,20 @@ __all__: list[str] = [
     "FuturesQuote",
     "FuturesRealizedPnl",
 ]
+
+# Not time.fromisoformat: it also reads "0830", "08", fractions and offsets, an offset
+# giving an aware time.
+_TIME_OF_DAY = re.compile("([0-9]{2}):([0-9]{2})(?::([0-9]{2}))?")
+
+
+def read_time_of_day(value: Any) -> datetime.time:
+    """Read an ``HH:MM`` or ``HH:MM:SS`` string with no zone, as a naive ``datetime.time``."""
+    match = _TIME_OF_DAY.fullmatch(value) if isinstance(value, str) else None
+    if match is None:
+        msg = "expected HH:MM or HH:MM:SS"
+        raise ValueError(msg)
+    hour, minute, second = match.groups()
+    return datetime.time(int(hour), int(minute), int(second or 0))
 
 
 class FuturesContract(Model):
@@ -57,7 +74,9 @@ class FuturesContract(Model):
         state: The contract's state, as text, such as ``"FUTURES_STATE_ACTIVE"``.
         customerLastCloseDate: The last day a customer may close a position, a date.
         firstTradeDate: The first trading day, a date.
-        settlementStartTime: When settlement starts, a timezone-aware timestamp.
+        settlementStartTime: The time of day settlement starts, a ``datetime.time`` with
+            no zone, such as ``datetime.time(8, 30)``: Robinhood sends a time such as
+            ``"08:30"``, with no date and no time zone.
     """
 
     id: str | None = id_field()
@@ -73,7 +92,7 @@ class FuturesContract(Model):
     state: str | None = text_field()
     customerLastCloseDate: datetime.date | None = date_field()
     firstTradeDate: datetime.date | None = date_field()
-    settlementStartTime: datetime.datetime | None = timestamp_field()
+    settlementStartTime: datetime.time | None = converted_field(read_time_of_day)
 
 
 class FuturesQuote(Model):

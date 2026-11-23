@@ -96,10 +96,10 @@ def test_a_lookup_by_id_reads_the_bare_answer_as_a_contract(client: Client, http
     assert sent_header(http, HEADER[0]) == [HEADER[1]]
 
 
-# Exact numbers, dates and timestamps
+# Exact numbers, dates and the time of day
 
 
-def test_the_multiplier_dates_and_timestamp_read_exactly(client: Client, http: HttpMock):
+def test_the_multiplier_dates_and_time_of_day_read_exactly(client: Client, http: HttpMock):
     http.get(CONTRACT_BY_SYMBOL_URL, json=lookup_answer(multiplier="0.000001"))
 
     found = client.get_futures_contract("ESZ26")
@@ -110,7 +110,82 @@ def test_the_multiplier_dates_and_timestamp_read_exactly(client: Client, http: H
     assert found.settlementDate == datetime.date(2026, 12, 18)
     assert found.customerLastCloseDate == datetime.date(2026, 12, 17)
     assert found.firstTradeDate == datetime.date(2025, 9, 19)
-    assert found.settlementStartTime == datetime.datetime(2026, 12, 18, 14, 30, tzinfo=datetime.UTC)
+    assert found.settlementStartTime == datetime.time(8, 30)
+
+
+# The settlement start is a time of day with no date or zone, as Robinhood sends it
+
+CONTRACT_READS: list[Any] = [
+    pytest.param(on_client(lambda c: c.get_futures_contract("ESZ26")), id="by-symbol"),
+    pytest.param(on_client(lambda c: c.get_futures_contract_by_id(CONTRACT_ID)), id="by-id"),
+    pytest.param(
+        on_client(lambda c: c.get_futures_contracts(product_ids=PRODUCT_ID)[0]), id="listing"
+    ),
+]
+
+
+@pytest.mark.parametrize("read", CONTRACT_READS)
+@pytest.mark.parametrize(
+    ("sent", "expected"),
+    [
+        ("08:30", datetime.time(8, 30)),
+        ("16:15:45", datetime.time(16, 15, 45)),
+        (None, None),
+    ],
+    ids=["hh-mm", "hh-mm-ss", "null"],
+)
+def test_the_settlement_start_reads_as_a_time_of_day(
+    client: Client,
+    http: HttpMock,
+    read: Callable[[Client], object],
+    sent: str | None,
+    expected: datetime.time | None,
+):
+    record = contract(settlementStartTime=sent)
+    http.get(CONTRACT_BY_SYMBOL_URL, json={"result": record})
+    http.get(ID_URL, json=record)
+    http.get(CONTRACTS_URL, json=contracts_page(record))
+
+    found = cast("FuturesContract", read(client))
+
+    _assert_contract(found, record)
+    assert found.settlementStartTime == expected
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "8:30",
+        "24:00",
+        "08:60",
+        "08:30:60",
+        "08:30:00.5",
+        "08:30Z",
+        "0830",
+        "\uff10\uff18:\uff13\uff10",
+        "2026-12-18T14:30:00Z",
+        830,
+    ],
+    ids=[
+        "one-digit-hour",
+        "hour-24",
+        "minute-60",
+        "second-60",
+        "fraction",
+        "zone",
+        "no-colon",
+        "fullwidth-digits",
+        "timestamp",
+        "number",
+    ],
+)
+def test_a_settlement_start_that_isnt_a_time_of_day_raises(
+    client: Client, http: HttpMock, value: object
+):
+    http.get(CONTRACT_BY_SYMBOL_URL, json=lookup_answer(settlementStartTime=value))
+
+    with pytest.raises(UnreadableFieldError, match=r"^FuturesContract\.settlementStartTime: "):
+        client.get_futures_contract("ESZ26")
 
 
 # The lookup routines, driven as the futures orders drive them

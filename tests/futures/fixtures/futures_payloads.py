@@ -50,7 +50,7 @@ def contract(**fields: Any) -> dict[str, Any]:
             "settlementDate": "2026-12-18",
             "customerLastCloseDate": "2026-12-17",
             "firstTradeDate": "2025-09-19",
-            "settlementStartTime": "2026-12-18T14:30:00Z",
+            "settlementStartTime": "08:30",
             "syntheticExtra": "kept in raw",
         },
         fields,
