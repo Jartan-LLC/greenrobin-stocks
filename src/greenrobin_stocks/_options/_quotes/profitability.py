@@ -1,9 +1,8 @@
 """The profitability finder: options whose chance of profit lies in a range, as ``Decimal``s.
 
-It takes its options as keywords, so its signature meets the size rules with no
-``noqa``. Every keyword is checked here, before anything is sent: an unknown
-one raises ``TypeError`` as Python would, and the bounds go through the numeric-input
-rule, since a ``float`` can't be compared exactly.
+Every keyword is checked here, before anything is sent: an unknown one raises
+``TypeError`` as Python would, and the bounds go through the numeric-input rule, since a
+``float`` can't be compared exactly.
 """
 
 from collections.abc import Callable, Mapping
@@ -53,11 +52,11 @@ class ProfitRule:
         return value is not None and self.floor <= value <= self.ceiling
 
 
-def check_profitability(options: Mapping[str, object]) -> ProfitRule:
+def check_profitability(keywords: Mapping[str, object]) -> ProfitRule:
     """Read the profit keywords, each default applying only when it is omitted.
 
     Args:
-        options: The finder's keywords.
+        keywords: The finder's keywords.
 
     Returns:
         The rule the results are kept by.
@@ -68,7 +67,7 @@ def check_profitability(options: Mapping[str, object]) -> ProfitRule:
         TypeError: A bound of a type the numeric-input rule refuses, ``float``, ``bool``
             and ``None`` included.
     """
-    given = {**_PROFIT_DEFAULTS, **options}
+    given = {**_PROFIT_DEFAULTS, **keywords}
     field = given["type_profit"]
     if not isinstance(field, str) or field not in _CHANCES:
         msg = "type_profit must be 'chance_of_profit_short' or 'chance_of_profit_long'"
@@ -83,14 +82,14 @@ def check_profitability(options: Mapping[str, object]) -> ProfitRule:
 
 
 def options_by_profitability(
-    state: ClientState, input_symbols: object, options: Mapping[str, object]
+    state: ClientState, input_symbols: object, keywords: Mapping[str, object]
 ) -> Routine[list[QuotedOption | UnknownSymbol]]:
     """Find each ticker's options whose chance of profit lies in the range asked.
 
     Args:
         state: The client's state.
         input_symbols: One ticker or several.
-        options: The finder's keywords: ``expiration_date``, ``strike_price``,
+        keywords: The finder's keywords: ``expiration_date``, ``strike_price``,
             ``option_type``, ``type_profit``, ``profit_floor`` and ``profit_ceiling``.
 
     Returns:
@@ -108,7 +107,7 @@ def options_by_profitability(
         UnreadableFieldError: As ``find_quoted`` raises it.
         RequestFailedError: As ``find_quoted`` raises it.
     """
-    unknown = [name for name in options if name not in _KEYWORDS]
+    unknown = [name for name in keywords if name not in _KEYWORDS]
     if unknown:
         msg = (
             "find_options_by_specific_profitability() got an unexpected keyword argument "
@@ -117,11 +116,11 @@ def options_by_profitability(
         raise TypeError(msg)
     symbols = normalize_symbols(input_symbols)
     filters = check_filters(
-        expiration_date=options.get("expiration_date"),
-        strike_price=options.get("strike_price"),
-        option_type=options.get("option_type"),
+        expiration_date=keywords.get("expiration_date"),
+        strike_price=keywords.get("strike_price"),
+        option_type=keywords.get("option_type"),
     )
-    rule = check_profitability(options)
+    rule = check_profitability(keywords)
     return (
         yield from find_quoted(
             state,

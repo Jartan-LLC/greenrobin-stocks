@@ -61,9 +61,9 @@ class SyncMethods(SyncCore):
         """Read the market data of one contract on each ticker.
 
         Each ticker's option is looked up as ``get_option_instrument_data`` does, then the
-        market data of every option found is read in batches, several options per request.
-        Each ticker is trimmed, upper-cased and asked once. Nothing is remembered: every
-        call asks Robinhood.
+        market data of every option found is read in batches, several options per request,
+        one batch after another. Each ticker is trimmed, upper-cased and asked once.
+        Nothing is remembered: every call asks Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers, each looked up
         on every chain its index record lists; a contract two of those chains list raises
@@ -116,8 +116,8 @@ class SyncMethods(SyncCore):
         Each ticker's options are searched as ``find_tradable_options`` does; a result of
         another expiration date or type is left out, even when Robinhood's answer holds
         one. Then the market data of every option kept is read in batches, several options
-        per request. Each ticker is trimmed, upper-cased and asked once. Nothing is
-        remembered: every call asks Robinhood.
+        per request, one batch after another. Each ticker is trimmed, upper-cased and asked
+        once. Nothing is remembered: every call asks Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers: an index's
         options come from every chain its record lists, as ``find_tradable_options``
@@ -166,8 +166,9 @@ class SyncMethods(SyncCore):
         Each ticker's options are searched as ``find_tradable_options`` does, every
         expiration date kept; a result of another strike or type is left out, even when
         Robinhood's answer holds one. Then the market data of every option kept is read
-        in batches, several options per request. Each ticker is trimmed, upper-cased and
-        asked once. Nothing is remembered: every call asks Robinhood.
+        in batches, several options per request, one batch after another. Each ticker is
+        trimmed, upper-cased and asked once. Nothing is remembered: every call asks
+        Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers: an index's
         options come from every chain its record lists, as ``find_tradable_options``
@@ -214,8 +215,8 @@ class SyncMethods(SyncCore):
         Each ticker's options are searched as ``find_tradable_options`` does; a result of
         another expiration date, strike or type is left out, even when Robinhood's answer
         holds one. Then the market data of every option kept is read in batches, several
-        options per request. Each ticker is trimmed, upper-cased and asked once. Nothing is
-        remembered: every call asks Robinhood.
+        options per request, one batch after another. Each ticker is trimmed, upper-cased
+        and asked once. Nothing is remembered: every call asks Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers: an index's
         options come from every chain its record lists, as ``find_tradable_options``
@@ -263,11 +264,11 @@ class SyncMethods(SyncCore):
         Each ticker's options are searched as ``find_tradable_options`` does, with the
         filters given; a result that doesn't equal a filter given is left out, even when
         Robinhood's answer holds one. Then the market data of every option kept is read in
-        batches, several options per request, and a result is kept when its chance of
-        profit, compared as a ``Decimal``, lies between the floor and the ceiling, both
-        included; one with no market data yet, or whose chance is absent, is left out.
-        Each ticker is trimmed, upper-cased and asked once. Nothing is remembered: every
-        call asks Robinhood.
+        batches, several options per request, one batch after another, and a result is
+        kept when its chance of profit, compared as a ``Decimal``, lies between the floor
+        and the ceiling, both included; one with no market data yet, or whose chance is
+        absent, is left out. Each ticker is trimmed, upper-cased and asked once. Nothing is
+        remembered: every call asks Robinhood.
 
         SPX, NDX, VIX, RUT and XSP are accepted too, beside stock tickers: an index's
         options come from every chain its record lists, as ``find_tradable_options``

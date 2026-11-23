@@ -21,11 +21,11 @@ from greenrobin_stocks._options._lookups import (
     search_symbol,
 )
 from greenrobin_stocks._options._quotes.batch import quotes_for_options
-from greenrobin_stocks._options._quotes.market_data import or_unknown
+from greenrobin_stocks._options._quotes.market_data import marker_if_unknown
 from greenrobin_stocks._options._quotes.models import QuotedOption
 
 
-def required(value: object, argument: str) -> object:
+def refuse_none(value: object, argument: str) -> object:
     """Refuse ``None`` for an argument a finder requires, as the lookups' input rules do.
 
     Args:
@@ -98,7 +98,7 @@ def _search(
     state: ClientState, symbol: str, filters: OptionFilters
 ) -> Routine[list[OptionInstrument] | UnknownSymbol]:
     """One symbol's options to read market data for, or its marker when it is unknown."""
-    options = yield from or_unknown(symbol, search_symbol(state, symbol, filters))
+    options = yield from marker_if_unknown(symbol, search_symbol(state, symbol, filters))
     if isinstance(options, UnknownSymbol):
         return options
     if any(option.id is None for option in options):
@@ -132,7 +132,7 @@ def options_by_expiration(
     """
     symbols = normalize_symbols(input_symbols)
     filters = check_filters(
-        expiration_date=required(expiration_date, "expiration_date"), option_type=option_type
+        expiration_date=refuse_none(expiration_date, "expiration_date"), option_type=option_type
     )
     return (yield from find_quoted(state, symbols, filters))
 
@@ -164,7 +164,7 @@ def options_by_strike(
     """
     symbols = normalize_symbols(input_symbols)
     filters = check_filters(
-        strike_price=required(strike_price, "strike_price"), option_type=option_type
+        strike_price=refuse_none(strike_price, "strike_price"), option_type=option_type
     )
     return (yield from find_quoted(state, symbols, filters))
 
@@ -200,8 +200,8 @@ def options_by_expiration_and_strike(
     """
     symbols = normalize_symbols(input_symbols)
     filters = check_filters(
-        expiration_date=required(expiration_date, "expiration_date"),
-        strike_price=required(strike_price, "strike_price"),
+        expiration_date=refuse_none(expiration_date, "expiration_date"),
+        strike_price=refuse_none(strike_price, "strike_price"),
         option_type=option_type,
     )
     return (yield from find_quoted(state, symbols, filters))

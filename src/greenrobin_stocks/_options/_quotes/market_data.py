@@ -27,8 +27,11 @@ from greenrobin_stocks._options._quotes.models import OptionQuote
 _Found = TypeVar("_Found")
 
 
-def or_unknown(symbol: str, lookup: Routine[_Found]) -> Routine[_Found | UnknownSymbol]:
-    """Run one ticker's lookup, giving the ticker's marker instead when it is unknown."""
+def marker_if_unknown(symbol: str, lookup: Routine[_Found]) -> Routine[_Found | UnknownSymbol]:
+    """Run one ticker's lookup, giving the ticker's marker instead when it is unknown.
+
+    ``lookup`` must not return ``None``, which would read as an unknown ticker.
+    """
     found: _Found | None = None
     with suppress(UnknownSymbolError):
         found = yield from lookup
@@ -98,7 +101,7 @@ def market_data_for_contract(
     contract = check_contract(expiration_date, strike_price, option_type)
     found: list[OptionInstrument | UnknownSymbol] = []
     for symbol in symbols:
-        entry = yield from or_unknown(symbol, find_contract(state, symbol, contract))
+        entry = yield from marker_if_unknown(symbol, find_contract(state, symbol, contract))
         found.append(entry)
     options = [entry for entry in found if isinstance(entry, OptionInstrument)]
     # find_contract returns only an option that has its id.

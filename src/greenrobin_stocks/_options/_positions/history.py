@@ -1,7 +1,6 @@
 """An option's price history: its keywords, the path to its one request, and its bars.
 
-The method takes its options as keywords through ``OptionHistoricalsKeywords``, so
-its signature meets the size rules with no ``noqa``. Every keyword is checked here, before
+The method's keywords are typed by ``OptionHistoricalsKeywords`` and checked here, before
 the option is looked up: an unknown one raises ``TypeError`` as Python would, and a value
 outside its list raises ``ValueError``.
 """
@@ -53,11 +52,11 @@ _ACCEPTED = {"interval": INTERVALS, "span": SPANS, "bounds": BOUNDS}
 _DEFAULTS = {"interval": "hour", "span": "week", "bounds": "regular"}
 
 
-def check_history_options(options: Mapping[str, object]) -> tuple[str, str, str]:
+def check_history_options(keywords: Mapping[str, object]) -> tuple[str, str, str]:
     """Read the historicals keywords, each default applying only when it is omitted.
 
     Args:
-        options: The method's keywords.
+        keywords: The method's keywords.
 
     Returns:
         ``interval``, ``span`` and ``bounds``, each as given or its default.
@@ -69,13 +68,13 @@ def check_history_options(options: Mapping[str, object]) -> tuple[str, str, str]
             then ``bounds``; the message names the argument, the value and the values
             accepted.
     """
-    for key in options:
+    for key in keywords:
         if key not in _ACCEPTED:
             msg = f"get_option_historicals() got an unexpected keyword argument {key!r}"
             raise TypeError(msg)
     checked: list[str] = []
     for name, accepted in _ACCEPTED.items():
-        value = options.get(name, _DEFAULTS[name])
+        value = keywords.get(name, _DEFAULTS[name])
         if not isinstance(value, str) or value not in accepted:
             listed = ", ".join(repr(item) for item in accepted)
             msg = f"{name} must be one of {listed}, not {value!r}"
@@ -116,7 +115,7 @@ def option_history(
     expiration_date: object,
     strike_price: object,
     option_type: str,
-    **options: Unpack[OptionHistoricalsKeywords],
+    **keywords: Unpack[OptionHistoricalsKeywords],
 ) -> Routine[list[OptionHistoricalBar]]:
     """Read one option's price history: the keywords, the lookup, then one request.
 
@@ -127,7 +126,7 @@ def option_history(
             ``YYYY-MM-DD``.
         strike_price: The strike, a ``Decimal``, ``str`` or ``int``.
         option_type: ``"call"`` or ``"put"``.
-        **options: ``interval``, ``span`` and ``bounds``, as ``OptionHistoricalsKeywords``.
+        **keywords: ``interval``, ``span`` and ``bounds``, as ``OptionHistoricalsKeywords``.
 
     Returns:
         The bars, each carrying the symbol asked.
@@ -145,7 +144,7 @@ def option_history(
         UnreadableFieldError: As the lookup or ``history_bars`` raises it.
         RequestFailedError: A request failed.
     """
-    interval, span, bounds = check_history_options(options)
+    interval, span, bounds = check_history_options(keywords)
     asked = normalize_symbol(symbol)
     contract = check_contract(expiration_date, strike_price, option_type)
     option = yield from find_contract(state, asked, contract)
