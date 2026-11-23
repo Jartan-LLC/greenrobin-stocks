@@ -124,7 +124,8 @@ jobs:
       matrix:
         python-version: ["3.11", "3.14"]
         # Without the docs group the tests that build pages with Sphinx skip, and the
-        # group needs the Python its `requires-python` in pyproject.toml sets.
+        # group needs the Python set by its own `requires-python`, under
+        # [tool.uv.dependency-groups] in pyproject.toml.
         include:
           - python-version: "3.14"
             docs-group: true
