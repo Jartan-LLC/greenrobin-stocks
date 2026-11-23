@@ -369,21 +369,23 @@ def test_unknown_kinds_and_unsubscribed_symbols_deliver_nothing_and_log_only_at_
     assert summary(update) == ("AAPL", Decimal(1), None)
     streaming = [r for r in caplog.records if r.name == "greenrobin_stocks._streaming.protocol"]
     assert {(r.levelno, r.getMessage()) for r in streaming} == {
-        (logging.DEBUG, "Quote stream: dropped a message of kind SOMETHING_NEW"),
-        (logging.DEBUG, "Quote stream: dropped a quote for TSLA, which isn't subscribed"),
-        (logging.DEBUG, "Quote stream: dropped an event of type Trade"),
+        (logging.DEBUG, "Quote stream: dropped a message of kind 'SOMETHING_NEW'"),
+        (logging.DEBUG, "Quote stream: dropped a quote for 'TSLA', which isn't subscribed"),
+        (logging.DEBUG, "Quote stream: dropped an event of type 'Trade'"),
         (logging.DEBUG, "Quote stream: dropped a data item that isn't an event"),
     }
 
 
-def test_a_dropped_records_server_values_are_cut_to_80_characters(
+def test_a_dropped_records_server_values_are_escaped_and_cut_to_80_characters(
     subscriber: Subscriber, caplog: pytest.LogCaptureFixture
 ):
     caplog.set_level(logging.DEBUG)
     long = "X" * 1000
+    forged = "A\nINFO forged line"
     opened(
         subscriber,
         messages.text({"type": long, "channel": 0}),
+        messages.text({"type": forged, "channel": 0}),
         messages.feed_data(
             messages.quote(long, bidPrice=9),
             {"eventType": {"nested": long}, "eventSymbol": "AAPL"},
@@ -395,9 +397,10 @@ def test_a_dropped_records_server_values_are_cut_to_80_characters(
 
     streaming = [r for r in caplog.records if r.name == "greenrobin_stocks._streaming.protocol"]
     assert [r.getMessage() for r in streaming] == [
-        f"Quote stream: dropped a message of kind {'X' * 80}",
-        f"Quote stream: dropped a quote for {'X' * 80}, which isn't subscribed",
-        f"Quote stream: dropped an event of type {str({'nested': long})[:80]}",
+        f"Quote stream: dropped a message of kind '{'X' * 79}",
+        "Quote stream: dropped a message of kind 'A\\nINFO forged line'",
+        f"Quote stream: dropped a quote for '{'X' * 79}, which isn't subscribed",
+        f"Quote stream: dropped an event of type {repr({'nested': long})[:80]}",
     ]
 
 

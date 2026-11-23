@@ -49,10 +49,11 @@ QUOTE_FIELDS: Final = (
     "askTime",
 )
 
-# %.80s: the server's values can be as long as a message, up to 1 MiB.
-DROPPED_KIND = "Quote stream: dropped a message of kind %.80s"
-DROPPED_EVENT = "Quote stream: dropped an event of type %.80s"
-DROPPED_SYMBOL = "Quote stream: dropped a quote for %.80s, which isn't subscribed"
+# %.80r: the server's values can be as long as a message, up to 1 MiB, and the repr
+# escapes a newline that would otherwise start a forged record.
+DROPPED_KIND = "Quote stream: dropped a message of kind %.80r"
+DROPPED_EVENT = "Quote stream: dropped an event of type %.80r"
+DROPPED_SYMBOL = "Quote stream: dropped a quote for %.80r, which isn't subscribed"
 DROPPED_ITEM = "Quote stream: dropped a data item that isn't an event"
 
 # The message kinds seen on Robinhood's quote stream; any other is a sign of life, logged by kind.
