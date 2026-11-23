@@ -119,17 +119,17 @@ class SyncMethods(SyncCore):
         client, in another thread or task, waits for it to end. With ``store_session`` on, the
         session file records the username of the full login that wrote it, and a login refuses a
         file that isn't its username's, as Raises says: each account needs its own session file. A
-        session file holding an access token is checked with one request: when Robinhood accepts
-        the token, the client is logged in from the stored session, with no approval and no
-        prompt. When it answers 401, or
-        the file holds no access token, the stored session is refreshed first, and a full login with
-        the file's device token follows only when the stored session can't be refreshed. A full
-        login posts the credentials. When Robinhood asks to verify the login, approve it in the
-        Robinhood app; when no approval comes within 120 seconds, or with ``force_sms``, the login
-        asks on the terminal for the code Robinhood sends by SMS or email. Once the login succeeds,
-        the client is logged in, and with ``store_session`` on its session is written to the session
-        file, readable by its owner only. When the login raises, the client stays logged out and no
-        session file is written. With ``store_session`` off, any session file is left as it is.
+        session file holding an access token is checked with one request: when Robinhood accepts the
+        token, the client is logged in from the stored session, with no approval and no prompt. When
+        it answers 401, or the file holds no access token, the stored session is refreshed first,
+        and a full login with the file's device token follows only when the stored session can't be
+        refreshed. A full login posts the credentials. When Robinhood asks to verify the login,
+        approve it in the Robinhood app; when no approval comes within 120 seconds, or with
+        ``force_sms``, the login asks on the terminal for the code Robinhood sends by SMS or email.
+        Once the login succeeds, the client is logged in, and with ``store_session`` on its session
+        is written to the session file, readable by its owner only. When the login raises, the
+        client stays logged out and no session file is written. With ``store_session`` off, any
+        session file is left as it is.
 
         Args:
             username: The Robinhood username; asked for on the terminal when not given.
@@ -190,8 +190,7 @@ class SyncMethods(SyncCore):
         raise: a WARNING names the file, and the client stays logged in. When the session file
         it replaces records a username, a WARNING names the file: the clients logged in with
         that username and sharing the file raise ``SessionUsernameMismatchError`` at their next
-        renewal. ``None`` and ``""`` count as a
-        token not given.
+        renewal. ``None`` and ``""`` count as a token not given.
 
         Args:
             access_token: The access token.
@@ -292,17 +291,17 @@ class AsyncMethods(AsyncCore):
         client, in another thread or task, waits for it to end. With ``store_session`` on, the
         session file records the username of the full login that wrote it, and a login refuses a
         file that isn't its username's, as Raises says: each account needs its own session file. A
-        session file holding an access token is checked with one request: when Robinhood accepts
-        the token, the client is logged in from the stored session, with no approval and no
-        prompt. When it answers 401, or
-        the file holds no access token, the stored session is refreshed first, and a full login with
-        the file's device token follows only when the stored session can't be refreshed. A full
-        login posts the credentials. When Robinhood asks to verify the login, approve it in the
-        Robinhood app; when no approval comes within 120 seconds, or with ``force_sms``, the login
-        asks on the terminal for the code Robinhood sends by SMS or email. Once the login succeeds,
-        the client is logged in, and with ``store_session`` on its session is written to the session
-        file, readable by its owner only. When the login raises, the client stays logged out and no
-        session file is written. With ``store_session`` off, any session file is left as it is.
+        session file holding an access token is checked with one request: when Robinhood accepts the
+        token, the client is logged in from the stored session, with no approval and no prompt. When
+        it answers 401, or the file holds no access token, the stored session is refreshed first,
+        and a full login with the file's device token follows only when the stored session can't be
+        refreshed. A full login posts the credentials. When Robinhood asks to verify the login,
+        approve it in the Robinhood app; when no approval comes within 120 seconds, or with
+        ``force_sms``, the login asks on the terminal for the code Robinhood sends by SMS or email.
+        Once the login succeeds, the client is logged in, and with ``store_session`` on its session
+        is written to the session file, readable by its owner only. When the login raises, the
+        client stays logged out and no session file is written. With ``store_session`` off, any
+        session file is left as it is.
 
         A terminal prompt (the username, the password or the code) waits in a worker
         thread, which can't be interrupted: cancelling the login while a prompt waits,
@@ -367,8 +366,7 @@ class AsyncMethods(AsyncCore):
         raise: a WARNING names the file, and the client stays logged in. When the session file
         it replaces records a username, a WARNING names the file: the clients logged in with
         that username and sharing the file raise ``SessionUsernameMismatchError`` at their next
-        renewal. ``None`` and ``""`` count as a
-        token not given.
+        renewal. ``None`` and ``""`` count as a token not given.
 
         Args:
             access_token: The access token.

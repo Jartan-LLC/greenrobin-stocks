@@ -1,6 +1,6 @@
 """The endpoints and request bodies the login sends.
 
-They are 3.4.16's, unchanged: Robinhood documents none of them.
+Robinhood documents none of them, so they are the ones 3.4.16 sent.
 
 A login from a stored session checks its token with one read. A full login posts its
 credentials to the token endpoint, where a refresh also posts, with the same client id.

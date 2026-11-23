@@ -283,8 +283,9 @@ and nothing asked on the terminal, and the new pair is written to the session fi
 session that holds only a refresh token, as a `login_with_tokens` call may store, is refreshed
 the same way. Only when the stored session can't be refreshed, for one of the reasons listed
 under "When only a full login will do" further down this section, does the login go on to a
-full login with your username and password, reusing the file's device token. A session with no device token is never refreshed,
-since the refresh needs the device token its pair was issued to.
+full login with your username and password, reusing the file's device token. A session with no
+device token is never refreshed, since the refresh needs the device token its pair was issued
+to.
 
 A refresh rotates the pair: Robinhood gives a new access token and a new refresh token, and
 the old refresh token no longer works once it has been used. A client sends the refresh for

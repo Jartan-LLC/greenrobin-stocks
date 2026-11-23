@@ -75,7 +75,8 @@ def _directory(value: object) -> Path:
     path = Path(directory)
     if path.is_absolute():
         return path
-    # As 3.4.16 does: joined to the working directory and normalized, ``~`` not expanded.
+    # Joined to the working directory and normalized, ``~`` not expanded, as 3.4.16 did, so a
+    # relative path a 3.x caller passes names the same directory.
     return Path(os.path.normpath(Path.cwd() / path))
 
 
