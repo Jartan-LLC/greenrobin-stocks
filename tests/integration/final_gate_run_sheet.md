@@ -4,8 +4,7 @@ The final gate's live orders, its read-only option checks, its refresh after a r
 official Crypto Trading API orders and reads, its watchlist writes and its $1 deposit and
 withdrawal, in the order the final-gate tool runs them. `## Quote stream read` and
 `## Quiet-stream probe` cover two cases that `make test-integration` runs, and `## Drift check`,
-at the end, covers a separate command,
-`make drift-check`.
+at the end, covers a separate command, `make drift-check`.
 The tool places real orders on the owner's Robinhood account and moves real money. It runs
 only with the owner present. Each order, each watchlist write, the deposit and the withdrawal
 show their exact request on an approval screen first, and the refresh after a real 401 shows
