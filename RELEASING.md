@@ -52,13 +52,15 @@ Before the first public release, the owner works through
    Run the read-only drift check, `make drift-check`, for every release; the run sheet's
    [Drift check](tests/integration/final_gate_run_sheet.md#drift-check) says how to read it.
 
-   The live orders and the $1 transfers are the final-gate tool's. Run it for a release that
-   changes order placement or cancellation, transfers, login, session renewal or the request
-   path. The tool places real orders on the account and moves real money: run it only with
-   the owner present, following
-   [the final-gate run sheet](tests/integration/final_gate_run_sheet.md). It places orders
-   only in the sections the changes since its last passing run reach, and its confirmation
-   screen lists them before any order.
+   The live orders and the $1 transfers are the final-gate tool's. The tool works out which of
+   its sections must run from the changes since its last passing run in this checkout, or
+   since the last release without one, as the run sheet's
+   [Before you start](tests/integration/final_gate_run_sheet.md#before-you-start) describes.
+   Any change it would choose a section for calls for a run before the tag. The tool places
+   real orders on the account and moves real money: run it only with the owner present,
+   following [the final-gate run sheet](tests/integration/final_gate_run_sheet.md). It places
+   orders only in the sections it chose, and its confirmation screen lists them, with the
+   paths that chose each, before any order.
 7. Tag that commit and push the tag, with git, from an account that has the repository's admin
    role: the `v*` tag ruleset lets only that role create release tags.
 
