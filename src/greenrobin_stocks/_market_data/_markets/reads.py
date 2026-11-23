@@ -5,8 +5,6 @@ go through the request path, whose exceptions reach the caller unchanged: nothin
 catches one.
 """
 
-import httpx2
-
 from greenrobin_stocks._core import ClientState, Routine
 from greenrobin_stocks._market_data._markets.arguments import (
     checked_direction,
@@ -23,6 +21,7 @@ from greenrobin_stocks._request import (
     JSONValue,
     is_robinhood_url,
     paginate,
+    parsed_url,
     request,
 )
 
@@ -127,15 +126,8 @@ def _follow(
     """
     if link is None:
         raise IncompleteResponseError(field, subject=market)
-    url = _parsed(link)
+    url = parsed_url(link)
     if url is None or not is_robinhood_url(url):
         raise IncompleteResponseError(field, subject=market)
     answer = yield from request(state, "GET", link)
     return build(MarketHours, answer)
-
-
-def _parsed(link: str) -> httpx2.URL | None:
-    try:
-        return httpx2.URL(link)
-    except httpx2.InvalidURL:
-        return None
