@@ -26,15 +26,19 @@ from tests.integration.final_gate.steps import GateSection
 from tests.integration.final_gate.watchlists import LIST_NAME_PREFIX, RENAMED_SUFFIX
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
-    FINAL_GATE_REASON,
     FinalGateFactory,
     FinalGateRefusal,
     FinalGateRun,
     FinalGateScenarioFactory,
+    masked_reason,
     non_gets,
+    refusal,
 )
 
 pytestmark = pytest.mark.unit
+
+REFUSED_FIELD = "display_name"
+"""The field a planted refusal's reason is under."""
 
 CREATE = "watchlist create"
 DUPLICATE = "watchlist duplicate create"
@@ -57,14 +61,6 @@ Answer = str | FinalGateRefusal | Exception
 """How the server answers a write: ``"ok"``, ``EMPTY``, a refusal, or a transport error."""
 NAME_TAKEN = FinalGateRefusal(400, {"display_name": ["exists"]})
 Handle = Callable[[httpx2.Request], httpx2.Response]
-
-
-def refusal() -> FinalGateRefusal:
-    return FinalGateRefusal(400, {"display_name": [f"{FINAL_GATE_REASON} for {GATE.number}"]})
-
-
-def masked_reason() -> str:
-    return f"reason: display_name: {FINAL_GATE_REASON} for {{id}}"
 
 
 @dataclass
@@ -188,13 +184,13 @@ def test_the_list_is_created_its_duplicate_refused_then_renamed_and_deleted(
     http: HttpMock,
     server: WatchlistServer,
 ) -> None:
-    server.duplicate = refusal()
+    server.duplicate = refusal(REFUSED_FIELD)
 
     ran = start(final_gate_setup, final_gate_scenario, http)
 
     assert ran.outcome(CREATE) == CREATED_OWNER_MATCHES
     assert ran.outcome(DUPLICATE) == REFUSED
-    assert ran.after(DUPLICATE) == masked_reason()
+    assert ran.after(DUPLICATE) == masked_reason(REFUSED_FIELD)
     assert ran.outcome(RENAME) == "renamed, reply Watchlist, fields id, display_name"
     assert ran.outcome(DELETE) == "deleted, reply none"
     first_id = list_url("1157a000-0000-4000-8000-000000000001")
@@ -273,12 +269,12 @@ def test_with_the_rename_refused_the_list_is_deleted_by_its_first_name(
     server: WatchlistServer,
 ) -> None:
     server.create = EMPTY
-    server.rename = refusal()
+    server.rename = refusal(REFUSED_FIELD)
 
     ran = start(final_gate_setup, final_gate_scenario, http)
 
     assert ran.outcome(RENAME) == REFUSED
-    assert ran.after(RENAME) == masked_reason()
+    assert ran.after(RENAME) == masked_reason(REFUSED_FIELD)
     assert ran.outcome(DELETE) == "deleted, reply none"
     assert server.lists == []
 
@@ -339,12 +335,12 @@ def test_a_refused_create_is_its_answer_and_leaves_nothing_open(
     http: HttpMock,
     server: WatchlistServer,
 ) -> None:
-    server.create = refusal()
+    server.create = refusal(REFUSED_FIELD)
 
     ran = start(final_gate_setup, final_gate_scenario, http)
 
     assert ran.outcome(CREATE) == REFUSED
-    assert ran.after(CREATE) == masked_reason()
+    assert ran.after(CREATE) == masked_reason(REFUSED_FIELD)
     assert ran.outcome(DELETE) == "skipped, no list created"
     assert not any(line.startswith("still open") for line in ran.outside)
 

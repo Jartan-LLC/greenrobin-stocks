@@ -27,7 +27,6 @@ from tests.integration.final_gate.steps import (
     GateSection,
 )
 from tests.integration.final_gate_offline import (
-    FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_LINK,
     FINAL_GATE_CRYPTO_QUOTE,
     FINAL_GATE_READ_OUTCOMES,
@@ -38,6 +37,7 @@ from tests.integration.final_gate_offline import (
     FinalGateScenarioFactory,
     TerminalInput,
     non_gets,
+    with_gate,
 )
 from tests.integration.test_final_gate_products import (
     CONTRACT as PRODUCT_CONTRACT,
@@ -63,11 +63,6 @@ FILLED = "filled"
 STOCK_STEPS = [
     step.name for step in STEPS if GATE_SECTIONS[step.section] is GateSection.STOCK_ORDERS
 ]
-
-
-def with_gate(**changes: Any) -> tuple[Any, ...]:
-    first, gate, last = FINAL_GATE_ACCOUNTS
-    return (first, dataclasses.replace(gate, **changes), last)
 
 
 def start(

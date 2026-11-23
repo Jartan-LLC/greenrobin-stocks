@@ -57,13 +57,20 @@ from tests.integration.final_gate_offline import (
     FinalGateScenario,
     FinalGateScenarioFactory,
     FinalGateSetup,
-    final_gate_order_key,
+    cancelled_ids,
     final_gate_order_keys,
+    masked_reason,
     non_gets,
+    placed,
+    refusal,
+    with_gate,
 )
 from tests.integration.live_login import SETUP_MESSAGE
 
 pytestmark = pytest.mark.unit
+
+REFUSED_FIELD = "price"
+"""The field a planted refusal's reason is under."""
 
 API = "https://api.robinhood.com"
 ORDERS_URL = f"{API}/orders/"
@@ -87,21 +94,6 @@ OWN_ORDER_KEYS = (*FINAL_GATE_RESTING_KEYS, *FINAL_GATE_TRIP_KEYS, *RESTING_XSP_
 """The orders of those steps a default run places, a round trip's buy and sell apart."""
 RESTED = "rested, cancel confirmed"
 NO_LOT = "skipped, no open lot (the chosen-lot sell of #73 stays proven offline)"
-
-
-def refusal(status: int = 400) -> FinalGateRefusal:
-    """A rejection whose body holds the planted reason text and the gate account's number."""
-    return FinalGateRefusal(status, {"price": [f"{FINAL_GATE_REASON} for {GATE.number}"]})
-
-
-def masked_reason() -> str:
-    return f"{REASON_PREFIX}price: {FINAL_GATE_REASON} for {{id}}"
-
-
-def with_gate(**changes: Any) -> tuple[FinalGateAccount, ...]:
-    """The default listing with the gate account changed."""
-    first, gate, last = FINAL_GATE_ACCOUNTS
-    return (first, dataclasses.replace(gate, **changes), last)
 
 
 @dataclass(frozen=True)
@@ -140,24 +132,6 @@ def orders(http: HttpMock) -> list[Mapping[str, Any]]:
         json.loads(request.content)
         for request in non_gets(http)
         if str(request.url).split("?", 1)[0] in {ORDERS_URL, OPTION_ORDERS_URL}
-    ]
-
-
-def placed(http: HttpMock, key: str) -> list[httpx2.Request]:
-    """The order requests sent for one order, a step's or a round trip's buy or sell."""
-    return [
-        request
-        for request in non_gets(http)
-        if str(request.url).split("?", 1)[0] in {ORDERS_URL, OPTION_ORDERS_URL}
-        and final_gate_order_key(str(request.url), json.loads(request.content)) == key
-    ]
-
-
-def cancelled_ids(http: HttpMock) -> list[str]:
-    return [
-        request.url.path.split("/")[-3]
-        for request in non_gets(http)
-        if request.url.path.endswith("/cancel/")
     ]
 
 
@@ -748,7 +722,7 @@ def test_a_rested_order_is_cancelled_and_reread_until_cancelled_on_the_fake_cloc
 @pytest.mark.parametrize(
     ("cancel", "reason"),
     [
-        pytest.param(refusal(), True, id="refused"),
+        pytest.param(refusal(REFUSED_FIELD), True, id="refused"),
         pytest.param(httpx2.ReadTimeout("planted"), False, id="timeout"),
     ],
 )
@@ -764,7 +738,7 @@ def test_a_cancel_that_raises_stops_listing_the_order_still_open(
     kind = "RequestRefusedError, status 400" if reason else "RequestTimeoutError, no status"
     expected = [
         f"limit buy: rejected, {kind}",
-        *([masked_reason()] if reason else []),
+        *([masked_reason(REFUSED_FIELD)] if reason else []),
         f"stopped at limit buy: {kind}",
         "still open: limit buy",
     ]
@@ -880,11 +854,13 @@ def test_a_rejection_prints_its_step_line_then_its_reason_line_and_sends_nothing
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    ran = start(final_gate_setup, final_gate_scenario, answers={"limit sell": refusal()})
+    ran = start(
+        final_gate_setup, final_gate_scenario, answers={"limit sell": refusal(REFUSED_FIELD)}
+    )
 
     assert ran.outside[-3:] == [
         "limit sell: rejected, RequestRefusedError, status 400",
-        masked_reason(),
+        masked_reason(REFUSED_FIELD),
         "stopped at limit sell: RequestRefusedError, status 400",
     ]
     assert ran.outcome("limit buy") == RESTED
@@ -950,14 +926,16 @@ def test_a_gateway_error_on_an_order_stops_with_the_order_listed_still_open(
     status: int,
 ) -> None:
     # GIVEN a 5xx answer to one order's POST, which may come after Robinhood took the order
-    ran = start(final_gate_setup, final_gate_scenario, answers={key: refusal(status)})
+    ran = start(
+        final_gate_setup, final_gate_scenario, answers={key: refusal(REFUSED_FIELD, status)}
+    )
 
     # THEN the run stops there with the step still open, the XSP buy limit's included
     step = _order_step(key)
     kind = f"RequestRefusedError, status {status}"
     at = ran.index(f"{step}: rejected, {kind}")
     assert ran.outside[at + 1 : at + 4] == [
-        masked_reason(),
+        masked_reason(REFUSED_FIELD),
         f"stopped at {step}: {kind}",
         f"still open: {step}",
     ]
@@ -1083,11 +1061,15 @@ def test_the_xsp_buy_rejected_is_the_result_with_its_reason_line_and_exits_zero(
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    ran = start(final_gate_setup, final_gate_scenario, answers={"XSP buy limit": refusal(403)})
+    ran = start(
+        final_gate_setup,
+        final_gate_scenario,
+        answers={"XSP buy limit": refusal(REFUSED_FIELD, 403)},
+    )
 
     assert ran.outside[-2:] == [
         "XSP buy limit: rejected, RequestRefusedError, status 403",
-        masked_reason(),
+        masked_reason(REFUSED_FIELD),
     ]
     assert not any(line.startswith("stopped at") for line in ran.outside)
     assert len(placed(http, "XSP buy limit")) == 1
@@ -1142,8 +1124,7 @@ def test_each_resting_sell_sells_one_share_of_the_held_position_and_nothing_is_b
     ran = start(final_gate_setup, final_gate_scenario)
 
     for name in RESTING_SELLS:
-        (request,) = placed(http, name)
-        body = json.loads(request.content)
+        (body,) = placed(http, name)
         assert (body["symbol"], body["side"], body["quantity"]) == (GATE.held, "sell", "1"), name
         assert ran.outcome(name) == RESTED
     assert not any(
@@ -1202,8 +1183,7 @@ def test_the_tax_lot_sell_sells_one_open_lot_at_one_and_a_half_times_the_ask(
 ) -> None:
     ran = start(final_gate_setup, final_gate_scenario)
 
-    (request,) = placed(http, "tax-lot limit sell")
-    body = json.loads(request.content)
+    (body,) = placed(http, "tax-lot limit sell")
     assert body["tax_lots"] == [{"open_lot_id": f"LOT-{GATE.number}-qz", "quantity": "2.000000"}]
     assert (body["symbol"], body["side"], body["price"]) == (GATE.held, "sell", "57.93")
     assert ran.scenario.order_ids["tax-lot limit sell"] in cancelled_ids(http)
@@ -1248,23 +1228,24 @@ def test_each_round_trip_sells_exactly_what_its_buy_filled(
         ("penny round trip", FINAL_GATE_STOCK, "1.00000000"),
         ("fractional round trip", FINAL_GATE_FRACTIONAL, "0.004709"),
     ):
-        (buy,) = placed(http, f"{name} buy")
-        (sell,) = placed(http, f"{name} sell")
-        bought, sold = json.loads(buy.content), json.loads(sell.content)
+        (bought,) = placed(http, f"{name} buy")
+        (sold,) = placed(http, f"{name} sell")
         assert (bought["symbol"], bought["side"]) == (symbol, "buy")
         assert (sold["symbol"], sold["side"], sold["quantity"]) == (symbol, "sell", filled)
         assert ran.outcome(name) == "filled"
     assert ran.index("penny round trip: filled") < ran.index("fractional round trip: filled")
-    penny_buy = json.loads(placed(http, "penny round trip buy")[0].content)
-    assert penny_buy["quantity"] == "1"
-    fractional_buy = placed(http, "fractional round trip buy")[0]
-    assert "preset_percent_limit" in json.loads(fractional_buy.content)
+    assert placed(http, "penny round trip buy")[0]["quantity"] == "1"
+    assert "preset_percent_limit" in placed(http, "fractional round trip buy")[0]
 
 
 PLANTED_RUNS = [
     pytest.param({}, APPROVE_ALL, id="full-run"),
-    pytest.param({"answers": {"stop-loss sell": refusal()}}, APPROVE_ALL, id="rejection"),
-    pytest.param({"answers": {"XSP buy limit": refusal()}}, APPROVE_ALL, id="xsp-rejection"),
+    pytest.param(
+        {"answers": {"stop-loss sell": refusal(REFUSED_FIELD)}}, APPROVE_ALL, id="rejection"
+    ),
+    pytest.param(
+        {"answers": {"XSP buy limit": refusal(REFUSED_FIELD)}}, APPROVE_ALL, id="xsp-rejection"
+    ),
     pytest.param(
         {"answers": {"limit buy": httpx2.ReadTimeout("planted")}}, APPROVE_ALL, id="timeout"
     ),
@@ -1308,9 +1289,11 @@ def _settled(account: FinalGateAccount) -> Decimal:
 def test_the_reason_line_and_the_screens_mask_the_gate_account_number(
     final_gate_setup: FinalGateFactory, final_gate_scenario: FinalGateScenarioFactory
 ) -> None:
-    ran = start(final_gate_setup, final_gate_scenario, answers={"limit sell": refusal()})
+    ran = start(
+        final_gate_setup, final_gate_scenario, answers={"limit sell": refusal(REFUSED_FIELD)}
+    )
 
     (reason,) = [line for line in ran.outside if line.startswith(REASON_PREFIX)]
-    assert reason == masked_reason()
+    assert reason == masked_reason(REFUSED_FIELD)
     assert any("{id}" in line for line in ran.lines if line.startswith("body: "))
     assert GATE.number not in ran.setup.stdout.getvalue()

@@ -49,6 +49,7 @@ from tests.integration.final_gate_offline import (
     FinalGateRun,
     FinalGateScenario,
     FinalGateScenarioFactory,
+    cancelled_ids,
     final_gate_order_keys,
 )
 
@@ -124,14 +125,6 @@ def option_orders(http: HttpMock) -> dict[str, list[Mapping[str, Any]]]:
     for request, key in zip(sent, final_gate_order_keys(sent), strict=True):
         found.setdefault(key, []).append(json.loads(request.content))
     return found
-
-
-def cancelled_ids(http: HttpMock) -> list[str]:
-    return [
-        call.request.url.path.split("/")[-3]
-        for call in http.calls
-        if call.request.method == "POST" and call.request.url.path.endswith("/cancel/")
-    ]
 
 
 def read_checks_requests(http: HttpMock) -> list[httpx2.Request]:

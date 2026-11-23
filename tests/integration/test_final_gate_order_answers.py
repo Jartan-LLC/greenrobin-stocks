@@ -11,7 +11,6 @@ answers, as the run core's tests do; each test asserts its own steps' lines only
 
 import dataclasses
 import json
-from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
@@ -23,7 +22,7 @@ from greenrobin_stocks._documents._watchlists.models import Watchlist
 from greenrobin_stocks._models.base import build, declared_fields
 from tests.conftest import HttpMock
 from tests.integration.final_gate.gate import APPROVAL_WORD
-from tests.integration.final_gate.output import REASON_PREFIX, SCREEN_CLOSE, reply_shape
+from tests.integration.final_gate.output import SCREEN_CLOSE, reply_shape
 from tests.integration.final_gate.run import RunArguments, run
 from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
@@ -35,21 +34,24 @@ from tests.integration.final_gate.safeguards import (
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_ORDER_IDS,
-    FINAL_GATE_REASON,
     FINAL_GATE_XSP_EXPIRATION,
     FINAL_GATE_XSP_ID,
     FINAL_GATE_XSP_OTHER_IDS,
     FINAL_GATE_XSP_SPREAD_ID,
     FinalGateFactory,
-    FinalGateRefusal,
     FinalGateRun,
     FinalGateScenario,
     FinalGateScenarioFactory,
-    final_gate_order_keys,
-    non_gets,
+    cancelled_ids,
+    masked_reason,
+    placed,
+    refusal,
 )
 
 pytestmark = pytest.mark.unit
+
+REFUSED_FIELD = "price"
+"""The field a planted refusal's reason is under."""
 
 API = "https://api.robinhood.com"
 ORDERS_URL = f"{API}/orders/"
@@ -112,37 +114,6 @@ def start(
         clock=setup.clock,
     )
     return Ran(setup, code, scenario)
-
-
-def refusal() -> FinalGateRefusal:
-    return FinalGateRefusal(400, {"price": [f"{FINAL_GATE_REASON} for {GATE.number}"]})
-
-
-def masked_reason() -> str:
-    return f"{REASON_PREFIX}price: {FINAL_GATE_REASON} for {{id}}"
-
-
-def placed(http: HttpMock, key: str) -> list[Mapping[str, Any]]:
-    """The bodies of the order requests sent for ``key``'s order, named as the scenario does."""
-    sent = [
-        request
-        for request in non_gets(http)
-        if str(request.url).split("?", 1)[0] in {ORDERS_URL, OPTION_ORDERS_URL}
-    ]
-    return [
-        json.loads(request.content)
-        for request, found in zip(sent, final_gate_order_keys(sent), strict=True)
-        if found == key
-    ]
-
-
-def cancels(http: HttpMock) -> list[str]:
-    """The order id of each cancel sent, in order."""
-    return [
-        request.url.path.split("/")[-3]
-        for request in non_gets(http)
-        if request.url.path.endswith("/cancel/")
-    ]
 
 
 # The pure parts: the padded price, the off-tick net price and a reply's shape
@@ -215,7 +186,7 @@ def test_the_padded_limit_buy_rests_after_the_limit_buy_with_its_price_padded(
     screen = ran.screen(PADDED)
     assert any(line.startswith("body: ") and padded["price"] in line for line in screen)
     assert f"most it can cost: {Decimal(plain['price']):f}" in screen
-    assert ran.scenario.order_ids[PADDED] in cancels(http)
+    assert ran.scenario.order_ids[PADDED] in cancelled_ids(http)
 
 
 def test_a_refused_padded_limit_buy_is_its_answer_and_the_run_goes_on(
@@ -223,13 +194,13 @@ def test_a_refused_padded_limit_buy_is_its_answer_and_the_run_goes_on(
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    ran = start(final_gate_setup, final_gate_scenario, answers={PADDED: refusal()})
+    ran = start(final_gate_setup, final_gate_scenario, answers={PADDED: refusal(REFUSED_FIELD)})
 
     assert ran.outcome(PADDED) == REFUSED
-    assert ran.after(PADDED) == masked_reason()
+    assert ran.after(PADDED) == masked_reason(REFUSED_FIELD)
     assert ran.outcome("limit sell") == RESTED
     assert ran.outcome(SPREAD) == RESTED
-    assert ran.scenario.order_ids[PADDED] not in cancels(http)
+    assert ran.scenario.order_ids[PADDED] not in cancelled_ids(http)
     assert not any(line.startswith(("still open", "stopped at")) for line in ran.outside)
     assert ran.code == 0
 
@@ -270,7 +241,7 @@ def test_the_quantity_string_buy_rests_after_the_buy_by_contract_with_its_body_b
     (body,) = [line.removeprefix("body: ") for line in screen if line.startswith("body: ")]
     assert json.loads(body)["quantity"] == "1.0"
     assert "most it can cost: 6.000000" in screen
-    assert ran.scenario.order_ids[QUANTITY] in cancels(http)
+    assert ran.scenario.order_ids[QUANTITY] in cancelled_ids(http)
 
 
 def test_a_refused_quantity_string_buy_is_its_answer_and_the_next_xsp_order_goes_on(
@@ -278,10 +249,10 @@ def test_a_refused_quantity_string_buy_is_its_answer_and_the_next_xsp_order_goes
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    ran = start(final_gate_setup, final_gate_scenario, answers={QUANTITY: refusal()})
+    ran = start(final_gate_setup, final_gate_scenario, answers={QUANTITY: refusal(REFUSED_FIELD)})
 
     assert ran.outcome(QUANTITY) == REFUSED
-    assert ran.after(QUANTITY) == masked_reason()
+    assert ran.after(QUANTITY) == masked_reason(REFUSED_FIELD)
     assert ran.outcome(STOP_LIMIT) == RESTED
     assert len(placed(http, STOP_LIMIT)) == 1
     assert ran.code == 0
@@ -302,7 +273,7 @@ def test_the_off_tick_spread_rests_after_the_spread_a_cent_below_its_net_price(
     assert (spread["price"], off_tick["price"]) == ("3.40", "3.39")
     assert off_tick["legs"] == spread["legs"]
     assert "most it can cost: 339.000000" in ran.screen(OFF_TICK)
-    assert ran.scenario.order_ids[OFF_TICK] in cancels(http)
+    assert ran.scenario.order_ids[OFF_TICK] in cancelled_ids(http)
     names = [line.split(": ", 1)[0] for line in ran.outside]
     assert names.index(SPREAD) < names.index(OFF_TICK)
 
@@ -316,13 +287,13 @@ def test_a_refused_off_tick_spread_is_its_answer_with_no_retry(
         final_gate_setup,
         final_gate_scenario,
         option_quotes=WIDE_SPREAD,
-        answers={OFF_TICK: refusal()},
+        answers={OFF_TICK: refusal(REFUSED_FIELD)},
     )
 
     assert ran.outcome(OFF_TICK) == REFUSED
-    assert ran.after(OFF_TICK) == masked_reason()
+    assert ran.after(OFF_TICK) == masked_reason(REFUSED_FIELD)
     assert len(placed(http, OFF_TICK)) == 1
-    assert ran.scenario.order_ids[OFF_TICK] not in cancels(http)
+    assert ran.scenario.order_ids[OFF_TICK] not in cancelled_ids(http)
     assert ran.code == 0
 
 
@@ -370,7 +341,7 @@ def test_the_off_tick_spread_trades_its_own_picked_legs_the_narrowest_gap_off_th
     }
     assert off_tick["price"] == "3.94"
     assert "most it can cost: 394.000000" in ran.screen(OFF_TICK)
-    assert ran.scenario.order_ids[OFF_TICK] in cancels(http)
+    assert ran.scenario.order_ids[OFF_TICK] in cancelled_ids(http)
     # AND the debit spread keeps its own legs
     (spread,) = placed(http, SPREAD)
     assert {leg["option"] for leg in spread["legs"]} == {
@@ -447,7 +418,7 @@ def test_every_cancel_the_run_sends_has_one_reply_line(
     replies = [line for line in ran.outside if line.startswith("cancel reply of ")]
     rested = [line.split(": ", 1)[0] for line in ran.outside if line.endswith(f": {RESTED}")]
     assert replies == [f"cancel reply of {name}: none" for name in rested]
-    assert len(replies) == len(cancels(http))
+    assert len(replies) == len(cancelled_ids(http))
 
 
 def test_a_cancel_reply_that_isnt_an_order_still_stops_as_before(

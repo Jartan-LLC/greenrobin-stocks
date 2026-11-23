@@ -42,6 +42,7 @@ from tests.integration.final_gate_offline import (
     FinalGateRefusal,
     FinalGateRun,
     FinalGateScenarioFactory,
+    with_gate,
 )
 
 pytestmark = pytest.mark.unit
@@ -66,11 +67,6 @@ def record(**fields: object) -> dict[str, object]:
         "created_at": "2023-11-01T15:00:00Z",
     }
     return {key: value for key, value in {**found, **fields}.items() if value is not None}
-
-
-def with_gate(**changes: Any) -> tuple[Any, ...]:
-    first, gate, last = FINAL_GATE_ACCOUNTS
-    return (first, dataclasses.replace(gate, **changes), last)
 
 
 def start(

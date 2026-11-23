@@ -20,7 +20,6 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
 
-import httpx2
 import pytest
 
 from greenrobin_stocks import Client
@@ -47,6 +46,7 @@ from tests.integration.final_gate_offline import (
     FinalGateFactory,
     FinalGateRun,
     FinalGateScenarioFactory,
+    http_of,
     non_gets,
 )
 
@@ -67,11 +67,6 @@ MULTIPLIER = Decimal(50)
 STEP_NAME = "product order"
 LINE_NAME = f"{STEP_NAME} ({PRODUCT})"
 TEST_PACKAGE = "final_gate_test_products"
-
-
-def http_of(client: Client) -> httpx2.Client:
-    """The client's own HTTP client, so the gate sees each product request."""
-    return cast("httpx2.Client", client._state.http)
 
 
 def read_account(client: Client) -> object | None:

@@ -64,11 +64,16 @@ from tests.integration.final_gate_offline import (
     FinalGateRun,
     FinalGateScenario,
     FinalGateScenarioFactory,
+    masked_reason,
+    refusal,
     screen_blocks,
 )
 from tests.integration.live_login import SETUP_MESSAGE
 
 pytestmark = pytest.mark.unit
+
+REFUSED_FIELD = "detail"
+"""The field a planted refusal's reason is under."""
 
 LINKED = FINAL_GATE_ACCOUNTS[0]
 """The account the scenario's bank link is linked to."""
@@ -92,11 +97,6 @@ SECOND_LINK: Mapping[str, object] = {
 def link(**changes: object) -> Mapping[str, object]:
     """The scenario's usable bank link with some of its fields changed."""
     return {**FINAL_GATE_BANK_LINK, **changes}
-
-
-def refusal(status: int = 400) -> FinalGateRefusal:
-    """A refusal whose body holds the planted reason text and the gate account's number."""
-    return FinalGateRefusal(status, {"detail": [f"{FINAL_GATE_REASON} for {GATE.number}"]})
 
 
 @dataclass(frozen=True)
@@ -216,7 +216,7 @@ def test_a_401_resend_of_the_deposit_is_refused_and_nothing_more_is_sent(
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    final_gate_scenario(deposit_reply=refusal(401))
+    final_gate_scenario(deposit_reply=refusal(REFUSED_FIELD, 401))
     setup = final_gate_setup(APPROVE)
     link_url = str(FINAL_GATE_BANK_LINK["url"])
 
@@ -334,9 +334,9 @@ def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_withdrawal(
     ("reply", "outcome", "reason"),
     [
         pytest.param(
-            refusal(),
+            refusal(REFUSED_FIELD),
             "rejected, RequestRefusedError, status 400",
-            f"{REASON_PREFIX}detail: {FINAL_GATE_REASON} for {{id}}",
+            masked_reason(REFUSED_FIELD),
             id="refused",
         ),
         pytest.param(
@@ -357,7 +357,9 @@ def test_a_declined_deposit_sends_nothing_and_the_run_goes_on_to_the_withdrawal(
             None,
             id="unreadable",
         ),
-        pytest.param(refusal(401), "rejected, Refused, no status", None, id="401-resend"),
+        pytest.param(
+            refusal(REFUSED_FIELD, 401), "rejected, Refused, no status", None, id="401-resend"
+        ),
     ],
 )
 def test_a_failed_deposit_is_sent_once_never_again_and_the_run_goes_on(  # noqa: PLR0913, PLR0917 -- pytest fixtures and parameters
@@ -547,7 +549,7 @@ def test_input_that_isnt_a_terminal_stops_before_the_deposits_screen(
     "reply",
     [
         pytest.param(None, id="sent"),
-        pytest.param(refusal(), id="refused"),
+        pytest.param(refusal(REFUSED_FIELD), id="refused"),
     ],
 )
 def test_no_planted_value_leaves_the_screen_or_the_reason_line(

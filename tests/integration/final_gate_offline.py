@@ -2,10 +2,11 @@
 
 ``final_gate_setup`` builds the tool's collaborators on the suite mock, and
 ``final_gate_scenario`` plants a whole run's replies; the integration conftest imports both
-so pytest finds them. The final-gate tests import the data, the builders and the run
-record from here.
+so pytest finds them. The final-gate tests import the data, the builders, the run record
+and the readers of what a run sent from here.
 """
 
+import dataclasses
 import datetime
 import io
 import json
@@ -24,7 +25,7 @@ from tests.conftest import API, HttpMock
 from tests.harness import FakeClock, build_client
 from tests.integration.final_gate.confirmation import CONFIRMATION_CLOSE, CONFIRMATION_OPEN
 from tests.integration.final_gate.gate import Gate
-from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN
+from tests.integration.final_gate.output import REASON_PREFIX, SCREEN_CLOSE, SCREEN_OPEN
 from tests.integration.final_gate.run import RunArguments
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import GateSection
@@ -496,6 +497,52 @@ def final_gate_order_keys(requests: Iterable[httpx2.Request]) -> list[str]:
             key = final_gate_order_key(url, json.loads(request.content))
             keys.append(_FINAL_GATE_REPEATED_KEYS.get(key, key) if key in keys else key)
     return keys
+
+
+def placed(http: HttpMock, key: str) -> list[Mapping[str, Any]]:
+    """The bodies of the order requests sent for ``key``'s order, named as the scenario does."""
+    sent = [
+        request
+        for request in non_gets(http)
+        if str(request.url).split("?", 1)[0] in _FINAL_GATE_ORDER_URLS
+    ]
+    return [
+        cast("Mapping[str, Any]", json.loads(request.content))
+        for request, named in zip(sent, final_gate_order_keys(sent), strict=True)
+        if named == key
+    ]
+
+
+def cancelled_ids(http: HttpMock) -> list[str]:
+    """The order id of each cancel sent, in order."""
+    return [
+        request.url.path.split("/")[-3]
+        for request in non_gets(http)
+        if request.url.path.endswith("/cancel/")
+    ]
+
+
+def with_gate(**changes: Any) -> tuple[FinalGateAccount, ...]:
+    """The default listing with the gate account, its second, changed."""
+    first, gate, last = FINAL_GATE_ACCOUNTS
+    return (first, dataclasses.replace(gate, **changes), last)
+
+
+def refusal(field: str, status: int = 400) -> FinalGateRefusal:
+    """A refusal whose body holds, under ``field``, the planted reason and the gate's number."""
+    return FinalGateRefusal(
+        status, {field: [f"{FINAL_GATE_REASON} for {FINAL_GATE_ACCOUNTS[1].number}"]}
+    )
+
+
+def masked_reason(field: str) -> str:
+    """The reason line a :func:`refusal` under ``field`` prints, the account number masked."""
+    return f"{REASON_PREFIX}{field}: {FINAL_GATE_REASON} for {{id}}"
+
+
+def http_of(client: Client) -> httpx2.Client:
+    """The client's own HTTP client, through which the gate sees each request."""
+    return cast("httpx2.Client", client._state.http)
 
 
 def _final_gate_crypto_key(body: Mapping[str, Any]) -> str:

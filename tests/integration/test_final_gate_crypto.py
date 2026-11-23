@@ -12,9 +12,8 @@ import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any, cast
+from typing import Any
 
-import httpx2
 import pytest
 
 from greenrobin_stocks import Client, CryptoOrder, RequestRefusedError
@@ -47,18 +46,25 @@ from tests.integration.final_gate_offline import (
     FINAL_GATE_TRANSFERS,
     FINAL_GATE_TRIP_KEYS,
     FINAL_GATE_XSP_KEYS,
-    FinalGateAccount,
     FinalGateFactory,
     FinalGateRefusal,
     FinalGateRun,
     FinalGateScenario,
     FinalGateScenarioFactory,
+    cancelled_ids,
     final_gate_order_key,
-    final_gate_order_keys,
+    http_of,
+    masked_reason,
     non_gets,
+    placed,
+    refusal,
+    with_gate,
 )
 
 pytestmark = pytest.mark.unit
+
+REFUSED_FIELD = "account_id"
+"""The field a planted refusal's reason is under."""
 
 CRYPTO_ONLY = selecting({GateSection.CRYPTO}, "--only")
 """The selection ``--only crypto`` gives."""
@@ -88,21 +94,6 @@ TRIP_MOST = "1.00083196"
 """$1 and one 0.01 quantity step at the planted ask, 0.083196."""
 CRYPTO_FILLED = "12.02"
 """The crypto round trip's filled quantity, as the scenario's re-read reports it."""
-
-
-def refusal(status: int = 400) -> FinalGateRefusal:
-    """A rejection whose body holds the planted reason text and the gate account's number."""
-    return FinalGateRefusal(status, {"account_id": [f"{FINAL_GATE_REASON} for {GATE.number}"]})
-
-
-def masked_reason() -> str:
-    return f"{REASON_PREFIX}account_id: {FINAL_GATE_REASON} for {{id}}"
-
-
-def with_gate(**changes: Any) -> tuple[FinalGateAccount, ...]:
-    """The default listing with the gate account changed."""
-    first, gate, last = FINAL_GATE_ACCOUNTS
-    return (first, dataclasses.replace(gate, **changes), last)
 
 
 @dataclass(frozen=True)
@@ -151,25 +142,6 @@ def crypto_orders(http: HttpMock) -> list[Mapping[str, Any]]:
         for request in non_gets(http)
         if str(request.url) == FINAL_GATE_CRYPTO_ORDERS
     ]
-
-
-def placed(http: HttpMock, key: str) -> list[Mapping[str, Any]]:
-    """The bodies of the order requests sent for one order, by its scenario key."""
-    order_urls = {ORDERS_URL, OPTION_ORDERS_URL, FINAL_GATE_CRYPTO_ORDERS}
-    sent = [r for r in non_gets(http) if str(r.url).split("?", 1)[0] in order_urls]
-    return [
-        cast("Mapping[str, Any]", json.loads(request.content))
-        for request, named in zip(sent, final_gate_order_keys(sent), strict=True)
-        if named == key
-    ]
-
-
-def cancels(http: HttpMock) -> list[str]:
-    return [str(r.url) for r in non_gets(http) if r.url.path.endswith("/cancel/")]
-
-
-def http_of(client: Client) -> httpx2.Client:
-    return cast("httpx2.Client", client._state.http)
 
 
 def test_the_crypto_rows_follow_the_stock_round_trips_and_come_before_the_watchlist_writes() -> (
@@ -346,7 +318,7 @@ def test_a_90_check_robinhood_refuses_stops_with_its_reason_line(
     line = "no crypto account check: rejected, RequestRefusedError, status 400"
     at = ran.outside.index(line)
     assert ran.outside[at + 1 : at + 3] == [
-        masked_reason(),
+        masked_reason(REFUSED_FIELD),
         "stopped at no crypto account check: RequestRefusedError, status 400",
     ]
     assert GATE.number not in ran.setup.stdout.getvalue()
@@ -463,7 +435,7 @@ def test_with_a_crypto_account_the_crypto_orders_rest_and_round_trip(
     assert Decimal(limit["price"]) == Decimal(FAR_PRICE)
     assert Decimal(limit["quantity"]) == Decimal(FINAL_GATE_CRYPTO_SMALLEST)
     limit_id = ran.scenario.order_ids[LIMIT]
-    assert cancels(http) == [f"{FINAL_GATE_CRYPTO_ORDERS}{limit_id}/cancel/"]
+    assert cancelled_ids(http) == [limit_id]
     screen = ran.screen_of(LIMIT)
     assert screen[2] == f"request: POST {FINAL_GATE_CRYPTO_ORDERS}"
     assert f"most it can cost: {CHECK_MOST}" in screen
@@ -488,12 +460,15 @@ def test_a_rejected_crypto_limit_buy_stops_with_its_reason_line(
     http: HttpMock,
 ) -> None:
     ran = start(
-        final_gate_setup, final_gate_scenario, crypto_account=True, answers={LIMIT: refusal()}
+        final_gate_setup,
+        final_gate_scenario,
+        crypto_account=True,
+        answers={LIMIT: refusal(REFUSED_FIELD)},
     )
 
     line = f"{LIMIT}: rejected, RequestRefusedError, status 400"
     at = ran.outside.index(line)
-    assert ran.outside[at + 1] == masked_reason()
+    assert ran.outside[at + 1] == masked_reason(REFUSED_FIELD)
     assert ran.outside[at + 2] == f"stopped at {LIMIT}: RequestRefusedError, status 400"
     assert len(placed(http, LIMIT)) == 1
     assert ran.outcome(TRIP) is None
@@ -511,7 +486,10 @@ def test_a_gateway_error_on_a_crypto_order_stops_with_the_order_listed_still_ope
 ) -> None:
     # GIVEN a 5xx answer to one crypto order's POST, which may come after Robinhood took it
     ran = start(
-        final_gate_setup, final_gate_scenario, crypto_account=True, answers={key: refusal(status)}
+        final_gate_setup,
+        final_gate_scenario,
+        crypto_account=True,
+        answers={key: refusal(REFUSED_FIELD, status)},
     )
 
     # THEN the run stops there with the step still open
@@ -519,7 +497,7 @@ def test_a_gateway_error_on_a_crypto_order_stops_with_the_order_listed_still_ope
     kind = f"RequestRefusedError, status {status}"
     at = ran.outside.index(f"{step}: rejected, {kind}")
     assert ran.outside[at + 1 : at + 4] == [
-        masked_reason(),
+        masked_reason(REFUSED_FIELD),
         f"stopped at {step}: {kind}",
         f"still open: {step}",
     ]
@@ -700,7 +678,7 @@ def test_the_full_run_gives_the_tables_step_lines_in_order_one_request_per_step(
     for key in (*resting, *FINAL_GATE_TRIP_KEYS):
         assert len(placed(http, key)) == 1, key
     resting_ids = [ran.scenario.order_ids[key] for key in resting]
-    assert sorted(url.split("/")[-3] for url in cancels(http)) == sorted(resting_ids)
+    assert sorted(cancelled_ids(http)) == sorted(resting_ids)
     transfers = [r for r in non_gets(http) if str(r.url) == FINAL_GATE_TRANSFERS]
     assert len(transfers) == 2
     orders = len(resting) + len(FINAL_GATE_TRIP_KEYS)
@@ -717,11 +695,11 @@ def test_the_full_run_with_the_xsp_buy_rejected_ends_on_its_result_and_reason_li
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
 ) -> None:
-    ran = full_run(final_gate_setup, final_gate_scenario, answers={XSP: refusal()})
+    ran = full_run(final_gate_setup, final_gate_scenario, answers={XSP: refusal(REFUSED_FIELD)})
 
     assert ran.outside[-2:] == [
         f"{XSP}: rejected, RequestRefusedError, status 400",
-        masked_reason(),
+        masked_reason(REFUSED_FIELD),
     ]
     expected = expected_full_run()
     assert ran.outside[:-2] == expected[: expected.index(f"{CANCEL_REPLY_PREFIX}{XSP}: none")]
@@ -739,10 +717,12 @@ def test_the_full_run_with_the_xsp_buy_rejected_ends_on_its_result_and_reason_li
 PLANTED_RUNS = [
     pytest.param({}, id="90-raised"),
     pytest.param({"crypto_account": True}, id="crypto-account"),
-    pytest.param({"crypto_account": True, "answers": {LIMIT: refusal()}}, id="crypto-rejection"),
+    pytest.param(
+        {"crypto_account": True, "answers": {LIMIT: refusal(REFUSED_FIELD)}}, id="crypto-rejection"
+    ),
     pytest.param({"crypto_only": False, "typed": APPROVE * 20}, id="full-run"),
     pytest.param(
-        {"crypto_only": False, "typed": APPROVE * 20, "answers": {XSP: refusal()}},
+        {"crypto_only": False, "typed": APPROVE * 20, "answers": {XSP: refusal(REFUSED_FIELD)}},
         id="full-run-xsp-rejected",
     ),
 ]
