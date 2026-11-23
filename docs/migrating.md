@@ -298,7 +298,8 @@ rejection body. The exceptions come in three levels:
   answer the call can't use, such as one that isn't JSON or is a page without its `results` list,
   raises `UnexpectedResponseError`; a timeout `RequestTimeoutError`; any other transport failure
   `ConnectionFailedError`. A cancel-all with a failed cancel, or an open order it couldn't
-  cancel, raises `CancelAllError`. A read over
+  cancel, raises `CancelAllError`, except that an official Crypto Trading API cancel answered 401
+  stops `cancel_all_crypto_api_orders` with `CryptoApiKeysRefusedError` instead. A read over
   several pages returns every page or raises.
 - `IncompleteResponseError`, for a record that lacks a field the call needs, and
   `UnreadableFieldError`, for a field whose value the library can't read or an answer that should

@@ -203,9 +203,13 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   string `ValueError`, before anything is sent.
   A cancel that raises `RequestFailedError` doesn't stop cancel-all: it tries every open order
   it can name, then raises `CancelAllError`, naming the ids cancelled and the ids that failed.
+  A cancel answered 401 (`CryptoApiKeysRefusedError`) is the exception: it stops the run, the
+  cancels left aren't sent, and the error carries a note counting the orders cancelled, failed
+  and not attempted.
   An open order it can't read, or with no usable id, isn't cancelled, and the others still
   are; `CancelAllError` is then raised even when no cancel failed, its `uncancelled` counting
   such orders: cancel them in the Robinhood app. Any other exception stops the run at once.
+  Either way, the orders cancelled stay cancelled: read the open orders to see what is left.
 - The package ships type information (`py.typed`), so type checkers read its annotations.
 - Documentation pages: a migration guide from robin_stocks 3.4.0, with its rules and every
   renamed and removed function and argument; the public API convention (names, argument order,

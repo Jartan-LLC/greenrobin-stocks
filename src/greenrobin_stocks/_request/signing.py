@@ -16,7 +16,8 @@ A routine of the official Crypto Trading API passes ``signer=`` to ``request`` o
 - follows a paged read's ``next`` link only to ``SIGNED_PAGE_HOST``, with no userinfo.
 
 Everything else is as for any request: the bound, the GET retry on 429 and 503, no POST
-resend, the ``User-Agent``.
+resend, the ``User-Agent``, and the other package headers (``_core/headers.py``), the app's
+``Origin``, ``Referer`` and ``X-Robinhood-API-Version`` included.
 """
 
 from collections.abc import Callable, Mapping

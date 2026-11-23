@@ -53,7 +53,8 @@ from greenrobin_stocks._request.errors import uncancelled_text
 ORDERS_PATH = "/api/v1/crypto/trading/orders/"
 SIDES = ("buy", "sell")
 AMOUNT_FORMS = ("quantity", "price")
-# The stop orders' times in force, as Robinhood's published v1 schema lists them.
+# The stop orders' times in force, as Robinhood's published v1 schema lists them (its
+# ``TimeInForce`` parameter, on https://docs.robinhood.com/crypto/trading/).
 TIMES_IN_FORCE = ("gtc", "gfd", "gfw", "gfm")
 ORDER_TYPES = ("limit", "market", "stop_limit", "stop_loss")
 ORDER_STATES = ("open", "canceled", "partially_filled", "filled", "failed")
@@ -527,9 +528,10 @@ def _cancel_all(state: ClientState) -> Routine[list[CryptoApiOrder]]:
         order was cancelled.
 
     Raises:
-        CancelAllError: At least one cancel raised a ``RequestFailedError``, or at least one
-            open order was counted; it is raised after the last cancel, chained to the first
-            failure, or when none failed to an ``UnexpectedResponseError`` for the read.
+        CancelAllError: At least one cancel raised a ``RequestFailedError`` other than
+            ``CryptoApiKeysRefusedError``, or at least one open order was counted; it is
+            raised after the last cancel, chained to the first failure, or when none failed
+            to an ``UnexpectedResponseError`` for the read.
     """
     unique: dict[str, CryptoApiOrder] = {}
     uncancelled = 0
@@ -661,7 +663,8 @@ class SyncMethods(SyncCore):
         says what to check without one. Every value is sent as given, or refused, and never
         rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and a
         dollar amount and ``limit_price`` of its ``quote_increment``. Robinhood's published v1
-        schema has no time in force for a limit order, so none is sent.
+        schema (``AddOrder``, on https://docs.robinhood.com/crypto/trading/) gives
+        ``limit_order_config`` no ``time_in_force``, so none is sent.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
@@ -1470,8 +1473,10 @@ class AsyncMethods(AsyncCore):
         The open orders are read, then cancelled one at a time, in the order read, each
         cancel sent once and never resent. A failed cancel doesn't stop the rest: every open
         order it can name is tried, then ``CancelAllError`` names the ids cancelled and the
-        ids that failed. The orders cancelled stay cancelled. Read the open orders again with
-        ``get_all_open_crypto_api_orders`` to see what is left. ``Client``'s docstring says
+        ids that failed. A cancel answered 401 (``CryptoApiKeysRefusedError``) isn't counted
+        as failed: it stops the run, and the cancels left aren't sent. The orders cancelled
+        stay cancelled. Read the open orders again with ``get_all_open_crypto_api_orders`` to
+        see what is left. ``Client``'s docstring says
         which failures stop the run, and how to cancel an open order it can't read or name.
 
         Returns:

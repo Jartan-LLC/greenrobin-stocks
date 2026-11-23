@@ -37,10 +37,13 @@ your own code; it doesn't catch `TypeError` or `ValueError`
 
 Derives from `GreenrobinStocksError`. A request to Robinhood failed. Each failure raises one of
 the kinds below; a cancel-all with a failed cancel, or with an open order it couldn't cancel,
-raises `CancelAllError`. It carries `method`, the redacted `url`, `status` (the HTTP status, or
-`None` without an answer) and `body` (Robinhood's answer, or `None` without one). The message
-names the kind, the method, the redacted URL, the status when Robinhood answered and a short
-reason; it never holds the response body, a header value or a query value, so it is safe to log.
+raises `CancelAllError`, except that an official Crypto Trading API cancel answered 401 stops
+`cancel_all_crypto_api_orders` with
+[`CryptoApiKeysRefusedError`](#cryptoapikeysrefusederror) instead. It carries `method`, the
+redacted `url`, `status` (the HTTP status, or `None` without an answer) and `body` (Robinhood's
+answer, or `None` without one). The message names the kind, the method, the redacted URL, the
+status when Robinhood answered and a short reason; it never holds the response body, a header
+value or a query value, so it is safe to log.
 [Never logged](project:logging.md#never-logged) gives the redaction rule. Read the answer from
 `body`. When the POST of an order or a bank transfer fails after it was sent, other than by a 4xx
 refusal, the exception carries a note saying the order may have been placed, or the transfer
@@ -408,7 +411,10 @@ answered an official Crypto Trading API request 401. A signed request has no ses
 so the library takes the 401 as Robinhood refusing the API key or the signature, which carries
 a timestamp. `status` and `body` hold Robinhood's answer; neither the message nor an
 attribute holds a key or the signature. Nothing is sent again. Check the keys you gave the
-client and the machine's clock, then call again
+client and the machine's clock, then call again. Raised by a cancel in
+`cancel_all_crypto_api_orders`, it stops the run: the orders cancelled before it stay
+cancelled, the cancels left aren't sent, and a note on it counts the orders cancelled, failed
+and not attempted. Read the open orders again to see what is left
 ([`CryptoApiKeysRefusedError`](project:#greenrobin_stocks.CryptoApiKeysRefusedError)).
 
 ### CryptoApiPairUnusableError
@@ -425,7 +431,8 @@ increment; the order can't be placed on that pair until Robinhood gives a usable
 Derives from `GreenrobinStocksError` only. An official Crypto Trading API order's POST went out,
 then the call failed, so Robinhood may have placed the order. A 401
 (`CryptoApiOrderKeysRefusedError`) or a 4xx refusal (`CryptoApiOrderRefusedError`) is taken as
-Robinhood refusing the order, which then wasn't placed, but no live run has checked this, and an
+Robinhood refusing the order, which then wasn't placed, but no live run has checked this
+([Limitations](project:limitations.md#not-yet-proven-against-robinhood) lists it), and an
 intermediary's 4xx after the order reached Robinhood isn't ruled out. `client_order_id` holds the
 client order id the POST carried; the message leaves it out, as
 [Never logged](project:logging.md#never-logged) asks of a request exception's message. Every
@@ -447,7 +454,8 @@ Derives from `RequestRefusedError` and `CryptoApiOrderSentError`. Robinhood answ
 order's POST with a 4xx other than 401 and 429, a 5xx other than 503, or a redirect, which the
 library doesn't follow. `status` and `body` hold Robinhood's answer, as for any
 `RequestRefusedError`: for a rejected order, its reason. The order is not sent again. A 4xx with
-Robinhood's reason in `body` is taken as the order not placed; no live run has checked this, and
+Robinhood's reason in `body` is taken as the order not placed; no live run has checked this
+([Limitations](project:limitations.md#not-yet-proven-against-robinhood) lists it), and
 an intermediary's 4xx after the order reached Robinhood isn't ruled out. After a 5xx or a
 redirect it may have been placed. Either way, `client_order_id` holds the id the POST carried,
 so look for it among the orders `get_all_crypto_api_orders()` returns before placing the order
@@ -466,7 +474,8 @@ the orders `get_all_crypto_api_orders()` returns before placing the order again
 
 Derives from `CryptoApiKeysRefusedError` and `CryptoApiOrderSentError`. The order's POST was
 answered 401, taken as Robinhood refusing the API key or the signature, as for
-`CryptoApiKeysRefusedError`, and the order as not placed; no live run has checked this, and an
+`CryptoApiKeysRefusedError`, and the order as not placed; no live run has checked this
+([Limitations](project:limitations.md#not-yet-proven-against-robinhood) lists it), and an
 intermediary's 401 after the order reached Robinhood isn't ruled out. Check the keys and the
 machine's clock. `client_order_id` holds the id the POST carried: look for it among the orders
 `get_all_crypto_api_orders()` returns before placing the order again
