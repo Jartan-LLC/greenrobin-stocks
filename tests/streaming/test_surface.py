@@ -252,7 +252,9 @@ def test_the_docstring_says_how_to_stop(cls: type[Client] | type[AsyncClient], s
 
 # The bounds the prose repeats are the protocol's own
 
-ERROR_HANDLING_PAGE = Path(__file__).parents[1] / "examples" / "pages" / "error-handling.md"
+PAGES = Path(__file__).parents[1] / "examples" / "pages"
+ERROR_HANDLING_PAGE = PAGES / "error-handling.md"
+LIMITATIONS_PAGE = PAGES / "limitations.md"
 
 
 def test_the_prose_repeats_the_protocols_bounds():
@@ -264,6 +266,7 @@ def test_the_prose_repeats_the_protocols_bounds():
     timeout = flat(inspect.getdoc(QuoteStreamTimeoutError) or "")
     ended = flat(inspect.getdoc(QuoteStreamEndedError) or "")
     page = flat(ERROR_HANDLING_PAGE.read_text(encoding="utf-8"))
+    limitations = flat(LIMITATIONS_PAGE.read_text(encoding="utf-8"))
     mebibytes = MAX_MESSAGE_BYTES // 2**20
 
     assert f"its own every {KEEPALIVE_EVERY} seconds" in stream_quotes
@@ -276,3 +279,4 @@ def test_the_prose_repeats_the_protocols_bounds():
     assert mebibytes * 2**20 == MAX_MESSAGE_BYTES
     assert f"over the {mebibytes} MiB the library reads" in ended
     assert f"over the {mebibytes} MiB the library reads" in page
+    assert f"a message over {mebibytes} MiB ends the stream as `oversized`" in limitations
