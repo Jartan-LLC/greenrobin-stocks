@@ -1,4 +1,4 @@
-"""Markets: market data that isn't about one stock, such as market hours. No methods yet."""
+"""Markets: market data that isn't about one stock, such as market hours. It has no methods."""
 
 from greenrobin_stocks._core import AsyncCore, SyncCore
 

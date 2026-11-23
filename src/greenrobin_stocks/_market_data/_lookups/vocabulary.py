@@ -83,7 +83,8 @@ class InstrumentRef:
     Attributes:
         symbol: The symbol as it was sent.
         id: The instrument's id, lower-cased.
-        url: The instrument's URL.
+        url: The instrument's URL as Robinhood's quote sent it, unchecked: pass it through
+            ``check_instrument_url`` before sending a request to it.
     """
 
     symbol: str
