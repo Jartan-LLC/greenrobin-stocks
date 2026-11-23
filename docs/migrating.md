@@ -296,7 +296,11 @@ rejection body. The exceptions come in three levels:
   Neither is a `RequestFailedError`.
 - `GreenrobinStocksError`: every error the library defines, the two levels above included.
 
-The order methods' `jsonify` argument is gone: a refused order raises `RequestRefusedError`.
+The order methods' `jsonify` argument is gone: an order answered with a status outside 200 to 299
+raises `RequestRefusedError`. With a `status` of 500 or more the order may still have been placed:
+read the orders before placing it again, as
+[Look before placing an order again after a timeout](#look-before-placing-an-order-again-after-a-timeout)
+says.
 
 Find:
 
@@ -314,7 +318,10 @@ from greenrobin_stocks import RequestFailedError, RequestRefusedError
 try:
     order = rh.order_buy_market("AAPL", 1)
 except RequestRefusedError as error:
-    print("order refused:", error.status, error.body)
+    if error.status is not None and error.status >= 500:
+        print("order may have been placed; read the orders first:", error.status)
+    else:
+        print("order refused:", error.status, error.body)
 except RequestFailedError as error:
     print("order failed:", error)
 ```
