@@ -520,15 +520,21 @@ print("Public key:", base64.b64encode(private_key.verify_key.encode()).decode())
 
 Then create an API credential on Robinhood's website. These website steps are not yet proven
 against Robinhood. In your [crypto account settings](https://robinhood.com/account/crypto),
-create the credential with the public key; Robinhood shows the credential's API key. Give the
-API key and the private key to a client, save them, and make a first read. The save writes a
-file holding the private key: never commit it, and see below for what to add to `.gitignore`.
+create the credential with the public key; Robinhood shows the credential's API key.
+
+The save below writes a file holding the private key, so before running it add two entries to
+your `.gitignore`: `*.crypto-api-keys.json`, and `.*.crypto-api-keys.json.*.tmp`, the temporary
+file a save writes first, which a crash can leave holding the key. Then give the API key and the
+private key to a client, save them, and make a first read. This example asks for both keys when
+it runs, so neither is written into the script:
 
 ```python
+import getpass
+
 import greenrobin_stocks
 
 rh = greenrobin_stocks.Client()
-rh.set_crypto_api_keys("<api key>", "<private key>")
+rh.set_crypto_api_keys(input("API key: "), getpass.getpass("Private key: "))
 rh.save_crypto_api_keys()
 print(rh.get_crypto_api_account())
 ```
@@ -543,12 +549,10 @@ rh.load_crypto_api_keys()
 `save_crypto_api_keys` writes `<session_path>/robinhood<session_name>.crypto-api-keys.json`, beside
 the session file, so by default `robinhood.crypto-api-keys.json` in `~/.tokens`; pass `path=` to
 save or load another file. The file holds the private key, which lets anyone who reads it trade
-crypto on your account. Never share it, never copy it into a repository, and never commit it: add
-`*.crypto-api-keys.json` to your `.gitignore`, and `.*.crypto-api-keys.json.*.tmp`, the temporary
-file a save writes first, which a crash can leave holding the key. It is written as the session file
-is: on POSIX, mode `0600` after every write; on Windows, the file modes don't apply (see [The
-session file](#the-session-file)). Loading doesn't check its mode, so make a copied or restored file
-private yourself.
+crypto on your account. Never share it, never copy it into a repository, and never commit it. It
+is written as the session file is: on POSIX, mode `0600` after every write; on Windows, the file
+modes don't apply (see [The session file](#the-session-file)). Loading doesn't check its mode, so
+make a copied or restored file private yourself.
 
 A client holds its keys alone; no other client sees them. A `crypto_api` call on a client with no
 keys raises `CryptoApiKeysMissingError` and sends nothing. When Robinhood refuses the keys, for a
