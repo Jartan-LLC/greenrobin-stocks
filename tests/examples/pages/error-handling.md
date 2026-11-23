@@ -421,9 +421,9 @@ and not attempted. Read the open orders again to see what is left
 
 Derives from `GreenrobinStocksError` only. An official Crypto Trading API placement read the
 trading pair, and the increment the order needs, `asset_increment` for a quantity or
-`quote_increment` for a dollar amount or a price, is absent, zero or negative, so no value can
-be checked against it. Nothing else was sent. `symbol` and `field` name the pair and the
-increment; the order can't be placed on that pair until Robinhood gives a usable increment
+`quote_increment` for a price, is absent, zero or negative, so no value can be checked against
+it. Nothing else was sent. `symbol` and `field` name the pair and the increment; the order
+can't be placed on that pair until Robinhood gives a usable increment
 ([`CryptoApiPairUnusableError`](project:#greenrobin_stocks.CryptoApiPairUnusableError)).
 
 ### CryptoApiOrderSentError

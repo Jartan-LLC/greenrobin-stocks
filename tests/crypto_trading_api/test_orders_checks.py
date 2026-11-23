@@ -5,6 +5,7 @@ the pair's increment, an unknown symbol and an unusable increment after the pair
 before any POST, so the mock receives nothing or only the pair read.
 """
 
+import json
 import re
 from collections.abc import Callable
 from decimal import Decimal
@@ -322,19 +323,6 @@ OFF_INCREMENT = [
     *[
         pytest.param(
             method,
-            {"quantity_or_price": "12.3400001", "amount_in": "price"},
-            "quantity_or_price 12.3400001 is not a whole multiple of DOGE-USD's quote_increment 0.000001",
-            id=f"{method.removeprefix('order_crypto_api_')}-dollar-amount",
-        )
-        for method in (
-            "order_crypto_api_limit",
-            "order_crypto_api_stop_loss",
-            "order_crypto_api_stop_limit",
-        )
-    ],
-    *[
-        pytest.param(
-            method,
             {name: "0.1234567"},
             f"{name} 0.1234567 is not a whole multiple of DOGE-USD's quote_increment 0.000001",
             id=f"{method.removeprefix('order_crypto_api_')}-{name}",
@@ -368,6 +356,27 @@ def test_a_value_is_never_rounded_onto_the_increment(client: Client, http: HttpM
         placer("order_crypto_api_limit", limit_price="0.1234560001")(keyed(client))
 
     assert methods_sent(http) == [("GET", PAIR_READ_PATH)]
+
+
+# A dollar amount, which the pair gives no increment for, is sent as given
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["order_crypto_api_limit", "order_crypto_api_stop_loss", "order_crypto_api_stop_limit"],
+)
+def test_a_dollar_amount_off_the_quote_increment_is_sent_as_given(
+    client: Client, http: HttpMock, method: str
+):
+    serve_pair(http, quote_increment="0.000001")
+    http.post(ORDERS_URL, status=201, json=order())
+
+    placer(method, quantity_or_price="12.3400001", amount_in="price")(keyed(client))
+
+    assert [verb for verb, _ in methods_sent(http)] == ["GET", "POST"]
+    body = json.loads(http.calls[-1].request.content)
+    (config,) = [value for key, value in body.items() if key.endswith("_order_config")]
+    assert config["quote_amount"] == "12.3400001"
 
 
 # An unknown symbol, and an increment that can't be used

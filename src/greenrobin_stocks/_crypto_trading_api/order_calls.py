@@ -3,7 +3,7 @@
 Every call uses the v1 endpoints, signed through ``signed``, and none falls back to the app's
 private crypto endpoints or the session's request path. A placement checks its input in
 two stages before its POST: first everything that needs no data, before any request; then,
-after the pair's read, each value against the pair's increment, exactly, never
+after the pair's read, each quantity and price against the pair's increment, exactly, never
 rounding. The POST carries the caller's client order id, or a fresh one, and goes out once;
 every failure after it carries that id (``order_errors``).
 
@@ -231,12 +231,12 @@ def _place(  # noqa: PLR0913 -- one argument per part of the order, in the metho
     by_quantity = checked_amount_in == "quantity"
 
     pair = yield from _read_pair(state, checked_symbol)
-    amount_increment, amount_field = (
-        (pair.asset_increment, "asset_increment")
-        if by_quantity
-        else (pair.quote_increment, "quote_increment")
-    )
-    _check_increment(checked_symbol, amount_name, checked_amount, amount_increment, amount_field)
+    # Robinhood's docs name ``quote_increment`` the price increment and give a dollar amount
+    # no increment, so Robinhood, not this check, takes or refuses one.
+    if by_quantity:
+        _check_increment(
+            checked_symbol, amount_name, checked_amount, pair.asset_increment, "asset_increment"
+        )
     for name, value in checked_prices:
         _check_increment(checked_symbol, name, value, pair.quote_increment, "quote_increment")
 
@@ -663,10 +663,11 @@ class SyncMethods(SyncCore):
         raises no such exception: to know the id whatever interrupts the call, give your own
         ``client_order_id``, keep it and look for it the same way; ``CryptoApiOrderSentError``
         says what to check without one. Every value is sent as given, or refused, and never
-        rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and a
-        dollar amount and ``limit_price`` of its ``quote_increment``. Robinhood's published v1
-        schema (``AddOrder``, on https://docs.robinhood.com/crypto/trading/) gives
-        ``limit_order_config`` no ``time_in_force``, so none is sent.
+        rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
+        ``limit_price`` of its ``quote_increment``; Robinhood's docs give a dollar amount no
+        increment, so it is checked against none. Robinhood's published v1 schema (``AddOrder``,
+        on https://docs.robinhood.com/crypto/trading/) gives ``limit_order_config`` no
+        ``time_in_force``, so none is sent.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
@@ -733,8 +734,9 @@ class SyncMethods(SyncCore):
         raises no such exception: to know the id whatever interrupts the call, give your own
         ``client_order_id``, keep it and look for it the same way; ``CryptoApiOrderSentError``
         says what to check without one. Every value is sent as given, or refused, and never
-        rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and a
-        dollar amount and ``stop_price`` of its ``quote_increment``.
+        rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
+        ``stop_price`` of its ``quote_increment``; Robinhood's docs give a dollar amount no
+        increment, so it is checked against none.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
@@ -807,8 +809,9 @@ class SyncMethods(SyncCore):
         raises no such exception: to know the id whatever interrupts the call, give your own
         ``client_order_id``, keep it and look for it the same way; ``CryptoApiOrderSentError``
         says what to check without one. Every value is sent as given, or refused, and never
-        rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and a
-        dollar amount, ``limit_price`` and ``stop_price`` of its ``quote_increment``.
+        rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
+        ``limit_price`` and ``stop_price`` of its ``quote_increment``; Robinhood's docs give a
+        dollar amount no increment, so it is checked against none.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``; trimmed and upper-cased.
@@ -1137,14 +1140,14 @@ class AsyncMethods(AsyncCore):
     ) -> CryptoApiOrder:
         """Place a limit order through the official API, as ``Client``'s does.
 
-        The pair is read, then one POST is sent, once. Every value is sent as given and
-        never rounded: a quantity must be a whole multiple of the pair's
-        ``asset_increment``, and a dollar amount and ``limit_price`` of its
-        ``quote_increment``. After a failure, look for the exception's ``client_order_id``
-        in ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task
-        or a timeout around the call raises no such exception: to know the id then, give your
-        own ``client_order_id``, keep it and look for it the same way;
-        ``CryptoApiOrderSentError`` says what to check without one.
+        The pair is read, then one POST is sent, once. Every value is sent as given and never
+        rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
+        ``limit_price`` of its ``quote_increment``; a dollar amount is checked against no
+        increment. After a failure, look for the exception's ``client_order_id`` in
+        ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task or a
+        timeout around the call raises no such exception: to know the id then, give your own
+        ``client_order_id``, keep it and look for it the same way; ``CryptoApiOrderSentError``
+        says what to check without one.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``.
@@ -1202,14 +1205,14 @@ class AsyncMethods(AsyncCore):
     ) -> CryptoApiOrder:
         """Place a stop-loss order through the official API, as ``Client``'s does.
 
-        The pair is read, then one POST is sent, once. Every value is sent as given and
-        never rounded: a quantity must be a whole multiple of the pair's
-        ``asset_increment``, and a dollar amount and ``stop_price`` of its
-        ``quote_increment``. After a failure, look for the exception's ``client_order_id``
-        in ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task
-        or a timeout around the call raises no such exception: to know the id then, give your
-        own ``client_order_id``, keep it and look for it the same way;
-        ``CryptoApiOrderSentError`` says what to check without one.
+        The pair is read, then one POST is sent, once. Every value is sent as given and never
+        rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
+        ``stop_price`` of its ``quote_increment``; a dollar amount is checked against no
+        increment. After a failure, look for the exception's ``client_order_id`` in
+        ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task or a
+        timeout around the call raises no such exception: to know the id then, give your own
+        ``client_order_id``, keep it and look for it the same way; ``CryptoApiOrderSentError``
+        says what to check without one.
 
         Args:
             symbol: The pair's symbol, such as ``"BTC-USD"``.
@@ -1273,13 +1276,13 @@ class AsyncMethods(AsyncCore):
     ) -> CryptoApiOrder:
         """Place a stop-limit order through the official API, as ``Client``'s does.
 
-        The pair is read, then one POST is sent, once. Every value is sent as given and
-        never rounded: a quantity must be a whole multiple of the pair's
-        ``asset_increment``, and a dollar amount, ``limit_price`` and ``stop_price`` of its
-        ``quote_increment``. After a failure, look for the exception's ``client_order_id``
-        in ``get_all_crypto_api_orders()`` before placing the order again. A cancelled task
-        or a timeout around the call raises no such exception: to know the id then, give your
-        own ``client_order_id``, keep it and look for it the same way;
+        The pair is read, then one POST is sent, once. Every value is sent as given and never
+        rounded: a quantity must be a whole multiple of the pair's ``asset_increment``, and
+        ``limit_price`` and ``stop_price`` of its ``quote_increment``; a dollar amount is
+        checked against no increment. After a failure, look for the exception's
+        ``client_order_id`` in ``get_all_crypto_api_orders()`` before placing the order again. A
+        cancelled task or a timeout around the call raises no such exception: to know the id
+        then, give your own ``client_order_id``, keep it and look for it the same way;
         ``CryptoApiOrderSentError`` says what to check without one.
 
         Args:
