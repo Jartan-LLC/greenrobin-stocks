@@ -291,6 +291,19 @@ def call_screen(call: OrderCall, screen: Screen) -> list[str]:
     return _screen_lines(screen, [shown, NO_REQUEST_NOTE])
 
 
+def note_screen(shown: Sequence[str], screen: Screen) -> list[str]:
+    """Build the approval screen for a step the gate shows no request of, from its own lines.
+
+    Args:
+        shown: What the step will do, one line each, holding no account value.
+        screen: The step and the gate account.
+
+    Returns:
+        The screen's lines, opening and closing with the fixed lines.
+    """
+    return _screen_lines(screen, list(shown))
+
+
 def _screen_lines(screen: Screen, shown: list[str]) -> list[str]:
     lines = [SCREEN_OPEN, f"step: {screen.step}", f"account type: {screen.account_type}", *shown]
     if screen.most_cost is not None:

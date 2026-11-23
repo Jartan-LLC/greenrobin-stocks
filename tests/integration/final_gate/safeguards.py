@@ -5,7 +5,7 @@ positions and lots, and these functions decide from what it read: how far a pric
 from the market, the far price itself on the instrument's increment, the most a buy can cost
 and whether settled cash covers it, how many stock round trips the day-trade count allows,
 whether a step's session is open, which held position or lot a sell may use, and what kind
-of state an order is in.
+of state an order is in, and whether a failed request is known to have changed nothing.
 
 A stock price and a stock market buy's collar go through the library's ``shape_price``.
 Option, spread, crypto and product prices are floored or ceiled on their increment by
@@ -32,6 +32,7 @@ from decimal import (
     Overflow,
     localcontext,
 )
+from http import HTTPStatus
 from typing import Final
 
 from greenrobin_stocks import (
@@ -39,10 +40,13 @@ from greenrobin_stocks import (
     DayTradeHistory,
     MarketHours,
     OptionTickSchedule,
+    RequestFailedError,
+    RequestRefusedError,
     StockPosition,
     TaxLot,
 )
 from greenrobin_stocks._option_orders._placement.ticks import band_tick
+from greenrobin_stocks._request.errors import unsent
 from greenrobin_stocks._stock_orders._placement.increments import QUANTITY_PLACES, shape_price
 
 NO_QUOTE: Final = "no quote"
@@ -516,6 +520,35 @@ def order_state(state: str | None, filled_quantity: Decimal | None) -> OrderStat
     if state in {"rejected", "failed"}:
         return OrderState.ENDED
     return OrderState.OPEN
+
+
+def is_refusal(exc: BaseException) -> bool:
+    """Tell whether a request failed on Robinhood's 4xx refusal.
+
+    Args:
+        exc: What the call raised.
+
+    Returns:
+        ``True`` for a ``RequestRefusedError`` whose status is from 400 to 499.
+    """
+    status = exc.status if isinstance(exc, RequestRefusedError) else None
+    return (
+        status is not None and HTTPStatus.BAD_REQUEST <= status < HTTPStatus.INTERNAL_SERVER_ERROR
+    )
+
+
+def sent_nothing(exc: BaseException) -> bool:
+    """Tell whether a failed order or account write is known to have changed nothing.
+
+    Args:
+        exc: What the call raised after its request was approved.
+
+    Returns:
+        ``True`` for a 4xx refusal (:func:`is_refusal`) or a send that never connected.
+    """
+    # A 5xx, 503 included, can come from a gateway after Robinhood took the request, and a
+    # timeout, a broken connection or an unreadable answer may follow one it took.
+    return is_refusal(exc) or (isinstance(exc, RequestFailedError) and unsent(exc))
 
 
 def _product(left: Decimal, right: Decimal) -> Decimal:

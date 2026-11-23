@@ -1,10 +1,13 @@
 """The final-gate tool's step table: every step it runs, in the order it runs them.
 
 Each step's name is the one its step line uses and the run sheet lists. The account reads
-come first; then the resting stock orders (the limit buy's price written once more with
+come first, then the refresh after a real 401, so a refused refresh stops the run before any
+order; then the resting stock orders (the limit buy's price written once more with
 trailing zeros among them), the tax-lot sell, the read-only option checks,
 the equity option, the stock round trips, the crypto section (the no-crypto-account check,
-#90, or the crypto orders once a crypto account exists), the product orders, the $1 deposit
+#90, or the crypto orders once a crypto account exists), the watchlist writes (a temporary
+list created, a duplicate of its name tried, the list renamed and deleted), the product orders,
+the $1 deposit
 and the $1 withdrawal. The XSP orders are last, the buy limit by option id first, so its expected
 rejection costs no other order; the buy limit with the quantity ``"1.0"`` and the debit spread
 off the legs' tick follow the orders they repeat, each taking Robinhood's refusal as its
@@ -12,7 +15,8 @@ answer. A step's session is the market session its order needs to
 rest or fill. Resting stock orders need none: they are sent good for the day, the library's
 default, and one placed outside regular hours waits for the next open. The extended-hours
 limit needs the extended session, the option orders and the stock round trips need regular
-hours, and the read-only checks and the crypto steps need none.
+hours, and the read-only checks, the refresh, the crypto steps and the watchlist writes need
+none.
 """
 
 import enum
@@ -27,21 +31,25 @@ class Section(enum.Enum):
     """The part of the run a step belongs to."""
 
     READS = "reads"
+    SESSION = "session"
     RESTING = "resting"
     TAX_LOT = "tax lot"
     OPTION_READS = "option reads"
     OPTION = "option"
     ROUND_TRIPS = "round trips"
     CRYPTO = "crypto"
+    WATCHLISTS = "watchlists"
     PRODUCT = "product"
     TRANSFERS = "transfers"
     XSP = "XSP"
 
 
 class GateSection(enum.Enum):
-    """A section a run can be told to place orders in; ``--only`` takes its value.
+    """A section a run can be told to run; ``--only`` takes its value.
 
-    The read-only checks are :attr:`READS`, which every run goes through.
+    The read-only checks are :attr:`READS`, which every run goes through. :attr:`SESSION` and
+    :attr:`WATCHLISTS` place no order: they renew the session after a real 401 and write a
+    temporary watchlist.
     """
 
     READS = "reads"
@@ -50,16 +58,20 @@ class GateSection(enum.Enum):
     CRYPTO = "crypto"
     TRANSFERS = "transfers"
     PRODUCTS = "products"
+    SESSION = "session"
+    WATCHLISTS = "watchlists"
 
 
 GATE_SECTIONS: Final[Mapping[Section, GateSection]] = {
     Section.READS: GateSection.READS,
+    Section.SESSION: GateSection.SESSION,
     Section.RESTING: GateSection.STOCK_ORDERS,
     Section.TAX_LOT: GateSection.STOCK_ORDERS,
     Section.OPTION_READS: GateSection.READS,
     Section.OPTION: GateSection.OPTION_ORDERS,
     Section.ROUND_TRIPS: GateSection.STOCK_ORDERS,
     Section.CRYPTO: GateSection.CRYPTO,
+    Section.WATCHLISTS: GateSection.WATCHLISTS,
     Section.PRODUCT: GateSection.PRODUCTS,
     Section.TRANSFERS: GateSection.TRANSFERS,
     Section.XSP: GateSection.OPTION_ORDERS,
@@ -86,6 +98,7 @@ ACCOUNT_READS: Final = Step("account reads", Section.READS, Session.NONE)
 CONFIRMATION: Final = Step("confirmation", Section.READS, Session.NONE)
 """The one screen the owner approves after the account reads, before any order; not a row of
 :data:`STEPS`, which lists the steps with a step line."""
+REFRESH_AFTER_401: Final = Step("refresh after a real 401", Section.SESSION, Session.NONE)
 LIMIT_BUY: Final = Step("limit buy", Section.RESTING, Session.NONE)
 LIMIT_BUY_TRAILING_ZEROS: Final = Step(
     "limit buy with trailing zeros", Section.RESTING, Session.NONE
@@ -112,6 +125,10 @@ FRACTIONAL_ROUND_TRIP: Final = Step("fractional round trip", Section.ROUND_TRIPS
 NO_CRYPTO_ACCOUNT_CHECK: Final = Step("no crypto account check", Section.CRYPTO, Session.NONE)
 CRYPTO_LIMIT_BUY: Final = Step("crypto limit buy", Section.CRYPTO, Session.NONE)
 CRYPTO_ROUND_TRIP: Final = Step("crypto round trip", Section.CRYPTO, Session.NONE)
+WATCHLIST_CREATE: Final = Step("watchlist create", Section.WATCHLISTS, Session.NONE)
+WATCHLIST_DUPLICATE: Final = Step("watchlist duplicate create", Section.WATCHLISTS, Session.NONE)
+WATCHLIST_RENAME: Final = Step("watchlist rename", Section.WATCHLISTS, Session.NONE)
+WATCHLIST_DELETE: Final = Step("watchlist delete", Section.WATCHLISTS, Session.NONE)
 PRODUCT_ORDER: Final = Step("product order", Section.PRODUCT, Session.NONE)
 DEPOSIT: Final = Step("$1 deposit", Section.TRANSFERS, Session.NONE)
 WITHDRAWAL: Final = Step("$1 withdrawal", Section.TRANSFERS, Session.NONE)
@@ -124,6 +141,7 @@ XSP_OFF_TICK_SPREAD: Final = Step("XSP debit spread off the tick", Section.XSP, 
 
 STEPS: Final[tuple[Step, ...]] = (
     ACCOUNT_READS,
+    REFRESH_AFTER_401,
     LIMIT_BUY,
     LIMIT_BUY_TRAILING_ZEROS,
     LIMIT_SELL,
@@ -142,6 +160,10 @@ STEPS: Final[tuple[Step, ...]] = (
     NO_CRYPTO_ACCOUNT_CHECK,
     CRYPTO_LIMIT_BUY,
     CRYPTO_ROUND_TRIP,
+    WATCHLIST_CREATE,
+    WATCHLIST_DUPLICATE,
+    WATCHLIST_RENAME,
+    WATCHLIST_DELETE,
     PRODUCT_ORDER,
     DEPOSIT,
     WITHDRAWAL,

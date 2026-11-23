@@ -9,9 +9,10 @@ record from here.
 import datetime
 import io
 import json
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from pathlib import Path
 from typing import Any, Protocol, cast
 from urllib.parse import parse_qsl
 
@@ -27,6 +28,7 @@ from tests.integration.final_gate.output import SCREEN_CLOSE, SCREEN_OPEN
 from tests.integration.final_gate.run import RunArguments
 from tests.integration.final_gate.selection import selecting
 from tests.integration.final_gate.steps import GateSection
+from tests.sessions import support as session_support
 
 
 class TerminalInput(io.StringIO):
@@ -52,13 +54,45 @@ class FinalGateFactory(Protocol):
     """Builds a ``FinalGateSetup`` whose input holds ``answers``, a terminal unless told not.
 
     ``confirm``, when given, is the confirmation screen's answer, put before ``answers``.
+    ``session_dir``, when given, holds a stored session the client logs in from.
     """
 
     def __call__(
-        self, answers: str = "", *, terminal: bool = True, confirm: str | None = None
+        self,
+        answers: str = "",
+        *,
+        terminal: bool = True,
+        confirm: str | None = None,
+        session_dir: Path | None = None,
     ) -> FinalGateSetup:
         """Build the collaborators."""
         ...
+
+
+STORED_SESSION_LIFETIME = 86400
+"""The stored session's lifetime in seconds, issued at the fake clock's start: no renewal by age."""
+
+
+def _stored_session_client(
+    http: HttpMock,
+    handler: Callable[[httpx2.Request], httpx2.Response],
+    session_dir: Path,
+    clock: FakeClock,
+) -> Client:
+    """A client logged in from a stored session in ``session_dir``, so its session hook renews."""
+
+    class StoredSessionClient(Client):
+        def __init__(self, **kwargs: Any) -> None:
+            super().__init__(session_path=session_dir, **kwargs)
+
+    client = build_client(StoredSessionClient, handler=handler, logged_in=False, clock=clock)
+    session_support.write_session_file(
+        session_dir / "robinhood.session.json",
+        session_support.saved_record(issued_at=clock.now(), expires_in=STORED_SESSION_LIFETIME),
+    )
+    session_support.accept_check(http)
+    client.login()
+    return client
 
 
 @pytest.fixture
@@ -68,19 +102,29 @@ def final_gate_setup(http: HttpMock) -> Iterator[FinalGateFactory]:
     The factory takes the scripted answer lines, whether the input reports itself a
     terminal, and the confirmation screen's answer to put first, if any; the client is the
     harness client whose handler is ``gate.guard(http.handle)``, so ``http`` records only
-    what the gate let out.
+    what the gate let out. Given a ``session_dir``, the client is logged in from a stored
+    session written there (``tests.sessions.support``'s synthetic tokens), through the gate,
+    so a 401 renews it; otherwise it is marked logged in with no session to renew.
     """
     clients: list[Client] = []
 
     def make(
-        answers: str = "", *, terminal: bool = True, confirm: str | None = None
+        answers: str = "",
+        *,
+        terminal: bool = True,
+        confirm: str | None = None,
+        session_dir: Path | None = None,
     ) -> FinalGateSetup:
         typed = answers if confirm is None else f"{confirm}\n{answers}"
         stdin = TerminalInput(typed) if terminal else io.StringIO(typed)
         stdout = io.StringIO()
         gate = Gate(stdin, stdout)
         clock = FakeClock()
-        client = build_client(Client, handler=gate.guard(http.handle), clock=clock)
+        guarded = gate.guard(http.handle)
+        if session_dir is None:
+            client = build_client(Client, handler=guarded, clock=clock)
+        else:
+            client = _stored_session_client(http, guarded, session_dir, clock)
         clients.append(client)
         return FinalGateSetup(gate, client, stdin, stdout, clock)
 

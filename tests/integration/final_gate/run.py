@@ -30,7 +30,6 @@ import enum
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
-from http import HTTPStatus
 from typing import Final, NoReturn, TypeVar
 
 from greenrobin_stocks import (
@@ -40,15 +39,12 @@ from greenrobin_stocks import (
     FullLoginRequiredError,
     OptionInstrument,
     OptionOrder,
-    RequestFailedError,
-    RequestRefusedError,
     StockInstrument,
     StockOrder,
     StockPosition,
     TaxLot,
 )
 from greenrobin_stocks._core.clock import Clock
-from greenrobin_stocks._request.errors import unsent
 from tests.integration.final_gate import option_reads
 from tests.integration.final_gate.confirmation import (
     CONFIRMATION_DECLINED,
@@ -91,6 +87,7 @@ from tests.integration.final_gate.picks import (
     unusable,
 )
 from tests.integration.final_gate.products import ProductOrder, ProductStep
+from tests.integration.final_gate.refresh_check import REFRESH_REFUSED, check_refresh
 from tests.integration.final_gate.safeguards import (
     NO_QUOTE,
     STOCK_QUANTITY_STEP,
@@ -104,6 +101,7 @@ from tests.integration.final_gate.safeguards import (
     far_enough,
     fitting_lot,
     fitting_position,
+    is_refusal,
     most_by_dollar,
     most_limit,
     most_market_buy,
@@ -111,6 +109,7 @@ from tests.integration.final_gate.safeguards import (
     off_tick_spread_price,
     option_price,
     order_state,
+    sent_nothing,
     session_open,
     settled_cash,
     spread_price,
@@ -137,6 +136,7 @@ from tests.integration.final_gate.steps import (
     OPTION_MARKET_DATA,
     OPTION_ORDER_FILTER,
     PENNY_ROUND_TRIP,
+    REFRESH_AFTER_401,
     STEPS,
     STOP_LIMIT_BUY,
     STOP_LOSS_SELL,
@@ -153,6 +153,7 @@ from tests.integration.final_gate.steps import (
     Section,
     Step,
 )
+from tests.integration.final_gate.watchlists import WatchlistSection
 from tests.integration.final_gate.withdrawal import run_withdrawal
 from tests.integration.live_login import SETUP_MESSAGE
 
@@ -318,20 +319,6 @@ class _OrderKind:
     reread: Callable[[str], _Order]
 
 
-def _refused(exc: BaseException) -> bool:
-    status = exc.status if isinstance(exc, RequestRefusedError) else None
-    return (
-        status is not None and HTTPStatus.BAD_REQUEST <= status < HTTPStatus.INTERNAL_SERVER_ERROR
-    )
-
-
-def _placed_nothing(exc: BaseException) -> bool:
-    # Only a 4xx answer or a send that never connected is known to place nothing. A 5xx, 503
-    # included, can come from a gateway after Robinhood took the order, and a timeout, a
-    # broken connection or an unreadable answer may follow a placed one.
-    return _refused(exc) or (isinstance(exc, RequestFailedError) and unsent(exc))
-
-
 def _filled_quantity(order: _Order) -> Decimal | None:
     if isinstance(order, OptionOrder):
         return order.processed_quantity
@@ -389,6 +376,7 @@ class _Run:
         self._stock_orders = _OrderKind(client.cancel_stock_order, client.get_stock_order_info)
         self._option_orders = _OrderKind(client.cancel_option_order, client.get_option_order_info)
         self._runners: dict[Step, Callable[[Step], str]] = {
+            REFRESH_AFTER_401: self._refresh_after_401,
             LIMIT_BUY: self._limit_buy,
             LIMIT_BUY_TRAILING_ZEROS: self._limit_buy_trailing_zeros,
             LIMIT_SELL: self._limit_sell,
@@ -413,6 +401,8 @@ class _Run:
         }
         crypto = CryptoSection(self, client=client, gate=gate, pair=self._pair)
         self._runners.update(crypto.runners())
+        watchlists = WatchlistSection(self, client=client, gate=gate, now=clock.now())
+        self._runners.update(watchlists.runners())
 
     def run(self) -> int:
         try:
@@ -443,11 +433,11 @@ class _Run:
                 )
             )
             raise
-        self._failures += self._sections_that_placed_nothing()
+        self._failures += self._sections_thatsent_nothing()
         self._write([*closing_lines(self._still_open, self._unfinished), *self._failures])
         return STOP_EXIT if self._unfinished or self._failures else 0
 
-    def _sections_that_placed_nothing(self) -> list[str]:
+    def _sections_thatsent_nothing(self) -> list[str]:
         lines: list[str] = []
         for section in in_order(self._arguments.selection.chosen):
             found = [
@@ -729,26 +719,26 @@ class _Run:
         window: Armed | None = None
         try:
             # From the typed approval on, the order may go out whatever happens next.
-            with self._gate.armed(screen, on_approve=lambda: self._mark_open(step)) as window:
+            with self._gate.armed(screen, on_approve=lambda: self.mark_open(step)) as window:
                 answer = place()
         except Declined:
             raise _StepDeclined from None
         except FullLoginRequiredError:
             raise
         except Exception as exc:
-            if on_refusal is _OnRefusal.IS_ANSWER and _refused(exc):
-                self._mark_closed(step)
+            if on_refusal is _OnRefusal.IS_ANSWER and is_refusal(exc):
+                self.mark_closed(step)
                 raise _Refused(exc) from None
-            if on_refusal is _OnRefusal.ENDS_SECTION and _refused(exc):
-                self._mark_closed(step)
+            if on_refusal is _OnRefusal.ENDS_SECTION and is_refusal(exc):
+                self.mark_closed(step)
                 self._write_rejection(step, exc)
                 raise _SectionEnd from None
-            raise self._record_failure(step, exc, possibly_open=not _placed_nothing(exc)) from None
+            raise self._record_failure(step, exc, possibly_open=not sent_nothing(exc)) from None
         except BaseException:
             if window is None or window.approved is None:
                 self._write([step_line(step.name, NOT_SENT)])
             raise
-        self._mark_open(step)
+        self.mark_open(step)
         return answer
 
     def _write_rejection(self, step: Step, exc: BaseException) -> None:
@@ -757,16 +747,16 @@ class _Run:
     def _record_failure(self, step: Step, exc: BaseException, *, possibly_open: bool) -> _Stop:
         self._write_rejection(step, exc)
         if possibly_open:
-            self._mark_open(step)
+            self.mark_open(step)
         else:
-            self._mark_closed(step)
+            self.mark_closed(step)
         return _Stop(step.name, error_kind(exc))
 
-    def _mark_open(self, step: Step) -> None:
+    def mark_open(self, step: Step) -> None:
         if step.name not in self._still_open:
             self._still_open.append(step.name)
 
-    def _mark_closed(self, step: Step) -> None:
+    def mark_closed(self, step: Step) -> None:
         if step.name in self._still_open:
             self._still_open.remove(step.name)
 
@@ -783,7 +773,7 @@ class _Run:
         if filled:
             self._mark_unfinished(step)
         if state in {OrderState.FILLED, OrderState.CANCELLED, OrderState.ENDED}:
-            self._mark_closed(step)
+            self.mark_closed(step)
         cause = f"{state.value} when its wait ended" if waited else state.value
         return _Stop(step.name, cause)
 
@@ -832,7 +822,7 @@ class _Run:
             raise self._record_failure(step, exc, possibly_open=True) from None
         self._write([cancel_reply_line(step.name, reply)])
         confirm()
-        self._mark_closed(step)
+        self.mark_closed(step)
         return RESTED
 
     def _wait_for(
@@ -1223,6 +1213,23 @@ class _Run:
             lambda: self._await(step, reread, _same, OrderState.CANCELLED, CANCEL_WAIT_SECONDS),
         )
 
+    def _refresh_after_401(self, step: Step) -> str:
+        try:
+            checked = check_refresh(
+                step,
+                client=self._client,
+                gate=self._gate,
+                account_type=self._type,
+                account_number=self._number,
+                check_terminal=lambda: self.check_terminal(step),
+            )
+        except FullLoginRequiredError:
+            self._write([step_line(step.name, REFRESH_REFUSED)])
+            raise
+        if checked.failed:
+            self._failures.append(f"{FAILED_STEP}{step.name}")
+        return checked.outcome
+
     def _run_deposit(self, step: Step) -> None:
         lines = run_deposit(
             step,
@@ -1327,10 +1334,11 @@ class _Run:
         order = self._await(
             step, lambda: reread(order_id), _state, OrderState.FILLED, FILL_WAIT_SECONDS
         )
-        self._mark_closed(step)
+        self.mark_closed(step)
         return order
 
-    # The rest of crypto.OrderRun: the run's own steps use its other methods too.
+    # The rest of crypto.OrderRun and watchlists.EditRun: the run's own steps use their other
+    # methods too.
 
     @property
     def account_type(self) -> str:
@@ -1345,6 +1353,9 @@ class _Run:
 
     def stop(self, step: Step, cause: str) -> NoReturn:
         raise _Stop(step.name, cause)
+
+    def refused(self, exc: Exception) -> NoReturn:
+        raise _Refused(exc)
 
     def stop_on(self, step: Step, exc: Exception) -> NoReturn:
         # The gate refuses every order request in #90's step, so nothing can be left open.

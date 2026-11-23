@@ -73,6 +73,9 @@ def test_every_entry_of_the_package_is_in_the_table() -> None:
         pytest.param(f"{SRC}/_brand_new/x.py", ORDER_SECTIONS, id="unknown-source"),
         pytest.param(f"{SRC}/__init__.py", NO_SECTION, id="the-version"),
         pytest.param(f"{SRC}/_documents/x.py", NO_SECTION, id="no-order-area"),
+        pytest.param(
+            f"{SRC}/_documents/_watchlists/x.py", {GateSection.WATCHLISTS}, id="watchlists"
+        ),
         pytest.param("tests/integration/final_gate/run.py", ORDER_SECTIONS, id="the-gate"),
         pytest.param("tests/integration/conftest.py", ORDER_SECTIONS, id="the-gate-conftest"),
         pytest.param("tests/integration/gate_products/x.py", {GateSection.PRODUCTS}, id="products"),
@@ -82,6 +85,19 @@ def test_every_entry_of_the_package_is_in_the_table() -> None:
 )
 def test_each_path_reaches_its_sections(path: str, sections: set[GateSection]) -> None:
     assert set(choose([path], dependencies_changed=False)) == sections
+
+
+@pytest.mark.parametrize(
+    "path",
+    [f"{SRC}/_sessions/renewal.py", f"{SRC}/_request/x.py", f"{SRC}/_core/x.py"],
+)
+def test_the_login_and_request_path_reach_the_refresh_check(path: str) -> None:
+    assert GateSection.SESSION in choose([path], dependencies_changed=False)
+
+
+@pytest.mark.parametrize("path", [f"{SRC}/_stock_orders/x.py", f"{SRC}/_documents/x.py"])
+def test_an_order_or_documents_path_leaves_the_refresh_check_out(path: str) -> None:
+    assert GateSection.SESSION not in choose([path], dependencies_changed=False)
 
 
 @pytest.mark.parametrize(("changed", "sections"), [(True, ORDER_SECTIONS), (False, NO_SECTION)])

@@ -1,0 +1,247 @@
+"""The final gate's watchlist writes: one temporary list created, its name tried again, renamed, deleted.
+
+The list's name is made up for the run, :data:`LIST_NAME_PREFIX` and the run's UTC start time,
+so no list of the owner's has it. Each write shows its request on the approval screen and is
+sent only on the typed approval word, as an order is, with the gate's resend after a 401. From
+the create's approval on, the list counts as possibly made: the create's step is listed still
+open until the delete answers, and the duplicate's too once it may have made a second list.
+
+The create records the reply's shape. An empty reply makes ``create_watchlist`` raise after the
+list was made, so a create that raised after its request went out counts as possibly made:
+the rename and the delete still run, and the delete tries each name the list may have, the
+renamed one first. The duplicate's 4xx refusal is the answer the step asks for. Once a second
+list may share the name, the library can't tell the two apart (each by-name call raises
+before any write), so the rename and the delete are skipped and both lists are left, by
+name, for the owner to delete in the app. A write that went out with no answer the library
+could read is recorded by its error kind. No step line holds a value but the made-up name.
+"""
+
+import datetime
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Final, Generic, NoReturn, Protocol, TypeVar
+
+from greenrobin_stocks import Client, FullLoginRequiredError, UnknownWatchlistError
+from tests.integration.final_gate.gate import Armed, Declined, Gate
+from tests.integration.final_gate.output import (
+    DECLINED,
+    Screen,
+    error_kind,
+    failed,
+    reply_shape,
+)
+from tests.integration.final_gate.safeguards import is_refusal, sent_nothing
+from tests.integration.final_gate.steps import (
+    WATCHLIST_CREATE,
+    WATCHLIST_DELETE,
+    WATCHLIST_DUPLICATE,
+    WATCHLIST_RENAME,
+    Step,
+)
+
+LIST_NAME_PREFIX: Final = "final gate check "
+RENAMED_SUFFIX: Final = " renamed"
+NOT_CREATED: Final = "no list created"
+DUPLICATE_ACCEPTED: Final = "accepted, two lists share the name"
+MAY_HAVE_BEEN_MADE: Final = "sent, may have been made"
+NOT_FOUND: Final = "no list of the run's names found"
+
+_T = TypeVar("_T")
+
+
+class EditRun(Protocol):
+    """The run's safeguards and marks, as the watchlist writes use them."""
+
+    @property
+    def account_type(self) -> str:
+        """The gate account's type, which every approval screen shows."""
+        ...
+
+    @property
+    def account_number(self) -> str:
+        """The gate account's number, which every approval screen masks."""
+        ...
+
+    def skip(self, reason: str) -> NoReturn:
+        """Skip the step with ``reason``."""
+        ...
+
+    def refused(self, exc: Exception) -> NoReturn:
+        """End the step on Robinhood's refusal, its answer, printed with its reason line."""
+        ...
+
+    def check_terminal(self, step: Step) -> None:
+        """Stop the run at its first prompt when the owner's input isn't a terminal."""
+        ...
+
+    def mark_open(self, step: Step) -> None:
+        """List ``step`` still open until :meth:`mark_closed`."""
+        ...
+
+    def mark_closed(self, step: Step) -> None:
+        """Take ``step`` off the still-open list."""
+        ...
+
+
+@dataclass(frozen=True)
+class _Written(Generic[_T]):
+    """A write's result: its reply, or what it raised and whether its request went out.
+
+    A declined write sent nothing and raised nothing.
+    """
+
+    reply: _T | None = None
+    error: Exception | None = None
+    sent: bool = True
+    declined: bool = False
+
+
+class WatchlistSection:
+    """Runs the watchlist rows of the step table on one made-up list."""
+
+    def __init__(self, run: EditRun, *, client: Client, gate: Gate, now: float) -> None:
+        """Write a list named for ``now`` on ``client`` through ``run``'s safeguards.
+
+        Args:
+            run: The run's safeguards and marks.
+            client: The run's client, every non-GET request through ``gate``.
+            gate: The approval gate.
+            now: The run's start, in seconds since the epoch, which names the list.
+        """
+        self._run = run
+        self._client = client
+        self._gate = gate
+        stamp = datetime.datetime.fromtimestamp(now, datetime.UTC).strftime("%Y%m%dT%H%M%SZ")
+        self._name = f"{LIST_NAME_PREFIX}{stamp}"
+        self._renamed = f"{self._name}{RENAMED_SUFFIX}"
+        self._names: tuple[str, ...] = ()
+        """The names the list may have, the newest first; empty while no list may exist."""
+        self._shared = False
+        """Whether a second list may share the list's first name."""
+
+    def runners(self) -> dict[Step, Callable[[Step], str]]:
+        """Give each watchlist row's runner, which returns the row's outcome.
+
+        Returns:
+            The create, the duplicate, the rename and the delete, by row.
+        """
+        return {
+            WATCHLIST_CREATE: self._create,
+            WATCHLIST_DUPLICATE: self._duplicate,
+            WATCHLIST_RENAME: self._rename,
+            WATCHLIST_DELETE: self._delete,
+        }
+
+    def _create(self, step: Step) -> str:
+        def made() -> None:
+            self._names = (self._name,)
+            self._run.mark_open(step)
+
+        def undo() -> None:
+            self._names = ()
+            self._run.mark_closed(step)
+
+        written = self._write(step, lambda: self._client.create_watchlist(self._name), made)
+        if written.declined:
+            return DECLINED
+        if written.error is not None:
+            return self._failure(written.error, sent=written.sent, undo=undo)
+        return f"created, reply {reply_shape(written.reply)}"
+
+    def _duplicate(self, step: Step) -> str:
+        self._check_made()
+
+        def made() -> None:
+            self._shared = True
+            self._run.mark_open(step)
+
+        def undo() -> None:
+            self._shared = False
+            self._run.mark_closed(step)
+
+        written = self._write(step, lambda: self._client.create_watchlist(self._name), made)
+        if written.declined:
+            return DECLINED
+        if written.error is not None:
+            return self._failure(written.error, sent=written.sent, undo=undo)
+        return DUPLICATE_ACCEPTED
+
+    def _rename(self, step: Step) -> str:
+        self._check_alone()
+        before = self._names
+
+        def made() -> None:
+            self._names = (self._renamed, *before)
+
+        def undo() -> None:
+            self._names = before
+
+        written = self._write(
+            step, lambda: self._client.rename_watchlist(self._name, self._renamed), made
+        )
+        if written.declined:
+            return DECLINED
+        if written.error is not None:
+            return self._failure(written.error, sent=written.sent, undo=undo)
+        self._names = (self._renamed,)
+        return f"renamed, reply {reply_shape(written.reply)}"
+
+    def _delete(self, step: Step) -> str:
+        self._check_alone()
+        for name in self._names:
+            written = self._write(step, lambda name=name: self._client.delete_watchlist(name))
+            if written.declined:
+                return DECLINED
+            if isinstance(written.error, UnknownWatchlistError) and not written.sent:
+                continue
+            if written.error is not None:
+                return self._failure(written.error, sent=written.sent)
+            self._made_none()
+            return f"deleted, reply {reply_shape(written.reply)}"
+        self._made_none()
+        return NOT_FOUND
+
+    def _made_none(self) -> None:
+        self._names = ()
+        self._run.mark_closed(WATCHLIST_CREATE)
+
+    def _check_made(self) -> None:
+        if not self._names:
+            self._run.skip(NOT_CREATED)
+
+    def _check_alone(self) -> None:
+        self._check_made()
+        if self._shared:
+            self._run.skip(f"two lists may share the name {self._name}; delete both in the app")
+
+    def _write(
+        self, step: Step, call: Callable[[], _T], made: Callable[[], None] | None = None
+    ) -> _Written[_T]:
+        self._run.check_terminal(step)
+        screen = Screen(
+            step.name, self._run.account_type, self._run.account_number, None, cancel_at_once=False
+        )
+        window: Armed | None = None
+        try:
+            with self._gate.armed(screen, on_approve=made) as window:
+                return _Written(reply=call())
+        except Declined:
+            return _Written(sent=False, declined=True)
+        except FullLoginRequiredError:
+            raise
+        except Exception as exc:
+            # Only a write the owner approved can have gone out; a by-name lookup that
+            # raises comes before the gate's screen.
+            approved = window is not None and window.approved is not None
+            return _Written(error=exc, sent=approved and not sent_nothing(exc))
+
+    def _failure(
+        self, error: Exception, *, sent: bool, undo: Callable[[], None] | None = None
+    ) -> str:
+        if sent:
+            return f"{MAY_HAVE_BEEN_MADE}, {error_kind(error)}"
+        if undo is not None:
+            undo()
+        if is_refusal(error):
+            self._run.refused(error)
+        return failed(error)

@@ -1,6 +1,6 @@
-"""The final-gate tool's section selection: which sections a run places orders in.
+"""The final-gate tool's section selection: which sections a run sends anything but reads in.
 
-A run places orders only in the sections its changes reach. The changes are the paths that
+A run sends orders, transfers and account edits only in the sections its changes reach. The changes are the paths that
 differ between a base commit and the working tree, committed or not (``git diff --name-only
 --no-renames``, so a moved file counts at its old path and its new one), and the untracked
 files under ``src/``. The base is the commit the local tag :data:`PASSED_TAG` names, which a
@@ -32,7 +32,8 @@ PATHS_SHOWN: Final = 5
 """The most paths the confirmation screen names for one section."""
 
 ORDER_SECTIONS: Final = frozenset(GateSection) - {GateSection.READS}
-"""Every section that places orders."""
+"""Every section a run chooses: each sends more than reads, an order, a transfer, the session's
+refresh or a watchlist write."""
 
 _NONE: Final[frozenset[GateSection]] = frozenset()
 _STOCK: Final = frozenset({GateSection.STOCK_ORDERS})
@@ -44,8 +45,8 @@ SECTIONS_BY_PATH: Final[tuple[tuple[str, frozenset[GateSection]], ...]] = (
     # The package's version and re-exports change every release and send nothing themselves.
     (f"{_SRC}__init__.py", _NONE),
     (f"{_SRC}py.typed", _NONE),
-    # Login, the request path, accounts and models, and the client's assembly: every order
-    # and transfer goes through them.
+    # Login, the request path, accounts and models, and the client's assembly: every order,
+    # transfer and watchlist write goes through them, and the refresh check checks the login.
     (f"{_SRC}_clients.py", ORDER_SECTIONS),
     (f"{_SRC}_core/", ORDER_SECTIONS),
     (f"{_SRC}_sessions/", ORDER_SECTIONS),
@@ -60,6 +61,7 @@ SECTIONS_BY_PATH: Final[tuple[tuple[str, frozenset[GateSection]], ...]] = (
     (f"{_SRC}_crypto/", frozenset({GateSection.CRYPTO})),
     (f"{_SRC}_banking/", frozenset({GateSection.TRANSFERS})),
     (f"{_SRC}_futures/", frozenset({GateSection.PRODUCTS})),
+    (f"{_SRC}_documents/_watchlists/", frozenset({GateSection.WATCHLISTS})),
     # Areas the gate places nothing through.
     (f"{_SRC}_crypto_trading_api/", _NONE),
     (f"{_SRC}_documents/", _NONE),
@@ -106,11 +108,11 @@ def run_git(arguments: Sequence[str]) -> str | None:
 
 @dataclass(frozen=True)
 class Selection:
-    """The sections a run places orders in, and why each was chosen.
+    """The sections a run sends anything but reads in, and why each was chosen.
 
     Attributes:
         base: How the changes were found, as the confirmation screen words it.
-        chosen: Each section that places orders, with why it was chosen: the changed paths
+        chosen: Each section the run chooses, with why it was chosen: the changed paths
             that reach it, ``--only``, or why every section runs.
         head: The commit the run starts on, which a pass moves :data:`PASSED_TAG` to;
             ``None`` when git wasn't read.

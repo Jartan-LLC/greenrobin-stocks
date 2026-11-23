@@ -8,6 +8,7 @@ answers, with a crypto account, a usable bank link and one product step.
 
 import dataclasses
 import io
+from pathlib import Path
 from typing import Any
 
 import httpx2
@@ -49,6 +50,9 @@ from tests.integration.test_final_gate_products import (
     TEST_STEP,
     product_replies,
 )
+from tests.integration.test_final_gate_refresh import answer_refused_then
+from tests.integration.test_final_gate_watchlists import WatchlistServer
+from tests.sessions.renewal_support import refresh_answer
 
 pytestmark = pytest.mark.unit
 
@@ -209,9 +213,14 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
     final_gate_setup: FinalGateFactory,
     final_gate_scenario: FinalGateScenarioFactory,
     http: HttpMock,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     # GIVEN a cash account (both round trips), a crypto account, a bank link, a product step,
-    # and XSP legs whose spread prices off the tick too
+    # XSP legs whose spread prices off the tick too, a stored session whose broken token
+    # Robinhood answers 401, and Robinhood's lists for the watchlist writes
+    WatchlistServer(http).install(monkeypatch)
+    answer_refused_then(http, refresh=refresh_answer())
     scenario = final_gate_scenario(
         accounts=with_gate(type="cash"),
         option_quotes={
@@ -228,7 +237,7 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
         selection=EVERY_SECTION,
         product_contracts={PRODUCT: PRODUCT_CONTRACT},
     )
-    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD)
+    setup = final_gate_setup(APPROVE_ALL, confirm=APPROVAL_WORD, session_dir=tmp_path)
 
     code = run(
         arguments,
@@ -248,6 +257,11 @@ def test_the_approve_all_run_takes_every_step_past_its_approval(
         PRODUCT_LINE: RESTED,
         "$1 deposit": "sent, account matches",
         "$1 withdrawal": "sent, account matches",
+        "refresh after a real 401": "renewed after the 401, pair rotated, read answered",
+        "watchlist create": "created, reply Watchlist, fields id, display_name",
+        "watchlist duplicate create": "rejected, RequestRefusedError, status 400",
+        "watchlist rename": "renamed, reply Watchlist, fields id, display_name",
+        "watchlist delete": "deleted, reply none",
         **FINAL_GATE_READ_OUTCOMES,
     }
     for step in STEPS:

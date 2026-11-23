@@ -32,7 +32,7 @@ from tests.integration.final_gate.picks import DEFAULT_CRYPTO_PAIR, PAIR_WHY
 from tests.integration.final_gate.run import EVERY_STEP_SKIPPED, STOP_EXIT, RunArguments, run
 from tests.integration.final_gate.safeguards import OFF_TICK_NONE, Session
 from tests.integration.final_gate.selection import EVERY_SECTION, selecting
-from tests.integration.final_gate.steps import STEPS, GateSection, Section
+from tests.integration.final_gate.steps import GATE_SECTIONS, STEPS, GateSection, Section
 from tests.integration.final_gate_offline import (
     FINAL_GATE_ACCOUNTS,
     FINAL_GATE_BANK_LINK,
@@ -172,7 +172,9 @@ def http_of(client: Client) -> httpx2.Client:
     return cast("httpx2.Client", client._state.http)
 
 
-def test_the_crypto_rows_follow_the_stock_round_trips_and_come_before_the_product_step() -> None:
+def test_the_crypto_rows_follow_the_stock_round_trips_and_come_before_the_watchlist_writes() -> (
+    None
+):
     names = [step.name for step in STEPS]
     first = names.index(NO_ACCOUNT_CHECK)
 
@@ -181,7 +183,7 @@ def test_the_crypto_rows_follow_the_stock_round_trips_and_come_before_the_produc
         NO_ACCOUNT_CHECK,
         LIMIT,
         TRIP,
-        "product order",
+        "watchlist create",
     ]
     rows = STEPS[first : first + 3]
     assert all(step.section is Section.CRYPTO for step in rows)
@@ -671,6 +673,9 @@ def expected_full_run() -> list[str]:
     }
     lines: list[str] = []
     for step in STEPS:
+        # The scenario chooses neither section; its tests run them.
+        if GATE_SECTIONS[step.section] in {GateSection.SESSION, GateSection.WATCHLISTS}:
+            continue
         outcome = outcomes.get(step.name, RESTED)
         if outcome == RESTED:
             lines.append(f"{CANCEL_REPLY_PREFIX}{step.name}: none")

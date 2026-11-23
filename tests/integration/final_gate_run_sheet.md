@@ -173,6 +173,26 @@ approval screen. A step line reads `<step>: <outcome>`.
   - Session: none.
   - Expected answer: `account reads: <type>, <count> day trades`, for example
     `account reads: cash, 0 day trades`.
+- refresh after a real 401 — one `load_user_profile` read sent with the access token replaced,
+  in memory only, by a made-up one, so Robinhood answers it 401.
+  - Purpose: the library renews the session after a real 401, its refresh grant carrying the
+    `Authorization` of the token Robinhood just refused (lane 06); the live suite's refresh
+    check renews a token Robinhood hasn't refused.
+  - Safeguard: its own approval screen, which names the call, since the gate shows no
+    request for a read; while it runs the gate refuses every request but a GET and the
+    session's refresh. The token's issue time is set to now in memory, so no renewal by age
+    comes first. A read that fails otherwise, or is answered with the made-up token, puts the
+    session back as it was. Run first, right after the confirmation, so a refused refresh
+    stops the run before any order.
+  - Session: none.
+  - Expected answer: `refresh after a real 401: renewed after the 401, pair rotated, read
+    answered` (or `refresh token kept`): the renewed pair is now the stored session. If the
+    refresh is refused, the run prints `refresh after a real 401: refresh refused` and stops
+    with the setup instruction: run `python -m tests.integration.setup_session` with the
+    owner present to approve the login, then re-run. `read answered with the broken token, no
+    renewal`, or `failed, <exception type>, status <n>`, fails the run with
+    `failed: refresh after a real 401`; record it, it is the answer. Without a session that
+    has a refresh and a device token, `skipped, no stored session to renew`.
 - limit buy — one share of `--stock`, a buy limit far below the market.
   - Purpose: a resting limit buy, which 3.4.16 placed, rested and cancelled.
   - Safeguard: the limit is at most half the bid, on the stock's tick; settled cash covers it;
@@ -341,6 +361,47 @@ approval screen. A step line reads `<step>: <outcome>`.
   - Expected answer: `crypto round trip: filled` with a crypto account;
     `crypto round trip: parked` without one; when the crypto account read fails, skipped with the
     no crypto account check's reason.
+- watchlist create — `create_watchlist` with a made-up name, such as
+  `final gate check 20261123T150000Z` (the run's UTC start time), which no list of the owner's
+  has.
+  - Purpose: a watchlist write with the `user/` profile's id as its owner, and whether
+    Robinhood's reply to the create can be empty (lane 14).
+  - Safeguard: its approval screen shows the POST and its body, the owner's id included; from
+    the approval on, the list counts as made, and the step stays listed still open until the
+    delete answers.
+  - Session: none.
+  - Expected answer: `watchlist create: created, reply Watchlist, fields <names>`. An empty
+    reply makes the library raise after the list was made: `watchlist create: sent, may have
+    been made, UnreadableFieldError, no status`, which answers lane 14's question; the rename
+    and the delete still run. A refusal prints its reason line and skips the rest with
+    `skipped, no list created`.
+- watchlist duplicate create — `create_watchlist` once more with the same name.
+  - Purpose: whether Robinhood refuses a second list with a name already used (lane 14).
+  - Safeguard: its approval screen; skipped without a list made.
+  - Session: none.
+  - Expected answer: `watchlist duplicate create: rejected, RequestRefusedError, status <n>`
+    and its reason line: the refusal is the answer. `accepted, two lists share the name`
+    means two lists now have it; the library's by-name calls can't tell them apart, so the
+    rename and the delete are skipped, naming the list, and the run ends with `still open:
+    watchlist create, watchlist duplicate create`: delete both lists in the app.
+- watchlist rename — `rename_watchlist` from the made-up name to the same name followed by a
+  space and `renamed`.
+  - Purpose: a watchlist rename.
+  - Safeguard: its approval screen shows the PATCH of the list's id; skipped without a list,
+    or when two lists may share the name.
+  - Session: none.
+  - Expected answer: `watchlist rename: renamed, reply <shape>` (`none` for an empty reply);
+    a refusal prints its reason line, and the delete then deletes the list by its first name.
+- watchlist delete — `delete_watchlist` of the list, by each name it may have, the renamed
+  one first.
+  - Purpose: a watchlist delete, which leaves the account as the run found it.
+  - Safeguard: its approval screen shows the DELETE of the list's id; skipped as the rename
+    is.
+  - Session: none.
+  - Expected answer: `watchlist delete: deleted, reply <shape>`. `no list of the run's names
+    found` means the create made no list. A decline or a failure leaves the list: the run
+    ends with `still open: watchlist create`, and the owner deletes the list named
+    `final gate check <time>` (or `... renamed`) in the app.
 - product order — conditional: one futures or event-contract order per product the account
   has enabled by the final gate.
   - Purpose: a live order only for a product enabled by then, at the smallest size, a resting
