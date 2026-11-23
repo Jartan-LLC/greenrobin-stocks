@@ -265,7 +265,9 @@ it after upgrading, for example `pip install --force-reinstall --no-deps robin-s
   way, the orders cancelled stay cancelled. A single cancel, such as
   `cancel_stock_order`, returns `None` for an empty answer, else the order Robinhood sends back.
 - Breaking: every stock and option order method defaults to `time_in_force="gfd"` (good for the
-  day) instead of `"gtc"` (good till cancelled). A stock or option order placed without
+  day) instead of `"gtc"` (good till cancelled), as `order_buy_fractional_by_quantity`,
+  `order_buy_fractional_by_price`, `order_sell_fractional_by_quantity` and
+  `order_sell_fractional_by_price` already did. A stock or option order placed without
   `time_in_force` expires at the close: a stop-loss, stop-limit or trailing stop, or a limit
   order, that stayed in place across days in 3.4.0 is gone the next morning. To keep an order
   open until it fills or you cancel it, pass `time_in_force="gtc"` to its method. A stock or

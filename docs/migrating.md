@@ -555,7 +555,7 @@ Write:
 from greenrobin_stocks import CancelAllError
 
 try:
-    cancelled = rh.cancel_all_stock_orders()
+    rh.cancel_all_stock_orders()
 except CancelAllError as error:
     print("cancelled:", error.cancelled_ids, "failed:", error.failed_ids)
     print("left open, to cancel in the app:", error.uncancelled)
@@ -933,9 +933,11 @@ logging.getLogger("greenrobin_stocks").setLevel(logging.WARNING)
 ### Pass gtc to keep an order open after the close
 
 Every stock and option order method defaults to `time_in_force="gfd"` (good for the day), where
-3.4.0 defaulted to `"gtc"` (good till cancelled). A stock or option order placed without
-`time_in_force` expires at the close: a stop-loss, stop-limit or trailing stop, or a limit order,
-that stayed in place across days in 3.4.0 is gone the next morning. To keep an order open until it
+3.4.0 defaulted to `"gtc"` (good till cancelled), except in `order_buy_fractional_by_quantity`,
+`order_buy_fractional_by_price`, `order_sell_fractional_by_quantity` and
+`order_sell_fractional_by_price`, which already defaulted to `"gfd"`. A stock or option order
+placed without `time_in_force` expires at the close: a stop-loss, stop-limit or trailing stop, or a
+limit order, that stayed in place across days in 3.4.0 is gone the next morning. To keep an order open until it
 fills or you cancel it, pass `time_in_force="gtc"` to its method. A stock or option market order
 given `"gtc"` raises `ValueError` before anything is sent. Crypto orders keep `"gtc"` as their
 default, as in 3.4.0, a crypto market order included, and take no other value: a crypto order
