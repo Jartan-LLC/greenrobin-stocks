@@ -175,6 +175,23 @@ def test_a_refused_stored_session_is_refreshed_once_and_logged_in_from_it(
     )
 
 
+def test_the_refresh_carries_the_authorization_of_the_token_robinhood_refused(
+    logged_out_client: GuardedClient, http: HttpMock, session_file: Path
+) -> None:
+    # GIVEN a stored session whose check is refused, and a refresh Robinhood accepts
+    write_full_login_file(session_file)
+    support.refuse_check(http)
+    http.post(TOKEN_URL, json=refresh_answer())
+
+    # WHEN the caller logs in
+    logged_out_client.login()
+
+    # THEN the refresh is sent with the refused token's Authorization, as 3.4.16 sent it; a
+    # refresh sent without it is a change to make on purpose
+    assert requests_sent(http) == [CHECK, TOKEN_POST]
+    assert http.calls[1].request.headers["Authorization"] == f"Bearer {PLANTED_ACCESS_TOKEN}"
+
+
 def test_a_four_key_file_s_first_refresh_writes_all_seven_keys(
     logged_out_client: GuardedClient, http: HttpMock, session_file: Path
 ) -> None:
