@@ -314,11 +314,12 @@ def _number_in(url: str | None) -> str:
         path = "" if url is None else httpx2.URL(url).path
     except httpx2.InvalidURL:
         path = ""
-    segments = [segment for segment in path.split("/") if segment]
-    if len(segments) != 2 or segments[0] != "accounts":  # noqa: PLR2004 -- accounts, then the number
-        msg = "Dividend.account: expected an account URL"
-        raise UnreadableFieldError(msg)
-    return segments[1]
+    match [segment for segment in path.split("/") if segment]:
+        case ["accounts", number]:
+            return number
+        case _:
+            msg = "Dividend.account: expected an account URL"
+            raise UnreadableFieldError(msg)
 
 
 def _amount(dividend: Dividend) -> Decimal:
