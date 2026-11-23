@@ -319,3 +319,21 @@ def test_unknown_kinds_and_unsubscribed_symbols_deliver_nothing_and_log_only_at_
         (logging.DEBUG, "Quote stream: dropped an event of type Trade"),
         (logging.DEBUG, "Quote stream: dropped a data item that isn't an event"),
     }
+
+
+@pytest.mark.parametrize("channel", [True, 1.0], ids=["true", "1.0"])
+def test_feed_data_on_a_channel_equal_to_the_feeds_only_by_value_delivers_nothing(
+    subscriber: Subscriber, channel: object
+):
+    # GIVEN data on a channel that compares equal to 1 but isn't the integer 1
+    opened(
+        subscriber,
+        messages.text(
+            {"type": "FEED_DATA", "channel": channel, "data": [messages.quote("AAPL", bidPrice=9)]}
+        ),
+        messages.feed_data(messages.quote("AAPL", bidPrice=1)),
+    )
+
+    (update,) = subscriber.take(1)
+
+    assert summary(update) == ("AAPL", Decimal(1), None)

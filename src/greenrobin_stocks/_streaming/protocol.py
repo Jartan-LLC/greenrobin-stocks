@@ -200,7 +200,10 @@ def kind_of(message: Mapping[str, Any] | None) -> Kind:
         return _AUTH_STATES.get(str(message.get("state")), Kind.LIFE)
     if kind == "ERROR":
         return Kind.ERROR
-    found = _FEED_KINDS.get(kind) if message.get("channel") == FEED_CHANNEL else None
+    channel = message.get("channel")
+    # ``type`` is checked first: JSON ``true`` and ``1.0`` (a Decimal here) equal 1 too.
+    on_feed = type(channel) is int and channel == FEED_CHANNEL
+    found = _FEED_KINDS.get(kind) if on_feed else None
     if found is Kind.DATA and not isinstance(message.get("data"), list):
         found = Kind.UNREADABLE
     if found is None and kind not in _RECORDED:
