@@ -84,10 +84,7 @@ def _parser() -> argparse.ArgumentParser:
         default=[],
         type=_product_contract,
         metavar="PRODUCT=ID",
-        help=(
-            "the contract a product's order is placed on; repeat it per product."
-            " 4.0.0 ships no product module, so it names nothing to place"
-        ),
+        help="the contract a product's order is placed on; repeat it per product",
     )
     return parser
 

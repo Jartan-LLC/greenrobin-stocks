@@ -429,8 +429,8 @@ account, skips the step as `skipped, <read> not read, <exception type>, status <
   - Purpose: a live order only for a product enabled by then, at the smallest size, a resting
     buy limit far from the market cancelled at once; with no product enabled, it is skipped. A
     product's step is a module under `tests/integration/gate_products/`, and
-    `--product-contract PRODUCT=ID` names its contract. 4.0.0 ships no product module, since
-    the library places no futures or event-contract order, so this step always skips: enabling
+    `--product-contract PRODUCT=ID` names its contract. While the library places no futures or
+    event-contract order, that directory holds no module, so this step always skips: enabling
     a product on the account changes nothing at the gate.
   - Safeguard: the limit is at most half the bid, on the product's tick; settled cash covers the
     most it can cost; cancelled at once. If it fills, the tool stops and lists the step, and the
