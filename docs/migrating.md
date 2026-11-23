@@ -55,6 +55,11 @@ Install `greenrobin-stocks` on Python 3.11 or later: `pip install greenrobin-sto
 one dependency, `httpx2`; `requests`, `pyotp`, `python-dotenv` and `cryptography`, which 3.4.0
 installed, are no longer installed with it, so install any of them your own code imports.
 
+4.0.0 no longer trusts certifi's certificate bundle or reads `REQUESTS_CA_BUNDLE`. The httpx2 client
+a `Client` or `AsyncClient` builds trusts the certificates in `SSL_CERT_FILE` or `SSL_CERT_DIR` when
+either is set, and otherwise the system's certificate store. Where you set `REQUESTS_CA_BUNDLE`, set
+`SSL_CERT_FILE` instead, or pass an `http_client` built with `verify=` set to an `ssl.SSLContext`.
+
 Replace `import robin_stocks.robinhood as rh` with `import greenrobin_stocks`, create one client
 with `rh = greenrobin_stocks.Client()` before the first call, and call each 3.4.0 function as a
 method of that client, under the name the lists below give it. Several clients in one process are
@@ -69,9 +74,8 @@ build exported, used on the package, such as `greenrobin_stocks.login(...)` or
 or the default. Any other missing name, such as `set_output` or `get_output`, raises an
 `AttributeError`. The submodules `robin_stocks.robinhood.account`, `authentication`, `crypto`,
 `export`, `globals`, `helper`, `markets`, `options`, `orders`, `profiles`, `stocks` and `urls`
-have no counterpart.
-Where you called a submodule helper, `id_for_stock`, `id_for_chain`, `id_for_option` or
-`id_for_group`, read the id from what a lookup returns, such as
+have no counterpart. Where you called a submodule helper, `id_for_stock`, `id_for_chain`,
+`id_for_option` or `id_for_group`, read the id from what a lookup returns, such as
 `rh.get_stock_quote_by_symbol("AAPL").instrument_id` or `rh.get_chains("AAPL").id`. The package's
 `__author__`, `__email__` and `__license__` are gone: read the installed distribution's metadata,
 `importlib.metadata.metadata("greenrobin-stocks")`.
