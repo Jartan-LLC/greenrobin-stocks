@@ -198,8 +198,8 @@ class OptionAggregatePosition(Model):
 class OptionHistoricalBar(Model):
     """One bar of an option's price history. Its ``.raw`` is the data point as received.
 
-    Every field is ``None`` when Robinhood leaves it out, sends ``null`` or sends ``""``.
-    Fields not listed here stay reachable through ``.raw``.
+    Every field except ``symbol`` is ``None`` when Robinhood leaves it out, sends ``null``
+    or sends ``""``. Fields not listed here stay reachable through ``.raw``.
 
     Attributes:
         begins_at: When the bar begins, a timezone-aware timestamp.

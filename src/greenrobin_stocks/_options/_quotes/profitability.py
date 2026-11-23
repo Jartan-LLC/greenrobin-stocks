@@ -152,11 +152,4 @@ def options_by_profitability(
         option_type=keywords.get("option_type"),
     )
     rule = check_profitability(keywords)
-    return (
-        yield from find_quoted(
-            state,
-            symbols,
-            filters,
-            keep=rule.keeps,
-        )
-    )
+    return (yield from find_quoted(state, symbols, filters, keep=rule.keeps))
