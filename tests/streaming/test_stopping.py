@@ -6,6 +6,7 @@ further update, a buffered one included, and stopping again does nothing.
 
 import asyncio
 import threading
+import typing
 from decimal import Decimal
 
 import pytest
@@ -128,6 +129,31 @@ def test_a_stop_from_another_task_ends_the_async_wait_at_once(async_subscriber: 
     assert async_subscriber.run(caller()) == []
     assert clock.now() == started
     assert async_subscriber.stream.client_close == (1000, "")
+
+
+def test_a_stop_from_another_thread_after_a_message_was_read_gives_no_update(
+    sync_subscriber: Subscriber, monkeypatch: pytest.MonkeyPatch
+):
+    # GIVEN a Client stream with an update waiting
+    opened(sync_subscriber, messages.feed_data(messages.quote("AAPL", bidPrice=1)))
+    quotes = sync_subscriber.sync_quotes()
+    read = protocol.quote_updates
+
+    def read_then_stopped(*args: typing.Any) -> list[StockQuoteUpdate]:
+        updates = read(*args)
+        closer = threading.Thread(target=quotes.close)
+        closer.start()
+        closer.join(LIMIT)
+        return updates
+
+    # WHEN another thread closes the stream once the step has read the message
+    monkeypatch.setattr(protocol, "quote_updates", read_then_stopped)
+    update = next(quotes, None)
+
+    # THEN the waiting caller gets no update, and the iteration is over
+    assert update is None
+    assert sync_subscriber.stream.client_close == (1000, "")
+    assert next(quotes, None) is None
 
 
 def test_cancelling_the_awaiting_task_closes_and_propagates(async_subscriber: Subscriber):

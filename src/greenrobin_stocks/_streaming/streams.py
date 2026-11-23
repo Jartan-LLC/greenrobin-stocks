@@ -59,7 +59,8 @@ class _Feed:
 
     def take(self, updates: list[StockQuoteUpdate] | None) -> StockQuoteUpdate | None:
         """Buffer a step's updates and return the first; ``None`` when the stream has ended."""
-        if updates is None:
+        # A close from another thread can land after the step read its message.
+        if updates is None or self.closed:
             self.closed = True
             return None
         self.buffer.extend(updates)
