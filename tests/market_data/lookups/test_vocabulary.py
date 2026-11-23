@@ -148,6 +148,7 @@ def test_the_exception_survives_pickle_and_copy(
 
     assert type(copied) is type(exc)
     assert isinstance(copied, GreenrobinStocksError)
+    assert str(copied) == str(exc)
     assert copied.args == exc.args
     assert vars(copied) == vars(exc)
 
